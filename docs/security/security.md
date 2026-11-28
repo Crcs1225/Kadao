@@ -23,6 +23,12 @@ Owner: @Marc · Status: Proposed · Last reviewed: 2026-11-28
 - Password attempts (sign-in, change password) are rate-limited per account: 5 quickly, then 1 per minute. Successful sign-ins count too, so a demo account signed in and out many times in a few minutes gets "Too many attempts" for about a minute.
 - Change password requires the current password and signs out the account's other sessions.
 - The mobile app routes by role and suspension; the server still checks every call. A driver who signs out is checked out of the queue first.
+- **Password policy (new passwords):** the server (Convex Auth) requires 10–100 characters, no leading or trailing spaces, and rejects the most common passwords; this cannot be configured. The apps add, from `packages/core/src/password.ts`: no part of the user's email, name or the app's name. There are no forced symbol or uppercase rules (NIST guidance); variety only raises the strength meter. A live checklist and a Weak / Fair / Good / Strong meter show on sign-up, reset password and change password (mobile and web), and submit stays disabled until the required rules pass. The "no personal words" rule is checked in the app only, because the server cannot be extended.
+- **Display names:** a tourist's name comes from the first name typed at sign-up (cleaned, at most 40 characters), or "Guest". It is never derived from the email, because drivers and dispatchers see it.
+- **One account per email:** emails are compared case-insensitively. If two sign-ups for the same email race, only the first confirmed link wins; the other gets `EMAIL_TAKEN`. Confirming needs the inbox, so nobody can take over someone else's email. Unconfirmed sign-ups leave an empty `users` row (cleanup job: later).
+- **Email links:** an intercepted `kadao://` link or web link is useless on another device, because completing it needs the secret kept by the phone that started the flow.
+- **Accepted risk (library behavior):** the sign-up, sign-in and recovery API responses reveal whether an email has an account (`EMAIL_TAKEN`, `USER_NOT_FOUND`, `EMAIL_NOT_FOUND`). The app's screens show neutral messages, and attempts are rate-limited per IP and per account.
+- **Deploy requirement:** set `SITE_URL` on every cloud deployment. Without it, emailed links point to `http://localhost:3000`.
 
 - Sessions: short-lived access token (≤ 1 h), refresh token rotation; revoke all sessions on suspension.
 - OTP rate limits: 5 requests / phone / hour; lockout after 5 failed codes.

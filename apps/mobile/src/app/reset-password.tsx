@@ -3,13 +3,14 @@ import { colors } from '@kadao/ui';
 import { useCompletePasswordRecovery } from '@convex-dev/auth/methods/email-password/react';
 import { useMutation } from 'convex/react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { KeyRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
-import { Button, Card, Input, Screen, Text } from '@/components/ui';
+import { PasswordInput, PasswordStrength, useNewPassword } from '@/components/domain/password-field';
+import { Button, Card, Screen, Text } from '@/components/ui';
 import { describeAuthError } from '@/lib/auth-errors';
 import { errorMessage } from '@/lib/format';
+import { linkProfile } from '@/lib/pending-name';
 
 /** Opened from the reset email (kadao://reset-password?code=…): choose a new password, then signed in. */
 export default function ResetPassword() {
@@ -21,8 +22,7 @@ export default function ResetPassword() {
 function ChoosePassword({ emailCode }: { emailCode: string }) {
   const state = useCompletePasswordRecovery(api.auth, { emailCode });
   const ensureProfile = useMutation(api.me.ensureProfile);
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
+  const pw = useNewPassword({});
   const [error, setError] = useState<string | null>(null);
 
   if (state.status === 'loading') {
@@ -38,12 +38,12 @@ function ChoosePassword({ emailCode }: { emailCode: string }) {
   const ready = state;
 
   async function submit() {
-    if (password !== confirm) return setError('The two passwords do not match.');
+    if (!pw.ready) return;
     setError(null);
-    const result = await ready.completePasswordRecovery({ newPassword: password });
+    const result = await ready.completePasswordRecovery({ newPassword: pw.password });
     if (result.status !== 'complete') return setError(describeAuthError(result.userError));
     try {
-      await ensureProfile({});
+      await linkProfile(ensureProfile);
       router.replace('/');
     } catch (e) {
       setError(errorMessage(e));
@@ -56,18 +56,11 @@ function ChoosePassword({ emailCode }: { emailCode: string }) {
         Choose a new password
       </Text>
       <Card className="mt-8 gap-3">
-        <Input icon={<KeyRound size={18} color={colors.faint} />} placeholder="New password" secureTextEntry autoComplete="new-password" value={password} onChangeText={setPassword} />
-        <Input
-          icon={<KeyRound size={18} color={colors.faint} />}
-          placeholder="Repeat new password"
-          secureTextEntry
-          autoComplete="new-password"
-          value={confirm}
-          onChangeText={setConfirm}
-          onSubmitEditing={() => void submit()}
-        />
+        <PasswordInput placeholder="New password" autoComplete="new-password" value={pw.password} onChangeText={pw.setPassword} />
+        <PasswordInput placeholder="Repeat new password" autoComplete="new-password" value={pw.confirm} onChangeText={pw.setConfirm} onSubmitEditing={() => void submit()} />
+        {pw.password.length > 0 ? <PasswordStrength check={pw.check} confirm={{ value: pw.confirm, matches: pw.matches }} /> : null}
         {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-        <Button title="Save and sign in" loading={ready.pending} disabled={!password || !confirm} onPress={() => void submit()} />
+        <Button title="Save and sign in" loading={ready.pending} disabled={!pw.ready} onPress={() => void submit()} />
       </Card>
     </Screen>
   );

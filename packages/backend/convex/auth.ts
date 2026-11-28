@@ -4,6 +4,7 @@ import { setupUsernamePassword } from "@convex-dev/auth/methods/username-passwor
 
 import { components, internal } from "./_generated/api";
 import { env } from "./_generated/server";
+import { emailSettingsProblems } from "./lib/emailSettings";
 
 /**
  * Sign-in methods:
@@ -17,6 +18,18 @@ export const { signUpWithUsernamePassword, signInWithUsernamePassword, changePas
   component: components.authPassword,
   usernameComponent: components.authUsername,
 }).attachUserCallbacks({ createUser: internal.users.createUser });
+
+/**
+ * Fail fast on cloud deployments: without these settings, emailed links would point at localhost
+ * or mail would not be delivered. Throwing here makes `npx convex deploy` stop with this message.
+ * Local development (127.0.0.1 / localhost) keeps the defaults.
+ */
+const emailProblems = emailSettingsProblems(env);
+if (emailProblems.length > 0) {
+  throw new Error(
+    `Email sign-in is not configured for this deployment. Set: ${emailProblems.join("; ")}. Example: npx convex env set SITE_URL https://kadao.ph --prod`,
+  );
+}
 
 /** The web app hosts the landing pages; they finish in the browser or hand off to the mobile app. */
 const SITE_URL = (env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");

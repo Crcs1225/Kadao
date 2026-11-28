@@ -28,6 +28,7 @@ Planning-phase documentation for Kadao, the local travel app (first tenant: Boli
 | Roadmap | [roadmap/phase-1-pilot-mvp.md](roadmap/phase-1-pilot-mvp.md) | 〃 |
 | Roadmap | [roadmap/phase-2-expand-bolinao.md](roadmap/phase-2-expand-bolinao.md) | 〃 |
 | Roadmap | [roadmap/phase-3-multi-town.md](roadmap/phase-3-multi-town.md) | 〃 |
+| Roadmap | [roadmap/launch-checklist.md](roadmap/launch-checklist.md) | **Before production:** domain, accounts, credentials, settings, legal, security backlog |
 
 Test reports: [test-reports/](test-reports/).
 

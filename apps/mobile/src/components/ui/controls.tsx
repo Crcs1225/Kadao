@@ -112,11 +112,12 @@ export function Badge({ label, tone = 'primary', icon }: { label: string; tone?:
 }
 
 /** Soft cream input, no border, rounded 20 px (design system: Input Fields). */
-export function Input({ icon, className, ...props }: TextInputProps & { icon?: ReactNode; className?: string }) {
+export function Input({ icon, right, className, ...props }: TextInputProps & { icon?: ReactNode; right?: ReactNode; className?: string }) {
   return (
     <View className={cn('min-h-14 flex-row items-center gap-3 rounded-field bg-cream px-4', className)}>
       {icon}
       <TextInput placeholderTextColor={colors.faint} {...props} className="flex-1 py-3 font-sans text-base text-ink" />
+      {right}
     </View>
   );
 }

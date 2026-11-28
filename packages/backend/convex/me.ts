@@ -8,14 +8,21 @@ import { optionalProfile, requireProfile } from "./lib/auth";
 
 const DEFAULT_TENANT = "bolinao";
 
+/** A display name others may see: trimmed, single-spaced, no control characters, at most 40 characters. */
+function displayName(raw: string | undefined): string {
+  const clean = (raw ?? "").replace(/[\p{Cc}\p{Cf}]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40).trim();
+  return clean.length > 0 ? clean : "Guest";
+}
+
 /**
  * Call right after sign-in / sign-up. Returns the caller's profile, creating a tourist profile
  * for a new email account. Seeded profiles (driver01, admin, …) are linked only by `seed:demoAccounts`,
  * never here, so nobody can claim a seeded role by signing up with its username first.
  */
 export const ensureProfile = mutation({
-  args: {},
-  handler: async (ctx) => {
+  /** `name`: the first name typed at sign-up; used only when the profile is created. */
+  args: { name: v.optional(v.string()) },
+  handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (userId === null) throw new ConvexError({ code: "not_signed_in" });
 
@@ -51,7 +58,8 @@ export const ensureProfile = mutation({
       tenantId: tenant._id,
       userId,
       username: handle,
-      name: username ?? handle.split("@")[0]!,
+      // Never derive the name from the email: drivers and dispatchers see it.
+      name: displayName(args.name),
       phone: null,
       roles: ["tourist"],
       activeRole: "tourist",

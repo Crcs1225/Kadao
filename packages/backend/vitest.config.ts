@@ -24,7 +24,14 @@ export default defineConfig({
     environment: "edge-runtime",
     // Dispatch fixtures sign in several users through WASM password hashing.
     testTimeout: 60_000,
-    env: { CONVEX_CLOUD_URL: "https://test.convex.cloud", CONVEX_SITE_URL: "https://test.convex.site" },
+    // A fully configured cloud deployment (auth.ts refuses to load on cloud without the email settings).
+    env: {
+      CONVEX_CLOUD_URL: "https://test.convex.cloud",
+      CONVEX_SITE_URL: "https://test.convex.site",
+      SITE_URL: "https://kadao.test",
+      RESEND_API_KEY: "re_test_key",
+      AUTH_EMAIL_FROM: "Kadao <auth@kadao.test>",
+    },
     server: { deps: { inline: ["convex-test", "@convex-dev/auth", "@convex-dev/rate-limiter", "@convex-dev/batch-worker","password-hash-wasm"] } },
   },
 });

@@ -9,6 +9,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Button, Screen, Text } from '@/components/ui';
 import { describeAuthError } from '@/lib/auth-errors';
 import { errorMessage } from '@/lib/format';
+import { linkProfile } from '@/lib/pending-name';
 
 /** Opened from the sign-up email (kadao://validate-email?code=…): confirms the email and signs in. */
 export default function ValidateEmail() {
@@ -24,7 +25,7 @@ function Complete({ emailCode }: { emailCode: string }) {
 
   useEffect(() => {
     if (state.status !== 'complete') return;
-    ensureProfile({})
+    linkProfile(ensureProfile)
       .then(() => router.replace('/'))
       .catch((e: unknown) => setLinkError(errorMessage(e)));
   }, [state.status, ensureProfile]);

@@ -1,4 +1,5 @@
 import { api } from '@kadao/backend/api';
+import { checkPassword } from '@kadao/core';
 import { colors, diagonal, gradients } from '@kadao/ui';
 import {
   useSignInWithEmailPassword,
@@ -9,13 +10,15 @@ import { useSignInWithUsernamePassword } from '@convex-dev/auth/methods/username
 import { useConvexAuth, useMutation } from 'convex/react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
-import { KeyRound, Mail, MailCheck, MapPin } from 'lucide-react-native';
+import { Mail, MailCheck, MapPin, User } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 
 import { Button, Card, Chip, Input, Label, Screen, Text } from '@/components/ui';
+import { PasswordInput, PasswordStrength } from '@/components/domain/password-field';
 import { describeAuthError } from '@/lib/auth-errors';
 import { errorMessage } from '@/lib/format';
+import { linkProfile, savePendingName } from '@/lib/pending-name';
 
 type Mode = 'signIn' | 'signUp' | 'forgot';
 
@@ -35,9 +38,11 @@ export default function SignIn() {
   const [mode, setMode] = useState<Mode>('signIn');
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
+  const [firstName, setFirstName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<{ email: string; purpose: 'signUp' | 'forgot' } | null>(null);
   const busy = p1 || p2 || p3 || p4;
+  const newPassword = checkPassword(password, { email: login, name: firstName });
   const trimmed = login.trim();
   const isEmail = trimmed.includes('@');
 
@@ -49,7 +54,7 @@ export default function SignIn() {
 
   async function finishSignIn() {
     try {
-      await ensureProfile({});
+      await linkProfile(ensureProfile);
       router.replace('/');
     } catch (e) {
       setError(errorMessage(e));
@@ -77,7 +82,11 @@ export default function SignIn() {
     }
     if (mode === 'signUp') {
       const result = await signUp({ email: trimmed, password });
-      if (result.success) return setSentTo({ email: trimmed, purpose: 'signUp' });
+      if (result.success) {
+        // Shown to drivers and the TODA dispatcher instead of anything from the email address.
+        await savePendingName(firstName);
+        return setSentTo({ email: trimmed, purpose: 'signUp' });
+      }
       return setError(describeAuthError(result.userError));
     }
     const result = await startPasswordRecovery({ email: trimmed });
@@ -91,7 +100,7 @@ export default function SignIn() {
   // Not while a submit runs: that path navigates itself after linking the profile.
   if (isAuthenticated && !busy && !sentTo) return <Redirect href="/" />;
 
-  const canSubmit = mode === 'forgot' ? isEmail : mode === 'signUp' ? isEmail && password.length > 0 : trimmed.length > 0 && password.length > 0;
+  const canSubmit = mode === 'forgot' ? isEmail : mode === 'signUp' ? isEmail && newPassword.acceptable && firstName.trim().length > 0 : trimmed.length > 0 && password.length > 0;
 
   return (
     <Screen>
@@ -127,6 +136,17 @@ export default function SignIn() {
             </Card>
           ) : (
             <Card className="mt-8 gap-3">
+              {mode === 'signUp' ? (
+                <Input
+                  icon={<User size={18} color={colors.faint} />}
+                  placeholder="First name (shown to your driver)"
+                  autoCapitalize="words"
+                  autoComplete="given-name"
+                  maxLength={40}
+                  value={firstName}
+                  onChangeText={setFirstName}
+                />
+              ) : null}
               <Input
                 icon={<Mail size={18} color={colors.faint} />}
                 placeholder={mode === 'signIn' ? 'Email or username' : 'Email'}
@@ -138,15 +158,16 @@ export default function SignIn() {
                 onChangeText={setLogin}
               />
               {mode !== 'forgot' ? (
-                <Input
-                  icon={<KeyRound size={18} color={colors.faint} />}
-                  placeholder="Password"
-                  secureTextEntry
-                  autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
-                  value={password}
-                  onChangeText={setPassword}
-                  onSubmitEditing={() => void submit()}
-                />
+                <>
+                  <PasswordInput
+                    placeholder={mode === 'signUp' ? 'Create a password' : 'Password'}
+                    autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
+                    value={password}
+                    onChangeText={setPassword}
+                    onSubmitEditing={() => void submit()}
+                  />
+                  {mode === 'signUp' && password.length > 0 ? <PasswordStrength check={newPassword} /> : null}
+                </>
               ) : (
                 <Text className="text-sm text-muted">We will email you a link to choose a new password.</Text>
               )}

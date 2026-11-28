@@ -15,6 +15,7 @@ import type * as dispatch from "../dispatch.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_booking from "../lib/booking.js";
 import type * as lib_dispatch from "../lib/dispatch.js";
+import type * as lib_emailSettings from "../lib/emailSettings.js";
 import type * as lib_ledger from "../lib/ledger.js";
 import type * as lib_tenant from "../lib/tenant.js";
 import type * as lib_time from "../lib/time.js";
@@ -37,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   "lib/auth": typeof lib_auth;
   "lib/booking": typeof lib_booking;
   "lib/dispatch": typeof lib_dispatch;
+  "lib/emailSettings": typeof lib_emailSettings;
   "lib/ledger": typeof lib_ledger;
   "lib/tenant": typeof lib_tenant;
   "lib/time": typeof lib_time;

@@ -6,7 +6,7 @@ export function describeAuthError(e: AuthUserError): string {
     case 'INVALID_CREDENTIALS':
       return 'Wrong email, username or password.';
     case 'USER_NOT_FOUND':
-      return 'No account with that username yet.';
+      return 'Wrong email, username or password.';
     case 'EMAIL_NOT_FOUND':
       return 'No account with that email.';
     case 'EMAIL_TAKEN':

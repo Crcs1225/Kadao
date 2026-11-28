@@ -11,7 +11,13 @@ import { MapPin } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-const DEMO_PASSWORD = "Bolinao-Demo-2026";
+/**
+ * Demo buttons sign in with the shared demo password. Shown in development; in a production build
+ * only when NEXT_PUBLIC_DEMO_LOGINS=true (the hosted business demo). Never on the real launch.
+ */
+const SHOW_DEMO_LOGINS = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEMO_LOGINS === "true";
+// Only present when the demo buttons are on, so a production build does not ship the shared password.
+const DEMO_PASSWORD = SHOW_DEMO_LOGINS ? "Bolinao-Demo-2026" : "";
 const DEMO = [
   { username: "dispatcher", label: "TODA dispatcher" },
   { username: "admin", label: "Admin" },
@@ -26,7 +32,7 @@ function describe(e: Failure): string {
     case "INVALID_CREDENTIALS":
       return "Wrong username or password.";
     case "USER_NOT_FOUND":
-      return "No account with that username. Demo accounts: run `npx convex run seed:demoAccounts`.";
+      return SHOW_DEMO_LOGINS ? "No account with that username. Demo accounts: run `npx convex run seed:demoAccounts`." : "Wrong username or password.";
     case "RATE_LIMITED":
       return `Too many attempts. Try again in ${Math.ceil(e.retryAfterMs / 1000)} s.`;
     case "PASSWORD_TOO_SHORT":
@@ -105,19 +111,23 @@ export default function SignInPage() {
         </button>
       </form>
 
-      <p className="mt-8 text-[10px] font-bold uppercase tracking-wider text-muted">Demo accounts</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {DEMO.map((d) => (
-          <button
-            key={d.username}
-            onClick={() => void submit({ username: d.username, password: DEMO_PASSWORD })}
-            className="min-h-10 rounded-full border border-line bg-white px-4 text-sm font-semibold text-muted hover:bg-primary-soft"
-          >
-            {d.label}
-          </button>
-        ))}
-      </div>
-      <p className="mt-3 text-xs text-faint">Demo only. Tourists and drivers use the mobile app.</p>
+      {SHOW_DEMO_LOGINS ? (
+        <>
+          <p className="mt-8 text-[10px] font-bold uppercase tracking-wider text-muted">Demo accounts</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {DEMO.map((d) => (
+              <button
+                key={d.username}
+                onClick={() => void submit({ username: d.username, password: DEMO_PASSWORD })}
+                className="min-h-10 rounded-full border border-line bg-white px-4 text-sm font-semibold text-muted hover:bg-primary-soft"
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-faint">Demo only. Tourists and drivers use the mobile app.</p>
+        </>
+      ) : null}
     </main>
   );
 }

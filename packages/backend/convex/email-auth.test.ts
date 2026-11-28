@@ -42,15 +42,15 @@ describe("email accounts (Resend)", () => {
 
     const { url, to } = await lastLink(t);
     expect(to).toEqual([EMAIL]);
-    expect(`${url.origin}${url.pathname}`).toBe("http://localhost:3000/validate-email");
+    expect(`${url.origin}${url.pathname}`).toBe("https://kadao.test/validate-email");
 
     // Not signed in until the link is opened.
     const signIn = await t.mutation(api.auth.signInWithEmailPassword, { email: EMAIL, password: PASSWORD });
     expect(signIn.status).toBe("error");
 
     const tourist = await signUpAndConfirmFrom(t, started);
-    await tourist.mutation(api.me.ensureProfile, {});
-    expect(await tourist.query(api.me.profile, {})).toMatchObject({ username: EMAIL, name: "maria", activeRole: "tourist", roles: ["tourist"] });
+    await tourist.mutation(api.me.ensureProfile, { name: "Maria" });
+    expect(await tourist.query(api.me.profile, {})).toMatchObject({ username: EMAIL, name: "Maria", activeRole: "tourist", roles: ["tourist"] });
   });
 
   it("a confirmed email account signs in with its password", async () => {
@@ -67,7 +67,7 @@ describe("email accounts (Resend)", () => {
     const started = await t.mutation(api.auth.startPasswordRecovery, { email: EMAIL });
     if (!started.success) throw new Error(JSON.stringify(started.userError));
     const { url, code } = await lastLink(t);
-    expect(`${url.origin}${url.pathname}`).toBe("http://localhost:3000/reset-password");
+    expect(`${url.origin}${url.pathname}`).toBe("https://kadao.test/reset-password");
     expect(await t.query(api.auth.checkPasswordRecovery, { browserSecret: started.browserSecret, emailCode: code })).toMatchObject({ success: true });
 
     const NEW_PASSWORD = "Hundred-Islands-77";
@@ -142,5 +142,46 @@ describe("account security", () => {
     const r = await t.mutation(api.auth.startPasswordRecovery, { email: "nobody@example.com" });
     expect(r.success).toBe(false);
     expect(await sentEmails(t.base)).toHaveLength(0);
+  });
+});
+
+describe("display names (seen by drivers and dispatchers)", () => {
+  it("without a name the profile is 'Guest', never the email's local part", async () => {
+    const t = await backend();
+    const tourist = await signUpAndConfirm(t);
+    await tourist.mutation(api.me.ensureProfile, {});
+    const me = await tourist.query(api.me.profile, {});
+    expect(me?.name).toBe("Guest");
+    expect(me?.name).not.toContain("maria");
+  });
+
+  it("the sign-up name is cleaned: control characters removed, spaces collapsed, at most 40 characters", async () => {
+    const t = await backend();
+    const tourist = await signUpAndConfirm(t);
+    await tourist.mutation(api.me.ensureProfile, { name: "  Ana\u0000\u202E  Reyes   " + "x".repeat(60) });
+    const name = (await tourist.query(api.me.profile, {}))!.name;
+    expect(name.startsWith("Ana Reyes ")).toBe(true);
+    expect(name.length).toBeLessThanOrEqual(40);
+    expect(name).not.toMatch(/[\u0000\u202E]/);
+  });
+
+  it("a later name cannot rename an existing profile", async () => {
+    const t = await backend();
+    const tourist = await signUpAndConfirm(t);
+    await tourist.mutation(api.me.ensureProfile, { name: "Maria" });
+    await tourist.mutation(api.me.ensureProfile, { name: "Someone Else" });
+    expect((await tourist.query(api.me.profile, {}))!.name).toBe("Maria");
+  });
+
+  it("the driver's offer shows the sign-up first name", async () => {
+    const t = await backend();
+    const tourist = await signUpAndConfirm(t);
+    await tourist.mutation(api.me.ensureProfile, { name: "Maria Santos" });
+    const driver = await signInAs(t.base, "driver01");
+    await driver.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" });
+    const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    expect((await driver.query(api.dispatch.driverHome, { onDate: today })).offer?.touristFirstName).toBe("Maria");
   });
 });
