@@ -1,0 +1,112 @@
+import { fareTableInForce, verificationTier } from "@kadao/core";
+import { ConvexError, v } from "convex/values";
+
+import { query, type QueryCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { requirePermission } from "./lib/auth";
+import { settingsInForce } from "./lib/tenant";
+import { DAY_MS, localDate } from "./lib/time";
+import { REPORT_CATEGORIES } from "./safety";
+
+/** Pilot metrics from raw rows. Kept pure so the math is tested directly (TC-D-11-01). */
+export function pilotMetrics(
+  offers: Pick<Doc<"offers">, "response">[],
+  bookings: Pick<Doc<"bookings">, "status">[],
+  reviews: Pick<Doc<"reviews">, "rating">[],
+) {
+  const answered = offers.filter((o) => o.response !== null);
+  // Accepts after the window are rejected by the server, so every "accepted" offer was in time.
+  const accepted = answered.filter((o) => o.response === "accepted").length;
+  const finished = bookings.filter((b) => b.status === "completed" || b.status === "cancelled" || b.status === "no_show");
+  const completed = finished.filter((b) => b.status === "completed").length;
+  const pct = (n: number, d: number) => (d === 0 ? null : Math.round((n / d) * 100));
+  return {
+    offersAnswered: answered.length,
+    acceptedInWindowPct: pct(accepted, answered.length),
+    bookingsFinished: finished.length,
+    completionPct: pct(completed, finished.length),
+    ratings: reviews.length,
+    averageRating: reviews.length === 0 ? null : Math.round((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length) * 10) / 10,
+  };
+}
+
+const LIMIT = 5000;
+const offersOf = (ctx: QueryCtx, tenantId: Id<"tenants">) => ctx.db.query("offers").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).order("desc").take(LIMIT);
+const reviewsOf = (ctx: QueryCtx, tenantId: Id<"tenants">) => ctx.db.query("reviews").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).order("desc").take(LIMIT);
+const sosOf = (ctx: QueryCtx, tenantId: Id<"tenants">) => ctx.db.query("sosEvents").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).order("desc").take(LIMIT);
+
+/** D-11: read-only LGU view. No tourist names or contact details. */
+export const dashboard = query({
+  args: { onDate: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "report:view_lgu");
+    const tenant = await ctx.db.get("tenants", me.tenantId);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+
+    const tables = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").take(50);
+    const inForce = fareTableInForce(
+      tables.map((t) => ({ version: t.version, tenantId: tenant._id, effectiveFrom: t.effectiveFrom, lguApprovalRef: t.lguApprovalRef, entries: t.entries.map((e) => ({ destinationId: e.destinationSlug, destinationName: e.destinationName, fare: e.fare })) })),
+      args.onDate,
+    );
+    const settings = await settingsInForce(ctx, tenant, args.onDate).catch(() => null);
+
+    const resorts = (await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(500)).map((r) => ({
+      name: r.name, rating: r.rating, tier: verificationTier(r.permit, args.onDate), permitExpiresOn: r.permit?.expiresOn ?? null,
+    }));
+
+    const reports = [];
+    for (const status of ["open", "resolved"] as const) {
+      const rows = await ctx.db.query("reports").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", status)).order("desc").take(200);
+      for (const r of rows) {
+        const driver = await ctx.db.get("drivers", r.driverId);
+        reports.push({
+          _creationTime: r._creationTime, date: localDate(r._creationTime), status: r.status, serious: r.serious,
+          category: REPORT_CATEGORIES[r.category as keyof typeof REPORT_CATEGORIES]?.label ?? r.category, plate: driver?.plate ?? "",
+        });
+      }
+    }
+    reports.sort((a, b) => b._creationTime - a._creationTime);
+    const sos = await sosOf(ctx, tenant._id);
+
+    // Bookings per day for the last 7 tenant-local days, by type. Unpaid bookings never reached drivers.
+    const days = Array.from({ length: 7 }, (_, i) => localDate(Date.parse(`${args.onDate}T12:00:00+08:00`) - (6 - i) * DAY_MS));
+    const perDay = new Map(days.map((d) => [d, { date: d, ride: 0, tour: 0 }]));
+    const since = Date.parse(`${days[0]}T00:00:00+08:00`);
+    for (const status of ["offering", "accepted", "in_progress", "completed", "cancelled", "no_show"] as const) {
+      const recent = await ctx.db
+        .query("bookings")
+        .withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", status).gte("_creationTime", since))
+        .take(LIMIT);
+      for (const b of recent) {
+        const row = perDay.get(localDate(b._creationTime));
+        if (row) row[b.kind]++;
+      }
+    }
+
+    // Completion rate over finished bookings, newest first per status.
+    const finished = [];
+    for (const status of ["completed", "cancelled", "no_show"] as const) {
+      finished.push(...(await ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", status)).order("desc").take(LIMIT)));
+    }
+    const metrics = pilotMetrics(await offersOf(ctx, tenant._id), finished, await reviewsOf(ctx, tenant._id));
+
+    return {
+      tenantName: tenant.name,
+      fareTable: inForce ? { version: inForce.version, approvalRef: inForce.lguApprovalRef, effectiveFrom: inForce.effectiveFrom, entries: inForce.entries } : null,
+      settings: settings ? { version: settings.version, bookingFee: settings.config.fees.bookingFee, driverShare: settings.config.fees.driverShareOfBookingFee, tourServiceFee: settings.config.fees.tourServiceFee } : null,
+      resorts: {
+        verified: resorts.filter((r) => r.tier === "verified"),
+        pending: resorts.filter((r) => r.tier === "pending"),
+        unverified: resorts.filter((r) => r.tier === "unverified"),
+      },
+      incidents: {
+        openReports: reports.filter((r) => r.status === "open").length,
+        seriousReports: reports.filter((r) => r.serious).length,
+        sosLast30Days: sos.filter((s) => s._creationTime >= Date.now() - 30 * DAY_MS).length,
+        recent: reports.slice(0, 20),
+      },
+      bookingsPerDay: days.map((d) => perDay.get(d)!),
+      metrics,
+    };
+  },
+});

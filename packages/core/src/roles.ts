@@ -39,7 +39,9 @@ export type Permission =
   | "payout:manage"
   | "refund:process"
   | "credit:issue_promo"
-  | "report:view_lgu";
+  | "report:view_lgu"
+  /** Wipe and re-seed demo data (only where the deployment allows it). */
+  | "demo:reset";
 
 const PERMISSIONS: Record<Role, readonly Permission[]> = {
   tourist: ["booking:create", "booking:review", "booking:report"],
@@ -57,6 +59,7 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
     "payout:manage",
     "credit:issue_promo",
     "report:view_lgu",
+    "demo:reset",
   ],
   lgu_viewer: ["report:view_lgu"],
   accountant: ["refund:process"],

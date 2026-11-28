@@ -118,6 +118,8 @@ export default defineSchema({
     hasSmartphone: v.boolean(),
     photoId: v.optional(v.id("_storage")),
     demoPortrait: v.optional(v.boolean()),
+    /** Number of tourist ratings behind `rating` (D-12). Missing = only the seeded sample value. */
+    ratingCount: v.optional(v.number()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_profileId", ["profileId"]),
@@ -161,6 +163,20 @@ export default defineSchema({
     }),
     driverId: v.union(v.id("drivers"), v.null()),
     tripCode: v.string(),
+    /** D-07: tour overtime proposed by the driver; counts only once the tourist confirms. */
+    overtime: v.optional(
+      v.object({
+        minutesPastCutoff: v.number(),
+        extraStop: v.union(v.string(), v.null()),
+        amount: v.number(),
+        status: v.union(v.literal("proposed"), v.literal("confirmed"), v.literal("declined")),
+        proposedAt: v.number(),
+      }),
+    ),
+    /** D-08: a pick-up requested by a resort for its confirmed guest. */
+    requestedByResortId: v.optional(v.id("resorts")),
+    /** Where the driver actually goes when it differs from the fare zone (e.g. the resort itself). */
+    dropoffName: v.optional(v.string()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_touristId", ["touristId"])
@@ -182,6 +198,7 @@ export default defineSchema({
   })
     .index("by_bookingId", ["bookingId"])
     .index("by_bookingId_and_response", ["bookingId", "response"])
+    .index("by_tenantId", ["tenantId"])
     .index("by_driverId_and_response", ["driverId", "response"]),
 
   tripEvents: defineTable({
@@ -222,6 +239,8 @@ export default defineSchema({
     description: v.string(),
     rating: v.number(),
     ratingCount: v.number(),
+    /** Fare-table destination used for driver pick-ups to this resort (D-08). */
+    fareDestinationSlug: v.optional(v.string()),
     permit: v.union(
       v.object({ status: v.union(v.literal("on_file"), v.literal("in_process")), expiresOn: v.union(v.string(), v.null()) }),
       v.null(),
@@ -239,10 +258,14 @@ export default defineSchema({
   resortBookings: defineTable({
     tenantId: v.id("tenants"),
     resortId: v.id("resorts"),
-    roomId: v.id("rooms"),
+    /** null for an inquiry about the resort in general. */
+    roomId: v.union(v.id("rooms"), v.null()),
     touristId: v.id("profiles"),
     checkIn: v.string(),
     checkOut: v.string(),
+    message: v.optional(v.string()),
+    /** The resort's answer to an inquiry, shown to the tourist. */
+    reply: v.optional(v.string()),
     status: v.union(v.literal("requested"), v.literal("confirmed"), v.literal("declined"), v.literal("inquiry")),
     pickupBookingId: v.union(v.id("bookings"), v.null()),
   })
@@ -258,7 +281,8 @@ export default defineSchema({
     comment: v.string(),
   })
     .index("by_bookingId", ["bookingId"])
-    .index("by_driverId", ["driverId"]),
+    .index("by_driverId", ["driverId"])
+    .index("by_tenantId", ["tenantId"]),
 
   reports: defineTable({
     tenantId: v.id("tenants"),
@@ -277,7 +301,8 @@ export default defineSchema({
     tenantId: v.id("tenants"),
     bookingId: v.id("bookings"),
     profileId: v.id("profiles"),
-    method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("credit")),
+    /** "resort": a resort paid the fee for its guest's pick-up (never refunded to the tourist). */
+    method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("credit"), v.literal("resort")),
     amount: v.number(),
     creditApplied: v.number(),
     reference: v.string(),
@@ -293,6 +318,19 @@ export default defineSchema({
     bookingId: v.union(v.id("bookings"), v.null()),
     read: v.boolean(),
   }).index("by_profileId", ["profileId"]),
+
+  /** D-09: SOS presses (location shared by the phone). Counted as incidents for the LGU. */
+  sosEvents: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    bookingId: v.union(v.id("bookings"), v.null()),
+    lat: v.union(v.number(), v.null()),
+    lng: v.union(v.number(), v.null()),
+    /** True while precise coordinates are stored; cleared after 30 days (safety.purgeOldSosLocations). */
+    located: v.optional(v.boolean()),
+  })
+    .index("by_tenantId", ["tenantId"])
+    .index("by_located", ["located"]),
 
   /** Append-only credit ledger. Never patch or delete rows. */
   ledgerEntries: defineTable({

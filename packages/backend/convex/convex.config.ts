@@ -14,6 +14,8 @@ const app = defineApp({
     AUTH_EMAIL_FROM: v.optional(v.string()),
     /** Web app origin that the emailed links point at, e.g. `https://kadao.ph`. */
     SITE_URL: v.optional(v.string()),
+    /** "true" on the hosted demo only: allows the admin's "Reset demo data". Never set on production. */
+    DEMO_MODE: v.optional(v.string()),
   },
 });
 app.use(auth);

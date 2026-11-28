@@ -69,14 +69,24 @@ export const emergencyNumbers = query({
   },
 });
 
+/** D-07: tour packages with stop names, the online service fee and the overtime rule shown before booking. */
 export const tours = query({
-  args: { tenantSlug: v.string() },
+  args: { tenantSlug: v.string(), onDate: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
-    return await ctx.db
-      .query("tours")
-      .withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
-      .take(50);
+    const onDate = args.onDate ?? new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const { config } = await settingsInForce(ctx, tenant, onDate);
+    const spots = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id)).take(100);
+    const nameOf = new Map(spots.map((s) => [s.slug, s.name]));
+    const rows = await ctx.db.query("tours").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(50);
+    return rows.map((t) => ({
+      ...t,
+      // The cutoff is a tenant setting (admin-editable); the tour row keeps the seeded default.
+      cutoffTime: config.tours.cutoffTime,
+      stopNames: t.stops.map((slug) => nameOf.get(slug) ?? slug),
+      serviceFee: config.fees.tourServiceFee,
+      overtimePerHour: config.tours.overtimePerHour,
+    }));
   },
 });
 

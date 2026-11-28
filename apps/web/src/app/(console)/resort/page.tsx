@@ -1,5 +1,5 @@
-import { ConsolePage } from "@/components/console-page";
+import { ResortConsole } from "@/components/resort-console";
 
 export default function ResortPage() {
-  return <ConsolePage role="resort" />;
+  return <ResortConsole />;
 }

@@ -1,5 +1,5 @@
-import { ConsolePage } from "@/components/console-page";
+import { LguDashboard } from "@/components/lgu-dashboard";
 
 export default function LguPage() {
-  return <ConsolePage role="lgu_viewer" />;
+  return <LguDashboard />;
 }

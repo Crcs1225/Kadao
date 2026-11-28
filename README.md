@@ -98,6 +98,8 @@ npx convex env set SITE_URL http://localhost:3000                     # the web 
 
 ## Docs
 
+Demo kit: [10-minute demo script](docs/demo/script.md) · [hosted demo deploy steps](docs/demo/deploy.md). Admin console → Demo data → Reset restores the starting state (local, or where `DEMO_MODE=true`).
+
 Before deploying to production, work through [docs/roadmap/launch-checklist.md](docs/roadmap/launch-checklist.md) (domain, accounts, credentials, settings, legal).
 
 Planning, architecture, security, guidelines, playbooks and the phased roadmap with acceptance criteria live in [docs/](docs/README.md).

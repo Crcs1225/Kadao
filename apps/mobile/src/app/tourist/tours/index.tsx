@@ -1,0 +1,51 @@
+import { api } from '@kadao/backend/api';
+import { colors } from '@kadao/ui';
+import { useQuery } from 'convex/react';
+import { router } from 'expo-router';
+import { Clock, MapPin } from 'lucide-react-native';
+import { ActivityIndicator, View } from 'react-native';
+
+import { Badge, Card, Header, Screen, Text } from '@/components/ui';
+import { pesoExact } from '@/lib/format';
+import { useTenant } from '@/lib/session';
+
+/** Draft 10 — Tour Packages (D-07). Fixed TODA packages; price is cash to the driver. */
+export default function Tours() {
+  const { tenantSlug, onDate } = useTenant();
+  const tours = useQuery(api.catalog.tours, { tenantSlug, onDate });
+
+  return (
+    <Screen header={<Header title="Tour Packages" />}>
+      <View className="gap-4 px-6">
+        <Text className="text-sm text-muted">Fixed routes agreed with TODA. The package price is paid in cash to your driver; only the service fee is paid online.</Text>
+        {tours === undefined ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
+        {(tours ?? []).map((t) => (
+          <Card key={t._id} onPress={() => router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: t._id } })} className="gap-3">
+            <View className="flex-row items-start justify-between gap-3">
+              <Text weight="bold" className="flex-1 text-base">
+                {t.name}
+              </Text>
+              {t.tag ? <Badge label={t.tag} /> : null}
+            </View>
+            <View className="flex-row items-center gap-2">
+              <Clock size={14} color={colors.muted} />
+              <Text className="text-xs text-muted">
+                About {t.durationHours} h · back by {t.cutoffTime}
+              </Text>
+            </View>
+            <View className="flex-row items-start gap-2">
+              <MapPin size={14} color={colors.muted} />
+              <Text className="flex-1 text-xs text-muted">{t.stopNames.join(' → ')}</Text>
+            </View>
+            <View className="flex-row items-end justify-between">
+              <Text className="text-xs text-faint">+ {pesoExact(t.serviceFee)} service fee online</Text>
+              <Text weight="extrabold" className="text-xl text-primary">
+                {pesoExact(t.price)}
+              </Text>
+            </View>
+          </Card>
+        ))}
+      </View>
+    </Screen>
+  );
+}

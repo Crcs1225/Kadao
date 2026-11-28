@@ -4,17 +4,122 @@ import { colors } from '@kadao/ui';
 import { useAuthActions } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Banknote, Hash, KeyRound, LogOut, MapPin, Power, ShieldCheck } from 'lucide-react-native';
+import { Banknote, Clock, Hash, KeyRound, LogOut, MapPin, Power, ShieldCheck } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { OfferSheet } from '@/components/domain/offer-sheet';
-import { Avatar, Badge, Button, Card, Input, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, Input, Label, RatingPill, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 
+type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
+
+/** The fare plus overtime the tourist confirmed. */
+const cashToCollect = (trip: { fare: number; overtime: Overtime }) => trip.fare + (trip.overtime?.status === 'confirmed' ? trip.overtime.amount : 0);
+
+/** A pending application or a suspension gets an explanation instead of the dashboard. */
+export default function DriverScreen() {
+  const account = useQuery(api.dispatch.driverAccount, {});
+  const { signOut } = useAuthActions();
+  if (account === undefined) {
+    return (
+      <Screen>
+        <ActivityIndicator className="mt-24" color={colors.primary} />
+      </Screen>
+    );
+  }
+  if (account && account.status === 'approved') return <DriverHome />;
+  const copy =
+    account?.status === 'pending'
+      ? { title: 'Application under review', body: 'The TODA and the Kadao admin are checking your documents. You can receive bookings once you are approved.' }
+      : account?.status === 'suspended'
+        ? { title: 'Account suspended', body: 'You cannot receive bookings while a report is reviewed. Contact the TODA office.' }
+        : { title: 'Not available', body: 'This driver account cannot receive bookings. Contact the TODA office.' };
+  return (
+    <Screen className="px-6">
+      <Text weight="extrabold" className="mt-24 text-2xl">
+        {copy.title}
+      </Text>
+      {account ? (
+        <Text className="mt-1 text-sm text-muted">
+          {account.name} · {account.plate}
+        </Text>
+      ) : null}
+      <Text className="mt-3 text-muted">{copy.body}</Text>
+      <Button title="Sign out" variant="outline" className="mt-8" onPress={() => void signOut().then(() => router.replace('/sign-in'))} />
+    </Screen>
+  );
+}
+
+/** D-07: add time past the cutoff (optionally one more stop). The tourist must confirm it in their app. */
+function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'bookings'>; overtime: Overtime; cutoff: string }) {
+  const propose = useMutation(api.tours.proposeOvertime);
+  const [minutes, setMinutes] = useState(60);
+  const [stop, setStop] = useState('');
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (overtime?.status === 'confirmed') {
+    return (
+      <View className="rounded-2xl bg-primary-soft p-3">
+        <Text weight="bold" className="text-primary">
+          Overtime confirmed: {overtime.minutesPastCutoff} min · {pesoExact(overtime.amount)} cash
+        </Text>
+      </View>
+    );
+  }
+  if (overtime?.status === 'proposed' && !open) {
+    return (
+      <View className="gap-1 rounded-2xl bg-warning-soft p-3">
+        <Text weight="bold" className="text-warning">
+          Waiting for the tourist to confirm {pesoExact(overtime.amount)}
+        </Text>
+        <Text className="text-xs text-muted">Do not add the time until they confirm in their app.</Text>
+      </View>
+    );
+  }
+  if (!open) {
+    return (
+      <View className="gap-2">
+        {overtime?.status === 'declined' ? <Text className="text-xs text-danger">The tourist declined the extra time. Finish by {cutoff}.</Text> : null}
+        <Button title="Add time / one more stop" variant="outline" icon={<Clock size={16} color={colors.ink} />} onPress={() => setOpen(true)} />
+      </View>
+    );
+  }
+  return (
+    <View className="gap-3 rounded-2xl border border-line p-3">
+      <Label>Minutes past {cutoff}</Label>
+      <View className="flex-row flex-wrap gap-2">
+        {[30, 60, 90, 120].map((m) => (
+          <Chip key={m} label={`${m} min`} selected={m === minutes} onPress={() => setMinutes(m)} />
+        ))}
+      </View>
+      <Input icon={<MapPin size={18} color={colors.faint} />} placeholder="Extra stop (optional)" value={stop} onChangeText={setStop} maxLength={80} />
+      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <View className="flex-row gap-2">
+        <Button title="Cancel" variant="ghost" className="flex-1" onPress={() => setOpen(false)} />
+        <Button
+          title="Ask the tourist"
+          className="flex-1"
+          loading={pending}
+          onPress={() => {
+            setPending(true);
+            setError(null);
+            propose({ bookingId, minutesPastCutoff: minutes, extraStop: stop.trim() || null })
+              .then(() => setOpen(false))
+              .catch((e: unknown) => setError(errorMessage(e)))
+              .finally(() => setPending(false));
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
 /** Draft 09 — TODA Driver Dashboard, adapted to rotation: one offer at a time, queue position, skips. */
-export default function DriverHome() {
+function DriverHome() {
   const home = useQuery(api.dispatch.driverHome, { onDate: manilaToday() });
   const checkIn = useMutation(api.dispatch.checkIn);
   const checkOut = useMutation(api.dispatch.checkOut);
@@ -108,9 +213,10 @@ export default function DriverHome() {
             <View className="flex-row items-center gap-3 rounded-2xl bg-success-soft p-3">
               <Banknote size={20} color={colors.success} />
               <Text weight="bold" className="flex-1 text-success">
-                Collect {pesoExact(trip.fare)} cash at the end
+                Collect {pesoExact(cashToCollect(trip))} cash at the end
               </Text>
             </View>
+            {trip.kind === 'tour' && trip.status === 'in_progress' ? <OvertimeControls bookingId={trip.bookingId} overtime={trip.overtime} cutoff={trip.tour?.cutoffTime ?? ''} /> : null}
             {trip.status === 'accepted' ? (
               <>
                 <Input
@@ -135,7 +241,7 @@ export default function DriverHome() {
               </>
             ) : (
               <Button
-                title={`End trip · ${pesoExact(trip.fare)} received`}
+                title={`End trip · ${pesoExact(cashToCollect(trip))} received`}
                 loading={busy === 'end'}
                 onPress={() => void run('end', () => endTrip({ bookingId: trip.bookingId, clientEventId: `${trip.bookingId}:end` }))}
               />

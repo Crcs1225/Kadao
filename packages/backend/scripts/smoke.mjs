@@ -114,3 +114,56 @@ ok((await tourist.query(api.bookings.get, { bookingId: ride2 })).status === "acc
 let forbidden = false;
 try { await tourist.query(api.dispatch.board, { onDate: todayManila }); } catch { forbidden = true; }
 ok(forbidden, "tourist cannot open the dispatcher board");
+
+// ───────────── Week 3: tours, resorts, safety, admin, LGU ─────────────
+const tours = await tourist.query(api.catalog.tours, { tenantSlug: "bolinao", onDate: todayManila });
+ok(tours.length === 3 && tours[0].stopNames.length > 0, `3 tour packages with stops (${tours[0].name}: ${tours[0].stopNames.join(" → ")})`);
+const sunset = tours.find((t) => t.name.startsWith("Sunset"));
+try { await d1.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" }); } catch {}
+const tourBooking = await tourist.mutation(api.tours.book, { tourId: sunset._id, pickup: "Poblacion TODA Terminal", pickupAt: null });
+await tourist.mutation(api.bookings.payBookingFee, { bookingId: tourBooking, method: "maya" });
+const tourOffer = (await d1.query(api.dispatch.driverHome, { onDate: todayManila })).offer;
+ok(tourOffer?.bookingId === tourBooking && tourOffer.rotation === "tour", "tour offered through the tour rotation");
+await d1.mutation(api.dispatch.respond, { offerId: tourOffer.offerId, accept: true });
+const tourCode = (await tourist.query(api.bookings.get, { bookingId: tourBooking })).tripCode;
+await d1.mutation(api.dispatch.startTrip, { bookingId: tourBooking, tripCode: tourCode, clientEventId: `${tourBooking}:start` });
+await d1.mutation(api.tours.proposeOvertime, { bookingId: tourBooking, minutesPastCutoff: 61, extraStop: null });
+const ot = (await tourist.query(api.bookings.get, { bookingId: tourBooking })).overtime;
+ok(ot?.amount === 25000 && ot.status === "proposed", `61 min past cutoff proposed: ₱${ot?.amount / 100} (TC-D-07-01)`);
+await tourist.mutation(api.tours.respondOvertime, { bookingId: tourBooking, accept: true });
+const cashBefore = (await d1.query(api.dispatch.driverHome, { onDate: todayManila })).today.cashFares;
+await d1.mutation(api.dispatch.endTrip, { bookingId: tourBooking, clientEventId: `${tourBooking}:end` });
+const cashAfter = (await d1.query(api.dispatch.driverHome, { onDate: todayManila })).today.cashFares;
+ok(cashAfter - cashBefore === sunset.price + 25000, `driver cash includes package + confirmed overtime (+₱${(cashAfter - cashBefore) / 100})`);
+
+const resortOwner = (await signIn("resort")).c;
+const resortsList = await tourist.query(api.catalog.resorts, { tenantSlug: "bolinao", onDate: todayManila });
+ok(resortsList.map((r) => r.tier).join(",") === "verified,verified,pending,unverified", "resorts ranked verified → pending → unverified");
+const patar = resortsList[0];
+const patarRoom = (await tourist.query(api.resorts.get, { resortId: patar._id, onDate: todayManila })).rooms[0];
+const tomorrow = new Date(Date.now() + 8 * 3600 * 1000 + 86400000).toISOString().slice(0, 10);
+const after = new Date(Date.now() + 8 * 3600 * 1000 + 2 * 86400000).toISOString().slice(0, 10);
+const stay = await tourist.mutation(api.resorts.request, { resortId: patar._id, roomId: patarRoom._id, checkIn: tomorrow, checkOut: after });
+await resortOwner.mutation(api.resorts.respond, { resortBookingId: stay, confirm: true });
+const pickup = await resortOwner.mutation(api.resorts.requestPickup, { resortBookingId: stay });
+ok((await tourist.query(api.bookings.get, { bookingId: pickup })).status === "offering", "resort pick-up for a confirmed stay enters the ride rotation (TC-D-08-02)");
+let inquiryOnly = false;
+const cove = resortsList.at(-1);
+try { await tourist.mutation(api.resorts.request, { resortId: cove._id, roomId: patarRoom._id, checkIn: tomorrow, checkOut: after }); } catch { inquiryOnly = true; }
+ok(inquiryOnly, "unverified resort takes inquiries only (TC-D-08-01)");
+
+const rep = await tourist.mutation(api.safety.createReport, { bookingId: ride, category: "rude", text: "Smoke test report", photoId: null });
+ok(rep.suspended === false, "minor report recorded without suspending the driver");
+await tourist.mutation(api.safety.logSos, { bookingId: null, lat: null, lng: null });
+
+const lgu = (await signIn("lgu")).c;
+const dash = await lgu.query(api.lgu.dashboard, { onDate: todayManila });
+ok(dash.fareTable?.approvalRef && dash.metrics.offersAnswered > 0 && dash.incidents.sosLast30Days >= 1, `LGU dashboard: ${dash.metrics.acceptedInWindowPct}% accepted in window, ${dash.metrics.completionPct}% completed, ${dash.incidents.openReports} open report(s)`);
+ok(!JSON.stringify(dash).includes("Marc"), "LGU dashboard shows no tourist names");
+
+const admin = (await signIn("admin")).c;
+const adminSettings = await admin.query(api.admin.settings, { onDate: todayManila });
+const adminFares = await admin.query(api.admin.fareTables, { onDate: todayManila });
+ok(adminSettings.inForceVersion === 1 && adminFares.inForceVersion === 1, "admin sees settings v1 and fare table v1 in force");
+ok((await admin.query(api.admin.reports, {})).length >= 1, "admin sees the report");
+ok((await admin.query(api.admin.demoStatus, {})).resetAllowed === true, "demo reset allowed on the local deployment");

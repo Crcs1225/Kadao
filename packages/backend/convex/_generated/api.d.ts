@@ -8,12 +8,17 @@
  * @module
  */
 
+import type * as admin from "../admin.js";
 import type * as auth from "../auth.js";
 import type * as bookings from "../bookings.js";
 import type * as catalog from "../catalog.js";
+import type * as crons from "../crons.js";
 import type * as dispatch from "../dispatch.js";
+import type * as lgu from "../lgu.js";
+import type * as lib_audit from "../lib/audit.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_booking from "../lib/booking.js";
+import type * as lib_bookingRules from "../lib/bookingRules.js";
 import type * as lib_dispatch from "../lib/dispatch.js";
 import type * as lib_emailSettings from "../lib/emailSettings.js";
 import type * as lib_ledger from "../lib/ledger.js";
@@ -21,7 +26,11 @@ import type * as lib_tenant from "../lib/tenant.js";
 import type * as lib_time from "../lib/time.js";
 import type * as me from "../me.js";
 import type * as notifications from "../notifications.js";
+import type * as resorts from "../resorts.js";
+import type * as reviews from "../reviews.js";
+import type * as safety from "../safety.js";
 import type * as seed from "../seed.js";
+import type * as tours from "../tours.js";
 import type * as users from "../users.js";
 
 import type {
@@ -31,12 +40,17 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  admin: typeof admin;
   auth: typeof auth;
   bookings: typeof bookings;
   catalog: typeof catalog;
+  crons: typeof crons;
   dispatch: typeof dispatch;
+  lgu: typeof lgu;
+  "lib/audit": typeof lib_audit;
   "lib/auth": typeof lib_auth;
   "lib/booking": typeof lib_booking;
+  "lib/bookingRules": typeof lib_bookingRules;
   "lib/dispatch": typeof lib_dispatch;
   "lib/emailSettings": typeof lib_emailSettings;
   "lib/ledger": typeof lib_ledger;
@@ -44,7 +58,11 @@ declare const fullApi: ApiFromModules<{
   "lib/time": typeof lib_time;
   me: typeof me;
   notifications: typeof notifications;
+  resorts: typeof resorts;
+  reviews: typeof reviews;
+  safety: typeof safety;
   seed: typeof seed;
+  tours: typeof tours;
   users: typeof users;
 }>;
 

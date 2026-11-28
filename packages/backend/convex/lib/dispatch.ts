@@ -204,3 +204,29 @@ export async function acceptOffer(ctx: MutationCtx, offer: Doc<"offers">, dispat
   );
   await dispatchWaiting(ctx, booking.terminalId);
 }
+
+/**
+ * Take a driver off duty right away (suspension): an open offer goes to the next driver without
+ * using a skip, and the driver leaves both lines. An accepted trip that has not started goes back
+ * to the rotation for another driver. A trip already under way is not interrupted: the dispatcher
+ * can finish it on the board (see dispatch.board / requireAssistedTrip).
+ */
+export async function takeDriverOffDuty(ctx: MutationCtx, driver: Doc<"drivers">) {
+  const open = await openOfferForDriver(ctx, driver._id);
+  if (open) await ctx.db.patch("offers", open._id, { response: "expired" });
+  const notStarted = await ctx.db
+    .query("bookings")
+    .withIndex("by_driverId_and_status", (q) => q.eq("driverId", driver._id).eq("status", "accepted"))
+    .take(10);
+  for (const b of notStarted) {
+    await ctx.db.patch("bookings", b._id, { status: "offering", driverId: null });
+    await notify(ctx, b, "Finding you another driver", "Your driver can no longer take this trip. We are offering it to the next TODA driver in line.");
+  }
+  const today = localDate(Date.now());
+  for await (const terminal of ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", driver.tenantId))) {
+    await leaveLines(ctx, terminal._id, driver._id, today);
+    if (open) await offerNext(ctx, open.bookingId);
+    for (const b of notStarted) if (b.terminalId === terminal._id) await offerNext(ctx, b._id);
+    await dispatchWaiting(ctx, terminal._id);
+  }
+}

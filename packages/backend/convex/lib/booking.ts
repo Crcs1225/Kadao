@@ -21,7 +21,8 @@ export async function refundToCredit(ctx: MutationCtx, booking: Doc<"bookings">)
     .withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id))
     .filter((q) => q.eq(q.field("status"), "paid"))
     .first();
-  const credited = payment ? payment.amount + payment.creditApplied : 0;
+  // A fee the resort paid for its guest's pick-up is not the tourist's money.
+  const credited = payment && payment.method !== "resort" ? payment.amount + payment.creditApplied : 0;
   if (credited > 0) {
     await appendCredit(ctx, {
       tenantId: booking.tenantId,

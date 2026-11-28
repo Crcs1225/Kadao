@@ -61,21 +61,27 @@ export function FareBreakdown({
   bookingFee,
   total,
   creditApplied = 0,
+  overtime = 0,
+  kind = 'ride',
   note = true,
 }: {
   fare: number;
   bookingFee: number;
   total: number;
   creditApplied?: number;
+  /** Confirmed tour overtime, cash to the driver. */
+  overtime?: number;
+  kind?: 'ride' | 'tour';
   note?: boolean;
 }) {
   return (
     <View>
-      <Row label="TODA Base Fare" hint="Cash to driver after the trip" value={pesoExact(fare)} />
-      <Row label="Booking Fee" hint="Paid online (GCash / Maya)" value={pesoExact(bookingFee)} />
+      <Row label={kind === 'tour' ? 'Tour package' : 'TODA Base Fare'} hint="Cash to driver after the trip" value={pesoExact(fare)} />
+      {overtime > 0 ? <Row label="Overtime (confirmed)" hint="Cash to driver" value={pesoExact(overtime)} /> : null}
+      <Row label={kind === 'tour' ? 'Tour service fee' : 'Booking Fee'} hint="Paid online (GCash / Maya)" value={pesoExact(bookingFee)} />
       {creditApplied > 0 ? <Row label="Credit applied" value={`−${pesoExact(creditApplied)}`} /> : null}
       <Divider />
-      <Row label={creditApplied > 0 ? 'Total after credit' : 'Total'} value={pesoExact(total - creditApplied)} strong />
+      <Row label={creditApplied > 0 ? 'Total after credit' : 'Total'} value={pesoExact(total + overtime - creditApplied)} strong />
       {note ? (
         <View className="mt-3 flex-row gap-2 rounded-2xl bg-primary-soft p-3">
           <Info size={16} color={colors.primary} />

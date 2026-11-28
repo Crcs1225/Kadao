@@ -26,6 +26,25 @@ export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onD
   return { version: doc.version, config };
 }
 
+/** The settings a booking was quoted with (versions are never edited). */
+export async function settingsVersionOf(ctx: QueryCtx, tenant: Doc<"tenants">, version: number) {
+  const doc = await ctx.db
+    .query("settingsVersions")
+    .withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id).eq("version", version))
+    .unique();
+  if (!doc) throw new ConvexError({ code: "settings_version_not_found", version });
+  const config: TenantConfig = { id: tenant.slug, name: tenant.name, timezone: tenant.timezone, ...doc.settings };
+  return config;
+}
+
+/** Tour cutoff for a booking: the one in the settings it was quoted with (the admin can change it). */
+export async function tourCutoffFor(ctx: QueryCtx, booking: Doc<"bookings">) {
+  const tenant = await ctx.db.get("tenants", booking.tenantId);
+  if (!tenant) return null;
+  const config = await settingsVersionOf(ctx, tenant, booking.quote.settingsVersion).catch(() => null);
+  return config?.tours.cutoffTime ?? null;
+}
+
 export async function fareTableFor(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string): Promise<FareTableVersion> {
   const docs = await ctx.db
     .query("fareTables")

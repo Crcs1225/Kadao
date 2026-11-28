@@ -42,6 +42,9 @@ const MESSAGES: Record<string, string> = {
   driver_not_approved: 'Your driver account is not approved yet (TODA + admin).',
   not_a_driver: 'This account is not a driver account.',
   forbidden: 'This account cannot do that.',
+  overtime_changed: 'Your driver changed the request. Check the new amount and answer again.',
+  no_overtime_to_confirm: 'There is no extra time to answer any more.',
+  resort_not_on_kadao: 'This resort is not on Kadao yet, so it cannot receive messages. Contact it directly.',
 };
 
 /** User-facing message for a Convex error thrown with `{ code }`. */

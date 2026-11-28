@@ -44,13 +44,13 @@ Track B   book TODA + LGU meetings  ──────────────�
 | D-04 | Rotation queue, 30 s offers, skips, timeouts (server) | 2 | P1-06 | **Done** |
 | D-05 | Driver app: check-in, offer screen, trip start/end by code | 2 | P1-03, P1-07, P1-09 | **Done** (code entry; QR camera scan next) |
 | D-06 | Dispatcher console: live queue, assisted accept | 2 | P1-08 | **Done** |
-| D-07 | Simple tour packages and overtime confirmation | 3 | P1-12 | Todo |
-| D-08 | Resort listings, tiers, booking request, pick-up | 3 | P1-13 | Todo |
-| D-09 | Safety basics: SOS, emergency numbers, report with photo | 3 | P1-14 | Todo |
-| D-10 | Admin: settings, fare table versions, approve drivers/resorts | 3 | P1-02, P1-04 | Todo |
-| D-11 | LGU dashboard and pilot metrics | 3 | P1-17, P1-18 | Todo |
-| D-12 | Ratings and cancellation credit | 3 | P1-10, P1-11, P1-15 | Todo |
-| D-13 | Deploy + demo kit (script, reset, video) | 3 | P1-19 | Todo |
+| D-07 | Simple tour packages and overtime confirmation | 3 | P1-12 | **Done** |
+| D-08 | Resort listings, tiers, booking request, pick-up | 3 | P1-13 | **Done** |
+| D-09 | Safety basics: SOS, emergency numbers, report with photo | 3 | P1-14 | **Done** |
+| D-10 | Admin: settings, fare table versions, approve drivers/resorts | 3 | P1-02, P1-04 | **Done** |
+| D-11 | LGU dashboard and pilot metrics | 3 | P1-17, P1-18 | **Done** |
+| D-12 | Ratings and cancellation credit | 3 | P1-10, P1-11, P1-15 | **Done** |
+| D-13 | Deploy + demo kit (script, reset, video) | 3 | P1-19 | **Partly done**: reset, [script](../demo/script.md), [deploy steps](../demo/deploy.md), EAS config. Waiting on you: cloud accounts, the public URL and APK, the video |
 
 **Minimum demo (end of week 2):** D-01 → D-06 + D-13. Tourist books a ride, driver gets it by rotation, dispatcher accepts for a no-smartphone driver, trip ends by code.
 

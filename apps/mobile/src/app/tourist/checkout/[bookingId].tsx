@@ -4,7 +4,7 @@ import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Banknote, Check, Lock } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Badge, Button, Card, FareBreakdown, Header, Label, Screen, Text } from '@/components/ui';
@@ -26,6 +26,16 @@ export default function Checkout() {
   const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
   const inFlight = useRef(false);
+  const autoConfirmed = useRef(false);
+  const coveredByCredit = !!booking && credit !== undefined && booking.status === 'pending_payment' && credit >= booking.quote.bookingFee + booking.quote.deposit;
+
+  // TC-D-12-02: credit that covers the whole fee needs no checkout; confirm it straight away (once).
+  useEffect(() => {
+    if (coveredByCredit && !autoConfirmed.current) {
+      autoConfirmed.current = true;
+      void submit();
+    }
+  });
 
   if (!booking || credit === undefined) {
     return (
@@ -45,6 +55,7 @@ export default function Checkout() {
   const toPay = fee - creditApplied;
 
   async function submit(simulateFailure = false) {
+    if (!booking) return;
     if (inFlight.current) return;
     inFlight.current = true;
     setError(null);
@@ -61,6 +72,17 @@ export default function Checkout() {
     }
   }
 
+  if (toPay === 0 && !error) {
+    return (
+      <Screen header={<Header title="Checkout" />}>
+        <View className="mt-16 items-center gap-3 px-6">
+          <ActivityIndicator color={colors.primary} />
+          <Text className="text-center text-sm text-muted">Your credit covers the fee. Confirming your booking…</Text>
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen
       header={<Header title="Checkout" />}
@@ -68,7 +90,7 @@ export default function Checkout() {
         <View className="gap-2">
           {error ? <Text className="text-sm text-danger">{error}</Text> : null}
           <Button
-            title={toPay === 0 ? 'Confirm with credit' : `Pay ${pesoExact(toPay)} booking fee`}
+            title={toPay === 0 ? 'Confirm with credit' : `Pay ${pesoExact(toPay)} ${booking.kind === "tour" ? "service" : "booking"} fee`}
             icon={<Lock size={16} color={colors.white} />}
             loading={paying}
             onPress={() => void submit()}
@@ -83,16 +105,16 @@ export default function Checkout() {
       <View className="gap-6 px-6">
         <Card>
           <Label className="mb-2">Payment Summary · {booking.destinationName}</Label>
-          <FareBreakdown fare={booking.quote.fare} bookingFee={booking.quote.bookingFee} total={booking.quote.total} creditApplied={creditApplied} note={false} />
+          <FareBreakdown kind={booking.kind} fare={booking.quote.fare} bookingFee={booking.quote.bookingFee} total={booking.quote.total} creditApplied={creditApplied} note={false} />
         </Card>
 
-        <View>
-          <Label className="mb-3">Pay booking fee with</Label>
+        {toPay > 0 ? (<View>
+          <Label className="mb-3">Pay {booking.kind === "tour" ? "service" : "booking"} fee with</Label>
           <View className="gap-3">
             <MethodRow name="GCash" detail="Demo wallet" selected={method === 'gcash'} onPress={() => setMethod('gcash')} />
             <MethodRow name="Maya" detail="Demo wallet" selected={method === 'maya'} onPress={() => setMethod('maya')} />
           </View>
-        </View>
+        </View>) : null}
 
         <Card className="flex-row items-center gap-4 bg-cream">
           <Banknote size={22} color={colors.success} />

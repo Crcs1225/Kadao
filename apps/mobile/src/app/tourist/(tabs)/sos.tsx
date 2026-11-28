@@ -1,19 +1,43 @@
 import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
-import { useQuery } from 'convex/react';
-import { AlertTriangle, Phone } from 'lucide-react-native';
+import { useMutation, useQuery } from 'convex/react';
+import { AlertTriangle, Phone, Share2 } from 'lucide-react-native';
+import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
-import { Badge, Card, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Screen, Text } from '@/components/ui';
 import { useTenant } from '@/lib/session';
+import { shareSos, SOS_FALLBACK_ERROR } from '@/lib/sos';
 
 /** Offline fallback so the screen is useful with no signal (D-09 / P1-14). */
 const BUNDLED = [{ label: 'National emergency', number: '911', verified: true }];
 
-/** SOS (new screen). Week 3 (D-09) adds sharing live location with emergency contacts. */
+/** SOS (D-09): share location and trip details with a contact, and call emergency numbers. */
 export default function Sos() {
   const { tenantSlug } = useTenant();
   const numbers = useQuery(api.catalog.emergencyNumbers, { tenantSlug }) ?? BUNDLED;
+  const bookings = useQuery(api.bookings.mine, {});
+  const logSos = useMutation(api.safety.logSos);
+  const [sharing, setSharing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const active = bookings?.find((b) => b.status === 'in_progress' || b.status === 'accepted') ?? null;
+
+  async function onShare() {
+    setSharing(true);
+    setError(null);
+    try {
+      await shareSos(
+        active
+          ? { bookingId: active._id, driverName: active.driver?.name, plate: active.driver?.plate, vehicle: active.driver?.vehicleDescription, tripCode: active.tripCode, destination: active.destinationName }
+          : { bookingId: null },
+        logSos,
+      );
+    } catch {
+      setError(SOS_FALLBACK_ERROR);
+    } finally {
+      setSharing(false);
+    }
+  }
 
   return (
     <Screen>
@@ -24,7 +48,13 @@ export default function Sos() {
         <Text weight="extrabold" className="mt-5 text-2xl tracking-tight">
           Emergency help
         </Text>
-        <Text className="mt-2 text-center text-sm text-muted">Call for help now. Sharing your live location with your emergency contacts is coming next.</Text>
+        <Text className="mt-2 text-center text-sm text-muted">
+          {active ? 'Share your location and trip details (driver, plate, trip code) with someone you trust.' : 'Share your location with someone you trust, or call for help.'}
+        </Text>
+      </View>
+      <View className="mt-6 px-6">
+        <Button title="Share my location" variant="danger" icon={<Share2 size={18} color={colors.white} />} loading={sharing} onPress={() => void onShare()} />
+        {error ? <Text className="mt-2 text-center text-sm text-danger">{error}</Text> : null}
       </View>
       <View className="mt-8 gap-3 px-6">
         {numbers.map((n) => (
@@ -39,7 +69,7 @@ export default function Sos() {
             {n.verified ? (
               <Pressable
                 accessibilityLabel={`Call ${n.label}`}
-                onPress={() => void Linking.openURL(`tel:${n.number}`)}
+                onPress={() => void Linking.openURL(`tel:${n.number}`).catch(() => setError(`Could not open the dialer. Dial ${n.number} yourself.`))}
                 className="h-12 w-12 items-center justify-center rounded-full bg-danger active:opacity-80">
                 <Phone size={20} color={colors.white} />
               </Pressable>

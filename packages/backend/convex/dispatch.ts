@@ -16,7 +16,7 @@ import {
   queueDoc,
   requireOpenOfferWindow,
 } from "./lib/dispatch";
-import { settingsInForce } from "./lib/tenant";
+import { settingsInForce, tourCutoffFor } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 
 // ───────────────────────── helpers ─────────────────────────
@@ -30,6 +30,15 @@ async function requireDriver(ctx: QueryCtx) {
     .unique();
   if (!driver) throw new ConvexError({ code: "not_a_driver" });
   if (driver.status !== "approved") throw new ConvexError({ code: "driver_not_approved", status: driver.status });
+  return { profile, driver };
+}
+
+/** Like requireDriver, but a driver suspended mid-trip may still end the trip under way. */
+async function requireDriverFinishingTrip(ctx: QueryCtx) {
+  const profile = await requirePermission(ctx, "offer:respond");
+  const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", profile._id)).unique();
+  if (!driver) throw new ConvexError({ code: "not_a_driver" });
+  if (driver.status !== "approved" && driver.status !== "suspended") throw new ConvexError({ code: "driver_not_approved", status: driver.status });
   return { profile, driver };
 }
 
@@ -57,13 +66,18 @@ async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
     kind: b.kind,
     status: b.status,
     pickup: b.pickup,
-    destinationName: destination?.name ?? tour?.name ?? "",
+    destinationName: b.dropoffName ?? destination?.name ?? tour?.name ?? "",
     fare: b.quote.fare,
     feeShare: b.quote.driverShare - b.quote.fare,
     // Drivers see the tourist's first name only (privacy).
     touristFirstName: tourist?.name.split(" ")[0] ?? "Tourist",
+    tour: tour ? { stops: tour.stops, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, durationHours: tour.durationHours } : null,
+    overtime: b.overtime ?? null,
   };
 }
+
+/** Cash the driver collects: the fare plus overtime the tourist confirmed. */
+export const cashFor = (b: Doc<"bookings">) => b.quote.fare + (b.overtime?.status === "confirmed" ? b.overtime.amount : 0);
 
 async function driverCard(ctx: QueryCtx, driverId: Id<"drivers">) {
   const d = await ctx.db.get("drivers", driverId);
@@ -144,8 +158,8 @@ export const expireOffer = internalMutation({
   },
 });
 
-async function ownTrip(ctx: QueryCtx, bookingId: Id<"bookings">) {
-  const { driver } = await requireDriver(ctx);
+async function ownTrip(ctx: QueryCtx, bookingId: Id<"bookings">, finishing = false) {
+  const { driver } = finishing ? await requireDriverFinishingTrip(ctx) : await requireDriver(ctx);
   const booking = await ctx.db.get("bookings", bookingId);
   if (!booking || booking.driverId !== driver._id) throw new ConvexError({ code: "booking_not_found" });
   return { driver, booking };
@@ -204,7 +218,7 @@ export const endTrip = mutation({
   args: { bookingId: v.id("bookings"), clientEventId: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { booking, driver } = await ownTrip(ctx, args.bookingId);
+    const { booking, driver } = await ownTrip(ctx, args.bookingId, true);
     return await endAssignedTrip(ctx, booking, driver, args.clientEventId);
   },
 });
@@ -227,6 +241,20 @@ async function completedOnDate(ctx: QueryCtx, driver: Doc<"drivers">, date: stri
   }
   return bookings;
 }
+
+/**
+ * The signed-in driver's account status. Never throws for a driver, so the app can explain a
+ * pending application or a suspension instead of failing (driverHome needs an approved driver).
+ */
+export const driverAccount = query({
+  args: {},
+  handler: async (ctx) => {
+    const profile = await requirePermission(ctx, "offer:respond");
+    const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", profile._id)).unique();
+    if (!driver) return null;
+    return { status: driver.status, name: profile.name, plate: driver.plate };
+  },
+});
 
 /** Everything the driver home screen needs, live. `onDate` = tenant-local today (queries can't read the clock). */
 export const driverHome = query({
@@ -266,7 +294,7 @@ export const driverHome = query({
       trip: active ? { ...(await bookingSummary(ctx, active)), tripCodeLength: active.tripCode.length } : null,
       today: {
         trips: todays.length,
-        cashFares: todays.reduce((s, b) => s + b.quote.fare, 0),
+        cashFares: todays.reduce((s, b) => s + cashFor(b), 0),
         feeShare: todays.reduce((s, b) => s + (b.quote.driverShare - b.quote.fare), 0),
       },
     };
@@ -297,7 +325,9 @@ async function requireAssistedTrip(ctx: QueryCtx, bookingId: Id<"bookings">) {
   const booking = await ctx.db.get("bookings", bookingId);
   if (!booking?.driverId || booking.tenantId !== me.tenantId) throw new ConvexError({ code: "booking_not_found" });
   const driver = await ctx.db.get("drivers", booking.driverId);
-  if (!driver || driver.tenantId !== me.tenantId || !(await isAssistedTrip(ctx, booking, driver))) {
+  // A suspended driver's trip under way is finished by the dispatcher (the driver app is locked).
+  const suspendedMidTrip = driver?.status === "suspended" && booking.status === "in_progress";
+  if (!driver || driver.tenantId !== me.tenantId || !(suspendedMidTrip || (await isAssistedTrip(ctx, booking, driver)))) {
     throw new ConvexError({ code: "not_an_assisted_trip" });
   }
   return { booking, driver };
@@ -353,6 +383,11 @@ export const board = query({
       .query("drivers")
       .withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "approved"))
       .take(200);
+    // Suspended drivers still on a trip stay visible so the dispatcher can finish it.
+    const suspended = await ctx.db
+      .query("drivers")
+      .withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "suspended"))
+      .take(200);
     const rideLine = await lineView("ride");
     const inLine = new Set(rideLine.map((d) => d.driverId));
     const onTrip = [];
@@ -365,9 +400,16 @@ export const board = query({
           ...(await driverCard(ctx, d._id)),
           trip: await bookingSummary(ctx, b),
           assisted: can(me.activeRole, "offer:respond_for_driver") && await isAssistedTrip(ctx, b, d),
+          suspended: false,
         });
       }
       else offDuty.push(await driverCard(ctx, d._id));
+    }
+    for (const d of suspended) {
+      const b = await activeBookingForDriver(ctx, d._id);
+      if (b?.status === "in_progress") {
+        onTrip.push({ ...(await driverCard(ctx, d._id)), trip: await bookingSummary(ctx, b), assisted: can(me.activeRole, "offer:respond_for_driver"), suspended: true });
+      }
     }
     const waiting = (
       await ctx.db

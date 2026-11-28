@@ -2,7 +2,8 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 
 import { components } from "./_generated/api";
-import { mutation, query } from "./_generated/server";
+import { env, mutation, query } from "./_generated/server";
+import { emailSettingsProblems } from "./lib/emailSettings";
 import { role } from "./schema";
 import { optionalProfile, requireProfile } from "./lib/auth";
 
@@ -97,4 +98,11 @@ export const switchRole = mutation({
     await ctx.db.patch("profiles", p._id, { activeRole: args.role });
     return null;
   },
+});
+
+/** Public: which sign-in methods this deployment offers (a hosted demo may run without email). */
+export const signInOptions = query({
+  args: {},
+  returns: v.object({ email: v.boolean() }),
+  handler: async () => ({ email: emailSettingsProblems(env).length === 0 }),
 });

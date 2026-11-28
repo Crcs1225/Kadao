@@ -65,8 +65,14 @@ export const consoleFor = (role: WebRole): ConsoleInfo => {
   return info;
 };
 
+/**
+ * The admin also opens the dispatcher and LGU views. Not the resort or accountant consoles:
+ * those act on the owner's own listing and on refunds, which the admin role has no rights to.
+ */
+const ADMIN_CAN_OPEN: readonly WebRole[] = ["admin", "toda_dispatcher", "lgu_viewer"];
+
 export function canOpenConsole(role: Role, consoleRole: WebRole) {
-  return role === "admin" || role === consoleRole;
+  return role === consoleRole || (role === "admin" && ADMIN_CAN_OPEN.includes(consoleRole));
 }
 
 export function allowedConsoles(role: Role) {

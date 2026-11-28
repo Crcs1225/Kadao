@@ -43,6 +43,19 @@
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": false
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Kadao shares your location only when you press SOS, so your contact can find you."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Kadao attaches a photo to a report only if you choose one.",
+          "cameraPermission": false
+        }
       ]
     ],
     "experiments": {

@@ -4,7 +4,7 @@ import { useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { ChevronRight, Hotel, MapPin, ShieldCheck, User } from 'lucide-react-native';
+import { ChevronRight, Hotel, MapPin, Route, ShieldCheck, User } from 'lucide-react-native';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Card, GradientCard, IconBox, RatingPill, Screen, SectionHeader, Text } from '@/components/ui';
@@ -45,12 +45,12 @@ export default function Home() {
           </IconBox>
           <View>
             <Text weight="bold" className="text-lg leading-tight text-white">
-              Book a Ride{'\n'}or Tour
+              Book a{'\n'}Ride
             </Text>
             <Text className="mt-1 text-xs text-white/80">Affiliated TODA drivers</Text>
           </View>
         </GradientCard>
-        <GradientCard variant="resort">
+        <GradientCard variant="resort" onPress={() => router.push('/tourist/resorts')}>
           <IconBox tone="white">
             <Hotel size={22} color={colors.primary} />
           </IconBox>
@@ -58,9 +58,22 @@ export default function Home() {
             <Text weight="bold" className="text-lg leading-tight">
               Browse{'\n'}Resorts
             </Text>
-            <Text className="mt-1 text-xs text-muted">Verified local stays · soon</Text>
+            <Text className="mt-1 text-xs text-muted">Verified local stays</Text>
           </View>
         </GradientCard>
+      </View>
+
+      <View className="mt-4 px-6">
+        <Card onPress={() => router.push('/tourist/tours')} className="flex-row items-center gap-4">
+          <IconBox>
+            <Route size={22} color={colors.primary} />
+          </IconBox>
+          <View className="flex-1">
+            <Text weight="bold">Tour packages</Text>
+            <Text className="text-xs text-muted">Fixed TODA routes · cash to your driver</Text>
+          </View>
+          <ChevronRight size={18} color={colors.faint} />
+        </Card>
       </View>
 
       <View className="mt-10">

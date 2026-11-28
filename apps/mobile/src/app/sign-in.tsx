@@ -7,7 +7,7 @@ import {
   useStartPasswordRecovery,
 } from '@convex-dev/auth/methods/email-password/react';
 import { useSignInWithUsernamePassword } from '@convex-dev/auth/methods/username-password/react';
-import { useConvexAuth, useMutation } from 'convex/react';
+import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
 import { Mail, MailCheck, MapPin, User } from 'lucide-react-native';
@@ -36,6 +36,8 @@ export default function SignIn() {
   const ensureProfile = useMutation(api.me.ensureProfile);
   const { isAuthenticated } = useConvexAuth();
   const [mode, setMode] = useState<Mode>('signIn');
+  // A hosted demo without a verified email sender offers username sign-in only.
+  const emailAvailable = useQuery(api.me.signInOptions, {})?.email ?? true;
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -178,18 +180,22 @@ export default function SignIn() {
                 disabled={!canSubmit}
                 onPress={() => void submit()}
               />
-              {mode === 'signIn' ? (
+              {mode === 'signIn' && emailAvailable ? (
                 <Pressable onPress={() => switchMode('forgot')} className="items-center py-1">
                   <Text weight="semibold" className="text-sm text-muted">
                     Forgot password?
                   </Text>
                 </Pressable>
               ) : null}
-              <Pressable onPress={() => switchMode(mode === 'signIn' ? 'signUp' : 'signIn')} className="items-center py-2">
-                <Text weight="semibold" className="text-sm text-primary">
-                  {mode === 'signIn' ? 'New here? Create account' : 'Have an account? Sign in'}
-                </Text>
-              </Pressable>
+              {emailAvailable || mode !== 'signIn' ? (
+                <Pressable onPress={() => switchMode(mode === 'signIn' ? 'signUp' : 'signIn')} className="items-center py-2">
+                  <Text weight="semibold" className="text-sm text-primary">
+                    {mode === 'signIn' ? 'New here? Create account' : 'Have an account? Sign in'}
+                  </Text>
+                </Pressable>
+              ) : (
+                <Text className="text-center text-xs text-muted">Demo: sign in with a demo username. Email sign-up opens once the Kadao domain is set up.</Text>
+              )}
             </Card>
           )}
 

@@ -3,32 +3,13 @@ import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { notify, refundToCredit, withdrawOffers } from "./lib/booking";
-import { dispatchWaiting, offerNext } from "./lib/dispatch";
+import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
+import { dispatchWaiting } from "./lib/dispatch";
 import { appendCredit, availableCredit } from "./lib/ledger";
-import { fareTableFor, settingsInForce } from "./lib/tenant";
-import { DAY_MS, localDate } from "./lib/time";
-
-const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const randomCode = () => "BLN-" + Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
-
-/** Trip codes must be unique: drivers verify them offline. Retries, then lengthens the code. */
-async function uniqueTripCode(ctx: QueryCtx): Promise<string> {
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const code = randomCode();
-    const taken = await ctx.db
-      .query("bookings")
-      .withIndex("by_tripCode", (q) => q.eq("tripCode", code))
-      .first();
-    if (!taken) return code;
-  }
-  return randomCode() + "-" + Date.now().toString(36).slice(-3).toUpperCase();
-}
-
-/** Unpaid bookings a tourist may hold at once (anti-spam; they never reach drivers). */
-const MAX_UNPAID = 3;
+import { fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
   const me = await requireProfile(ctx);
@@ -53,24 +34,9 @@ export const createRide = mutation({
     const me = await requirePermission(ctx, "booking:create");
     const now = Date.now();
     const pickupAt = args.pickupAt ?? now;
-    if (!Number.isSafeInteger(pickupAt) || pickupAt < now - 5 * 60 * 1000 || pickupAt >= now + 2 * DAY_MS) {
-      throw new ConvexError({ code: "advance_booking_unavailable" });
-    }
-    const today = localDate(now);
-    const tomorrow = localDate(now + DAY_MS);
-    const pickupDay = localDate(pickupAt);
-    if (pickupDay !== today && pickupDay !== tomorrow) {
-      throw new ConvexError({ code: "advance_booking_unavailable" });
-    }
-    if (args.pickup.trim().length === 0 || args.pickup.length > 120) throw new ConvexError({ code: "invalid_pickup" });
-
-    const unpaid = await ctx.db
-      .query("bookings")
-      .withIndex("by_touristId_and_status", (q) => q.eq("touristId", me._id).eq("status", "pending_payment"))
-      .take(MAX_UNPAID);
-    if (unpaid.length >= MAX_UNPAID) {
-      throw new ConvexError({ code: "too_many_unpaid" });
-    }
+    const pickupDay = pickupDayFor(pickupAt, now);
+    const pickup = cleanPickup(args.pickup);
+    await assertUnpaidLimit(ctx, me._id);
 
     const tenant = await ctx.db.get("tenants", me.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
@@ -81,11 +47,7 @@ export const createRide = mutation({
     }
     const q = quoteRide(table, args.destinationSlug, config);
 
-    const terminal = await ctx.db
-      .query("terminals")
-      .withIndex("by_tenantId", (x) => x.eq("tenantId", tenant._id))
-      .first();
-    if (!terminal) throw new ConvexError({ code: "no_terminal" });
+    const terminal = await terminalForTenant(ctx, tenant._id);
 
     return await ctx.db.insert("bookings", {
       tenantId: tenant._id,
@@ -93,7 +55,7 @@ export const createRide = mutation({
       terminalId: terminal._id,
       kind: "ride",
       status: "pending_payment",
-      pickup: args.pickup.trim(),
+      pickup,
       ...(args.pickupAt !== null ? { pickupAt } : {}),
       destinationSlug: args.destinationSlug,
       tourId: null,
@@ -164,11 +126,6 @@ export const payBookingFee = mutation({
   },
 });
 
-async function startDispatch(ctx: MutationCtx, booking: Doc<"bookings">) {
-  await notify(ctx, booking, "Finding your driver", "Your booking fee is paid. We're offering your ride to the next TODA driver in line.");
-  await offerNext(ctx, booking._id);
-}
-
 export const dispatchScheduledRide = internalMutation({
   args: { bookingId: v.id("bookings") },
   returns: v.null(),
@@ -230,10 +187,13 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     pickup: b.pickup,
     pickupAt: b.pickupAt ?? null,
     dispatchScheduled: b.status === "offering" && b.dispatchScheduled === true,
-    destinationName: destination?.name ?? tour?.name ?? "",
+    destinationName: b.dropoffName ?? destination?.name ?? tour?.name ?? "",
     quote: b.quote,
     tripCode: b.tripCode,
     driver,
+    tour: tour ? { _id: tour._id, stops: tour.stops, durationHours: tour.durationHours, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, returnFee: tour.returnFee } : null,
+    overtime: b.overtime ?? null,
+    requestedByResort: b.requestedByResortId !== undefined,
   };
 }
 

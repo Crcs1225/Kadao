@@ -10,7 +10,7 @@ Related: [phase-0 blockers B-01..B-07](phase-0-demo-mvp.md), [open questions Q1.
 
 1. **Decide the domain name and buy it** (§2). Everything else (email, web address, store IDs, privacy policy URL) depends on it.
 2. **Create the provider accounts** (§1) and store the keys in a password manager. Never in the repo or chat.
-3. **Hosted demo** (week 3, D-13): Convex cloud + web hosting with demo logins on, for presenting to TODA and LGU.
+3. **Hosted demo** (week 3, D-13): Convex cloud + web hosting with demo logins on, for presenting to TODA and LGU. Steps: [docs/demo/deploy.md](../demo/deploy.md). Use a **separate Convex project** for production later; the demo one has demo accounts and DEMO_MODE.
 4. **Legal and agreements** in parallel (§5): TODA, LGU, privacy, business registration. These take the longest.
 5. **Payments and SMS** (§1) once the business is registered; providers require it.
 6. **Production setup** (§3, §4), then the security items (§6) and the launch dry run (§8).
@@ -55,6 +55,7 @@ The backend refuses to deploy to any cloud deployment while the three email sett
 | `NEXT_PUBLIC_CONVEX_URL` | Web host | `http://127.0.0.1:3210` | demo Convex URL | production Convex URL |
 | `NEXT_PUBLIC_APP_SCHEME` | Web host | `kadao` | `kadao` | `kadao` |
 | `NEXT_PUBLIC_DEMO_LOGINS` | Web host | (dev shows them) | `true` | **unset** |
+| `DEMO_MODE` | Convex env | (local allows reset) | `true` | **unset** ("Reset demo data" stays disabled) |
 | `EXPO_PUBLIC_CONVEX_URL` | EAS build profile | PC LAN IP | demo Convex URL | production Convex URL |
 | Payment keys (`PAYMENT_*`) | Convex env | — | sandbox | live (C-08) |
 | `SEMAPHORE_API_KEY` | Convex env | — | — | when SMS ships (C-09) |
@@ -98,6 +99,8 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 | SEC-07 | External penetration test; fix high and critical findings | P1-19 | Before launch |
 | SEC-08 | `https://` app links instead of the `kadao://` scheme | A custom scheme can be claimed by another app. Today that is harmless (a link needs the secret kept by the phone that started), but https links are cleaner and open the app directly | With D-06 |
 | SEC-09 | Phone-number sign-in (SMS code) for tourists and drivers | Planned sign-in for the pilot | With C-09 |
+| SEC-10 | Report photos: bind an upload to the reporter, and delete uploads whose report was never sent | Convex upload URLs are not tied to a user, so a report could reference another upload's ID (IDs are unguessable, so low risk), and a photo whose report failed stays in storage | Before public launch |
+| SEC-11 | LGU pilot metrics beyond 5,000 rows per status | The bookings-per-day chart reads by date and is exact; the completion and acceptance percentages read the newest 5,000 rows. Fine for the pilot; use an aggregate (e.g. `@convex-dev/aggregate`) for a whole season | When a tenant passes ~5,000 trips |
 
 ## 7. Demo shortcuts to replace before launch
 

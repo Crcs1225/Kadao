@@ -25,7 +25,12 @@ export const run = internalMutation({
       .unique();
     if (existing && !args.force) return { seeded: false, reason: "already seeded" };
     if (existing) await wipeAll(ctx);
+    return await seedDemo(ctx);
+  },
+});
 
+/** Insert the Bolinao demo tenant. Expects an empty database (see wipeAll). */
+export async function seedDemo(ctx: MutationCtx) {
     const tenantId = await ctx.db.insert("tenants", {
       slug: BOLINAO_PILOT.id,
       name: BOLINAO_PILOT.name,
@@ -101,6 +106,7 @@ export const run = internalMutation({
           vehicle: "tricycle",
           vehicleDescription: ["Blue", "Red", "Green", "Yellow"][i % 4] + " Tricycle",
           rating: Math.round((4.5 + (i % 5) / 10) * 10) / 10,
+          ratingCount: 20 + i * 3,
           tripCount: 80 + i * 23,
           yearsActive: 1 + (i % 7),
           status: "approved",
@@ -109,6 +115,13 @@ export const run = internalMutation({
         }),
       );
     }
+
+    // One new applicant waiting for admin approval (D-10).
+    const applicant = await profile("driver16", "Paolo Lim", ["driver"]);
+    await ctx.db.insert("drivers", {
+      tenantId, profileId: applicant, todaMemberNo: "TODA-116", plate: "BLN 1016", vehicle: "tricycle",
+      vehicleDescription: "White Tricycle", rating: 0, ratingCount: 0, tripCount: 0, yearsActive: 2, status: "pending", hasSmartphone: true,
+    });
 
     for (const rotation of ["ride", "tour"] as const) {
       await ctx.db.insert("queues", { tenantId, terminalId, rotation, line: [], skipsUsed: {}, skipsDate: "" });
@@ -128,17 +141,22 @@ export const run = internalMutation({
 
     const resortOwner = await profile("resort", "Demo Resort Owner", ["resort"]);
     const resortRows = [
-      { name: "Patar Seaside Cottages", rating: 4.6, permit: { status: "on_file" as const, expiresOn: "2027-12-31" } },
-      { name: "Lighthouse View Inn", rating: 4.3, permit: { status: "on_file" as const, expiresOn: "2027-06-30" } },
-      { name: "Falls Garden Rooms", rating: 4.8, permit: { status: "in_process" as const, expiresOn: null } },
-      { name: "Cove Homestay", rating: 4.1, permit: null },
+      { name: "Patar Seaside Cottages", rating: 4.6, zone: "patar", permit: { status: "on_file" as const, expiresOn: "2027-12-31" },
+        description: "Beachfront cottages on Patar's white sand, a short walk from the lighthouse road." },
+      { name: "Lighthouse View Inn", rating: 4.3, zone: "lighthouse", permit: { status: "on_file" as const, expiresOn: "2027-06-30" },
+        description: "Simple rooms on the hill with a view of the Cape Bolinao lighthouse." },
+      { name: "Falls Garden Rooms", rating: 4.8, zone: "falls", permit: { status: "in_process" as const, expiresOn: null },
+        description: "Garden rooms near Bolinao Falls. Business permit in process." },
+      { name: "Cove Homestay", rating: 4.1, zone: "enchanted-cave", permit: null,
+        description: "Family-run homestay near the Enchanted Cave. No permit on file." },
     ];
     for (const [i, r] of resortRows.entries()) {
       const resortId = await ctx.db.insert("resorts", {
         tenantId,
         ownerId: i === 0 ? resortOwner : null,
         name: r.name,
-        description: "Demo listing.",
+        description: r.description,
+        fareDestinationSlug: r.zone,
         rating: r.rating,
         ratingCount: 10 + i * 7,
         permit: r.permit,
@@ -148,16 +166,15 @@ export const run = internalMutation({
     }
 
     return { seeded: true, drivers: driverIds.length, resorts: resortRows.length, tours: tourRows.length };
-  },
-});
+}
 
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "reviews", "reports",
-  "ledgerEntries", "auditLog",
+  "ledgerEntries", "auditLog", "sosEvents",
 ] as const;
 
-async function wipeAll(ctx: MutationCtx) {
+export async function wipeAll(ctx: MutationCtx) {
   let deleted = 0;
   for (const table of ALL_TABLES) {
     for await (const doc of ctx.db.query(table)) {

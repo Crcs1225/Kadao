@@ -103,7 +103,7 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
       ) : (
         <label className="flex items-center gap-2 py-1">
           <input type="checkbox" required checked={cashReceived} onChange={(event) => setCashReceived(event.target.checked)} />
-          Driver received {formatPeso(trip.fare)} in cash
+          Driver received {formatPeso(trip.fare + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0))} in cash
         </label>
       )}
       <button type="submit" disabled={pending || !canSubmit} className="rounded-input bg-primary px-3 py-1 font-bold text-white disabled:opacity-50">
@@ -242,6 +242,7 @@ export function DispatcherBoard() {
             {board.onTrip.map((d) => (
               <li key={d.driverId}>
                 <b>{d.name}</b> ({d.plate}) · {d.trip.status === "in_progress" ? "on trip to" : "picking up for"} {d.trip.destinationName}
+                {d.suspended ? <span className="ml-2 rounded-full bg-danger-soft px-2 text-xs font-semibold text-danger">suspended · finish this trip here</span> : null}
                 {d.assisted ? <AssistedTripControls key={d.trip.status} trip={d.trip} onAction={act} /> : null}
               </li>
             ))}
