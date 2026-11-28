@@ -1,81 +1,52 @@
 import { api } from '@kadao/backend/api';
 import { colors, diagonal, gradients } from '@kadao/ui';
 import {
-  useSignInWithUsernamePassword,
-  useSignUpWithUsernamePassword,
-  type SignInWithUsernamePasswordResult,
-  type SignUpWithUsernamePasswordResult,
-} from '@convex-dev/auth/methods/username-password/react';
+  useSignInWithEmailPassword,
+  useSignUpWithEmailPassword,
+  useStartPasswordRecovery,
+} from '@convex-dev/auth/methods/email-password/react';
+import { useSignInWithUsernamePassword } from '@convex-dev/auth/methods/username-password/react';
 import { useMutation } from 'convex/react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { KeyRound, MapPin, User } from 'lucide-react-native';
+import { KeyRound, Mail, MailCheck, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 
 import { Button, Card, Chip, Input, Label, Screen, Text } from '@/components/ui';
+import { describeAuthError } from '@/lib/auth-errors';
 import { errorMessage } from '@/lib/format';
 
-type Failure =
-  | Extract<SignInWithUsernamePasswordResult, { status: 'error' }>['userError']
-  | Extract<SignUpWithUsernamePasswordResult, { status: 'error' }>['userError'];
+type Mode = 'signIn' | 'signUp' | 'forgot';
 
-function describe(e: Failure): string {
-  switch (e.error) {
-    case 'INVALID_CREDENTIALS':
-      return 'Wrong username or password.';
-    case 'USER_NOT_FOUND':
-      return 'No account with that username yet. Tap "Create account".';
-    case 'RATE_LIMITED':
-      return `Too many attempts. Try again in ${Math.ceil(e.retryAfterMs / 1000)} s.`;
-    case 'PASSWORD_TOO_SHORT':
-      return `Password must be at least ${e.minimumLength} characters.`;
-    case 'PASSWORD_TOO_LONG':
-      return `Password must be at most ${e.maximumLength} characters.`;
-    case 'PASSWORD_HAS_SURROUNDING_WHITESPACE':
-      return 'Password cannot start or end with a space.';
-    case 'PASSWORD_TOO_COMMON':
-      return 'That password is too common. Choose another.';
-    case 'USERNAME_TOO_SHORT':
-      return `Username must be at least ${e.minimumLength} characters.`;
-    case 'USERNAME_TOO_LONG':
-      return `Username must be at most ${e.maximumLength} characters.`;
-    case 'USERNAME_HAS_SURROUNDING_WHITESPACE':
-      return 'Username cannot start or end with a space.';
-    case 'USERNAME_HAS_INVALID_CHARACTERS':
-      return 'Username has characters that are not allowed.';
-    case 'USERNAME_TAKEN':
-      return 'That username is taken.';
-    case 'OTHER_ERROR':
-      return 'Could not reach the server. Check your connection.';
-    default:
-      e satisfies never;
-      return 'Sign-in failed.';
-  }
-}
+const TITLES: Record<Mode, string> = { signIn: 'Sign in', signUp: 'Create account', forgot: 'Forgot password' };
 
+/**
+ * Tourists sign up and sign in with email (Resend sends the email check and reset links).
+ * Demo and staff accounts (driver01, dispatcher, …) sign in with their username.
+ */
 export default function SignIn() {
-  const { signIn, pending: signingIn } = useSignInWithUsernamePassword(api.auth);
-  const { signUp, pending: signingUp } = useSignUpWithUsernamePassword(api.auth);
+  const { signIn: signInUsername, pending: p1 } = useSignInWithUsernamePassword(api.auth);
+  const { signIn: signInEmail, pending: p2 } = useSignInWithEmailPassword(api.auth);
+  const { signUp, pending: p3 } = useSignUpWithEmailPassword(api.auth);
+  const { startPasswordRecovery, pending: p4 } = useStartPasswordRecovery(api.auth);
   const ensureProfile = useMutation(api.me.ensureProfile);
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
-  const [username, setUsername] = useState('');
+  const [mode, setMode] = useState<Mode>('signIn');
+  const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<{ email: string; purpose: 'signUp' | 'forgot' } | null>(null);
+  const busy = p1 || p2 || p3 || p4;
+  const trimmed = login.trim();
+  const isEmail = trimmed.includes('@');
 
-  async function submit(creds = { username: username.trim(), password }, demo = false) {
+  function switchMode(next: Mode) {
+    setMode(next);
     setError(null);
-    const result: SignInWithUsernamePasswordResult | SignUpWithUsernamePasswordResult =
-      mode === 'signUp' && !demo ? await signUp(creds) : await signIn(creds);
-    if (result.status !== 'complete') {
-      // Demo accounts are provisioned by the backend (seed:demoAccounts), never signed up from the app.
-      setError(
-        demo && result.userError.error === 'USER_NOT_FOUND'
-          ? 'Demo accounts are not set up yet. Run: npx convex run seed:demoAccounts'
-          : describe(result.userError),
-      );
-      return;
-    }
+    setSentTo(null);
+  }
+
+  async function finishSignIn() {
     try {
       await ensureProfile({});
       router.replace('/');
@@ -84,7 +55,38 @@ export default function SignIn() {
     }
   }
 
-  const busy = signingIn || signingUp;
+  async function submit(demo?: { username: string; password: string }) {
+    if (busy) return;
+    setError(null);
+    if (demo) {
+      const result = await signInUsername(demo);
+      if (result.status === 'complete') return finishSignIn();
+      return setError(
+        result.userError.error === 'USER_NOT_FOUND'
+          ? 'Demo accounts are not set up yet. Run: npx convex run seed:demoAccounts'
+          : describeAuthError(result.userError),
+      );
+    }
+    if (mode === 'signIn') {
+      const result = isEmail
+        ? await signInEmail({ email: trimmed, password })
+        : await signInUsername({ username: trimmed, password });
+      if (result.status === 'complete') return finishSignIn();
+      return setError(describeAuthError(result.userError));
+    }
+    if (mode === 'signUp') {
+      const result = await signUp({ email: trimmed, password });
+      if (result.success) return setSentTo({ email: trimmed, purpose: 'signUp' });
+      return setError(describeAuthError(result.userError));
+    }
+    const result = await startPasswordRecovery({ email: trimmed });
+    if (result.success) return setSentTo({ email: result.sentTo, purpose: 'forgot' });
+    // Same message whether or not the account exists, so the screen does not reveal who has one.
+    if (result.userError.error === 'EMAIL_NOT_FOUND') return setSentTo({ email: trimmed, purpose: 'forgot' });
+    return setError(describeAuthError(result.userError));
+  }
+
+  const canSubmit = mode === 'forgot' ? isEmail : mode === 'signUp' ? isEmail && password.length > 0 : trimmed.length > 0 && password.length > 0;
 
   return (
     <Screen>
@@ -101,43 +103,71 @@ export default function SignIn() {
             Welcome to Bolinao
           </Text>
           <Text weight="extrabold" className="text-3xl tracking-tight">
-            {mode === 'signIn' ? 'Sign in' : 'Create account'}
+            {TITLES[mode]}
           </Text>
 
-          <Card className="mt-8 gap-3">
-            <Input
-              icon={<User size={18} color={colors.faint} />}
-              placeholder="Username"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="username"
-              value={username}
-              onChangeText={setUsername}
-            />
-            <Input
-              icon={<KeyRound size={18} color={colors.faint} />}
-              placeholder="Password"
-              secureTextEntry
-              autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
-              value={password}
-              onChangeText={setPassword}
-              onSubmitEditing={() => void submit()}
-            />
-            {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-            <Button
-              title={mode === 'signIn' ? 'Sign in' : 'Create account'}
-              loading={busy}
-              disabled={!username.trim() || !password}
-              onPress={() => void submit()}
-            />
-            <Pressable onPress={() => setMode(mode === 'signIn' ? 'signUp' : 'signIn')} className="items-center py-2">
-              <Text weight="semibold" className="text-sm text-primary">
-                {mode === 'signIn' ? 'New here? Create account' : 'Have an account? Sign in'}
+          {sentTo ? (
+            <Card className="mt-8 items-center gap-3">
+              <MailCheck size={36} color={colors.primary} />
+              <Text weight="bold" className="text-center text-lg">
+                Check your email
               </Text>
-            </Pressable>
-          </Card>
+              <Text className="text-center text-sm text-muted">
+                {sentTo.purpose === 'signUp'
+                  ? `We sent a link to ${sentTo.email}. Open it on this phone to finish creating your account.`
+                  : `If there is an account for ${sentTo.email}, we sent it a link. Open it on this phone to choose a new password.`}
+              </Text>
+              <Text className="text-center text-xs text-faint">No email? Check your spam folder, or try again in a minute.</Text>
+              <Button title="Back to sign in" variant="outline" className="self-stretch" onPress={() => switchMode('signIn')} />
+            </Card>
+          ) : (
+            <Card className="mt-8 gap-3">
+              <Input
+                icon={<Mail size={18} color={colors.faint} />}
+                placeholder={mode === 'signIn' ? 'Email or username' : 'Email'}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType={mode === 'signIn' ? 'default' : 'email-address'}
+                autoComplete={mode === 'signIn' ? 'username' : 'email'}
+                value={login}
+                onChangeText={setLogin}
+              />
+              {mode !== 'forgot' ? (
+                <Input
+                  icon={<KeyRound size={18} color={colors.faint} />}
+                  placeholder="Password"
+                  secureTextEntry
+                  autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
+                  value={password}
+                  onChangeText={setPassword}
+                  onSubmitEditing={() => void submit()}
+                />
+              ) : (
+                <Text className="text-sm text-muted">We will email you a link to choose a new password.</Text>
+              )}
+              {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+              <Button
+                title={mode === 'forgot' ? 'Send reset link' : TITLES[mode]}
+                loading={busy}
+                disabled={!canSubmit}
+                onPress={() => void submit()}
+              />
+              {mode === 'signIn' ? (
+                <Pressable onPress={() => switchMode('forgot')} className="items-center py-1">
+                  <Text weight="semibold" className="text-sm text-muted">
+                    Forgot password?
+                  </Text>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={() => switchMode(mode === 'signIn' ? 'signUp' : 'signIn')} className="items-center py-2">
+                <Text weight="semibold" className="text-sm text-primary">
+                  {mode === 'signIn' ? 'New here? Create account' : 'Have an account? Sign in'}
+                </Text>
+              </Pressable>
+            </Card>
+          )}
 
-          {__DEV__ ? (
+          {__DEV__ && !sentTo ? (
             <View className="mt-8">
               <Label>Demo accounts</Label>
               <View className="mt-3 flex-row flex-wrap gap-2">
@@ -146,7 +176,7 @@ export default function SignIn() {
                   { username: 'driver01', label: 'Driver 01' },
                   { username: 'driver02', label: 'Driver 02' },
                 ].map(({ username, label }) => (
-                  <Chip key={username} label={label} onPress={() => void submit({ username, password: 'Bolinao-Demo-2026' }, true)} />
+                  <Chip key={username} label={label} onPress={() => void submit({ username, password: 'Bolinao-Demo-2026' })} />
                 ))}
               </View>
               <Text className="mt-3 text-xs text-faint">Demo only. Phone number sign-in with SMS code comes before the pilot.</Text>

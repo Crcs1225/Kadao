@@ -25,6 +25,6 @@ export default defineConfig({
     // Dispatch fixtures sign in several users through WASM password hashing.
     testTimeout: 60_000,
     env: { CONVEX_CLOUD_URL: "https://test.convex.cloud", CONVEX_SITE_URL: "https://test.convex.site" },
-    server: { deps: { inline: ["convex-test", "@convex-dev/auth", "@convex-dev/rate-limiter", "password-hash-wasm"] } },
+    server: { deps: { inline: ["convex-test", "@convex-dev/auth", "@convex-dev/rate-limiter", "@convex-dev/batch-worker","password-hash-wasm"] } },
   },
 });

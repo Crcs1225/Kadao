@@ -25,12 +25,16 @@ export const ensureProfile = mutation({
       .unique();
     if (linked) return linked._id;
 
+    // Username accounts (demo/staff) or email accounts (tourists). An email always contains "@",
+    // so it can never collide with a seeded username such as driver01 or admin.
     const username = await ctx.runQuery(components.authUsername.public.getUsername, { userId });
-    if (username === null) throw new ConvexError({ code: "username_missing" });
+    const email = username === null ? await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId }) : null;
+    const handle = username ?? email;
+    if (handle === null) throw new ConvexError({ code: "username_missing" });
 
     const seeded = await ctx.db
       .query("profiles")
-      .withIndex("by_username", (q) => q.eq("username", username))
+      .withIndex("by_username", (q) => q.eq("username", handle))
       .unique();
     if (seeded) throw new ConvexError({ code: "profile_reserved" });
 
@@ -42,8 +46,8 @@ export const ensureProfile = mutation({
     return await ctx.db.insert("profiles", {
       tenantId: tenant._id,
       userId,
-      username,
-      name: username,
+      username: handle,
+      name: username ?? handle.split("@")[0]!,
       phone: null,
       roles: ["tourist"],
       activeRole: "tourist",

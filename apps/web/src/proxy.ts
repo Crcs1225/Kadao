@@ -5,8 +5,12 @@ import { NextResponse } from "next/server";
 import { canOpenConsole, CONSOLES } from "@/lib/consoles";
 import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convexAuth";
 
+const EMAIL_LINK_PAGES = new Set(["/validate-email", "/reset-password"]);
+
 export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated }) => {
   const pathname = request.nextUrl.pathname;
+  // Landing pages of emailed links: opened from a tourist's inbox, before any sign-in.
+  if (EMAIL_LINK_PAGES.has(pathname)) return;
   const authenticated = await isAuthenticated();
   if (pathname === "/sign-in") {
     if (authenticated) return nextjsProxyRedirect(request, "/");

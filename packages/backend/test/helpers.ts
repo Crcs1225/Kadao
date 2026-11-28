@@ -3,6 +3,7 @@
 import { registerCore, sessionIdentity } from "@convex-dev/auth/test";
 import { registerPassword } from "@convex-dev/auth/components/password/test";
 import { registerUsername } from "@convex-dev/auth/components/username/test";
+import { registerEmail, registerResendStub } from "@convex-dev/auth/components/email/test";
 import { convexTest } from "convex-test";
 
 import { api, internal } from "../convex/_generated/api";
@@ -18,6 +19,8 @@ export async function seededBackend() {
   registerCore(t);
   registerPassword(t);
   registerUsername(t);
+  registerEmail(t);
+  registerResendStub(t);
   await t.mutation(internal.seed.run, {});
   return t;
 }

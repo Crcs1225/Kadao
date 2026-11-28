@@ -1,11 +1,14 @@
 import { setupConvexAuth } from "@convex-dev/auth/server";
+import { setupEmailPassword } from "@convex-dev/auth/methods/email-password/server";
 import { setupUsernamePassword } from "@convex-dev/auth/methods/username-password/server";
 
 import { components, internal } from "./_generated/api";
+import { env } from "./_generated/server";
 
 /**
- * Demo MVP sign-in: username + password (seeded demo accounts per role).
- * Phase 1 adds phone OTP for tourists and drivers.
+ * Sign-in methods:
+ * - username + password: seeded demo and staff accounts (driver01, dispatcher, admin, …)
+ * - email + password: tourists. Resend sends the email check and password-reset links.
  */
 const auth = setupConvexAuth({ component: components.auth });
 export const { signOut, refreshSession, isAuthenticated } = auth;
@@ -13,4 +16,31 @@ export const { signOut, refreshSession, isAuthenticated } = auth;
 export const { signUpWithUsernamePassword, signInWithUsernamePassword, changePassword } = setupUsernamePassword(auth, {
   component: components.authPassword,
   usernameComponent: components.authUsername,
+}).attachUserCallbacks({ createUser: internal.users.createUser });
+
+/** The web app hosts the landing pages; they finish in the browser or hand off to the mobile app. */
+const SITE_URL = (env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+
+export const {
+  signUpWithEmailPassword,
+  completeSignUpWithEmailPassword,
+  signInWithEmailPassword,
+  startPasswordRecovery,
+  checkPasswordRecovery,
+  completePasswordRecovery,
+} = setupEmailPassword(auth, {
+  component: components.authEmail,
+  passwordComponent: components.authPassword,
+  emailSender: {
+    kind: "resend",
+    sendEmail: components.resend.lib.sendEmail,
+    apiKey: env.RESEND_API_KEY ?? "",
+    // Resend's shared test sender works before a domain is verified (delivers only to the Resend account's own address).
+    from: env.AUTH_EMAIL_FROM ?? "Bolinao Travel <onboarding@resend.dev>",
+  },
+  urls: {
+    signUp: `${SITE_URL}/validate-email`,
+    changeEmail: `${SITE_URL}/confirm-email-change`,
+    recovery: `${SITE_URL}/reset-password`,
+  },
 }).attachUserCallbacks({ createUser: internal.users.createUser });

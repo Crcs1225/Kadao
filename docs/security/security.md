@@ -17,6 +17,8 @@ Owner: @Marc · Status: Proposed · Last reviewed: 2026-11-28
 | Web (resort, dispatcher, admin, LGU, accountant) | Email + password **with mandatory TOTP 2FA** for admin, accountant, dispatcher |
 | Worker | Service role key, server-side only |
 
+**Demo MVP (now):** tourists sign up with email + password (Convex Auth `email-password`); Resend sends the email-check link and the 10-minute password-reset link. Each link works only together with a secret kept on the device that started the flow, and the email component rate-limits by client IP. "Forgot password" shows the same message whether or not the email has an account. Seeded demo and staff accounts use username + password and have no self-service reset (admin reset, week 3).
+
 - Sessions: short-lived access token (≤ 1 h), refresh token rotation; revoke all sessions on suspension.
 - OTP rate limits: 5 requests / phone / hour; lockout after 5 failed codes.
 - New roles (driver, guide, resort, dispatcher, admin, LGU, accountant) are **granted by an approver**, never self-assigned. Self sign-up only creates `tourist`.

@@ -12,8 +12,10 @@
   },
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
+    "@convex-dev/resend": "^0.2.10",
     "@kadao/core": "*",
-    "convex": "^1.51.0"
+    "convex": "^1.51.0",
+    "convex-helpers": "^0.1.137"
   },
   "devDependencies": {
     "@edge-runtime/vm": "^5.0.0",

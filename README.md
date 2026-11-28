@@ -81,6 +81,21 @@ npm run dev                                      # http://localhost:3000
 Demo accounts (password `Bolinao-Demo-2026`): `tourist`, `driver01`…`driver15`, `dispatcher`, `admin`, `lgu`, `resort`.
 On the mobile and web sign-in screens, tap a demo account chip. Drivers check in with the terminal code `BLN-T1`. Reset data with `npx convex run seed:run '{"force":true}'`. Smoke-test the running backend with `npm run smoke -w @kadao/backend`.
 
+### Email sign-up and password reset (Resend)
+
+Tourists create accounts with an email and password in the mobile app. Resend sends the email-check and reset links; demo and staff accounts keep signing in with their username.
+
+```sh
+cd packages/backend
+npx convex env set RESEND_API_KEY re_...                              # from resend.com → API keys
+npx convex env set AUTH_EMAIL_FROM "Bolinao Travel <hello@yourdomain>" # a domain verified in Resend
+npx convex env set SITE_URL http://localhost:3000                     # the web app; the links land there
+```
+
+- Without `AUTH_EMAIL_FROM`, mail goes from Resend's test sender, which only delivers to your own Resend account's address.
+- Without `RESEND_API_KEY`, nothing is delivered (sign-up still starts, but the link never arrives).
+- The links open a page on the web app (`/validate-email`, `/reset-password`) that hands the code to the app (`bolinao://…`). A link only works on the phone that asked for it. Deep links need a development or release build; Expo Go uses its own `exp://` scheme.
+
 ## Docs
 
 Planning, architecture, security, guidelines, playbooks and the phased roadmap with acceptance criteria live in [docs/](docs/README.md).
