@@ -1,9 +1,10 @@
+import { sessionIdentity } from "@convex-dev/auth/test";
 import { pesos } from "@kadao/core";
 import { describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import { DAY_MS, localDate } from "./lib/time";
-import { seededBackend, signInAs } from "../test/helpers";
+import { seededBackend, signInAs, signUpTourist } from "../test/helpers";
 
 describe("D-02 sign-in and profiles", () => {
   it("TC-D-02-01 a demo driver signs in and gets the seeded driver profile", async () => {
@@ -13,10 +14,13 @@ describe("D-02 sign-in and profiles", () => {
     expect(me).toMatchObject({ username: "driver01", activeRole: "driver", name: "Ricardo Del Mar" });
   });
 
-  it("a new username becomes a tourist", async () => {
+  it("a self-made username account gets no profile: tourists sign up by email", async () => {
     const t = await seededBackend();
-    const guest = await signInAs(t, "newvisitor");
-    expect(await guest.query(api.me.profile, {})).toMatchObject({ activeRole: "tourist", roles: ["tourist"] });
+    const r = await t.mutation(api.auth.signUpWithUsernamePassword, { username: "newvisitor", password: "Sunset-at-Patar-42" });
+    if (r.status !== "complete") throw new Error(JSON.stringify(r.userError));
+    const guest = t.withIdentity(sessionIdentity(r.tokens));
+    await expect(guest.mutation(api.me.ensureProfile, {})).rejects.toThrow(/username_signup_closed/);
+    expect(await guest.query(api.me.profile, {})).toBeNull();
   });
 
   it("signed-out callers get null profile and cannot book", async () => {
@@ -162,7 +166,7 @@ describe("D-03 ride booking", () => {
   it("TC-D-01-01 a tourist cannot read another tourist's booking", async () => {
     const t = await seededBackend();
     const alice = await signInAs(t, "tourist");
-    const bob = await signInAs(t, "bob-visitor");
+    const bob = await signUpTourist(t, "bob@example.com");
     const id = await alice.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     await expect(bob.query(api.bookings.get, { bookingId: id })).rejects.toThrow(/booking_not_found/);
     expect(await bob.query(api.bookings.mine, {})).toHaveLength(0);

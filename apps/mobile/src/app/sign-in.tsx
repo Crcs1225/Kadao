@@ -6,9 +6,9 @@ import {
   useStartPasswordRecovery,
 } from '@convex-dev/auth/methods/email-password/react';
 import { useSignInWithUsernamePassword } from '@convex-dev/auth/methods/username-password/react';
-import { useMutation } from 'convex/react';
+import { useConvexAuth, useMutation } from 'convex/react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { KeyRound, Mail, MailCheck, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
@@ -31,6 +31,7 @@ export default function SignIn() {
   const { signUp, pending: p3 } = useSignUpWithEmailPassword(api.auth);
   const { startPasswordRecovery, pending: p4 } = useStartPasswordRecovery(api.auth);
   const ensureProfile = useMutation(api.me.ensureProfile);
+  const { isAuthenticated } = useConvexAuth();
   const [mode, setMode] = useState<Mode>('signIn');
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
@@ -85,6 +86,10 @@ export default function SignIn() {
     if (result.userError.error === 'EMAIL_NOT_FOUND') return setSentTo({ email: trimmed, purpose: 'forgot' });
     return setError(describeAuthError(result.userError));
   }
+
+  // Already signed in (e.g. opened /sign-in from a stale screen): the entry gate routes by role.
+  // Not while a submit runs: that path navigates itself after linking the profile.
+  if (isAuthenticated && !busy && !sentTo) return <Redirect href="/" />;
 
   const canSubmit = mode === 'forgot' ? isEmail : mode === 'signUp' ? isEmail && password.length > 0 : trimmed.length > 0 && password.length > 0;
 

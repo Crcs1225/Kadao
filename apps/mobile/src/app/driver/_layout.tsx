@@ -1,6 +1,6 @@
-import { useConvexAuth } from 'convex/react';
-import { Redirect, router, Stack, type ErrorBoundaryProps } from 'expo-router';
+import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 
+import { RoleGate } from '@/components/domain/role-gate';
 import { Button, Screen, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 
@@ -18,7 +18,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 }
 
 export default function DriverLayout() {
-  const { isLoading, isAuthenticated } = useConvexAuth();
-  if (!isLoading && !isAuthenticated) return <Redirect href="/sign-in" />;
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFF4F4' } }} />;
+  return (
+    <RoleGate role="driver">
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFF4F4' } }} />
+    </RoleGate>
+  );
 }

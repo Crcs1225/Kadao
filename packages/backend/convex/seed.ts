@@ -204,11 +204,13 @@ export const linkProfile = internalMutation({
  */
 export const demoAccounts = internalAction({
   args: { usernames: v.optional(v.array(v.string())) },
-  handler: async (ctx, args): Promise<{ created: number; existing: number; conflicts: string[] }> => {
+  handler: async (ctx, args): Promise<{ created: number; existing: number; conflicts: string[]; rateLimited: string[] }> => {
     const usernames: string[] = args.usernames ?? (await ctx.runMutation(internal.seed.seededUsernames, {}));
     let created = 0;
     let existing = 0;
     const conflicts: string[] = [];
+    // Sign-in attempts are rate-limited per account; those names are not conflicts, just "try again shortly".
+    const rateLimited: string[] = [];
     for (const username of usernames) {
       const r = await ctx.runMutation(api.auth.signUpWithUsernamePassword, { username, password: DEMO_PASSWORD });
       if (r.status === "complete") {
@@ -217,7 +219,8 @@ export const demoAccounts = internalAction({
         // Only adopt an existing account if it really is the demo account (demo password works).
         const check = await ctx.runMutation(api.auth.signInWithUsernamePassword, { username, password: DEMO_PASSWORD });
         if (check.status !== "complete") {
-          conflicts.push(username);
+          if (check.userError.error === "RATE_LIMITED") rateLimited.push(`${username} (retry in ${Math.ceil(check.userError.retryAfterMs / 1000)} s)`);
+          else conflicts.push(username);
           continue;
         }
         existing++;
@@ -227,6 +230,6 @@ export const demoAccounts = internalAction({
       const userId = await ctx.runQuery(components.authUsername.public.getUserIdByUsername, { username });
       if (userId) await ctx.runMutation(internal.seed.linkProfile, { username, userId });
     }
-    return { created, existing, conflicts };
+    return { created, existing, conflicts, rateLimited };
   },
 });

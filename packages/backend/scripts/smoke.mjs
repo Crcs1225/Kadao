@@ -15,7 +15,12 @@ async function signIn(username, password = "Bolinao-Demo-2026") {
   return { c, r };
 }
 
-const tourist = (await signIn("tourist")).c;
+const touristSignIn = await signIn("tourist");
+if (touristSignIn.r.userError?.error === "RATE_LIMITED") {
+  console.error(`Sign-in is rate-limited after the last run. Wait ${Math.ceil(touristSignIn.r.userError.retryAfterMs / 1000)} s and run again.`);
+  process.exit(1);
+}
+const tourist = touristSignIn.c;
 ok(tourist, "demo tourist signs in with demo password");
 const me = await tourist.query(api.me.profile, {});
 ok(me?.activeRole === "tourist" && me?.name === "Marc", `profile is tourist Marc (${me?.name})`);

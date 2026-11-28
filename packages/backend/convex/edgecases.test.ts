@@ -1,7 +1,7 @@
 import { pesos } from "@kadao/core";
 import { describe, expect, it } from "vitest";
 
-import { manilaAt, seededBackend, signInAs } from "../test/helpers";
+import { manilaAt, seededBackend, signInAs, signUpTourist } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 
 const ride = { destinationSlug: "patar", pickup: "Poblacion TODA Terminal", pickupAt: null };
@@ -133,7 +133,7 @@ describe("payments and credit", () => {
   it("nobody can pay or cancel someone else's booking", async () => {
     const t = await seededBackend();
     const alice = await signInAs(t, "tourist");
-    const bob = await signInAs(t, "bob-visitor");
+    const bob = await signUpTourist(t, "bob@example.com");
     const id = await alice.mutation(api.bookings.createRide, ride);
     await expect(bob.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" })).rejects.toThrow(/booking_not_found/);
     await expect(bob.mutation(api.bookings.cancel, { bookingId: id })).rejects.toThrow(/booking_not_found/);
@@ -184,7 +184,7 @@ describe("notifications", () => {
   it("paying creates a booking notification; others cannot mark it read", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const bob = await signInAs(t, "bob-visitor");
+    const bob = await signUpTourist(t, "bob@example.com");
     const id = await tourist.mutation(api.bookings.createRide, ride);
     await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" });
     const mine = await tourist.query(api.notifications.mine, {});

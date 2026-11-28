@@ -19,6 +19,11 @@ Owner: @Marc · Status: Proposed · Last reviewed: 2026-11-28
 
 **Demo MVP (now):** tourists sign up with email + password (Convex Auth `email-password`); Resend sends the email-check link and the 10-minute password-reset link. Each link works only together with a secret kept on the device that started the flow, and the email component rate-limits by client IP. "Forgot password" shows the same message whether or not the email has an account. Seeded demo and staff accounts use username + password and have no self-service reset (admin reset, week 3).
 
+- Username accounts become profiles only when they are seeded or admin-created: a self-made username account gets `username_signup_closed`, so every self sign-up goes through the email check. The web session route allows only username sign-in (staff); it refuses sign-up.
+- Password attempts (sign-in, change password) are rate-limited per account: 5 quickly, then 1 per minute. Successful sign-ins count too, so a demo account signed in and out many times in a few minutes gets "Too many attempts" for about a minute.
+- Change password requires the current password and signs out the account's other sessions.
+- The mobile app routes by role and suspension; the server still checks every call. A driver who signs out is checked out of the queue first.
+
 - Sessions: short-lived access token (≤ 1 h), refresh token rotation; revoke all sessions on suspension.
 - OTP rate limits: 5 requests / phone / hour; lockout after 5 failed codes.
 - New roles (driver, guide, resort, dispatcher, admin, LGU, accountant) are **granted by an approver**, never self-assigned. Self sign-up only creates `tourist`.

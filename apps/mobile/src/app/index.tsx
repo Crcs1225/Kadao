@@ -44,6 +44,18 @@ export default function Index() {
   }
   if (!isAuthenticated) return <Redirect href="/sign-in" />;
 
+  if (profile!.suspended) {
+    return (
+      <Screen className="px-6">
+        <Text weight="extrabold" className="mt-24 text-2xl">
+          Account suspended
+        </Text>
+        <Text className="mt-2 text-muted">This account ({profile!.username}) cannot be used right now. Contact the TODA office or Bolinao Travel support.</Text>
+        <Button title="Sign out" variant="outline" className="mt-8" onPress={() => void signOut()} />
+      </Screen>
+    );
+  }
+
   switch (profile!.activeRole) {
     case 'tourist':
       return <Redirect href="/tourist" />;

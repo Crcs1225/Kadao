@@ -10,7 +10,7 @@ const DEFAULT_TENANT = "bolinao";
 
 /**
  * Call right after sign-in / sign-up. Returns the caller's profile, creating a tourist profile
- * for a new username. Seeded profiles (driver01, admin, …) are linked only by `seed:demoAccounts`,
+ * for a new email account. Seeded profiles (driver01, admin, …) are linked only by `seed:demoAccounts`,
  * never here, so nobody can claim a seeded role by signing up with its username first.
  */
 export const ensureProfile = mutation({
@@ -37,6 +37,10 @@ export const ensureProfile = mutation({
       .withIndex("by_username", (q) => q.eq("username", handle))
       .unique();
     if (seeded) throw new ConvexError({ code: "profile_reserved" });
+    // Username accounts are only for seeded demo/staff profiles (linked by seed:demoAccounts or an
+    // admin). Tourists sign up by email, so a self-made username account never becomes a profile:
+    // that would skip the email check.
+    if (username !== null) throw new ConvexError({ code: "username_signup_closed" });
 
     const tenant = await ctx.db
       .query("tenants")

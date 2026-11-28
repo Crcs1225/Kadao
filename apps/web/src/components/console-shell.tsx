@@ -3,7 +3,7 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -14,7 +14,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const { signOut } = useAuthActions();
   const router = useRouter();
   const pathname = usePathname();
-  const items = profile ? allowedConsoles(profile.activeRole) : [];
+  const items = profile && !profile.suspended ? allowedConsoles(profile.activeRole) : [];
 
   return (
     <div className="flex flex-1 flex-col md:flex-row">
@@ -37,6 +37,12 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
               Signed in as <span className="font-bold text-ink">{profile.name}</span>
             </div>
           ) : null}
+          <Link
+            href="/account"
+            className={`flex items-center gap-2 whitespace-nowrap rounded-input px-3 py-2 text-sm font-semibold ${pathname === "/account" ? "bg-primary-soft text-primary" : "text-muted hover:bg-cream"}`}
+          >
+            <KeyRound size={16} /> Change password
+          </Link>
           <button
             onClick={() => void signOut().then(() => router.replace("/sign-in"))}
             className="flex items-center gap-2 whitespace-nowrap rounded-input px-3 py-2 text-sm font-semibold text-danger hover:bg-danger-soft"

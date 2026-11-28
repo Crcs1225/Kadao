@@ -2,7 +2,7 @@ import { sessionIdentity } from "@convex-dev/auth/test";
 import { sentEmails } from "@convex-dev/auth/components/email/test";
 import { describe, expect, it } from "vitest";
 
-import { seededBackend } from "../test/helpers";
+import { DEMO_PASSWORD, seededBackend, signInAs } from "../test/helpers";
 import { api } from "./_generated/api";
 
 /** A client request (the email component rate-limits by client IP), plus the backend for reading sent emails. */
@@ -94,3 +94,53 @@ async function signUpAndConfirmFrom(t: Client, started: { success: true; browser
   if (done.status !== "complete") throw new Error(JSON.stringify(done.userError));
   return t.withIdentity(sessionIdentity(done.tokens));
 }
+
+describe("account security", () => {
+  it("change password works for email accounts and signs out the account's other sessions", async () => {
+    const t = await backend();
+    const phone = await signUpAndConfirm(t);
+    const otherDevice = await t.mutation(api.auth.signInWithEmailPassword, { email: EMAIL, password: PASSWORD });
+    if (otherDevice.status !== "complete") throw new Error("sign-in failed");
+    const other = t.withIdentity(sessionIdentity(otherDevice.tokens));
+    await phone.mutation(api.me.ensureProfile, {});
+    expect(await other.query(api.me.profile, {})).not.toBeNull();
+
+    const NEW_PASSWORD = "Hundred-Islands-77";
+    expect(await phone.mutation(api.auth.changePassword, { currentPassword: PASSWORD, newPassword: NEW_PASSWORD, signOutOtherSessions: true })).toEqual({ success: true });
+    expect(await other.query(api.me.profile, {})).toBeNull();
+    expect(await phone.query(api.me.profile, {})).not.toBeNull();
+    expect((await t.mutation(api.auth.signInWithEmailPassword, { email: EMAIL, password: NEW_PASSWORD })).status).toBe("complete");
+  });
+
+  it("change password needs the current password", async () => {
+    const t = await backend();
+    const phone = await signUpAndConfirm(t);
+    const r = await phone.mutation(api.auth.changePassword, { currentPassword: "not-my-password", newPassword: "Hundred-Islands-77" });
+    expect(r).toMatchObject({ success: false, userError: { error: "INVALID_CREDENTIALS" } });
+  });
+
+  it("change password works for username accounts (demo and staff)", async () => {
+    const t = await backend();
+    const driver = await signInAs(t.base, "driver01");
+    expect(await driver.mutation(api.auth.changePassword, { currentPassword: DEMO_PASSWORD, newPassword: "Hundred-Islands-77" })).toEqual({ success: true });
+    expect((await t.mutation(api.auth.signInWithUsernamePassword, { username: "driver01", password: "Hundred-Islands-77" })).status).toBe("complete");
+  });
+
+  it("a suspended account sees its suspension but cannot use the app", async () => {
+    const t = await backend();
+    const tourist = await signInAs(t.base, "tourist");
+    await t.base.run(async (ctx) => {
+      const p = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+      await ctx.db.patch("profiles", p!._id, { suspended: true });
+    });
+    expect(await tourist.query(api.me.profile, {})).toMatchObject({ suspended: true });
+    await expect(tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null })).rejects.toThrow(/suspended/);
+  });
+
+  it("forgot password for an unknown email does not send anything", async () => {
+    const t = await backend();
+    const r = await t.mutation(api.auth.startPasswordRecovery, { email: "nobody@example.com" });
+    expect(r.success).toBe(false);
+    expect(await sentEmails(t.base)).toHaveLength(0);
+  });
+});

@@ -4,7 +4,7 @@ import { colors } from '@kadao/ui';
 import { useAuthActions } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Banknote, Hash, LogOut, MapPin, Power, ShieldCheck } from 'lucide-react-native';
+import { Banknote, Hash, KeyRound, LogOut, MapPin, Power, ShieldCheck } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
@@ -187,10 +187,25 @@ export default function DriverHome() {
           <Text className="text-sm">• Tours have their own rotation · after a trip, check in again</Text>
         </Card>
 
-        <Pressable onPress={() => void signOut().then(() => router.replace('/sign-in'))} className="min-h-14 flex-row items-center justify-center gap-2 rounded-card bg-danger-soft active:opacity-80">
-          <LogOut size={18} color={colors.danger} />
+        <Pressable onPress={() => router.push('/change-password')} className="min-h-14 flex-row items-center justify-center gap-2 rounded-card border border-line bg-white active:opacity-80">
+          <KeyRound size={18} color={colors.muted} />
+          <Text weight="semibold">Change password</Text>
+        </Pressable>
+        <Pressable
+          disabled={busy !== null}
+          onPress={() =>
+            void run('signout', async () => {
+              // A signed-out phone cannot answer offers: leave the line first, so the rotation
+              // skips this driver instead of timing out on them and using their free skips.
+              if (home.checkedIn) await checkOut({});
+              await signOut();
+              router.replace('/sign-in');
+            })
+          }
+          className="min-h-14 flex-row items-center justify-center gap-2 rounded-card bg-danger-soft active:opacity-80">
+          {busy === 'signout' ? <ActivityIndicator color={colors.danger} /> : <LogOut size={18} color={colors.danger} />}
           <Text weight="bold" className="text-danger">
-            Sign out
+            {home.checkedIn ? 'Go off duty and sign out' : 'Sign out'}
           </Text>
         </Pressable>
       </View>

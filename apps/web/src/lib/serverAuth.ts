@@ -6,6 +6,7 @@ export const auth = setupConvexAuthServer({
   convexUrl: process.env.NEXT_PUBLIC_CONVEX_URL!,
   refreshSession: api.auth.refreshSession,
   signOut: api.auth.signOut,
-  signIn: [api.auth.signInWithUsernamePassword, api.auth.signUpWithUsernamePassword],
+  // Staff sign in only: accounts are seeded or created by an admin, never self-registered on the web.
+  signIn: [api.auth.signInWithUsernamePassword],
   cookieOptions: { secure: process.env.NODE_ENV === "production" },
 });

@@ -4,6 +4,7 @@ import {
   useSignInWithUsernamePassword,
   type SignInWithUsernamePasswordResult,
 } from "@convex-dev/auth/methods/username-password/react";
+import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@kadao/backend/api";
 import { useMutation } from "convex/react";
 import { MapPin } from "lucide-react";
@@ -44,6 +45,7 @@ export default function SignInPage() {
   const { signIn, pending } = useSignInWithUsernamePassword(api.auth);
   const ensureProfile = useMutation(api.me.ensureProfile);
   const router = useRouter();
+  const { signOut } = useAuthActions();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +57,8 @@ export default function SignInPage() {
     try {
       await ensureProfile({});
     } catch {
+      // Do not leave a half-signed-in session behind.
+      await signOut().catch(() => undefined);
       return setError("This account has no console profile.");
     }
     router.replace("/");

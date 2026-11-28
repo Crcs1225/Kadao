@@ -3,7 +3,7 @@
 import { registerCore, sessionIdentity } from "@convex-dev/auth/test";
 import { registerPassword } from "@convex-dev/auth/components/password/test";
 import { registerUsername } from "@convex-dev/auth/components/username/test";
-import { registerEmail, registerResendStub } from "@convex-dev/auth/components/email/test";
+import { registerEmail, registerResendStub, sentEmails } from "@convex-dev/auth/components/email/test";
 import { convexTest } from "convex-test";
 
 import { api, internal } from "../convex/_generated/api";
@@ -27,7 +27,7 @@ export async function seededBackend() {
 
 export type TestBackend = Awaited<ReturnType<typeof seededBackend>>;
 
-/** Sign in as `username` (a seeded demo account, or a new tourist signed up on the fly). */
+/** Sign in as a seeded demo account (`tourist`, `driver01`, `dispatcher`, …). */
 export async function signInAs(t: TestBackend, username: string, password = DEMO_PASSWORD) {
   const seeded = await t.run((ctx) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", username)).unique());
   if (seeded && seeded.userId === null) await t.action(internal.seed.demoAccounts, { usernames: [username] });
@@ -46,4 +46,19 @@ export async function signInAs(t: TestBackend, username: string, password = DEMO
 export function manilaAt(daysFromToday: number, hour: number, now = Date.now()) {
   const d = new Date(now + 8 * 3600 * 1000 + daysFromToday * 24 * 3600 * 1000);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hour - 8);
+}
+
+/** A new tourist who signed up by email and opened the link (the only self sign-up path). */
+export async function signUpTourist(t: TestBackend, email: string, password = "Sunset-at-Patar-42") {
+  const client = t.withRequestMetadata({ ip: "203.0.113.9" });
+  const started = await client.mutation(api.auth.signUpWithEmailPassword, { email, password });
+  if (!started.success) throw new Error(`sign-up failed: ${JSON.stringify(started.userError)}`);
+  const emails = await sentEmails(t);
+  const code = emails.at(-1)?.text?.match(/\?code=([\w-]+)/)?.[1];
+  if (!code) throw new Error("no sign-up link was emailed");
+  const done = await client.mutation(api.auth.completeSignUpWithEmailPassword, { browserSecret: started.browserSecret, emailCode: code });
+  if (done.status !== "complete") throw new Error(`confirm failed: ${JSON.stringify(done.userError)}`);
+  const as = t.withIdentity(sessionIdentity(done.tokens));
+  await as.mutation(api.me.ensureProfile, {});
+  return as;
 }

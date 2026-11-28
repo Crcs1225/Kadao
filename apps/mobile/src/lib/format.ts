@@ -28,6 +28,7 @@ const MESSAGES: Record<string, string> = {
   not_signed_in: 'Please sign in again.',
   suspended: 'Your account is suspended. Please contact support.',
   too_many_unpaid: 'You have unpaid bookings. Pay or cancel them in Trips before booking again.',
+  username_signup_closed: 'New accounts sign up with an email. Tap "Create account".',
   profile_reserved: 'This username belongs to a demo account. Ask the admin to run seed:demoAccounts.',
   profile_missing: 'Your profile is not set up yet. Please sign in again.',
   wrong_terminal_code: "That is not this terminal's code. Check the sign at the terminal.",

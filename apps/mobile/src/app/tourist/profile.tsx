@@ -3,7 +3,7 @@ import { colors } from '@kadao/ui';
 import { useAuthActions } from '@convex-dev/auth/react';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Bell, ChevronRight, Heart, HelpCircle, History, LogOut, ShieldCheck, Users, Wallet, type LucideIcon } from 'lucide-react-native';
+import { Bell, ChevronRight, Heart, HelpCircle, History, KeyRound, LogOut, Users, Wallet, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { Avatar, Badge, Card, Header, Label, Screen, Text } from '@/components/ui';
@@ -23,8 +23,7 @@ export default function Profile() {
         <Text weight="extrabold" className="mt-2 text-xl">
           {profile?.name}
         </Text>
-        <Badge label="Verified" icon={<ShieldCheck size={10} color={colors.primary} />} />
-        <Text className="text-sm text-muted">@{profile?.username}</Text>
+        <Text className="text-sm text-muted">{profile?.username.includes('@') ? profile.username : `@${profile?.username ?? ''}`}</Text>
       </View>
 
       <View className="mt-6 px-6">
@@ -48,6 +47,7 @@ export default function Profile() {
         <Row Icon={Users} label="Emergency contacts" hint="Week 3" />
         <Row Icon={Heart} label="Favorites" hint="Soon" />
         <Row Icon={Bell} label="Notifications" onPress={() => router.push('/tourist/updates')} />
+        <Row Icon={KeyRound} label="Change password" onPress={() => router.push('/change-password')} />
         <Row Icon={HelpCircle} label="Help & Support" hint="Soon" />
         <Pressable onPress={() => void signOut().then(() => router.replace('/sign-in'))} className="mt-4 min-h-14 flex-row items-center gap-4 rounded-card bg-danger-soft px-5 active:opacity-80">
           <LogOut size={20} color={colors.danger} />
