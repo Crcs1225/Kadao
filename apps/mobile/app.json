@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "Bolinao Travel",
-    "slug": "bolinao-travel",
+    "name": "Kadao",
+    "slug": "kadao",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "bolinao",
+    "scheme": "kadao",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "ph.kadao.bolinao"
+      "bundleIdentifier": "ph.kadao.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +19,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "ph.kadao.bolinao"
+      "package": "ph.kadao.app"
     },
     "web": {
       "output": "server",

@@ -17,18 +17,18 @@ export default function Home() {
 
   return (
     <main className="mx-auto w-full max-w-4xl flex-1 p-6">
-      <h1 className="text-3xl font-extrabold tracking-tight text-ink">Bolinao Travel</h1>
+      <h1 className="text-3xl font-extrabold tracking-tight text-ink">Kadao</h1>
       <p className="mt-1 text-muted">{profile ? `Welcome, ${profile.name}.` : "Loading…"}</p>
 
       {profile?.suspended ? (
         <div className="mt-6 rounded-card border border-danger/30 bg-danger-soft p-5">
           <p className="font-bold text-danger">Account suspended</p>
-          <p className="text-sm text-muted">This account cannot open any console right now. Contact the Bolinao Travel admin.</p>
+          <p className="text-sm text-muted">This account cannot open any console right now. Contact the Kadao admin.</p>
         </div>
       ) : profile && consoles.length === 0 ? (
         <div className="mt-6 rounded-card border border-line bg-white p-5">
           <p className="font-bold text-ink">This account uses the mobile app</p>
-          <p className="text-sm text-muted">Tourists and drivers book and drive in the Bolinao Travel app.</p>
+          <p className="text-sm text-muted">Tourists and drivers book and drive in the Kadao app.</p>
         </div>
       ) : null}
 

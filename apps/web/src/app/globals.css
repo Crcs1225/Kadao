@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Shared Bolinao Travel tokens (also used by apps/mobile). */
+/* Shared Kadao tokens (also used by apps/mobile). */
 @import "../../../../packages/ui/theme.css";
 
 @theme inline {

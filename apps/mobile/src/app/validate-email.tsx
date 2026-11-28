@@ -10,10 +10,10 @@ import { Button, Screen, Text } from '@/components/ui';
 import { describeAuthError } from '@/lib/auth-errors';
 import { errorMessage } from '@/lib/format';
 
-/** Opened from the sign-up email (bolinao://validate-email?code=…): confirms the email and signs in. */
+/** Opened from the sign-up email (kadao://validate-email?code=…): confirms the email and signs in. */
 export default function ValidateEmail() {
   const { code } = useLocalSearchParams<{ code?: string }>();
-  if (!code) return <Failed message="This link is incomplete. Open the latest email from Bolinao Travel again." />;
+  if (!code) return <Failed message="This link is incomplete. Open the latest email from Kadao again." />;
   return <Complete emailCode={code} />;
 }
 

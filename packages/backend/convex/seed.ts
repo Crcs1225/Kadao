@@ -123,7 +123,7 @@ export const run = internalMutation({
       await ctx.db.insert("tours", { tenantId, name, tag, durationHours, stops, price: pesos(price), cutoffTime: tours.cutoffTime, returnFee: pesos(50) });
     }
 
-    await ctx.db.insert("notifications", { tenantId, profileId: touristId, type: "system", title: "Welcome to Bolinao Travel", body: "Book TODA rides at official rates. Pay the booking fee online and the fare in cash to your driver.", bookingId: null, read: false });
+    await ctx.db.insert("notifications", { tenantId, profileId: touristId, type: "system", title: "Welcome to Kadao", body: "Book TODA rides at official rates. Pay the booking fee online and the fare in cash to your driver.", bookingId: null, read: false });
     await ctx.db.insert("notifications", { tenantId, profileId: touristId, type: "system", title: "Safety update", body: "All affiliated TODA drivers are verified by TODA and the admin before they receive bookings.", bookingId: null, read: false });
 
     const resortOwner = await profile("resort", "Demo Resort Owner", ["resort"]);

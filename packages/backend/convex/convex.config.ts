@@ -10,9 +10,9 @@ const app = defineApp({
   env: {
     /** Resend API key (`npx convex env set RESEND_API_KEY re_...`). Without it, emails are not delivered. */
     RESEND_API_KEY: v.optional(v.string()),
-    /** From address on a domain verified in Resend, e.g. `Bolinao Travel <hello@example.com>`. */
+    /** From address on a domain verified in Resend, e.g. `Kadao <hello@kadao.ph>`. */
     AUTH_EMAIL_FROM: v.optional(v.string()),
-    /** Web app origin that the emailed links point at, e.g. `https://app.example.com`. */
+    /** Web app origin that the emailed links point at, e.g. `https://kadao.ph`. */
     SITE_URL: v.optional(v.string()),
   },
 });

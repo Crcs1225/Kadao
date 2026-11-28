@@ -70,7 +70,7 @@ export default function SignInPage() {
       <div className="flex h-14 w-14 items-center justify-center rounded-[20px] bg-gradient-to-br from-primary to-accent">
         <MapPin className="text-white" size={28} />
       </div>
-      <p className="mt-6 text-sm font-medium text-muted">Bolinao Travel</p>
+      <p className="mt-6 text-sm font-medium text-muted">Kadao</p>
       <h1 className="text-3xl font-extrabold tracking-tight text-ink">Console sign in</h1>
 
       <form

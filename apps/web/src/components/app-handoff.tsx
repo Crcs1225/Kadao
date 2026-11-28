@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
 /** The mobile app's URL scheme (apps/mobile/app.json → expo.scheme). */
-const APP_SCHEME = process.env.NEXT_PUBLIC_APP_SCHEME ?? "bolinao";
+const APP_SCHEME = process.env.NEXT_PUBLIC_APP_SCHEME ?? "kadao";
 
 /**
  * Landing page of an emailed link (email check or password reset).
@@ -33,14 +33,14 @@ export function AppHandoff({ appPath, title, body }: { appPath: string; title: s
           <>
             <p className="mt-2 text-sm text-muted">{body}</p>
             <a href={appLink} className="mt-5 inline-flex items-center gap-2 rounded-input bg-primary px-5 py-3 font-bold text-white shadow-cta">
-              <Smartphone size={18} /> Open in the Bolinao app
+              <Smartphone size={18} /> Open in the Kadao app
             </a>
             <p className="mt-4 text-xs text-faint">
               Open this email on the phone where you use the app. The link stops working after a while; if it has expired, ask for a new one in the app.
             </p>
           </>
         ) : (
-          <p className="mt-2 text-sm text-danger">This link is incomplete. Open the latest email from Bolinao Travel again.</p>
+          <p className="mt-2 text-sm text-danger">This link is incomplete. Open the latest email from Kadao again.</p>
         )}
       </section>
     </main>

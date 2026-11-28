@@ -1,6 +1,6 @@
 # Kadao docs
 
-Planning-phase documentation for the Bolinao Local Travel App. Start here.
+Planning-phase documentation for Kadao, the local travel app (first tenant: Bolinao). Start here.
 
 | Area | Doc | What it answers |
 | --- | --- | --- |

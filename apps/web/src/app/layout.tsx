@@ -13,7 +13,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Bolinao Travel Console",
+  title: "Kadao Console",
   description: "Resort, TODA, admin, LGU and accountant consoles",
 };
 

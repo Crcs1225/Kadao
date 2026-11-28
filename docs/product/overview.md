@@ -3,9 +3,11 @@
 Owner: @Marc · Status: Accepted · Last reviewed: 2026-11-28
 Sources: *Bolinao Local Travel App: Business Plan* and *Features and Roles Spec* (Nov 24, 2026).
 
+Product name: **Kadao** (domain to be bought later). Bolinao is the first tenant.
+
 ## One-liner
 
-A Bolinao booking app where commuting tourists book TODA tricycle and motorbike drivers, multi-stop tours, verified guides and resorts in one place, with TODA and LGU approval behind it.
+Kadao is a local travel booking app, starting in Bolinao, where commuting tourists book TODA tricycle and motorbike drivers, multi-stop tours, verified guides and resorts in one place, with TODA and LGU approval behind it.
 
 ## Problem
 

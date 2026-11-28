@@ -1,6 +1,6 @@
 # Kadao — agent guide
 
-Bolinao local travel app. npm workspaces + Turborepo monorepo. **npm only** (no pnpm/yarn).
+**Kadao** — local travel app (official product name; first tenant: Bolinao). npm workspaces + Turborepo monorepo. **npm only** (no pnpm/yarn).
 
 - `apps/mobile` — Expo SDK 58, one app for tourist / driver / guide. Read `apps/mobile/AGENTS.md`.
 - `apps/web` — Next.js 16, one app for resort / dispatcher / admin / LGU / accountant. Read `apps/web/AGENTS.md`.
@@ -16,3 +16,5 @@ Before working, read:
 
 Checks before done: `npm run typecheck && npm run lint && npm test` (and `npm run build` for web changes).
 Money is integer centavos. Fairness rules (rotation, skips, timeouts) are enforced on the server, never only on the client.
+
+Naming: the product is **Kadao** (app name, URL scheme `kadao://`, sender "Kadao"). "Bolinao" is only the first tenant (town): keep it for the tenant slug, destinations and place names. The Kadao domain is not bought yet; email links and the sender come from env (`SITE_URL`, `AUTH_EMAIL_FROM`).

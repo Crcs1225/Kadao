@@ -50,7 +50,7 @@ export default function Index() {
         <Text weight="extrabold" className="mt-24 text-2xl">
           Account suspended
         </Text>
-        <Text className="mt-2 text-muted">This account ({profile!.username}) cannot be used right now. Contact the TODA office or Bolinao Travel support.</Text>
+        <Text className="mt-2 text-muted">This account ({profile!.username}) cannot be used right now. Contact the TODA office or Kadao support.</Text>
         <Button title="Sign out" variant="outline" className="mt-8" onPress={() => void signOut()} />
       </Screen>
     );

@@ -36,7 +36,7 @@ export const {
     sendEmail: components.resend.lib.sendEmail,
     apiKey: env.RESEND_API_KEY ?? "",
     // Resend's shared test sender works before a domain is verified (delivers only to the Resend account's own address).
-    from: env.AUTH_EMAIL_FROM ?? "Bolinao Travel <onboarding@resend.dev>",
+    from: env.AUTH_EMAIL_FROM ?? "Kadao <onboarding@resend.dev>",
   },
   urls: {
     signUp: `${SITE_URL}/validate-email`,

@@ -34,7 +34,7 @@ export function describeAuthError(e: AuthUserError): string {
     case 'INCORRECT_CODE':
       return 'This link has expired or was already used. Ask for a new one.';
     case 'MISSING_SECRET':
-      return 'Open this link on the phone where you asked for it, in the Bolinao app.';
+      return 'Open this link on the phone where you asked for it, in the Kadao app.';
     case 'OTHER_ERROR':
       return 'Could not reach the server. Check your connection.';
     default:

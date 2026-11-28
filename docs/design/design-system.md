@@ -1,4 +1,4 @@
-# Bolinao Travel App - Complete Design System
+# Kadao - Complete Design System
 
 Owner: @Marc · Status: Accepted · Source: Superdesign project `8507713d-2f41-4da8-b948-de7576114410` · Stored: 2026-11-28
 Implementation plan: [implementation-plan.md](implementation-plan.md) · Screen inventory: [screens.md](screens.md) · Draft HTML snapshots: [drafts/](drafts/)
@@ -107,7 +107,7 @@ A modern, happy, and minimal travel booking app for Bolinao, Philippines featuri
 - Clear hierarchy: data > actions > secondary info
 
 ## Assets & References
-- **Logo**: Bolinao Travel App (use project asset logo)
+- **Logo**: Kadao (use project asset logo)
 - **Imagery**: Real photos of Patar Beach, Bolinao Falls, local attractions (via Unsplash)
 - **Icons**: Lucide icon library (open-source, modern)
 - **Avatars**: DiceBear API for user/driver profiles

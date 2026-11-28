@@ -5,7 +5,7 @@
 
 @import 'nativewind/theme';
 
-/* Shared Bolinao Travel tokens (also used by apps/web). */
+/* Shared Kadao tokens (also used by apps/web). */
 @import '../../../packages/ui/theme.css';
 
 @source '../../../packages/ui';

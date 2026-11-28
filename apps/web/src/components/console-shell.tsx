@@ -20,7 +20,7 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     <div className="flex flex-1 flex-col md:flex-row">
       <nav className="flex gap-1 overflow-x-auto border-b border-line bg-white p-3 md:w-60 md:flex-col md:border-b-0 md:border-r">
         <Link href="/" className="px-3 py-2 font-extrabold text-ink">
-          Bolinao Travel
+          Kadao
         </Link>
         {items.map((c) => (
           <Link

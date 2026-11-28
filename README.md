@@ -1,4 +1,4 @@
-# Kadao — Bolinao Local Travel App
+# Kadao — local travel app (first tenant: Bolinao)
 
 Monorepo for the Bolinao booking platform: TODA tricycle rides, tours, guides and resorts.
 Multi-tenant from day one: each municipality is a tenant, Bolinao is the first.
@@ -88,13 +88,13 @@ Tourists create accounts with an email and password in the mobile app. Resend se
 ```sh
 cd packages/backend
 npx convex env set RESEND_API_KEY re_...                              # from resend.com → API keys
-npx convex env set AUTH_EMAIL_FROM "Bolinao Travel <hello@yourdomain>" # a domain verified in Resend
+npx convex env set AUTH_EMAIL_FROM "Kadao <hello@kadao.ph>"           # your Kadao domain, verified in Resend
 npx convex env set SITE_URL http://localhost:3000                     # the web app; the links land there
 ```
 
 - Without `AUTH_EMAIL_FROM`, mail goes from Resend's test sender, which only delivers to your own Resend account's address.
 - Without `RESEND_API_KEY`, nothing is delivered (sign-up still starts, but the link never arrives).
-- The links open a page on the web app (`/validate-email`, `/reset-password`) that hands the code to the app (`bolinao://…`). A link only works on the phone that asked for it. Deep links need a development or release build; Expo Go uses its own `exp://` scheme.
+- The links open a page on the web app (`/validate-email`, `/reset-password`) that hands the code to the app (`kadao://…`). A link only works on the phone that asked for it. Deep links need a development or release build; Expo Go uses its own `exp://` scheme.
 
 ## Docs
 

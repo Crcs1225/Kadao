@@ -11,10 +11,10 @@ import { Button, Card, Input, Screen, Text } from '@/components/ui';
 import { describeAuthError } from '@/lib/auth-errors';
 import { errorMessage } from '@/lib/format';
 
-/** Opened from the reset email (bolinao://reset-password?code=…): choose a new password, then signed in. */
+/** Opened from the reset email (kadao://reset-password?code=…): choose a new password, then signed in. */
 export default function ResetPassword() {
   const { code } = useLocalSearchParams<{ code?: string }>();
-  if (!code) return <Failed message="This link is incomplete. Open the latest email from Bolinao Travel again." />;
+  if (!code) return <Failed message="This link is incomplete. Open the latest email from Kadao again." />;
   return <ChoosePassword emailCode={code} />;
 }
 
