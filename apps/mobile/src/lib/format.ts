@@ -1,0 +1,53 @@
+import { formatPeso } from '@kadao/core';
+import { ConvexError } from 'convex/values';
+
+import { manilaHour } from './time';
+
+export const peso = (centavos: number) => formatPeso(centavos);
+
+/** Always two decimals, as in the designs (₱60.00). */
+export const pesoExact = (centavos: number) =>
+  `₱${(centavos / 100).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export function greeting(now = Date.now()) {
+  const h = manilaHour(now);
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+export function shortDateTime(ms: number) {
+  return new Date(ms).toLocaleString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+const MESSAGES: Record<string, string> = {
+  advance_booking_unavailable: 'Advance booking opens after the pilot. You can book for today or tomorrow.',
+  unknown_destination: 'That destination is not on the TODA fare table.',
+  invalid_pickup: 'Please enter where we should pick you up.',
+  already_paid: 'This booking is already paid.',
+  cannot_cancel: 'This booking can no longer be cancelled in the app.',
+  booking_not_found: 'Booking not found.',
+  not_signed_in: 'Please sign in again.',
+  suspended: 'Your account is suspended. Please contact support.',
+  too_many_unpaid: 'You have unpaid bookings. Pay or cancel them in Trips before booking again.',
+  profile_reserved: 'This username belongs to a demo account. Ask the admin to run seed:demoAccounts.',
+  profile_missing: 'Your profile is not set up yet. Please sign in again.',
+  wrong_terminal_code: "That is not this terminal's code. Check the sign at the terminal.",
+  on_a_trip: 'Finish your current trip before checking in again.',
+  respond_to_offer_first: 'Accept or decline the current offer first.',
+  offer_expired: 'Too late — this offer has moved on to the next driver.',
+  offer_not_found: 'This offer is no longer available.',
+  wrong_trip_code: 'Wrong trip code. Ask the tourist to show the code in their app.',
+  cannot_start: 'This trip can no longer be started.',
+  cannot_end: 'This trip is not in progress.',
+  driver_not_approved: 'Your driver account is not approved yet (TODA + admin).',
+  not_a_driver: 'This account is not a driver account.',
+  forbidden: 'This account cannot do that.',
+};
+
+/** User-facing message for a Convex error thrown with `{ code }`. */
+export function errorMessage(e: unknown): string {
+  if (e instanceof ConvexError && typeof e.data === 'object' && e.data && 'code' in e.data) {
+    const code = String((e.data as { code: unknown }).code);
+    return MESSAGES[code] ?? 'Something went wrong. Please try again.';
+  }
+  return 'Something went wrong. Please check your connection and try again.';
+}

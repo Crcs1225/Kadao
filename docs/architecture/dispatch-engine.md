@@ -1,0 +1,61 @@
+# Dispatch engine
+
+Owner: @Marc · Status: Accepted · Last reviewed: 2026-11-28
+Code: rules `packages/core/src/queue.ts` · engine `packages/backend/convex/lib/dispatch.ts` · API `packages/backend/convex/dispatch.ts`
+
+## Rules (from the TODA agreement draft)
+
+1. Only **affiliated, approved, on-duty, checked-in** drivers are in the app queue.
+2. Offers go by **rotation**, never by proximity or phone speed.
+3. A driver sees destination and fare, then has **30 s** (tenant setting) to accept or decline.
+4. A decline or timeout keeps the driver's place while **free skips** remain (tenant setting); after that the driver moves to the back.
+5. **Separate rotations** for `ride`, `tour` (arkila) and `advance` (Phase 2).
+6. Check-in by **terminal QR code**. An app booking takes the next affiliated driver in the physical line.
+7. **Assisted mode:** a TODA dispatcher can accept for a driver by call or SMS. For a driver without a smartphone, the dispatcher can also start an assisted trip using the tourist's trip code and complete it after confirming the driver received the cash fare.
+8. **Cancellation (Phase 1):** a driver-cancelled booking goes to the next driver in rotation and counts against the canceller.
+   **Phase 2:** reopen to same-destination drivers, tourist picks; near pick-up time, nearest driver along route.
+9. On paid arkila/full-service trips the driver takes no other passengers unless the tourist agrees.
+
+## Offer lifecycle
+
+```
+booking.offering
+   │
+   ▼
+pick nextCandidate(queue, alreadyOffered)
+   │ none ──► wait for an eligible driver or cancel after the offer rounds are exhausted
+   ▼
+create offer(expires_at = now + window) ──► push + realtime to driver (and dispatcher view)
+   │
+   ├─ accept (driver or dispatcher, before expires_at) ──► queue.accept, booking.accepted
+   ├─ decline ──► queue.decline (skip logic), alreadyOffered += driver, loop
+   └─ expires_at passes (Convex scheduler) ──► treated as decline, loop
+```
+
+## Concurrency
+
+- One active offer per booking: `offerNext` creates an offer only when the booking has none open (same transaction).
+- A driver holds at most one active offer.
+- Accept is one Convex mutation (serializable): check `Date.now() < expiresAt`, update offer, booking and both lines. Late accepts get `offer_expired`.
+- The Convex scheduler is the only writer of timeouts: creating an offer schedules `dispatch.expireOffer` in the same transaction. Clients never mark an offer expired.
+- A driver checked in at the terminal joins both the ride and the tour line; accepting removes them from both, and they check in again after the trip.
+- Dispatch rechecks waiting bookings after a decline, timeout, cancellation, acceptance, trip completion, or driver check-in or checkout. Drivers who leave the line or become ineligible stop counting toward the current round. While no eligible driver is in line (empty, or only suspended drivers), a booking waits for a check-in instead of using up rounds, so a briefly empty line never cancels a paid booking. Scheduled rides are started only by their own scheduled job at pickup time. After all rounds are exhausted, the booking is cancelled and its fee becomes tourist credit.
+- Scheduled rides become eligible for offers at their saved pickup time.
+- The phone and dispatcher board estimate the remaining time using a server clock sample and elapsed time on the device. Convex enforces the expiration for both acceptance and decline, and its scheduler records timeouts.
+- Daily earnings use the trip completion date in Asia/Manila. Completing a trip increments the driver's trip count once.
+
+## Fairness metrics (feed Gate 1)
+
+- Offers per driver per day, by rotation.
+- Accept rate within window; median response time.
+- Skips used; moves-to-back.
+- Earnings per driver vs TODA-reported baseline.
+
+## Settings (per tenant, versioned)
+
+| Setting | Pilot example | Agreed by |
+| --- | --- | --- |
+| `acceptWindowSeconds` | 30 | TODA |
+| `freeSkipsPerDay` | 3 (placeholder) | TODA (Q4) |
+| `maxOfferRounds` | 2 full passes of the line | Admin |
+| Separate tour rotation | on | TODA |

@@ -1,0 +1,201 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --color-primary: #3A86FF;
+      --color-accent: #BDB2FF;
+      --color-soft-pink: #FFD6E0;
+      --color-bg-light: #FFF4F4;
+    }
+
+    * {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .trip-card-shadow {
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+    }
+  </style>
+</head>
+<body class="bg-[#FFF4F4]">
+  <div class="w-full h-screen flex flex-col" data-sd-id="1">
+    <!-- Header -->
+    <header class="shrink-0 pt-14 px-6 bg-white pb-4" data-sd-id="2">
+      <div class="flex items-center justify-between mb-6" data-sd-id="3">
+        <h1 class="text-2xl font-extrabold text-gray-900 tracking-tight" data-sd-id="4">Trip History</h1>
+        <button id="header-search-btn" class="w-10 h-10 flex items-center justify-center bg-gray-50 rounded-full" data-sd-id="5">
+          <iconify-icon icon="lucide:search" class="text-xl text-gray-600"></iconify-icon>
+        </button>
+      </div>
+      
+      <!-- Filter Tabs -->
+      <div class="flex gap-6 overflow-x-auto hide-scrollbar border-b border-gray-100" data-sd-id="6">
+        <button class="pb-3 border-b-2 border-[#3A86FF] text-[#3A86FF] font-bold text-sm whitespace-nowrap px-1" data-sd-id="7">All</button>
+        <button class="pb-3 border-b-2 border-transparent text-gray-400 font-medium text-sm whitespace-nowrap px-1" data-sd-id="8">Upcoming</button>
+        <button class="pb-3 border-b-2 border-transparent text-gray-400 font-medium text-sm whitespace-nowrap px-1" data-sd-id="9">Completed</button>
+        <button class="pb-3 border-b-2 border-transparent text-gray-400 font-medium text-sm whitespace-nowrap px-1" data-sd-id="10">Cancelled</button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto px-6 py-6" data-sd-id="11">
+      
+      <!-- Trip Card 1: Upcoming -->
+      <div class="bg-white rounded-[24px] p-5 mb-5 border-l-[6px] border-[#3A86FF] trip-card-shadow" data-sd-id="12">
+        <div class="flex justify-between items-start mb-4" data-sd-id="13">
+          <div class="flex items-center gap-2" data-sd-id="14">
+            <div class="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center" data-sd-id="15">
+              <iconify-icon icon="lucide:hotel" class="text-xl text-[#3A86FF]"></iconify-icon>
+            </div>
+            <div data-sd-id="16">
+              <p class="text-[10px] uppercase font-bold text-gray-400 tracking-widest" data-sd-id="17">Resort Pickup</p>
+              <h3 class="font-bold text-gray-900" data-sd-id="18">Sat, Nov 28 • 2:00 PM</h3>
+            </div>
+          </div>
+          <span class="px-3 py-1 bg-blue-50 text-[#3A86FF] text-[10px] font-bold rounded-full uppercase" data-sd-id="19">Upcoming</span>
+        </div>
+
+        <div class="space-y-3 relative mb-5 pl-4" data-sd-id="20">
+          <div class="absolute left-0 top-1 bottom-1 w-[2px] bg-gray-100" data-sd-id="21"></div>
+          <div class="flex items-start gap-3" data-sd-id="22">
+            <div class="absolute left-[-3px] top-1 w-2 h-2 rounded-full bg-gray-300" data-sd-id="23"></div>
+            <p class="text-xs text-gray-600 font-medium" data-sd-id="24">Bolinao Town Center Terminal</p>
+          </div>
+          <div class="flex items-start gap-3" data-sd-id="25">
+            <div class="absolute left-[-3px] bottom-1 w-2 h-2 rounded-full bg-[#3A86FF]" data-sd-id="26"></div>
+            <p class="text-xs text-gray-900 font-bold" data-sd-id="27">Patar Rock Resort</p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-4 border-t border-gray-50" data-sd-id="28">
+          <div class="flex items-center gap-3" data-sd-id="29">
+            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" class="w-9 h-9 rounded-full bg-[#BDB2FF]/20" alt="Driver" data-sd-id="30">
+            <div data-sd-id="31">
+              <p class="text-xs font-bold text-gray-900" data-sd-id="32">Driver Juan</p>
+              <div class="flex items-center gap-1" data-sd-id="33">
+                <iconify-icon icon="lucide:star" class="text-yellow-400 text-[10px]"></iconify-icon>
+                <span class="text-[10px] font-bold text-gray-500" data-sd-id="34">4.9</span>
+              </div>
+            </div>
+          </div>
+          <button id="trip-1-cancel" class="px-5 py-2.5 bg-gray-50 text-gray-500 text-xs font-bold rounded-2xl" data-sd-id="35">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Trip Card 2: Completed -->
+      <div class="bg-white rounded-[24px] p-5 mb-5 border-l-[6px] border-emerald-500 trip-card-shadow" data-sd-id="36">
+        <div class="flex justify-between items-start mb-4" data-sd-id="37">
+          <div class="flex items-center gap-2" data-sd-id="38">
+            <div class="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center" data-sd-id="39">
+              <iconify-icon icon="lucide:map" class="text-xl text-emerald-500"></iconify-icon>
+            </div>
+            <div data-sd-id="40">
+              <p class="text-[10px] uppercase font-bold text-gray-400 tracking-widest" data-sd-id="41">Full-Day Tour</p>
+              <h3 class="font-bold text-gray-900" data-sd-id="42">Yesterday, Nov 24 • 8:30 AM</h3>
+            </div>
+          </div>
+          <span class="px-3 py-1 bg-emerald-50 text-emerald-500 text-[10px] font-bold rounded-full uppercase" data-sd-id="43">Completed</span>
+        </div>
+
+        <div class="space-y-1 mb-5" data-sd-id="44">
+           <p class="text-xs text-gray-500" data-sd-id="45">4 Stops: <span class="text-gray-900 font-semibold" data-sd-id="46">Lighthouse, Patar Beach, Falls 1, Enchanted Cave</span></p>
+        </div>
+
+        <div class="flex items-center justify-between pt-4 border-t border-gray-50" data-sd-id="47">
+          <div class="flex items-center gap-3" data-sd-id="48">
+            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Leo" class="w-9 h-9 rounded-full bg-[#BDB2FF]/20" alt="Driver" data-sd-id="49">
+            <div data-sd-id="50">
+              <p class="text-xs font-bold text-gray-900" data-sd-id="51">Kuya Rico</p>
+              <div class="flex items-center gap-1" data-sd-id="52">
+                <iconify-icon icon="lucide:star" class="text-yellow-400 text-[10px]"></iconify-icon>
+                <span class="text-[10px] font-bold text-gray-500" data-sd-id="53">4.8</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex gap-2" data-sd-id="54">
+            <button id="trip-2-rate" class="px-4 py-2.5 bg-[#FFF4F4] text-[#3A86FF] text-xs font-bold rounded-2xl border border-[#FFD6E0]" data-sd-id="55">Rate</button>
+            <button id="trip-2-rebook" class="px-4 py-2.5 bg-[#3A86FF] text-white text-xs font-bold rounded-2xl" data-sd-id="56">Rebook</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trip Card 3: Completed -->
+      <div class="bg-white rounded-[24px] p-5 mb-5 border-l-[6px] border-emerald-500 trip-card-shadow" data-sd-id="57">
+        <div class="flex justify-between items-start mb-4" data-sd-id="58">
+          <div class="flex items-center gap-2" data-sd-id="59">
+            <div class="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center" data-sd-id="60">
+              <iconify-icon icon="lucide:car" class="text-xl text-emerald-500"></iconify-icon>
+            </div>
+            <div data-sd-id="61">
+              <p class="text-[10px] uppercase font-bold text-gray-400 tracking-widest" data-sd-id="62">One-Way Ride</p>
+              <h3 class="font-bold text-gray-900" data-sd-id="63">Nov 22, 2026 • 6:15 PM</h3>
+            </div>
+          </div>
+          <span class="px-3 py-1 bg-emerald-50 text-emerald-500 text-[10px] font-bold rounded-full uppercase" data-sd-id="64">Completed</span>
+        </div>
+
+        <div class="space-y-3 relative mb-5 pl-4" data-sd-id="65">
+          <div class="absolute left-0 top-1 bottom-1 w-[2px] bg-gray-100" data-sd-id="66"></div>
+          <div class="flex items-start gap-3" data-sd-id="67">
+            <div class="absolute left-[-3px] top-1 w-2 h-2 rounded-full bg-gray-300" data-sd-id="68"></div>
+            <p class="text-xs text-gray-600 font-medium" data-sd-id="69">Patar Beach South</p>
+          </div>
+          <div class="flex items-start gap-3" data-sd-id="70">
+            <div class="absolute left-[-3px] bottom-1 w-2 h-2 rounded-full bg-emerald-500" data-sd-id="71"></div>
+            <p class="text-xs text-gray-900 font-bold" data-sd-id="72">Bolinao Town Proper</p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-4 border-t border-gray-50" data-sd-id="73">
+          <div class="flex items-center gap-3" data-sd-id="74">
+            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Marco" class="w-9 h-9 rounded-full bg-[#BDB2FF]/20" alt="Driver" data-sd-id="75">
+            <div data-sd-id="76">
+              <p class="text-xs font-bold text-gray-900" data-sd-id="77">Driver Marco</p>
+              <div class="flex items-center gap-1" data-sd-id="78">
+                <iconify-icon icon="lucide:star" class="text-yellow-400 text-[10px]"></iconify-icon>
+                <span class="text-[10px] font-bold text-gray-500" data-sd-id="79">5.0</span>
+              </div>
+            </div>
+          </div>
+          <button id="trip-3-rebook" class="px-5 py-2.5 bg-gray-900 text-white text-xs font-bold rounded-2xl" data-sd-id="80">Rebook</button>
+        </div>
+      </div>
+
+      <!-- Trip Card 4: Cancelled -->
+      <div class="bg-white rounded-[24px] p-5 mb-5 border-l-[6px] border-red-500 trip-card-shadow opacity-70" data-sd-id="81">
+        <div class="flex justify-between items-start mb-4" data-sd-id="82">
+          <div class="flex items-center gap-2" data-sd-id="83">
+            <div class="w-10 h-10 bg-red-50 rounded-xl flex items-center justify-center" data-sd-id="84">
+              <iconify-icon icon="lucide:x-circle" class="text-xl text-red-500"></iconify-icon>
+            </div>
+            <div data-sd-id="85">
+              <p class="text-[10px] uppercase font-bold text-gray-400 tracking-widest" data-sd-id="86">One-Way Ride</p>
+              <h3 class="font-bold text-gray-900" data-sd-id="87">Nov 20, 2026 • 10:00 AM</h3>
+            </div>
+          </div>
+          <span class="px-3 py-1 bg-red-50 text-red-500 text-[10px] font-bold rounded-full uppercase" data-sd-id="88">Cancelled</span>
+        </div>
+        <p class="text-xs text-gray-500 italic" data-sd-id="89">Trip was cancelled by tourist.</p>
+      </div>
+
+    </main>
+
+    <!-- Bottom Navigation -->
+    <sd-component componentid="1deba8aa-e2e3-4358-bfcc-ad2652ba3cbd" name="BottomNavigation" props="{&quot;activeItem&quot;:&quot;trips&quot;, &quot;homeHref&quot;:&quot;https://draft-e4a6e592-22b9-4388-9a49-6c8ebc189c04.preview.superdesign.dev&quot;, &quot;tripsHref&quot;:&quot;https://draft-38a02f79-9659-46eb-af10-88f014869fa0.preview.superdesign.dev&quot;}"></sd-component>
+  </div>
+
+</body></html>

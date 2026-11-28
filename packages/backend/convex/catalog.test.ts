@@ -1,0 +1,43 @@
+/// <reference types="vite/client" />
+import { pesos } from "@kadao/core";
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+
+import { api, internal } from "./_generated/api";
+import schema from "./schema";
+
+const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
+const base = { tenantSlug: "bolinao", onDate: "2026-12-01" };
+
+async function seeded() {
+  const t = convexTest(schema, modules);
+  await t.mutation(internal.seed.run, {});
+  return t;
+}
+
+describe("seed + catalog", () => {
+  it("TC-D-01-03 seeds 15 drivers, 4 resorts, 3 tours", async () => {
+    const t = convexTest(schema, modules);
+    const result = await t.mutation(internal.seed.run, {});
+    expect(result).toEqual({ seeded: true, drivers: 15, resorts: 4, tours: 3 });
+    expect(await t.mutation(internal.seed.run, {})).toMatchObject({ seeded: false });
+  });
+
+  it("TC-D-03-01 quotes Patar Beach at ₱50 fare + ₱10 fee = ₱60 on the server", async () => {
+    const t = await seeded();
+    const q = await t.query(api.catalog.rideQuote, { ...base, destinationSlug: "patar" });
+    expect(q).toMatchObject({ fare: pesos(50), bookingFee: pesos(10), total: pesos(60), split: { driver: pesos(55), platform: pesos(5) } });
+  });
+
+  it("rejects unknown destinations", async () => {
+    const t = await seeded();
+    await expect(t.query(api.catalog.rideQuote, { ...base, destinationSlug: "nowhere" })).rejects.toThrow();
+  });
+
+  it("ranks resorts verified first and only verified are bookable online", async () => {
+    const t = await seeded();
+    const resorts = await t.query(api.catalog.resorts, base);
+    expect(resorts.map((r) => r.tier)).toEqual(["verified", "verified", "pending", "unverified"]);
+    expect(resorts.filter((r) => r.canBookOnline)).toHaveLength(2);
+  });
+});

@@ -1,0 +1,20 @@
+/* NativeWind v5 (Tailwind CSS v4). Keep utilities unlayered (NativeWind docs). */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css';
+
+@import 'nativewind/theme';
+
+/* Shared Bolinao Travel tokens (also used by apps/web). */
+@import '../../../packages/ui/theme.css';
+
+@source '../../../packages/ui';
+
+/* Plus Jakarta Sans: on native each weight is its own font family. Use via <Text weight="…">. */
+@theme {
+  --font-sans: 'PlusJakartaSans_400Regular';
+  --font-sans-medium: 'PlusJakartaSans_500Medium';
+  --font-sans-semibold: 'PlusJakartaSans_600SemiBold';
+  --font-sans-bold: 'PlusJakartaSans_700Bold';
+  --font-sans-extrabold: 'PlusJakartaSans_800ExtraBold';
+}

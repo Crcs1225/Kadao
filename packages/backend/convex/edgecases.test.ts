@@ -1,0 +1,219 @@
+import { pesos } from "@kadao/core";
+import { describe, expect, it } from "vitest";
+
+import { manilaAt, seededBackend, signInAs } from "../test/helpers";
+import { api, internal } from "./_generated/api";
+
+const ride = { destinationSlug: "patar", pickup: "Poblacion TODA Terminal", pickupAt: null };
+
+describe("seed", () => {
+  it("BUG-01 re-seeding with force keeps exactly one tenant", async () => {
+    const t = await seededBackend();
+    await t.mutation(internal.seed.run, { force: true });
+    const tenants = await t.run((ctx) => ctx.db.query("tenants").collect());
+    expect(tenants).toHaveLength(1);
+    await expect(t.query(api.catalog.spots, { tenantSlug: "bolinao" })).resolves.toHaveLength(6);
+  });
+});
+
+describe("demo accounts", () => {
+  it("BUG-02 seeded role usernames cannot be claimed by a stranger's sign-up", async () => {
+    const t = await seededBackend();
+    await t.action(internal.seed.demoAccounts, { usernames: ["admin"] });
+    const r = await t.mutation(api.auth.signUpWithUsernamePassword, { username: "admin", password: "attacker-password-123" });
+    expect(r.status === "error" && r.userError.error).toBe("USERNAME_TAKEN");
+  });
+
+  it("a demo account signs in with the demo password and gets its seeded role", async () => {
+    const t = await seededBackend();
+    await t.action(internal.seed.demoAccounts, { usernames: ["admin"] });
+    const admin = await signInAs(t, "admin");
+    expect(await admin.query(api.me.profile, {})).toMatchObject({ activeRole: "admin" });
+  });
+
+  it("BUG-02b even before demo accounts exist, signing up as a seeded username never links its profile", async () => {
+    const t = await seededBackend();
+    const r = await t.mutation(api.auth.signUpWithUsernamePassword, { username: "admin", password: "attacker-password-123" });
+    if (r.status !== "complete") throw new Error("sign-up failed");
+    const { sessionIdentity } = await import("@convex-dev/auth/test");
+    const attacker = t.withIdentity(sessionIdentity(r.tokens));
+    await expect(attacker.mutation(api.me.ensureProfile, {})).rejects.toThrow(/profile_reserved/);
+    expect(await attacker.query(api.me.profile, {})).toBeNull();
+  });
+
+  it("BUG-02c demoAccounts never links an account someone else created with their own password", async () => {
+    const t = await seededBackend();
+    await t.mutation(api.auth.signUpWithUsernamePassword, { username: "driver03", password: "stranger-password-123" });
+    await expect(t.action(internal.seed.demoAccounts, { usernames: ["driver03"] })).resolves.toMatchObject({ conflicts: ["driver03"] });
+    const p = await t.run((ctx) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "driver03")).unique());
+    expect(p!.userId).toBeNull();
+  });
+
+  it("ensureProfile is idempotent", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const a = await tourist.mutation(api.me.ensureProfile, {});
+    const b = await tourist.mutation(api.me.ensureProfile, {});
+    expect(a).toBe(b);
+  });
+});
+
+describe("signed-out safety", () => {
+  it("BUG-03 list queries return empty results instead of throwing when signed out", async () => {
+    const t = await seededBackend();
+    await expect(t.query(api.bookings.mine, {})).resolves.toEqual([]);
+    await expect(t.query(api.bookings.creditBalance, {})).resolves.toBe(0);
+    await expect(t.query(api.notifications.mine, {})).resolves.toEqual([]);
+  });
+});
+
+describe("booking validation", () => {
+  it("rejects an empty or overly long pickup", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    await expect(tourist.mutation(api.bookings.createRide, { ...ride, pickup: "   " })).rejects.toThrow(/invalid_pickup/);
+    await expect(tourist.mutation(api.bookings.createRide, { ...ride, pickup: "x".repeat(121) })).rejects.toThrow(/invalid_pickup/);
+  });
+
+  it("rejects a destination not on the fare table", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    await expect(tourist.mutation(api.bookings.createRide, { ...ride, destinationSlug: "manila" })).rejects.toThrow(/unknown_destination/);
+  });
+
+  it("accepts tomorrow 9:00 AM Manila and rejects a pickup in the past", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    await expect(tourist.mutation(api.bookings.createRide, { ...ride, pickupAt: manilaAt(1, 9) })).resolves.toBeTruthy();
+    await expect(tourist.mutation(api.bookings.createRide, { ...ride, pickupAt: Date.now() - 3600_000 })).rejects.toThrow(/advance_booking_unavailable/);
+  });
+
+  it("a suspended tourist cannot book", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    await t.run(async (ctx) => {
+      const p = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+      await ctx.db.patch("profiles", p!._id, { suspended: true });
+    });
+    await expect(tourist.mutation(api.bookings.createRide, ride)).rejects.toThrow(/suspended/);
+  });
+
+  it("BUG-04 limits unpaid bookings per tourist (anti-spam)", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    for (let i = 0; i < 3; i++) await tourist.mutation(api.bookings.createRide, ride);
+    await expect(tourist.mutation(api.bookings.createRide, ride)).rejects.toThrow(/too_many_unpaid/);
+  });
+
+  it("BUG-05 trip codes are unique among bookings", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const realRandom = Math.random;
+    Math.random = () => 0; // force the same code every time
+    try {
+      const a = await tourist.mutation(api.bookings.createRide, ride);
+      const b = await tourist.mutation(api.bookings.createRide, ride);
+      const [ca, cb] = await Promise.all([a, b].map(async (id) => (await tourist.query(api.bookings.get, { bookingId: id })).tripCode));
+      expect(ca).not.toBe(cb);
+    } finally {
+      Math.random = realRandom;
+    }
+  });
+});
+
+describe("payments and credit", () => {
+  it("a booking cannot be paid twice", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const id = await tourist.mutation(api.bookings.createRide, ride);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" });
+    await expect(tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" })).rejects.toThrow(/already_paid/);
+  });
+
+  it("nobody can pay or cancel someone else's booking", async () => {
+    const t = await seededBackend();
+    const alice = await signInAs(t, "tourist");
+    const bob = await signInAs(t, "bob-visitor");
+    const id = await alice.mutation(api.bookings.createRide, ride);
+    await expect(bob.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" })).rejects.toThrow(/booking_not_found/);
+    await expect(bob.mutation(api.bookings.cancel, { bookingId: id })).rejects.toThrow(/booking_not_found/);
+  });
+
+  it("cancelling an unpaid booking credits nothing; cancelling twice is rejected and never double-credits", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const unpaid = await tourist.mutation(api.bookings.createRide, ride);
+    expect(await tourist.mutation(api.bookings.cancel, { bookingId: unpaid })).toEqual({ credited: 0 });
+
+    const paid = await tourist.mutation(api.bookings.createRide, ride);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId: paid, method: "gcash" });
+    await tourist.mutation(api.bookings.cancel, { bookingId: paid });
+    await expect(tourist.mutation(api.bookings.cancel, { bookingId: paid })).rejects.toThrow(/cannot_cancel/);
+    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(10));
+  });
+
+  it("partial credit covers part of the fee and the rest is charged", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    await t.run(async (ctx) => {
+      const p = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+      await ctx.db.insert("ledgerEntries", { tenantId: p!.tenantId, profileId: p!._id, kind: "credit_promo", amount: pesos(4), ref: "promo-test" });
+    });
+    const id = await tourist.mutation(api.bookings.createRide, ride);
+    expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "maya" })).toMatchObject({ charged: pesos(6), creditApplied: pesos(4) });
+    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
+  });
+
+  it("a failed payment never touches credit", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const first = await tourist.mutation(api.bookings.createRide, ride);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId: first, method: "gcash" });
+    await tourist.mutation(api.bookings.cancel, { bookingId: first }); // ₱10 credit
+    await t.run(async (ctx) => {
+      const p = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+      await ctx.db.insert("ledgerEntries", { tenantId: p!.tenantId, profileId: p!._id, kind: "debit_checkout", amount: pesos(5), ref: "spent" });
+    }); // ₱5 left, so ₱5 must be charged
+    const second = await tourist.mutation(api.bookings.createRide, ride);
+    expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId: second, method: "gcash", simulateFailure: true })).toEqual({ status: "failed" });
+    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(5));
+  });
+});
+
+describe("notifications", () => {
+  it("paying creates a booking notification; others cannot mark it read", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const bob = await signInAs(t, "bob-visitor");
+    const id = await tourist.mutation(api.bookings.createRide, ride);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" });
+    const mine = await tourist.query(api.notifications.mine, {});
+    const n = mine.find((x) => x.bookingId === id)!;
+    expect(n).toMatchObject({ type: "booking", read: false });
+    await expect(bob.mutation(api.notifications.markRead, { notificationId: n._id })).rejects.toThrow(/not_found/);
+    await tourist.mutation(api.notifications.markAllRead, {});
+    expect((await tourist.query(api.notifications.mine, {})).every((x) => x.read)).toBe(true);
+  });
+});
+
+describe("versioned fares", () => {
+  it("ignores unapproved drafts and switches to an approved version on its effective date", async () => {
+    const t = await seededBackend();
+    await t.run(async (ctx) => {
+      const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", "bolinao")).unique();
+      const v1 = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant!._id)).first();
+      const bump = (fare: number) => v1!.entries.map((e) => ({ ...e, fare }));
+      await ctx.db.insert("fareTables", { tenantId: tenant!._id, version: 2, effectiveFrom: "2027-01-01", lguApprovalRef: "ORD-2", entries: bump(pesos(70)) });
+      await ctx.db.insert("fareTables", { tenantId: tenant!._id, version: 3, effectiveFrom: "2026-12-01", lguApprovalRef: null, entries: bump(pesos(999)) });
+    });
+    const q = (onDate: string) => t.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate, destinationSlug: "patar" });
+    expect(await q("2026-12-15")).toMatchObject({ fare: pesos(50), fareTableVersion: 1 });
+    expect(await q("2027-01-02")).toMatchObject({ fare: pesos(70), fareTableVersion: 2 });
+  });
+
+  it("advance quotes include the 30% deposit", async () => {
+    const t = await seededBackend();
+    const q = await t.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate: "2026-12-01", destinationSlug: "patar", advance: true });
+    expect(q.deposit).toBe(pesos(18));
+  });
+});

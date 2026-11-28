@@ -1,0 +1,437 @@
+import { can, remainingSkips } from "@kadao/core";
+import { ConvexError, v } from "convex/values";
+
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { requirePermission, requireProfile } from "./lib/auth";
+import { notify } from "./lib/booking";
+import {
+  acceptOffer,
+  activeBookingForDriver,
+  dispatchWaiting,
+  joinLines,
+  leaveLines,
+  openOfferForDriver,
+  passOffer,
+  queueDoc,
+  requireOpenOfferWindow,
+} from "./lib/dispatch";
+import { settingsInForce } from "./lib/tenant";
+import { DAY_MS, localDate } from "./lib/time";
+
+// ───────────────────────── helpers ─────────────────────────
+
+/** The signed-in driver. Only approved drivers may use the queue (P1-02). */
+async function requireDriver(ctx: QueryCtx) {
+  const profile = await requirePermission(ctx, "offer:respond");
+  const driver = await ctx.db
+    .query("drivers")
+    .withIndex("by_profileId", (q) => q.eq("profileId", profile._id))
+    .unique();
+  if (!driver) throw new ConvexError({ code: "not_a_driver" });
+  if (driver.status !== "approved") throw new ConvexError({ code: "driver_not_approved", status: driver.status });
+  return { profile, driver };
+}
+
+/** Pilot: one terminal per tenant. */
+async function terminalFor(ctx: QueryCtx, tenantId: Id<"tenants">) {
+  const t = await ctx.db
+    .query("terminals")
+    .withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId))
+    .first();
+  if (!t) throw new ConvexError({ code: "no_terminal" });
+  return t;
+}
+
+async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
+  const destination = b.destinationSlug
+    ? await ctx.db
+        .query("destinations")
+        .withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", b.tenantId).eq("slug", b.destinationSlug!))
+        .unique()
+    : null;
+  const tour = b.tourId ? await ctx.db.get("tours", b.tourId) : null;
+  const tourist = await ctx.db.get("profiles", b.touristId);
+  return {
+    bookingId: b._id,
+    kind: b.kind,
+    status: b.status,
+    pickup: b.pickup,
+    destinationName: destination?.name ?? tour?.name ?? "",
+    fare: b.quote.fare,
+    feeShare: b.quote.driverShare - b.quote.fare,
+    // Drivers see the tourist's first name only (privacy).
+    touristFirstName: tourist?.name.split(" ")[0] ?? "Tourist",
+  };
+}
+
+async function driverCard(ctx: QueryCtx, driverId: Id<"drivers">) {
+  const d = await ctx.db.get("drivers", driverId);
+  const p = d ? await ctx.db.get("profiles", d.profileId) : null;
+  return { driverId, name: p?.name ?? "?", plate: d?.plate ?? "", hasSmartphone: d?.hasSmartphone ?? true, vehicleDescription: d?.vehicleDescription ?? "" };
+}
+
+async function checkInDriver(ctx: MutationCtx, driver: Doc<"drivers">, today: string) {
+  if (await activeBookingForDriver(ctx, driver._id)) throw new ConvexError({ code: "on_a_trip" });
+  const terminal = await terminalFor(ctx, driver.tenantId);
+  await joinLines(ctx, terminal._id, driver._id, today);
+  await dispatchWaiting(ctx, terminal._id);
+}
+
+async function checkOutDriver(ctx: MutationCtx, driver: Doc<"drivers">, today: string) {
+  if (await openOfferForDriver(ctx, driver._id)) throw new ConvexError({ code: "respond_to_offer_first" });
+  const terminal = await terminalFor(ctx, driver.tenantId);
+  await leaveLines(ctx, terminal._id, driver._id, today);
+  await dispatchWaiting(ctx, terminal._id);
+}
+
+export const serverTime = mutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    await requireProfile(ctx);
+    return Date.now();
+  },
+});
+
+// ───────────────────────── driver ─────────────────────────
+
+/** D-05: check in at the terminal by its code (printed as a QR code at the terminal). */
+export const checkIn = mutation({
+  args: { terminalCode: v.string() },
+  handler: async (ctx, args) => {
+    const { driver } = await requireDriver(ctx);
+    const terminal = await terminalFor(ctx, driver.tenantId);
+    if (args.terminalCode.trim().toUpperCase() !== terminal.code.toUpperCase()) throw new ConvexError({ code: "wrong_terminal_code" });
+    await checkInDriver(ctx, driver, localDate(Date.now()));
+    return null;
+  },
+});
+
+export const checkOut = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const { driver } = await requireDriver(ctx);
+    await checkOutDriver(ctx, driver, localDate(Date.now()));
+    return null;
+  },
+});
+
+export const respond = mutation({
+  args: { offerId: v.id("offers"), accept: v.boolean() },
+  handler: async (ctx, args) => {
+    const { driver } = await requireDriver(ctx);
+    const offer = await ctx.db.get("offers", args.offerId);
+    if (!offer || offer.driverId !== driver._id) throw new ConvexError({ code: "offer_not_found" });
+    if (args.accept) {
+      await acceptOffer(ctx, offer, null);
+    } else {
+      requireOpenOfferWindow(offer);
+      await passOffer(ctx, offer, "declined");
+    }
+    return null;
+  },
+});
+
+/** Scheduler target: the accept window ran out. No-op if the driver already answered. */
+export const expireOffer = internalMutation({
+  args: { offerId: v.id("offers") },
+  handler: async (ctx, args) => {
+    const offer = await ctx.db.get("offers", args.offerId);
+    if (!offer || offer.response !== null) return null;
+    await passOffer(ctx, offer, "expired");
+    return null;
+  },
+});
+
+async function ownTrip(ctx: QueryCtx, bookingId: Id<"bookings">) {
+  const { driver } = await requireDriver(ctx);
+  const booking = await ctx.db.get("bookings", bookingId);
+  if (!booking || booking.driverId !== driver._id) throw new ConvexError({ code: "booking_not_found" });
+  return { driver, booking };
+}
+
+async function recordEvent(ctx: MutationCtx, booking: Doc<"bookings">, clientEventId: string, type: "trip_started" | "trip_ended") {
+  const dup = await ctx.db
+    .query("tripEvents")
+    .withIndex("by_clientEventId", (q) => q.eq("clientEventId", clientEventId))
+    .first();
+  if (dup) throw new ConvexError({ code: "event_id_already_used" });
+  await ctx.db.insert("tripEvents", {
+    tenantId: booking.tenantId,
+    bookingId: booking._id,
+    driverId: booking.driverId ?? undefined,
+    clientEventId,
+    type,
+    occurredAt: Date.now(),
+    minutes: null,
+  });
+}
+
+async function startAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, tripCode: string, clientEventId: string) {
+  if (booking.status === "in_progress") return null;
+  if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_start", status: booking.status });
+  if (tripCode.trim().toUpperCase() !== booking.tripCode) throw new ConvexError({ code: "wrong_trip_code" });
+  await recordEvent(ctx, booking, clientEventId, "trip_started");
+  await ctx.db.patch("bookings", booking._id, { status: "in_progress" });
+  await notify(ctx, booking, "Trip started", "Enjoy your ride! Use SOS if you need help.");
+  return null;
+}
+
+async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, clientEventId: string) {
+  if (booking.status === "completed") return null;
+  if (booking.status !== "in_progress") throw new ConvexError({ code: "cannot_end", status: booking.status });
+  await recordEvent(ctx, booking, clientEventId, "trip_ended");
+  await ctx.db.patch("bookings", booking._id, { status: "completed" });
+  await ctx.db.patch("drivers", driver._id, { tripCount: driver.tripCount + 1 });
+  await notify(ctx, booking, "Trip completed", "Your driver confirmed receipt of the cash fare. Thanks for riding with TODA! You can now rate your trip.");
+  await dispatchWaiting(ctx, booking.terminalId);
+  return null;
+}
+
+/** Start the trip by entering (or scanning) the tourist's trip code. */
+export const startTrip = mutation({
+  args: { bookingId: v.id("bookings"), tripCode: v.string(), clientEventId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { booking } = await ownTrip(ctx, args.bookingId);
+    return await startAssignedTrip(ctx, booking, args.tripCode, args.clientEventId);
+  },
+});
+
+/** End the trip and confirm the cash fare was received. The driver checks in again for the next booking. */
+export const endTrip = mutation({
+  args: { bookingId: v.id("bookings"), clientEventId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { booking, driver } = await ownTrip(ctx, args.bookingId);
+    return await endAssignedTrip(ctx, booking, driver, args.clientEventId);
+  },
+});
+
+async function completedOnDate(ctx: QueryCtx, driver: Doc<"drivers">, date: string) {
+  const start = Date.parse(`${date}T00:00:00+08:00`);
+  if (!Number.isFinite(start) || localDate(start) !== date) return [];
+  const end = start + DAY_MS;
+  const eventsForDriver = (driverId: Id<"drivers"> | undefined) =>
+    ctx.db.query("tripEvents").withIndex("by_tenantId_and_driverId_and_type_and_occurredAt", (q) =>
+      q.eq("tenantId", driver.tenantId).eq("driverId", driverId).eq("type", "trip_ended").gte("occurredAt", start).lt("occurredAt", end),
+    );
+  // Earlier completion events were recorded without a driver ID.
+  const [events, legacyEvents] = await Promise.all([eventsForDriver(driver._id).take(100), eventsForDriver(undefined).take(1000)]);
+  const bookingIds = new Set([...events, ...legacyEvents].map((event) => event.bookingId));
+  const bookings: Doc<"bookings">[] = [];
+  for (const bookingId of bookingIds) {
+    const booking = await ctx.db.get("bookings", bookingId);
+    if (booking?.driverId === driver._id && booking.status === "completed") bookings.push(booking);
+  }
+  return bookings;
+}
+
+/** Everything the driver home screen needs, live. `onDate` = tenant-local today (queries can't read the clock). */
+export const driverHome = query({
+  args: { onDate: v.string() },
+  handler: async (ctx, args) => {
+    const { profile, driver } = await requireDriver(ctx);
+    const tenant = await ctx.db.get("tenants", driver.tenantId);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    const terminal = await terminalFor(ctx, driver.tenantId);
+    const { config } = await settingsInForce(ctx, tenant, args.onDate);
+    const ride = await queueDoc(ctx, terminal._id, "ride");
+    const tour = await queueDoc(ctx, terminal._id, "tour");
+    const skipsUsedToday = ride.skipsDate === args.onDate ? ride.skipsUsed : {};
+    const position = (line: Id<"drivers">[]) => {
+      const i = line.indexOf(driver._id);
+      return i < 0 ? null : i + 1;
+    };
+
+    const offerDoc = await openOfferForDriver(ctx, driver._id);
+    const offerBooking = offerDoc ? await ctx.db.get("bookings", offerDoc.bookingId) : null;
+    const active = await activeBookingForDriver(ctx, driver._id);
+
+    const todays = await completedOnDate(ctx, driver, args.onDate);
+
+    return {
+      driver: { name: profile.name, plate: driver.plate, vehicleDescription: driver.vehicleDescription, rating: driver.rating, tripCount: driver.tripCount },
+      terminal: { name: terminal.name },
+      checkedIn: ride.line.includes(driver._id),
+      position: { ride: position(ride.line), tour: position(tour.line) },
+      lineLength: ride.line.length,
+      skipsLeft: remainingSkips({ rotation: "ride", line: ride.line, skipsUsed: skipsUsedToday }, driver._id, config.queue.freeSkipsPerDay),
+      acceptWindowSeconds: config.queue.acceptWindowSeconds,
+      offer:
+        offerDoc && offerBooking
+          ? { offerId: offerDoc._id, createdAt: offerDoc._creationTime, expiresAt: offerDoc.expiresAt, rotation: offerDoc.rotation, ...(await bookingSummary(ctx, offerBooking)) }
+          : null,
+      trip: active ? { ...(await bookingSummary(ctx, active)), tripCodeLength: active.tripCode.length } : null,
+      today: {
+        trips: todays.length,
+        cashFares: todays.reduce((s, b) => s + b.quote.fare, 0),
+        feeShare: todays.reduce((s, b) => s + (b.quote.driverShare - b.quote.fare), 0),
+      },
+    };
+  },
+});
+
+// ───────────────────────── TODA dispatcher (D-06) ─────────────────────────
+
+async function requireDispatcherDriver(ctx: QueryCtx, driverId: Id<"drivers">, permission: "queue:check_in" | "offer:respond_for_driver") {
+  const me = await requirePermission(ctx, permission);
+  const driver = await ctx.db.get("drivers", driverId);
+  if (!driver || driver.tenantId !== me.tenantId) throw new ConvexError({ code: "driver_not_found" });
+  if (driver.status !== "approved") throw new ConvexError({ code: "driver_not_approved" });
+  return { me, driver };
+}
+
+async function isAssistedTrip(ctx: QueryCtx, booking: Doc<"bookings">, driver: Doc<"drivers">) {
+  if (driver.hasSmartphone) return false;
+  const acceptedOffer = await ctx.db.query("offers")
+    .withIndex("by_bookingId_and_response", (q) => q.eq("bookingId", booking._id).eq("response", "accepted"))
+    .order("desc")
+    .first();
+  return acceptedOffer?.tenantId === driver.tenantId && acceptedOffer.driverId === driver._id && acceptedOffer.acceptedByDispatcherId !== null;
+}
+
+async function requireAssistedTrip(ctx: QueryCtx, bookingId: Id<"bookings">) {
+  const me = await requirePermission(ctx, "offer:respond_for_driver");
+  const booking = await ctx.db.get("bookings", bookingId);
+  if (!booking?.driverId || booking.tenantId !== me.tenantId) throw new ConvexError({ code: "booking_not_found" });
+  const driver = await ctx.db.get("drivers", booking.driverId);
+  if (!driver || driver.tenantId !== me.tenantId || !(await isAssistedTrip(ctx, booking, driver))) {
+    throw new ConvexError({ code: "not_an_assisted_trip" });
+  }
+  return { booking, driver };
+}
+
+export const startTripForDriver = mutation({
+  args: { bookingId: v.id("bookings"), tripCode: v.string(), clientEventId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { booking } = await requireAssistedTrip(ctx, args.bookingId);
+    return await startAssignedTrip(ctx, booking, args.tripCode, args.clientEventId);
+  },
+});
+
+export const endTripForDriver = mutation({
+  args: { bookingId: v.id("bookings"), cashReceived: v.boolean(), clientEventId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { booking, driver } = await requireAssistedTrip(ctx, args.bookingId);
+    if (!args.cashReceived) throw new ConvexError({ code: "cash_confirmation_required" });
+    return await endAssignedTrip(ctx, booking, driver, args.clientEventId);
+  },
+});
+
+/** Live queue board for the terminal. */
+export const board = query({
+  args: { onDate: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "queue:view");
+    const tenant = await ctx.db.get("tenants", me.tenantId);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    const terminal = await terminalFor(ctx, me.tenantId);
+    const { config } = await settingsInForce(ctx, tenant, args.onDate);
+
+    const lineView = async (rotation: "ride" | "tour") => {
+      const q = await queueDoc(ctx, terminal._id, rotation);
+      const skipsUsed = q.skipsDate === args.onDate ? q.skipsUsed : {};
+      return await Promise.all(
+        q.line.map(async (driverId, i) => {
+          const offer = await openOfferForDriver(ctx, driverId);
+          const b = offer ? await ctx.db.get("bookings", offer.bookingId) : null;
+          return {
+            position: i + 1,
+            ...(await driverCard(ctx, driverId)),
+            skipsLeft: Math.max(0, config.queue.freeSkipsPerDay - (skipsUsed[driverId] ?? 0)),
+            offer: offer && b ? { offerId: offer._id, createdAt: offer._creationTime, expiresAt: offer.expiresAt, ...(await bookingSummary(ctx, b)) } : null,
+          };
+        }),
+      );
+    };
+
+    const drivers = await ctx.db
+      .query("drivers")
+      .withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "approved"))
+      .take(200);
+    const rideLine = await lineView("ride");
+    const inLine = new Set(rideLine.map((d) => d.driverId));
+    const onTrip = [];
+    const offDuty = [];
+    for (const d of drivers) {
+      if (inLine.has(d._id)) continue;
+      const b = await activeBookingForDriver(ctx, d._id);
+      if (b) {
+        onTrip.push({
+          ...(await driverCard(ctx, d._id)),
+          trip: await bookingSummary(ctx, b),
+          assisted: can(me.activeRole, "offer:respond_for_driver") && await isAssistedTrip(ctx, b, d),
+        });
+      }
+      else offDuty.push(await driverCard(ctx, d._id));
+    }
+    const waiting = (
+      await ctx.db
+        .query("bookings")
+        .withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "offering"))
+        .take(50)
+    ).filter((b) => b.terminalId === terminal._id);
+
+    return {
+      terminal: { name: terminal.name, code: terminal.code },
+      acceptWindowSeconds: config.queue.acceptWindowSeconds,
+      freeSkipsPerDay: config.queue.freeSkipsPerDay,
+      rideLine,
+      tourLine: await lineView("tour"),
+      onTrip,
+      offDuty,
+      openBookings: await Promise.all(waiting.map(async (b) => ({
+        ...await bookingSummary(ctx, b),
+        pickupAt: b.pickupAt ?? null,
+        dispatchScheduled: b.dispatchScheduled ?? false,
+      }))),
+    };
+  },
+});
+
+export const dispatcherCheckIn = mutation({
+  args: { driverId: v.id("drivers") },
+  handler: async (ctx, args) => {
+    const { driver } = await requireDispatcherDriver(ctx, args.driverId, "queue:check_in");
+    await checkInDriver(ctx, driver, localDate(Date.now()));
+    return null;
+  },
+});
+
+export const dispatcherCheckOut = mutation({
+  args: { driverId: v.id("drivers") },
+  handler: async (ctx, args) => {
+    const { driver } = await requireDispatcherDriver(ctx, args.driverId, "queue:check_in");
+    await checkOutDriver(ctx, driver, localDate(Date.now()));
+    return null;
+  },
+});
+
+/** Assisted mode: a TODA dispatcher accepts for a driver after confirming by call or SMS. */
+export const acceptForDriver = mutation({
+  args: { offerId: v.id("offers") },
+  handler: async (ctx, args) => {
+    const offer = await ctx.db.get("offers", args.offerId);
+    if (!offer) throw new ConvexError({ code: "offer_not_found" });
+    const { me } = await requireDispatcherDriver(ctx, offer.driverId, "offer:respond_for_driver");
+    await acceptOffer(ctx, offer, me._id);
+    return null;
+  },
+});
+
+/** Assisted mode: the driver said no on the phone. */
+export const declineForDriver = mutation({
+  args: { offerId: v.id("offers") },
+  handler: async (ctx, args) => {
+    const offer = await ctx.db.get("offers", args.offerId);
+    if (!offer) throw new ConvexError({ code: "offer_not_found" });
+    await requireDispatcherDriver(ctx, offer.driverId, "offer:respond_for_driver");
+    requireOpenOfferWindow(offer);
+    await passOffer(ctx, offer, "declined");
+    return null;
+  },
+});

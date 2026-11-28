@@ -1,0 +1,73 @@
+import { api } from '@kadao/backend/api';
+import { colors } from '@kadao/ui';
+import { useAuthActions } from '@convex-dev/auth/react';
+import { useQuery } from 'convex/react';
+import { router } from 'expo-router';
+import { Bell, ChevronRight, Heart, HelpCircle, History, LogOut, ShieldCheck, Users, Wallet, type LucideIcon } from 'lucide-react-native';
+import { Pressable, View } from 'react-native';
+
+import { Avatar, Badge, Card, Header, Label, Screen, Text } from '@/components/ui';
+import { pesoExact } from '@/lib/format';
+import { useProfile } from '@/lib/session';
+
+/** Draft 19 — Profile & Settings, adapted: "Wallet" is Credit (from cancellations/promos only, no top-up). */
+export default function Profile() {
+  const profile = useProfile();
+  const credit = useQuery(api.bookings.creditBalance, {});
+  const { signOut } = useAuthActions();
+
+  return (
+    <Screen header={<Header title="Profile" />}>
+      <View className="items-center gap-2 px-6 pt-2">
+        <Avatar name={profile?.name ?? '?'} size={88} />
+        <Text weight="extrabold" className="mt-2 text-xl">
+          {profile?.name}
+        </Text>
+        <Badge label="Verified" icon={<ShieldCheck size={10} color={colors.primary} />} />
+        <Text className="text-sm text-muted">@{profile?.username}</Text>
+      </View>
+
+      <View className="mt-6 px-6">
+        <Card className="flex-row items-center gap-4">
+          <View className="h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft">
+            <Wallet size={22} color={colors.primary} />
+          </View>
+          <View className="flex-1">
+            <Label>Credit</Label>
+            <Text weight="extrabold" className="text-2xl">
+              {pesoExact(credit ?? 0)}
+            </Text>
+            <Text className="text-xs text-muted">From cancelled bookings and promos. Used for booking fees.</Text>
+          </View>
+        </Card>
+      </View>
+
+      <View className="mt-6 gap-2 px-6">
+        <Label className="mb-1">Account</Label>
+        <Row Icon={History} label="Travel History" onPress={() => router.push('/tourist/trips')} />
+        <Row Icon={Users} label="Emergency contacts" hint="Week 3" />
+        <Row Icon={Heart} label="Favorites" hint="Soon" />
+        <Row Icon={Bell} label="Notifications" onPress={() => router.push('/tourist/updates')} />
+        <Row Icon={HelpCircle} label="Help & Support" hint="Soon" />
+        <Pressable onPress={() => void signOut().then(() => router.replace('/sign-in'))} className="mt-4 min-h-14 flex-row items-center gap-4 rounded-card bg-danger-soft px-5 active:opacity-80">
+          <LogOut size={20} color={colors.danger} />
+          <Text weight="bold" className="text-danger">
+            Log Out
+          </Text>
+        </Pressable>
+      </View>
+    </Screen>
+  );
+}
+
+function Row({ Icon, label, hint, onPress }: { Icon: LucideIcon; label: string; hint?: string; onPress?: () => void }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} className="min-h-14 flex-row items-center gap-4 rounded-card border border-line bg-white px-5 active:opacity-80">
+      <Icon size={20} color={colors.muted} />
+      <Text weight="semibold" className="flex-1">
+        {label}
+      </Text>
+      {hint ? <Badge label={hint} tone="neutral" /> : <ChevronRight size={18} color={colors.faint} />}
+    </Pressable>
+  );
+}

@@ -1,0 +1,159 @@
+import { api } from '@kadao/backend/api';
+import { colors } from '@kadao/ui';
+import { useServerClock } from '@kadao/ui/use-server-clock';
+import { useConvexConnectionState, useMutation } from 'convex/react';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { CircleDot, MapPin } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Modal, ScrollView, Vibration, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Badge, Button, Card, Label, Text } from '@/components/ui';
+import { pesoExact } from '@/lib/format';
+
+import { CountdownRing } from './countdown';
+
+export type Offer = {
+  offerId: string;
+  createdAt: number;
+  expiresAt: number;
+  rotation: 'ride' | 'tour' | 'advance';
+  kind: 'ride' | 'tour';
+  pickup: string;
+  destinationName: string;
+  fare: number;
+  feeShare: number;
+  touristFirstName: string;
+};
+
+/** Full-screen offer (draft 09, adapted): one offer at a time, 30 s, destination and fare first. */
+export function OfferSheet({
+  offer,
+  skipsLeft,
+  busy,
+  error,
+  onRespond,
+}: {
+  offer: Offer;
+  skipsLeft: number;
+  busy: string | null;
+  error: string | null;
+  onRespond: (accept: boolean) => Promise<void>;
+}) {
+  const insets = useSafeAreaInsets();
+  const { isWebSocketConnected, connectionCount } = useConvexConnectionState();
+  const serverTime = useMutation(api.dispatch.serverTime);
+  const sample = useCallback(() => serverTime({}), [serverTime]);
+  const [foreground, setForeground] = useState({ active: AppState.currentState !== 'background', activation: 0 });
+  const now = useServerClock(sample, foreground.active && isWebSocketConnected, connectionCount, foreground.activation);
+  const remaining = now === null ? null : Math.max(0, offer.expiresAt - now);
+  const seconds = remaining === null ? null : Math.ceil(remaining / 1000);
+  const windowMs = offer.expiresAt - offer.createdAt;
+  const fraction = remaining !== null && windowMs > 0 ? Math.min(1, remaining / windowMs) : 0;
+  const playable = seconds !== null && seconds > 0;
+  const player = useAudioPlayer(require('../../../assets/audio/offer-alert.wav'));
+  const { isLoaded } = useAudioPlayerStatus(player);
+  const vibrated = useRef(false);
+  const played = useRef(false);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      const active = state === 'active';
+      setForeground((previous) =>
+        previous.active === active ? previous : { active, activation: previous.activation + 1 },
+      );
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!playable) return;
+    if (!vibrated.current) {
+      Vibration.vibrate([0, 400, 200, 400]);
+      vibrated.current = true;
+    }
+    if (!isLoaded || played.current) return;
+    let cancelled = false;
+    void setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' })
+      .then(() => {
+        if (cancelled) return;
+        player.play();
+        played.current = true;
+      })
+      .catch(() => {
+        // Vibration and the visual offer still appear if audio playback is unavailable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, playable, player]);
+
+  return (
+    <Modal visible animationType="slide" statusBarTranslucent onRequestClose={() => {}}>
+      <ScrollView className="flex-1 bg-cream" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 24) }}>
+        <View className="items-center">
+          <Badge label={offer.kind === 'tour' ? 'Tour · tour rotation' : 'Ride offer'} />
+          <Text weight="extrabold" className="mt-3 text-2xl tracking-tight">
+            New booking for you
+          </Text>
+          <View className="mt-6">
+            {seconds === null ? (
+              <Text className="text-sm text-muted">{isWebSocketConnected ? 'Syncing offer timer…' : 'Reconnecting…'}</Text>
+            ) : (
+              <CountdownRing seconds={seconds} fraction={fraction} />
+            )}
+          </View>
+        </View>
+
+        <Card className="mt-8 gap-4">
+          <View className="flex-row items-start gap-3">
+            <CircleDot size={18} color={colors.primary} />
+            <View className="flex-1">
+              <Label>Pickup · {offer.touristFirstName}</Label>
+              <Text weight="bold" className="text-lg">
+                {offer.pickup}
+              </Text>
+            </View>
+          </View>
+          <View className="flex-row items-start gap-3">
+            <MapPin size={18} color={colors.danger} />
+            <View className="flex-1">
+              <Label>Destination</Label>
+              <Text weight="bold" className="text-lg">
+                {offer.destinationName}
+              </Text>
+            </View>
+          </View>
+          <View className="flex-row justify-between rounded-2xl bg-cream p-4">
+            <View>
+              <Label>Cash fare</Label>
+              <Text weight="extrabold" className="text-2xl text-primary">
+                {pesoExact(offer.fare)}
+              </Text>
+            </View>
+            <View className="items-end">
+              <Label>+ Fee share</Label>
+              <Text weight="extrabold" className="text-2xl text-success">
+                {pesoExact(offer.feeShare)}
+              </Text>
+            </View>
+          </View>
+        </Card>
+
+        <View className="flex-1" />
+        {error ? (
+          <Text accessibilityRole="alert" className="mt-4 rounded-2xl bg-danger-soft p-3 text-sm text-danger">{error}</Text>
+        ) : seconds === 0 ? (
+          <Text accessibilityRole="alert" className="mt-4 text-center text-sm text-danger">This offer has expired.</Text>
+        ) : null}
+        <Text className="mb-3 mt-4 text-center text-sm text-muted">
+          {skipsLeft > 0 ? `Declining keeps your place (${skipsLeft} free skip${skipsLeft === 1 ? '' : 's'} left today).` : 'No free skips left: declining moves you to the back of the line.'}
+        </Text>
+        <View className="flex-row gap-3">
+          <Button title="Decline" variant="outline" className="min-h-16 flex-1" loading={busy === 'decline'} disabled={busy !== null || !playable} onPress={() => void onRespond(false)} />
+          <Button title="Accept" className="min-h-16 flex-[2]" loading={busy === 'accept'} disabled={busy !== null || !playable} onPress={() => void onRespond(true)} />
+        </View>
+      </ScrollView>
+    </Modal>
+  );
+}

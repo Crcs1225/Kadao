@@ -1,0 +1,31 @@
+/*
+ * Bolinao Travel design tokens (docs/design/design-system.md).
+ * Shared by apps/mobile (Uniwind) and apps/web (Tailwind v4). Keep in sync with tokens.ts.
+ */
+@theme {
+  --color-primary: #3A86FF;
+  --color-primary-soft: #EAF2FF;
+  --color-accent: #BDB2FF;
+  --color-pink: #FFD6E0;
+  --color-cream: #FFF4F4;
+  --color-ink: #111827;
+  --color-muted: #6B7280;
+  --color-faint: #9CA3AF;
+  --color-line: #F3F4F6;
+  --color-success: #059669;
+  --color-success-soft: #ECFDF5;
+  --color-warning: #D97706;
+  --color-warning-soft: #FFFBEB;
+  --color-danger: #DC2626;
+  --color-danger-soft: #FEF2F2;
+  --color-star: #FACC15;
+
+  --radius-input: 16px;
+  --radius-field: 20px;
+  --radius-card: 24px;
+  --radius-card-lg: 28px;
+  --radius-section: 32px;
+
+  --shadow-soft: 0 4px 15px -3px rgba(0, 0, 0, 0.04);
+  --shadow-cta: 0 10px 20px -5px rgba(58, 134, 255, 0.35);
+}

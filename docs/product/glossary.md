@@ -1,0 +1,26 @@
+# Glossary
+
+Use these words in code, UI copy and docs. If a term is missing, add it here first.
+
+| Term | Meaning | In code |
+| --- | --- | --- |
+| **TODA** | Tricycle Operators and Drivers' Association. Owns the physical line and agrees fares, fees and queue rules. | — |
+| **LGU** | Local Government Unit (municipal hall). Approves fares/fees and the pilot; read-only viewer role. | `lgu_viewer` |
+| **Tenant** | A municipality. Every record belongs to exactly one. Bolinao is the first. | `TenantConfig`, `tenant_id` |
+| **Terminal** | A physical TODA pick-up point where drivers queue. | `terminal_id` |
+| **Affiliated driver** | A TODA driver approved to receive app bookings. Only they are in the app queue. | `driver.status = 'approved'` |
+| **Rotation** | Turn-based order for offers. Separate rotations for rides, tours and advance bookings. | `Rotation` |
+| **Offer** | A booking presented to one driver with a 30-second accept window. | `Offer` |
+| **Free skip** | A decline that keeps the driver's place in line. Limited per day. | `freeSkipsPerDay` |
+| **Assisted mode** | A TODA dispatcher accepts an offer on behalf of a driver by call or SMS. | `offer:respond_for_driver` |
+| **TODA fare** | The approved fare for a destination. Paid in **cash** to the driver. | `FareEntry.fare` |
+| **Booking fee** | Flat platform fee, paid **online**. Split between driver and platform. | `fees.bookingFee` |
+| **Arkila** | Hiring a tricycle exclusively for a multi-stop trip (full-service tour). | `BookingKind = 'tour'` |
+| **Cutoff time** | Time a tour ends before overtime applies (example 5 pm). | `tours.cutoffTime` |
+| **Overtime** | Per-hour charge after cutoff, plus a return fee for far spots. Confirmed in app. | `overtimeCharge()` |
+| **Deposit** | ~30% paid online on advance bookings; applied or kept by cancellation rules. | `depositPercent` |
+| **Credit** | In-app balance from cancellations, approved refunds or promos. Never bought. | `LedgerEntry` |
+| **Verification tier** | Resort trust level: `verified`, `pending`, `unverified`. Only verified can book online. | `VerificationTier` |
+| **Fare table version** | An immutable, dated set of fares. Only LGU-approved versions are in force. | `FareTableVersion` |
+| **Trip code** | Short code / QR the tourist shows to start or end a trip offline. | `trip_code` |
+| **Centavos** | All money is integer centavos. ₱1 = 100. | `Centavos` |

@@ -1,0 +1,34 @@
+{
+  "name": "@kadao/backend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "convex dev",
+    "deploy": "convex deploy",
+    "typecheck": "tsc --noEmit -p convex",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@convex-dev/auth": "^2.1.0",
+    "@kadao/core": "*",
+    "convex": "^1.51.0"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
+    "@kadao/tsconfig": "*",
+    "convex-test": "^0.0.75",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "exports": {
+    "./api": {
+      "types": "./convex/_generated/api.d.ts",
+      "default": "./convex/_generated/api.js"
+    },
+    "./dataModel": {
+      "types": "./convex/_generated/dataModel.d.ts"
+    }
+  }
+}

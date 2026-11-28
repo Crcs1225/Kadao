@@ -1,0 +1,47 @@
+import { fareTableInForce, type FareTableVersion, type TenantConfig } from "@kadao/core";
+import { ConvexError } from "convex/values";
+
+import type { Doc, Id } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
+
+export async function tenantBySlug(ctx: QueryCtx, slug: string): Promise<Doc<"tenants">> {
+  const tenant = await ctx.db
+    .query("tenants")
+    .withIndex("by_slug", (q) => q.eq("slug", slug))
+    .unique();
+  if (!tenant) throw new ConvexError({ code: "tenant_not_found", slug });
+  return tenant;
+}
+
+/** Latest approved settings version effective on `onDate` (tenant-local YYYY-MM-DD). */
+export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onDate: string) {
+  const versions = await ctx.db
+    .query("settingsVersions")
+    .withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id))
+    .order("desc")
+    .take(50);
+  const doc = versions.find((s) => s.approvalRef !== null && s.effectiveFrom <= onDate);
+  if (!doc) throw new ConvexError({ code: "no_settings_in_force", onDate });
+  const config: TenantConfig = { id: tenant.slug, name: tenant.name, timezone: tenant.timezone, ...doc.settings };
+  return { version: doc.version, config };
+}
+
+export async function fareTableFor(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string): Promise<FareTableVersion> {
+  const docs = await ctx.db
+    .query("fareTables")
+    .withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId))
+    .order("desc")
+    .take(50);
+  const table = fareTableInForce(
+    docs.map((d) => ({
+      version: d.version,
+      tenantId,
+      effectiveFrom: d.effectiveFrom,
+      lguApprovalRef: d.lguApprovalRef,
+      entries: d.entries.map((e) => ({ destinationId: e.destinationSlug, destinationName: e.destinationName, fare: e.fare })),
+    })),
+    onDate,
+  );
+  if (!table) throw new ConvexError({ code: "no_fare_table_in_force", onDate });
+  return table;
+}

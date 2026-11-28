@@ -1,0 +1,99 @@
+import { quoteRide, rankResorts, verificationTier } from "@kadao/core";
+import { ConvexError, v } from "convex/values";
+
+import { query } from "./_generated/server";
+import { fareTableFor, settingsInForce, tenantBySlug } from "./lib/tenant";
+
+const tenantArgs = { tenantSlug: v.string(), onDate: v.string() };
+
+/** Destinations with their TODA fare in force on `onDate`. Public: tourists browse before signing in. */
+export const destinations = query({
+  args: tenantArgs,
+  handler: async (ctx, args) => {
+    const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    const table = await fareTableFor(ctx, tenant._id, args.onDate);
+    return {
+      fareTableVersion: table.version,
+      destinations: table.entries.map((e) => ({ slug: e.destinationId, name: e.destinationName, fare: e.fare })),
+    };
+  },
+});
+
+/** Ride quote computed on the server from the fare table and settings in force. Clients never send amounts. */
+export const rideQuote = query({
+  args: { ...tenantArgs, destinationSlug: v.string(), advance: v.optional(v.boolean()) },
+  handler: async (ctx, args) => {
+    const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    const table = await fareTableFor(ctx, tenant._id, args.onDate);
+    const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, args.onDate);
+    if (!table.entries.some((e) => e.destinationId === args.destinationSlug)) {
+      throw new ConvexError({ code: "unknown_destination", destinationSlug: args.destinationSlug });
+    }
+    const quote = quoteRide(table, args.destinationSlug, config, { advance: args.advance ?? false });
+    return { ...quote, settingsVersion };
+  },
+});
+
+/** Spots for the Home carousel and Explorer map. */
+export const spots = query({
+  args: { tenantSlug: v.string(), featuredOnly: v.optional(v.boolean()) },
+  handler: async (ctx, args) => {
+    const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    const rows = await ctx.db
+      .query("destinations")
+      .withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id))
+      .take(100);
+    return (args.featuredOnly ? rows.filter((r) => r.featured) : rows).sort((a, b) => b.rating - a.rating);
+  },
+});
+
+export const spot = query({
+  args: { tenantSlug: v.string(), slug: v.string() },
+  handler: async (ctx, args) => {
+    const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    const row = await ctx.db
+      .query("destinations")
+      .withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id).eq("slug", args.slug))
+      .unique();
+    if (!row) throw new ConvexError({ code: "spot_not_found", slug: args.slug });
+    return row;
+  },
+});
+
+/** Bundled offline in the app too; this keeps them editable by admin. */
+export const emergencyNumbers = query({
+  args: { tenantSlug: v.string() },
+  handler: async (ctx, args) => {
+    const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    return tenant.emergencyNumbers;
+  },
+});
+
+export const tours = query({
+  args: { tenantSlug: v.string() },
+  handler: async (ctx, args) => {
+    const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    return await ctx.db
+      .query("tours")
+      .withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
+      .take(50);
+  },
+});
+
+/** Resorts ranked by verification tier, then rating. Only verified resorts can be booked online. */
+export const resorts = query({
+  args: tenantArgs,
+  handler: async (ctx, args) => {
+    const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    const docs = await ctx.db
+      .query("resorts")
+      .withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
+      .take(200);
+    return rankResorts(
+      docs.map((r) => {
+        const tier = verificationTier(r.permit, args.onDate);
+        return { _id: r._id, name: r.name, description: r.description, rating: r.rating, tier, canBookOnline: tier === "verified" };
+      }),
+    );
+  },
+});

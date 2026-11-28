@@ -1,0 +1,111 @@
+// Usage: npm run smoke -w @kadao/backend   (needs `convex dev` running, then seed:run + seed:demoAccounts)
+// End-to-end smoke test against the running local Convex deployment (like the app would call it).
+import { ConvexHttpClient } from "convex/browser";
+import { anyApi } from "convex/server";
+const api = anyApi;
+const url = process.env.CONVEX_URL ?? "http://127.0.0.1:3210";
+const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!cond) process.exitCode = 1; };
+
+async function signIn(username, password = "Bolinao-Demo-2026") {
+  const c = new ConvexHttpClient(url);
+  const r = await c.mutation(api.auth.signInWithUsernamePassword, { username, password });
+  if (r.status !== "complete") return { c: null, r };
+  c.setAuth(r.tokens.accessToken);
+  await c.mutation(api.me.ensureProfile, {});
+  return { c, r };
+}
+
+const tourist = (await signIn("tourist")).c;
+ok(tourist, "demo tourist signs in with demo password");
+const me = await tourist.query(api.me.profile, {});
+ok(me?.activeRole === "tourist" && me?.name === "Marc", `profile is tourist Marc (${me?.name})`);
+
+const bad = await signIn("tourist", "wrong-password-123");
+ok(bad.r.status === "error" && bad.r.userError.error === "INVALID_CREDENTIALS", "wrong password rejected");
+
+const stranger = new ConvexHttpClient(url);
+const steal = await stranger.mutation(api.auth.signUpWithUsernamePassword, { username: "admin", password: "attacker-pass-123" });
+ok(steal.status === "error" && steal.userError.error === "USERNAME_TAKEN", "cannot sign up as seeded 'admin'");
+
+const spots = await tourist.query(api.catalog.spots, { tenantSlug: "bolinao", featuredOnly: true });
+ok(spots.length === 3, `3 featured spots (${spots.map((s) => s.name).join(", ")})`);
+
+const id = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Poblacion TODA Terminal", pickupAt: null });
+let b = await tourist.query(api.bookings.get, { bookingId: id });
+ok(b.status === "pending_payment" && b.quote.total === 6000, `booking created, total ₱${b.quote.total / 100}, code ${b.tripCode}`);
+
+const failed = await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash", simulateFailure: true });
+ok(failed.status === "failed", "simulated payment failure");
+const paid = await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" });
+ok(paid.status === "paid" && paid.charged === 1000, `paid ₱${paid.charged / 100} fee, ref ${paid.reference}`);
+b = await tourist.query(api.bookings.get, { bookingId: id });
+ok(b.status === "offering", "booking is now offering to drivers");
+
+const driver = (await signIn("driver01")).c;
+const dme = await driver.query(api.me.profile, {});
+ok(dme?.activeRole === "driver", `driver01 signs in as driver (${dme?.name})`);
+let leaked = false;
+try { await driver.query(api.bookings.get, { bookingId: id }); leaked = true; } catch {}
+ok(!leaked, "driver cannot read the tourist's booking via bookings.get");
+
+const c1 = await tourist.mutation(api.bookings.cancel, { bookingId: id });
+ok(c1.credited === 1000, "cancel credits ₱10");
+ok((await tourist.query(api.bookings.creditBalance, {})) === 1000, "credit balance ₱10");
+const n = await tourist.query(api.notifications.mine, {});
+ok(n.some((x) => x.bookingId === id), `notifications include the booking (${n.length} total)`);
+
+const anon = new ConvexHttpClient(url);
+ok((await anon.query(api.bookings.mine, {})).length === 0, "signed-out bookings.mine is empty, no throw");
+
+// ── Week 2: rotation dispatch, driver trip, dispatcher assisted mode ──
+const todayManila = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+const d1 = (await signIn("driver01")).c;
+const d2 = (await signIn("driver02")).c;
+const dispatcher = (await signIn("dispatcher")).c;
+for (const c of [d1, d2]) { try { await c.mutation(api.dispatch.checkOut, {}); } catch {} }
+await d1.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" });
+await d2.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" });
+let h1 = await d1.query(api.dispatch.driverHome, { onDate: todayManila });
+ok(h1.checkedIn && h1.position.ride !== null, `driver01 checked in (#${h1.position.ride} in ride line)`);
+
+const ride = await tourist.mutation(api.bookings.createRide, { destinationSlug: "falls", pickup: "Poblacion TODA Terminal", pickupAt: null });
+await tourist.mutation(api.bookings.payBookingFee, { bookingId: ride, method: "maya" });
+const offeredTo = async () => {
+  for (const [name, c] of [["driver01", d1], ["driver02", d2]]) {
+    const h = await c.query(api.dispatch.driverHome, { onDate: todayManila });
+    if (h.offer?.bookingId === ride) return { name, c, h };
+  }
+  return null;
+};
+let first = await offeredTo();
+ok(first !== null, `paid ride offered to the first driver in line (${first?.name}, ${Math.round((first.h.offer.expiresAt - first.h.offer.createdAt) / 1000)} s window)`);
+await first.c.mutation(api.dispatch.respond, { offerId: first.h.offer.offerId, accept: false });
+const second = await offeredTo();
+ok(second !== null && second.name !== first.name, `decline passes it to the next driver (${second?.name})`);
+await second.c.mutation(api.dispatch.respond, { offerId: second.h.offer.offerId, accept: true });
+let tb = await tourist.query(api.bookings.get, { bookingId: ride });
+ok(tb.status === "accepted" && tb.driver !== null, `tourist sees driver assigned: ${tb.driver?.name} (${tb.driver?.plate})`);
+
+let wrong = false;
+try { await second.c.mutation(api.dispatch.startTrip, { bookingId: ride, tripCode: "BLN-ZZZZ", clientEventId: `${ride}:bad` }); } catch { wrong = true; }
+ok(wrong, "wrong trip code rejected");
+await second.c.mutation(api.dispatch.startTrip, { bookingId: ride, tripCode: tb.tripCode, clientEventId: `${ride}:start` });
+await second.c.mutation(api.dispatch.endTrip, { bookingId: ride, clientEventId: `${ride}:end` });
+tb = await tourist.query(api.bookings.get, { bookingId: ride });
+const earn = (await second.c.query(api.dispatch.driverHome, { onDate: todayManila })).today;
+ok(tb.status === "completed" && earn.feeShare >= 500, `trip completed; driver today: ${earn.trips} trip(s), ₱${earn.cashFares / 100} cash, ₱${earn.feeShare / 100} fee share`);
+
+const board = await dispatcher.query(api.dispatch.board, { onDate: todayManila });
+ok(Array.isArray(board.rideLine) && board.offDuty.length > 0, `dispatcher board: ${board.rideLine.length} in ride line, ${board.offDuty.length} off duty`);
+const noPhone = board.offDuty.find((d) => !d.hasSmartphone);
+await dispatcher.mutation(api.dispatch.dispatcherCheckIn, { driverId: noPhone.driverId });
+for (const c of [d1, d2]) { try { await c.mutation(api.dispatch.checkOut, {}); } catch {} }
+const ride2 = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Poblacion TODA Terminal", pickupAt: null });
+await tourist.mutation(api.bookings.payBookingFee, { bookingId: ride2, method: "gcash" });
+const row = (await dispatcher.query(api.dispatch.board, { onDate: todayManila })).rideLine.find((r) => r.offer?.bookingId === ride2);
+ok(row && row.name === noPhone.name, `ride offered to ${noPhone.name} (no smartphone)`);
+await dispatcher.mutation(api.dispatch.acceptForDriver, { offerId: row.offer.offerId });
+ok((await tourist.query(api.bookings.get, { bookingId: ride2 })).status === "accepted", "dispatcher accepted on the driver's behalf");
+let forbidden = false;
+try { await tourist.query(api.dispatch.board, { onDate: todayManila }); } catch { forbidden = true; }
+ok(forbidden, "tourist cannot open the dispatcher board");

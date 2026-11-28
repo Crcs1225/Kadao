@@ -1,0 +1,78 @@
+# Security
+
+Owner: @Marc · Status: Proposed · Last reviewed: 2026-11-28
+
+## Principles
+
+1. **Least privilege per role.** Permissions are defined once in `packages/core/src/roles.ts` and enforced by auth helpers in every public Convex function. Tests assert allow and deny per function.
+2. **Server is the gate.** Hidden UI is not authorization. Clients cannot touch tables directly; every read and write is a Convex function that derives the caller from `ctx.auth` and checks role and tenant.
+3. **Money and rules are tamper-evident.** Append-only ledger and audit log; versioned fare tables.
+4. **Collect less.** Location only during an active trip or SOS. Documents visible only to admin (and LGU viewer where agreed).
+
+## Authentication
+
+| Surface | Method |
+| --- | --- |
+| Mobile (tourist, driver, guide) | Phone number + SMS OTP; optional email later |
+| Web (resort, dispatcher, admin, LGU, accountant) | Email + password **with mandatory TOTP 2FA** for admin, accountant, dispatcher |
+| Worker | Service role key, server-side only |
+
+- Sessions: short-lived access token (≤ 1 h), refresh token rotation; revoke all sessions on suspension.
+- OTP rate limits: 5 requests / phone / hour; lockout after 5 failed codes.
+- New roles (driver, guide, resort, dispatcher, admin, LGU, accountant) are **granted by an approver**, never self-assigned. Self sign-up only creates `tourist`.
+
+## Authorization matrix
+
+Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
+
+| Rule | Enforced by |
+| --- | --- |
+| Tourists see only their own bookings, reports, credit | Query filters by the caller's profile id from `ctx.auth`, never an argument |
+| Drivers receive offers only when `approved`, documents valid, not suspended | Offer mutation candidate query (internal) |
+| Dispatchers cannot change fares or fees | No grant on settings tables |
+| LGU viewer is read-only | Only `SELECT` on approved views |
+| Accountant sees refund requests and payment refs only | Dedicated view; no access to bookings beyond refund context |
+| Completed trips cannot be edited without an audit entry | Trigger writes `audit_log`; direct `UPDATE` denied |
+| Resorts cannot set their own tier | Tier is computed from `business_permits` verified by admin |
+
+## Data protection
+
+- TLS everywhere. Database encryption at rest (provider default).
+- Documents and report photos in Convex file storage; URLs issued only by authorized queries.
+- PII never in logs, analytics events or URLs. Use IDs.
+- Phone numbers masked between tourist and driver where possible (show first name + plate; contact via in-app call relay later).
+- Backups: daily, 30-day retention, restore tested once per phase.
+
+## Payments
+
+- No card or wallet credentials touch our servers; hosted checkout only.
+- Webhooks: verify signature, check amount and currency against our `payments` row, idempotent on provider reference.
+- Refunds can only target the original payment account recorded by the provider.
+
+## Secrets
+
+- Never committed. `.env*` is git-ignored; `.env.example` lists names only.
+- Mobile and web hold only the public Convex deployment URL. Secrets live in Convex environment variables (`npx convex env set`).
+- Rotate keys on staff changes and at least every 6 months.
+
+## Threat model (STRIDE, top risks)
+
+| Threat | Example | Mitigation |
+| --- | --- | --- |
+| Spoofing | Fake driver signs up | TODA + admin approval, document check, photo |
+| Tampering | Modified app accepts after timeout / skips queue | Server-owned `expires_at`, transactional accept |
+| Tampering | Client sends lower fare | Server recomputes quote from versions in force |
+| Repudiation | Driver denies overtime | Overtime confirmed by both parties in app, stored as trip event |
+| Information disclosure | Tourist data leaked to other tourists | `convex-test` allow/deny tests per public function; pen test before launch |
+| Information disclosure | Driver documents exposed | Storage URLs only from admin-only queries |
+| Denial of service | OTP SMS pumping | Rate limits, CAPTCHA on web, country restriction (+63) |
+| Elevation of privilege | User grants self admin | Role grants only via admin RPC with audit |
+| Fraud | Off-app cash deals | Fee paid online, reports with photos, suspension rules |
+| Fraud | Refund abuse | Refund only to original account, flagging, accountant review |
+
+## Secure development
+
+- Dependency audit (`npm audit --omit=dev`) in CI; high/critical blocks release unless an exception is documented.
+- Code review required for changes to `roles.ts`, `convex/lib/auth.ts`, payments, ledger, auth.
+- Run the [security-review skill](../skills/security-review.md) on every PR that touches those areas.
+- Pre-launch: external penetration test of web, API and mobile.

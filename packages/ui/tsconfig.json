@@ -1,0 +1,5 @@
+{
+  "extends": "@kadao/tsconfig/base.json",
+  "compilerOptions": { "lib": ["ES2022", "DOM"] },
+  "include": ["tokens.ts", "use-server-clock.ts"]
+}

@@ -1,0 +1,141 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --color-primary: #3A86FF;
+      --color-accent: #BDB2FF;
+      --color-soft-pink: #FFD6E0;
+      --color-bg-light: #FFF4F4;
+    }
+
+    * {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .custom-gradient-ride {
+      background: linear-gradient(135deg, #3A86FF 0%, #BDB2FF 100%);
+    }
+
+    .custom-shadow {
+      box-shadow: 0 10px 25px -5px rgba(58, 134, 255, 0.1), 0 8px 10px -6px rgba(58, 134, 255, 0.1);
+    }
+  </style>
+</head>
+<body>
+  <div class="w-full h-screen flex flex-col bg-[#FFF4F4]" data-sd-id="1">
+    <!-- Header -->
+    <header class="shrink-0 pt-14 px-6 pb-4" data-sd-id="2">
+      <div class="flex items-center gap-4" data-sd-id="3">
+        <a id="header-back-link" href="https://draft-e4a6e592-22b9-4388-9a49-6c8ebc189c04.preview.superdesign.dev" class="w-11 h-11 bg-white rounded-2xl flex items-center justify-center shadow-sm border border-white active:scale-90 transition-transform" data-sd-id="4">
+          <iconify-icon icon="lucide:chevron-left" class="text-xl text-gray-900"></iconify-icon>
+        </a>
+        <h1 class="text-xl font-bold text-gray-900 tracking-tight" data-sd-id="5">Book Your Ride</h1>
+      </div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto px-6 py-4" data-sd-id="6">
+      <!-- Location Input Section -->
+      <div class="bg-white rounded-[28px] p-5 shadow-sm border border-gray-50 mb-6 relative" data-sd-id="7">
+        <div class="space-y-4" data-sd-id="8">
+          <!-- Pickup -->
+          <div class="relative" data-sd-id="9">
+            <div class="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center" data-sd-id="10">
+              <iconify-icon icon="lucide:circle-dot" class="text-[#3A86FF]"></iconify-icon>
+            </div>
+            <input type="text" placeholder="Pick-up location" value="Balingasay Bridge" class="w-full bg-[#FFF4F4]/50 border-none rounded-2xl py-4 pl-12 pr-4 text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-[#3A86FF]/20 outline-none" data-sd-id="11">
+          </div>
+          
+          <!-- Dropoff -->
+          <div class="relative" data-sd-id="12">
+            <div class="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center" data-sd-id="13">
+              <iconify-icon icon="lucide:map-pin" class="text-[#BDB2FF]"></iconify-icon>
+            </div>
+            <input type="text" placeholder="Drop-off location" value="Patar Beach" class="w-full bg-[#FFF4F4]/50 border-none rounded-2xl py-4 pl-12 pr-4 text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-[#3A86FF]/20 outline-none" data-sd-id="14">
+          </div>
+        </div>
+
+        <!-- Swap Button -->
+        <button class="absolute right-8 top-1/2 -translate-y-1/2 w-10 h-10 bg-white border border-gray-100 rounded-full shadow-md flex items-center justify-center z-10 active:rotate-180 transition-all duration-300" data-sd-id="15">
+          <iconify-icon icon="lucide:arrow-up-down" class="text-[#3A86FF] text-lg"></iconify-icon>
+        </button>
+
+        <!-- Visual Line Connect -->
+        <div class="absolute left-[39px] top-[40%] bottom-[40%] w-[2px] bg-gray-100 border-l border-dashed" data-sd-id="16"></div>
+      </div>
+
+      <!-- Ride Type Selection -->
+      <div class="mb-8" data-sd-id="17">
+        <h3 class="text-sm font-bold text-gray-500 mb-3 uppercase tracking-wider px-1" data-sd-id="18">Trip Type</h3>
+        <div class="flex gap-3" data-sd-id="19">
+          <button class="flex-1 bg-white border-2 border-[#3A86FF] rounded-[24px] p-4 flex flex-col items-center gap-2 transition-all shadow-sm" data-sd-id="20">
+            <div class="w-10 h-10 bg-[#3A86FF]/10 rounded-xl flex items-center justify-center" data-sd-id="21">
+              <iconify-icon icon="lucide:car" class="text-xl text-[#3A86FF]"></iconify-icon>
+            </div>
+            <span class="text-sm font-bold text-[#3A86FF]" data-sd-id="22">Standard</span>
+            <span class="text-[10px] text-gray-400" data-sd-id="23">Point to point</span>
+          </button>
+          
+          <button class="flex-1 bg-white border-2 border-transparent rounded-[24px] p-4 flex flex-col items-center gap-2 transition-all hover:border-gray-100" data-sd-id="24">
+            <div class="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center" data-sd-id="25">
+              <iconify-icon icon="lucide:palmtree" class="text-xl text-gray-400"></iconify-icon>
+            </div>
+            <span class="text-sm font-bold text-gray-500" data-sd-id="26">Tour</span>
+            <span class="text-[10px] text-gray-400" data-sd-id="27">Multi-stop</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Fare Breakdown -->
+      <div class="bg-white rounded-[32px] p-6 shadow-sm border border-gray-50 mb-8" data-sd-id="28">
+        <div class="flex justify-between items-center mb-6" data-sd-id="29">
+          <h3 class="font-bold text-gray-900" data-sd-id="30">Estimated Fare</h3>
+          <iconify-icon icon="lucide:info" class="text-gray-300 cursor-help"></iconify-icon>
+        </div>
+        
+        <div class="space-y-3 mb-6" data-sd-id="31">
+          <div class="flex justify-between text-sm" data-sd-id="32">
+            <span class="text-gray-500" data-sd-id="33">TODA Base Fare</span>
+            <span class="font-semibold text-gray-900" data-sd-id="34">₱50.00</span>
+          </div>
+          <div class="flex justify-between text-sm" data-sd-id="35">
+            <span class="text-gray-500" data-sd-id="36">Booking Fee</span>
+            <span class="font-semibold text-gray-900" data-sd-id="37">₱10.00</span>
+          </div>
+          <div class="pt-3 border-t border-gray-50 flex justify-between" data-sd-id="38">
+            <span class="text-base font-bold text-gray-900" data-sd-id="39">Total Payable</span>
+            <span class="text-xl font-extrabold text-[#3A86FF]" data-sd-id="40">₱60.00</span>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-2 bg-[#FFF4F4] p-3 rounded-2xl" data-sd-id="41">
+          <iconify-icon icon="lucide:shield-check" class="text-[#3A86FF] mt-0.5"></iconify-icon>
+          <p class="text-[11px] text-gray-500 leading-relaxed" data-sd-id="42">
+            TODA official rates applied. Pay booking fee online and fare in cash to driver.
+          </p>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="space-y-4" data-sd-id="43">
+        <a id="cta-book-now" href="https://draft-1588e2b7-68ba-4773-900c-9b7393eb3fff.preview.superdesign.dev" class="w-full custom-gradient-ride text-white font-bold py-5 rounded-[24px] flex items-center justify-center gap-2 shadow-lg shadow-blue-200 active:scale-95 transition-all" data-sd-id="44">
+          Book Now
+          <iconify-icon icon="lucide:chevron-right"></iconify-icon>
+        </a>
+        <a id="cta-book-ahead" href="#book-ahead" class="w-full bg-transparent border-2 border-gray-200 text-gray-600 font-bold py-5 rounded-[24px] flex items-center justify-center gap-2 active:bg-gray-50 transition-all" data-sd-id="45">
+          Book Ahead
+          <iconify-icon icon="lucide:calendar" class="text-lg"></iconify-icon>
+        </a>
+      </div>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <sd-component componentid="1deba8aa-e2e3-4358-bfcc-ad2652ba3cbd" name="BottomNavigation" props="{&quot;activeItem&quot;:&quot;trips&quot;, &quot;homeHref&quot;:&quot;https://draft-e4a6e592-22b9-4388-9a49-6c8ebc189c04.preview.superdesign.dev&quot;, &quot;tripsHref&quot;:&quot;https://draft-8e19b13a-bdde-478a-8b27-3bde63d18086.preview.superdesign.dev&quot;}"></sd-component>
+  </div>
+
+</body></html>
