@@ -69,6 +69,7 @@ export const get = query({
       // Listings without an owner account on Kadao have nobody to confirm a request or read an inquiry.
       canBookOnline: canBookOnline(tier) && !!resort.ownerId,
       canInquire: !!resort.ownerId,
+      kind: resort.kind ?? "resort",
       rooms: rooms.map((r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity })),
     };
   },

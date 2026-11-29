@@ -10,7 +10,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { TENANT } from "@/features/site/site-parts";
 import { errorText } from "@/lib/errors";
-import { manilaAt, manilaDate, manilaToday } from "@/lib/format";
+import { manilaAt, manilaDate, manilaToday, pesoExact } from "@/lib/format";
 
 import { button, card, ErrorNote, FareBreakdown, input, PageTitle } from "./tourist-ui";
 
@@ -28,6 +28,10 @@ export function BookRidePage() {
   const [toId, setTo] = useState(params.get("to") ?? "");
   const [showMap, setShowMap] = useState(false);
   const [when, setWhen] = useState("now");
+  const [tripType, setTripType] = useState<"one_way" | "two_way">(params.get("trip") === "two_way" ? "two_way" : "one_way");
+  const [returnTime, setReturnTime] = useState("16:00");
+  // The page's own "now", captured once (React renders must not read the clock).
+  const [openedAt] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
@@ -41,10 +45,16 @@ export function BookRidePage() {
   const to = places?.find((place) => place.id === toId);
   const validRoute = from && to && from.id !== to.id;
   const quote = useQuery(api.catalog.oneWayRideQuote, validRoute ? { tenantSlug: TENANT, onDate, from: from.id, to: to.id } : "skip");
+  const twoWay = tripType === "two_way";
+  const backQuote = useQuery(api.catalog.oneWayRideQuote, validRoute && twoWay ? { tenantSlug: TENANT, onDate, from: to.id, to: from.id } : "skip");
+  // The way back is on the same Manila day as the pickup, at least 30 minutes later.
+  const returnAt = twoWay && /^\d{2}:\d{2}$/.test(returnTime) ? Date.parse(`${onDate}T${returnTime}:00+08:00`) : null;
+  const returnTooEarly = returnAt !== null && returnAt < (pickupAt ?? openedAt) + 30 * 60 * 1000;
+  const ready = !!quote && (!twoWay || (!!backQuote && returnAt !== null && !returnTooEarly));
   const createRide = useMutation(api.bookings.createRide);
 
   async function book() {
-    if (!validRoute || !quote || inFlight.current) return;
+    if (!validRoute || !ready || inFlight.current) return;
     inFlight.current = true;
     setError(null);
     setSubmitting(true);
@@ -54,7 +64,8 @@ export function BookRidePage() {
         pickupPlace: from.id,
         destinationSlug: to.id,
         pickupAt,
-        expectedQuote: { fareTableVersion: quote.fareTableVersion, settingsVersion: quote.settingsVersion },
+        returnAt: twoWay ? returnAt : null,
+        expectedQuote: { fareTableVersion: quote!.fareTableVersion, settingsVersion: quote!.settingsVersion },
       });
       router.push(`/dashboard/checkout/${bookingId}`);
     } catch (e) {
@@ -66,8 +77,8 @@ export function BookRidePage() {
 
   return (
     <div className="min-w-0">
-      <PageTitle title="Book a one-way ride" actions={<Link href="/dashboard/tours" className={button.outline}>Browse tours &amp; arkila</Link>}>
-        Choose a pickup and drop-off in Bolinao. Kadao assigns a driver through the TODA queue.
+      <PageTitle title={twoWay ? "Book a two-way ride" : "Book a one-way ride"} actions={<Link href="/dashboard/tours" className={button.outline}>Browse tours &amp; arkila</Link>}>
+        Choose a pickup and drop-off in Bolinao. Kadao assigns a driver through the TODA queue.{twoWay ? " The way back is its own ride, picked up at your return time." : ""}
       </PageTitle>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section className={`${card} space-y-5`} aria-labelledby="trip-heading">
@@ -75,6 +86,14 @@ export function BookRidePage() {
           {places ? (
             <fieldset disabled={submitting} className="space-y-5">
               <legend className="sr-only">Pickup, drop-off, and time</legend>
+              <div role="group" aria-label="Trip type" className="grid grid-cols-2 gap-2">
+                {([["one_way", "One-way"], ["two_way", "Two-way (go and come back)"]] as const).map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={tripType === value} onClick={() => { setTripType(value); setError(null); }}
+                    className={`min-h-11 rounded-2xl border px-3 text-sm font-bold ${tripType === value ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
               <PlacePicker label="Pickup" places={places} selected={from} onSelect={selectPickup} />
               <PlacePicker label="Drop-off" places={places} selected={to} onSelect={selectDropoff} />
               <label className="grid gap-2 text-sm font-bold text-ink">
@@ -84,6 +103,13 @@ export function BookRidePage() {
                   <option value="tomorrow">Tomorrow at 9:00 AM</option>
                 </select>
               </label>
+              {twoWay ? (
+                <label className="grid gap-2 text-sm font-bold text-ink">
+                  Pickup time for the way back {to ? `(from ${to.name})` : ""}
+                  <input type="time" className={input} value={returnTime} onChange={(event) => { setReturnTime(event.target.value); setError(null); }} />
+                  {returnTooEarly ? <span className="text-xs font-semibold text-danger">Pick a time at least 30 minutes after the first pickup, the same day.</span> : null}
+                </label>
+              ) : null}
             </fieldset>
           ) : <p role="status" className="text-sm text-muted">Loading places...</p>}
         </section>
@@ -98,7 +124,19 @@ export function BookRidePage() {
               </div>
             )}
             {quote ? (
-              <FareBreakdown fare={quote.fare} bookingFee={quote.bookingFee} total={quote.total} />
+              <>
+                {twoWay ? <p className="text-xs font-bold uppercase tracking-wider text-muted">Going</p> : null}
+                <FareBreakdown fare={quote.fare} bookingFee={quote.bookingFee} total={quote.total} />
+                {twoWay && backQuote ? (
+                  <>
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted">Coming back at {returnTime}</p>
+                    <FareBreakdown fare={backQuote.fare} bookingFee={backQuote.bookingFee} total={backQuote.total} />
+                    <p className="rounded-2xl bg-primary-soft p-3 text-sm font-semibold text-ink">
+                      Pay online now: {pesoExact(quote.bookingFee + backQuote.bookingFee)} in booking fees. Each fare is paid in cash to that ride&apos;s driver.
+                    </p>
+                  </>
+                ) : twoWay ? <p className="text-sm text-muted">Checking the fare for the way back...</p> : null}
+              </>
             ) : (
               <p className="text-sm text-muted">
                 {!from || !to ? "Select both places to see the fare." : !validRoute ? "Choose a different drop-off." :
@@ -107,7 +145,7 @@ export function BookRidePage() {
             )}
           </div>
           {error && <ErrorNote>{error}</ErrorNote>}
-          <button type="button" disabled={!quote || submitting} onClick={() => void book()} className={`${button.primary} w-full`}>
+          <button type="button" disabled={!ready || submitting} onClick={() => void book()} className={`${button.primary} w-full`}>
             {submitting ? "Creating booking..." : "Continue to checkout"} <ArrowRight size={16} aria-hidden />
           </button>
         </section>

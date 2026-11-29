@@ -30,7 +30,7 @@ export function RestaurantsPage() {
   return (
     <>
       <PageHero eyebrow="Restaurants in Bolinao" title="See the menu" accent="before you go.">
-        Browse local restaurants and their menus with prices. Soon you can book a table and pre-order your meal in Kadao, so it is ready when you arrive.
+        Browse local restaurants and their menus with prices, then book a table and pre-order your meal in Kadao so it is ready when you arrive.
       </PageHero>
       <Band title="Restaurants on Kadao" intro="Every restaurant here was checked by the Kadao admin. Prices are set by each restaurant.">
         {restaurants === undefined ? (
@@ -100,7 +100,9 @@ export function RestaurantMenuPage() {
       </header>
 
       <p className="mt-6 rounded-2xl bg-primary-soft p-4 text-sm text-ink">
-        Table booking with pre-ordered meals is coming soon to Kadao. For now, use this menu to plan your visit; prices may change at the restaurant.
+        {r.acceptsPreorders ? (
+          <>Book a table and pre-order these dishes in Kadao: <Link href={`/dashboard/restaurants/${r._id}`} className="font-semibold text-primary underline">sign in and pre-order</Link>. You pay online; cancel before the kitchen starts for a full refund.</>
+        ) : "This restaurant is not taking pre-orders right now. Use the menu to plan your visit; prices may change at the restaurant."}
       </p>
 
       {categories.length === 0 ? <p className="mt-8 text-muted">The menu is being prepared.</p> : null}

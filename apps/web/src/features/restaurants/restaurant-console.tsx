@@ -13,6 +13,8 @@ import { fareCentavos } from "@/features/admin/money-input";
 import { useAction } from "@/features/admin/use-action";
 import { pesoExact } from "@/lib/format";
 
+import { RestaurantOrders } from "./restaurant-orders";
+
 type Mine = NonNullable<FunctionReturnType<typeof api.restaurants.mine>>;
 type Item = Mine["menu"][number];
 type ProfileForm = { name: string; description: string; cuisine: string; address: string; openingHours: string; phone: string };
@@ -37,7 +39,7 @@ export function RestaurantConsole() {
   if (mine === undefined) return <p className="text-muted">Loading…</p>;
   return (
     <div className="space-y-6">
-      <PageHeader title="Restaurant" summary="Your listing and menu on Kadao. Table booking with pre-orders comes next." />
+      <PageHeader title="Restaurant" summary="Your pre-orders, listing and menu on Kadao." />
       {mine === null ? <CreateListing /> : <Dashboard mine={mine} />}
     </div>
   );
@@ -94,6 +96,7 @@ function Dashboard({ mine }: { mine: Mine }) {
         <p className="flex-1 text-sm text-muted">{status.body}</p>
         {r.status === "approved" ? <Link href={`/restaurants/${r._id}`} className="text-sm font-semibold text-primary underline">View public page</Link> : null}
       </div>
+      {r.status === "approved" ? <RestaurantOrders /> : null}
       <ProfileSection mine={mine} />
       <MenuSection menu={mine.menu} />
     </>
