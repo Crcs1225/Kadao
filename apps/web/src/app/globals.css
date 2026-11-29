@@ -21,3 +21,8 @@ body {
   color: var(--foreground);
   font-family: var(--font-jakarta), system-ui, sans-serif;
 }
+
+/* Phone navigation drawer (components/ui/mobile-drawer.tsx): the page behind it does not scroll. */
+html:has(dialog[data-drawer][open]) {
+  overflow: hidden;
+}

@@ -1,17 +1,15 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+
+import { NavDrawer } from "@/components/ui/mobile-drawer";
 
 import { Logo, SITE_NAV } from "./site-nav";
 
-/** Public site header: page links, staff sign-in and the app call-to-action. Phones get a menu. */
+/** Public site header: page links, staff sign-in and the app call-to-action. Phones get a slide-in drawer. */
 export function SiteHeader() {
   const pathname = usePathname();
-  const [menu, setMenu] = useState<{ open: boolean; at: string }>({ open: false, at: pathname });
-  const open = menu.open && menu.at === pathname;
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
@@ -37,43 +35,37 @@ export function SiteHeader() {
           <Link href="/#app" className="hidden rounded-full bg-primary px-5 py-2.5 font-semibold text-white transition-all hover:shadow-lg hover:shadow-primary/30 sm:block">
             Get the app
           </Link>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls="site-menu"
-            aria-label={open ? "Close menu" : "Open menu"}
-            onClick={() => setMenu({ open: !open, at: pathname })}
-            className="flex size-11 items-center justify-center rounded-xl text-ink hover:bg-cream md:hidden"
+          <NavDrawer
+            brand={<Logo />}
+            label="Main"
+            hideAt="md"
+            footer={
+              <div className="flex flex-col gap-3">
+                <Link href="/sign-in" className="flex min-h-12 items-center justify-center rounded-full border border-line font-semibold text-ink">
+                  Sign in
+                </Link>
+                <Link href="/#app" className="flex min-h-12 items-center justify-center rounded-full bg-primary font-semibold text-white">
+                  Get the app
+                </Link>
+              </div>
+            }
           >
-            {open ? <X size={24} /> : <Menu size={24} />}
-          </button>
+            <ul className="space-y-1">
+              {SITE_NAV.map((n) => (
+                <li key={n.href}>
+                  <Link
+                    href={n.href}
+                    aria-current={active(n.href) ? "page" : undefined}
+                    className={`flex min-h-12 items-center rounded-xl px-3 font-semibold ${active(n.href) ? "bg-primary-soft text-primary" : "text-ink hover:bg-cream"}`}
+                  >
+                    {n.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </NavDrawer>
         </div>
       </nav>
-      {open ? (
-        <div id="site-menu" className="border-t border-line bg-white px-4 pb-4 md:hidden">
-          <ul className="py-2">
-            {SITE_NAV.map((n) => (
-              <li key={n.href}>
-                <Link
-                  href={n.href}
-                  aria-current={active(n.href) ? "page" : undefined}
-                  className={`flex min-h-12 items-center rounded-xl px-3 font-semibold ${active(n.href) ? "bg-primary-soft text-primary" : "text-ink hover:bg-cream"}`}
-                >
-                  {n.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <div className="flex gap-3 border-t border-line pt-4">
-            <Link href="/sign-in" className="flex min-h-12 flex-1 items-center justify-center rounded-full border border-line font-semibold text-ink">
-              Sign in
-            </Link>
-            <Link href="/#app" className="flex min-h-12 flex-1 items-center justify-center rounded-full bg-primary font-semibold text-white">
-              Get the app
-            </Link>
-          </div>
-        </div>
-      ) : null}
     </header>
   );
 }
