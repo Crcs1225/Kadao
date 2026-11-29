@@ -53,7 +53,7 @@ export function ReportPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="min-w-0">
       <Link href={`/dashboard/bookings/${bookingId}`} className="mb-6 inline-flex min-h-11 items-center gap-2 font-semibold text-muted hover:text-primary">
         <ArrowLeft size={18} aria-hidden /> Back to the trip
       </Link>
@@ -72,7 +72,7 @@ export function ReportPage() {
           </Link>
         </section>
       ) : (
-        <section className={`${card} space-y-5`}>
+        <section className={`${card} space-y-6 p-4 sm:p-6`}>
           <fieldset>
             <legend className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">What happened?</legend>
             {categories === undefined ? (

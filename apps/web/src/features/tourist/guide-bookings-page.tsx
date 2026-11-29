@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { Star, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -10,7 +10,7 @@ import { useState } from "react";
 import { errorText } from "@/lib/errors";
 import { manilaToday, pesoExact } from "@/lib/format";
 
-import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
+import { button, card, ErrorNote, input, LoadOlder, PageTitle } from "./tourist-ui";
 
 type GuideBooking = NonNullable<ReturnType<typeof useQuery<typeof api.guides.myBookings>>>[number];
 
@@ -25,27 +25,37 @@ const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateStr
 
 /** The tourist's guide requests and tours: cancel before the day, rate after it. */
 export function GuideBookingsPage() {
-  const rows = useQuery(api.guides.myBookings, {});
+  const [filter, setFilter] = useState<"all" | GuideBooking["status"]>("all");
+  const { results: rows, status, loadMore } = usePaginatedQuery(api.guides.touristHistory, { status: filter }, { initialNumItems: 12 });
   return (
-    <div className="mx-auto max-w-4xl">
-      <PageTitle title="My guide tours">Request a local guide for a day. You pay the guide in cash on the day.</PageTitle>
-      <Link href="/guides#local-guides" className={`${button.primary} mb-6`}>
-        <UserCheck size={18} aria-hidden /> Find a guide
-      </Link>
-      {rows === undefined ? (
+    <div className="min-w-0">
+      <PageTitle title="My guide tours" actions={
+        <Link href="/guides#local-guides" className={button.primary}><UserCheck size={18} aria-hidden /> Find a guide</Link>
+      }>
+        View your guide requests and completed tours. Pay your guide in cash on the day.
+      </PageTitle>
+      <label className="mb-5 block w-fit">
+        <span className="sr-only">Filter guide tours by status</span>
+        <select className={input} value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
+          <option value="all">All statuses</option>
+          {Object.entries(STATUS).map(([value, info]) => <option key={value} value={value}>{info.label}</option>)}
+        </select>
+      </label>
+      {status === "LoadingFirstPage" ? (
         <p className="text-muted">Loading…</p>
       ) : rows.length === 0 ? (
         <div className={`${card} text-center`}>
-          <p className="font-semibold text-ink">No guide tours yet</p>
+          <p className="font-semibold text-ink">{filter === "all" ? "No guide tours yet" : "No guide tours match this status"}</p>
           <p className="mt-1 text-sm text-muted">Pick a verified guide and an open day.</p>
         </div>
       ) : (
-        <ul className="space-y-4">
+        <ul className="grid items-start gap-4 xl:grid-cols-2">
           {rows.map((b) => (
             <Row key={b._id} b={b} />
           ))}
         </ul>
       )}
+      <LoadOlder status={status} onLoad={() => loadMore(12)} label="Load older guide tours" />
     </div>
   );
 }
@@ -67,7 +77,7 @@ function Row({ b }: { b: GuideBooking }) {
       .finally(() => setBusy(false));
   };
   return (
-    <li className={card}>
+    <li id={b._id} className={`${card} min-w-0 scroll-mt-24 break-words`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-lg font-bold text-ink">{b.guideName}</p>
@@ -94,6 +104,9 @@ function Row({ b }: { b: GuideBooking }) {
         <button type="button" disabled={busy} onClick={() => act(() => cancel({ guideBookingId: b._id as Id<"guideBookings"> }))} className={`${button.outline} mt-4`}>
           {busy ? "Cancelling…" : b.status === "accepted" ? "Cancel tour" : "Withdraw request"}
         </button>
+      ) : null}
+      {b.status === "completed" ? (
+        <Link href={`/dashboard/guides/${b._id}/receipt`} className={`${button.outline} mt-4`}>View tour receipt</Link>
       ) : null}
       {b.status === "completed" ? (
         b.myRating !== null ? (

@@ -1,10 +1,11 @@
-import { BOLINAO_PILOT, pesos } from "@kadao/core";
+import { BOLINAO_PILOT, pesos, quoteRide } from "@kadao/core";
 import { v } from "convex/values";
 
 import { api, components, internal } from "./_generated/api";
 import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
 import { activeBookingForDriver, joinLines, openOfferForDriver } from "./lib/dispatch";
 import { appendCredit } from "./lib/ledger";
+import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 
 /**
@@ -18,6 +19,66 @@ const DRIVER_NAMES = [
 ];
 
 export const DEMO_PASSWORD = "Bolinao-Demo-2026";
+
+/** Add wallet credit and an assigned ride for the tourist dashboard on a seeded demo. */
+export const touristDashboardExamples = internalMutation({
+  args: {},
+  returns: v.object({ promotionAdded: v.boolean(), tripAdded: v.boolean() }),
+  handler: async (ctx) => {
+    const local = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL);
+    if (!local && env.DEMO_MODE !== "true") throw new Error("Tourist examples require a demo deployment.");
+    const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", BOLINAO_PILOT.id)).unique();
+    const tourist = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+    if (!tenant || !tourist || tourist.tenantId !== tenant._id || tourist.activeRole !== "tourist") throw new Error("Seed the Bolinao demo first.");
+
+    const tenantId = tenant._id;
+    const touristId = tourist._id;
+    const promoRef = "demo:patar-welcome-discount";
+    const promo = await ctx.db.query("ledgerEntries").withIndex("by_profileId", (q) => q.eq("profileId", touristId))
+      .filter((q) => q.eq(q.field("ref"), promoRef)).first();
+    if (!promo) {
+      await appendCredit(ctx, { tenantId, profileId: touristId, kind: "credit_promo", amount: pesos(50), ref: promoRef });
+      await ctx.db.insert("notifications", {
+        tenantId, profileId: touristId, type: "promotion", title: "Patar Welcome Discount",
+        body: "₱50 credit for booking fees.", bookingId: null, read: false,
+      });
+    }
+
+    const tripCode = "BLN-WL8T";
+    const existing = await ctx.db.query("bookings").withIndex("by_tripCode", (q) => q.eq("tripCode", tripCode)).first();
+    const live = await Promise.all((["pending_payment", "offering", "accepted", "in_progress"] as const).map((status) =>
+      ctx.db.query("bookings").withIndex("by_touristId_and_status", (q) => q.eq("touristId", touristId).eq("status", status)).first(),
+    ));
+    if (existing || live.some(Boolean)) return { promotionAdded: !promo, tripAdded: false };
+
+    const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first();
+    if (!terminal) throw new Error("The demo terminal is missing.");
+    const queues = await ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", terminal._id)).take(2);
+    const queued = new Set(queues.flatMap((queue) => queue.line));
+    const drivers = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(20);
+    for (const driver of drivers) {
+      if (queued.has(driver._id) || await activeBookingForDriver(ctx, driver._id) || await openOfferForDriver(ctx, driver._id)) continue;
+      const profile = await ctx.db.get("profiles", driver.profileId);
+      if (!profile || profile.suspended || !/^driver\d{2}$/.test(profile.username)) continue;
+      const today = localDate(Date.now());
+      const fares = await fareTableFor(ctx, tenantId, today);
+      const settings = await settingsInForce(ctx, tenant, today);
+      const q = quoteRide(fares, "patar", settings.config);
+      const bookingId = await ctx.db.insert("bookings", {
+        tenantId, touristId, terminalId: terminal._id, kind: "ride", status: "accepted", pickup: terminal.name,
+        destinationSlug: "patar", tourId: null, driverId: driver._id, tripCode,
+        quote: { fare: q.fare, bookingFee: q.bookingFee, deposit: q.deposit, total: q.total, driverShare: q.split.driver,
+          platformShare: q.split.platform, fareTableVersion: q.fareTableVersion, settingsVersion: settings.version },
+      });
+      await ctx.db.insert("payments", {
+        tenantId, bookingId, profileId: touristId, method: "gcash", amount: q.bookingFee,
+        creditApplied: 0, reference: "DEMO-GCASH-TOURIST-DASHBOARD", status: "paid",
+      });
+      return { promotionAdded: !promo, tripAdded: true };
+    }
+    return { promotionAdded: !promo, tripAdded: false };
+  },
+});
 
 const SAMPLE_GUEST_PREFIX = "sample-guest-";
 const SAMPLE_MARKER = "BLN-SAMPLE-01";

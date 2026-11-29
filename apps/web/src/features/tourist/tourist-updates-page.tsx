@@ -1,0 +1,85 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { Bell, Car, Tag } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+
+import { Card } from "@/components/ui/card";
+import { Alert, btn, Pill } from "@/components/ui/console-ui";
+import { manilaDateTime } from "@/lib/format";
+
+import { input, LoadOlder, PageTitle } from "./tourist-ui";
+
+const icons = { booking: Car, promotion: Tag, system: Bell };
+
+export function TouristUpdatesPage() {
+  const [type, setType] = useState<keyof typeof icons | "all">("all");
+  const { results, status, loadMore } = usePaginatedQuery(api.notifications.page, { unreadOnly: false, type: type === "all" ? undefined : type }, { initialNumItems: 20 });
+  const unread = useQuery(api.notifications.unreadCount, {});
+  const markAllRead = useMutation(api.notifications.markAllRead);
+  const started = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void markAllRead({}).catch(() => setFailed(true));
+  }, [markAllRead]);
+
+  async function retryMarkRead() {
+    setPending(true);
+    setFailed(false);
+    try { await markAllRead({}); } catch { setFailed(true); } finally { setPending(false); }
+  }
+
+  return (
+    <div className="min-w-0 space-y-5">
+      <PageTitle title="Updates" actions={unread || failed ? (
+        <button type="button" className={btn.outline} disabled={pending} onClick={() => void retryMarkRead()}>
+          {pending ? "Marking?" : "Mark all read"}
+        </button>
+      ) : null}>
+        Booking activity, promotions, and safety notices.
+      </PageTitle>
+      <label className="block w-fit">
+        <span className="sr-only">Filter updates by category</span>
+        <select className={input} value={type} onChange={(event) => setType(event.target.value as typeof type)}>
+          <option value="all">All updates</option>
+          <option value="booking">Bookings</option>
+          <option value="promotion">Promotions</option>
+          <option value="system">System and safety</option>
+        </select>
+      </label>
+      {failed ? <Alert>Couldn’t mark updates as read. Try again.</Alert> : null}
+      {status === "LoadingFirstPage" ? <p role="status" className="text-sm text-muted">Loading updates…</p> : (
+        <Card className="divide-y divide-line overflow-hidden">
+          {results.length ? (
+            <ul className="divide-y divide-line">
+              {results.map((notice) => {
+                const Icon = icons[notice.type];
+                return (
+                  <li key={notice._id} className="flex items-start gap-3 p-4 sm:p-5">
+                    <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${notice.type === "promotion" ? "bg-pink text-ink" : "bg-primary-soft text-primary"}`}><Icon size={18} aria-hidden="true" /></span>
+                    <div className="min-w-0 flex-1 break-words">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold">{notice.title}</p>
+                        {!notice.read ? <Pill tone="primary">New</Pill> : null}
+                      </div>
+                      <p className="mt-1 text-sm text-muted">{notice.body}</p>
+                      <time className="mt-2 block text-xs text-muted" dateTime={new Date(notice._creationTime).toISOString()}>{manilaDateTime(notice._creationTime)}</time>
+                      {notice.bookingId ? <Link href={`/dashboard/bookings/${notice.bookingId}`} className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">View booking</Link> : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="p-5 text-sm text-muted">{type === "all" ? "No updates yet." : status === "Exhausted" ? "No updates in this category." : "No matches in this batch."}</p>}
+        </Card>
+      )}
+      <LoadOlder status={status} onLoad={() => loadMore(20)} label="Load older updates" />
+    </div>
+  );
+}

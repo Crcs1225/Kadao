@@ -2,6 +2,7 @@ import { quoteRide, rankResorts, verificationTier } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { query } from "./_generated/server";
+import { oneWayQuote, ridePlaces } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce, tenantBySlug } from "./lib/tenant";
 
 const tenantArgs = { tenantSlug: v.string(), onDate: v.string() };
@@ -31,6 +32,29 @@ export const rideQuote = query({
     }
     const quote = quoteRide(table, args.destinationSlug, config, { advance: args.advance ?? false });
     return { ...quote, settingsVersion };
+  },
+});
+
+export const ridePlacesForTenant = query({
+  args: { tenantSlug: v.string() },
+  handler: async (ctx, { tenantSlug }) => {
+    const tenant = await tenantBySlug(ctx, tenantSlug);
+    return await ridePlaces(ctx, tenant._id);
+  },
+});
+
+export const oneWayRideQuote = query({
+  args: { ...tenantArgs, from: v.string(), to: v.string() },
+  handler: async (ctx, { tenantSlug, onDate, from, to }) => {
+    const tenant = await tenantBySlug(ctx, tenantSlug);
+    const table = await fareTableFor(ctx, tenant._id, onDate).catch((error: unknown) => {
+      if (error instanceof ConvexError && error.data?.code === "no_fare_table_in_force") return null;
+      throw error;
+    });
+    if (!table) return null;
+    const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, onDate);
+    const quote = oneWayQuote(table, config, from, to);
+    return quote ? { ...quote, settingsVersion } : null;
   },
 });
 

@@ -88,6 +88,7 @@ export default defineSchema({
     effectiveFrom: v.string(),
     lguApprovalRef: v.union(v.string(), v.null()),
     entries: v.array(v.object({ destinationSlug: v.string(), destinationName: v.string(), fare: v.number() })),
+    routes: v.optional(v.array(v.object({ from: v.string(), to: v.string(), fare: v.number() }))),
   }).index("by_tenantId_and_version", ["tenantId", "version"]),
 
   /** App user profile. `username` links it to a Convex Auth account on first sign-in (me.ensureProfile). */
@@ -100,6 +101,7 @@ export default defineSchema({
     roles: v.array(role),
     activeRole: role,
     suspended: v.boolean(),
+    favoriteDriverIds: v.optional(v.array(v.id("drivers"))),
   })
     .index("by_userId", ["userId"])
     .index("by_username", ["username"])
@@ -123,6 +125,7 @@ export default defineSchema({
     ratingCount: v.optional(v.number()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_tenantId_and_status_and_rating", ["tenantId", "status", "rating"])
     .index("by_profileId", ["profileId"]),
 
   terminals: defineTable({
@@ -178,6 +181,7 @@ export default defineSchema({
     requestedByResortId: v.optional(v.id("resorts")),
     /** Where the driver actually goes when it differs from the fare zone (e.g. the resort itself). */
     dropoffName: v.optional(v.string()),
+    pickupPlace: v.optional(v.string()),
     /** Wrong trip codes entered since the last lock (codes are short: guessing must be limited). */
     tripCodeFailures: v.optional(v.number()),
     /** No trip-code attempts are accepted until this time. */
@@ -246,6 +250,8 @@ export default defineSchema({
     description: v.string(),
     rating: v.number(),
     ratingCount: v.number(),
+    /** Public guest pickup point, entered by the resort owner. */
+    location: v.optional(v.object({ lat: v.number(), lng: v.number() })),
     /** Fare-table destination used for driver pick-ups to this resort (D-08). */
     fareDestinationSlug: v.optional(v.string()),
     permit: v.union(
@@ -376,7 +382,8 @@ export default defineSchema({
     .index("by_touristId_and_guideId_and_status_and_date", ["touristId", "guideId", "status", "date"])
     .index("by_guideId_and_date", ["guideId", "date"])
     .index("by_tenantId", ["tenantId"])
-    .index("by_touristId", ["touristId"]),
+    .index("by_touristId", ["touristId"])
+    .index("by_touristId_and_status", ["touristId", "status"]),
 
   /** P2-02: one rating per completed guide booking; the guide may reply once. */
   guideReviews: defineTable({
@@ -399,7 +406,7 @@ export default defineSchema({
     body: v.string(),
     bookingId: v.union(v.id("bookings"), v.null()),
     read: v.boolean(),
-  }).index("by_profileId", ["profileId"]),
+  }).index("by_profileId", ["profileId"]).index("by_profileId_and_read", ["profileId", "read"]),
 
   /** D-09: SOS presses (location shared by the phone). Counted as incidents for the LGU. */
   sosEvents: defineTable({

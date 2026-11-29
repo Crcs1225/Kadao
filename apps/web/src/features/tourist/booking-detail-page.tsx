@@ -4,7 +4,6 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import { ArrowLeft, CheckCircle2, CreditCard, Flag, Search, Share2, ShieldCheck, Star, XCircle } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -12,6 +11,7 @@ import { useState } from "react";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
+import { DriverPhoto } from "./driver-photo";
 import { shareSos } from "./sos";
 import { button, card, ErrorNote, FareBreakdown, input, StatusPill, statusKey } from "./tourist-ui";
 
@@ -71,21 +71,21 @@ export function BookingDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="min-w-0">
       <Link href="/dashboard/bookings" className="mb-6 inline-flex min-h-11 items-center gap-2 font-semibold text-muted hover:text-primary">
         <ArrowLeft size={18} aria-hidden /> My bookings
       </Link>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <div className="space-y-6 lg:col-span-3">
-          <section className={`${card} text-center`}>
-            <span className="mx-auto flex size-20 items-center justify-center rounded-full bg-white shadow-soft">
+      <div className="grid items-start gap-6 xl:grid-cols-5">
+        <div className="min-w-0 space-y-6 xl:col-span-3">
+          <section className={`${card} flex flex-wrap items-start gap-4`}>
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary-soft">
               <hero.icon size={36} className={hero.tone} aria-hidden />
             </span>
-            <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-ink">{hero.title}</h1>
-            <p className="mt-1 text-sm text-muted">{hero.body}</p>
-            <div className="mt-3">
-              <StatusPill status={key} />
+            <div className="min-w-0 flex-1 basis-44">
+              <h1 className="text-2xl font-extrabold tracking-tight text-ink">{hero.title}</h1>
+              <p className="mt-1 text-sm text-muted">{hero.body}</p>
+              <div className="mt-3"><StatusPill status={key} /></div>
             </div>
           </section>
 
@@ -135,7 +135,7 @@ export function BookingDetailPage() {
           {booking.status === "completed" && booking.driver ? <RateTrip bookingId={bookingId} driverName={booking.driver.name} /> : null}
         </div>
 
-        <aside className="space-y-6 lg:col-span-2">
+        <aside className="space-y-6 xl:col-span-2">
           <section className={card}>
             <dl className="space-y-3 text-sm">
               <div>
@@ -170,7 +170,10 @@ export function BookingDetailPage() {
               overtime={booking.overtime?.status === "confirmed" ? booking.overtime.amount : 0}
               note={false}
             />
-            {booking.payment ? (
+            {booking.payment && booking.status !== "cancelled" ? (
+              <Link href={`/dashboard/bookings/${bookingId}/receipt`} className={`${button.outline} mt-4`}>View receipt</Link>
+            ) : null}
+            {booking.payment && booking.status !== "cancelled" ? (
               <p className="mt-3 flex items-center gap-2 rounded-2xl bg-success-soft p-3 text-xs text-success">
                 <CreditCard size={16} className="shrink-0" aria-hidden />
                 {booking.payment.method === "resort"
@@ -206,19 +209,6 @@ export function BookingDetailPage() {
       </div>
     </div>
   );
-}
-
-function DriverPhoto({ driver }: { driver: { name: string; photoUrl: string | null; demoPortrait: boolean } }) {
-  const src = driver.photoUrl ?? (driver.demoPortrait ? "/landing/driver.jpg" : null);
-  if (!src) {
-    return (
-      <span className="flex size-16 items-center justify-center rounded-2xl bg-primary-soft text-xl font-extrabold text-primary">
-        {driver.name.slice(0, 1)}
-      </span>
-    );
-  }
-  // Uploaded photos come from Convex storage (any host); the demo portrait is bundled.
-  return <Image src={src} alt="" width={64} height={64} unoptimized className="size-16 rounded-2xl object-cover" />;
 }
 
 /** D-07: the driver asked for time past the cutoff. Nothing is charged unless the tourist confirms this exact proposal. */

@@ -12,6 +12,8 @@ import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { errorText } from "@/lib/errors";
 import { manilaAt, manilaDate, manilaToday, peso } from "@/lib/format";
 
+import { ResortLocationForm } from "./resort-location-form";
+
 const PICKUP_STATUS: Record<string, string> = {
   offering: "Finding a TODA driver",
   accepted: "Driver on the way",
@@ -98,6 +100,7 @@ export function ResortConsole() {
                   {d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "?"}.` : d.resort.permit ? "Business permit in process: guests can only send inquiries." : "No business permit on file: guests can only send inquiries."} Permit changes are recorded by the admin.
                 </p>
               </div>
+              <ResortLocationForm location={d.resort.location} />
             </Section>
             <Section title="Rooms" count={d.rooms.length}>
               <ul className="divide-y divide-line text-sm">

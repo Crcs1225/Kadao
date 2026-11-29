@@ -3,7 +3,8 @@
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
-import { Banknote, Check, Lock } from "lucide-react";
+import { Banknote, Check, Lock, MapPin, Navigation, Wallet } from "lucide-react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -19,6 +20,7 @@ export function CheckoutPage() {
   const { bookingId } = useParams<{ bookingId: Id<"bookings"> }>();
   const router = useRouter();
   const booking = useQuery(api.bookings.get, { bookingId });
+  const profile = useQuery(api.me.profile, {});
   const credit = useQuery(api.bookings.creditBalance, {});
   const pay = useMutation(api.bookings.payBookingFee);
   const [method, setMethod] = useState<Method>("gcash");
@@ -70,62 +72,80 @@ export function CheckoutPage() {
   if (toPay === 0 && !error) return <p className="text-muted">Your credit covers the fee. Confirming your booking…</p>;
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="min-w-0">
+      <ol aria-label="Booking progress" className="mb-6 flex flex-wrap gap-3 text-sm font-bold text-muted">
+        <li className="rounded-full bg-white px-4 py-2">1. Trip info</li>
+        <li aria-current="step" className="rounded-full bg-primary px-4 py-2 text-white">2. Payment</li>
+      </ol>
       <PageTitle title="Checkout">Only the {feeName} fee is paid online. The fare goes to your driver in cash.</PageTitle>
 
-      <div className="space-y-6">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section className={card}>
-          <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">Payment summary · {booking.destinationName}</h2>
-          <FareBreakdown kind={booking.kind} fare={booking.quote.fare} bookingFee={booking.quote.bookingFee} total={booking.quote.total} creditApplied={creditApplied} note={false} />
+          <h2 className="mb-6 text-2xl font-extrabold text-ink">Trip summary</h2>
+          <div className="mb-6 space-y-4">
+            <p className="flex items-start gap-3"><MapPin size={20} className="shrink-0 text-primary" aria-hidden /><span><span className="block text-xs font-bold text-muted">Pickup</span>{booking.pickup}</span></p>
+            <p className="flex items-start gap-3"><Navigation size={20} className="shrink-0 text-primary" aria-hidden /><span><span className="block text-xs font-bold text-muted">Destination</span>{booking.destinationName}</span></p>
+          </div>
+          {profile && <div className="mb-5 rounded-2xl bg-white p-4 text-sm">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted">Booked by</p>
+            <p className="mt-1 font-bold text-ink">{profile.name}</p>
+          </div>}
+          <FareBreakdown kind={booking.kind} fare={booking.quote.fare} bookingFee={booking.quote.bookingFee} deposit={booking.quote.deposit} total={booking.quote.total} creditApplied={creditApplied} note={false} />
+          <div className="mt-5 flex items-start gap-3 rounded-2xl bg-cream p-4 text-sm text-muted">
+            <Banknote size={20} className="shrink-0 text-success" aria-hidden />
+            <p><strong className="text-ink">{pesoExact(booking.quote.fare)} cash fare.</strong> Pay the driver at the end of the trip.</p>
+          </div>
         </section>
 
-        <fieldset className={card}>
-          <legend className="sr-only">Pay with</legend>
-          <p className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">Pay the {feeName} fee with</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {(
-              [
-                ["gcash", "GCash", "bg-primary"],
-                ["maya", "Maya", "bg-success"],
-              ] as const
-            ).map(([value, name, tint]) => (
-              <label key={value} className={`flex min-h-16 cursor-pointer items-center gap-4 rounded-2xl border bg-white px-5 ${method === value ? "border-primary ring-2 ring-primary/20" : "border-line"}`}>
-                <input type="radio" name="method" value={value} checked={method === value} onChange={() => setMethod(value)} className="sr-only" />
-                <span className={`flex size-10 items-center justify-center rounded-xl font-extrabold text-white ${tint}`}>{name[0]}</span>
-                <span className="flex-1">
-                  <span className="block font-bold text-ink">{name}</span>
-                  <span className="block text-xs text-muted">Demo wallet</span>
-                </span>
-                {method === value ? (
-                  <span className="flex size-6 items-center justify-center rounded-full bg-primary text-white">
-                    <Check size={14} aria-hidden />
+        <section className="min-w-0 space-y-6 rounded-[2.5rem] border border-line bg-white p-5 shadow-soft sm:p-8">
+          <h2 className="text-2xl font-extrabold text-ink">Payment method</h2>
+          <fieldset disabled={paying || toPay === 0} className="min-w-0">
+            <legend className="sr-only">Pay with</legend>
+            <p className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">Pay the {feeName} fee with</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(
+                [
+                  ["gcash", "GCash", "bg-primary"],
+                  ["maya", "Maya", "bg-success"],
+                ] as const
+              ).map(([value, name, tint]) => (
+                <label key={value} className={`flex min-h-20 cursor-pointer items-center gap-3 rounded-3xl border bg-white px-4 focus-within:ring-2 focus-within:ring-primary ${method === value ? "border-primary ring-2 ring-primary/20" : "border-line"}`}>
+                  <input type="radio" name="method" value={value} checked={method === value} onChange={() => setMethod(value)} className="sr-only" />
+                  <span className={`flex size-10 items-center justify-center rounded-xl font-extrabold text-white ${tint}`}>{name[0]}</span>
+                  <span className="flex-1">
+                    <span className="block font-bold text-ink">{name}</span>
+                    <span className="block text-xs text-muted">Demo wallet</span>
                   </span>
-                ) : null}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+                  {method === value ? (
+                    <span className="flex size-6 items-center justify-center rounded-full bg-primary text-white">
+                      <Check size={14} aria-hidden />
+                    </span>
+                  ) : null}
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
-        <section className="flex items-center gap-4 rounded-[2rem] bg-cream p-6">
-          <Banknote size={24} className="text-success" aria-hidden />
-          <div>
-            <p className="font-bold text-ink">{pesoExact(booking.quote.fare)} cash to your driver</p>
-            <p className="text-sm text-muted">Pay the TODA fare directly to the driver at the end of the trip.</p>
+          <div className="rounded-3xl bg-cream p-5">
+            <p className="flex items-center gap-2 font-bold text-ink"><Wallet size={18} aria-hidden /> Demo checkout</p>
+            <p className="mt-2 text-sm text-muted">Kadao applies available credits first. The demo wallet does not charge real money.</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-5">
+            <span className="font-medium text-muted">Total payable online</span>
+            <strong className="text-3xl text-ink">{pesoExact(toPay)}</strong>
+          </div>
+
+          {error ? <ErrorNote>{error}</ErrorNote> : null}
+          <div className="flex flex-col items-center gap-3">
+            <button type="button" disabled={paying} onClick={() => void submit(false, toPay === 0)} className={`${button.primary} w-full`}>
+              <Lock size={16} aria-hidden /> {paying ? "Paying…" : `Pay ${pesoExact(toPay)} ${feeName} fee`}
+            </button>
+            <button type="button" disabled={paying || toPay === 0} onClick={() => void submit(true)} className="min-h-9 text-xs text-faint hover:text-muted">
+              Demo: simulate a failed payment
+            </button>
+            <Link href={`/dashboard/bookings/${bookingId}`} className="py-2 text-sm font-bold text-danger">Back to booking</Link>
           </div>
         </section>
-
-        {error ? <ErrorNote>{error}</ErrorNote> : null}
-        <div className="flex flex-col items-center gap-3">
-          <button type="button" disabled={paying} onClick={() => void submit()} className={`${button.primary} w-full sm:w-auto sm:min-w-72`}>
-            <Lock size={16} aria-hidden /> {paying ? "Paying…" : `Pay ${pesoExact(toPay)} ${feeName} fee`}
-          </button>
-          <button type="button" disabled={paying} onClick={() => void submit(true)} className="min-h-9 text-xs text-faint hover:text-muted">
-            Demo: simulate a failed payment
-          </button>
-          <p className="flex items-center gap-2 text-xs text-faint">
-            <Lock size={12} aria-hidden /> Demo checkout · no real money is charged
-          </p>
-        </div>
       </div>
     </div>
   );

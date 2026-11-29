@@ -1,4 +1,5 @@
 import { certificateValid, GUIDE_MAX_GROUP, guideListable, GuideOptionUnavailableError, quoteGuide, validRates } from "@kadao/core";
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -171,17 +172,54 @@ export const myBookings = query({
   handler: async (ctx) => {
     const me = await requirePermission(ctx, "booking:create");
     const rows = await ctx.db.query("guideBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(50);
-    return await Promise.all(
-      rows.map(async (b) => {
-        const g = await ctx.db.get("guides", b.guideId);
-        const p = g ? await ctx.db.get("profiles", g.profileId) : null;
-        const review = await ctx.db.query("guideReviews").withIndex("by_guideBookingId", (q) => q.eq("guideBookingId", b._id)).first();
-        return {
-          _id: b._id, guideId: b.guideId, guideName: p?.name ?? "Guide", date: b.date, startTime: b.startTime, groupSize: b.groupSize,
-          request: b.request, quote: b.quote, note: b.note, status: b.status, itinerary: b.itinerary ?? null, myRating: review?.rating ?? null,
-        };
-      }),
-    );
+    return await Promise.all(rows.map((booking) => presentTouristBooking(ctx, booking)));
+  },
+});
+
+async function presentTouristBooking(ctx: QueryCtx, booking: Doc<"guideBookings">) {
+  const guide = await ctx.db.get("guides", booking.guideId);
+  const profile = guide ? await ctx.db.get("profiles", guide.profileId) : null;
+  const review = await ctx.db.query("guideReviews").withIndex("by_guideBookingId", (q) => q.eq("guideBookingId", booking._id)).first();
+  return {
+    _id: booking._id, guideId: booking.guideId, guideName: profile?.name ?? "Guide",
+    date: booking.date, startTime: booking.startTime, groupSize: booking.groupSize,
+    request: booking.request, quote: booking.quote, note: booking.note, status: booking.status,
+    itinerary: booking.itinerary ?? null, myRating: review?.rating ?? null,
+  };
+}
+
+export const touristHistory = query({
+  args: {
+    paginationOpts: paginationOptsValidator,
+    status: v.union(v.literal("all"), v.literal("requested"), v.literal("accepted"), v.literal("declined"), v.literal("cancelled"), v.literal("completed")),
+  },
+  handler: async (ctx, { paginationOpts, status }) => {
+    const me = await requirePermission(ctx, "booking:create");
+    const rows = status === "all"
+      ? ctx.db.query("guideBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id))
+      : ctx.db.query("guideBookings").withIndex("by_touristId_and_status", (q) => q.eq("touristId", me._id).eq("status", status));
+    const result = await rows.order("desc").paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 24) });
+    return { ...result, page: await Promise.all(result.page.map((booking) => presentTouristBooking(ctx, booking))) };
+  },
+});
+
+export const receipt = query({
+  args: { guideBookingId: v.id("guideBookings") },
+  handler: async (ctx, { guideBookingId }) => {
+    const me = await requirePermission(ctx, "booking:create");
+    const booking = await ctx.db.get("guideBookings", guideBookingId);
+    if (!booking || booking.touristId !== me._id || booking.tenantId !== me.tenantId || booking.status !== "completed") return null;
+    const guide = await ctx.db.get("guides", booking.guideId);
+    const profile = guide ? await ctx.db.get("profiles", guide.profileId) : null;
+    return {
+      guest: me.name,
+      guide: profile?.name ?? "Local guide",
+      date: booking.date,
+      startTime: booking.startTime,
+      groupSize: booking.groupSize,
+      quote: booking.quote,
+      itinerary: booking.itinerary ?? null,
+    };
   },
 });
 

@@ -1,4 +1,5 @@
 import { quoteRide } from "@kadao/core";
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -9,6 +10,7 @@ import { notify, refundToCredit, withdrawOffers } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
 import { dispatchWaiting } from "./lib/dispatch";
 import { appendCredit, availableCredit } from "./lib/ledger";
+import { oneWayQuote, ridePlaces } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
@@ -28,6 +30,8 @@ export const createRide = mutation({
   args: {
     destinationSlug: v.string(),
     pickup: v.string(),
+    pickupPlace: v.optional(v.string()),
+    expectedQuote: v.optional(v.object({ fareTableVersion: v.number(), settingsVersion: v.number() })),
     pickupAt: v.union(v.number(), v.null()),
   },
   handler: async (ctx, args) => {
@@ -35,17 +39,26 @@ export const createRide = mutation({
     const now = Date.now();
     const pickupAt = args.pickupAt ?? now;
     const pickupDay = pickupDayFor(pickupAt, now);
-    const pickup = cleanPickup(args.pickup);
+
     await assertUnpaidLimit(ctx, me._id);
 
     const tenant = await ctx.db.get("tenants", me.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
     const table = await fareTableFor(ctx, tenant._id, pickupDay);
     const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, pickupDay);
-    if (!table.entries.some((e) => e.destinationId === args.destinationSlug)) {
-      throw new ConvexError({ code: "unknown_destination" });
+    const places = args.pickupPlace === undefined ? null : await ridePlaces(ctx, tenant._id);
+    const origin = places?.find((place) => place.id === args.pickupPlace);
+    const destination = places?.find((place) => place.id === args.destinationSlug);
+    if (places && (!origin || !destination)) throw new ConvexError({ code: "ride_route_unavailable" });
+    const q = origin && destination
+      ? oneWayQuote(table, config, origin.id, destination.id)
+      : table.entries.some((entry) => entry.destinationId === args.destinationSlug)
+        ? quoteRide(table, args.destinationSlug, config)
+        : null;
+    if (!q) throw new ConvexError({ code: origin ? "ride_route_unavailable" : "unknown_destination" });
+    if (args.expectedQuote && (args.expectedQuote.fareTableVersion !== q.fareTableVersion || args.expectedQuote.settingsVersion !== settingsVersion)) {
+      throw new ConvexError({ code: "ride_quote_changed" });
     }
-    const q = quoteRide(table, args.destinationSlug, config);
 
     const terminal = await terminalForTenant(ctx, tenant._id);
 
@@ -55,7 +68,8 @@ export const createRide = mutation({
       terminalId: terminal._id,
       kind: "ride",
       status: "pending_payment",
-      pickup,
+      pickup: origin?.name ?? cleanPickup(args.pickup),
+      ...(origin && destination ? { pickupPlace: origin.id, dropoffName: destination.name } : {}),
       ...(args.pickupAt !== null ? { pickupAt } : {}),
       destinationSlug: args.destinationSlug,
       tourId: null,
@@ -194,6 +208,8 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     kind: b.kind,
     status: b.status,
     pickup: b.pickup,
+    pickupPlace: b.pickupPlace ?? null,
+    destinationSlug: b.destinationSlug,
     pickupAt: b.pickupAt ?? null,
     dispatchScheduled: b.status === "offering" && b.dispatchScheduled === true,
     destinationName: b.dropoffName ?? destination?.name ?? tour?.name ?? "",
@@ -215,7 +231,7 @@ export const get = query({
       .withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id))
       .filter((q) => q.eq(q.field("status"), "paid"))
       .first();
-    return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, amount: payment.amount, creditApplied: payment.creditApplied } : null };
+    return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null };
   },
 });
 
@@ -230,6 +246,29 @@ export const mine = query({
       .order("desc")
       .take(50);
     return await Promise.all(rows.map((b) => present(ctx, b)));
+  },
+});
+
+const historyStatuses = {
+  upcoming: ["pending_payment", "offering", "accepted", "in_progress"],
+  completed: ["completed"],
+  cancelled: ["cancelled", "no_show"],
+} as const;
+
+export const history = query({
+  args: {
+    paginationOpts: paginationOptsValidator,
+    status: v.union(v.literal("all"), v.literal("upcoming"), v.literal("completed"), v.literal("cancelled")),
+    kind: v.union(v.literal("all"), v.literal("ride"), v.literal("tour")),
+  },
+  handler: async (ctx, { paginationOpts, status, kind }) => {
+    const me = await requirePermission(ctx, "booking:create");
+    const rows = ctx.db.query("bookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id));
+    const result = await rows.filter((q) => q.and(
+      status === "all" ? true : q.or(...historyStatuses[status].map((value) => q.eq(q.field("status"), value))),
+      kind === "all" ? true : q.eq(q.field("kind"), kind),
+    )).order("desc").paginate({ ...paginationOpts, maximumRowsRead: 100, numItems: Math.min(paginationOpts.numItems, 24) });
+    return { ...result, page: await Promise.all(result.page.map((booking) => present(ctx, booking))) };
   },
 });
 
