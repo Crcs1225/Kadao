@@ -1,0 +1,51 @@
+# Definition of done (docs/guidelines/coding.md): typecheck, lint, tests and the web build pass.
+# Needs no secrets: backend tests run against convex-test, and the web build only needs a
+# Convex URL string. The live smoke test (packages/backend/scripts/smoke.mjs) needs a deployment
+# and stays a manual step.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Placeholder for the build only; the hosted web app gets the real URL from Vercel.
+      NEXT_PUBLIC_CONVEX_URL: https://ci-placeholder.convex.cloud
+      EXPO_PUBLIC_CONVEX_URL: https://ci-placeholder.convex.cloud
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build web
+        run: npm run build -w @kadao/web
