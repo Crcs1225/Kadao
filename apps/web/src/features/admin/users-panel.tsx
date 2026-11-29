@@ -19,7 +19,7 @@ import { useAction } from "./use-action";
 type User = NonNullable<FunctionReturnType<typeof api.adminUsers.detail>>;
 const roleLabel: Record<Role, string> = {
   tourist: "Tourist", driver: "Driver", guide: "Guide", resort: "Resort owner",
-  toda_dispatcher: "TODA dispatcher", admin: "Admin", super_admin: "Super admin",
+  restaurant: "Restaurant owner", toda_dispatcher: "TODA dispatcher", admin: "Admin", super_admin: "Super admin",
   lgu_viewer: "LGU viewer", accountant: "Accountant",
 };
 

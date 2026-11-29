@@ -27,6 +27,7 @@ const ACTION_LABELS: Record<string, string> = {
   "data.delete": "Record deleted",
   "data.reveal": "Hidden field viewed",
   "role.grant": "Role granted",
+  "restaurant.set_status": "Restaurant status changed",
 };
 
 const filters = {

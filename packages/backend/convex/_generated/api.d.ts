@@ -33,6 +33,7 @@ import type * as lib_time from "../lib/time.js";
 import type * as me from "../me.js";
 import type * as notifications from "../notifications.js";
 import type * as resorts from "../resorts.js";
+import type * as restaurants from "../restaurants.js";
 import type * as reviews from "../reviews.js";
 import type * as safety from "../safety.js";
 import type * as sales from "../sales.js";
@@ -73,6 +74,7 @@ declare const fullApi: ApiFromModules<{
   me: typeof me;
   notifications: typeof notifications;
   resorts: typeof resorts;
+  restaurants: typeof restaurants;
   reviews: typeof reviews;
   safety: typeof safety;
   sales: typeof sales;

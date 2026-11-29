@@ -5,6 +5,7 @@ import Link from "next/link";
 export const SITE_NAV = [
   { href: "/discover", label: "Discover" },
   { href: "/resorts", label: "Resorts" },
+  { href: "/restaurants", label: "Restaurants" },
   { href: "/guides", label: "Guides" },
   { href: "/about", label: "About" },
 ] as const;
