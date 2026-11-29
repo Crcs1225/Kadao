@@ -23,3 +23,4 @@ Each question blocks specific roadmap tasks. Close a question by recording the a
 | Q15 | Tourist no-show waiting period and deposit/fee terms | TODA | P1-09 | Open |
 | Q16 | Can private rooms be listed? | LGU, tourism office | Phase 2 | Open |
 | Q17 | Are motorbike drivers allowed, under which rules? | TODA, LGU | Phase 2 | Open |
+| Q18 | Can Kadao collect full restaurant meal payments and hold them until payout (and hold refunds as wallet credit)? Which receipts are required (restaurant BIR receipt vs Kadao receipt)? Restaurant agreement terms: no-show, refunds, payout schedule. | Lawyer, BIR adviser, restaurants | P2-13 | Open |

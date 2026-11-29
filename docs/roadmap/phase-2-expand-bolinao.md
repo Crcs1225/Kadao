@@ -18,6 +18,10 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 | P2-09 | Filipino localization and accessibility pass | P1-01 | Todo |
 | P2-10 | Masked calling between tourist and driver | Gate 1 | Todo |
 | P2-11 | Resort commission and reporting | P2-04 | Todo |
+| P2-12 | Restaurants: listing, menus and the restaurant account | Gate 1 | Todo |
+| P2-13 | Restaurant pre-orders: pax, dishes, full payment, no-shows | P2-12, Q18 | Todo |
+| P2-14 | Restaurant refund claims with photo proof and escalation | P2-13, P1-15 | Todo |
+| P2-15 | Restaurant payouts and statements | P2-13, P1-16 | Todo |
 
 ---
 
@@ -137,3 +141,89 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 ## Gate 2
 
 See [roadmap.md](roadmap.md#gate-2--expand-to-another-town). Record the decision in `docs/roadmap/gate-2-review.md`.
+
+---
+
+## Restaurants (P2-12 to P2-15)
+
+Tourists book a table and pre-order from a restaurant's menu, paying the **whole order plus a flat Kadao booking fee** online. Unlike rides (where only the fee is online and the fare is cash), Kadao collects the meal price and owes it to the restaurant, so this needs restaurant payouts and a legal check of holding that money (Q18).
+
+Decisions (2026-11-29):
+- A no-show after the restaurant started cooking is **kept by the restaurant** (the meal is paid).
+- Kadao earns a **flat booking fee per order** (a commission can be added later, like P2-11).
+- A declined refund claim can be **escalated to the Kadao admin**, whose decision is final.
+- Built in phases, one PR each: P2-12, P2-13, P2-14, P2-15.
+
+Order states:
+
+```
+pending_payment ─pay─► requested ─restaurant accepts─► confirmed ─starts cooking─► preparing ─► served
+      │                   ├─ restaurant declines ─► declined (full refund to wallet)          └─► no_show (restaurant keeps the meal)
+      │                   ├─ no answer in time ─► expired (full refund to wallet)
+      │                   └─ customer cancels ─► cancelled (full refund to wallet)
+      └─ not paid in time ─► unpaid_expired
+confirmed ─ customer cancels before cooking ─► cancelled (full refund to wallet)
+```
+
+Money per order (centavos): `itemsTotal` (menu prices × quantities, snapshotted at order time) + `bookingFee` (flat, from settings) = `total`. The restaurant earns `itemsTotal` when the order is `served` or `no_show`; Kadao earns `bookingFee`. Refunds after serving come out of the restaurant's earnings, never out of Kadao's fee unless the admin decides so on escalation.
+
+## P2-12 Restaurants: listing, menus and the restaurant account
+
+**AC**
+1. New role `restaurant` (web): the owner manages the restaurant profile (name, description, address, map pin, opening hours, photos, pre-orders on/off) and its menu.
+2. Menu items: name, description, category (e.g. mains, drinks), price (centavos), photo, available on/off, optional "good for N". Price changes apply only to future orders.
+3. Tourists browse restaurants and menus on the public site and in the tourist area. Only restaurants the admin approved (business permit on file, like resorts) are listed.
+4. Admin approves, suspends and edits restaurants (Restaurants tab).
+
+**TC**
+- TC-P2-12-01 [auto] Given an unapproved restaurant, when tourists browse, then it is not listed.
+- TC-P2-12-02 [auto] Given an item marked unavailable, then it cannot be ordered.
+- TC-P2-12-03 [auto] Given a restaurant owner, when editing another restaurant's menu, then it is denied.
+
+## P2-13 Restaurant pre-orders: pax, dishes, full payment, no-shows
+
+**AC**
+1. Tourist picks date, time (within opening hours and at least a lead time ahead), number of people (pax), dishes and quantities, and a note; sees items total + booking fee = total before paying (GCash, Maya or credit).
+2. The restaurant is notified and accepts or declines (with a reason) within a time limit; unanswered requests expire and are refunded in full to the wallet.
+3. The customer can cancel for a full refund to the wallet until the restaurant marks the order **preparing**; after that, cancelling is refused.
+4. The restaurant marks **served** or **no-show**. A no-show after preparing keeps the meal paid (the restaurant earns it); Kadao keeps the booking fee.
+5. Receipts: customer and restaurant see an itemised Kadao receipt. It is not the restaurant's official BIR receipt, which the restaurant still issues.
+6. Sales (`/admin/sales`) count restaurant orders separately: meal value owed to restaurants is not Kadao revenue.
+
+**TC**
+- TC-P2-13-01 [auto] Given an order, then total = Σ(price × qty) + booking fee, with prices taken from the menu at order time.
+- TC-P2-13-02 [auto] Given a confirmed order not yet preparing, when the customer cancels, then the full total is credited to their wallet.
+- TC-P2-13-03 [auto] Given a preparing order, when the customer cancels, then it is refused.
+- TC-P2-13-04 [auto] Given a no-show after preparing, then the restaurant earns the items total and nothing is credited.
+- TC-P2-13-05 [auto] Given a declined or expired request, then the full total is credited to the wallet.
+
+## P2-14 Restaurant refund claims with photo proof and escalation
+
+**AC**
+1. After an order is served, the customer can file one claim per order within a time window: reason (missing item, wrong item, quality, other), amount (≤ items total) and photos (for example their receipt).
+2. The restaurant is notified in the app (staff may also call it) and answers, attaching photos or a note as proof:
+   - **Refund to wallet**: the amount goes to the customer's Kadao credit at once.
+   - **Refund in cash**: sent by hand like P1-15 cash-outs, recorded with a transfer reference.
+   - **Refunded in person**: the restaurant already paid it back face to face. The claim closes when the customer confirms, or disputes it (which escalates).
+   - **Decline** with a reason.
+3. Any refund is deducted from the restaurant's next payout.
+4. A declined claim (or one unanswered after the time limit) can be escalated by the customer. It appears on the admin **Disputes** page with both sides' photos; the admin decides (refund to wallet, refund in cash, or close). The decision is final and audited.
+5. Photos are private: only the customer, that restaurant and admins can see them.
+
+**TC**
+- TC-P2-14-01 [auto] Given a claim above the items total, then it is refused.
+- TC-P2-14-02 [auto] Given a claim approved to wallet, then a credit entry and a payout deduction exist and both are audited.
+- TC-P2-14-03 [auto] Given "refunded in person", then no money moves in Kadao and the claim closes only when the customer confirms or the time limit passes.
+- TC-P2-14-04 [auto] Given a declined claim, when the customer escalates, then it appears in admin Disputes and the restaurant is notified.
+- TC-P2-14-05 [auto] Given another customer or restaurant, when reading the claim photos, then it is denied.
+
+## P2-15 Restaurant payouts and statements
+
+**AC**
+1. The restaurant sees earned (served and no-show items totals), refunds deducted, paid out and pending, per order.
+2. The admin closes a payout period per restaurant and records the transfer reference (manual at first, like driver payouts in P1-16).
+3. Totals reconcile to the centavo: Σ earned − Σ refunds = Σ payouts + pending.
+
+**TC**
+- TC-P2-15-01 [auto] Given 3 served orders and one wallet refund, then pending = Σ items totals − refund.
+- TC-P2-15-02 [manual] Given a closed period, then the statement balances to the centavo.

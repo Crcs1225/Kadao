@@ -23,6 +23,8 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 | **Verification tier** | Resort trust level: `verified`, `pending`, `unverified`. Only verified can book online. | `VerificationTier` |
 | **Fare table version** | An immutable, dated set of fares. Only LGU-approved versions are in force. | `FareTableVersion` |
 | **Trip code** | Short code / QR the tourist shows to start or end a trip offline. | `trip_code` |
+| **Pre-order** | A restaurant booking with pax, date, time and dishes, paid in full online (items total + flat booking fee). The restaurant keeps the meal on a no-show after it started preparing. | `restaurantOrders` (P2-13) |
+| **Refund claim** | A customer's request for money back on a served restaurant order, with photo proof. The restaurant refunds (wallet, cash, or in person) or declines; a decline can be escalated to the admin. | `restaurantClaims` (P2-14) |
 | **Centavos** | All money is integer centavos. ₱1 = 100. | `Centavos` |
 | **Super admin** | Admin with the data console: browses every table (personal fields hidden until revealed), edits only reference data. Granted only by a server command. | `super_admin` |
 | **Activity log** | Append-only record of admin and system actions (who, what, before/after). Shown to admins at `/admin/activity`. | `auditLog`, `audit()` |
