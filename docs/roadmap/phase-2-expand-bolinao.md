@@ -18,7 +18,7 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 | P2-09 | Filipino localization and accessibility pass | P1-01 | Todo |
 | P2-10 | Masked calling between tourist and driver | Gate 1 | Todo |
 | P2-11 | Resort commission and reporting | P2-04 | Todo |
-| P2-12 | Restaurants: listing, menus and the restaurant account | Gate 1 | Todo |
+| P2-12 | Restaurants: listing, menus and the restaurant account | Gate 1 | **Done early (web, demo)**: owner console `/restaurant`, public `/restaurants`, admin Restaurants tab. Mobile screens Todo |
 | P2-13 | Restaurant pre-orders: pax, dishes, full payment, no-shows | P2-12, Q18 | Todo |
 | P2-14 | Restaurant refund claims with photo proof and escalation | P2-13, P1-15 | Todo |
 | P2-15 | Restaurant payouts and statements | P2-13, P1-16 | Todo |
@@ -179,6 +179,8 @@ Money per order (centavos): `itemsTotal` (menu prices × quantities, snapshotted
 - TC-P2-12-01 [auto] Given an unapproved restaurant, when tourists browse, then it is not listed.
 - TC-P2-12-02 [auto] Given an item marked unavailable, then it cannot be ordered.
 - TC-P2-12-03 [auto] Given a restaurant owner, when editing another restaurant's menu, then it is denied.
+
+**Status (2026-11-29).** Web and backend done (`convex/restaurants.ts`, rules in `packages/core/src/restaurants.ts`; tests `restaurants.test.ts` and core `restaurants.test.ts`). Demo: `restaurant` login owns Kadao's sample listing Kubo sa Dagat; Lighthouse Grill is listed without an owner; Lola's Carinderia waits for approval. Not yet in the mobile app.
 
 ## P2-13 Restaurant pre-orders: pax, dishes, full payment, no-shows
 

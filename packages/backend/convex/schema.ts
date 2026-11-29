@@ -11,6 +11,7 @@ export const role = v.union(
   v.literal("driver"),
   v.literal("guide"),
   v.literal("resort"),
+  v.literal("restaurant"),
   v.literal("toda_dispatcher"),
   v.literal("admin"),
   v.literal("super_admin"),
@@ -345,6 +346,38 @@ export default defineSchema({
     .index("by_profileId", ["profileId"])
     .index("by_status", ["status"])
     .index("by_tenantId_and_status", ["tenantId", "status"]),
+
+  /** P2-12: a restaurant tourists can browse (and, from P2-13, pre-order from). Listed only when approved. */
+  restaurants: defineTable({
+    tenantId: v.id("tenants"),
+    ownerId: v.union(v.id("profiles"), v.null()),
+    name: v.string(),
+    description: v.string(),
+    cuisine: v.string(),
+    address: v.string(),
+    openingHours: v.string(),
+    phone: v.union(v.string(), v.null()),
+    photoId: v.optional(v.id("_storage")),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("suspended")),
+    /** The owner's switch for taking pre-orders (P2-13). */
+    acceptsPreorders: v.boolean(),
+  })
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_ownerId", ["ownerId"]),
+
+  /** P2-12: a dish or drink on a restaurant's menu. Prices are copied into each order when it is placed. */
+  menuItems: defineTable({
+    tenantId: v.id("tenants"),
+    restaurantId: v.id("restaurants"),
+    name: v.string(),
+    description: v.string(),
+    category: v.string(),
+    price: v.number(),
+    photoId: v.optional(v.id("_storage")),
+    available: v.boolean(),
+    /** "Good for N people", if the restaurant says so. */
+    serves: v.union(v.number(), v.null()),
+  }).index("by_restaurantId", ["restaurantId"]),
 
   /** Server-maintained Manila date used to invalidate public guide listings at midnight. */
   guideCalendarClock: defineTable({ date: v.string() }),

@@ -1,0 +1,275 @@
+import { MENU_CATEGORIES, menuItemOrderable, menuItemProblems, restaurantListable } from "@kadao/core";
+import { ConvexError, v } from "convex/values";
+
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { audit } from "./lib/audit";
+import { requirePermission } from "./lib/auth";
+import { tenantBySlug } from "./lib/tenant";
+
+/**
+ * P2-12: restaurants and menus. Owners (role `restaurant`) manage their listing; the admin approves
+ * it before tourists can see it. Pre-orders, refund claims and payouts come next (P2-13 to P2-15).
+ */
+
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_ITEMS = 150;
+
+const photoUrl = (ctx: QueryCtx, id: Id<"_storage"> | undefined) => (id ? ctx.storage.getUrl(id) : Promise.resolve(null));
+
+async function assertPhoto(ctx: QueryCtx, id: Id<"_storage">) {
+  const meta = await ctx.db.system.get("_storage", id);
+  if (!meta || !meta.contentType?.startsWith("image/") || meta.size > MAX_PHOTO_BYTES) throw new ConvexError({ code: "invalid_photo" });
+}
+
+function cleanText(value: string, field: string, min: number, max: number) {
+  const t = value.trim();
+  if (t.length < min || t.length > max) throw new ConvexError({ code: "invalid_restaurant", field });
+  return t;
+}
+
+const profileFields = {
+  name: v.string(),
+  description: v.string(),
+  cuisine: v.string(),
+  address: v.string(),
+  openingHours: v.string(),
+  phone: v.union(v.string(), v.null()),
+};
+type ProfileFields = { name: string; description: string; cuisine: string; address: string; openingHours: string; phone: string | null };
+
+function cleanProfile(p: ProfileFields) {
+  return {
+    name: cleanText(p.name, "name", 2, 80),
+    description: cleanText(p.description, "description", 0, 600),
+    cuisine: cleanText(p.cuisine, "cuisine", 2, 60),
+    address: cleanText(p.address, "address", 4, 160),
+    openingHours: cleanText(p.openingHours, "openingHours", 3, 120),
+    phone: p.phone && p.phone.trim() ? cleanText(p.phone, "phone", 7, 20) : null,
+  };
+}
+
+async function itemsOf(ctx: QueryCtx, restaurantId: Id<"restaurants">) {
+  return await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", restaurantId)).take(MAX_ITEMS);
+}
+
+const categoryOrder = (c: string) => {
+  const i = (MENU_CATEGORIES as readonly string[]).indexOf(c);
+  return i === -1 ? MENU_CATEGORIES.length : i;
+};
+
+async function presentItems(ctx: QueryCtx, r: Doc<"restaurants">, items: Doc<"menuItems">[]) {
+  const sorted = [...items].sort((a, b) => categoryOrder(a.category) - categoryOrder(b.category) || a.name.localeCompare(b.name));
+  return await Promise.all(sorted.map(async (i) => ({
+    _id: i._id, name: i.name, description: i.description, category: i.category, price: i.price, serves: i.serves,
+    available: i.available, orderable: menuItemOrderable(r, i), photoUrl: await photoUrl(ctx, i.photoId),
+  })));
+}
+
+function priceRange(items: Doc<"menuItems">[]) {
+  const prices = items.filter((i) => i.available).map((i) => i.price);
+  return prices.length ? { min: Math.min(...prices), max: Math.max(...prices) } : null;
+}
+
+// ───────────────────────── public ─────────────────────────
+
+/** Approved restaurants of a town, for tourists. */
+export const list = query({
+  args: { tenantSlug: v.string() },
+  handler: async (ctx, args) => {
+    const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    const rows = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(100);
+    return await Promise.all(rows.map(async (r) => {
+      const items = await itemsOf(ctx, r._id);
+      return {
+        _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
+        acceptsPreorders: r.acceptsPreorders, photoUrl: await photoUrl(ctx, r.photoId),
+        dishes: items.filter((i) => i.available).length, priceRange: priceRange(items),
+      };
+    }));
+  },
+});
+
+/** One approved restaurant and its menu (unavailable dishes are shown as such, never orderable). */
+export const get = query({
+  args: { tenantSlug: v.string(), restaurantId: v.string() },
+  handler: async (ctx, args) => {
+    const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    const id = ctx.db.normalizeId("restaurants", args.restaurantId);
+    const r = id ? await ctx.db.get("restaurants", id) : null;
+    if (!r || r.tenantId !== tenant._id || !restaurantListable(r)) return null;
+    return {
+      _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
+      phone: r.phone, acceptsPreorders: r.acceptsPreorders, photoUrl: await photoUrl(ctx, r.photoId),
+      menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
+    };
+  },
+});
+
+export const categories = query({ args: {}, handler: async () => [...MENU_CATEGORIES] });
+
+// ───────────────────────── owner ─────────────────────────
+
+async function owner(ctx: QueryCtx) {
+  const me = await requirePermission(ctx, "restaurant:manage_listing");
+  const restaurant = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+  return { me, restaurant };
+}
+
+async function ownRestaurant(ctx: QueryCtx) {
+  const { me, restaurant } = await owner(ctx);
+  if (!restaurant) throw new ConvexError({ code: "no_restaurant_listing" });
+  return { me, restaurant };
+}
+
+/** The owner's restaurant and full menu (null until they create the listing). */
+export const mine = query({
+  args: {},
+  handler: async (ctx) => {
+    const { restaurant: r } = await owner(ctx);
+    if (!r) return null;
+    return {
+      restaurant: {
+        _id: r._id, name: r.name, description: r.description, cuisine: r.cuisine, address: r.address, openingHours: r.openingHours,
+        phone: r.phone, status: r.status, acceptsPreorders: r.acceptsPreorders, photoUrl: await photoUrl(ctx, r.photoId),
+      },
+      menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
+    };
+  },
+});
+
+/** First sign-in of a restaurant owner: create the listing. It stays hidden until the admin approves it. */
+export const create = mutation({
+  args: profileFields,
+  handler: async (ctx, args) => {
+    const { me, restaurant } = await owner(ctx);
+    if (restaurant) throw new ConvexError({ code: "restaurant_exists" });
+    return await ctx.db.insert("restaurants", { tenantId: me.tenantId, ownerId: me._id, ...cleanProfile(args), status: "pending", acceptsPreorders: false });
+  },
+});
+
+export const updateProfile = mutation({
+  args: { ...profileFields, acceptsPreorders: v.boolean() },
+  handler: async (ctx, args) => {
+    const { restaurant } = await ownRestaurant(ctx);
+    const { acceptsPreorders, ...fields } = args;
+    await ctx.db.patch("restaurants", restaurant._id, { ...cleanProfile(fields), acceptsPreorders });
+    return null;
+  },
+});
+
+export const generateUploadUrl = mutation({
+  args: {},
+  returns: v.string(),
+  handler: async (ctx) => {
+    await ownRestaurant(ctx);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+async function replacePhoto(ctx: MutationCtx, oldId: Id<"_storage"> | undefined, newId: Id<"_storage"> | null) {
+  if (newId) await assertPhoto(ctx, newId);
+  if (oldId && oldId !== newId) await ctx.storage.delete(oldId);
+}
+
+export const setPhoto = mutation({
+  args: { photoId: v.union(v.id("_storage"), v.null()) },
+  handler: async (ctx, args) => {
+    const { restaurant } = await ownRestaurant(ctx);
+    await replacePhoto(ctx, restaurant.photoId, args.photoId);
+    await ctx.db.patch("restaurants", restaurant._id, { photoId: args.photoId ?? undefined });
+    return null;
+  },
+});
+
+async function ownItem(ctx: QueryCtx, itemId: Id<"menuItems">) {
+  const { restaurant } = await ownRestaurant(ctx);
+  const item = await ctx.db.get("menuItems", itemId);
+  // Another restaurant's item looks the same as a missing one (TC-P2-12-03).
+  if (!item || item.restaurantId !== restaurant._id) throw new ConvexError({ code: "menu_item_not_found" });
+  return { restaurant, item };
+}
+
+const itemFields = { name: v.string(), description: v.string(), category: v.string(), price: v.number(), serves: v.union(v.number(), v.null()), available: v.boolean() };
+
+/** Add a dish, or change one (`itemId`). A new price applies only to orders placed after the change. */
+export const saveMenuItem = mutation({
+  args: { itemId: v.optional(v.id("menuItems")), ...itemFields },
+  handler: async (ctx, args) => {
+    const { itemId, ...fields } = args;
+    const problems = menuItemProblems(fields);
+    if (problems.length) throw new ConvexError({ code: "invalid_menu_item", fields: problems });
+    const clean = { ...fields, name: fields.name.trim(), description: fields.description.trim() };
+    if (itemId) {
+      const { item } = await ownItem(ctx, itemId);
+      await ctx.db.patch("menuItems", item._id, clean);
+      return item._id;
+    }
+    const { restaurant } = await ownRestaurant(ctx);
+    if ((await itemsOf(ctx, restaurant._id)).length >= MAX_ITEMS) throw new ConvexError({ code: "menu_full" });
+    return await ctx.db.insert("menuItems", { tenantId: restaurant.tenantId, restaurantId: restaurant._id, ...clean });
+  },
+});
+
+export const setMenuItemPhoto = mutation({
+  args: { itemId: v.id("menuItems"), photoId: v.union(v.id("_storage"), v.null()) },
+  handler: async (ctx, args) => {
+    const { item } = await ownItem(ctx, args.itemId);
+    await replacePhoto(ctx, item.photoId, args.photoId);
+    await ctx.db.patch("menuItems", item._id, { photoId: args.photoId ?? undefined });
+    return null;
+  },
+});
+
+/** Remove a dish. Orders keep their own copy of name and price (P2-13), so history is unaffected. */
+export const removeMenuItem = mutation({
+  args: { itemId: v.id("menuItems") },
+  handler: async (ctx, args) => {
+    const { item } = await ownItem(ctx, args.itemId);
+    if (item.photoId) await ctx.storage.delete(item.photoId);
+    await ctx.db.delete("menuItems", item._id);
+    return null;
+  },
+});
+
+// ───────────────────────── admin ─────────────────────────
+
+/** Every restaurant of the town, for approval. */
+export const adminList = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const rows = [];
+    for (const status of ["pending", "approved", "suspended"] as const) {
+      const docs = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status)).take(200);
+      for (const r of docs) {
+        const ownerProfile = r.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
+        rows.push({
+          _id: r._id, name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, status: r.status, acceptsPreorders: r.acceptsPreorders,
+          owner: ownerProfile ? { name: ownerProfile.name, username: ownerProfile.username } : null,
+          dishes: (await itemsOf(ctx, r._id)).length,
+        });
+      }
+    }
+    return rows;
+  },
+});
+
+/** Approve, suspend or reinstate a restaurant. Logged in the activity log. */
+export const setStatus = mutation({
+  args: { restaurantId: v.id("restaurants"), status: v.union(v.literal("approved"), v.literal("suspended"), v.literal("pending")) },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const r = await ctx.db.get("restaurants", args.restaurantId);
+    if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "restaurant_not_found" });
+    if (r.status === args.status) return null;
+    await ctx.db.patch("restaurants", r._id, { status: args.status });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "restaurant.set_status", entity: "restaurants", entityId: r._id, detail: `${r.status} -> ${args.status}` });
+    if (r.ownerId) {
+      const title = args.status === "approved" ? "Your restaurant is listed" : args.status === "suspended" ? "Your restaurant is hidden" : "Your restaurant is under review";
+      const body = args.status === "approved" ? `${r.name} is now visible to tourists on Kadao.` : args.status === "suspended" ? `${r.name} is hidden from tourists. Contact the Kadao admin.` : `${r.name} is waiting for the Kadao admin's review.`;
+      await ctx.db.insert("notifications", { tenantId: r.tenantId, profileId: r.ownerId, type: "system", title, body, bookingId: null, read: false });
+    }
+    return null;
+  },
+});

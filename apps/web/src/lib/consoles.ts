@@ -24,6 +24,17 @@ export const CONSOLES: ConsoleInfo[] = [
     ],
   },
   {
+    role: "restaurant",
+    href: "/restaurant",
+    title: "Restaurant dashboard",
+    summary: "Restaurant profile and menu (pre-orders and refund claims come next).",
+    features: [
+      "Profile, opening hours and photo",
+      "Menu with prices, photos and sold-out switch",
+      "Listed for tourists once the Kadao admin approves it",
+    ],
+  },
+  {
     role: "toda_dispatcher",
     href: "/dispatcher",
     title: "TODA dispatcher",
