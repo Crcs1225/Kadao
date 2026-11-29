@@ -130,7 +130,7 @@ await d1.mutation(api.dispatch.startTrip, { bookingId: tourBooking, tripCode: to
 await d1.mutation(api.tours.proposeOvertime, { bookingId: tourBooking, minutesPastCutoff: 61, extraStop: null });
 const ot = (await tourist.query(api.bookings.get, { bookingId: tourBooking })).overtime;
 ok(ot?.amount === 25000 && ot.status === "proposed", `61 min past cutoff proposed: ₱${ot?.amount / 100} (TC-D-07-01)`);
-await tourist.mutation(api.tours.respondOvertime, { bookingId: tourBooking, accept: true });
+await tourist.mutation(api.tours.respondOvertime, { bookingId: tourBooking, proposedAt: ot.proposedAt, accept: true });
 const cashBefore = (await d1.query(api.dispatch.driverHome, { onDate: todayManila })).today.cashFares;
 await d1.mutation(api.dispatch.endTrip, { bookingId: tourBooking, clientEventId: `${tourBooking}:end` });
 const cashAfter = (await d1.query(api.dispatch.driverHome, { onDate: todayManila })).today.cashFares;
