@@ -42,6 +42,7 @@ const MESSAGES: Record<string, string> = {
   driver_not_approved: 'Your driver account is not approved yet (TODA + admin).',
   not_a_driver: 'This account is not a driver account.',
   forbidden: 'This account cannot do that.',
+  booking_expired: 'This booking was not paid in time. Book again to get a driver.',
   credit_insufficient: 'Your credit no longer covers the fee. Choose how to pay the rest.',
   cash_amount_changed: 'The amount to collect changed (extra time was confirmed). Check the new amount and end the trip again.',
   already_reported: 'You already reported this trip. The admin is reviewing it.',

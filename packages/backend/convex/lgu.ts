@@ -1,10 +1,10 @@
-import { fareTableInForce, verificationTier } from "@kadao/core";
+import { verificationTier } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
-import { settingsInForce } from "./lib/tenant";
+import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 import { REPORT_CATEGORIES } from "./safety";
 
@@ -43,11 +43,7 @@ export const dashboard = query({
     const tenant = await ctx.db.get("tenants", me.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
 
-    const tables = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").take(50);
-    const inForce = fareTableInForce(
-      tables.map((t) => ({ version: t.version, tenantId: tenant._id, effectiveFrom: t.effectiveFrom, lguApprovalRef: t.lguApprovalRef, entries: t.entries.map((e) => ({ destinationId: e.destinationSlug, destinationName: e.destinationName, fare: e.fare })) })),
-      args.onDate,
-    );
+    const inForce = await fareTableFor(ctx, tenant._id, args.onDate).catch(() => null);
     const settings = await settingsInForce(ctx, tenant, args.onDate).catch(() => null);
 
     const resorts = (await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(500)).map((r) => ({

@@ -75,6 +75,9 @@ export const createRide = mutation({
   },
 });
 
+/** An unpaid booking can be paid until this long after its pickup time ("now" rides: after booking). */
+export const UNPAID_EXPIRY_MS = 30 * 60 * 1000;
+
 /**
  * Demo checkout: pays the booking fee (never the fare — that is cash to the driver).
  * Credit is applied first. `simulateFailure` lets the demo show a failed payment.
@@ -91,6 +94,8 @@ export const payBookingFee = mutation({
   handler: async (ctx, args) => {
     const { me, booking } = await ownBooking(ctx, args.bookingId);
     if (booking.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
+    // Paying hours later would send a driver to a pickup time that is long past (and an old quote).
+    if (Date.now() > (booking.pickupAt ?? booking._creationTime) + UNPAID_EXPIRY_MS) throw new ConvexError({ code: "booking_expired" });
 
     const fee = booking.quote.bookingFee + booking.quote.deposit;
     const credit = await availableCredit(ctx, me._id);

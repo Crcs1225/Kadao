@@ -3,6 +3,7 @@ import { ConvexError } from "convex/values";
 /** Messages for typed Convex error codes, shared by every console. */
 const MESSAGES: Record<string, string> = {
   forbidden: "This account cannot do that.",
+  pickup_only_on_check_in_day: "A pick-up can only be requested on the guest's check-in day.",
   offer_expired: "Too late — the offer moved on.",
   on_a_trip: "That driver is on a trip.",
   respond_to_offer_first: "Answer the driver's offer first.",

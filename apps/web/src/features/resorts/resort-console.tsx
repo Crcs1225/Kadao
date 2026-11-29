@@ -124,10 +124,12 @@ export function ResortConsole() {
               </span>
               {r.pickupBookingId ? (
                 <Pill tone="success">Pick-up: {PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill>
-              ) : (
+              ) : r.checkIn === manilaToday() ? (
                 <button disabled={pending !== null} className={btn.soft} onClick={() => act(r._id, () => requestPickup({ resortBookingId: r._id }))}>
                   Request TODA pick-up
                 </button>
+              ) : (
+                <span className="text-xs text-muted">Pick-up can be requested on the check-in day ({r.checkIn}).</span>
               )}
             </li>
           ))}

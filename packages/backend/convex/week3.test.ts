@@ -167,7 +167,8 @@ describe("D-08 resorts", () => {
     const driver = await driverOnDuty(t);
     const patar = await resortNamed(tourist, "Patar Seaside Cottages");
     const room = (await tourist.query(api.resorts.get, { resortId: patar._id, onDate: today() }))!.rooms[0]!;
-    const stayId = await tourist.mutation(api.resorts.request, { resortId: patar._id, roomId: room._id, checkIn: plusDays(1), checkOut: plusDays(3) });
+    // The guest arrives today: a pick-up is dispatched at once, so only on the check-in day.
+    const stayId = await tourist.mutation(api.resorts.request, { resortId: patar._id, roomId: room._id, checkIn: today(), checkOut: plusDays(2) });
 
     await expect(owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId })).rejects.toThrow(/pickup_needs_confirmed_booking/);
     await owner.mutation(api.resorts.respond, { resortBookingId: stayId, confirm: true });
@@ -666,5 +667,49 @@ describe("week-3 second review fixes", () => {
     const detail = (await tourist.query(api.resorts.get, { resortId: patar._id, onDate: today() }))!;
     const year = Number(today().slice(0, 4)) + 1;
     await expect(tourist.mutation(api.resorts.request, { resortId: patar._id, roomId: detail.rooms[0]!._id, checkIn: `${year}-02-28`, checkOut: `${year}-02-30` })).rejects.toThrow(/invalid_dates/);
+  });
+});
+
+// ───────────────────────── third review (regressions) ─────────────────────────
+
+describe("week-3 third review fixes", () => {
+  it("a pick-up for a stay that starts on a later day is refused (it would dispatch a driver now)", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const owner = await signInAs(t, "resort");
+    const patar = (await tourist.query(api.catalog.resorts, { tenantSlug: "bolinao", onDate: today() })).find((r) => r.name === "Patar Seaside Cottages")!;
+    const room = (await tourist.query(api.resorts.get, { resortId: patar._id, onDate: today() }))!.rooms[0]!;
+    const stayId = await tourist.mutation(api.resorts.request, { resortId: patar._id, roomId: room._id, checkIn: plusDays(7), checkOut: plusDays(9) });
+    await owner.mutation(api.resorts.respond, { resortBookingId: stayId, confirm: true });
+    await expect(owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId })).rejects.toThrow(/pickup_only_on_check_in_day/);
+    expect(await t.run((ctx) => ctx.db.query("bookings").collect())).toEqual([]);
+  });
+
+  it("an unpaid booking cannot be paid long after its pickup time", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 31 * 60 * 1000);
+      await expect(tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" })).rejects.toThrow(/booking_expired/);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await t.run((ctx) => ctx.db.query("payments").collect())).toEqual([]);
+  });
+
+  it("the LGU and admin views find the fare table in force behind many newer drafts", async () => {
+    const t = await seededBackend();
+    await t.run(async (ctx) => {
+      const f = (await ctx.db.query("fareTables").first())!;
+      for (let i = 0; i < 60; i++) await ctx.db.insert("fareTables", { tenantId: f.tenantId, version: 100 + i, effectiveFrom: today(), lguApprovalRef: null, entries: [] });
+    });
+    const lgu = await signInAs(t, "lgu");
+    expect((await lgu.query(api.lgu.dashboard, { onDate: today() })).fareTable?.version).toBe(1);
+    const admin = await signInAs(t, "admin");
+    const view = await admin.query(api.admin.fareTables, { onDate: today() });
+    expect(view.inForceVersion).toBe(1);
+    expect(view.tables.some((x) => x.version === 1)).toBe(true);
   });
 });
