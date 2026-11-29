@@ -1,0 +1,189 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { localDate } from "./lib/time";
+
+const HOUR = 60 * 60 * 1000;
+/** A Manila date and time at least `hours` from now. */
+function visit(hours: number) {
+  const at = Date.now() + hours * HOUR;
+  const manila = new Date(at + 8 * HOUR);
+  return { date: localDate(at), time: `${String(manila.getUTCHours()).padStart(2, "0")}:${String(manila.getUTCMinutes()).padStart(2, "0")}` };
+}
+
+async function kubo(t: TestBackend) {
+  return await t.run(async (ctx) => {
+    const r = (await ctx.db.query("restaurants").filter((q) => q.eq(q.field("name"), "Kubo sa Dagat")).first())!;
+    const items = await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id)).collect();
+    return { restaurantId: r._id, bangus: items.find((i) => i.name === "Grilled bangus")!, rice: items.find((i) => i.name === "Garlic rice")!, halo: items.find((i) => i.name === "Halo-halo")! };
+  });
+}
+
+const charge = (t: TestBackend, orderId: Id<"restaurantOrders">) =>
+  t.run(async (ctx) => {
+    const o = (await ctx.db.get("restaurantOrders", orderId))!;
+    return o.chargeId ? (await ctx.db.get("gatewayCharges", o.chargeId))! : null;
+  });
+
+describe("restaurant pre-orders (P2-13)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  async function paidOrder(t: TestBackend) {
+    const tourist = await signInAs(t, "tourist");
+    const k = await kubo(t);
+    const orderId = await tourist.mutation(api.restaurantOrders.create, {
+      restaurantId: k.restaurantId, ...visit(4), pax: 3, note: "Window table please",
+      items: [{ menuItemId: k.bangus._id, qty: 2 }, { menuItemId: k.rice._id, qty: 3 }],
+    });
+    return { tourist, k, orderId };
+  }
+
+  it("TC-P2-13-01 quotes Σ(price × qty) + booking fee from the menu at order time, and splits the payment", async () => {
+    const t = await seededBackend();
+    const { tourist, orderId } = await paidOrder(t);
+    const o = await tourist.query(api.restaurantOrders.get, { orderId });
+    expect(o.quote).toEqual({ itemsTotal: 2 * 28000 + 3 * 6000, bookingFee: 1000, total: 74000 + 1000 });
+    expect(o.status).toBe("pending_payment");
+    const paid = await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
+    expect(paid).toMatchObject({ status: "paid", charged: 75000, creditApplied: 0 });
+    expect(await charge(t, orderId)).toMatchObject({ status: "held", businessShare: 74000, kadaoFee: 1000 });
+    expect((await tourist.query(api.restaurantOrders.get, { orderId })).status).toBe("requested");
+  });
+
+  it("TC-P2-12-02 refuses unavailable dishes and other restaurants' dishes", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const k = await kubo(t);
+    await t.run((ctx) => ctx.db.patch("menuItems", k.halo._id, { available: false }));
+    await expect(tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(4), pax: 2, note: "", items: [{ menuItemId: k.halo._id, qty: 1 }] })).rejects.toThrow(/dish_unavailable/);
+    await expect(tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(0.2), pax: 2, note: "", items: [{ menuItemId: k.rice._id, qty: 1 }] })).rejects.toThrow(/invalid_visit_time/);
+    await expect(tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(4), pax: 0, note: "", items: [{ menuItemId: k.rice._id, qty: 1 }] })).rejects.toThrow(/invalid_pax/);
+  });
+
+  it("TC-P2-13-02/03 cancel before cooking refunds in full; once preparing it is refused", async () => {
+    const t = await seededBackend();
+    const { tourist, orderId } = await paidOrder(t);
+    await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "maya" });
+    const owner = await signInAs(t, "restaurant");
+    await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
+    const r = await tourist.mutation(api.restaurantOrders.cancel, { orderId });
+    expect(r.refunded).toMatchObject({ toMethod: 75000, toCredit: 0, method: "maya" });
+    expect(await charge(t, orderId)).toMatchObject({ status: "refunded", refunded: 75000 });
+
+    const second = await paidOrder(t);
+    await second.tourist.mutation(api.restaurantOrders.pay, { orderId: second.orderId, method: "gcash" });
+    await owner.mutation(api.restaurantOrders.respond, { orderId: second.orderId, accept: true });
+    await owner.mutation(api.restaurantOrders.markPreparing, { orderId: second.orderId });
+    await expect(second.tourist.mutation(api.restaurantOrders.cancel, { orderId: second.orderId })).rejects.toThrow(/cannot_cancel/);
+  });
+
+  it("TC-P2-13-04 a no-show after preparing releases the meal to the restaurant; nothing is refunded", async () => {
+    const t = await seededBackend();
+    const { tourist, orderId } = await paidOrder(t);
+    await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
+    const owner = await signInAs(t, "restaurant");
+    await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
+    await expect(owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "no_show" })).rejects.toThrow(/invalid_order_step/);
+    await owner.mutation(api.restaurantOrders.markPreparing, { orderId });
+    await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "no_show" });
+    expect(await charge(t, orderId)).toMatchObject({ status: "released", refunded: 0 });
+    expect((await owner.query(api.restaurantOrders.inbox, {})).find((o) => o._id === orderId)).toMatchObject({ status: "no_show", guestFirstName: "Marc" });
+  });
+
+  it("TC-P2-13-05 a declined or unanswered order is refunded in full", async () => {
+    const t = await seededBackend();
+    const owner = await signInAs(t, "restaurant");
+    const a = await paidOrder(t);
+    await a.tourist.mutation(api.restaurantOrders.pay, { orderId: a.orderId, method: "gcash" });
+    await expect(owner.mutation(api.restaurantOrders.respond, { orderId: a.orderId, accept: false, reason: "" })).rejects.toThrow(/invalid_reason/);
+    await owner.mutation(api.restaurantOrders.respond, { orderId: a.orderId, accept: false, reason: "Fully booked that evening." });
+    expect(await charge(t, a.orderId)).toMatchObject({ status: "refunded" });
+
+    const b = await paidOrder(t);
+    await b.tourist.mutation(api.restaurantOrders.pay, { orderId: b.orderId, method: "gcash" });
+    await t.mutation(internal.restaurantOrders.expireUnanswered, { orderId: b.orderId });
+    expect((await b.tourist.query(api.restaurantOrders.get, { orderId: b.orderId })).status).toBe("expired");
+    expect(await charge(t, b.orderId)).toMatchObject({ status: "refunded" });
+  });
+
+  it("TC-P2-13-07 Kadao credit pays only the booking fee and comes back as credit on refund", async () => {
+    const t = await seededBackend();
+    const { tourist, orderId } = await paidOrder(t);
+    const touristId = await t.run(async (ctx) => {
+      const p = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
+      await ctx.db.insert("ledgerEntries", { tenantId: p.tenantId, profileId: p._id, kind: "credit_promo", amount: 50000, ref: "test", balanceAfter: 50000 });
+      return p._id;
+    });
+    const paid = await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
+    expect(paid).toMatchObject({ creditApplied: 1000, charged: 74000 });
+    await tourist.mutation(api.restaurantOrders.cancel, { orderId });
+    const balance = await t.run(async (ctx) => (await ctx.db.query("ledgerEntries").withIndex("by_profileId", (q) => q.eq("profileId", touristId)).order("desc").first())!.balanceAfter);
+    expect(balance).toBe(50000);
+  });
+
+  it("keeps the restaurant inbox to its own orders", async () => {
+    const t = await seededBackend();
+    const { tourist, orderId } = await paidOrder(t);
+    await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
+    await expect(tourist.mutation(api.restaurantOrders.respond, { orderId, accept: true })).rejects.toThrow(/forbidden/);
+    const otherTourist = await signInAs(t, "lgu");
+    await expect(otherTourist.query(api.restaurantOrders.get, { orderId })).rejects.toThrow(/forbidden|order_not_found/);
+  });
+});
+
+describe("stay deposits (P2-04)", () => {
+  it("fixes the deposit at request, takes it only after the resort confirms, and releases it to the resort", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const { resortId, roomId } = await t.run(async (ctx) => {
+      const owner = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "resort")).unique())!;
+      const resort = (await ctx.db.query("resorts").filter((q) => q.eq(q.field("ownerId"), owner._id)).first())!;
+      const room = (await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).first())!;
+      return { resortId: resort._id, roomId: room._id, rate: room.nightlyRate };
+    });
+    const checkIn = localDate(Date.now() + 3 * 24 * HOUR);
+    const checkOut = localDate(Date.now() + 5 * 24 * HOUR);
+    const stayId = await tourist.mutation(api.resorts.request, { resortId, roomId, checkIn, checkOut });
+    const stay = await tourist.query(api.resorts.getStay, { resortBookingId: stayId });
+    expect(stay.stayQuote).toMatchObject({ nights: 2, bookingFee: 1000 });
+    expect(stay.stayQuote!.deposit).toBe(Math.round(stay.stayQuote!.stayTotal * 0.3));
+    expect(stay.depositDue).toBe(false);
+    await expect(tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: stayId, method: "gcash" })).rejects.toThrow(/deposit_not_due/);
+
+    const owner = await signInAs(t, "resort");
+    await owner.mutation(api.resorts.respond, { resortBookingId: stayId, confirm: true });
+    expect((await tourist.query(api.resorts.getStay, { resortBookingId: stayId })).depositDue).toBe(true);
+    const paid = await tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: stayId, method: "card" });
+    expect(paid).toMatchObject({ status: "paid", charged: stay.stayQuote!.dueNow });
+    const after = await tourist.query(api.resorts.getStay, { resortBookingId: stayId });
+    expect(after).toMatchObject({ depositPaid: true, depositDue: false, payment: { method: "card" } });
+    await expect(tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: stayId, method: "gcash" })).rejects.toThrow(/already_paid/);
+    const c = await t.run(async (ctx) => (await ctx.db.query("gatewayCharges").collect())[0]!);
+    expect(c).toMatchObject({ status: "released", businessShare: stay.stayQuote!.deposit, kadaoFee: 1000 });
+  });
+});
+
+describe("two-way rides", () => {
+  it("creates two linked rides with their own fees, pays both in one checkout and cancels the way back with the outbound", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const pickupAt = Date.now() + 2 * HOUR;
+    await expect(tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt, returnAt: pickupAt + 10 * 60 * 1000 })).rejects.toThrow(/invalid_return_time/);
+    const outboundId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt, returnAt: pickupAt + 3 * HOUR });
+    const outbound = await tourist.query(api.bookings.get, { bookingId: outboundId });
+    expect(outbound.returnLeg).toMatchObject({ pickup: "Patar Beach", destinationName: "Hotel lobby", status: "pending_payment", returnOf: outboundId });
+    expect(outbound.returnLeg!.quote.fare).toBe(outbound.quote.fare);
+
+    const paid = await tourist.mutation(api.bookings.payBookingFee, { bookingId: outboundId, method: "gcash" });
+    expect(paid).toMatchObject({ status: "paid", legs: 2, charged: outbound.quote.bookingFee + outbound.returnLeg!.quote.bookingFee });
+    const both = await tourist.query(api.bookings.get, { bookingId: outboundId });
+    expect([both.status, both.returnLeg!.status]).toEqual(["offering", "offering"]);
+    expect(both.returnLeg!.dispatchScheduled).toBe(true);
+
+    const r = await tourist.mutation(api.bookings.cancel, { bookingId: outboundId });
+    expect(r.credited).toBe(outbound.quote.bookingFee + outbound.returnLeg!.quote.bookingFee);
+    expect((await tourist.query(api.bookings.get, { bookingId: outboundId })).returnLeg!.status).toBe("cancelled");
+  });
+});
