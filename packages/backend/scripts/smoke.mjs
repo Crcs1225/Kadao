@@ -143,7 +143,7 @@ const patar = resortsList[0];
 const patarRoom = (await tourist.query(api.resorts.get, { resortId: patar._id, onDate: todayManila })).rooms[0];
 const tomorrow = new Date(Date.now() + 8 * 3600 * 1000 + 86400000).toISOString().slice(0, 10);
 const after = new Date(Date.now() + 8 * 3600 * 1000 + 2 * 86400000).toISOString().slice(0, 10);
-const stay = await tourist.mutation(api.resorts.request, { resortId: patar._id, roomId: patarRoom._id, checkIn: tomorrow, checkOut: after });
+const stay = await tourist.mutation(api.resorts.request, { resortId: patar._id, roomId: patarRoom._id, checkIn: todayManila, checkOut: tomorrow });
 await resortOwner.mutation(api.resorts.respond, { resortBookingId: stay, confirm: true });
 const pickup = await resortOwner.mutation(api.resorts.requestPickup, { resortBookingId: stay });
 ok((await tourist.query(api.bookings.get, { bookingId: pickup })).status === "offering", "resort pick-up for a confirmed stay enters the ride rotation (TC-D-08-02)");

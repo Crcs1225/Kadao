@@ -198,6 +198,8 @@ export const requestPickup = mutation({
     if (!stay || stay.resortId !== resort._id) throw new ConvexError({ code: "request_not_found" });
     if (stay.status !== "confirmed") throw new ConvexError({ code: "pickup_needs_confirmed_booking" });
     if (stay.pickupBookingId) throw new ConvexError({ code: "pickup_already_requested" });
+    // The pick-up is dispatched at once, so it is only for a guest arriving today.
+    if (stay.checkIn !== localDate(Date.now())) throw new ConvexError({ code: "pickup_only_on_check_in_day", checkIn: stay.checkIn });
     if (!resort.fareDestinationSlug) throw new ConvexError({ code: "resort_has_no_fare_zone" });
 
     const tenant = await ctx.db.get("tenants", resort.tenantId);

@@ -1,4 +1,4 @@
-import { fareTableInForce, verificationTier } from "@kadao/core";
+import { verificationTier } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { env, mutation, query } from "./_generated/server";
@@ -98,10 +98,12 @@ export const fareTables = query({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "fares:edit");
     const docs = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").take(50);
-    const inForce = fareTableInForce(
-      docs.map((d) => ({ version: d.version, tenantId: me.tenantId, effectiveFrom: d.effectiveFrom, lguApprovalRef: d.lguApprovalRef, entries: [] })),
-      args.onDate,
-    );
+    // The table in force may be older than the newest 50 versions: find it on its own and list it too.
+    const inForce = await fareTableFor(ctx, me.tenantId, args.onDate).catch(() => null);
+    if (inForce && !docs.some((d) => d.version === inForce.version)) {
+      const row = await fareTableByVersion(ctx, me.tenantId, inForce.version);
+      docs.push(row);
+    }
     const destinations = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", me.tenantId)).take(100);
     return {
       inForceVersion: inForce?.version ?? null,
