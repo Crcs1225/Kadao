@@ -46,7 +46,7 @@ export function BookRidePage() {
   const validRoute = from && to && from.id !== to.id;
   const quote = useQuery(api.catalog.oneWayRideQuote, validRoute ? { tenantSlug: TENANT, onDate, from: from.id, to: to.id } : "skip");
   const twoWay = tripType === "two_way";
-  const backQuote = useQuery(api.catalog.oneWayRideQuote, validRoute && twoWay ? { tenantSlug: TENANT, onDate, from: to.id, to: from.id } : "skip");
+  const backQuote = useQuery(api.catalog.returnRideQuote, validRoute && twoWay ? { tenantSlug: TENANT, onDate, from: from.id, to: to.id } : "skip");
   // The way back is on the same Manila day as the pickup, at least 30 minutes later.
   const returnAt = twoWay && /^\d{2}:\d{2}$/.test(returnTime) ? Date.parse(`${onDate}T${returnTime}:00+08:00`) : null;
   const returnTooEarly = returnAt !== null && returnAt < (pickupAt ?? openedAt) + 30 * 60 * 1000;
@@ -135,7 +135,7 @@ export function BookRidePage() {
                       Pay online now: {pesoExact(quote.bookingFee + backQuote.bookingFee)} in booking fees. Each fare is paid in cash to that ride&apos;s driver.
                     </p>
                   </>
-                ) : twoWay ? <p className="text-sm text-muted">Checking the fare for the way back...</p> : null}
+                ) : twoWay ? <p className="text-sm text-muted">{backQuote === null ? "The way back has no approved fare: book it as a one-way ride later." : "Checking the fare for the way back..."}</p> : null}
               </>
             ) : (
               <p className="text-sm text-muted">

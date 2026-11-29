@@ -258,6 +258,8 @@ export default defineSchema({
     location: v.optional(v.object({ lat: v.number(), lng: v.number() })),
     /** What kind of stay this is. Missing = resort. Transients wait for Q16 before going live. */
     kind: v.optional(v.union(v.literal("resort"), v.literal("hotel"), v.literal("transient"))),
+    /** The place's own deposit for online bookings (0–100 %). Missing = the town default in settings. */
+    depositPercent: v.optional(v.number()),
     /** Fare-table destination used for driver pick-ups to this resort (D-08). */
     fareDestinationSlug: v.optional(v.string()),
     permit: v.union(

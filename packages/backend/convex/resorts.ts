@@ -90,7 +90,8 @@ export const request = mutation({
     // P2-04: the deposit and Kadao's fee are fixed now, paid online once the resort confirms.
     const tenant = (await ctx.db.get("tenants", resort.tenantId))!;
     const { config } = await settingsInForce(ctx, tenant, args.checkIn);
-    const stayQuote = quoteStay({ nightlyRate: room.nightlyRate, nights: nights(args.checkIn, args.checkOut), depositPercent: config.fees.depositPercent, bookingFee: config.fees.bookingFee });
+    // The place sets its own deposit; Kadao only adds its flat booking fee.
+    const stayQuote = quoteStay({ nightlyRate: room.nightlyRate, nights: nights(args.checkIn, args.checkOut), depositPercent: resort.depositPercent ?? config.fees.depositPercent, bookingFee: config.fees.bookingFee });
     const id = await ctx.db.insert("resortBookings", {
       tenantId: resort.tenantId, resortId: resort._id, roomId: room._id, touristId: me._id,
       checkIn: args.checkIn, checkOut: args.checkOut, status: "requested", pickupBookingId: null, stayQuote,
@@ -207,6 +208,18 @@ export const setLocation = mutation({
   },
 });
 
+/** The place's own deposit for online bookings, as a whole percent (0 = no deposit, only Kadao's fee). */
+export const setDepositPercent = mutation({
+  args: { depositPercent: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { depositPercent }) => {
+    const { resort } = await ownResort(ctx);
+    if (!Number.isInteger(depositPercent) || depositPercent < 0 || depositPercent > 100) throw new ConvexError({ code: "invalid_deposit_percent" });
+    await ctx.db.patch("resorts", resort._id, { depositPercent });
+    return null;
+  },
+});
+
 /** D-08: the owner's listing, rooms and guest requests. */
 export const dashboard = query({
   args: { onDate: v.string() },
@@ -225,7 +238,7 @@ export const dashboard = query({
     }
     const tier = verificationTier(resort.permit, args.onDate);
     return {
-      resort: { _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier, permit: resort.permit, location: resort.location ?? null },
+      resort: { _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier, permit: resort.permit, location: resort.location ?? null, depositPercent: resort.depositPercent ?? null },
       rooms: rooms.map((r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity })),
       requests,
     };

@@ -136,7 +136,7 @@ function ProfileSection({ mine }: { mine: Mine }) {
       <ProfileFields form={form} set={(f) => { setForm(f); setSaved(false); }} />
       <label className="mt-4 flex items-center gap-3 text-sm font-semibold text-ink">
         <input type="checkbox" className="size-5 accent-primary" checked={preorders} onChange={(e) => { setPreorders(e.target.checked); setSaved(false); }} />
-        Take pre-orders (table booking with ordered meals, when it opens on Kadao)
+        Take pre-orders (table bookings with dishes paid online)
       </label>
       <div className="mt-4 flex items-center gap-3">
         <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(async () => { await update({ ...toArgs(form), acceptsPreorders: preorders }); setSaved(true); })}>

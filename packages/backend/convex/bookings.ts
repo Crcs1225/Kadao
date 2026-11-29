@@ -10,7 +10,7 @@ import { notify, refundToCredit, withdrawOffers } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
 import { dispatchWaiting } from "./lib/dispatch";
 import { appendCredit, availableCredit } from "./lib/ledger";
-import { oneWayQuote, ridePlaces } from "./lib/rideRoutes";
+import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
@@ -99,7 +99,7 @@ export const createRide = mutation({
     const returnTable = await fareTableFor(ctx, tenant._id, returnDay);
     const returnSettings = await settingsInForce(ctx, tenant, returnDay);
     const back = origin && destination
-      ? oneWayQuote(returnTable, returnSettings.config, destination.id, origin.id)
+      ? returnQuote(returnTable, returnSettings.config, origin.id, destination.id)
       : quoteRide(returnTable, args.destinationSlug, returnSettings.config);
     if (!back) throw new ConvexError({ code: "ride_route_unavailable" });
     const destinationName = destination?.name

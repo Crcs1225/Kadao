@@ -165,7 +165,38 @@ describe("stay deposits (P2-04)", () => {
   });
 });
 
+describe("stay deposit set by the place", () => {
+  it("uses the place's own deposit percent and adds only Kadao's flat fee", async () => {
+    const t = await seededBackend();
+    const owner = await signInAs(t, "resort");
+    await expect(owner.mutation(api.resorts.setDepositPercent, { depositPercent: 120 })).rejects.toThrow(/invalid_deposit_percent/);
+    await owner.mutation(api.resorts.setDepositPercent, { depositPercent: 50 });
+    const tourist = await signInAs(t, "tourist");
+    const { resortId, roomId } = await t.run(async (ctx) => {
+      const p = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "resort")).unique())!;
+      const resort = (await ctx.db.query("resorts").filter((q) => q.eq(q.field("ownerId"), p._id)).first())!;
+      return { resortId: resort._id, roomId: (await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).first())!._id };
+    });
+    const stayId = await tourist.mutation(api.resorts.request, { resortId, roomId, checkIn: localDate(Date.now() + 3 * 24 * HOUR), checkOut: localDate(Date.now() + 4 * 24 * HOUR) });
+    const q = (await tourist.query(api.resorts.getStay, { resortBookingId: stayId })).stayQuote!;
+    expect(q.deposit).toBe(q.stayTotal / 2);
+    expect(q.bookingFee).toBe(1000);
+  });
+});
+
 describe("two-way rides", () => {
+  it("prices the way back from the official fare of the way there when no reverse route is set", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const pickupAt = Date.now() + 2 * HOUR;
+    const id = await tourist.mutation(api.bookings.createRide, { pickup: "Terminal", pickupPlace: "terminal", destinationSlug: "patar", pickupAt, returnAt: pickupAt + 3 * HOUR });
+    const b = await tourist.query(api.bookings.get, { bookingId: id });
+    expect(b.returnLeg).toMatchObject({ pickup: "Patar Beach", pickupPlace: "patar" });
+    expect(b.returnLeg!.quote.fare).toBe(b.quote.fare);
+    const quote = await t.query(api.catalog.returnRideQuote, { tenantSlug: "bolinao", onDate: localDate(pickupAt), from: "terminal", to: "patar" });
+    expect(quote?.fare).toBe(b.quote.fare);
+  });
+
   it("creates two linked rides with their own fees, pays both in one checkout and cancels the way back with the outbound", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");

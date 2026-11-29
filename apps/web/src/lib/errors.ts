@@ -96,6 +96,7 @@ const MESSAGES: Record<string, string> = {
   payment_not_refundable: "This payment was already released or refunded.",
   stay_not_found: "This stay no longer exists.",
   deposit_not_due: "The deposit is due once the place confirms your dates.",
+  invalid_deposit_percent: "Use a whole number from 0 to 100.",
   pickup_needs_confirmed_booking: "Confirm the booking before requesting a pick-up.",
   pickup_already_requested: "A pick-up was already requested for this guest.",
   no_resort_listing: "This account has no resort listing yet.",
