@@ -22,6 +22,7 @@ const NAV = [
   { href: "/dashboard/guides", label: "Guide tours", icon: UserCheck },
   { href: "/discover", label: "Explore Bolinao", icon: Compass },
   { href: "/dashboard#wallet", label: "Wallet & credits", icon: Wallet, exact: true },
+  { href: "/dashboard/cash-out", label: "Cash out credit", icon: Wallet },
   { href: "/dashboard#drivers", label: "Favorite drivers", icon: Heart, exact: true },
   { href: "/dashboard/updates", label: "Updates", icon: Bell },
   { href: "/dashboard/account", label: "Account", icon: KeyRound },
