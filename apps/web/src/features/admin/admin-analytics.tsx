@@ -9,6 +9,7 @@ import { DashboardMetric } from "@/components/ui/dashboard";
 import { manilaToday } from "@/lib/format";
 
 import { BarChart, BookingTrend, ChartCard, count, DonutChart, ProgressRate } from "./analytics-charts";
+import { SalesOverview } from "./sales-overview";
 
 const ranges = [7, 30] as const;
 const labels: Record<string, string> = { pending_payment: "Awaiting payment", in_progress: "In progress", no_show: "No-show", urgentOpen: "Urgent and open", expired: "Expired or closed" };
@@ -20,7 +21,7 @@ const segments = (counts: Record<string, number>) => Object.entries(counts).map(
 export function AdminAnalytics() {
   const [days, setDays] = useState<(typeof ranges)[number]>(7);
   const profile = useQuery(api.me.profile, {});
-  const isAdmin = profile?.activeRole === "admin" && !profile.suspended;
+  const isAdmin = (profile?.activeRole === "admin" || profile?.activeRole === "super_admin") && !profile.suspended;
   const data = useQuery(api.adminAnalytics.summary, isAdmin ? { days, onDate: manilaToday() } : "skip");
 
   if (profile !== undefined && !isAdmin) return <p className="text-sm text-muted">Sign in as an administrator to view analytics.</p>;
@@ -46,6 +47,10 @@ export function AdminAnalytics() {
             <DashboardMetric label="Completed trips" value={count.format(data.trip.completed)} hint="From bookings created in this period" />
             <DashboardMetric label="Approved drivers" value={count.format(data.driverStatus.approved)} hint={`${count.format(data.driverStatus.pending)} pending verification`} />
             <DashboardMetric label="Open safety reports" value={count.format(data.backlog.open)} hint={`${count.format(data.backlog.urgentOpen)} urgent · all dates`} />
+          </section>
+          <section aria-label="Sales" className="space-y-4">
+            <h2 className="text-lg font-bold text-ink">Sales</h2>
+            <SalesOverview days={days} compact />
           </section>
           <ChartCard title="Booking trends" hint="Daily ride and tour bookings, including those awaiting payment.">
             <BookingTrend days={data.trend} />

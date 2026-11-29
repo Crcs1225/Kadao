@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { api, components, internal } from "./_generated/api";
 import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
 import { activeBookingForDriver, joinLines, openOfferForDriver } from "./lib/dispatch";
+import { appendCredit } from "./lib/ledger";
 import { localDate } from "./lib/time";
 
 /**
@@ -17,6 +18,113 @@ const DRIVER_NAMES = [
 ];
 
 export const DEMO_PASSWORD = "Bolinao-Demo-2026";
+
+const SAMPLE_GUEST_PREFIX = "sample-guest-";
+const SAMPLE_MARKER = "BLN-SAMPLE-01";
+
+/**
+ * Paid sample bookings so the Sales, refunds and credit pages have something to show. They belong
+ * to three sample guests (no sign-in), never to the `tourist` demo account, so its checkout keeps
+ * starting from zero credit. Every row follows the real rules: each paid booking has a payment, and
+ * the cancelled one was refunded to credit through the ledger. Idempotent.
+ */
+export async function seedSampleSales(ctx: MutationCtx) {
+  if (await ctx.db.query("bookings").withIndex("by_tripCode", (q) => q.eq("tripCode", SAMPLE_MARKER)).first()) return { inserted: false };
+  const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", BOLINAO_PILOT.id)).unique();
+  if (!tenant) throw new Error("Seed the Bolinao demo first.");
+  const terminal = (await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first())!;
+  const drivers = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(15);
+  const tour = await ctx.db.query("tours").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
+  const table = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
+  if (drivers.length < 4 || !tour || !table) throw new Error("The samples need four approved drivers, a tour and a fare table.");
+  // The last drivers in the list, so the demo's driver01 starts the day with no trips.
+  const [d1, d2, d3, d4] = drivers.slice(-4) as [typeof drivers[number], typeof drivers[number], typeof drivers[number], typeof drivers[number]];
+
+  const guests = [];
+  for (const [i, name] of ["Ana Reyes", "Jon Cruz", "Lia Santos"].entries()) {
+    guests.push(await ctx.db.insert("profiles", {
+      tenantId: tenant._id, userId: null, username: `${SAMPLE_GUEST_PREFIX}${i + 1}`, name,
+      phone: `+63 917 000 00${i + 1}0`, roles: ["tourist"], activeRole: "tourist", suspended: false,
+    }));
+  }
+  const [ana, jon, lia] = guests as [typeof guests[number], typeof guests[number], typeof guests[number]];
+  const { bookingFee, driverShareOfBookingFee, tourServiceFee } = BOLINAO_PILOT.fees;
+  const fareOf = (slug: string) => table.entries.find((e) => e.destinationSlug === slug)?.fare ?? pesos(50);
+  const rideQuote = (slug: string) => {
+    const fare = fareOf(slug);
+    return { fare, bookingFee, deposit: 0, total: fare + bookingFee, driverShare: fare + driverShareOfBookingFee, platformShare: bookingFee - driverShareOfBookingFee, fareTableVersion: table.version, settingsVersion: 1 };
+  };
+
+  type Sample = { code: string; guest: typeof ana; driver: typeof d1; status: "completed" | "cancelled" | "no_show"; method: "gcash" | "maya"; slug: string | null };
+  const samples: Sample[] = [
+    { code: SAMPLE_MARKER, guest: ana, driver: d1, status: "completed", method: "gcash", slug: "patar" },
+    { code: "BLN-SAMPLE-02", guest: jon, driver: d2, status: "completed", method: "maya", slug: "lighthouse" },
+    { code: "BLN-SAMPLE-03", guest: lia, driver: d3, status: "completed", method: "gcash", slug: null },
+    { code: "BLN-SAMPLE-04", guest: ana, driver: d4, status: "cancelled", method: "gcash", slug: "falls" },
+    { code: "BLN-SAMPLE-05", guest: jon, driver: d1, status: "no_show", method: "maya", slug: "enchanted-cave" },
+  ];
+  for (const sm of samples) {
+    const isTour = sm.slug === null;
+    const quote = isTour
+      ? { fare: tour.price, bookingFee: tourServiceFee, deposit: 0, total: tour.price + tourServiceFee, driverShare: tour.price, platformShare: tourServiceFee, fareTableVersion: table.version, settingsVersion: 1 }
+      : rideQuote(sm.slug!);
+    const bookingId = await ctx.db.insert("bookings", {
+      tenantId: tenant._id, touristId: sm.guest, terminalId: terminal._id, kind: isTour ? "tour" : "ride", status: sm.status,
+      pickup: "Sample guest pick-up", destinationSlug: sm.slug, tourId: isTour ? tour._id : null,
+      driverId: sm.status === "cancelled" ? null : sm.driver._id, quote, tripCode: sm.code,
+    });
+    await ctx.db.insert("payments", {
+      tenantId: tenant._id, bookingId, profileId: sm.guest, method: sm.method, amount: quote.bookingFee, creditApplied: 0,
+      reference: `DEMO-${sm.method.toUpperCase()}-${sm.code}`, status: "paid",
+    });
+    // Cancelled after payment: the fee went back as in-app credit, exactly like bookings.cancel.
+    if (sm.status === "cancelled") {
+      await appendCredit(ctx, { tenantId: tenant._id, profileId: sm.guest, kind: "credit_cancellation", amount: quote.bookingFee, ref: bookingId });
+    }
+  }
+  return { inserted: true };
+}
+
+/** Add the sample sales to an existing demo deployment without resetting it. Demo deployments only. */
+export const sampleSales = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL);
+    if (!local && env.DEMO_MODE !== "true") throw new Error("Demo deployments only (DEMO_MODE=true).");
+    return await seedSampleSales(ctx);
+  },
+});
+
+/** Seeded staff demo accounts (one role each). */
+const STAFF_PROFILES = [
+  { username: "dispatcher", name: "Demo Dispatcher", role: "toda_dispatcher" },
+  { username: "admin", name: "Demo Admin", role: "admin" },
+  { username: "superadmin", name: "Demo Super Admin", role: "super_admin" },
+  { username: "lgu", name: "Demo LGU Viewer", role: "lgu_viewer" },
+] as const;
+
+/**
+ * Add staff demo profiles that a newer seed has but the deployment's data does not (for example
+ * `superadmin`), without wiping anything. Then run `seed:demoAccounts` for their sign-ins.
+ * Demo deployments only.
+ */
+export const addMissingStaffProfiles = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL);
+    if (!local && env.DEMO_MODE !== "true") throw new Error("Demo deployments only (DEMO_MODE=true).");
+    const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", "bolinao")).unique();
+    if (!tenant) throw new Error("No demo tenant: run seed:run first.");
+    const added: string[] = [];
+    for (const s of STAFF_PROFILES) {
+      const existing = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", s.username)).unique();
+      if (existing) continue;
+      await ctx.db.insert("profiles", { tenantId: tenant._id, userId: null, username: s.username, name: s.name, phone: null, roles: [s.role], activeRole: s.role, suspended: false });
+      added.push(s.username);
+    }
+    return { added };
+  },
+});
 
 /** Add dashboard examples to a local demo without resetting it or invoking safety suspensions. */
 export const adminExamples = internalMutation({
@@ -47,12 +155,15 @@ export const adminExamples = internalMutation({
     }
 
     for (let index = 0; index < 7; index++) {
-      await ctx.db.insert("bookings", {
+      const tripCode = index === 0 ? marker : `BLN-DEV-ADMIN-0${index + 1}`;
+      const bookingId = await ctx.db.insert("bookings", {
         tenantId: tenant._id, touristId: tourist._id, terminalId: terminal._id,
         kind: "ride", status: "completed", pickup: terminal.name, destinationSlug: "patar", tourId: null, driverId: first._id,
         quote: { fare: pesos(50), bookingFee: pesos(10), deposit: 0, total: pesos(60), driverShare: pesos(55), platformShare: pesos(5), fareTableVersion: 1, settingsVersion: 1 },
-        tripCode: index === 0 ? marker : `BLN-DEV-ADMIN-0${index + 1}`,
+        tripCode,
       });
+      // A completed booking always had its fee paid (the sales report counts it).
+      await ctx.db.insert("payments", { tenantId: tenant._id, bookingId, profileId: tourist._id, method: "gcash", amount: pesos(10), creditApplied: 0, reference: `DEMO-GCASH-${tripCode}`, status: "paid" });
     }
 
     const queue = await ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", terminal._id).eq("rotation", "ride")).unique();
@@ -137,13 +248,11 @@ export async function seedDemo(ctx: MutationCtx) {
     const terminalId = await ctx.db.insert("terminals", { tenantId, name: "Poblacion TODA Terminal", code: "BLN-T1" });
 
     // Demo accounts: sign in with these usernames and DEMO_PASSWORD (see docs/demo).
-    const profile = (username: string, name: string, roles: ("tourist" | "driver" | "guide" | "toda_dispatcher" | "admin" | "lgu_viewer" | "resort")[]) =>
+    const profile = (username: string, name: string, roles: ("tourist" | "driver" | "guide" | "toda_dispatcher" | "admin" | "super_admin" | "lgu_viewer" | "resort")[]) =>
       ctx.db.insert("profiles", { tenantId, userId: null, username, name, phone: null, roles, activeRole: roles[0]!, suspended: false });
 
     const touristId = await profile("tourist", "Marc", ["tourist"]);
-    await profile("dispatcher", "Demo Dispatcher", ["toda_dispatcher"]);
-    await profile("admin", "Demo Admin", ["admin"]);
-    await profile("lgu", "Demo LGU Viewer", ["lgu_viewer"]);
+    for (const s of STAFF_PROFILES) await profile(s.username, s.name, [s.role]);
 
     const driverIds = [];
     for (let i = 1; i <= 15; i++) {
@@ -289,7 +398,8 @@ export const seededUsernames = internalMutation({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("profiles").take(500);
-    return rows.filter((p) => p.userId === null).map((p) => p.username);
+    // Sample guests (sales examples) never get a sign-in.
+    return rows.filter((p) => p.userId === null && !p.username.startsWith(SAMPLE_GUEST_PREFIX)).map((p) => p.username);
   },
 });
 

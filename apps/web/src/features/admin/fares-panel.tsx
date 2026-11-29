@@ -2,123 +2,138 @@
 
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
-import { useState } from "react";
+import type { FunctionReturnType } from "convex/server";
+import { useState, type FormEvent } from "react";
 
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
 import { manilaToday, peso } from "@/lib/format";
 
-import { fareCentavos } from "./money-input";
-import { adminTableHeader, adminTableRows } from "./admin-table";
+import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
+import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
+import { fareCentavos } from "./money-input";
 import { useAction } from "./use-action";
+
+type FareTable = FunctionReturnType<typeof api.admin.fareTables>["tables"][number];
+type Editor = { mode: "create" | "edit"; table: FareTable };
 
 export function FaresPanel() {
   const data = useQuery(api.admin.fareTables, { onDate: manilaToday() });
-  const createDraft = useMutation(api.admin.createFareDraft);
-  const updateDraft = useMutation(api.admin.updateFareDraft);
-  const approve = useMutation(api.admin.approveFareTable);
-  const { error, pending, run } = useAction();
-  const [edits, setEdits] = useState<Record<number, { effectiveFrom: string; fares: Record<string, string>; approvalRef: string }>>({});
-
+  const [editor, setEditor] = useState<Editor | null>(null);
   const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.farePage, {}, { initialNumItems: 10 });
   if (!data) return <p className="text-muted">Loading…</p>;
-  const inForce = data.tables.find((t) => t.version === data.inForceVersion);
-  const hasDraft = data.tables.some((t) => t.approvalRef === null);
+  const inForce = data.tables.find((table) => table.version === data.inForceVersion);
+  const draft = data.tables.find((table) => table.approvalRef === null);
 
   return (
-    <div className="space-y-5">
-      {error ? <Alert>{error}</Alert> : null}
-      <Section variant="admin"
-        title="Fare tables"
-        action={
-          <button
-            disabled={pending || hasDraft || !inForce}
-            title={hasDraft ? "Finish or approve the open draft first" : undefined}
-            className={btn.soft}
-            onClick={() => void run(() => createDraft({ effectiveFrom: manilaToday(), entries: inForce!.entries.map((e) => ({ destinationSlug: e.destinationSlug, fare: e.fare })) }))}
-          >
-            New draft from v{data.inForceVersion}
-          </button>
-        }
-      >
-        <p className="mb-4 text-sm text-muted">A draft is never used for quotes. Once approved with the LGU reference, it is in force from its effective date.</p>
-        <div className="space-y-4">
-          {rows?.map((t) => {
-            const draft = t.approvalRef === null;
-            const edit = edits[t.version] ?? { effectiveFrom: t.effectiveFrom, fares: Object.fromEntries(t.entries.map((e) => [e.destinationSlug, String(e.fare / 100)])), approvalRef: "" };
-            const setEdit = (patch: Partial<typeof edit>) => setEdits({ ...edits, [t.version]: { ...edit, ...patch } });
-            const fares = t.entries.map((e) => ({ destinationSlug: e.destinationSlug, fare: fareCentavos(edit.fares[e.destinationSlug]) }));
-            const draftEntries = fares.every((f) => f.fare !== null) ? fares.map((f) => ({ destinationSlug: f.destinationSlug, fare: f.fare! })) : null;
-            const saveDraft = async () => {
-              if (!draftEntries) throw new Error("Enter a fare for every destination.");
-              await updateDraft({ version: t.version, effectiveFrom: edit.effectiveFrom, entries: draftEntries });
-            };
-            return (
-              <div key={t.version} className="rounded-card border border-line p-4">
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <span className="font-bold">v{t.version}</span>
-                  {t.version === data.inForceVersion ? <Pill tone="success">in force today</Pill> : draft ? <Pill tone="warning">draft</Pill> : <Pill>approved</Pill>}
-                  <span className="text-sm text-muted">
-                    from {t.effectiveFrom} · {t.approvalRef ?? "not approved"}
-                  </span>
-                </div>
-                <table className="w-full text-left text-sm">
-                  <thead className={adminTableHeader}><tr><th scope="col" className="px-3 py-3">Destination</th><th scope="col" className="px-3 py-3 text-right">TODA fare</th></tr></thead>
-                  <tbody className={adminTableRows}>
-                    {t.entries.map((e) => (
-                      <tr key={e.destinationSlug}>
-                        <td className="py-1.5">{e.destinationName}</td>
-                        <td className="w-32 text-right">
-                          {draft ? (
-                            <input
-                              aria-label={`Fare to ${e.destinationName} in pesos`}
-                              className={`${field} h-8 text-right`}
-                              type="number"
-                              min="0"
-                              value={edit.fares[e.destinationSlug] ?? ""}
-                              onChange={(ev) => setEdit({ fares: { ...edit.fares, [e.destinationSlug]: ev.target.value } })}
-                            />
-                          ) : (
-                            peso(e.fare)
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {draft ? (
-                  <div className="mt-3 flex flex-wrap items-end gap-2">
-                    <label className="grid gap-1 text-xs font-semibold">
-                      Effective from
-                      <input className={`${field} h-8`} type="date" value={edit.effectiveFrom} onChange={(ev) => setEdit({ effectiveFrom: ev.target.value })} />
-                    </label>
-                    <button disabled={pending || !draftEntries} className={btn.outline} onClick={() => void run(saveDraft)}>
-                      Save draft
-                    </button>
-                    <label className="grid gap-1 text-xs font-semibold">
-                      LGU approval reference
-                      <input className={`${field} h-8`} placeholder="e.g. SB Ord. 2026-31" value={edit.approvalRef} onChange={(ev) => setEdit({ approvalRef: ev.target.value })} />
-                    </label>
-                    <button
-                      disabled={pending || !draftEntries || !edit.approvalRef.trim()}
-                      className={btn.primary}
-                      title="Saves the fares and date shown and approves them, in one step"
-                      onClick={() =>
-                        // Approve exactly what is on screen, in one transaction.
-                        void run(() => approve({ version: t.version, approvalRef: edit.approvalRef, effectiveFrom: edit.effectiveFrom, entries: draftEntries! }))
-                      }
-                    >
-                      Save and mark approved
-                    </button>
-                  </div>
+    <Section variant="admin" title="Fare tables" action={
+      draft ? (
+        <button type="button" aria-haspopup="dialog" className={btn.primary} onClick={() => setEditor({ mode: "edit", table: draft })}>
+          Manage draft
+        </button>
+      ) : (
+        <button type="button" aria-haspopup="dialog" disabled={!inForce} className={btn.primary}
+          onClick={() => { if (inForce) setEditor({ mode: "create", table: inForce }); }}>
+          New fare draft
+        </button>
+      )
+    }>
+      <p className="mb-4 text-sm text-muted">Quotes use the approved fare table in force on the trip date.</p>
+      <div className="space-y-4">
+        {rows.map((table) => {
+          const isDraft = table.approvalRef === null;
+          return (
+            <div key={table.version} className="rounded-card border border-line p-4">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className="font-bold">v{table.version}</span>
+                {table.version === data.inForceVersion ? <Pill tone="success">In force today</Pill> : isDraft ? <Pill tone="warning">Draft</Pill> : <Pill>Approved</Pill>}
+                <span className="text-sm text-muted">From {table.effectiveFrom}{table.approvalRef ? ` · ${table.approvalRef}` : ""}</span>
+                {isDraft ? (
+                  <button type="button" aria-haspopup="dialog" className={`${btn.outline} ml-auto`}
+                    onClick={() => setEditor({ mode: "edit", table })}>Edit draft</button>
                 ) : null}
-                {draft && !draftEntries ? <p className="mt-2 text-xs text-danger">Enter a fare for every destination.</p> : null}
               </div>
-            );
-          })}
-        </div>
+              <AdminTable label={`Fare table v${table.version}`}>
+                <thead className={adminTableHeader}><tr><th scope="col" className="px-3 py-3">Destination</th><th scope="col" className="px-3 py-3 text-right">TODA fare</th></tr></thead>
+                <tbody className={adminTableRows}>
+                  {table.entries.map((entry) => (
+                    <tr key={entry.destinationSlug}>
+                      <td className="px-3 py-2">{entry.destinationName}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{peso(entry.fare)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </AdminTable>
+            </div>
+          );
+        })}
+      </div>
       <AdminLoadMore status={status} loadMore={loadMore} label="fare table versions" />
+      {editor ? <FareDraftDialog editor={editor} onClose={() => setEditor(null)} /> : null}
     </Section>
-    </div>
+  );
+}
+
+function FareDraftDialog({ editor: { mode, table }, onClose }: { editor: Editor; onClose: () => void }) {
+  const create = useMutation(api.admin.createFareDraft);
+  const update = useMutation(api.admin.updateFareDraft);
+  const approve = useMutation(api.admin.approveFareTable);
+  const { error, pending, run } = useAction();
+  const [effectiveFrom, setEffectiveFrom] = useState(mode === "create" ? manilaToday() : table.effectiveFrom);
+  const [fares, setFares] = useState(() => Object.fromEntries(table.entries.map((entry) => [entry.destinationSlug, String(entry.fare / 100)])));
+  const [approvalRef, setApprovalRef] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const shouldApprove = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "approve";
+    const saved = await run(async () => {
+      const entries = table.entries.map(({ destinationSlug }) => {
+        const fare = fareCentavos(fares[destinationSlug]);
+        if (fare === null) throw new Error("Enter a valid fare for every destination.");
+        return { destinationSlug, fare };
+      });
+      if (mode === "create") await create({ effectiveFrom, entries });
+      else if (shouldApprove) await approve({ version: table.version, effectiveFrom, entries, approvalRef });
+      else await update({ version: table.version, effectiveFrom, entries });
+    });
+    if (saved) onClose();
+  }
+
+  return (
+    <AdminDialog title={mode === "create" ? "New fare draft" : `Manage fare draft v${table.version}`} pending={pending} onClose={onClose}>
+      <form className="space-y-4" onSubmit={(event) => void submit(event)}>
+        <p className="text-sm text-muted">{mode === "create" ? `Starting with the fares from v${table.version}. The draft is created when you save.` : "Save changes as a draft or enter the LGU reference to approve this version."}</p>
+        <fieldset disabled={pending} className="space-y-4">
+          <label className="grid gap-1 text-sm font-semibold">
+            Effective from
+            <input className={field} type="date" value={effectiveFrom} required onChange={(event) => setEffectiveFrom(event.target.value)} />
+          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {table.entries.map(({ destinationSlug, destinationName }) => (
+              <label key={destinationSlug} className="grid gap-1 text-sm font-semibold">
+                {destinationName} (₱)
+                <input className={field} type="number" min="0" step="0.01" required value={fares[destinationSlug] ?? ""}
+                  onChange={(event) => setFares({ ...fares, [destinationSlug]: event.target.value })} />
+              </label>
+            ))}
+          </div>
+          {mode === "edit" ? (
+            <label className="grid gap-1 text-sm font-semibold">
+              LGU approval reference
+              <input className={field} placeholder="e.g. SB Ord. 2026-31" value={approvalRef} onChange={(event) => setApprovalRef(event.target.value)} />
+            </label>
+          ) : null}
+        </fieldset>
+        {error ? <Alert>{error}</Alert> : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
+          <button type="submit" className={mode === "create" ? btn.primary : btn.outline} disabled={pending}>{pending ? "Saving…" : "Save draft"}</button>
+          {mode === "edit" ? (
+            <button type="submit" value="approve" className={btn.primary} disabled={pending || !approvalRef.trim()}>Save and mark approved</button>
+          ) : null}
+        </div>
+      </form>
+    </AdminDialog>
   );
 }

@@ -11,7 +11,7 @@ import { takeDriverOffDuty } from "./lib/dispatch";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { REPORT_CATEGORIES } from "./safety";
-import { seedDemo, wipeAll } from "./seed";
+import { seedDemo, seedSampleSales, wipeAll } from "./seed";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -558,6 +558,7 @@ export const resetDemo = mutation({
     for await (const p of ctx.db.query("profiles")) if (p.userId) links.set(p.username, p.userId);
     await wipeAll(ctx);
     await seedDemo(ctx);
+    await seedSampleSales(ctx);
     let relinked = 0;
     for await (const p of ctx.db.query("profiles")) {
       const userId = links.get(p.username);

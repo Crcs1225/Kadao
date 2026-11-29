@@ -79,19 +79,26 @@ export function homeForRole(role: Role): string {
     case "driver":
     case "guide":
       return PORTALS[role];
+    // The super admin works in the admin console (with its extra Data and Activity pages).
+    case "super_admin":
+      return consoleFor("admin").href;
     default: return consoleFor(role).href;
   }
 }
 
 /**
- * The admin also opens the dispatcher and LGU views. Not the resort or accountant consoles:
+ * The admin (and super admin) also opens the dispatcher and LGU views. Not the resort or accountant consoles:
  * those act on the owner's own listing and on refunds, which the admin role has no rights to.
  */
 const ADMIN_CAN_OPEN: readonly WebRole[] = ["admin", "toda_dispatcher", "lgu_viewer"];
 
 export function canOpenConsole(role: Role, consoleRole: Role) {
-  return role === consoleRole || (role === "admin" && ADMIN_CAN_OPEN.some((allowed) => allowed === consoleRole));
+  const adminLike = role === "admin" || role === "super_admin";
+  return role === consoleRole || (adminLike && ADMIN_CAN_OPEN.some((allowed) => allowed === consoleRole));
 }
+
+/** Admin console pages only a super admin opens (the server enforces the same rule). */
+export const SUPER_ADMIN_PATHS = ["/admin/data"] as const;
 
 /** Match a protected role area and its descendants, never a similarly named public page. */
 export function roleForPath(path: string): Role | undefined {

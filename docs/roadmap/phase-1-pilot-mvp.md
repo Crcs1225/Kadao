@@ -28,7 +28,7 @@ Goal: find what breaks before building more.
 | P1-14 | Safety: SOS, trip share, reports, incidents, suspension | 3–4 (SOS pre) | P1-09 | Todo |
 | P1-15 | Credits and cash refund requests (accountant) | 1–2 | P1-05 | Todo |
 | P1-16 | Driver earnings and fee-share payouts | 3–4 | P1-09 | Todo |
-| P1-17 | Audit log views and LGU viewer dashboard | 3–4 | D-01 | Todo |
+| P1-17 | Audit log views and LGU viewer dashboard | 3–4 | D-01 | In progress (web activity log done early) |
 | P1-18 | Pilot metrics and weekly report | 1–4 | P1-06 | Todo |
 | P1-19 | Launch readiness: pen test, store release, training | Pre | all | Todo |
 
@@ -265,6 +265,8 @@ Goal: find what breaks before building more.
 - TC-P1-16-02 [auto] Given a closed period, then trips in it cannot be added to another payout.
 - TC-P1-16-03 [manual] Given the weekly reconciliation report, then it balances to the centavo.
 
+**Status (2026-11-29).** Groundwork done early: the admin **Sales** page (`/admin/sales`) reports net booking fees, Kadao revenue, the drivers' fee share owed, refunds to credit, a daily trend and every payment (filter, search, CSV), with sales also on the dashboard and Analytics. Rules in `packages/core/src/sales.ts` (tests in `sales.test.ts`), queries in `convex/sales.ts`. Still open: payout periods, payout references and the driver's own earnings view.
+
 ## P1-17 Audit log views and LGU viewer dashboard
 
 **AC**
@@ -276,6 +278,8 @@ Goal: find what breaks before building more.
 - TC-P1-17-01 [auto] Given an LGU viewer, when calling any mutation, then it is denied.
 - TC-P1-17-02 [auto] Given a completed trip edited by admin, then the audit log shows before/after and actor.
 - TC-P1-17-03 [manual] Given the LGU dashboard, then no phone numbers or document images are visible.
+
+**Status (2026-11-29).** Done early on the web: the activity log at `/admin/activity` (filter by area, person, dates; CSV export) and logging of role grants and data-console changes with before/after (`convex/activity.ts`, `convex/data.ts`, tests in `data.test.ts`). Still open: before/after on fare approvals and settings versions, and TC-P1-17-02 once an admin edit of completed trips exists (none yet: completed trips cannot be edited).
 
 ## P1-18 Pilot metrics and weekly report
 

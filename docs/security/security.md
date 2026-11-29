@@ -47,12 +47,19 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 | Accountant sees refund requests and payment refs only | Dedicated view; no access to bookings beyond refund context |
 | Completed trips cannot be edited without an audit entry | Trigger writes `audit_log`; direct `UPDATE` denied |
 | Resorts cannot set their own tier | Tier is computed from `business_permits` verified by admin |
+| Only a super admin opens the data console | `data:browse` / `data:edit` (only `super_admin`); the web proxy also refuses `/admin/data` for other roles |
+| Nobody can grant themselves super admin | Granted only by the internal mutation `data:grantSuperAdmin` (dashboard or CLI); logged as `role.grant` |
+| Data console never edits money, trips or records | Writes only to reference tables (`data.ts` `TABLES` with `fields`); ledger, payments, audit log, bookings, offers, queues are read-only; deletes refused while a row is still used |
+| Sales are read-only reports | `sales:view` (admin, super admin); no mutation in `convex/sales.ts`; payment references are shown shortened |
+| Admins read the activity log; nobody edits it | `audit:view` (admin, super admin); no mutation writes to `auditLog` except `audit()` |
 
 ## Data protection
 
 - TLS everywhere. Database encryption at rest (provider default).
 - Documents and report photos in Convex file storage; URLs issued only by authorized queries.
 - PII never in logs, analytics events or URLs. Use IDs.
+- Data console: phone numbers, trip codes, pick-up text, SOS coordinates, payment references, document and report photo ids and resort messages are hidden. They are not searchable, filterable or sortable, are exported as `[hidden]`, and each reveal writes a `data.reveal` audit entry.
+- CSV exports prefix cells starting with `= + - @` so spreadsheets never run them as formulas.
 - Phone numbers masked between tourist and driver where possible (show first name + plate; contact via in-app call relay later).
 - Backups: daily, 30-day retention, restore tested once per phase.
 

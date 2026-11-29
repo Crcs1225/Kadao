@@ -24,3 +24,8 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 | **Fare table version** | An immutable, dated set of fares. Only LGU-approved versions are in force. | `FareTableVersion` |
 | **Trip code** | Short code / QR the tourist shows to start or end a trip offline. | `trip_code` |
 | **Centavos** | All money is integer centavos. ₱1 = 100. | `Centavos` |
+| **Super admin** | Admin with the data console: browses every table (personal fields hidden until revealed), edits only reference data. Granted only by a server command. | `super_admin` |
+| **Activity log** | Append-only record of admin and system actions (who, what, before/after). Shown to admins at `/admin/activity`. | `auditLog`, `audit()` |
+| **Net booking fees** | Booking fees (and deposits) charged online, with credit or by a resort, minus those refunded to credit. Kadao's sales. Cash fares are never sales. | `SalesTotals.netFees` |
+| **Kadao revenue** | Kadao's part of the fee once a trip is completed (or the tourist did not show), plus fees kept on cancelled resort pick-ups. | `SalesTotals.platformRevenue`, `saleRevenue()` |
+| **Reference data** | Data with no money, fairness or trip rules: destinations, terminals, tours, resorts, rooms, notifications. The only data the data console can change. | `data.ts` `TABLES` |

@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Banknote, ChartNoAxesColumn, LayoutDashboard, LogOut, MapPin, MessageSquare, Settings, ShieldAlert, UserCheck, Users, Building2, Database } from "lucide-react";
+import { Banknote, ChartNoAxesColumn, LayoutDashboard, LogOut, MapPin, MessageSquare, Settings, ShieldAlert, UserCheck, Users, Building2, Database, History, Table2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -17,6 +17,7 @@ const navigation = [
     links: [
       { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
       { label: "Analytics", href: "/admin/analytics", icon: ChartNoAxesColumn },
+      { label: "Sales", href: "/admin/sales", icon: Wallet },
     ],
   },
   {
@@ -39,6 +40,9 @@ const navigation = [
     title: "Administration",
     links: [
       { label: "Settings", href: "/admin/settings", icon: Settings },
+      { label: "Users", href: "/admin/users", icon: Users },
+      { label: "Activity Log", href: "/admin/activity", icon: History },
+      { label: "Data Console", href: "/admin/data", icon: Table2, superAdminOnly: true },
       { label: "Demo Data", href: "/admin/demo", icon: Database },
     ],
   },
@@ -51,6 +55,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const profile = useQuery(api.me.profile, {});
   const name = profile?.name;
   const initials = name?.split(/\s+/).slice(0, 2).map((word) => word[0]).join("");
+  const isSuperAdmin = profile?.activeRole === "super_admin";
 
   const brand = (
     <Link href="/admin" className="flex min-w-0 items-center gap-2">
@@ -64,9 +69,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="flex flex-col gap-4">
       {navigation.map(({ title, links: items }) => (
         <SidebarGroup key={title} label={title}>
-          {items.map(({ label, icon: Icon, href }) => (
+          {items.filter((item) => !("superAdminOnly" in item) || isSuperAdmin).map(({ label, icon: Icon, href }) => (
             <li key={href}>
-              <Link href={href} aria-current={pathname === href ? "page" : undefined} className={`flex min-h-11 items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition lg:min-h-10 ${pathname === href ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}>
+              <Link href={href} aria-current={pathname === href ? "page" : undefined} className={`flex min-h-11 items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition lg:min-h-10 ${pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`)) ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}>
                 <Icon className="shrink-0" size={18} aria-hidden="true" />
                 {label}
               </Link>
@@ -82,7 +87,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/40 text-sm font-bold text-ink">{initials || "…"}</span>
       <Link href="/account" className="min-w-0">
         <span className="block truncate text-sm font-bold">{name ?? "Admin account"}</span>
-        <span className="block text-xs text-muted">Administrator</span>
+        <span className="block text-xs text-muted">{isSuperAdmin ? "Super admin" : "Administrator"}</span>
       </Link>
       <SignOutButton className="ml-auto grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger" label="Sign out"><LogOut size={18} /></SignOutButton>
     </div>

@@ -2,7 +2,7 @@ import { api } from "@kadao/backend/api";
 import { fetchQuery } from "convex/nextjs";
 import { NextResponse } from "next/server";
 
-import { canOpenConsole, guideReturnPath, homeForRole, roleForPath } from "@/lib/consoles";
+import { canOpenConsole, guideReturnPath, homeForRole, roleForPath, SUPER_ADMIN_PATHS } from "@/lib/consoles";
 import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convex-auth";
 
 const EMAIL_LINK_PAGES = new Set(["/validate-email", "/reset-password"]);
@@ -37,7 +37,8 @@ export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated
     if (isSignIn) return nextjsProxyRedirect(request, CONSOLE_HOME);
     return;
   }
-  if (section && (!profile || profile.suspended || !canOpenConsole(profile.activeRole, section))) {
+  const superAdminOnly = SUPER_ADMIN_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  if (section && (!profile || profile.suspended || !canOpenConsole(profile.activeRole, section) || (superAdminOnly && profile.activeRole !== "super_admin"))) {
     return new NextResponse("You do not have access to this console.", {
       status: 403,
       headers: { "Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8" },

@@ -1,7 +1,8 @@
 import { api } from "@kadao/backend/api";
 import { usePaginatedQuery, useQuery } from "convex/react";
-import { ArrowRight, Banknote, CalendarCheck, Pencil, Settings, ShieldAlert, TrendingUp, UserCheck, Users } from "lucide-react";
+import { ArrowRight, Banknote, CalendarCheck, Pencil, Settings, ShieldAlert, TrendingUp, UserCheck, Users, Wallet } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import { btn } from "@/components/ui/console-ui";
 import { dashboardCard, DashboardColumns, DashboardHeading, DashboardMetric } from "@/components/ui/dashboard";
@@ -11,6 +12,7 @@ import { manilaToday, peso } from "@/lib/format";
 import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { DriverVerificationActions } from "./driver-verification-actions";
+import { ReportDetailDialog, type AdminReport } from "./report-detail-dialog";
 
 type Section = "Driver Queue" | "Fare Management" | "Incidents" | "Settings";
 const action = "inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-primary hover:bg-primary-soft";
@@ -24,10 +26,12 @@ const quickControls = [
 ] as const;
 
 export function AdminOverview({ openSection, search }: { openSection: (section: Section) => void; search: string }) {
+  const [openedReportId, setOpenedReportId] = useState<AdminReport["_id"] | null>(null);
   const onDate = manilaToday();
   const fares = useQuery(api.admin.fareTables, { onDate });
   const operations = useQuery(api.dispatch.board, { onDate });
   const metrics = useQuery(api.lgu.dashboard, { onDate });
+  const sales = useQuery(api.sales.summary, { days: 1, onDate });
   const today = metrics?.bookingsPerDay.find((day) => day.date === onDate);
   const yesterday = metrics?.bookingsPerDay.at(-2);
   const todayBookings = today ? today.ride + today.tour : undefined;
@@ -109,7 +113,6 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
             <div className="mt-6 space-y-6">
               {incidents?.slice(0, 3).map((report) => {
                 const dispute = report.category === "overcharging";
-                const href = dispute ? "/admin/disputes" : "/admin/incidents";
                 const summary = [
                   dispute && report.reporterFirstName ? `Tourist: ${report.reporterFirstName}` : null,
                   report.driverName ? `Driver: ${report.driverName}` : null,
@@ -124,13 +127,15 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
                     <h3 className="mt-1 text-sm font-bold">{dispute ? "Fare Overcharge Claim" : report.categoryLabel}</h3>
                     {summary ? <p className="mt-1 break-words text-xs text-muted">{summary}</p> : null}
                     {report.serious ? (
-                      <Link href={href} className="mt-3 flex min-h-10 w-full items-center justify-center rounded-xl bg-ink px-4 py-2 text-xs font-bold text-white hover:bg-ink/85">
+                      <button type="button" aria-haspopup="dialog" onClick={() => setOpenedReportId(report._id)}
+                        className="mt-3 flex min-h-10 w-full items-center justify-center rounded-xl bg-ink px-4 py-2 text-xs font-bold text-white hover:bg-ink/85">
                         Take Action
-                      </Link>
+                      </button>
                     ) : (
-                      <Link href={href} className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">
+                      <button type="button" aria-haspopup="dialog" onClick={() => setOpenedReportId(report._id)}
+                        className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">
                         View Details <ArrowRight size={14} aria-hidden="true" />
-                      </Link>
+                      </button>
                     )}
                   </article>
                 );
@@ -139,6 +144,19 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
             </div>
             {query && incidents.length < 3 ? <AdminLoadMore status={reportPageStatus} loadMore={loadReports} label="reports" searching /> : null}
             <button type="button" className="mt-6 w-full rounded-2xl bg-slate-50 py-3 text-sm font-bold text-ink hover:bg-primary-soft" onClick={() => openSection("Incidents")}>View All Incidents</button>
+            {openedReportId ? <ReportDetailDialog reportId={openedReportId} onClose={() => setOpenedReportId(null)} /> : null}
+          </section>
+
+          <section aria-label="Sales today" className={`${dashboardCard} p-6 sm:p-8`}>
+            <DashboardHeading title="Sales Today" icon={<Wallet className="text-success" aria-hidden="true" />} />
+            {sales === undefined ? <p className="mt-4 text-sm text-muted">Loading sales…</p> : (
+              <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
+                <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-muted">Net booking fees</dt><dd className="mt-1 text-xl font-bold tabular-nums text-ink">{peso(sales.totals.netFees)}</dd></div>
+                <div className="rounded-2xl bg-success-soft p-4"><dt className="text-muted">Kadao revenue</dt><dd className="mt-1 text-xl font-bold tabular-nums text-ink">{peso(sales.totals.platformRevenue)}</dd></div>
+                <div className="col-span-2 text-xs text-muted">{sales.totals.paidBookings.toLocaleString("en-PH")} paid bookings · {peso(sales.totals.refundedToCredit)} refunded to credit · {peso(sales.totals.pendingFees)} on open trips</div>
+              </dl>
+            )}
+            <Link href="/admin/sales" className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-primary underline underline-offset-4">View sales <ArrowRight size={15} aria-hidden="true" /></Link>
           </section>
 
           <section className="rounded-[2.5rem] bg-gradient-to-br from-primary to-accent p-6 text-ink shadow-cta sm:p-8">

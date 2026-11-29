@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ExternalLink, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
@@ -11,16 +11,12 @@ import { manilaDateTime } from "@/lib/format";
 
 import { useAction } from "./use-action";
 
-export type AdminReport = FunctionReturnType<typeof api.admin.reports>[number];
+export type AdminReport = NonNullable<FunctionReturnType<typeof api.admin.reportDetail>>;
 
-export function ReportDetailDialog({ report, onClose }: { report: AdminReport; onClose: () => void }) {
+export function ReportDetailDialog({ reportId, onClose }: { reportId: AdminReport["_id"]; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const resolve = useMutation(api.admin.resolveReport);
-  const setStatus = useMutation(api.admin.setDriverStatus);
-  const { error, pending, run } = useAction();
-  const canSuspend = report.driverStatus === "approved";
-  const canReinstate = report.driverStatus === "suspended";
+  const report = useQuery(api.admin.reportDetail, { reportId });
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -28,6 +24,25 @@ export function ReportDetailDialog({ report, onClose }: { report: AdminReport; o
 
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId} className="m-auto w-[calc(100vw-2rem)] max-w-3xl overflow-hidden rounded-card border border-line bg-white text-ink shadow-soft backdrop:bg-ink/45">
+      {report ? <ReportContent report={report} titleId={titleId} /> : (
+        <div className="space-y-4 p-6">
+          <h2 id={titleId} className="text-xl font-bold">Report details</h2>
+          <p role="status" className="text-sm text-muted">{report === undefined ? "Loading report…" : "This report is no longer available."}</p>
+          <form method="dialog"><button type="submit" className={btn.outline}>Close</button></form>
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+function ReportContent({ report, titleId }: { report: AdminReport; titleId: string }) {
+  const resolve = useMutation(api.admin.resolveReport);
+  const setStatus = useMutation(api.admin.setDriverStatus);
+  const { error, pending, run } = useAction();
+  const canSuspend = report.driverStatus === "approved";
+  const canReinstate = report.driverStatus === "suspended";
+
+  return (
       <div className="grid max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)_auto]">
         <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
           <div>
@@ -88,6 +103,5 @@ export function ReportDetailDialog({ report, onClose }: { report: AdminReport; o
           </div>
         </footer>
       </div>
-    </dialog>
   );
 }

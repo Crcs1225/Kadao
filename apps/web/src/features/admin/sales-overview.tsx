@@ -1,0 +1,110 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import { useQuery } from "convex/react";
+import { ArrowRight, Banknote, HandCoins, Undo2, Wallet } from "lucide-react";
+import Link from "next/link";
+
+import { DashboardMetric } from "@/components/ui/dashboard";
+import { manilaToday, peso } from "@/lib/format";
+
+import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
+import { BarChart, ChartCard, count, DonutChart, SalesTrend } from "./analytics-charts";
+
+export type SalesRange = 1 | 7 | 30 | 90;
+export const SALES_RANGES: { days: SalesRange; label: string }[] = [
+  { days: 1, label: "Today" },
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 90, label: "90 days" },
+];
+
+const rangeText = (days: SalesRange) => (days === 1 ? "Today (Manila)" : `Last ${days} days`);
+
+/**
+ * Sales totals for bookings made in the range. `compact` (Analytics page) shows the headline
+ * numbers and the trend; the Sales page adds the breakdowns.
+ */
+export function SalesOverview({ days, compact = false }: { days: SalesRange; compact?: boolean }) {
+  const data = useQuery(api.sales.summary, { days, onDate: manilaToday() });
+  if (data === undefined) return <p role="status" className="text-sm text-muted">Loading sales…</p>;
+  const t = data.totals;
+
+  return (
+    <div className="space-y-6">
+      {data.limited ? (
+        <p role="status" className="rounded-input bg-warning-soft p-3 text-sm text-ink">Partial totals: this range has more than 2,000 bookings. Choose a shorter range for exact figures.</p>
+      ) : null}
+      <section aria-label="Sales totals" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <DashboardMetric label="Net booking fees" value={peso(t.netFees)} hint={`${count.format(t.paidBookings)} paid bookings · ${rangeText(days)}`}
+          icon={<Wallet className="size-12 rounded-2xl bg-primary-soft p-3 text-primary" aria-hidden="true" />} />
+        <DashboardMetric label="Kadao revenue" value={peso(t.platformRevenue)} hint={`Earned on completed trips · ${peso(t.pendingFees)} still open`}
+          icon={<Banknote className="size-12 rounded-2xl bg-success-soft p-3 text-success" aria-hidden="true" />} />
+        <DashboardMetric label="Driver fee share" value={peso(t.driverFeeShare)} hint="Owed to drivers from earned fees"
+          icon={<HandCoins className="size-12 rounded-2xl bg-accent/25 p-3 text-ink" aria-hidden="true" />} />
+        <DashboardMetric label="Refunded to credit" value={peso(t.refundedToCredit)} hint={`${count.format(t.byState.refunded)} cancelled after payment`}
+          icon={<Undo2 className="size-12 rounded-2xl bg-pink/40 p-3 text-ink" aria-hidden="true" />} />
+      </section>
+
+      <ChartCard title="Sales trend" hint="Booking fees net of refunds, and Kadao's share once trips are completed. By booking date, Manila time.">
+        <SalesTrend days={data.trend} format={peso} />
+      </ChartCard>
+
+      {compact ? (
+        <Link href="/admin/sales" className="inline-flex items-center gap-2 text-sm font-bold text-primary underline underline-offset-4">
+          Open sales and transactions <ArrowRight size={15} aria-hidden="true" />
+        </Link>
+      ) : (
+        <div className="grid items-start gap-6 xl:grid-cols-2">
+          <ChartCard title="How fees were paid" hint={`${peso(t.collectedOnline)} new money online; credit is money tourists already had with Kadao.`}>
+            <DonutChart format={peso} items={[
+              { label: "GCash", value: t.byMethod.gcash },
+              { label: "Maya", value: t.byMethod.maya },
+              { label: "Credit used", value: t.byMethod.credit },
+              { label: "Paid by resorts", value: t.byMethod.resort },
+            ]} />
+          </ChartCard>
+          <ChartCard title="Where fees ended" hint="Number of paid bookings by outcome.">
+            <BarChart items={[
+              { label: "Earned", value: t.byState.earned },
+              { label: "Open trip", value: t.byState.pending },
+              { label: "Refunded", value: t.byState.refunded },
+              { label: "Kept (resort)", value: t.byState.kept },
+            ]} />
+          </ChartCard>
+          <ChartCard title="Rides and tours" hint="Net fees and Kadao revenue by booking type.">
+            <AdminTable label="Sales by booking type" className="tabular-nums">
+              <thead className={adminTableHeader}>
+                <tr>
+                  <th scope="col" className="px-4 py-3">Type</th>
+                  <th scope="col" className="px-4 py-3 text-right">Paid</th>
+                  <th scope="col" className="px-4 py-3 text-right">Net fees</th>
+                  <th scope="col" className="px-4 py-3 text-right">Revenue</th>
+                </tr>
+              </thead>
+              <tbody className={adminTableRows}>
+                {(["ride", "tour"] as const).map((k) => (
+                  <tr key={k} className="hover:bg-slate-50">
+                    <th scope="row" className="px-4 py-3 text-left font-semibold">{k === "ride" ? "Rides" : "Tours"}</th>
+                    <td className="px-4 py-3 text-right">{count.format(t.byKind[k].bookings)}</td>
+                    <td className="px-4 py-3 text-right">{peso(t.byKind[k].netFees)}</td>
+                    <td className="px-4 py-3 text-right">{peso(t.byKind[k].platformRevenue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </AdminTable>
+          </ChartCard>
+          <ChartCard title="Top destinations and tours" hint="By net booking fees.">
+            {data.top.length ? <BarChart format={peso} items={data.top.map((row) => ({ label: row.label, value: row.netFees }))} /> : <p className="text-sm text-muted">No paid bookings in this range.</p>}
+          </ChartCard>
+          <ChartCard title="Cash outside Kadao" hint="Paid in cash at the trip or tour. Shown for reconciliation with TODA and guides; not Kadao revenue.">
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-muted">Fares and overtime to drivers</dt><dd className="mt-1 text-xl font-bold tabular-nums">{peso(t.cashToDrivers)}</dd></div>
+              <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-muted">Completed guide tours</dt><dd className="mt-1 text-xl font-bold tabular-nums">{peso(data.guideCash)}</dd></div>
+            </dl>
+          </ChartCard>
+        </div>
+      )}
+    </div>
+  );
+}

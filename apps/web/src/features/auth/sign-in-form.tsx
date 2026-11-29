@@ -30,6 +30,7 @@ const DEMO_PASSWORD = SHOW_DEMO_LOGINS ? "Bolinao-Demo-2026" : "";
 const DEMO = [
   { username: "dispatcher", label: "TODA dispatcher" },
   { username: "admin", label: "Admin" },
+  { username: "superadmin", label: "Super admin" },
   { username: "lgu", label: "LGU viewer" },
   { username: "resort", label: "Resort owner" },
 ];

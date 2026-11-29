@@ -24,6 +24,7 @@ packages/
 | Resort dashboard | web | `/resort` |
 | TODA dispatcher | web | `/dispatcher` |
 | Admin | web | `/admin` |
+| Super admin (admin + data console) | web | `/admin`, `/admin/data` |
 | LGU viewer (read-only) | web | `/lgu` |
 | Accountant | web | `/accountant` |
 

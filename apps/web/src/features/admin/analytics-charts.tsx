@@ -74,7 +74,11 @@ export function BookingTrend({ days }: { days: Day[] }) {
   );
 }
 
-export function DonutChart({ items }: { items: Segment[] }) {
+/** Charts show counts by default; pass `format` (for example `peso`) for money in centavos. */
+type Format = (value: number) => string;
+const formatCount: Format = (value) => count.format(value);
+
+export function DonutChart({ items, format = formatCount }: { items: Segment[]; format?: Format }) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   if (!total) return <p className="text-sm text-muted">No records in this view.</p>;
   const stops = items.map(({ value }, index) => {
@@ -85,13 +89,13 @@ export function DonutChart({ items }: { items: Segment[] }) {
   return (
     <div className="flex flex-wrap items-center gap-5">
       <div aria-hidden="true" className="grid size-32 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(${stops.join(", ")})` }}>
-        <div className="grid size-24 place-items-center rounded-full bg-white text-xl font-bold tabular-nums">{count.format(total)}</div>
+        <div className="grid size-24 place-items-center rounded-full bg-white px-1 text-center text-lg font-bold tabular-nums">{format(total)}</div>
       </div>
       <ul className="min-w-36 flex-1 space-y-2 text-sm">
         {items.map(({ label, value }, index) => (
           <li key={label} className="flex items-center gap-2">
             <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color(index) }} aria-hidden="true" />
-            <span className="flex-1">{label}</span><span className="font-semibold tabular-nums">{count.format(value)}</span>
+            <span className="flex-1">{label}</span><span className="font-semibold tabular-nums">{format(value)}</span>
           </li>
         ))}
       </ul>
@@ -99,7 +103,7 @@ export function DonutChart({ items }: { items: Segment[] }) {
   );
 }
 
-export function BarChart({ items }: { items: Segment[] }) {
+export function BarChart({ items, format = formatCount }: { items: Segment[]; format?: Format }) {
   const peak = Math.max(1, ...items.map(({ value }) => value));
   const step = Math.ceil(peak / 2);
   const max = step * 2;
@@ -108,7 +112,7 @@ export function BarChart({ items }: { items: Segment[] }) {
       <div className="grid w-full grid-cols-[auto_1fr] gap-2 pt-5" style={{ minWidth: `${items.length * 64 + 40}px` }}>
         <div aria-hidden="true" className="relative h-32 min-w-8 text-right text-[11px] tabular-nums text-muted">
           {[max, step, 0].map((tick, index) => (
-            <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${index * 50}%` }}>{count.format(tick)}</span>
+            <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${index * 50}%` }}>{format(tick)}</span>
           ))}
         </div>
         <div className="relative">
@@ -122,7 +126,7 @@ export function BarChart({ items }: { items: Segment[] }) {
               <li key={label} className="min-w-0 text-center">
                 <div className="relative mx-auto h-32 w-1/2 max-w-12">
                   <span className="absolute left-1/2 mb-1 -translate-x-1/2 text-xs font-bold tabular-nums" style={{ bottom: `${value / max * 100}%` }}>
-                    {count.format(value)}
+                    {format(value)}
                   </span>
                   <div aria-hidden="true" className="absolute inset-x-0 bottom-0 rounded-t-md bg-primary" style={{ height: `${value / max * 100}%` }} />
                 </div>
@@ -142,5 +146,73 @@ export function ProgressRate({ label, value }: { label: string; value: number | 
       <div className="flex justify-between gap-2 text-sm"><span>{label}</span><span className="font-semibold tabular-nums">{value === null ? "No data" : `${value}%`}</span></div>
       {value !== null ? <meter aria-label={label} value={value} max={100} className="block h-3 w-full accent-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-slate-100 [&::-webkit-meter-optimum-value]:bg-primary" /> : null}
     </div>
+  );
+}
+
+type SalesDay = { date: string; netFees: number; platformRevenue: number; bookings: number };
+
+/** Daily net booking fees and Kadao revenue (centavos), with the same layout as the booking trend. */
+export function SalesTrend({ days, format }: { days: SalesDay[]; format: Format }) {
+  // At least ₱1 so an empty range shows a sensible axis.
+  const top = Math.max(100, ...days.flatMap((day) => [day.netFees, day.platformRevenue]));
+  const x = (index: number) => (days.length > 1 ? 12 + index / (days.length - 1) * 576 : 300);
+  const line = (key: "netFees" | "platformRevenue") => days.map((day, index) => `${x(index)},${168 - day[key] / top * 152}`).join(" ");
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-4 text-sm text-muted" aria-hidden="true">
+        <span className="flex items-center gap-2"><span className="size-2.5 rounded-full bg-primary" />Net booking fees</span>
+        <span className="flex items-center gap-2"><span className="size-2.5 rounded-full bg-success" />Kadao revenue</span>
+      </div>
+      <div aria-hidden="true" className="grid grid-cols-[auto_1fr] items-stretch gap-2">
+        <div className="flex flex-col justify-between py-3 text-right text-xs tabular-nums text-muted sm:py-4">
+          <span>{format(top)}</span><span>{format(0)}</span>
+        </div>
+        <svg viewBox="0 0 600 184" className="h-44 w-full sm:h-56" preserveAspectRatio="none">
+          {[16, 54, 92, 130, 168].map((y) => <line key={y} x1="12" x2="588" y1={y} y2={y} stroke="var(--color-line)" />)}
+          {days.length > 1 ? (
+            <>
+              <polyline points={line("netFees")} fill="none" stroke={color(0)} strokeWidth="3" vectorEffect="non-scaling-stroke" />
+              <polyline points={line("platformRevenue")} fill="none" stroke="var(--color-success)" strokeWidth="3" strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
+            </>
+          ) : (
+            days.map((day) => (
+              <g key={day.date}>
+                <rect x="220" width="70" y={168 - day.netFees / top * 152} height={day.netFees / top * 152} fill={color(0)} rx="6" />
+                <rect x="310" width="70" y={168 - day.platformRevenue / top * 152} height={day.platformRevenue / top * 152} fill="var(--color-success)" rx="6" />
+              </g>
+            ))
+          )}
+        </svg>
+      </div>
+      <div className="flex justify-between text-xs text-muted" aria-hidden="true">
+        <span>{days[0]?.date}</span><span>{days.length > 1 ? days.at(-1)?.date : null}</span>
+      </div>
+      <details className="rounded-input border border-line">
+        <summary className="cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily sales</summary>
+        <div className="overflow-hidden rounded-b-input border-t border-line">
+          <AdminTable label="Daily sales" className="tabular-nums">
+            <thead className={adminTableHeader}>
+              <tr>
+                <th scope="col" className="px-4 py-3">Date</th>
+                <th scope="col" className="px-4 py-3 text-right">Paid bookings</th>
+                <th scope="col" className="px-4 py-3 text-right">Net fees</th>
+                <th scope="col" className="px-4 py-3 text-right">Kadao revenue</th>
+              </tr>
+            </thead>
+            <tbody className={adminTableRows}>
+              {days.map((day) => (
+                <tr key={day.date} className="hover:bg-slate-50">
+                  <th scope="row" className="whitespace-nowrap px-4 py-3 text-left font-semibold"><time dateTime={day.date}>{day.date}</time></th>
+                  <td className="px-4 py-3 text-right">{count.format(day.bookings)}</td>
+                  <td className="px-4 py-3 text-right">{format(day.netFees)}</td>
+                  <td className="px-4 py-3 text-right">{format(day.platformRevenue)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </AdminTable>
+        </div>
+      </details>
+    </>
   );
 }

@@ -12,6 +12,7 @@ For presenting Kadao to TODA officers, the LGU and partners. Written so someone 
 | Laptop tab 2 | Admin | `admin` | `/admin` |
 | Laptop tab 3 | LGU | `lgu` | `/lgu` |
 | Laptop tab 4 (optional) | Resort owner | `resort` | `/resort` |
+| Laptop tab 5 (optional) | Super admin | `superadmin` | `/admin/data` |
 
 Password for every demo account: `Bolinao-Demo-2026`. Use separate browsers or private windows for the laptop tabs (each tab needs its own sign-in).
 

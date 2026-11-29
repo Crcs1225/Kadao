@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { api } from "@kadao/backend/api";
-import { usePaginatedQuery, useQuery } from "convex/react";
+import { usePaginatedQuery } from "convex/react";
 import { Camera, Eye, Search, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 
@@ -24,7 +24,6 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
     kind, status: status === "all" ? undefined : status,
     search: search.trim() || undefined,
   }, { initialNumItems: 10 });
-  const selected = useQuery(api.admin.reportDetail, selectedId ? { reportId: selectedId } : "skip");
   const title = kind === "dispute" ? "Fare disputes" : "Incident reports";
 
   return (
@@ -72,7 +71,7 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
               <td className="px-4 py-4"><Pill tone={report.status === "open" ? "primary" : "neutral"}>{report.status === "open" ? "Open" : "Resolved"}</Pill></td>
               <td className="px-4 py-4 text-muted">{report.photoUrls.length ? <span className="inline-flex items-center gap-1.5"><Camera size={15} aria-hidden="true" />{report.photoUrls.length}</span> : "—"}</td>
               <td className="px-5 py-4 text-right sm:px-8">
-                <button type="button" className={`${btn.soft} inline-flex items-center gap-2 whitespace-nowrap`} onClick={() => setSelectedId(report._id)} aria-label={`View ${report.categoryLabel} report`}>
+                <button type="button" aria-haspopup="dialog" className={`${btn.soft} inline-flex items-center gap-2 whitespace-nowrap`} onClick={() => setSelectedId(report._id)} aria-label={`View ${report.categoryLabel} report`}>
                   <Eye size={16} aria-hidden="true" /> View details
                 </button>
               </td>
@@ -86,7 +85,7 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
         </tbody>
       </AdminTable>
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="reports" searching={Boolean(search.trim())} />
-      {selected ? <ReportDetailDialog key={selected._id} report={selected} onClose={() => setSelectedId(null)} /> : null}
+      {selectedId ? <ReportDetailDialog key={selectedId} reportId={selectedId} onClose={() => setSelectedId(null)} /> : null}
     </Card>
   );
 }

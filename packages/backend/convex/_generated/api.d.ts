@@ -8,12 +8,15 @@
  * @module
  */
 
+import type * as activity from "../activity.js";
 import type * as admin from "../admin.js";
 import type * as adminAnalytics from "../adminAnalytics.js";
+import type * as adminUsers from "../adminUsers.js";
 import type * as auth from "../auth.js";
 import type * as bookings from "../bookings.js";
 import type * as catalog from "../catalog.js";
 import type * as crons from "../crons.js";
+import type * as data from "../data.js";
 import type * as dispatch from "../dispatch.js";
 import type * as guides from "../guides.js";
 import type * as lgu from "../lgu.js";
@@ -31,6 +34,7 @@ import type * as notifications from "../notifications.js";
 import type * as resorts from "../resorts.js";
 import type * as reviews from "../reviews.js";
 import type * as safety from "../safety.js";
+import type * as sales from "../sales.js";
 import type * as seed from "../seed.js";
 import type * as tours from "../tours.js";
 import type * as users from "../users.js";
@@ -42,12 +46,15 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  activity: typeof activity;
   admin: typeof admin;
   adminAnalytics: typeof adminAnalytics;
+  adminUsers: typeof adminUsers;
   auth: typeof auth;
   bookings: typeof bookings;
   catalog: typeof catalog;
   crons: typeof crons;
+  data: typeof data;
   dispatch: typeof dispatch;
   guides: typeof guides;
   lgu: typeof lgu;
@@ -65,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   resorts: typeof resorts;
   reviews: typeof reviews;
   safety: typeof safety;
+  sales: typeof sales;
   seed: typeof seed;
   tours: typeof tours;
   users: typeof users;

@@ -2,6 +2,8 @@ import { ConvexError } from "convex/values";
 
 /** Messages for typed Convex error codes, shared by every console. */
 const MESSAGES: Record<string, string> = {
+  invalid_account_name: "Enter a display name between 1 and 80 characters.",
+  account_driver_on_trip: "This driver is on a trip. Wait for the trip to finish before suspending account access.",
   // Tourist booking (same wording as the mobile app).
   advance_booking_unavailable: "Advance booking opens after the pilot. You can book for today or tomorrow.",
   unknown_tour: "That tour is no longer offered.",
@@ -78,6 +80,16 @@ const MESSAGES: Record<string, string> = {
   resort_has_no_fare_zone: "This resort has no TODA fare zone set. Ask the admin.",
   invalid_message: "Write a reply (up to 1,000 characters).",
   request_not_found: "This request is no longer open.",
+  // Data console and activity log.
+  unknown_table: "That table is not available in the data console.",
+  table_read_only: "This table is read-only here. Change it on its own admin page.",
+  record_not_found: "This record no longer exists.",
+  field_not_searchable: "Hidden fields cannot be searched, filtered or sorted.",
+  field_not_hidden: "That field is not hidden.",
+  invalid_value: "Check the highlighted value.",
+  invalid_page: "That page is out of range.",
+  invalid_range: "The start date must be before the end date.",
+  invalid_actor: "Choose a person from the list.",
 };
 
 export function errorText(e: unknown): string {
@@ -86,6 +98,11 @@ export function errorText(e: unknown): string {
     if (data.code === "fare_table_missing_destinations" && Array.isArray((e.data as { missing?: unknown }).missing)) {
       return `Every destination in the table in force needs a fare. Missing: ${((e.data as { missing: string[] }).missing).join(", ")}.`;
     }
+    if (data.code === "invalid_value") {
+      const d = e.data as { field?: string; reason?: string };
+      return `“${d.field ?? "Value"}”: ${d.reason ?? "not valid"}.`;
+    }
+    if (data.code === "record_in_use") return `This record is still used by ${(e.data as { usedBy?: string }).usedBy ?? "other records"}, so it cannot be deleted.`;
     if (data.code === "invalid_setting" && data.setting) return `“${data.setting}” is out of range${data.min !== undefined ? ` (${data.min}–${data.max})` : ""}.`;
     return MESSAGES[data.code] ?? data.code;
   }

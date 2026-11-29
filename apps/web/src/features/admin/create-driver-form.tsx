@@ -6,9 +6,20 @@ import { useState, type FormEvent } from "react";
 
 import { Alert, btn, field } from "@/components/ui/console-ui";
 
+import { AdminDialog } from "./admin-dialog";
 import { useAction } from "./use-action";
 
 export function CreateDriverForm() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" className={btn.primary} onClick={() => setOpen(true)}>Add driver account</button>
+      {open ? <DriverAccountDialog onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function DriverAccountDialog({ onClose }: { onClose: () => void }) {
   const create = useMutation(api.admin.createDriverAccount);
   const { error, pending, run } = useAction();
   const [created, setCreated] = useState<string | null>(null);
@@ -34,9 +45,8 @@ export function CreateDriverForm() {
   }
 
   return (
-    <details className="rounded-xl border border-line bg-white p-4">
-      <summary className="cursor-pointer text-sm font-bold text-primary">Add driver account</summary>
-      <form className="mt-4 space-y-4" onSubmit={(event) => void submit(event)} autoComplete="off">
+    <AdminDialog title="Add driver account" pending={pending} onClose={onClose}>
+      <form className="space-y-4" onSubmit={(event) => void submit(event)} autoComplete="off">
         <p className="text-sm text-muted">Share the sign-in details privately and ask the driver to change their starter password. The driver starts in Pending verification.</p>
         <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold">
@@ -75,10 +85,13 @@ export function CreateDriverForm() {
         </fieldset>
         {error ? <Alert>{error}</Alert> : null}
         {created ? <p role="status" className="text-sm text-success">Account @{created} created and pending verification.</p> : null}
-        <button type="submit" className={btn.primary} disabled={pending}>
-          {pending ? "Creating…" : "Create driver account"}
-        </button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>{created ? "Done" : "Cancel"}</button>
+          <button type="submit" className={btn.primary} disabled={pending}>
+            {pending ? "Creating…" : "Create driver account"}
+          </button>
+        </div>
       </form>
-    </details>
+    </AdminDialog>
   );
 }

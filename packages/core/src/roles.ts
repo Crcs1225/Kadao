@@ -5,6 +5,8 @@ export const ROLES = [
   "resort",
   "toda_dispatcher",
   "admin",
+  /** All admin rights plus the data console (browse every table, edit reference data). Granted only by a server command. */
+  "super_admin",
   "lgu_viewer",
   "accountant",
 ] as const;
@@ -15,7 +17,7 @@ export const MOBILE_ROLES = ["tourist", "driver", "guide"] as const satisfies re
 export type MobileRole = (typeof MOBILE_ROLES)[number];
 
 /** Roles served by the single web app. */
-export const WEB_ROLES = ["resort", "toda_dispatcher", "admin", "lgu_viewer", "accountant"] as const satisfies readonly Role[];
+export const WEB_ROLES = ["resort", "toda_dispatcher", "admin", "super_admin", "lgu_viewer", "accountant"] as const satisfies readonly Role[];
 export type WebRole = (typeof WEB_ROLES)[number];
 
 export type Permission =
@@ -41,7 +43,30 @@ export type Permission =
   | "credit:issue_promo"
   | "report:view_lgu"
   /** Wipe and re-seed demo data (only where the deployment allows it). */
-  | "demo:reset";
+  | "demo:reset"
+  /** Read the activity (audit) log. */
+  | "audit:view"
+  /** Sales reports: booking fees collected, refunds, Kadao revenue, driver fee shares. */
+  | "sales:view"
+  /** Data console: browse any tenant table (sensitive fields masked; reveals are logged). */
+  | "data:browse"
+  /** Data console: create, edit and delete reference data (destinations, terminals, tours, resorts, rooms, notifications). */
+  | "data:edit";
+
+const ADMIN_PERMISSIONS: readonly Permission[] = [
+  "queue:view",
+  "verification:manage",
+  "fares:edit",
+  "queue_rules:edit",
+  "user:suspend",
+  "dispute:resolve",
+  "payout:manage",
+  "credit:issue_promo",
+  "report:view_lgu",
+  "demo:reset",
+  "audit:view",
+  "sales:view",
+];
 
 const PERMISSIONS: Record<Role, readonly Permission[]> = {
   tourist: ["booking:create", "booking:review", "booking:report"],
@@ -49,18 +74,8 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
   guide: ["guide:manage_availability", "offer:respond", "earnings:view_own"],
   resort: ["resort:manage_listing", "resort:request_pickup"],
   toda_dispatcher: ["queue:view", "queue:check_in", "offer:respond_for_driver"],
-  admin: [
-    "queue:view",
-    "verification:manage",
-    "fares:edit",
-    "queue_rules:edit",
-    "user:suspend",
-    "dispute:resolve",
-    "payout:manage",
-    "credit:issue_promo",
-    "report:view_lgu",
-    "demo:reset",
-  ],
+  admin: ADMIN_PERMISSIONS,
+  super_admin: [...ADMIN_PERMISSIONS, "data:browse", "data:edit"],
   lgu_viewer: ["report:view_lgu"],
   accountant: ["refund:process"],
 };

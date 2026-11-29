@@ -13,6 +13,7 @@ export const role = v.union(
   v.literal("resort"),
   v.literal("toda_dispatcher"),
   v.literal("admin"),
+  v.literal("super_admin"),
   v.literal("lgu_viewer"),
   v.literal("accountant"),
 );
@@ -251,7 +252,7 @@ export default defineSchema({
       v.object({ status: v.union(v.literal("on_file"), v.literal("in_process")), expiresOn: v.union(v.string(), v.null()) }),
       v.null(),
     ),
-  }).index("by_tenantId", ["tenantId"]),
+  }).index("by_tenantId", ["tenantId"]).index("by_tenantId_and_ownerId", ["tenantId", "ownerId"]),
 
   rooms: defineTable({
     tenantId: v.id("tenants"),
@@ -319,7 +320,9 @@ export default defineSchema({
     creditApplied: v.number(),
     reference: v.string(),
     status: v.union(v.literal("paid"), v.literal("failed")),
-  }).index("by_bookingId", ["bookingId"]),
+  })
+    .index("by_bookingId", ["bookingId"])
+    .index("by_tenantId", ["tenantId"]),
 
   /** P2-01: local tour guide certified by the LGU tourism office. Hidden until the admin verifies the certificate. */
   guides: defineTable({
