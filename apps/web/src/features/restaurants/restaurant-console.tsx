@@ -1,0 +1,255 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import type { Id } from "@kadao/backend/dataModel";
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { ImagePlus, Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useRef, useState } from "react";
+
+import { Alert, btn, field, PageHeader, Pill, Section } from "@/components/ui/console-ui";
+import { fareCentavos } from "@/features/admin/money-input";
+import { useAction } from "@/features/admin/use-action";
+import { pesoExact } from "@/lib/format";
+
+import { RestaurantOrders } from "./restaurant-orders";
+
+type Mine = NonNullable<FunctionReturnType<typeof api.restaurants.mine>>;
+type Item = Mine["menu"][number];
+type ProfileForm = { name: string; description: string; cuisine: string; address: string; openingHours: string; phone: string };
+
+const STATUS = {
+  pending: { tone: "warning", label: "Waiting for approval", body: "Tourists cannot see your restaurant yet. The Kadao admin checks new listings (business permit) before they go live." },
+  approved: { tone: "success", label: "Listed", body: "Tourists can see your restaurant and menu on Kadao." },
+  suspended: { tone: "danger", label: "Hidden", body: "Your restaurant is hidden from tourists. Contact the Kadao admin." },
+} as const;
+
+/** Upload one image to Convex storage and return its id. */
+async function upload(getUrl: () => Promise<string>, file: File): Promise<Id<"_storage">> {
+  if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) throw new Error("Choose a photo (JPG or PNG) under 5 MB.");
+  const res = await fetch(await getUrl(), { method: "POST", headers: { "Content-Type": file.type }, body: file });
+  if (!res.ok) throw new Error("The photo could not be uploaded. Try again.");
+  return ((await res.json()) as { storageId: Id<"_storage"> }).storageId;
+}
+
+/** P2-12 restaurant owner console: listing, photo and menu. */
+export function RestaurantConsole() {
+  const mine = useQuery(api.restaurants.mine, {});
+  if (mine === undefined) return <p className="text-muted">Loading…</p>;
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Restaurant" summary="Your pre-orders, listing and menu on Kadao." />
+      {mine === null ? <CreateListing /> : <Dashboard mine={mine} />}
+    </div>
+  );
+}
+
+function ProfileFields({ form, set }: { form: ProfileForm; set: (f: ProfileForm) => void }) {
+  const input = (key: keyof ProfileForm, label: string, placeholder?: string) => (
+    <label className="block text-sm font-semibold text-ink">
+      {label}
+      <input className={`${field} mt-1`} value={form[key]} placeholder={placeholder} onChange={(e) => set({ ...form, [key]: e.target.value })} />
+    </label>
+  );
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {input("name", "Restaurant name")}
+      {input("cuisine", "Cuisine", "e.g. Filipino seafood")}
+      {input("address", "Address")}
+      {input("openingHours", "Opening hours", "e.g. 10:00 AM - 9:00 PM daily")}
+      {input("phone", "Phone (shown to tourists)", "Optional")}
+      <label className="block text-sm font-semibold text-ink sm:col-span-2">
+        Description
+        <textarea className={`${field} mt-1 h-24 py-2`} value={form.description} maxLength={600} onChange={(e) => set({ ...form, description: e.target.value })} />
+      </label>
+    </div>
+  );
+}
+
+const emptyProfile: ProfileForm = { name: "", description: "", cuisine: "", address: "", openingHours: "", phone: "" };
+const toArgs = (f: ProfileForm) => ({ ...f, phone: f.phone.trim() || null });
+
+function CreateListing() {
+  const create = useMutation(api.restaurants.create);
+  const { error, pending, run } = useAction();
+  const [form, setForm] = useState(emptyProfile);
+  return (
+    <Section title="Create your restaurant">
+      <p className="mb-4 text-sm text-muted">Fill in your restaurant. It stays hidden until the Kadao admin approves it; meanwhile you can add your menu.</p>
+      {error ? <Alert>{error}</Alert> : null}
+      <ProfileFields form={form} set={setForm} />
+      <button type="button" className={`${btn.primary} mt-4`} disabled={pending} onClick={() => void run(() => create(toArgs(form)))}>
+        {pending ? "Saving…" : "Create listing"}
+      </button>
+    </Section>
+  );
+}
+
+function Dashboard({ mine }: { mine: Mine }) {
+  const r = mine.restaurant;
+  const status = STATUS[r.status];
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-white p-4">
+        <Pill tone={status.tone}>{status.label}</Pill>
+        <p className="flex-1 text-sm text-muted">{status.body}</p>
+        {r.status === "approved" ? <Link href={`/restaurants/${r._id}`} className="text-sm font-semibold text-primary underline">View public page</Link> : null}
+      </div>
+      {r.status === "approved" ? <RestaurantOrders /> : null}
+      <ProfileSection mine={mine} />
+      <MenuSection menu={mine.menu} />
+    </>
+  );
+}
+
+function ProfileSection({ mine }: { mine: Mine }) {
+  const r = mine.restaurant;
+  const update = useMutation(api.restaurants.updateProfile);
+  const getUrl = useMutation(api.restaurants.generateUploadUrl);
+  const setPhoto = useMutation(api.restaurants.setPhoto);
+  const { error, pending, run } = useAction();
+  const [form, setForm] = useState<ProfileForm>({ name: r.name, description: r.description, cuisine: r.cuisine, address: r.address, openingHours: r.openingHours, phone: r.phone ?? "" });
+  const [preorders, setPreorders] = useState(r.acceptsPreorders);
+  const [saved, setSaved] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  return (
+    <Section title="Profile">
+      {error ? <Alert>{error}</Alert> : null}
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        {r.photoUrl ? (
+          // Convex storage URL (signed), so a plain <img>.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={r.photoUrl} alt={r.name} className="size-24 rounded-2xl object-cover" />
+        ) : <span className="grid size-24 place-items-center rounded-2xl bg-cream text-xs text-muted">No photo</span>}
+        <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void run(async () => setPhoto({ photoId: await upload(() => getUrl({}), file) }));
+        }} />
+        <button type="button" className={`${btn.outline} inline-flex items-center gap-2`} disabled={pending} onClick={() => fileInput.current?.click()}>
+          <ImagePlus size={16} aria-hidden /> {r.photoUrl ? "Change photo" : "Add photo"}
+        </button>
+        {r.photoUrl ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => setPhoto({ photoId: null }))}>Remove photo</button> : null}
+      </div>
+      <ProfileFields form={form} set={(f) => { setForm(f); setSaved(false); }} />
+      <label className="mt-4 flex items-center gap-3 text-sm font-semibold text-ink">
+        <input type="checkbox" className="size-5 accent-primary" checked={preorders} onChange={(e) => { setPreorders(e.target.checked); setSaved(false); }} />
+        Take pre-orders (table bookings with dishes paid online)
+      </label>
+      <div className="mt-4 flex items-center gap-3">
+        <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(async () => { await update({ ...toArgs(form), acceptsPreorders: preorders }); setSaved(true); })}>
+          {pending ? "Saving…" : "Save profile"}
+        </button>
+        {saved ? <span role="status" className="text-sm text-success">Saved.</span> : null}
+      </div>
+    </Section>
+  );
+}
+
+function MenuSection({ menu }: { menu: Item[] }) {
+  const categories = useQuery(api.restaurants.categories, {}) ?? [];
+  const [editing, setEditing] = useState<Item | "new" | null>(null);
+  const grouped = [...new Set(menu.map((i) => i.category))];
+  return (
+    <Section title="Menu" count={menu.length} action={<button type="button" className={`${btn.primary} inline-flex items-center gap-2`} onClick={() => setEditing("new")}><Plus size={16} aria-hidden /> Add dish</button>}>
+      {editing ? <ItemForm key={editing === "new" ? "new" : editing._id} item={editing === "new" ? null : editing} categories={categories} onDone={() => setEditing(null)} /> : null}
+      {menu.length === 0 ? <p className="text-sm text-muted">No dishes yet. Add your first dish.</p> : null}
+      {grouped.map((c) => (
+        <div key={c} className="mt-4">
+          <h3 className="mb-2 text-sm font-bold uppercase tracking-wider text-muted">{c}</h3>
+          <ul className="divide-y divide-line rounded-card border border-line">
+            {menu.filter((i) => i.category === c).map((i) => <MenuRow key={i._id} item={i} onEdit={() => setEditing(i)} />)}
+          </ul>
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+function MenuRow({ item, onEdit }: { item: Item; onEdit: () => void }) {
+  const save = useMutation(api.restaurants.saveMenuItem);
+  const remove = useMutation(api.restaurants.removeMenuItem);
+  const getUrl = useMutation(api.restaurants.generateUploadUrl);
+  const setPhoto = useMutation(api.restaurants.setMenuItemPhoto);
+  const { error, pending, run } = useAction();
+  const [confirm, setConfirm] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const fields = { itemId: item._id, name: item.name, description: item.description, category: item.category, price: item.price, serves: item.serves };
+
+  return (
+    <li className="flex flex-wrap items-center gap-3 p-3">
+      {item.photoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={item.photoUrl} alt="" className="size-14 rounded-xl object-cover" />
+      ) : <span className="grid size-14 place-items-center rounded-xl bg-cream text-[10px] text-muted">No photo</span>}
+      <div className="min-w-40 flex-1">
+        <p className="font-semibold text-ink">{item.name} <span className="font-bold tabular-nums">· {pesoExact(item.price)}</span></p>
+        <p className="text-xs text-muted">{[item.description, item.serves && item.serves > 1 ? `good for ${item.serves}` : ""].filter(Boolean).join(" · ")}</p>
+        {error ? <p role="alert" className="mt-1 text-xs text-danger">{error}</p> : null}
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="size-5 accent-primary" checked={item.available} disabled={pending}
+          onChange={(e) => void run(() => save({ ...fields, available: e.target.checked }))} />
+        Available
+      </label>
+      <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) void run(async () => setPhoto({ itemId: item._id, photoId: await upload(() => getUrl({}), file) }));
+      }} />
+      <div className="flex gap-1">
+        <button type="button" aria-label={`Photo for ${item.name}`} className={btn.outline} disabled={pending} onClick={() => fileInput.current?.click()}><ImagePlus size={16} aria-hidden /></button>
+        <button type="button" aria-label={`Edit ${item.name}`} className={btn.outline} disabled={pending} onClick={onEdit}><Pencil size={16} aria-hidden /></button>
+        {confirm ? (
+          <button type="button" className={btn.danger} disabled={pending} onClick={() => void run(() => remove({ itemId: item._id }))}>Remove</button>
+        ) : (
+          <button type="button" aria-label={`Remove ${item.name}`} className={btn.outline} disabled={pending} onClick={() => setConfirm(true)}><Trash2 size={16} aria-hidden /></button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function ItemForm({ item, categories, onDone }: { item: Item | null; categories: string[]; onDone: () => void }) {
+  const save = useMutation(api.restaurants.saveMenuItem);
+  const { error, pending, run } = useAction();
+  const [name, setName] = useState(item?.name ?? "");
+  const [description, setDescription] = useState(item?.description ?? "");
+  const [category, setCategory] = useState(item?.category ?? categories[1] ?? "Mains");
+  const [price, setPrice] = useState(item ? String(item.price / 100) : "");
+  const [serves, setServes] = useState(item?.serves ? String(item.serves) : "");
+  const centavos = fareCentavos(price);
+
+  const submit = async () => {
+    const ok = await run(() => save({
+      ...(item ? { itemId: item._id } : {}),
+      name, description, category, price: centavos ?? 0, serves: serves.trim() ? Number(serves) : null, available: item?.available ?? true,
+    }));
+    if (ok) onDone();
+  };
+
+  return (
+    <div className="mb-4 space-y-3 rounded-card border border-primary/30 bg-primary-soft/30 p-4">
+      <h3 className="font-bold text-ink">{item ? `Edit ${item.name}` : "New dish"}</h3>
+      {error ? <Alert>{error}</Alert> : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm font-semibold">Name<input className={`${field} mt-1`} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
+        <label className="block text-sm font-semibold">Category
+          <select className={`${field} mt-1`} value={category} onChange={(e) => setCategory(e.target.value)}>
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-semibold">Price (₱)<input inputMode="decimal" className={`${field} mt-1`} value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+        <label className="block text-sm font-semibold">Good for (people, optional)<input inputMode="numeric" className={`${field} mt-1`} value={serves} onChange={(e) => setServes(e.target.value)} /></label>
+        <label className="block text-sm font-semibold sm:col-span-2">Description (optional)<input className={`${field} mt-1`} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} /></label>
+      </div>
+      {item ? <p className="text-xs text-muted">A new price applies only to orders placed after you save.</p> : null}
+      <div className="flex gap-2">
+        <button type="button" className={btn.primary} disabled={pending || !name.trim() || centavos === null} onClick={() => void submit()}>{pending ? "Saving…" : "Save dish"}</button>
+        <button type="button" className={btn.outline} disabled={pending} onClick={onDone}>Cancel</button>
+      </div>
+    </div>
+  );
+}

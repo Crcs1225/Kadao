@@ -22,6 +22,7 @@ packages/
 | Driver | mobile | `/driver` |
 | Guide (behind `PILOT_FLAGS.guides`) | mobile | `/guide` |
 | Resort dashboard | web | `/resort` |
+| Restaurant dashboard | web | `/restaurant` |
 | TODA dispatcher | web | `/dispatcher` |
 | Admin | web | `/admin` |
 | Super admin (admin + data console) | web | `/admin`, `/admin/data` |

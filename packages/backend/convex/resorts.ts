@@ -1,9 +1,10 @@
-import { canBookOnline, quoteRide, verificationTier } from "@kadao/core";
+import { canBookOnline, quoteRide, quoteStay, verificationTier } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
+import { chargeWithSplit, releaseToBusiness } from "./lib/gateway";
 import { startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
@@ -68,6 +69,7 @@ export const get = query({
       // Listings without an owner account on Kadao have nobody to confirm a request or read an inquiry.
       canBookOnline: canBookOnline(tier) && !!resort.ownerId,
       canInquire: !!resort.ownerId,
+      kind: resort.kind ?? "resort",
       rooms: rooms.map((r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity })),
     };
   },
@@ -85,9 +87,14 @@ export const request = mutation({
     if (!resort.ownerId) throw new ConvexError({ code: "resort_not_on_kadao" });
     assertStay(args.checkIn, args.checkOut);
     await assertFewOpenRequests(ctx, me._id, resort._id);
+    // P2-04: the deposit and Kadao's fee are fixed now, paid online once the resort confirms.
+    const tenant = (await ctx.db.get("tenants", resort.tenantId))!;
+    const { config } = await settingsInForce(ctx, tenant, args.checkIn);
+    // The place sets its own deposit; Kadao only adds its flat booking fee.
+    const stayQuote = quoteStay({ nightlyRate: room.nightlyRate, nights: nights(args.checkIn, args.checkOut), depositPercent: resort.depositPercent ?? config.fees.depositPercent, bookingFee: config.fees.bookingFee });
     const id = await ctx.db.insert("resortBookings", {
       tenantId: resort.tenantId, resortId: resort._id, roomId: room._id, touristId: me._id,
-      checkIn: args.checkIn, checkOut: args.checkOut, status: "requested", pickupBookingId: null,
+      checkIn: args.checkIn, checkOut: args.checkOut, status: "requested", pickupBookingId: null, stayQuote,
     });
     await notifyProfile(ctx, resort.ownerId, resort.tenantId, "New booking request", `${room.name}, ${args.checkIn} to ${args.checkOut}. Confirm or decline in the resort console.`);
     return id;
@@ -122,8 +129,51 @@ async function presentStay(ctx: QueryCtx, b: Doc<"resortBookings">) {
     _id: b._id, status: b.status, checkIn: b.checkIn, checkOut: b.checkOut, message: b.message ?? null, reply: b.reply ?? null,
     resortName: resort?.name ?? "", roomName: room?.name ?? null, nightlyRate: room?.nightlyRate ?? null,
     nights: b.roomId ? nights(b.checkIn, b.checkOut) : null, pickupBookingId: b.pickupBookingId,
+    resortKind: resort?.kind ?? "resort",
+    stayQuote: b.stayQuote ?? null,
+    depositPaid: b.chargeId !== undefined,
+    depositDue: b.status === "confirmed" && b.stayQuote !== undefined && b.chargeId === undefined,
   };
 }
+
+/** One of the tourist's stays (checkout and detail). */
+export const getStay = query({
+  args: { resortBookingId: v.id("resortBookings") },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "booking:create");
+    const b = await ctx.db.get("resortBookings", args.resortBookingId);
+    if (!b || b.touristId !== me._id) throw new ConvexError({ code: "stay_not_found" });
+    const charge = b.chargeId ? await ctx.db.get("gatewayCharges", b.chargeId) : null;
+    return { ...(await presentStay(ctx, b)), payment: charge ? { method: charge.method, reference: charge.reference, charged: charge.charged, creditApplied: charge.creditApplied } : null };
+  },
+});
+
+/**
+ * P2-04: after the resort confirms, the tourist secures the stay with the deposit + Kadao's fee,
+ * paid through the gateway split (deposit to the resort, fee to Kadao); the rest is paid at check-in.
+ */
+export const payStayDeposit = mutation({
+  args: { resortBookingId: v.id("resortBookings"), method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("card")), simulateFailure: v.optional(v.boolean()) },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "booking:create");
+    const b = await ctx.db.get("resortBookings", args.resortBookingId);
+    if (!b || b.touristId !== me._id) throw new ConvexError({ code: "stay_not_found" });
+    if (b.chargeId) throw new ConvexError({ code: "already_paid" });
+    if (b.status !== "confirmed" || !b.stayQuote) throw new ConvexError({ code: "deposit_not_due" });
+    const resort = (await ctx.db.get("resorts", b.resortId))!;
+    const result = await chargeWithSplit(ctx, {
+      tenantId: b.tenantId, profileId: me._id, subject: { kind: "stay", id: b._id }, business: { kind: "resort", id: resort._id },
+      method: args.method, businessShare: b.stayQuote.deposit, kadaoFee: b.stayQuote.bookingFee, code: b._id.slice(-6).toUpperCase(),
+      simulateFailure: args.simulateFailure,
+    });
+    if (result.status === "failed") return { status: "failed" as const };
+    // The resort already confirmed: its deposit is released to it (cancellation terms are the resort's, Q15).
+    await releaseToBusiness(ctx, result.chargeId);
+    await ctx.db.patch("resortBookings", b._id, { chargeId: result.chargeId });
+    if (resort.ownerId) await notifyProfile(ctx, resort.ownerId, resort.tenantId, "Deposit paid", `The guest paid the deposit for ${b.checkIn} to ${b.checkOut}. The rest is paid at check-in.`);
+    return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
+  },
+});
 
 /** The tourist's resort requests and inquiries. */
 export const mine = query({
@@ -158,6 +208,18 @@ export const setLocation = mutation({
   },
 });
 
+/** The place's own deposit for online bookings, as a whole percent (0 = no deposit, only Kadao's fee). */
+export const setDepositPercent = mutation({
+  args: { depositPercent: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { depositPercent }) => {
+    const { resort } = await ownResort(ctx);
+    if (!Number.isInteger(depositPercent) || depositPercent < 0 || depositPercent > 100) throw new ConvexError({ code: "invalid_deposit_percent" });
+    await ctx.db.patch("resorts", resort._id, { depositPercent });
+    return null;
+  },
+});
+
 /** D-08: the owner's listing, rooms and guest requests. */
 export const dashboard = query({
   args: { onDate: v.string() },
@@ -176,7 +238,7 @@ export const dashboard = query({
     }
     const tier = verificationTier(resort.permit, args.onDate);
     return {
-      resort: { _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier, permit: resort.permit, location: resort.location ?? null },
+      resort: { _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier, permit: resort.permit, location: resort.location ?? null, depositPercent: resort.depositPercent ?? null },
       rooms: rooms.map((r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity })),
       requests,
     };

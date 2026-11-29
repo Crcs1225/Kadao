@@ -11,6 +11,7 @@ export const role = v.union(
   v.literal("driver"),
   v.literal("guide"),
   v.literal("resort"),
+  v.literal("restaurant"),
   v.literal("toda_dispatcher"),
   v.literal("admin"),
   v.literal("super_admin"),
@@ -186,7 +187,10 @@ export default defineSchema({
     tripCodeFailures: v.optional(v.number()),
     /** No trip-code attempts are accepted until this time. */
     tripCodeLockedUntil: v.optional(v.number()),
+    /** Two-way ride: the return leg points at its outbound ride (two linked rides, each with its own fee). */
+    returnOf: v.optional(v.id("bookings")),
   })
+    .index("by_returnOf", ["returnOf"])
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_touristId", ["touristId"])
     .index("by_tenantId", ["tenantId"])
@@ -252,6 +256,10 @@ export default defineSchema({
     ratingCount: v.number(),
     /** Public guest pickup point, entered by the resort owner. */
     location: v.optional(v.object({ lat: v.number(), lng: v.number() })),
+    /** What kind of stay this is. Missing = resort. Transients wait for Q16 before going live. */
+    kind: v.optional(v.union(v.literal("resort"), v.literal("hotel"), v.literal("transient"))),
+    /** The place's own deposit for online bookings (0–100 %). Missing = the town default in settings. */
+    depositPercent: v.optional(v.number()),
     /** Fare-table destination used for driver pick-ups to this resort (D-08). */
     fareDestinationSlug: v.optional(v.string()),
     permit: v.union(
@@ -281,6 +289,12 @@ export default defineSchema({
     reply: v.optional(v.string()),
     status: v.union(v.literal("requested"), v.literal("confirmed"), v.literal("declined"), v.literal("inquiry")),
     pickupBookingId: v.union(v.id("bookings"), v.null()),
+    /** P2-04: set when the request is made (room stays): deposit + Kadao fee due online once confirmed. */
+    stayQuote: v.optional(v.object({
+      nights: v.number(), stayTotal: v.number(), deposit: v.number(), bookingFee: v.number(), dueNow: v.number(), dueAtCheckIn: v.number(),
+    })),
+    /** The gateway charge that paid the deposit and fee. */
+    chargeId: v.optional(v.id("gatewayCharges")),
   })
     .index("by_resortId_and_status", ["resortId", "status"])
     .index("by_touristId_and_resortId_and_status_and_reply", ["touristId", "resortId", "status", "reply"])
@@ -351,6 +365,93 @@ export default defineSchema({
     .index("by_profileId", ["profileId"])
     .index("by_status", ["status"])
     .index("by_tenantId_and_status", ["tenantId", "status"]),
+
+  /** P2-12: a restaurant tourists can browse (and, from P2-13, pre-order from). Listed only when approved. */
+  restaurants: defineTable({
+    tenantId: v.id("tenants"),
+    ownerId: v.union(v.id("profiles"), v.null()),
+    name: v.string(),
+    description: v.string(),
+    cuisine: v.string(),
+    address: v.string(),
+    openingHours: v.string(),
+    phone: v.union(v.string(), v.null()),
+    photoId: v.optional(v.id("_storage")),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("suspended")),
+    /** The owner's switch for taking pre-orders (P2-13). */
+    acceptsPreorders: v.boolean(),
+  })
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_ownerId", ["ownerId"]),
+
+  /** P2-12: a dish or drink on a restaurant's menu. Prices are copied into each order when it is placed. */
+  menuItems: defineTable({
+    tenantId: v.id("tenants"),
+    restaurantId: v.id("restaurants"),
+    name: v.string(),
+    description: v.string(),
+    category: v.string(),
+    price: v.number(),
+    photoId: v.optional(v.id("_storage")),
+    available: v.boolean(),
+    /** "Good for N people", if the restaurant says so. */
+    serves: v.union(v.number(), v.null()),
+  }).index("by_restaurantId", ["restaurantId"]),
+
+  /**
+   * Payments to businesses through the payment gateway's split payments (stays, restaurant pre-orders).
+   * Demo: a mock gateway. The business share is held by the gateway, then released to the business
+   * or refunded to the customer; Kadao only keeps its fee. Kadao never holds the business share.
+   */
+  gatewayCharges: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    subject: v.union(
+      v.object({ kind: v.literal("stay"), id: v.id("resortBookings") }),
+      v.object({ kind: v.literal("restaurantOrder"), id: v.id("restaurantOrders") }),
+    ),
+    business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") })),
+    method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("card")),
+    /** Charged to the customer's method (businessShare + kadaoFee − creditApplied). */
+    charged: v.number(),
+    /** Kadao credit used: only ever against Kadao's fee. */
+    creditApplied: v.number(),
+    businessShare: v.number(),
+    kadaoFee: v.number(),
+    status: v.union(v.literal("held"), v.literal("released"), v.literal("refunded")),
+    /** Refunded to the customer's method so far. */
+    refunded: v.number(),
+    reference: v.string(),
+  })
+    .index("by_tenantId", ["tenantId"])
+    .index("by_profileId", ["profileId"]),
+
+  /** P2-13: a table booking with pre-ordered dishes, paid in full online through the gateway. */
+  restaurantOrders: defineTable({
+    tenantId: v.id("tenants"),
+    restaurantId: v.id("restaurants"),
+    touristId: v.id("profiles"),
+    /** Tenant-local date and time of the visit. */
+    date: v.string(),
+    time: v.string(),
+    pax: v.number(),
+    note: v.string(),
+    /** Copies of the dishes at order time (later menu changes do not affect this order). */
+    items: v.array(v.object({ menuItemId: v.id("menuItems"), name: v.string(), price: v.number(), qty: v.number() })),
+    quote: v.object({ itemsTotal: v.number(), bookingFee: v.number(), total: v.number() }),
+    status: v.union(
+      v.literal("pending_payment"), v.literal("requested"), v.literal("confirmed"), v.literal("preparing"),
+      v.literal("served"), v.literal("no_show"), v.literal("declined"), v.literal("expired"), v.literal("cancelled"),
+    ),
+    chargeId: v.optional(v.id("gatewayCharges")),
+    /** The restaurant must accept or decline before this time, or the order expires (full refund). */
+    respondBy: v.optional(v.number()),
+    declineReason: v.optional(v.string()),
+    code: v.string(),
+  })
+    .index("by_touristId", ["touristId"])
+    .index("by_restaurantId_and_status", ["restaurantId", "status"])
+    .index("by_tenantId", ["tenantId"]),
 
   /** Server-maintained Manila date used to invalidate public guide listings at midnight. */
   guideCalendarClock: defineTable({ date: v.string() }),
