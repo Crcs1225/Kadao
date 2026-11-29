@@ -17,7 +17,7 @@ Owner: @Marc · Status: Proposed · Last reviewed: 2026-11-28
 | --- | --- | --- | --- |
 | [0 — Demo MVP](phase-0-demo-mvp.md) | **30 Nov – 18 Dec 2026** | Working, deployed end-to-end demo to present the business | Demo shown to TODA |
 | [1 — Pilot](phase-1-pilot-mvp.md) | Jan 2027 hardening · Feb 2027 pilot | Real payments, OTP, offline, store release; run one terminal for a month | **Gate 1** |
-| [2 — Expand in Bolinao](phase-2-expand-bolinao.md) | Mar – May 2027 | Income beyond rides: guides, advance bookings, online resort booking | **Gate 2** |
+| [2 — Expand in Bolinao](phase-2-expand-bolinao.md) | Mar – May 2027 | Income beyond rides: guides, advance bookings, online resort booking, Kadao Business subscriptions | **Gate 2** |
 | [3 — More towns](phase-3-multi-town.md) | Jul 2027+ | Repeatable tenant onboarding | — |
 
 ## What actually gates what

@@ -26,6 +26,8 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 | **Pre-order** | A restaurant booking with pax, date, time and dishes, paid in full online (items total + flat booking fee) through the gateway's split payment. The restaurant keeps the meal on a no-show after it started preparing. | `restaurantOrders` (P2-13) |
 | **Sub-account** | A restaurant's account under Kadao's payment-gateway account. The gateway holds the restaurant's share of each order and pays it out to the restaurant's GCash, Maya or bank account. Kadao never holds meal money. | P2-13, P2-15 |
 | **Refund claim** | A customer's request for money back on a served restaurant order, with photo proof. The restaurant refunds (to the original payment method, or in person) or declines; a decline can be escalated to the admin. | `restaurantClaims` (P2-14) |
+| **Free listing** | A business's profile and bookings on Kadao, free of charge. Booking fees or commissions still apply. | `plan = free` (P2-16) |
+| **Kadao Business** | The monthly subscription that unlocks the business tools (CRM, opt-in promos, reports). First months free at launch. | `plan = business` (P2-16) |
 | **Centavos** | All money is integer centavos. ₱1 = 100. | `Centavos` |
 | **Super admin** | Admin with the data console: browses every table (personal fields hidden until revealed), edits only reference data. Granted only by a server command. | `super_admin` |
 | **Activity log** | Append-only record of admin and system actions (who, what, before/after). Shown to admins at `/admin/activity`. | `auditLog`, `audit()` |

@@ -19,9 +19,13 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 | P2-10 | Masked calling between tourist and driver | Gate 1 | Todo |
 | P2-11 | Resort commission and reporting | P2-04 | Todo |
 | P2-12 | Restaurants: listing, menus and the restaurant account | Gate 1 | **Done early (web, demo)**: owner console `/restaurant`, public `/restaurants`, admin Restaurants tab. Mobile screens Todo |
-| P2-13 | Restaurant pre-orders: pax, dishes, full payment (gateway split), no-shows | P2-12, Q18 | Todo |
+| P2-13 | Restaurant pre-orders: pax, dishes, full payment (gateway split), no-shows | P2-12, Q18 | **Done early (web, demo, mock gateway)**: tourist pre-order and checkout, restaurant inbox, refunds before cooking, no-show. Real gateway waits for Q18 |
 | P2-14 | Restaurant refund claims with photo proof and escalation | P2-13, P1-15 | Todo |
 | P2-15 | Restaurant payouts and statements | P2-13, P1-16 | Todo |
+| P2-16 | Kadao Business subscriptions and billing (trial, invoices, pause tools when unpaid) | Q19, Q21 | Todo |
+| P2-17 | Kadao Business CRM: customers, history, tags, opt-in promos, reports | P2-16, Q20 | Todo |
+| P2-18 | Launch promotions on booking fees and commissions | Gate 1 | Todo |
+| P2-19 | Business contracts and onboarding (documents, plan, consent terms) | Q19, Q20 | Todo |
 
 ---
 
@@ -263,3 +267,63 @@ Questions for PayMongo and Xendit (record answers under Q18):
 **TC**
 - TC-P2-15-01 [auto] Given 3 served orders and one approved refund, then pending = Σ items totals − refund.
 - TC-P2-15-02 [manual] Given a payout period, then the statement balances to the centavo against the gateway's settlement report.
+
+---
+
+## Kadao Business (P2-16 to P2-19)
+
+Second income stream next to booking fees: a monthly subscription for restaurants, resorts, hotels and transients that unlocks business tools (CRM). Being listed and taking bookings stays free. Pricing, launch offer, privacy rules and revenue arithmetic: [`docs/product/business-model.md`](../product/business-model.md).
+
+## P2-16 Kadao Business subscriptions and billing
+
+**AC**
+1. Each business account has a plan: `free` or `business`, with a price (centavos per month, from dated settings) and, for launch sign-ups, a free period (default 6 months) written in its contract (P2-19).
+2. Reminders to the owner 14, 7 and 1 days before the first bill after the free period (in-app, email when available).
+3. Monthly invoice per business (Kadao's BIR invoice for its service). The owner pays by GCash, Maya or bank transfer; an admin records the payment reference (manual, like cash-outs). Automatic recurring charges come later.
+4. Unpaid after a grace period → only the paid tools pause; the listing and bookings keep working. Paying restores them at once.
+5. Admin page: plans, free-period end dates, invoices (paid, due, overdue), payment references, CSV export. Subscription income shows in Sales separately from booking fees.
+
+**TC**
+- TC-P2-16-01 [auto] Given a business in its free period, then no invoice is due and the CRM tools work.
+- TC-P2-16-02 [auto] Given an invoice unpaid past the grace period, then the CRM tools are paused but the listing and bookings still work.
+- TC-P2-16-03 [auto] Given an invoice marked paid with a reference, then the tools work again and the payment is audited.
+- TC-P2-16-04 [auto] Given a price change in settings, then existing contracts keep their contracted price until their term ends.
+
+## P2-17 Kadao Business CRM
+
+**AC**
+1. Customer list built from the business's own bookings on Kadao: name, contact (only with the tourist's consent, P2-19), number of visits, total spent, last visit.
+2. Private tags and notes per customer (for example "repeat guest", "allergic to shellfish"), visible only to that business.
+3. Promos and announcements sent through Kadao only to customers who opted in; one-tap opt-out; rate limit per business.
+4. Reports: bookings and revenue by day or month, busy days and times, returning vs new customers; CSV export.
+5. Available while the plan is `business` and not paused (P2-16).
+
+**TC**
+- TC-P2-17-01 [auto] Given a tourist who did not consent, then the business sees their first name only, no contact.
+- TC-P2-17-02 [auto] Given a promo, then it reaches only opted-in customers of that business.
+- TC-P2-17-03 [auto] Given another business, when reading this business's customers, notes or tags, then it is denied.
+- TC-P2-17-04 [auto] Given a paused plan, when using CRM tools, then it is refused with "subscription paused".
+
+## P2-18 Launch promotions on booking fees and commissions
+
+**AC**
+1. Dated promotions in settings: a lower booking fee or commission for a period, or for each business's first N bookings.
+2. Quotes and receipts show the regular and the promotional amount; Sales reports promotional discounts separately.
+3. Promotions are versioned and approved like other settings (no retroactive change to booked orders).
+
+**TC**
+- TC-P2-18-01 [auto] Given a promotion active on the booking date, then the quote uses the promotional fee.
+- TC-P2-18-02 [auto] Given a business's (N+1)th booking, then the regular fee applies.
+
+## P2-19 Business contracts and onboarding
+
+**AC**
+1. Onboarding for restaurants, resorts, hotels and transients: business documents (permit, DTI or SEC, BIR Form 2303), owner ID, chosen plan, and acceptance of the Kadao Business terms (price, free period, data-sharing clause, cancellation).
+2. The accepted contract version and date are stored per business and shown to the owner and admins.
+3. Tourist side: consent at booking to share their contact with that business ("Share my contact with this restaurant for this booking"), and a separate opt-in for promos.
+4. Transients are onboarded only once private rooms may be listed (Q16).
+
+**TC**
+- TC-P2-19-01 [auto] Given a business without accepted terms, when activating the `business` plan, then it is refused.
+- TC-P2-19-02 [auto] Given a booking without consent, then the business never receives the tourist's contact.
+

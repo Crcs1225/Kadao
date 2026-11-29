@@ -49,8 +49,8 @@ Kadao is a local travel booking app, starting in Bolinao, where commuting touris
 
 ## Business model
 
-Rides are the hook; tours, resort bookings and later paid listings carry income.
-At ₱5 platform share × 30 trips/day, rides alone make ~₱4,500/month.
+Rides are the hook; tours, restaurant and resort bookings and the **Kadao Business** subscription (business tools, ₱200/month proposed, first 6 months free at launch) carry income.
+At ₱5 platform share × 30 trips/day, rides alone make ~₱4,500/month. Full model, tiers and launch offers: [business-model.md](business-model.md).
 
 ## Pilot scope
 
