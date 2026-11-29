@@ -44,6 +44,7 @@ Accountant sends money to ORIGINAL GCash/Maya/bank account, records payment refe
 ledger: debit_cash_refund (amount, refund_request_id, payment_ref) + audit entry
 ```
 
+- MVP (2026-11): transfers are made by hand. Staff can also record a cash-out arranged by phone, SMS or email (`refunds.recordCashout`); it follows the same rules (amount ≤ balance, transfer reference, ledger + audit + notification).
 - Accountant role sees refund requests and payment references only.
 - Flag: more than 2 refund requests per user in 30 days → admin review.
 

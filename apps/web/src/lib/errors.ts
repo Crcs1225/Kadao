@@ -90,6 +90,14 @@ const MESSAGES: Record<string, string> = {
   invalid_page: "That page is out of range.",
   invalid_range: "The start date must be before the end date.",
   invalid_actor: "Choose a person from the list.",
+  // Refunds and cash-outs.
+  invalid_amount: "Enter an amount above ₱0.",
+  invalid_payout: "Enter the account name and the GCash, Maya or bank account number.",
+  invalid_reference: "Enter the transfer reference from GCash, Maya or the bank.",
+  invalid_reason: "Write a short reason (3 to 500 characters).",
+  refund_already_open: "This customer already has an open cash-out request. Answer it in Cash-out requests.",
+  refund_not_open: "This request was already answered.",
+  own_cashout: "You cannot record a cash-out for your own account.",
 };
 
 export function errorText(e: unknown): string {
@@ -101,6 +109,10 @@ export function errorText(e: unknown): string {
     if (data.code === "invalid_value") {
       const d = e.data as { field?: string; reason?: string };
       return `“${d.field ?? "Value"}”: ${d.reason ?? "not valid"}.`;
+    }
+    // Cash-outs send the balance; checkout does not (it keeps its own wording).
+    if (data.code === "credit_insufficient" && typeof (e.data as { balance?: unknown }).balance === "number") {
+      return `The amount is more than the credit available (₱${((e.data as { balance: number }).balance / 100).toFixed(2)}).`;
     }
     if (data.code === "record_in_use") return `This record is still used by ${(e.data as { usedBy?: string }).usedBy ?? "other records"}, so it cannot be deleted.`;
     if (data.code === "invalid_setting" && data.setting) return `“${data.setting}” is out of range${data.min !== undefined ? ` (${data.min}–${data.max})` : ""}.`;
