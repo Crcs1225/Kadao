@@ -1,10 +1,11 @@
-import { BOLINAO_PILOT, pesos } from "@kadao/core";
+import { BOLINAO_PILOT, pesos, quoteRide } from "@kadao/core";
 import { v } from "convex/values";
 
 import { api, components, internal } from "./_generated/api";
 import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
 import { activeBookingForDriver, joinLines, openOfferForDriver } from "./lib/dispatch";
 import { appendCredit } from "./lib/ledger";
+import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 
 /**
@@ -18,6 +19,66 @@ const DRIVER_NAMES = [
 ];
 
 export const DEMO_PASSWORD = "Bolinao-Demo-2026";
+
+/** Add wallet credit and an assigned ride for the tourist dashboard on a seeded demo. */
+export const touristDashboardExamples = internalMutation({
+  args: {},
+  returns: v.object({ promotionAdded: v.boolean(), tripAdded: v.boolean() }),
+  handler: async (ctx) => {
+    const local = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL);
+    if (!local && env.DEMO_MODE !== "true") throw new Error("Tourist examples require a demo deployment.");
+    const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", BOLINAO_PILOT.id)).unique();
+    const tourist = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+    if (!tenant || !tourist || tourist.tenantId !== tenant._id || tourist.activeRole !== "tourist") throw new Error("Seed the Bolinao demo first.");
+
+    const tenantId = tenant._id;
+    const touristId = tourist._id;
+    const promoRef = "demo:patar-welcome-discount";
+    const promo = await ctx.db.query("ledgerEntries").withIndex("by_profileId", (q) => q.eq("profileId", touristId))
+      .filter((q) => q.eq(q.field("ref"), promoRef)).first();
+    if (!promo) {
+      await appendCredit(ctx, { tenantId, profileId: touristId, kind: "credit_promo", amount: pesos(50), ref: promoRef });
+      await ctx.db.insert("notifications", {
+        tenantId, profileId: touristId, type: "promotion", title: "Patar Welcome Discount",
+        body: "₱50 credit for booking fees.", bookingId: null, read: false,
+      });
+    }
+
+    const tripCode = "BLN-WL8T";
+    const existing = await ctx.db.query("bookings").withIndex("by_tripCode", (q) => q.eq("tripCode", tripCode)).first();
+    const live = await Promise.all((["pending_payment", "offering", "accepted", "in_progress"] as const).map((status) =>
+      ctx.db.query("bookings").withIndex("by_touristId_and_status", (q) => q.eq("touristId", touristId).eq("status", status)).first(),
+    ));
+    if (existing || live.some(Boolean)) return { promotionAdded: !promo, tripAdded: false };
+
+    const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first();
+    if (!terminal) throw new Error("The demo terminal is missing.");
+    const queues = await ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", terminal._id)).take(2);
+    const queued = new Set(queues.flatMap((queue) => queue.line));
+    const drivers = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(20);
+    for (const driver of drivers) {
+      if (queued.has(driver._id) || await activeBookingForDriver(ctx, driver._id) || await openOfferForDriver(ctx, driver._id)) continue;
+      const profile = await ctx.db.get("profiles", driver.profileId);
+      if (!profile || profile.suspended || !/^driver\d{2}$/.test(profile.username)) continue;
+      const today = localDate(Date.now());
+      const fares = await fareTableFor(ctx, tenantId, today);
+      const settings = await settingsInForce(ctx, tenant, today);
+      const q = quoteRide(fares, "patar", settings.config);
+      const bookingId = await ctx.db.insert("bookings", {
+        tenantId, touristId, terminalId: terminal._id, kind: "ride", status: "accepted", pickup: terminal.name,
+        destinationSlug: "patar", tourId: null, driverId: driver._id, tripCode,
+        quote: { fare: q.fare, bookingFee: q.bookingFee, deposit: q.deposit, total: q.total, driverShare: q.split.driver,
+          platformShare: q.split.platform, fareTableVersion: q.fareTableVersion, settingsVersion: settings.version },
+      });
+      await ctx.db.insert("payments", {
+        tenantId, bookingId, profileId: touristId, method: "gcash", amount: q.bookingFee,
+        creditApplied: 0, reference: "DEMO-GCASH-TOURIST-DASHBOARD", status: "paid",
+      });
+      return { promotionAdded: !promo, tripAdded: true };
+    }
+    return { promotionAdded: !promo, tripAdded: false };
+  },
+});
 
 const SAMPLE_GUEST_PREFIX = "sample-guest-";
 const SAMPLE_MARKER = "BLN-SAMPLE-01";
@@ -248,7 +309,7 @@ export async function seedDemo(ctx: MutationCtx) {
     const terminalId = await ctx.db.insert("terminals", { tenantId, name: "Poblacion TODA Terminal", code: "BLN-T1" });
 
     // Demo accounts: sign in with these usernames and DEMO_PASSWORD (see docs/demo).
-    const profile = (username: string, name: string, roles: ("tourist" | "driver" | "guide" | "toda_dispatcher" | "admin" | "super_admin" | "lgu_viewer" | "resort")[]) =>
+    const profile = (username: string, name: string, roles: ("tourist" | "driver" | "guide" | "toda_dispatcher" | "admin" | "super_admin" | "lgu_viewer" | "resort" | "restaurant")[]) =>
       ctx.db.insert("profiles", { tenantId, userId: null, username, name, phone: null, roles, activeRole: roles[0]!, suspended: false });
 
     const touristId = await profile("tourist", "Marc", ["tourist"]);
@@ -367,13 +428,58 @@ export async function seedDemo(ctx: MutationCtx) {
       }
     }
 
+    // P2-12 restaurants: two listed (one with the demo owner login `restaurant`) and one waiting for approval.
+    // Menus and prices are sample values for the demo.
+    const restaurantOwner = await profile("restaurant", "Demo Restaurant Owner", ["restaurant"]);
+    type Dish = [name: string, category: string, pesos: number, serves: number | null, description: string];
+    const restaurants: { owner: typeof restaurantOwner | null; status: "approved" | "pending"; name: string; cuisine: string; address: string; openingHours: string; description: string; dishes: Dish[] }[] = [
+      {
+        owner: restaurantOwner, status: "approved", name: "Kubo sa Dagat", cuisine: "Filipino seafood", address: "Patar Road, near Patar Beach",
+        openingHours: "10:00 AM - 9:00 PM daily", description: "Bamboo huts by the beach serving grilled seafood and Pangasinan favourites. Sample demo listing.",
+        dishes: [
+          ["Grilled bangus", "Seafood", 280, 1, "Bolinao milkfish grilled with tomato and onion."],
+          ["Sinigang na hipon", "Seafood", 420, 3, "Shrimp in sour tamarind soup with vegetables."],
+          ["Inihaw na pusit", "Seafood", 350, 2, "Grilled squid with soy-calamansi dip."],
+          ["Pinakbet", "Mains", 220, 2, "Mixed vegetables with bagoong."],
+          ["Garlic rice", "Rice and noodles", 60, 1, ""],
+          ["Boodle set for 4", "Sets", 1650, 4, "Grilled fish, squid, shrimp, pork, vegetables and rice on banana leaves."],
+          ["Buko juice", "Drinks", 80, 1, "Fresh young coconut."],
+          ["Halo-halo", "Desserts", 150, 1, "Shaved ice with sweet beans, fruit and leche flan."],
+        ],
+      },
+      {
+        owner: null, status: "approved", name: "Lighthouse Grill", cuisine: "Grill and pancit", address: "Cape Bolinao road, Barangay Patar",
+        openingHours: "11:00 AM - 8:00 PM, closed Mondays", description: "Grilled meats and noodles on the way to the lighthouse. Sample demo listing.",
+        dishes: [
+          ["Pork barbecue (3 sticks)", "Mains", 150, 1, ""],
+          ["Chicken inasal", "Mains", 190, 1, "With garlic rice."],
+          ["Pancit canton", "Rice and noodles", 240, 3, ""],
+          ["Iced tea pitcher", "Drinks", 120, 4, ""],
+        ],
+      },
+      {
+        owner: null, status: "pending", name: "Lola's Carinderia", cuisine: "Home cooking", address: "Poblacion, near the public market",
+        openingHours: "6:00 AM - 2:00 PM", description: "Waiting for the admin's review. Sample demo listing.",
+        dishes: [["Tapsilog", "Mains", 110, 1, ""]],
+      },
+    ];
+    for (const r of restaurants) {
+      const restaurantId = await ctx.db.insert("restaurants", {
+        tenantId, ownerId: r.owner, name: r.name, description: r.description, cuisine: r.cuisine, address: r.address,
+        openingHours: r.openingHours, phone: null, status: r.status, acceptsPreorders: r.status === "approved",
+      });
+      for (const [name, category, price, serves, description] of r.dishes) {
+        await ctx.db.insert("menuItems", { tenantId, restaurantId, name, description, category, price: pesos(price), serves, available: true });
+      }
+    }
+
     return { seeded: true, drivers: driverIds.length, resorts: resortRows.length, tours: tourRows.length, guides: guideRows.length };
 }
 
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "reviews", "reports",
-  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews",
+  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantOrders", "gatewayCharges",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {

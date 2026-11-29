@@ -3,6 +3,8 @@ export const ROLES = [
   "driver",
   "guide",
   "resort",
+  /** Restaurant owner (P2-12): profile, menu and, later, pre-orders and refund claims. */
+  "restaurant",
   "toda_dispatcher",
   "admin",
   /** All admin rights plus the data console (browse every table, edit reference data). Granted only by a server command. */
@@ -17,7 +19,7 @@ export const MOBILE_ROLES = ["tourist", "driver", "guide"] as const satisfies re
 export type MobileRole = (typeof MOBILE_ROLES)[number];
 
 /** Roles served by the single web app. */
-export const WEB_ROLES = ["resort", "toda_dispatcher", "admin", "super_admin", "lgu_viewer", "accountant"] as const satisfies readonly Role[];
+export const WEB_ROLES = ["resort", "restaurant", "toda_dispatcher", "admin", "super_admin", "lgu_viewer", "accountant"] as const satisfies readonly Role[];
 export type WebRole = (typeof WEB_ROLES)[number];
 
 export type Permission =
@@ -33,6 +35,7 @@ export type Permission =
   | "guide:manage_availability"
   | "resort:manage_listing"
   | "resort:request_pickup"
+  | "restaurant:manage_listing"
   | "verification:manage"
   | "fares:edit"
   | "queue_rules:edit"
@@ -74,6 +77,7 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
   driver: ["queue:check_in", "offer:respond", "trip:run", "earnings:view_own"],
   guide: ["guide:manage_availability", "offer:respond", "earnings:view_own"],
   resort: ["resort:manage_listing", "resort:request_pickup"],
+  restaurant: ["restaurant:manage_listing"],
   toda_dispatcher: ["queue:view", "queue:check_in", "offer:respond_for_driver"],
   admin: ADMIN_PERMISSIONS,
   super_admin: [...ADMIN_PERMISSIONS, "data:browse", "data:edit"],

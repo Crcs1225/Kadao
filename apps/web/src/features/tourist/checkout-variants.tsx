@@ -1,0 +1,145 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import type { Id } from "@kadao/backend/dataModel";
+import { useMutation, useQuery } from "convex/react";
+import { BedDouble, CalendarDays } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+
+import { errorText } from "@/lib/errors";
+import { pesoExact } from "@/lib/format";
+
+import { CheckoutSteps, PayMethods, PayPanel, SummaryCard, type PayMethod } from "./checkout-parts";
+import { OrderLines } from "./restaurant-pages";
+import { PageTitle } from "./tourist-ui";
+
+/** Shared submit state: one payment at a time, demo failure, errors. */
+function usePay(pay: (simulateFailure: boolean) => Promise<{ status: "paid" | "failed" }>, onPaid: () => void) {
+  const [error, setError] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
+  const inFlight = useRef(false);
+  const submit = async (simulateFailure = false) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setError(null);
+    setPaying(true);
+    try {
+      const r = await pay(simulateFailure);
+      if (r.status === "failed") setError("Payment did not go through. You were not charged. Try again or use another method.");
+      else onPaid();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      inFlight.current = false;
+      setPaying(false);
+    }
+  };
+  return { error, paying, submit };
+}
+
+/** Restaurant pre-order: the whole order + Kadao's fee online. Credit can pay only the fee. */
+export function RestaurantCheckoutPage() {
+  const { orderId } = useParams<{ orderId: Id<"restaurantOrders"> }>();
+  const router = useRouter();
+  const o = useQuery(api.restaurantOrders.get, { orderId });
+  const credit = useQuery(api.bookings.creditBalance, {});
+  const payOrder = useMutation(api.restaurantOrders.pay);
+  const [method, setMethod] = useState<PayMethod>("gcash");
+  const detail = `/dashboard/restaurants/orders/${orderId}`;
+  const { error, paying, submit } = usePay((simulateFailure) => payOrder({ orderId, method, simulateFailure }), () => router.replace(detail));
+
+  useEffect(() => {
+    if (o && o.status !== "pending_payment") router.replace(detail);
+  }, [o, detail, router]);
+  if (!o || credit === undefined || o.status !== "pending_payment") return <p className="text-muted">Loading…</p>;
+
+  const creditApplied = Math.min(credit, o.quote.bookingFee);
+  const dueNow = o.quote.total - creditApplied;
+  return (
+    <div className="min-w-0">
+      <CheckoutSteps first="Menu and visit" />
+      <PageTitle title="Checkout">You pay the whole order and Kadao&apos;s booking fee now. The meal is held for the restaurant until you are served; cancel before the kitchen starts for a full refund.</PageTitle>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <SummaryCard title={o.restaurant.name} type={{ kind: "restaurant" }}>
+          <p className="mb-4 flex items-center gap-2 text-sm text-muted"><CalendarDays size={16} aria-hidden />{o.date} at {o.time} · {o.pax} pax</p>
+          <OrderLines o={o} />
+        </SummaryCard>
+        <PayPanel
+          methods={<PayMethods value={method} onChange={setMethod} disabled={paying} label="Pay with" />}
+          lines={[
+            { label: "Order (to the restaurant)", amount: o.quote.itemsTotal },
+            { label: "Kadao booking fee", amount: o.quote.bookingFee },
+            ...(creditApplied ? [{ label: "Kadao credit (fee only)", amount: creditApplied, tone: "credit" as const }] : []),
+          ]}
+          dueNow={dueNow}
+          error={error}
+          paying={paying}
+          payLabel={`Pay ${pesoExact(dueNow)}`}
+          onPay={() => void submit(false)}
+          onFail={() => void submit(true)}
+          backHref="/dashboard/restaurants"
+          backLabel="Back to restaurants"
+          note="Demo checkout: no real money moves. Kadao credit can pay the booking fee only, never the meal."
+        />
+      </div>
+    </div>
+  );
+}
+
+const PLACE_LABEL = { resort: "resort", hotel: "hotel", transient: "transient" } as const;
+
+/** Stay: deposit + Kadao's fee online once the place confirmed; the rest at check-in. */
+export function StayCheckoutPage() {
+  const { stayId } = useParams<{ stayId: Id<"resortBookings"> }>();
+  const router = useRouter();
+  const stay = useQuery(api.resorts.getStay, { resortBookingId: stayId });
+  const credit = useQuery(api.bookings.creditBalance, {});
+  const payDeposit = useMutation(api.resorts.payStayDeposit);
+  const [method, setMethod] = useState<PayMethod>("gcash");
+  const { error, paying, submit } = usePay((simulateFailure) => payDeposit({ resortBookingId: stayId, method, simulateFailure }), () => router.replace("/dashboard/stays"));
+
+  useEffect(() => {
+    if (stay && !stay.depositDue) router.replace("/dashboard/stays");
+  }, [stay, router]);
+  if (!stay || credit === undefined || !stay.depositDue || !stay.stayQuote) return <p className="text-muted">Loading…</p>;
+
+  const q = stay.stayQuote;
+  const creditApplied = Math.min(credit, q.bookingFee);
+  const dueNow = q.dueNow - creditApplied;
+  return (
+    <div className="min-w-0">
+      <CheckoutSteps first="Request confirmed" />
+      <PageTitle title="Secure your stay">{stay.resortName} confirmed your dates. Pay the deposit and Kadao&apos;s fee now; the rest is paid at check-in.</PageTitle>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <SummaryCard title={stay.resortName} type={{ kind: "stay", place: stay.resortKind }}>
+          <p className="flex items-center gap-2 text-sm text-ink"><BedDouble size={16} className="text-primary" aria-hidden />{stay.roomName} · {q.nights} {q.nights === 1 ? "night" : "nights"}</p>
+          <p className="mt-1 flex items-center gap-2 text-sm text-muted"><CalendarDays size={16} aria-hidden />{stay.checkIn} to {stay.checkOut}</p>
+          <dl className="mt-4 space-y-1 rounded-2xl bg-white p-4 text-sm">
+            <div className="flex justify-between"><dt>{stay.nightlyRate ? `${pesoExact(stay.nightlyRate)} × ${q.nights}` : "Stay"}</dt><dd className="tabular-nums">{pesoExact(q.stayTotal)}</dd></div>
+            <div className="flex justify-between text-muted"><dt>Deposit now</dt><dd className="tabular-nums">{pesoExact(q.deposit)}</dd></div>
+            <div className="flex justify-between text-muted"><dt>At check-in</dt><dd className="tabular-nums">{pesoExact(q.dueAtCheckIn)}</dd></div>
+          </dl>
+        </SummaryCard>
+        <PayPanel
+          methods={<PayMethods value={method} onChange={setMethod} disabled={paying} label="Pay with" />}
+          lines={[
+            { label: `Deposit (to the ${PLACE_LABEL[stay.resortKind]})`, amount: q.deposit },
+            { label: "Kadao booking fee", amount: q.bookingFee },
+            ...(creditApplied ? [{ label: "Kadao credit (fee only)", amount: creditApplied, tone: "credit" as const }] : []),
+          ]}
+          dueNow={dueNow}
+          later={{ label: "Pay at check-in", amount: q.dueAtCheckIn }}
+          error={error}
+          paying={paying}
+          payLabel={`Pay ${pesoExact(dueNow)} deposit and fee`}
+          onPay={() => void submit(false)}
+          onFail={() => void submit(true)}
+          backHref="/dashboard/stays"
+          backLabel="Back to stays"
+          note="Demo checkout: no real money moves. Cancelling after paying follows the place's own terms; contact them first."
+        />
+      </div>
+    </div>
+  );
+}

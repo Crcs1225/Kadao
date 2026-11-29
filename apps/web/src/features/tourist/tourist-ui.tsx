@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 
+import { Pill, type Tone } from "@/components/ui/console-ui";
 import { pesoExact } from "@/lib/format";
 
 /** Shared look of the tourist area: glass cards on cream, pill buttons, booking status labels. */
@@ -14,15 +15,6 @@ export const button = {
 };
 
 export const input = "min-h-11 w-full rounded-2xl border border-line bg-white px-4 text-sm text-ink outline-none focus:ring-2 focus:ring-primary/20";
-
-type Tone = "primary" | "success" | "warning" | "neutral" | "danger";
-const TONE: Record<Tone, string> = {
-  primary: "bg-primary-soft text-primary",
-  success: "bg-success-soft text-success",
-  warning: "bg-warning-soft text-warning",
-  neutral: "bg-cream text-muted",
-  danger: "bg-danger-soft text-danger",
-};
 
 export const STATUS: Record<string, { label: string; tone: Tone }> = {
   pending_payment: { label: "Unpaid", tone: "warning" },
@@ -41,15 +33,35 @@ export const ACTIVE = new Set(["pending_payment", "offering", "accepted", "in_pr
 
 export function StatusPill({ status }: { status: string }) {
   const s = STATUS[status] ?? STATUS.offering!;
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[s.tone]}`}>{s.label}</span>;
+  return <Pill tone={s.tone}>{s.label}</Pill>;
 }
 
-export function PageTitle({ title, children }: { title: string; children?: React.ReactNode }) {
+export function PageTitle({ title, children, actions }: { title: string; children?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <header className="mb-8">
-      <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{title}</h1>
-      {children ? <p className="mt-2 max-w-2xl text-muted">{children}</p> : null}
+    <header className="mb-6 flex flex-wrap items-start justify-between gap-4 sm:mb-8">
+      <div className="min-w-0">
+        <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{title}</h1>
+        {children ? <p className="mt-2 max-w-2xl text-muted">{children}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
+  );
+}
+
+export function LoadOlder({
+  status, onLoad, label,
+}: {
+  status: "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
+  onLoad: () => void;
+  label: string;
+}) {
+  if (status !== "CanLoadMore" && status !== "LoadingMore") return null;
+  return (
+    <div className="mt-4 flex justify-center">
+      <button type="button" className={button.outline} disabled={status === "LoadingMore"} onClick={onLoad}>
+        {status === "LoadingMore" ? "Loading?" : label}
+      </button>
+    </div>
   );
 }
 
@@ -78,6 +90,7 @@ export function FareBreakdown({
   fare,
   bookingFee,
   total,
+  deposit = 0,
   creditApplied = 0,
   overtime = 0,
   kind = "ride",
@@ -86,6 +99,7 @@ export function FareBreakdown({
   fare: number;
   bookingFee: number;
   total: number;
+  deposit?: number;
   creditApplied?: number;
   overtime?: number;
   kind?: "ride" | "tour";
@@ -96,6 +110,7 @@ export function FareBreakdown({
       <Row label={kind === "tour" ? "Tour package" : "TODA fare"} hint="Cash to the driver after the trip" value={pesoExact(fare)} />
       {overtime > 0 ? <Row label="Extra time (confirmed)" hint="Cash to the driver" value={pesoExact(overtime)} /> : null}
       <Row label={kind === "tour" ? "Tour service fee" : "Booking fee"} hint="Paid online (GCash or Maya)" value={pesoExact(bookingFee)} />
+      {deposit > 0 ? <Row label="Deposit" value={pesoExact(deposit)} /> : null}
       {creditApplied > 0 ? <Row label="Credit applied" value={`−${pesoExact(creditApplied)}`} /> : null}
       <div className="my-2 border-t border-line" />
       <Row label={creditApplied > 0 ? "Total after credit" : "Total"} value={pesoExact(total + overtime - creditApplied)} strong />

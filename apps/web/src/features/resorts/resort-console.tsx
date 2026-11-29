@@ -12,6 +12,8 @@ import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { errorText } from "@/lib/errors";
 import { manilaAt, manilaDate, manilaToday, peso } from "@/lib/format";
 
+import { ResortLocationForm } from "./resort-location-form";
+
 const PICKUP_STATUS: Record<string, string> = {
   offering: "Finding a TODA driver",
   accepted: "Driver on the way",
@@ -98,6 +100,8 @@ export function ResortConsole() {
                   {d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "?"}.` : d.resort.permit ? "Business permit in process: guests can only send inquiries." : "No business permit on file: guests can only send inquiries."} Permit changes are recorded by the admin.
                 </p>
               </div>
+              <ResortLocationForm location={d.resort.location} />
+              <DepositForm current={d.resort.depositPercent} />
             </Section>
             <Section title="Rooms" count={d.rooms.length}>
               <ul className="divide-y divide-line text-sm">
@@ -210,3 +214,28 @@ export function ResortConsole() {
     </div>
   );
 }
+
+/** The place's own deposit for online bookings; Kadao adds only its flat booking fee. */
+function DepositForm({ current }: { current: number | null }) {
+  const save = useMutation(api.resorts.setDepositPercent);
+  const [value, setValue] = useState(current === null ? "" : String(current));
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const n = Number(value);
+  const valid = value.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 100;
+  return (
+    <div className="mt-4 rounded-input border border-line p-3 text-sm">
+      <label className="block font-semibold text-ink" htmlFor="deposit-percent">Deposit for online bookings (%)</label>
+      <p className="mb-2 text-xs text-muted">Guests pay this share of the stay online after you confirm, plus Kadao&apos;s booking fee; the rest at check-in. {current === null ? "Not set: the town default (30%) applies." : ""}</p>
+      <div className="flex items-center gap-2">
+        <input id="deposit-percent" inputMode="numeric" className="h-10 w-24 rounded-input border border-line px-3" value={value} onChange={(e) => { setValue(e.target.value); setState("idle"); }} />
+        <button type="button" className="min-h-10 rounded-input bg-primary px-3 font-bold text-white disabled:opacity-50" disabled={!valid || state === "saving"}
+          onClick={() => { setState("saving"); save({ depositPercent: n }).then(() => setState("saved"), () => setState("error")); }}>
+          {state === "saving" ? "Saving…" : "Save"}
+        </button>
+        {state === "saved" ? <span role="status" className="text-success">Saved. Applies to new requests.</span> : null}
+        {state === "error" ? <span role="alert" className="text-danger">Could not save. Use a whole number from 0 to 100.</span> : null}
+      </div>
+    </div>
+  );
+}
+
