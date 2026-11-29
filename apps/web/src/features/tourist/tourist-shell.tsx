@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Car, Compass, KeyRound, LayoutDashboard, ListChecks, LogOut, Map as MapIcon, UserCheck } from "lucide-react";
+import { Car, Compass, KeyRound, LayoutDashboard, ListChecks, LogOut, Map as MapIcon, UserCheck, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -17,6 +17,7 @@ const NAV = [
   { href: "/dashboard/tours", label: "Tours", icon: MapIcon },
   { href: "/dashboard/bookings", label: "My bookings", icon: ListChecks },
   { href: "/dashboard/guides", label: "Guide tours", icon: UserCheck },
+  { href: "/dashboard/cash-out", label: "Cash out credit", icon: Wallet },
   { href: "/discover", label: "Explore Bolinao", icon: Compass },
   { href: "/dashboard/account", label: "Account", icon: KeyRound },
 ] as const;

@@ -95,7 +95,7 @@ const MESSAGES: Record<string, string> = {
   invalid_payout: "Enter the account name and the GCash, Maya or bank account number.",
   invalid_reference: "Enter the transfer reference from GCash, Maya or the bank.",
   invalid_reason: "Write a short reason (3 to 500 characters).",
-  refund_already_open: "This customer already has an open cash-out request. Answer it in Cash-out requests.",
+  refund_already_open: "There is already an open cash-out request for this account. It has to be answered first.",
   refund_not_open: "This request was already answered.",
   own_cashout: "You cannot record a cash-out for your own account.",
 };
