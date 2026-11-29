@@ -1,0 +1,270 @@
+import { paginationOptsValidator } from "convex/server";
+import { ConvexError, v } from "convex/values";
+
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { audit } from "./lib/audit";
+import { requirePermission, requireProfile } from "./lib/auth";
+import { appendCredit, availableCredit } from "./lib/ledger";
+
+/**
+ * P1-15: refunds and cash-outs of in-app credit (docs/architecture/payments.md).
+ *
+ * A cancelled paid booking already returns its fee as credit (bookings.cancel). A customer can then
+ * ask for that credit in cash. For the MVP staff send the money by hand to the customer's own
+ * GCash, Maya or bank account and record the transfer reference here; that writes a
+ * `debit_cash_refund` ledger entry and an audit entry. Credit is never edited directly.
+ */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** More than this many requests in 30 days flags the next one for admin review. */
+const REQUESTS_BEFORE_FLAG = 2;
+const MAX_LIST = 500;
+
+const payout = v.object({
+  method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")),
+  accountName: v.string(),
+  accountNumber: v.string(),
+});
+type Payout = { method: "gcash" | "maya" | "bank"; accountName: string; accountNumber: string };
+
+function cleanPayout(p: Payout): Payout {
+  const accountName = p.accountName.trim();
+  const accountNumber = p.accountNumber.trim();
+  if (accountName.length < 2 || accountName.length > 80 || accountNumber.length < 4 || accountNumber.length > 40) {
+    throw new ConvexError({ code: "invalid_payout" });
+  }
+  return { method: p.method, accountName, accountNumber };
+}
+
+function cleanText(text: string, code: string, max: number, min = 1) {
+  const t = text.trim();
+  if (t.length < min || t.length > max) throw new ConvexError({ code });
+  return t;
+}
+
+function assertAmount(amount: number, balance: number) {
+  if (!Number.isInteger(amount) || amount <= 0) throw new ConvexError({ code: "invalid_amount" });
+  if (amount > balance) throw new ConvexError({ code: "credit_insufficient", balance });
+}
+
+async function recentRequests(ctx: QueryCtx, profileId: Id<"profiles">, now: number) {
+  const rows = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", profileId)).order("desc").take(20);
+  return rows.filter((r) => r._creationTime >= now - 30 * DAY_MS);
+}
+
+/** How staff can reach a customer: phone if given, and the email they signed up with. */
+const contact = (p: Doc<"profiles"> | null) => ({
+  name: p?.name ?? "Deleted account",
+  phone: p?.phone ?? null,
+  email: p && p.username.includes("@") ? p.username : null,
+});
+
+async function notifyCustomer(ctx: MutationCtx, r: Doc<"refundRequests">, title: string, body: string) {
+  await ctx.db.insert("notifications", { tenantId: r.tenantId, profileId: r.profileId, type: "system", title, body, bookingId: null, read: false });
+}
+
+const peso = (centavos: number) => `₱${(centavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Write the cash-out to the ledger and mark the request sent. The transfer was made by hand. */
+async function markSent(ctx: MutationCtx, staff: Doc<"profiles">, r: Doc<"refundRequests">, paymentRef: string) {
+  const balance = await availableCredit(ctx, r.profileId);
+  assertAmount(r.amount, balance);
+  await appendCredit(ctx, { tenantId: r.tenantId, profileId: r.profileId, kind: "debit_cash_refund", amount: r.amount, ref: r._id }, balance);
+  await ctx.db.patch("refundRequests", r._id, { status: "sent", decidedBy: staff._id, decidedAt: Date.now(), paymentRef });
+  await audit(ctx, {
+    tenantId: r.tenantId, actorId: staff._id, action: "refund.sent", entity: "refundRequests", entityId: r._id,
+    detail: `${peso(r.amount)} to ${r.payout.method} ••••${r.payout.accountNumber.slice(-4)}, ref ${paymentRef}`,
+  });
+  await notifyCustomer(ctx, r, "Cash-out sent", `We sent ${peso(r.amount)} to your ${r.payout.method === "bank" ? "bank account" : r.payout.method === "gcash" ? "GCash" : "Maya"} account. Reference: ${paymentRef}.`);
+}
+
+// ───────────────────────── customer ─────────────────────────
+
+/** A customer asks for (part of) their credit in cash. One open request at a time. */
+export const request = mutation({
+  args: { amount: v.number(), reason: v.string(), payout },
+  handler: async (ctx, args) => {
+    const me = await requireProfile(ctx);
+    if (me.activeRole !== "tourist") throw new ConvexError({ code: "forbidden" });
+    assertAmount(args.amount, await availableCredit(ctx, me._id));
+    const reason = cleanText(args.reason, "invalid_reason", 500, 3);
+    const recent = await recentRequests(ctx, me._id, Date.now());
+    if (recent.some((r) => r.status === "requested")) throw new ConvexError({ code: "refund_already_open" });
+    return await ctx.db.insert("refundRequests", {
+      tenantId: me.tenantId, profileId: me._id, amount: args.amount, reason, payout: cleanPayout(args.payout),
+      status: "requested", source: "customer", flagged: recent.length >= REQUESTS_BEFORE_FLAG,
+    });
+  },
+});
+
+/** The customer's credit balance and their cash-out requests. */
+export const mine = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireProfile(ctx);
+    const rows = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(20);
+    return {
+      balance: await availableCredit(ctx, me._id),
+      requests: rows.map((r) => ({ _id: r._id, at: r._creationTime, amount: r.amount, status: r.status, paymentRef: r.paymentRef ?? null, note: r.note ?? null, method: r.payout.method })),
+    };
+  },
+});
+
+// ───────────────────────── staff ─────────────────────────
+
+/** Headline numbers for the refunds page. */
+export const overview = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "refund:process");
+    const open = await ctx.db.query("refundRequests").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "requested")).take(MAX_LIST + 1);
+    return {
+      openRequests: Math.min(open.length, MAX_LIST),
+      openAmount: open.slice(0, MAX_LIST).reduce((sum, r) => sum + r.amount, 0),
+      flagged: open.filter((r) => r.flagged).length,
+    };
+  },
+});
+
+/** Everyone holding credit, largest balance first, with how to contact them. */
+export const balances = query({
+  args: { search: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "refund:process");
+    // Newest entries first: the first row per account is its latest activity.
+    const entries = await ctx.db.query("ledgerEntries").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).order("desc").take(5000);
+    const lastActivity = new Map<Id<"profiles">, number>();
+    for (const e of entries) if (!lastActivity.has(e.profileId)) lastActivity.set(e.profileId, e._creationTime);
+    const needle = args.search?.trim().toLowerCase();
+    const rows = [];
+    for (const [profileId, at] of lastActivity) {
+      const balance = await availableCredit(ctx, profileId);
+      if (balance <= 0) continue;
+      const p = await ctx.db.get("profiles", profileId);
+      const c = contact(p);
+      if (needle && ![c.name, c.phone ?? "", c.email ?? "", p?.username ?? ""].some((x) => x.toLowerCase().includes(needle))) continue;
+      const open = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", profileId)).filter((q) => q.eq(q.field("status"), "requested")).first();
+      rows.push({ profileId, ...c, balance, lastActivity: at, openRequestId: open?._id ?? null });
+      if (rows.length >= MAX_LIST) break;
+    }
+    return { rows: rows.sort((a, b) => b.balance - a.balance), total: rows.reduce((sum, r) => sum + r.balance, 0), limited: entries.length >= 5000 };
+  },
+});
+
+/** Paid bookings that were cancelled: their fee went back to the customer as credit. */
+export const cancellations = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "refund:process");
+    const result = await ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "cancelled")).order("desc").paginate(args.paginationOpts);
+    const page = [];
+    for (const b of result.page) {
+      const payment = await ctx.db.query("payments").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).filter((q) => q.eq(q.field("status"), "paid")).first();
+      if (!payment) continue; // never paid: nothing to refund
+      const p = await ctx.db.get("profiles", b.touristId);
+      const tour = b.tourId ? await ctx.db.get("tours", b.tourId) : null;
+      page.push({
+        bookingId: b._id, at: b._creationTime, kind: b.kind, item: tour?.name ?? b.dropoffName ?? b.destinationSlug ?? "—",
+        profileId: b.touristId, ...contact(p),
+        method: payment.method,
+        // A fee the resort paid for its guest is not the customer's money: it is not refunded.
+        credited: payment.method === "resort" ? 0 : payment.amount + payment.creditApplied,
+        balance: await availableCredit(ctx, b.touristId),
+      });
+    }
+    return { ...result, page };
+  },
+});
+
+const requestRow = async (ctx: QueryCtx, r: Doc<"refundRequests">) => {
+  const p = await ctx.db.get("profiles", r.profileId);
+  const staff = r.decidedBy ? await ctx.db.get("profiles", r.decidedBy) : null;
+  return {
+    _id: r._id, at: r._creationTime, profileId: r.profileId, ...contact(p), amount: r.amount, reason: r.reason, payout: r.payout,
+    status: r.status, source: r.source, flagged: r.flagged, paymentRef: r.paymentRef ?? null, note: r.note ?? null,
+    decidedAt: r.decidedAt ?? null, decidedBy: staff?.name ?? null, balance: await availableCredit(ctx, r.profileId),
+  };
+};
+
+/** Cash-out requests by status, newest first. */
+export const requests = query({
+  args: { paginationOpts: paginationOptsValidator, status: v.union(v.literal("requested"), v.literal("sent"), v.literal("rejected")) },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "refund:process");
+    const result = await ctx.db.query("refundRequests").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", args.status)).order("desc").paginate(args.paginationOpts);
+    const page = [];
+    for (const r of result.page) page.push(await requestRow(ctx, r));
+    return { ...result, page };
+  },
+});
+
+/** Up to 5,000 sent and rejected cash-outs for a CSV download. */
+export const exportHistory = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "refund:process");
+    const rows = [];
+    for (const status of ["sent", "rejected", "requested"] as const) {
+      const docs = await ctx.db.query("refundRequests").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status)).order("desc").take(5000);
+      for (const r of docs) rows.push(await requestRow(ctx, r));
+    }
+    return rows.sort((a, b) => b.at - a.at);
+  },
+});
+
+/** Mark a customer's request as paid: the money was transferred by hand with this reference. */
+export const send = mutation({
+  args: { requestId: v.id("refundRequests"), paymentRef: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "refund:process");
+    const r = await ctx.db.get("refundRequests", args.requestId);
+    if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "request_not_found" });
+    if (r.status !== "requested") throw new ConvexError({ code: "refund_not_open" });
+    await markSent(ctx, me, r, cleanText(args.paymentRef, "invalid_reference", 80, 3));
+    return null;
+  },
+});
+
+/** Decline a request; the credit stays with the customer and they are told why. */
+export const reject = mutation({
+  args: { requestId: v.id("refundRequests"), reason: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "refund:process");
+    const r = await ctx.db.get("refundRequests", args.requestId);
+    if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "request_not_found" });
+    if (r.status !== "requested") throw new ConvexError({ code: "refund_not_open" });
+    const note = cleanText(args.reason, "invalid_reason", 500, 3);
+    await ctx.db.patch("refundRequests", r._id, { status: "rejected", decidedBy: me._id, decidedAt: Date.now(), note });
+    await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "refund.rejected", entity: "refundRequests", entityId: r._id, detail: note });
+    await notifyCustomer(ctx, r, "Cash-out not sent", `Your cash-out request for ${peso(r.amount)} was declined: ${note} Your credit is still in your account.`);
+    return null;
+  },
+});
+
+/**
+ * Record a cash-out arranged with the customer by phone, SMS or email, after the money was sent by
+ * hand. Same rules as a customer request: amount within the balance, transfer reference required.
+ */
+export const recordCashout = mutation({
+  args: { profileId: v.id("profiles"), amount: v.number(), payout, paymentRef: v.string(), note: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "refund:process");
+    const customer = await ctx.db.get("profiles", args.profileId);
+    if (!customer || customer.tenantId !== me.tenantId) throw new ConvexError({ code: "profile_missing" });
+    if (customer._id === me._id) throw new ConvexError({ code: "own_cashout" });
+    assertAmount(args.amount, await availableCredit(ctx, customer._id));
+    const paymentRef = cleanText(args.paymentRef, "invalid_reference", 80, 3);
+    const note = args.note?.trim() ? cleanText(args.note, "invalid_reason", 500) : "Arranged with the customer by staff";
+    // A customer who already asked: this cash-out answers that request instead of adding another.
+    const open = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", customer._id)).filter((q) => q.eq(q.field("status"), "requested")).first();
+    if (open) throw new ConvexError({ code: "refund_already_open" });
+    const recent = await recentRequests(ctx, customer._id, Date.now());
+    const requestId = await ctx.db.insert("refundRequests", {
+      tenantId: me.tenantId, profileId: customer._id, amount: args.amount, reason: note, payout: cleanPayout(args.payout),
+      status: "requested", source: "staff", flagged: recent.length >= REQUESTS_BEFORE_FLAG,
+    });
+    await markSent(ctx, me, (await ctx.db.get("refundRequests", requestId))!, paymentRef);
+    return requestId;
+  },
+});

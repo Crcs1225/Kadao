@@ -31,4 +31,5 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 | **Activity log** | Append-only record of admin and system actions (who, what, before/after). Shown to admins at `/admin/activity`. | `auditLog`, `audit()` |
 | **Net booking fees** | Booking fees (and deposits) charged online, with credit or by a resort, minus those refunded to credit. Kadao's sales. Cash fares are never sales. | `SalesTotals.netFees` |
 | **Kadao revenue** | Kadao's part of the fee once a trip is completed (or the tourist did not show), plus fees kept on cancelled resort pick-ups. | `SalesTotals.platformRevenue`, `saleRevenue()` |
+| **Cash-out** | Paying a customer's in-app credit back in cash to their own GCash, Maya or bank account. For now sent by hand; staff record the transfer reference. | `refundRequests`, `debit_cash_refund` |
 | **Reference data** | Data with no money, fairness or trip rules: destinations, terminals, tours, resorts, rooms, notifications. The only data the data console can change. | `data.ts` `TABLES` |

@@ -69,6 +69,7 @@ const ADMIN_PERMISSIONS: readonly Permission[] = [
   "demo:reset",
   "audit:view",
   "sales:view",
+  "refund:process",
 ];
 
 const PERMISSIONS: Record<Role, readonly Permission[]> = {

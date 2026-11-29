@@ -536,7 +536,38 @@ export default defineSchema({
     amount: v.number(),
     ref: v.string(),
     balanceAfter: v.optional(v.number()),
-  }).index("by_profileId", ["profileId"]),
+  })
+    .index("by_profileId", ["profileId"])
+    .index("by_tenantId", ["tenantId"]),
+
+  /**
+   * P1-15: cash-out of in-app credit to the customer's own GCash, Maya or bank account. The transfer
+   * is made by hand (MVP); the staff member records its reference, which writes `debit_cash_refund`.
+   */
+  refundRequests: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    amount: v.number(),
+    reason: v.string(),
+    payout: v.object({
+      method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")),
+      accountName: v.string(),
+      accountNumber: v.string(),
+    }),
+    status: v.union(v.literal("requested"), v.literal("sent"), v.literal("rejected")),
+    /** "customer": asked in the app; "staff": recorded by staff after a call or message. */
+    source: v.union(v.literal("customer"), v.literal("staff")),
+    /** A 3rd (or later) request within 30 days: admin review. */
+    flagged: v.boolean(),
+    decidedBy: v.optional(v.id("profiles")),
+    decidedAt: v.optional(v.number()),
+    /** Reference of the manual transfer (GCash/Maya/bank). */
+    paymentRef: v.optional(v.string()),
+    /** Rejection reason or staff note, shown to the customer when rejected. */
+    note: v.optional(v.string()),
+  })
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_profileId", ["profileId"]),
 
   /** Append-only audit log. */
   auditLog: defineTable({

@@ -253,6 +253,8 @@ Goal: find what breaks before building more.
 - TC-P1-15-04 [auto] Given a 3rd refund request in 30 days, then it is flagged.
 - TC-P1-15-05 [auto] Given any role, when trying to update or delete a ledger entry, then it is denied.
 
+**Status (2026-11-29).** Staff side done early (manual transfers): the admin **Refunds** page (`/admin/refunds`) lists cash-out requests, customers holding credit and paid bookings that were cancelled, with call / SMS / email links; staff record a manual transfer with its reference (`debit_cash_refund` + audit + notification), answer or decline requests, and export the history. Repeated requests are flagged (3rd in 30 days). Backend in `convex/refunds.ts` (tests `refunds.test.ts`: TC-P1-15-02 and -04). Still open: the tourist's "Request cash-out" screen (the `refunds.request` / `refunds.mine` API is ready), the accountant console page, and moving transfers to the payment provider.
+
 ## P1-16 Driver earnings and fee-share payouts
 
 **AC**
