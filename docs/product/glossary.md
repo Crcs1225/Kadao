@@ -23,6 +23,8 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 | **Verification tier** | Resort trust level: `verified`, `pending`, `unverified`. Only verified can book online. | `VerificationTier` |
 | **Fare table version** | An immutable, dated set of fares. Only LGU-approved versions are in force. | `FareTableVersion` |
 | **Trip code** | Short code / QR the tourist shows to start or end a trip offline. | `trip_code` |
+| **Free listing** | A business's profile and bookings on Kadao, free of charge. Booking fees or commissions still apply. | `plan = free` (P2-16) |
+| **Kadao Business** | The monthly subscription that unlocks the business tools (CRM, opt-in promos, reports). First months free at launch. | `plan = business` (P2-16) |
 | **Centavos** | All money is integer centavos. ₱1 = 100. | `Centavos` |
 | **Super admin** | Admin with the data console: browses every table (personal fields hidden until revealed), edits only reference data. Granted only by a server command. | `super_admin` |
 | **Activity log** | Append-only record of admin and system actions (who, what, before/after). Shown to admins at `/admin/activity`. | `auditLog`, `audit()` |

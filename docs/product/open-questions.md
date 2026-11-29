@@ -23,3 +23,6 @@ Each question blocks specific roadmap tasks. Close a question by recording the a
 | Q15 | Tourist no-show waiting period and deposit/fee terms | TODA | P1-09 | Open |
 | Q16 | Can private rooms be listed? | LGU, tourism office | Phase 2 | Open |
 | Q17 | Are motorbike drivers allowed, under which rules? | TODA, LGU | Phase 2 | Open |
+| Q19 | Kadao Business price: is ₱200/month right for Bolinao restaurants, resorts and transients? Should hotels and larger resorts pay more (for example ₱500)? Founding-partner price lock? Ask 5–10 businesses before launch. | Businesses, internal | P2-16, P2-19 | Open |
+| Q20 | CRM data sharing: consent wording for sharing a tourist's contact with a business, opt-in for promos, data-sharing clause in the business contract (with Q10). | Lawyer | P2-17, P2-19 | Open |
+| Q21 | BIR invoicing for subscriptions, booking fees and commissions; when Kadao must register for VAT (threshold); withholding by businesses on fees paid to Kadao. | Tax adviser | P2-16 | Open |
