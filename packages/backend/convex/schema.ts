@@ -294,7 +294,9 @@ export default defineSchema({
     text: v.string(),
     photoIds: v.array(v.id("_storage")),
     status: v.union(v.literal("open"), v.literal("resolved")),
-  }).index("by_tenantId_and_status", ["tenantId", "status"]),
+  })
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_bookingId_and_reporterId", ["bookingId", "reporterId"]),
 
   /** Booking-fee payments. Demo uses a mock provider; Phase 1 uses the GCash/Maya aggregator (webhook). */
   payments: defineTable({

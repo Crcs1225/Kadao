@@ -243,7 +243,7 @@ function DriverHome() {
               <Button
                 title={`End trip · ${pesoExact(cashToCollect(trip))} received`}
                 loading={busy === 'end'}
-                onPress={() => void run('end', () => endTrip({ bookingId: trip.bookingId, clientEventId: `${trip.bookingId}:end` }))}
+                onPress={() => void run('end', () => endTrip({ bookingId: trip.bookingId, clientEventId: `${trip.bookingId}:end`, cashShown: cashToCollect(trip) }))}
               />
             )}
           </Card>

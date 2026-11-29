@@ -15,12 +15,14 @@ export async function tenantBySlug(ctx: QueryCtx, slug: string): Promise<Doc<"te
 
 /** Latest approved settings version effective on `onDate` (tenant-local YYYY-MM-DD). */
 export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onDate: string) {
-  const versions = await ctx.db
-    .query("settingsVersions")
-    .withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id))
-    .order("desc")
-    .take(50);
-  const doc = versions.find((s) => s.approvalRef !== null && s.effectiveFrom <= onDate);
+  // Newest first, stopping at the first match: drafts and future versions cannot push it out of reach.
+  let doc: Doc<"settingsVersions"> | null = null;
+  for await (const s of ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc")) {
+    if (s.approvalRef !== null && s.effectiveFrom <= onDate) {
+      doc = s;
+      break;
+    }
+  }
   if (!doc) throw new ConvexError({ code: "no_settings_in_force", onDate });
   const config: TenantConfig = { id: tenant.slug, name: tenant.name, timezone: tenant.timezone, ...doc.settings };
   return { version: doc.version, config };
@@ -46,11 +48,11 @@ export async function tourCutoffFor(ctx: QueryCtx, booking: Doc<"bookings">) {
 }
 
 export async function fareTableFor(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string): Promise<FareTableVersion> {
-  const docs = await ctx.db
-    .query("fareTables")
-    .withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId))
-    .order("desc")
-    .take(50);
+  // Every approved version counts (an older version can have the later effective date); drafts are skipped.
+  const docs: Doc<"fareTables">[] = [];
+  for await (const d of ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId))) {
+    if (d.lguApprovalRef !== null && d.effectiveFrom <= onDate) docs.push(d);
+  }
   const table = fareTableInForce(
     docs.map((d) => ({
       version: d.version,

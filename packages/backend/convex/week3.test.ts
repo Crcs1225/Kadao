@@ -140,9 +140,11 @@ describe("D-08 resorts", () => {
     expect(cove.canBookOnline).toBe(false);
     const detail = (await tourist.query(api.resorts.get, { resortId: cove._id, onDate: today() }))!;
     await expect(tourist.mutation(api.resorts.request, { resortId: cove._id, roomId: detail.rooms[0]!._id, checkIn: plusDays(1), checkOut: plusDays(2) })).rejects.toThrow(/inquiry_only/);
-    // Cove Homestay has no owner account on Kadao: nobody could read an inquiry.
-    expect(detail.canInquire).toBe(false);
-    await expect(tourist.mutation(api.resorts.inquire, { resortId: cove._id, message: "Room for 2?" })).rejects.toThrow(/resort_not_on_kadao/);
+    // The inquiry reaches Cove Homestay's own owner.
+    expect(detail.canInquire).toBe(true);
+    const id = await tourist.mutation(api.resorts.inquire, { resortId: cove._id, message: "Room for 2?" });
+    const owner = await signInAs(t, "resort4");
+    expect((await owner.query(api.resorts.dashboard, { onDate: today() })).requests).toMatchObject([{ _id: id, status: "inquiry" }]);
   });
 
   it("an inquiry reaches the owner, who replies; the tourist sees the reply", async () => {
@@ -566,5 +568,103 @@ describe("week-3 review fixes", () => {
       vi.useRealTimers();
     }
     expect(await t.run((ctx) => ctx.db.query("sosEvents").collect())).toEqual([expect.objectContaining({ lat: null, lng: null, located: false })]);
+  });
+});
+
+// ───────────────────────── second review (regressions) ─────────────────────────
+
+describe("week-3 second review fixes", () => {
+  it("automatic credit checkout never charges the method when the credit is gone", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    await expect(tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash", creditOnly: true })).rejects.toThrow(/credit_insufficient/);
+    expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("pending_payment");
+    expect(await t.run((ctx) => ctx.db.query("payments").collect())).toEqual([]);
+  });
+
+  it("only an applicant can be rejected; an active driver is suspended instead", async () => {
+    const t = await seededBackend();
+    const admin = await signInAs(t, "admin");
+    const drivers = await admin.query(api.admin.drivers, {});
+    const active = drivers.find((d) => d.username === "driver01")!;
+    const applicant = drivers.find((d) => d.username === "driver16")!;
+    await expect(admin.mutation(api.admin.setDriverStatus, { driverId: active._id, status: "rejected" })).rejects.toThrow(/invalid_status_change/);
+    await admin.mutation(api.admin.setDriverStatus, { driverId: applicant._id, status: "rejected" });
+  });
+
+  it("a verified resort with no owner account takes no booking request", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const inn = (await tourist.query(api.catalog.resorts, { tenantSlug: "bolinao", onDate: today() })).find((r) => r.name === "Lighthouse View Inn")!;
+    await t.run((ctx) => ctx.db.patch("resorts", inn._id, { ownerId: null }));
+    const detail = (await tourist.query(api.resorts.get, { resortId: inn._id, onDate: today() }))!;
+    expect(detail).toMatchObject({ tier: "verified", canBookOnline: false, canInquire: false });
+    await expect(tourist.mutation(api.resorts.request, { resortId: inn._id, roomId: detail.rooms[0]!._id, checkIn: plusDays(1), checkOut: plusDays(2) })).rejects.toThrow(/resort_not_on_kadao/);
+  });
+
+  it("approving saves the fares shown and approves them in one step", async () => {
+    const t = await seededBackend();
+    const admin = await signInAs(t, "admin");
+    const tourist = await signInAs(t, "tourist");
+    const current = (await admin.query(api.admin.fareTables, { onDate: today() })).tables[0]!.entries;
+    const withPatar = (fare: number) => current.map((e) => ({ destinationSlug: e.destinationSlug, fare: e.destinationSlug === "patar" ? fare : e.fare }));
+    const { version } = await admin.mutation(api.admin.createFareDraft, { effectiveFrom: today(), entries: withPatar(pesos(70)) });
+    await admin.mutation(api.admin.approveFareTable, { version, approvalRef: "SB-ORD-2026-32", effectiveFrom: today(), entries: withPatar(pesos(75)) });
+    expect((await tourist.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate: today(), destinationSlug: "patar" })).fare).toBe(pesos(75));
+  });
+
+  it("ending a trip with a cash amount that changed meanwhile is refused", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await driverOnDuty(t);
+    const tour = (await tourist.query(api.catalog.tours, { tenantSlug: "bolinao" })).find((x) => x.name === "Sunset & Sand Coastal Trail")!;
+    const bookingId = await tourist.mutation(api.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null });
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+    await acceptAndStart(t, driver, tourist, bookingId);
+    await driver.mutation(api.tours.proposeOvertime, { bookingId, minutesPastCutoff: 30, extraStop: null });
+    const shown = (await tourist.query(api.bookings.get, { bookingId })).quote.fare;
+    const ot = (await tourist.query(api.bookings.get, { bookingId })).overtime!;
+    await tourist.mutation(api.tours.respondOvertime, { bookingId, proposedAt: ot.proposedAt, accept: true });
+    await expect(driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: shown })).rejects.toThrow(/cash_amount_changed/);
+    await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: shown + ot.amount });
+    expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("completed");
+  });
+
+  it("many newer drafts and future versions do not hide the settings and fares in force", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const quote = () => tourist.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate: today(), destinationSlug: "patar" });
+    const before = await quote();
+    await t.run(async (ctx) => {
+      const s = (await ctx.db.query("settingsVersions").first())!;
+      const f = (await ctx.db.query("fareTables").first())!;
+      for (let i = 0; i < 60; i++) {
+        await ctx.db.insert("settingsVersions", { tenantId: s.tenantId, version: 100 + i, effectiveFrom: "2099-01-01", approvalRef: "FUTURE", settings: s.settings });
+        await ctx.db.insert("fareTables", { tenantId: f.tenantId, version: 100 + i, effectiveFrom: today(), lguApprovalRef: null, entries: [] });
+      }
+    });
+    expect(await quote()).toEqual(before);
+  });
+
+  it("a retried report is refused, so it cannot suspend a reinstated driver again", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await driverOnDuty(t);
+    const bookingId = await payRide(tourist);
+    await completeTrip(t, driver, tourist, bookingId);
+    const report = { bookingId, category: "unsafe_driving" as const, text: "Too fast.", photoId: null };
+    await tourist.mutation(api.safety.createReport, report);
+    await expect(tourist.mutation(api.safety.createReport, report)).rejects.toThrow(/already_reported/);
+    expect(await t.run((ctx) => ctx.db.query("reports").collect())).toHaveLength(1);
+  });
+
+  it("impossible calendar dates are refused for a stay", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const patar = (await tourist.query(api.catalog.resorts, { tenantSlug: "bolinao", onDate: today() })).find((r) => r.name === "Patar Seaside Cottages")!;
+    const detail = (await tourist.query(api.resorts.get, { resortId: patar._id, onDate: today() }))!;
+    const year = Number(today().slice(0, 4)) + 1;
+    await expect(tourist.mutation(api.resorts.request, { resortId: patar._id, roomId: detail.rooms[0]!._id, checkIn: `${year}-02-28`, checkOut: `${year}-02-30` })).rejects.toThrow(/invalid_dates/);
   });
 });

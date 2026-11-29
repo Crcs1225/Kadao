@@ -180,16 +180,29 @@ export const updateFareDraft = mutation({
 
 /** D-10: mark a draft approved with the LGU reference. From its effective date it is in force. */
 export const approveFareTable = mutation({
-  args: { version: v.number(), approvalRef: v.string() },
+  args: {
+    version: v.number(),
+    approvalRef: v.string(),
+    /** The fares and date on the approver's screen: saved and approved in one step, so no other edit slips in between. */
+    effectiveFrom: v.optional(v.string()),
+    entries: v.optional(fareEntries),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "fares:edit");
     const t = await fareTableByVersion(ctx, me.tenantId, args.version);
     if (t.lguApprovalRef !== null) throw new ConvexError({ code: "fare_table_approved" });
-    await assertCoversCurrentTable(ctx, me.tenantId, t.entries);
+    if ((args.effectiveFrom === undefined) !== (args.entries === undefined)) throw new ConvexError({ code: "invalid_fare_table" });
+    let { effectiveFrom, entries } = t;
+    if (args.effectiveFrom !== undefined && args.entries !== undefined) {
+      assertDate(args.effectiveFrom);
+      effectiveFrom = args.effectiveFrom;
+      entries = await resolveEntries(ctx, me.tenantId, args.entries);
+    }
+    await assertCoversCurrentTable(ctx, me.tenantId, entries);
     const ref = cleanRef(args.approvalRef);
-    await ctx.db.patch("fareTables", t._id, { lguApprovalRef: ref });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.approve", entity: "fareTables", entityId: String(t.version), detail: `from ${t.effectiveFrom}, ref ${ref}` });
+    await ctx.db.patch("fareTables", t._id, { effectiveFrom, entries, lguApprovalRef: ref });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.approve", entity: "fareTables", entityId: String(t.version), detail: `from ${effectiveFrom}, ref ${ref}` });
     return null;
   },
 });
@@ -220,6 +233,8 @@ export const setDriverStatus = mutation({
     const me = await requirePermission(ctx, "verification:manage");
     const driver = await ctx.db.get("drivers", args.driverId);
     if (!driver || driver.tenantId !== me.tenantId) throw new ConvexError({ code: "driver_not_found" });
+    // Rejecting is for applicants. An active driver is suspended, which keeps a trip under way finishable.
+    if (args.status === "rejected" && driver.status !== "pending") throw new ConvexError({ code: "invalid_status_change", from: driver.status, to: args.status });
     await ctx.db.patch("drivers", driver._id, { status: args.status });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.set_status", entity: "drivers", entityId: driver._id, detail: `${driver.status} -> ${args.status}` });
     if (args.status !== "approved") await takeDriverOffDuty(ctx, { ...driver, status: args.status });

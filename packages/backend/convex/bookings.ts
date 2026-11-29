@@ -85,6 +85,8 @@ export const payBookingFee = mutation({
     bookingId: v.id("bookings"),
     method: v.union(v.literal("gcash"), v.literal("maya")),
     simulateFailure: v.optional(v.boolean()),
+    /** Pay with credit only (the app's automatic checkout): never charge the method instead. */
+    creditOnly: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const { me, booking } = await ownBooking(ctx, args.bookingId);
@@ -94,6 +96,8 @@ export const payBookingFee = mutation({
     const credit = await availableCredit(ctx, me._id);
     const creditApplied = Math.min(credit, fee);
     const toCharge = fee - creditApplied;
+    // The credit was spent elsewhere since the app checked: nothing is written, the tourist chooses again.
+    if (args.creditOnly && toCharge > 0) throw new ConvexError({ code: "credit_insufficient" });
     const reference = `DEMO-${args.method.toUpperCase()}-${booking.tripCode}`;
 
     if (args.simulateFailure && toCharge > 0) {

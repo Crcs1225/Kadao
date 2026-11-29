@@ -15,10 +15,17 @@ function nights(checkIn: string, checkOut: string) {
   return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
 }
 
+/** A real YYYY-MM-DD day (Date.parse would accept 2026-02-30 and roll it over). */
+function isCalendarDate(d: string) {
+  if (!DATE.test(d)) return false;
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+}
+
 /** Check-in from today (tenant-local), check-out after check-in, at most 30 nights. */
 function assertStay(checkIn: string, checkOut: string) {
   const today = localDate(Date.now());
-  if (!DATE.test(checkIn) || !DATE.test(checkOut) || Number.isNaN(Date.parse(checkIn)) || Number.isNaN(Date.parse(checkOut))) {
+  if (!isCalendarDate(checkIn) || !isCalendarDate(checkOut)) {
     throw new ConvexError({ code: "invalid_dates" });
   }
   const n = nights(checkIn, checkOut);
@@ -44,9 +51,9 @@ export const get = query({
       rating: resort.rating,
       ratingCount: resort.ratingCount,
       tier,
-      canBookOnline: canBookOnline(tier),
-      // Listings without an owner account on Kadao have nobody to read an inquiry.
-      canInquire: resort.ownerId !== null && resort.ownerId !== undefined,
+      // Listings without an owner account on Kadao have nobody to confirm a request or read an inquiry.
+      canBookOnline: canBookOnline(tier) && !!resort.ownerId,
+      canInquire: !!resort.ownerId,
       rooms: rooms.map((r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity })),
     };
   },
@@ -61,12 +68,13 @@ export const request = mutation({
     const room = await ctx.db.get("rooms", args.roomId);
     if (!resort || resort.tenantId !== me.tenantId || !room || room.resortId !== resort._id) throw new ConvexError({ code: "unknown_resort" });
     if (!canBookOnline(verificationTier(resort.permit, localDate(Date.now())))) throw new ConvexError({ code: "inquiry_only" });
+    if (!resort.ownerId) throw new ConvexError({ code: "resort_not_on_kadao" });
     assertStay(args.checkIn, args.checkOut);
     const id = await ctx.db.insert("resortBookings", {
       tenantId: resort.tenantId, resortId: resort._id, roomId: room._id, touristId: me._id,
       checkIn: args.checkIn, checkOut: args.checkOut, status: "requested", pickupBookingId: null,
     });
-    if (resort.ownerId) await notifyProfile(ctx, resort.ownerId, resort.tenantId, "New booking request", `${room.name}, ${args.checkIn} to ${args.checkOut}. Confirm or decline in the resort console.`);
+    await notifyProfile(ctx, resort.ownerId, resort.tenantId, "New booking request", `${room.name}, ${args.checkIn} to ${args.checkOut}. Confirm or decline in the resort console.`);
     return id;
   },
 });

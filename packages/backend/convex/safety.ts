@@ -68,6 +68,9 @@ export const createReport = mutation({
       const meta = await ctx.db.system.get("_storage", args.photoId);
       if (!meta || !meta.contentType?.startsWith("image/") || meta.size > 10 * 1024 * 1024) throw new ConvexError({ code: "invalid_photo" });
     }
+    // One report per booking: a retried submit must not file (and suspend) twice.
+    const existing = await ctx.db.query("reports").withIndex("by_bookingId_and_reporterId", (q) => q.eq("bookingId", booking._id).eq("reporterId", me._id)).first();
+    if (existing) throw new ConvexError({ code: "already_reported" });
     const { serious } = REPORT_CATEGORIES[args.category];
     const reportId = await ctx.db.insert("reports", {
       tenantId: booking.tenantId,

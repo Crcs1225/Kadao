@@ -33,7 +33,7 @@ export default function Checkout() {
   useEffect(() => {
     if (coveredByCredit && !autoConfirmed.current) {
       autoConfirmed.current = true;
-      void submit();
+      void submit(false, true);
     }
   });
 
@@ -54,14 +54,15 @@ export default function Checkout() {
   const creditApplied = Math.min(credit, fee);
   const toPay = fee - creditApplied;
 
-  async function submit(simulateFailure = false) {
+  /** creditOnly: the automatic path. If the credit is gone meanwhile, nothing is charged and the form shows. */
+  async function submit(simulateFailure = false, creditOnly = false) {
     if (!booking) return;
     if (inFlight.current) return;
     inFlight.current = true;
     setError(null);
     setPaying(true);
     try {
-      const r = await pay({ bookingId, method, simulateFailure });
+      const r = await pay({ bookingId, method, simulateFailure, creditOnly });
       if (r.status === 'failed') setError('Payment did not go through. You were not charged. Try again or use another method.');
       else router.replace({ pathname: '/tourist/booking/[bookingId]', params: { bookingId } });
     } catch (e) {

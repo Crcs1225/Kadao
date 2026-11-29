@@ -139,7 +139,13 @@ export async function seedDemo(ctx: MutationCtx) {
     await ctx.db.insert("notifications", { tenantId, profileId: touristId, type: "system", title: "Welcome to Kadao", body: "Book TODA rides at official rates. Pay the booking fee online and the fare in cash to your driver.", bookingId: null, read: false });
     await ctx.db.insert("notifications", { tenantId, profileId: touristId, type: "system", title: "Safety update", body: "All affiliated TODA drivers are verified by TODA and the admin before they receive bookings.", bookingId: null, read: false });
 
-    const resortOwner = await profile("resort", "Demo Resort Owner", ["resort"]);
+    // Every listing has an owner account, so requests and inquiries always reach someone.
+    const resortOwners = [
+      await profile("resort", "Demo Resort Owner", ["resort"]),
+      await profile("resort2", "Lighthouse View Inn Owner", ["resort"]),
+      await profile("resort3", "Falls Garden Rooms Owner", ["resort"]),
+      await profile("resort4", "Cove Homestay Owner", ["resort"]),
+    ];
     const resortRows = [
       { name: "Patar Seaside Cottages", rating: 4.6, zone: "patar", permit: { status: "on_file" as const, expiresOn: "2027-12-31" },
         description: "Beachfront cottages on Patar's white sand, a short walk from the lighthouse road." },
@@ -153,7 +159,7 @@ export async function seedDemo(ctx: MutationCtx) {
     for (const [i, r] of resortRows.entries()) {
       const resortId = await ctx.db.insert("resorts", {
         tenantId,
-        ownerId: i === 0 ? resortOwner : null,
+        ownerId: resortOwners[i]!,
         name: r.name,
         description: r.description,
         fareDestinationSlug: r.zone,

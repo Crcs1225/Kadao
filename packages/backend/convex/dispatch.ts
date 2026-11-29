@@ -192,9 +192,11 @@ async function startAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, tri
   return null;
 }
 
-async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, clientEventId: string) {
+async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, clientEventId: string, cashShown: number | undefined) {
   if (booking.status === "completed") return null;
   if (booking.status !== "in_progress") throw new ConvexError({ code: "cannot_end", status: booking.status });
+  // The cash confirmed must be the amount owed now (the tourist may have just confirmed overtime).
+  if (cashShown !== undefined && cashShown !== cashFor(booking)) throw new ConvexError({ code: "cash_amount_changed", amount: cashFor(booking) });
   await recordEvent(ctx, booking, clientEventId, "trip_ended");
   await ctx.db.patch("bookings", booking._id, { status: "completed" });
   await ctx.db.patch("drivers", driver._id, { tripCount: driver.tripCount + 1 });
@@ -215,11 +217,11 @@ export const startTrip = mutation({
 
 /** End the trip and confirm the cash fare was received. The driver checks in again for the next booking. */
 export const endTrip = mutation({
-  args: { bookingId: v.id("bookings"), clientEventId: v.string() },
+  args: { bookingId: v.id("bookings"), clientEventId: v.string(), cashShown: v.optional(v.number()) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { booking, driver } = await ownTrip(ctx, args.bookingId, true);
-    return await endAssignedTrip(ctx, booking, driver, args.clientEventId);
+    return await endAssignedTrip(ctx, booking, driver, args.clientEventId, args.cashShown);
   },
 });
 
@@ -343,12 +345,12 @@ export const startTripForDriver = mutation({
 });
 
 export const endTripForDriver = mutation({
-  args: { bookingId: v.id("bookings"), cashReceived: v.boolean(), clientEventId: v.string() },
+  args: { bookingId: v.id("bookings"), cashReceived: v.boolean(), clientEventId: v.string(), cashShown: v.optional(v.number()) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { booking, driver } = await requireAssistedTrip(ctx, args.bookingId);
     if (!args.cashReceived) throw new ConvexError({ code: "cash_confirmation_required" });
-    return await endAssignedTrip(ctx, booking, driver, args.clientEventId);
+    return await endAssignedTrip(ctx, booking, driver, args.clientEventId, args.cashShown);
   },
 });
 

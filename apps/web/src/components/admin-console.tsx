@@ -276,13 +276,10 @@ function FaresPanel() {
                     <button
                       disabled={pending || !draftEntries || !edit.approvalRef.trim()}
                       className={btn.primary}
-                      title="Saves the fares and date shown, then approves them"
+                      title="Saves the fares and date shown and approves them, in one step"
                       onClick={() =>
-                        void run(async () => {
-                          // Approve exactly what is on screen: save unsaved edits first.
-                          await saveDraft();
-                          await approve({ version: t.version, approvalRef: edit.approvalRef });
-                        })
+                        // Approve exactly what is on screen, in one transaction.
+                        void run(() => approve({ version: t.version, approvalRef: edit.approvalRef, effectiveFrom: edit.effectiveFrom, entries: draftEntries! }))
                       }
                     >
                       Save and mark approved

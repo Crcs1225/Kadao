@@ -9,6 +9,8 @@ export const peso = (centavos: number) => `₱${(centavos / 100).toLocaleString(
 
 const MESSAGES: Record<string, string> = {
   forbidden: "This account cannot do that.",
+  cash_amount_changed: "The amount to collect changed (extra time was confirmed). Check it and confirm again.",
+  invalid_status_change: "Only an applicant can be rejected. Suspend an active driver instead.",
   invalid_setting: "A value is out of range. Check the highlighted rules.",
   invalid_approval_ref: "Enter the approval reference (ordinance or resolution number).",
   effective_date_in_past: "The effective date cannot be in the past.",

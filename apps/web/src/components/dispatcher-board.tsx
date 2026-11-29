@@ -68,6 +68,8 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
   const [pending, setPending] = useState(false);
   const starting = trip.status === "accepted";
   const canSubmit = starting ? tripCode.trim().length > 0 : cashReceived;
+  // Sent with the confirmation: the server refuses it if the amount changed after it was shown.
+  const cashOwed = trip.fare + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0);
 
   return (
     <form
@@ -80,7 +82,7 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
           try {
             const args = { bookingId: trip.bookingId, clientEventId: crypto.randomUUID() };
             if (starting) await startTrip({ ...args, tripCode });
-            else await endTrip({ ...args, cashReceived });
+            else await endTrip({ ...args, cashReceived, cashShown: cashOwed });
           } finally {
             setPending(false);
           }
@@ -103,7 +105,7 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
       ) : (
         <label className="flex items-center gap-2 py-1">
           <input type="checkbox" required checked={cashReceived} onChange={(event) => setCashReceived(event.target.checked)} />
-          Driver received {formatPeso(trip.fare + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0))} in cash
+          Driver received {formatPeso(cashOwed)} in cash
         </label>
       )}
       <button type="submit" disabled={pending || !canSubmit} className="rounded-input bg-primary px-3 py-1 font-bold text-white disabled:opacity-50">

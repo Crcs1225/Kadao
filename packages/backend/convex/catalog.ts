@@ -102,7 +102,7 @@ export const resorts = query({
     return rankResorts(
       docs.map((r) => {
         const tier = verificationTier(r.permit, args.onDate);
-        return { _id: r._id, name: r.name, description: r.description, rating: r.rating, tier, canBookOnline: tier === "verified" };
+        return { _id: r._id, name: r.name, description: r.description, rating: r.rating, tier, canBookOnline: tier === "verified" && !!r.ownerId };
       }),
     );
   },
