@@ -1,0 +1,7 @@
+import { GuideReceipt } from "@/features/tourist/receipt-pages";
+
+export const instant = false;
+
+export default function Page() {
+  return <GuideReceipt />;
+}

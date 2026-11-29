@@ -18,7 +18,7 @@ import { AdminTable, adminControl, adminFilterPill, adminSearchInput, adminTable
 export const AREAS: Record<string, string> = {
   settingsVersions: "Settings", fareTables: "Fares", drivers: "Drivers", guides: "Guides", resorts: "Resorts", reports: "Reports",
   profiles: "Accounts", destinations: "Destinations", terminals: "Terminals", tours: "Tours", rooms: "Rooms", notifications: "Notifications",
-  bookings: "Bookings", payments: "Payments", sosEvents: "SOS events", resortBookings: "Resort bookings",
+  bookings: "Bookings", payments: "Payments", refundRequests: "Refunds", restaurants: "Restaurants", sosEvents: "SOS events", resortBookings: "Resort bookings",
 };
 
 const areaLabel = (entity: string) => AREAS[entity] ?? entity;

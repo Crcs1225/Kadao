@@ -1,0 +1,72 @@
+import { splitCheckout } from "@kadao/core";
+import { ConvexError } from "convex/values";
+
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx } from "../_generated/server";
+import { appendCredit, availableCredit } from "./ledger";
+
+/**
+ * Mock payment gateway with marketplace split payments (demo). The business share is held by the
+ * gateway (never by Kadao), then released to the business's payout account or refunded to the
+ * customer's original method. Kadao keeps only its fee; Kadao credit can pay only that fee.
+ *
+ * A real PayMongo or Xendit adapter replaces the bodies of these three functions (charge with
+ * split + hold, release, refund); callers do not change. See "Money flow" in the Phase 2 roadmap.
+ */
+
+export type GatewayMethod = "gcash" | "maya" | "card";
+type Subject = Doc<"gatewayCharges">["subject"];
+type Business = Doc<"gatewayCharges">["business"];
+
+export async function chargeWithSplit(ctx: MutationCtx, input: {
+  tenantId: Id<"tenants">;
+  profileId: Id<"profiles">;
+  subject: Subject;
+  business: Business;
+  method: GatewayMethod;
+  businessShare: number;
+  kadaoFee: number;
+  code: string;
+  simulateFailure?: boolean;
+}) {
+  const credit = await availableCredit(ctx, input.profileId);
+  const { creditApplied, charged } = splitCheckout({ businessShare: input.businessShare, kadaoFee: input.kadaoFee, credit });
+  if (input.simulateFailure) return { status: "failed" as const };
+  if (creditApplied > 0) {
+    await appendCredit(ctx, { tenantId: input.tenantId, profileId: input.profileId, kind: "debit_checkout", amount: creditApplied, ref: input.subject.id }, credit);
+  }
+  const reference = `DEMO-${input.method.toUpperCase()}-${input.code}`;
+  const chargeId = await ctx.db.insert("gatewayCharges", {
+    tenantId: input.tenantId, profileId: input.profileId, subject: input.subject, business: input.business, method: input.method,
+    charged, creditApplied, businessShare: input.businessShare, kadaoFee: input.kadaoFee, status: "held", refunded: 0, reference,
+  });
+  return { status: "paid" as const, chargeId, reference, charged, creditApplied };
+}
+
+async function heldCharge(ctx: MutationCtx, chargeId: Id<"gatewayCharges">) {
+  const charge = await ctx.db.get("gatewayCharges", chargeId);
+  if (!charge) throw new ConvexError({ code: "payment_not_found" });
+  return charge;
+}
+
+/** The order was served (or the customer did not show): the business share goes to the business. */
+export async function releaseToBusiness(ctx: MutationCtx, chargeId: Id<"gatewayCharges">) {
+  const charge = await heldCharge(ctx, chargeId);
+  if (charge.status === "held") await ctx.db.patch("gatewayCharges", charge._id, { status: "released" });
+}
+
+/**
+ * Full refund of a held charge: the charged amount back to the customer's original method (demo:
+ * recorded only) and any credit used back as credit. Returns what went back where.
+ */
+export async function refundInFull(ctx: MutationCtx, chargeId: Id<"gatewayCharges">) {
+  const charge = await heldCharge(ctx, chargeId);
+  if (charge.status !== "held") throw new ConvexError({ code: "payment_not_refundable" });
+  await ctx.db.patch("gatewayCharges", charge._id, { status: "refunded", refunded: charge.charged });
+  if (charge.creditApplied > 0) {
+    await appendCredit(ctx, { tenantId: charge.tenantId, profileId: charge.profileId, kind: "credit_cancellation", amount: charge.creditApplied, ref: charge.subject.id });
+  }
+  return { toMethod: charge.charged, toCredit: charge.creditApplied, method: charge.method };
+}
+
+export const METHOD_LABEL: Record<GatewayMethod, string> = { gcash: "GCash", maya: "Maya", card: "card" };

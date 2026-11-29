@@ -15,6 +15,7 @@ import { fareCentavos } from "./money-input";
 import { useAction } from "./use-action";
 
 type FareTable = FunctionReturnType<typeof api.admin.fareTables>["tables"][number];
+type Place = { id: string; name: string };
 type Editor = { mode: "create" | "edit"; table: FareTable };
 
 export function FaresPanel() {
@@ -22,6 +23,7 @@ export function FaresPanel() {
   const [editor, setEditor] = useState<Editor | null>(null);
   const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.farePage, {}, { initialNumItems: 10 });
   if (!data) return <p className="text-muted">Loading…</p>;
+  const placeNames = new Map(data.places.map((place) => [place.id, place.name]));
   const inForce = data.tables.find((table) => table.version === data.inForceVersion);
   const draft = data.tables.find((table) => table.approvalRef === null);
 
@@ -54,12 +56,20 @@ export function FaresPanel() {
                 ) : null}
               </div>
               <AdminTable label={`Fare table v${table.version}`}>
-                <thead className={adminTableHeader}><tr><th scope="col" className="px-3 py-3">Destination</th><th scope="col" className="px-3 py-3 text-right">TODA fare</th></tr></thead>
+                <thead className={adminTableHeader}><tr><th scope="col" className="px-3 py-3">Pickup</th><th scope="col" className="px-3 py-3">Drop-off</th><th scope="col" className="px-3 py-3 text-right">TODA fare</th></tr></thead>
                 <tbody className={adminTableRows}>
                   {table.entries.map((entry) => (
                     <tr key={entry.destinationSlug}>
+                      <td className="px-3 py-2">{placeNames.get("terminal")}</td>
                       <td className="px-3 py-2">{entry.destinationName}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{peso(entry.fare)}</td>
+                    </tr>
+                  ))}
+                  {table.routes.map((route) => (
+                    <tr key={JSON.stringify([route.from, route.to])}>
+                      <td className="px-3 py-2">{placeNames.get(route.from) ?? "Unavailable place"}</td>
+                      <td className="px-3 py-2">{placeNames.get(route.to) ?? "Unavailable place"}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{peso(route.fare)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -69,18 +79,20 @@ export function FaresPanel() {
         })}
       </div>
       <AdminLoadMore status={status} loadMore={loadMore} label="fare table versions" />
-      {editor ? <FareDraftDialog editor={editor} onClose={() => setEditor(null)} /> : null}
+      {editor ? <FareDraftDialog editor={editor} places={data.places} onClose={() => setEditor(null)} /> : null}
     </Section>
   );
 }
 
-function FareDraftDialog({ editor: { mode, table }, onClose }: { editor: Editor; onClose: () => void }) {
+function FareDraftDialog({ editor: { mode, table }, places, onClose }: { editor: Editor; places: Place[]; onClose: () => void }) {
   const create = useMutation(api.admin.createFareDraft);
   const update = useMutation(api.admin.updateFareDraft);
   const approve = useMutation(api.admin.approveFareTable);
   const { error, pending, run } = useAction();
   const [effectiveFrom, setEffectiveFrom] = useState(mode === "create" ? manilaToday() : table.effectiveFrom);
   const [fares, setFares] = useState(() => Object.fromEntries(table.entries.map((entry) => [entry.destinationSlug, String(entry.fare / 100)])));
+  const [routes, setRoutes] = useState(() => table.routes.map((route, index) => ({ ...route, fare: String(route.fare / 100), key: index })));
+  const [nextKey, setNextKey] = useState(routes.length);
   const [approvalRef, setApprovalRef] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -93,9 +105,14 @@ function FareDraftDialog({ editor: { mode, table }, onClose }: { editor: Editor;
         if (fare === null) throw new Error("Enter a valid fare for every destination.");
         return { destinationSlug, fare };
       });
-      if (mode === "create") await create({ effectiveFrom, entries });
-      else if (shouldApprove) await approve({ version: table.version, effectiveFrom, entries, approvalRef });
-      else await update({ version: table.version, effectiveFrom, entries });
+      const routeFares = routes.map(({ from, to, fare }) => {
+        const amount = fareCentavos(fare);
+        if (amount === null) throw new Error("Enter a valid fare for every route.");
+        return { from, to, fare: amount };
+      });
+      if (mode === "create") await create({ effectiveFrom, entries, routes: routeFares });
+      else if (shouldApprove) await approve({ version: table.version, effectiveFrom, entries, routes: routeFares, approvalRef });
+      else await update({ version: table.version, effectiveFrom, entries, routes: routeFares });
     });
     if (saved) onClose();
   }
@@ -117,6 +134,35 @@ function FareDraftDialog({ editor: { mode, table }, onClose }: { editor: Editor;
                   onChange={(event) => setFares({ ...fares, [destinationSlug]: event.target.value })} />
               </label>
             ))}
+          </div>
+          <div className="space-y-3 border-t border-line pt-4">
+            <h3 className="font-bold">Additional one-way routes</h3>
+            <p className="text-sm text-muted">Add a fare for each direction separately. These fares become bookable when the approved table takes effect.</p>
+            {routes.map((route) => (
+              <div key={route.key} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-2">
+                {(["from", "to"] as const).map((side) => (
+                  <label key={side} className="grid gap-1 text-sm font-semibold">
+                    {side === "from" ? "Pickup" : "Drop-off"}
+                    <select className={field} required value={route[side]} onChange={(event) => setRoutes(
+                      routes.map((row) => row.key === route.key ? { ...row, [side]: event.target.value } : row),
+                    )}>
+                      <option value="">Choose a place</option>
+                      {places.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}
+                    </select>
+                  </label>
+                ))}
+                <label className="grid gap-1 text-sm font-semibold">
+                  TODA fare (PHP)
+                  <input className={field} type="number" min="0" step="0.01" required value={route.fare}
+                    onChange={(event) => setRoutes(routes.map((row) => row.key === route.key ? { ...row, fare: event.target.value } : row))} />
+                </label>
+                <button type="button" className={`${btn.outline} self-end`} onClick={() => setRoutes(routes.filter((row) => row.key !== route.key))}>Remove route</button>
+              </div>
+            ))}
+            <button type="button" className={btn.outline} disabled={routes.length >= 100} onClick={() => {
+              setRoutes([...routes, { from: "", to: "", fare: "", key: nextKey }]);
+              setNextKey(nextKey + 1);
+            }}>Add route fare</button>
           </div>
           {mode === "edit" ? (
             <label className="grid gap-1 text-sm font-semibold">
