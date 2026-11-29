@@ -8,12 +8,16 @@
 }
 
 :root {
-  --background: var(--color-cream);
+  --background: #fff;
   --foreground: var(--color-ink);
 }
 
+html,
 body {
   background: var(--background);
+}
+
+body {
   color: var(--foreground);
   font-family: var(--font-jakarta), system-ui, sans-serif;
 }

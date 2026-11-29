@@ -65,6 +65,7 @@ For mobile, use `npx expo install <pkg>` from `apps/mobile` so versions match th
 cd packages/backend
 CONVEX_AGENT_MODE=anonymous npx convex dev      # keep running
 npx convex run seed:run                          # once: Bolinao demo data
+npx convex run seed:adminExamples                # optional: local dashboard incidents, bookings and queue activity
 npx convex run seed:demoAccounts                 # once: logins for every seeded profile
 
 # 2. Mobile app (another terminal)
@@ -83,7 +84,7 @@ On the mobile and web sign-in screens, tap a demo account chip. Drivers check in
 
 ### Email sign-up and password reset (Resend)
 
-Tourists create accounts with an email and password in the mobile app. Resend sends the email-check and reset links; demo and staff accounts keep signing in with their username.
+Tourists create and verify their email accounts in the mobile app, then can sign in with the same email and password on mobile or web. Resend sends verification and password reset links. Demo and staff accounts sign in with a username. On the web, sign-in routes each account to its role's dashboard, or returns a tourist to the guide profile where they started sign-in.
 
 ```sh
 cd packages/backend

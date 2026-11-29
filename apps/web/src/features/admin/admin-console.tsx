@@ -1,38 +1,41 @@
 "use client";
 
+import { api } from "@kadao/backend/api";
+import { useQuery } from "convex/react";
+import { Bell, Search } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { btn, PageHeader } from "@/components/ui/console-ui";
+import { AdminOverview } from "./admin-overview";
+import { AdminPageHeader } from "./admin-page-header";
 
-import { DemoPanel } from "./demo-panel";
-import { DriversPanel } from "./drivers-panel";
-import { FaresPanel } from "./fares-panel";
-import { ReportsPanel } from "./reports-panel";
-import { ResortsPanel } from "./resorts-panel";
-import { SettingsPanel } from "./settings-panel";
+const sectionHref = {
+  "Driver Queue": "/admin/drivers",
+  "Fare Management": "/admin/fares",
+  "Incidents": "/admin/incidents",
+  "Settings": "/admin/settings",
+} as const;
 
-const TABS = ["Settings", "Fare tables", "Drivers", "Resorts", "Reports", "Demo data"] as const;
-type Tab = (typeof TABS)[number];
-
-/** D-10 admin console: versioned settings and fares, verification, reports, demo reset. */
 export function AdminConsole() {
-  const [tab, setTab] = useState<Tab>("Settings");
+  const [search, setSearch] = useState("");
+  const urgent = useQuery(api.admin.hasUrgentReports, {});
+  const router = useRouter();
+
   return (
-    <div className="max-w-5xl space-y-5">
-      <PageHeader title="Admin" summary="Settings and fares are versioned: a change is a new version, and every booking keeps the version it was quoted with." />
-      <nav className="flex flex-wrap gap-2" aria-label="Admin sections">
-        {TABS.map((t) => (
-          <button key={t} onClick={() => setTab(t)} aria-current={t === tab ? "page" : undefined} className={t === tab ? btn.primary : btn.outline}>
-            {t}
-          </button>
-        ))}
-      </nav>
-      {tab === "Settings" ? <SettingsPanel /> : null}
-      {tab === "Fare tables" ? <FaresPanel /> : null}
-      {tab === "Drivers" ? <DriversPanel /> : null}
-      {tab === "Resorts" ? <ResortsPanel /> : null}
-      {tab === "Reports" ? <ReportsPanel /> : null}
-      {tab === "Demo data" ? <DemoPanel /> : null}
-    </div>
+    <>
+      <AdminPageHeader title="Admin Dashboard">
+        <div className="flex items-center gap-4">
+          <label className="relative">
+            <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search dashboard records" placeholder="Search records..." className="w-44 rounded-full bg-slate-100 py-2 pr-4 pl-10 text-sm sm:w-64" />
+          </label>
+          <Link href="/admin/incidents" aria-label={urgent ? "View incidents, urgent reports open" : "View incidents"} className="relative grid size-10 place-items-center rounded-full bg-slate-100 text-muted hover:bg-primary-soft"><Bell size={20} />{urgent ? <span className="absolute top-2 right-2 size-2 rounded-full bg-danger ring-2 ring-white" /> : null}</Link>
+        </div>
+      </AdminPageHeader>
+      <div className="flex-1 bg-cream p-4 sm:p-8">
+        <AdminOverview openSection={(next) => router.push(sectionHref[next])} search={search} />
+      </div>
+    </>
   );
 }

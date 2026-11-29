@@ -1,0 +1,93 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import { useMutation, usePaginatedQuery } from "convex/react";
+import { Star } from "lucide-react";
+
+import { Card, CardHeader } from "@/components/ui/card";
+import { Alert, btn, Pill } from "@/components/ui/console-ui";
+import { manilaToday } from "@/lib/format";
+
+import { AdminLoadMore } from "./admin-pagination";
+import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
+import { useAction } from "./use-action";
+
+const TONE = { pending: "warning", approved: "success", suspended: "danger", rejected: "neutral" } as const;
+
+export function GuidesPanel() {
+  const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.guidePage, { onDate: manilaToday() }, { initialNumItems: 10 });
+  const setStatus = useMutation(api.admin.setGuideStatus);
+  const { error, pending, run } = useAction();
+
+  return (
+    <Card as="section" aria-labelledby="guide-directory" className="overflow-hidden rounded-[2.5rem]">
+      <div className="space-y-2 border-b border-line px-5 py-6 sm:px-8">
+        <CardHeader className="justify-between">
+          <h2 id="guide-directory" className="text-lg font-bold">Guide directory</h2>
+        </CardHeader>
+        <p className="text-sm text-muted">Verify the certificate number and expiry with the LGU tourism office before approving. Only approved guides with valid certificates appear to tourists.</p>
+        {error ? <Alert>{error}</Alert> : null}
+      </div>
+
+      <AdminTable label="Guide directory" className="min-w-[42rem] [&_td]:px-4 [&_td]:py-4 [&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_th]:px-4 [&_th]:py-4 [&_th:first-child]:pl-5 [&_th:last-child]:pr-5 sm:[&_td:first-child]:pl-8 sm:[&_td:last-child]:pr-8 sm:[&_th:first-child]:pl-8 sm:[&_th:last-child]:pr-8">
+        <thead className={adminTableHeader}>
+          <tr>
+            <th scope="col">Guide</th>
+            <th scope="col">LGU certificate</th>
+            <th scope="col">Status</th>
+            <th scope="col">Rating</th>
+            <th scope="col" className="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody className={adminTableRows}>
+          {rows?.map((guide) => (
+            <tr key={guide._id} className="hover:bg-slate-50">
+              <td>
+                <p className="font-bold">{guide.name}</p>
+                <p className="text-xs text-muted">@{guide.username}</p>
+              </td>
+              <td>
+                {guide.certificate ? (
+                  <>
+                    <p className="font-semibold">{guide.certificate.number}</p>
+                    <p className={guide.certificateValid ? "text-xs text-muted" : "text-xs text-danger"}>
+                      {guide.certificateValid ? "Expires" : "Expired"} {guide.certificate.expiresOn}
+                    </p>
+                  </>
+                ) : <span className="text-muted">No certificate</span>}
+              </td>
+              <td><Pill tone={TONE[guide.status]}><span className="capitalize">{guide.status}</span></Pill></td>
+              <td>
+                {guide.ratingCount > 0 ? (
+                  <span className="flex items-center gap-1.5 font-semibold"><Star aria-hidden="true" size={14} className="text-warning" />{guide.rating.toFixed(1)}</span>
+                ) : <span className="text-xs text-muted">Unrated</span>}
+                <p className="text-xs text-muted">{guide.toursServed} {guide.toursServed === 1 ? "tour" : "tours"}</p>
+              </td>
+              <td>
+                <div className="flex justify-end gap-2 whitespace-nowrap">
+                  {guide.status === "pending" || guide.status === "suspended" ? (
+                    <button type="button" disabled={pending || !guide.certificateValid} className={btn.primary}
+                      onClick={() => void run(() => setStatus({ guideId: guide._id, status: "approved" }))}>
+                      {guide.status === "suspended" ? "Reinstate" : "Approve"}
+                    </button>
+                  ) : null}
+                  {guide.status === "pending" || guide.status === "approved" ? (
+                    <button type="button" disabled={pending} className={btn.outline}
+                      onClick={() => void run(() => setStatus({ guideId: guide._id, status: guide.status === "pending" ? "rejected" : "suspended" }))}>
+                      {guide.status === "pending" ? "Reject" : "Suspend"}
+                    </button>
+                  ) : null}
+                  {guide.status === "rejected" ? <span aria-label="No actions" className="text-muted">—</span> : null}
+                </div>
+              </td>
+            </tr>
+          ))}
+          {!rows?.length ? (
+            <tr><td colSpan={5} className="text-muted">{status === "LoadingFirstPage" ? "Loading guides…" : "No guides yet."}</td></tr>
+          ) : null}
+        </tbody>
+      </AdminTable>
+      <AdminLoadMore status={status} loadMore={loadMore} label="guides" />
+    </Card>
+  );
+}

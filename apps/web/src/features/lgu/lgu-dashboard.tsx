@@ -3,7 +3,8 @@
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 
-import { PageHeader, Pill, Section } from "@/components/ui/console-ui";
+import { PageHeader, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { DashboardMetric as Metric } from "@/components/ui/dashboard";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { manilaToday, peso } from "@/lib/format";
 
@@ -27,7 +28,7 @@ export function LguDashboard() {
       </div>
 
       <Section title="Bookings per day (last 7 days)">
-        <div className="flex h-40 items-end gap-3" role="img" aria-label="Paid bookings per day, rides and tours">
+        <div className="flex h-40 items-end gap-1.5 sm:gap-3" role="img" aria-label="Paid bookings per day, rides and tours">
           {d.bookingsPerDay.map((day) => (
             <div key={day.date} className="flex flex-1 flex-col items-center gap-1">
               <span className="text-xs font-bold text-ink">{day.ride + day.tour || ""}</span>
@@ -97,7 +98,8 @@ export function LguDashboard() {
         {d.incidents.recent.length === 0 ? (
           <p className="text-sm text-muted">No reports.</p>
         ) : (
-          <table className="w-full text-left text-sm">
+          <TableScroll label="Incident log">
+          <table className="w-full min-w-[28rem] text-left text-sm">
             <thead className="text-xs uppercase text-muted">
               <tr>
                 <th className="py-1">Date</th>
@@ -119,18 +121,9 @@ export function LguDashboard() {
               ))}
             </tbody>
           </table>
+          </TableScroll>
         )}
       </Section>
-    </div>
-  );
-}
-
-function Metric({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <div className="rounded-card border border-line bg-white p-4 shadow-soft">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
-      <p className="mt-1 text-3xl font-extrabold text-ink">{value}</p>
-      <p className="text-xs text-muted">{hint}</p>
     </div>
   );
 }

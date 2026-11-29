@@ -3,6 +3,7 @@ import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useAuthActions } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
+import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
 import { Banknote, Clock, Hash, KeyRound, LogOut, MapPin, Power, ShieldCheck } from 'lucide-react-native';
 import { useRef, useState } from 'react';
@@ -234,7 +235,8 @@ function DriverHome() {
                   disabled={tripCode.trim().length < 4}
                   onPress={() =>
                     void run('start', async () => {
-                      await startTrip({ bookingId: trip.bookingId, tripCode, clientEventId: `${trip.bookingId}:start` });
+                      const r = await startTrip({ bookingId: trip.bookingId, tripCode, clientEventId: `${trip.bookingId}:start` });
+                      if (r) throw new ConvexError({ code: r.wrongTripCode.attemptsLeft > 0 ? 'wrong_trip_code' : 'trip_code_locked' });
                       setTripCode('');
                     })
                   }

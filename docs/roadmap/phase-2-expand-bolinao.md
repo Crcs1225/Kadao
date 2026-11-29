@@ -7,8 +7,8 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 
 | ID | Task | Depends | Status |
 | --- | --- | --- | --- |
-| P2-01 | Guides: onboarding, certificate verification, profile | Gate 1 | Todo |
-| P2-02 | Guide booking, availability, photographer-assistant | P2-01 | Todo |
+| P2-01 | Guides: onboarding, certificate verification, profile | Gate 1 | **Done early (web, demo)**: guide dashboard `/guide`, admin Guides tab, daily expiry notice. Mobile app screens still Todo |
+| P2-02 | Guide booking, availability, photographer-assistant | P2-01 | **Done early (web, demo)**: availability calendar, rates, requests with itinerary, ratings and replies. Todo: reports and SOS for guided tours, mobile screens |
 | P2-03 | Advance bookings with deposit and advance rotation | Gate 1 | Todo |
 | P2-04 | Online resort booking and deposits (verified only) | P2-03 | Todo |
 | P2-05 | Cancellation fallback: reopen, tourist picks, nearest near pick-up | Gate 1 | Todo |

@@ -2,7 +2,9 @@ import { BOLINAO_PILOT, pesos } from "@kadao/core";
 import { v } from "convex/values";
 
 import { api, components, internal } from "./_generated/api";
-import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import { activeBookingForDriver, joinLines, openOfferForDriver } from "./lib/dispatch";
+import { localDate } from "./lib/time";
 
 /**
  * Demo seed for the Bolinao tenant. All fares, fees and emergency numbers are EXAMPLES,
@@ -15,6 +17,56 @@ const DRIVER_NAMES = [
 ];
 
 export const DEMO_PASSWORD = "Bolinao-Demo-2026";
+
+/** Add dashboard examples to a local demo without resetting it or invoking safety suspensions. */
+export const adminExamples = internalMutation({
+  args: {},
+  returns: v.object({ inserted: v.boolean() }),
+  handler: async (ctx) => {
+    if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL)) {
+      throw new Error("Admin examples are available on local development deployments only.");
+    }
+    const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", BOLINAO_PILOT.id)).unique();
+    const tourist = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+    if (!tenant || !tourist || tourist.tenantId !== tenant._id) throw new Error("Seed the Bolinao demo first.");
+    const marker = "BLN-DEV-ADMIN-01";
+    const existing = await ctx.db.query("bookings").withIndex("by_tripCode", (q) => q.eq("tripCode", marker)).first();
+    if (existing) return { inserted: false };
+
+    const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
+    const approved = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(7);
+    const [first, second] = approved;
+    if (!terminal || !first || !second) throw new Error("The examples need a terminal and at least two approved demo drivers.");
+
+    const sampleReports = [
+      { driverId: second._id, category: "Reported Accident", serious: true, text: "Location: Cape Bolinao. Local demo example." },
+      { driverId: first._id, category: "overcharging", serious: false, text: "Guest reported a fare above the posted price. Local demo example." },
+    ];
+    for (const report of sampleReports.reverse()) {
+      await ctx.db.insert("reports", { tenantId: tenant._id, bookingId: null, reporterId: tourist._id, photoIds: [], status: "open", ...report });
+    }
+
+    for (let index = 0; index < 7; index++) {
+      await ctx.db.insert("bookings", {
+        tenantId: tenant._id, touristId: tourist._id, terminalId: terminal._id,
+        kind: "ride", status: "completed", pickup: terminal.name, destinationSlug: "patar", tourId: null, driverId: first._id,
+        quote: { fare: pesos(50), bookingFee: pesos(10), deposit: 0, total: pesos(60), driverShare: pesos(55), platformShare: pesos(5), fareTableVersion: 1, settingsVersion: 1 },
+        tripCode: index === 0 ? marker : `BLN-DEV-ADMIN-0${index + 1}`,
+      });
+    }
+
+    const queue = await ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", terminal._id).eq("rotation", "ride")).unique();
+    if (queue?.line.length === 0) {
+      const today = localDate(Date.now());
+      for (const driver of approved) {
+        if (!await activeBookingForDriver(ctx, driver._id) && !await openOfferForDriver(ctx, driver._id)) {
+          await joinLines(ctx, terminal._id, driver._id, today);
+        }
+      }
+    }
+    return { inserted: true };
+  },
+});
 
 export const run = internalMutation({
   args: { force: v.optional(v.boolean()) },
@@ -85,7 +137,7 @@ export async function seedDemo(ctx: MutationCtx) {
     const terminalId = await ctx.db.insert("terminals", { tenantId, name: "Poblacion TODA Terminal", code: "BLN-T1" });
 
     // Demo accounts: sign in with these usernames and DEMO_PASSWORD (see docs/demo).
-    const profile = (username: string, name: string, roles: ("tourist" | "driver" | "toda_dispatcher" | "admin" | "lgu_viewer" | "resort")[]) =>
+    const profile = (username: string, name: string, roles: ("tourist" | "driver" | "guide" | "toda_dispatcher" | "admin" | "lgu_viewer" | "resort")[]) =>
       ctx.db.insert("profiles", { tenantId, userId: null, username, name, phone: null, roles, activeRole: roles[0]!, suspended: false });
 
     const touristId = await profile("tourist", "Marc", ["tourist"]);
@@ -171,13 +223,48 @@ export async function seedDemo(ctx: MutationCtx) {
       await ctx.db.insert("rooms", { tenantId, resortId, name: "Family room", nightlyRate: pesos(2800 + i * 500), capacity: 5 });
     }
 
-    return { seeded: true, drivers: driverIds.length, resorts: resortRows.length, tours: tourRows.length };
+    // P2-01/P2-02: local guides. Two verified (one offers the photographer add-on and a full-day
+    // package, one hourly only), one applicant waiting for the admin to check the certificate.
+    const today = localDate(Date.now());
+    const day = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    const guideRows = [
+      {
+        username: "guide01", name: "Lorna Castro", status: "approved" as const, cert: { number: "BOL-G2026-011", expiresOn: "2027-12-31" },
+        bio: "Born in Bolinao. Patar, the lighthouse and the caves, with time for photos at each stop. Certified photographer-assistant.",
+        specialties: ["Beaches and caves", "Photography", "Family groups"], rates: { hourly: pesos(400), photoAddOn: pesos(250), fullDayPackage: pesos(2500) }, rating: 4.9, ratingCount: 18, days: 21,
+      },
+      {
+        username: "guide02", name: "Ramil Santos", status: "approved" as const, cert: { number: "BOL-G2026-024", expiresOn: "2027-06-30" },
+        bio: "Town history and food: the old church, the market and the best lunch spots away from the crowds.",
+        specialties: ["Heritage walks", "Food"], rates: { hourly: pesos(350), photoAddOn: null, fullDayPackage: null }, rating: 4.7, ratingCount: 9, days: 14,
+      },
+      {
+        username: "guide03", name: "Ivy Mercado", status: "pending" as const, cert: { number: "BOL-G2026-031", expiresOn: "2027-09-30" },
+        bio: "Falls and countryside trails. New on Kadao.", specialties: ["Falls", "Hiking"], rates: { hourly: pesos(380), photoAddOn: null, fullDayPackage: pesos(2200) }, rating: 0, ratingCount: 0, days: 0,
+      },
+    ];
+    for (const r of guideRows) {
+      const profileId = await profile(r.username, r.name, ["guide"]);
+      const guideId = await ctx.db.insert("guides", {
+        tenantId, profileId, bio: r.bio, specialties: r.specialties, certificate: r.cert, status: r.status, rates: r.rates,
+        visible: true, rating: r.rating, ratingCount: r.ratingCount, toursServed: r.ratingCount,
+      });
+      // Every day open for guide01; weekends only for guide02.
+      for (let i = 1; i <= r.days; i++) {
+        const date = day(i);
+        const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+        if (r.username === "guide02" && weekday !== 0 && weekday !== 6) continue;
+        await ctx.db.insert("guideDays", { tenantId, guideId, date });
+      }
+    }
+
+    return { seeded: true, drivers: driverIds.length, resorts: resortRows.length, tours: tourRows.length, guides: guideRows.length };
 }
 
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "reviews", "reports",
-  "ledgerEntries", "auditLog", "sosEvents",
+  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {

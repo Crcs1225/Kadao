@@ -177,9 +177,14 @@ export default defineSchema({
     requestedByResortId: v.optional(v.id("resorts")),
     /** Where the driver actually goes when it differs from the fare zone (e.g. the resort itself). */
     dropoffName: v.optional(v.string()),
+    /** Wrong trip codes entered since the last lock (codes are short: guessing must be limited). */
+    tripCodeFailures: v.optional(v.number()),
+    /** No trip-code attempts are accepted until this time. */
+    tripCodeLockedUntil: v.optional(v.number()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_touristId", ["touristId"])
+    .index("by_tenantId", ["tenantId"])
     .index("by_touristId_and_status", ["touristId", "status"])
     .index("by_driverId", ["driverId"])
     .index("by_driverId_and_status", ["driverId", "status"])
@@ -199,7 +204,8 @@ export default defineSchema({
     .index("by_bookingId", ["bookingId"])
     .index("by_bookingId_and_response", ["bookingId", "response"])
     .index("by_tenantId", ["tenantId"])
-    .index("by_driverId_and_response", ["driverId", "response"]),
+    .index("by_driverId_and_response", ["driverId", "response"])
+    .index("by_driverId", ["driverId"]),
 
   tripEvents: defineTable({
     tenantId: v.id("tenants"),
@@ -270,6 +276,8 @@ export default defineSchema({
     pickupBookingId: v.union(v.id("bookings"), v.null()),
   })
     .index("by_resortId_and_status", ["resortId", "status"])
+    .index("by_touristId_and_resortId_and_status_and_reply", ["touristId", "resortId", "status", "reply"])
+    .index("by_tenantId", ["tenantId"])
     .index("by_touristId", ["touristId"]),
 
   reviews: defineTable({
@@ -295,7 +303,9 @@ export default defineSchema({
     photoIds: v.array(v.id("_storage")),
     status: v.union(v.literal("open"), v.literal("resolved")),
   })
+    .index("by_tenantId", ["tenantId"])
     .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_tenantId_and_status_and_serious", ["tenantId", "status", "serious"])
     .index("by_bookingId_and_reporterId", ["bookingId", "reporterId"]),
 
   /** Booking-fee payments. Demo uses a mock provider; Phase 1 uses the GCash/Maya aggregator (webhook). */
@@ -310,6 +320,73 @@ export default defineSchema({
     reference: v.string(),
     status: v.union(v.literal("paid"), v.literal("failed")),
   }).index("by_bookingId", ["bookingId"]),
+
+  /** P2-01: local tour guide certified by the LGU tourism office. Hidden until the admin verifies the certificate. */
+  guides: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    bio: v.string(),
+    specialties: v.array(v.string()),
+    certificate: v.union(v.object({ number: v.string(), expiresOn: v.string() }), v.null()),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("suspended"), v.literal("rejected")),
+    /** Prices in centavos; the guide is paid in cash at the tour. */
+    rates: v.object({ hourly: v.number(), photoAddOn: v.union(v.number(), v.null()), fullDayPackage: v.union(v.number(), v.null()) }),
+    /** The guide's own switch: shown to tourists or paused. */
+    visible: v.boolean(),
+    rating: v.number(),
+    ratingCount: v.number(),
+    toursServed: v.number(),
+    /** Set once the guide was told the certificate expired (daily job), cleared when renewed. */
+    expiryNotifiedOn: v.optional(v.string()),
+  })
+    .index("by_profileId", ["profileId"])
+    .index("by_status", ["status"])
+    .index("by_tenantId_and_status", ["tenantId", "status"]),
+
+  /** Server-maintained Manila date used to invalidate public guide listings at midnight. */
+  guideCalendarClock: defineTable({ date: v.string() }),
+
+  /** P2-02: a day the guide marked available (tenant-local date). */
+  guideDays: defineTable({
+    tenantId: v.id("tenants"),
+    guideId: v.id("guides"),
+    date: v.string(),
+  }).index("by_guideId_and_date", ["guideId", "date"]),
+
+  /** P2-02: a tourist's request for a guide on one day. The quote is computed on the server from the guide's rates. */
+  guideBookings: defineTable({
+    tenantId: v.id("tenants"),
+    guideId: v.id("guides"),
+    touristId: v.id("profiles"),
+    date: v.string(),
+    startTime: v.string(),
+    groupSize: v.number(),
+    request: v.union(v.object({ kind: v.literal("hourly"), hours: v.number(), photoAddOn: v.boolean() }), v.object({ kind: v.literal("fullDay") })),
+    quote: v.object({ lines: v.array(v.object({ label: v.string(), amount: v.number() })), total: v.number() }),
+    note: v.string(),
+    status: v.union(v.literal("requested"), v.literal("accepted"), v.literal("declined"), v.literal("cancelled"), v.literal("completed")),
+    /** The guide's plan for the day, added when accepting. */
+    itinerary: v.optional(v.string()),
+  })
+    .index("by_guideId_and_status", ["guideId", "status"])
+    .index("by_guideId_and_status_and_date", ["guideId", "status", "date"])
+    .index("by_touristId_and_guideId_and_status_and_date", ["touristId", "guideId", "status", "date"])
+    .index("by_guideId_and_date", ["guideId", "date"])
+    .index("by_tenantId", ["tenantId"])
+    .index("by_touristId", ["touristId"]),
+
+  /** P2-02: one rating per completed guide booking; the guide may reply once. */
+  guideReviews: defineTable({
+    tenantId: v.id("tenants"),
+    guideId: v.id("guides"),
+    guideBookingId: v.id("guideBookings"),
+    touristId: v.id("profiles"),
+    rating: v.number(),
+    comment: v.string(),
+    reply: v.optional(v.string()),
+  })
+    .index("by_guideId", ["guideId"])
+    .index("by_guideBookingId", ["guideBookingId"]),
 
   notifications: defineTable({
     tenantId: v.id("tenants"),
@@ -332,7 +409,8 @@ export default defineSchema({
     located: v.optional(v.boolean()),
   })
     .index("by_tenantId", ["tenantId"])
-    .index("by_located", ["located"]),
+    .index("by_located", ["located"])
+    .index("by_profileId", ["profileId"]),
 
   /** Append-only credit ledger. Never patch or delete rows. */
   ledgerEntries: defineTable({

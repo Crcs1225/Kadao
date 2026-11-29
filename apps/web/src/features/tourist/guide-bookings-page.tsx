@@ -1,0 +1,120 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import type { Id } from "@kadao/backend/dataModel";
+import { useMutation, useQuery } from "convex/react";
+import { Star, UserCheck } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+
+import { errorText } from "@/lib/errors";
+import { manilaToday, pesoExact } from "@/lib/format";
+
+import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
+
+type GuideBooking = NonNullable<ReturnType<typeof useQuery<typeof api.guides.myBookings>>>[number];
+
+const STATUS: Record<GuideBooking["status"], { label: string; tone: string }> = {
+  requested: { label: "Waiting for the guide", tone: "bg-warning-soft text-warning" },
+  accepted: { label: "Confirmed", tone: "bg-success-soft text-success" },
+  declined: { label: "Declined", tone: "bg-cream text-muted" },
+  cancelled: { label: "Cancelled", tone: "bg-cream text-muted" },
+  completed: { label: "Done", tone: "bg-primary-soft text-primary" },
+};
+const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** The tourist's guide requests and tours: cancel before the day, rate after it. */
+export function GuideBookingsPage() {
+  const rows = useQuery(api.guides.myBookings, {});
+  return (
+    <div className="mx-auto max-w-4xl">
+      <PageTitle title="My guide tours">Request a local guide for a day. You pay the guide in cash on the day.</PageTitle>
+      <Link href="/guides#local-guides" className={`${button.primary} mb-6`}>
+        <UserCheck size={18} aria-hidden /> Find a guide
+      </Link>
+      {rows === undefined ? (
+        <p className="text-muted">Loading…</p>
+      ) : rows.length === 0 ? (
+        <div className={`${card} text-center`}>
+          <p className="font-semibold text-ink">No guide tours yet</p>
+          <p className="mt-1 text-sm text-muted">Pick a verified guide and an open day.</p>
+        </div>
+      ) : (
+        <ul className="space-y-4">
+          {rows.map((b) => (
+            <Row key={b._id} b={b} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Row({ b }: { b: GuideBooking }) {
+  const cancel = useMutation(api.guides.cancel);
+  const review = useMutation(api.guides.review);
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const s = STATUS[b.status];
+  const canCancel = (b.status === "requested" || b.status === "accepted") && b.date >= manilaToday();
+  const act = (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    fn()
+      .catch((e: unknown) => setError(errorText(e)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <li className={card}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-lg font-bold text-ink">{b.guideName}</p>
+          <p className="text-sm text-muted">
+            {dayLabel(b.date)} · {b.startTime} · {b.groupSize} pax
+          </p>
+        </div>
+        <span className={`rounded-full px-3 py-1 text-xs font-bold ${s.tone}`}>{s.label}</span>
+      </div>
+      <div className="mt-3 rounded-2xl bg-cream p-3 text-sm">
+        {b.quote.lines.map((l) => (
+          <p key={l.label} className="flex justify-between"><span className="text-muted">{l.label}</span><span className="font-semibold text-ink">{pesoExact(l.amount)}</span></p>
+        ))}
+        <p className="mt-1 flex justify-between border-t border-line pt-1 font-bold text-ink"><span>Total · cash to the guide</span><span>{pesoExact(b.quote.total)}</span></p>
+      </div>
+      {b.itinerary ? (
+        <p className="mt-3 rounded-2xl bg-primary-soft p-3 text-sm text-ink">
+          <span className="block text-xs font-bold uppercase tracking-widest text-primary">Plan from your guide</span>
+          {b.itinerary}
+        </p>
+      ) : null}
+      {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
+      {canCancel ? (
+        <button type="button" disabled={busy} onClick={() => act(() => cancel({ guideBookingId: b._id as Id<"guideBookings"> }))} className={`${button.outline} mt-4`}>
+          {busy ? "Cancelling…" : b.status === "accepted" ? "Cancel tour" : "Withdraw request"}
+        </button>
+      ) : null}
+      {b.status === "completed" ? (
+        b.myRating !== null ? (
+          <p className="mt-4 text-sm text-muted">You rated this tour {"★".repeat(b.myRating)}</p>
+        ) : (
+          <div className="mt-4 space-y-3 border-t border-line pt-4">
+            <p className="font-semibold text-ink">How was your tour with {b.guideName.split(" ")[0]}?</p>
+            <div className="flex gap-1" role="radiogroup" aria-label="Rating">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={n === rating} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => setRating(n)} className="flex size-11 items-center justify-center">
+                  <Star size={28} className={n <= rating ? "fill-star text-star" : "text-star"} aria-hidden />
+                </button>
+              ))}
+            </div>
+            <textarea value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} placeholder="Anything to add? (optional)" className={`${input} min-h-20 py-2`} aria-label="Comment" />
+            <button type="button" disabled={rating === 0 || busy} onClick={() => act(() => review({ guideBookingId: b._id as Id<"guideBookings">, rating, comment }))} className={button.primary}>
+              Send rating
+            </button>
+          </div>
+        )
+      ) : null}
+    </li>
+  );
+}

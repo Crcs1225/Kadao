@@ -1,0 +1,47 @@
+import { MapPin } from "lucide-react";
+import Link from "next/link";
+
+import { Logo, SITE_NAV } from "./site-nav";
+
+export function SiteFooter() {
+  return (
+    <footer className="bg-white px-4 pb-10 pt-20 sm:px-6">
+      <div className="mx-auto max-w-7xl">
+        <div className="grid gap-12 border-b border-line pb-14 md:grid-cols-4">
+          <div className="md:col-span-2">
+            <div className="mb-6">
+              <Logo />
+            </div>
+            <p className="max-w-xs text-muted">The local travel app for Bolinao, Pangasinan, built for its TODA drivers, resorts and visitors.</p>
+          </div>
+          <nav aria-label="Explore">
+            <h2 className="mb-5 font-bold">Explore</h2>
+            <ul className="space-y-3">
+              {SITE_NAV.map((n) => (
+                <li key={n.href}>
+                  <Link href={n.href} className="text-muted transition-colors hover:text-primary">
+                    {n.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <nav aria-label="For partners">
+            <h2 className="mb-5 font-bold">For partners</h2>
+            <ul className="space-y-3">
+              <li><Link href="/sign-in" className="text-muted transition-colors hover:text-primary">TODA dispatcher</Link></li>
+              <li><Link href="/sign-in" className="text-muted transition-colors hover:text-primary">Resort dashboard</Link></li>
+              <li><Link href="/sign-in" className="text-muted transition-colors hover:text-primary">LGU and admin</Link></li>
+            </ul>
+          </nav>
+        </div>
+        <div className="flex flex-col items-center justify-between gap-4 pt-8 text-sm text-faint md:flex-row">
+          <p>© 2026 Kadao. All rights reserved.</p>
+          <p className="flex items-center gap-2">
+            <MapPin size={16} aria-hidden /> Bolinao, Pangasinan · English (Philippines)
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}

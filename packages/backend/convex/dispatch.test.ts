@@ -50,6 +50,15 @@ async function rideLine(t: TestBackend) {
 }
 
 describe("D-04 rotation queue and offers", () => {
+  it("lets a driver sign out with an offer and immediately routes it to the next driver", async () => {
+    const { tourist, d } = await setup(["driver01", "driver02"]);
+    const bookingId = await bookAndPay(tourist);
+    expect((await home(d.driver01!)).offer?.bookingId).toBe(bookingId);
+    await d.driver01!.mutation(api.dispatch.checkOut, { releaseOffer: true });
+    expect(await home(d.driver01!)).toMatchObject({ checkedIn: false, offer: null });
+    expect((await home(d.driver02!)).offer?.bookingId).toBe(bookingId);
+  });
+
   it("TC-D-04-01 the first driver in line gets the offer, with the 30 s window", async () => {
     const { tourist, d } = await setup(["driver01", "driver02", "driver03"]);
     await bookAndPay(tourist);
@@ -276,8 +285,22 @@ describe("D-05 trip by code", () => {
   }
 
   it("TC-D-05-02 a wrong trip code is rejected", async () => {
-    const { d, bookingId } = await accepted();
-    await expect(d.driver01!.mutation(api.dispatch.startTrip, { bookingId, tripCode: "BLN-0000", clientEventId: "e1" })).rejects.toThrow(/wrong_trip_code/);
+    const { tourist, d, bookingId } = await accepted();
+    expect(await d.driver01!.mutation(api.dispatch.startTrip, { bookingId, tripCode: "BLN-0000", clientEventId: "e1" })).toEqual({ wrongTripCode: { attemptsLeft: 4, lockedUntil: null } });
+    expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("accepted");
+  });
+
+  it("trip codes cannot be guessed: 5 wrong tries lock the booking for 10 minutes and warn the tourist", async () => {
+    const { t, tourist, d, bookingId, code } = await accepted();
+    const attempt = (tripCode: string, n: number) => d.driver01!.mutation(api.dispatch.startTrip, { bookingId, tripCode, clientEventId: `guess-${n}` });
+    for (let i = 1; i <= 4; i++) expect((await attempt("BLN-0000", i))?.wrongTripCode.attemptsLeft).toBe(5 - i);
+    expect((await attempt("BLN-0000", 5))?.wrongTripCode.lockedUntil).toBeGreaterThan(Date.now());
+    // Even the right code is refused while locked.
+    await expect(attempt(code, 6)).rejects.toThrow(/trip_code_locked/);
+    expect((await tourist.query(api.notifications.mine, {}))[0]!.title).toBe("Wrong trip codes entered");
+    await t.run(async (ctx) => ctx.db.patch("bookings", bookingId, { tripCodeLockedUntil: Date.now() - 1 }));
+    expect(await attempt(code, 7)).toBeNull();
+    expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("in_progress");
   });
 
   it("start with the right code (any case), end, and earnings show ₱50 cash + ₱5 fee share", async () => {
@@ -353,7 +376,7 @@ describe("D-06 dispatcher (assisted mode)", () => {
     const end = { bookingId, cashReceived: true, clientEventId: "dispatcher-end" };
     await expect(tourist.mutation(api.dispatch.startTripForDriver, start)).rejects.toThrow(/forbidden/);
     await expect(dispatcher.mutation(api.dispatch.endTripForDriver, end)).rejects.toThrow(/cannot_end/);
-    await expect(dispatcher.mutation(api.dispatch.startTripForDriver, { ...start, tripCode: "WRONG" })).rejects.toThrow(/wrong_trip_code/);
+    expect(await dispatcher.mutation(api.dispatch.startTripForDriver, { ...start, tripCode: "WRONG" })).toMatchObject({ wrongTripCode: { attemptsLeft: 4 } });
     await dispatcher.mutation(api.dispatch.startTripForDriver, start);
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("in_progress");
     await expect(dispatcher.mutation(api.dispatch.endTripForDriver, { ...end, cashReceived: false })).rejects.toThrow(/cash_confirmation_required/);
@@ -385,5 +408,24 @@ describe("D-06 dispatcher (assisted mode)", () => {
   it("drivers cannot see the dispatcher board", async () => {
     const { d } = await setup(["driver01"]);
     await expect(d.driver01!.query(api.dispatch.board, { onDate: today() })).rejects.toThrow(/forbidden/);
+  });
+});
+
+describe("driver activity (web driver dashboard)", () => {
+  it("shows the driver's own recent offers and ratings, without tourist names; other roles are refused", async () => {
+    const { t, tourist, d } = await setup(["driver01"]);
+    const bookingId = await bookAndPay(tourist);
+    const a = await home(d.driver01!);
+    await d.driver01!.mutation(api.dispatch.respond, { offerId: a.offer!.offerId, accept: true });
+    const code = (await tourist.query(api.bookings.get, { bookingId })).tripCode;
+    await d.driver01!.mutation(api.dispatch.startTrip, { bookingId, tripCode: code, clientEventId: "a1" });
+    await d.driver01!.mutation(api.dispatch.endTrip, { bookingId, clientEventId: "a2" });
+    await tourist.mutation(api.reviews.create, { bookingId, rating: 5, comment: "Clean tricycle." });
+    const activity = await d.driver01!.query(api.dispatch.driverActivity, {});
+    expect(activity.recentOffers).toMatchObject([{ response: "accepted", destinationName: "Patar Beach" }]);
+    expect(activity.recentReviews).toEqual([expect.objectContaining({ rating: 5, comment: "Clean tricycle." })]);
+    expect(JSON.stringify(activity)).not.toContain("Marc");
+    await expect(tourist.query(api.dispatch.driverActivity, {})).rejects.toThrow(/forbidden/);
+    void t;
   });
 });

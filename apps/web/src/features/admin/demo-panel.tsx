@@ -1,3 +1,5 @@
+"use client";
+
 import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
@@ -13,7 +15,7 @@ export function DemoPanel() {
   const [done, setDone] = useState<string | null>(null);
   if (!status) return <p className="text-muted">Loading…</p>;
   return (
-    <Section title="Reset demo data">
+    <Section variant="admin" title="Reset demo data">
       <p className="text-sm text-muted">Deletes all bookings, reports, resort requests and settings changes and restores the starting demo state. Demo logins keep working; tourists who signed up by email start fresh.</p>
       {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
       {done ? <p className="mt-3 text-sm text-success">{done}</p> : null}

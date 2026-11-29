@@ -17,6 +17,24 @@ describe("seed", () => {
 });
 
 describe("demo accounts", () => {
+  it("lets only an admin provision a username-linked driver pending verification", async () => {
+    const t = await seededBackend();
+    const admin = await signInAs(t, "admin");
+    const driver = await signInAs(t, "driver01");
+    const account = {
+      username: "New_Driver", password: "Patar-starter-42", name: "New Driver",
+      todaMemberNo: "TODA-400", plate: "BLN 1400", vehicle: "tricycle" as const, hasSmartphone: false,
+    };
+
+    await expect(driver.mutation(api.admin.createDriverAccount, account)).rejects.toThrow(/forbidden/);
+    await expect(admin.mutation(api.admin.createDriverAccount, { ...account, username: "driver03" })).rejects.toThrow(/driver_username_taken/);
+    const id = await admin.mutation(api.admin.createDriverAccount, account);
+    await expect(admin.mutation(api.admin.createDriverAccount, account)).rejects.toThrow(/driver_username_taken/);
+    const created = await signInAs(t, "new_driver", account.password);
+    await expect(created.query(api.me.profile, {})).resolves.toMatchObject({ activeRole: "driver", roles: ["driver"] });
+    expect(await t.run((ctx) => ctx.db.get("drivers", id))).toMatchObject({ status: "pending", hasSmartphone: false });
+  });
+
   it("BUG-02 seeded role usernames cannot be claimed by a stranger's sign-up", async () => {
     const t = await seededBackend();
     await t.action(internal.seed.demoAccounts, { usernames: ["admin"] });

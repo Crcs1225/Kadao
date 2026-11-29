@@ -6,15 +6,15 @@ import { Pressable, View } from 'react-native';
 
 import { Card, Header, Screen, Text } from '@/components/ui';
 
-/** Guides are Phase 2 (PILOT_FLAGS.guides = false). */
+/** Guides are on the web for now (/guide on the Kadao web app); mobile guide screens come later (P2-01, P2-02). */
 export default function GuideHome() {
   const { signOut } = useAuthActions();
   return (
     <Screen header={<Header title="Guide" />}>
       <View className="gap-3 px-6">
         <Card>
-          <Text weight="bold">Guides are coming after the pilot</Text>
-          <Text className="mt-1 text-sm text-muted">Profile, LGU certificate, availability and photographer-assistant bookings are planned for Phase 2.</Text>
+          <Text weight="bold">Use the Kadao website for now</Text>
+          <Text className="mt-1 text-sm text-muted">Your guide dashboard (certificate, availability, rates and requests) is on the Kadao website. Sign in there with this account.</Text>
         </Card>
         <Pressable onPress={() => router.push('/change-password')} className="min-h-14 flex-row items-center gap-4 rounded-card border border-line bg-white px-5 active:opacity-80">
           <KeyRound size={20} color={colors.muted} />

@@ -1,0 +1,50 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import type { Id } from "@kadao/backend/dataModel";
+import { useMutation } from "convex/react";
+import { Check, Eye, X } from "lucide-react";
+import { useRef } from "react";
+
+import { Alert, btn } from "@/components/ui/console-ui";
+
+import { useAction } from "./use-action";
+
+type Driver = {
+  _id: Id<"drivers">;
+  name: string;
+  username: string;
+  todaMemberNo: string;
+  plate: string;
+  hasSmartphone: boolean;
+};
+
+const iconButton = "grid size-9 shrink-0 place-items-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
+
+export function DriverVerificationActions({ driver }: { driver: Driver }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const setStatus = useMutation(api.admin.setDriverStatus);
+  const { error, pending, run } = useAction();
+  const name = driver.name || driver.username;
+
+  return (
+    <>
+      <div className="flex items-center justify-center gap-1">
+        <button type="button" className={`${iconButton} text-primary hover:bg-primary-soft`} aria-label={`Review ${name}`} title="Review driver" onClick={() => dialog.current?.showModal()}><Eye size={16} aria-hidden="true" /></button>
+        <button type="button" className={`${iconButton} text-success hover:bg-success-soft`} aria-label={`Approve ${name}`} title="Approve driver" disabled={pending} onClick={() => void run(() => setStatus({ driverId: driver._id, status: "approved" }))}><Check size={16} aria-hidden="true" /></button>
+        <button type="button" className={`${iconButton} text-danger hover:bg-danger-soft`} aria-label={`Reject ${name}`} title="Reject driver" disabled={pending} onClick={() => void run(() => setStatus({ driverId: driver._id, status: "rejected" }))}><X size={16} aria-hidden="true" /></button>
+      </div>
+      {error ? <Alert>{error}</Alert> : null}
+      <dialog ref={dialog} aria-label={`Verification details for ${name}`} className="m-auto w-[90vw] max-w-[26rem] rounded-card border border-line bg-white p-6 text-ink shadow-soft backdrop:bg-ink/35">
+        <h3 className="text-lg font-bold">{name}</h3>
+        <dl className="my-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dt className="text-muted">Account</dt><dd>{driver.username || "—"}</dd>
+          <dt className="text-muted">TODA number</dt><dd>{driver.todaMemberNo || "—"}</dd>
+          <dt className="text-muted">Plate</dt><dd>{driver.plate || "—"}</dd>
+          <dt className="text-muted">Smartphone</dt><dd>{driver.hasSmartphone ? "Yes" : "No"}</dd>
+        </dl>
+        <form method="dialog" className="flex justify-end"><button type="submit" className={btn.outline}>Close</button></form>
+      </dialog>
+    </>
+  );
+}

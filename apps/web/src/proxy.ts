@@ -2,29 +2,42 @@ import { api } from "@kadao/backend/api";
 import { fetchQuery } from "convex/nextjs";
 import { NextResponse } from "next/server";
 
-import { canOpenConsole, CONSOLES } from "@/lib/consoles";
+import { canOpenConsole, guideReturnPath, homeForRole, roleForPath } from "@/lib/consoles";
 import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convex-auth";
 
 const EMAIL_LINK_PAGES = new Set(["/validate-email", "/reset-password"]);
+/** Legacy landing URL and fallback for accounts without an active profile. */
+const CONSOLE_HOME = "/console";
+/** Public site pages (plus each guide's profile, /guides/<id>). "/resorts" is the public list; the owner console is "/resort". */
+const PUBLIC_PAGES = new Set(["/", "/discover", "/resorts", "/guides", "/about"]);
 
 export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated }) => {
   const pathname = request.nextUrl.pathname;
   // Landing pages of emailed links: opened from a tourist's inbox, before any sign-in.
   if (EMAIL_LINK_PAGES.has(pathname)) return;
+  // The public site (landing, Discover, Resorts, Guides, About).
+  if (PUBLIC_PAGES.has(pathname) || /^\/guides\/[^/]+$/.test(pathname)) return;
   const authenticated = await isAuthenticated();
-  if (pathname === "/sign-in") {
-    if (authenticated) return nextjsProxyRedirect(request, "/");
-    return;
-  }
+  const isSignIn = pathname === "/sign-in";
+  if (isSignIn && !authenticated) return;
   if (!authenticated) return nextjsProxyRedirect(request, "/sign-in");
 
-  const section = CONSOLES.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
-  if (!section) return;
+  const section = roleForPath(pathname);
+  const isConsoleHome = pathname === CONSOLE_HOME;
+  if (!section && !isSignIn && !isConsoleHome) return;
 
   const token = await getToken();
-  if (!token) return nextjsProxyRedirect(request, "/sign-in");
+  if (!token) return isSignIn ? undefined : nextjsProxyRedirect(request, "/sign-in");
   const profile = await fetchQuery(api.me.profile, {}, { token });
-  if (!profile || profile.suspended || !canOpenConsole(profile.activeRole, section.role)) {
+  if (isSignIn || isConsoleHome) {
+    if (profile && !profile.suspended) {
+      const guidePath = profile.activeRole === "tourist" ? guideReturnPath(request.nextUrl.searchParams.get("returnTo")) : null;
+      return nextjsProxyRedirect(request, guidePath ?? homeForRole(profile.activeRole));
+    }
+    if (isSignIn) return nextjsProxyRedirect(request, CONSOLE_HOME);
+    return;
+  }
+  if (section && (!profile || profile.suspended || !canOpenConsole(profile.activeRole, section))) {
     return new NextResponse("You do not have access to this console.", {
       status: 403,
       headers: { "Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8" },
@@ -33,6 +46,7 @@ export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated
 });
 
 export const config = {
-  // Keep /auth/* out: those route handlers set their own cookies.
-  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico).*)"],
+  // Keep /auth/* out: those route handlers set their own cookies. /landing/* holds the public
+  // landing page's images (the image optimizer fetches them without a session).
+  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|landing/).*)"],
 };

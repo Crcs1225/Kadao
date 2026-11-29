@@ -1,0 +1,442 @@
+import { certificateValid, GUIDE_MAX_GROUP, guideListable, GuideOptionUnavailableError, quoteGuide, validRates } from "@kadao/core";
+import { ConvexError, v } from "convex/values";
+
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { requirePermission } from "./lib/auth";
+import { tenantBySlug } from "./lib/tenant";
+import { DAY_MS, localDate } from "./lib/time";
+
+/**
+ * P2-01 / P2-02: local tour guides. A guide is listed only when the admin has verified a valid
+ * LGU certificate and the guide is visible. Tourists request a day the guide marked available;
+ * the guide accepts (with an itinerary) or declines. The guide is paid in cash at the tour.
+ */
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** How far ahead tourists can request a guide, and guides can open days. */
+export const GUIDE_BOOK_AHEAD_DAYS = 60;
+/** Unanswered requests one tourist may have open with one guide (inbox flood). */
+const MAX_OPEN_PER_GUIDE = 3;
+const GUIDE_BATCH_SIZE = 50;
+
+function isCalendarDate(d: string) {
+  if (!DATE.test(d)) return false;
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+}
+
+const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+const startInstant = (date: string, time: string) => Date.parse(`${date}T${time}:00+08:00`);
+
+/** A date guides and tourists may plan for: from today to 60 days ahead (tenant-local). */
+function assertPlanningDate(date: string) {
+  const today = localDate(Date.now());
+  if (!isCalendarDate(date) || date < today || date > addDays(today, GUIDE_BOOK_AHEAD_DAYS)) throw new ConvexError({ code: "invalid_date" });
+}
+
+async function notifyProfile(ctx: MutationCtx, profileId: Id<"profiles">, tenantId: Id<"tenants">, title: string, body: string) {
+  await ctx.db.insert("notifications", { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+}
+
+const firstName = (p: Doc<"profiles"> | null) => p?.name.split(" ")[0] ?? "Tourist";
+
+async function ownGuide(ctx: QueryCtx) {
+  const me = await requirePermission(ctx, "guide:manage_availability");
+  const guide = await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique();
+  if (!guide) throw new ConvexError({ code: "not_a_guide" });
+  return { me, guide };
+}
+
+async function dayIsBooked(ctx: QueryCtx, guideId: Id<"guides">, date: string) {
+  const bookings = await Promise.all((["accepted", "completed"] as const).map((status) =>
+    ctx.db.query("guideBookings").withIndex("by_guideId_and_status_and_date", (q) =>
+      q.eq("guideId", guideId).eq("status", status).eq("date", date)).first(),
+  ));
+  return bookings.some(Boolean);
+}
+
+async function bookingDates(ctx: QueryCtx, guideId: Id<"guides">, dates: string[]) {
+  const occupied = await Promise.all(dates.map((date) => dayIsBooked(ctx, guideId, date)));
+  return new Set(dates.filter((_, i) => occupied[i]));
+}
+
+async function calendarDate(ctx: QueryCtx) {
+  const clock = await ctx.db.query("guideCalendarClock").unique();
+  // The persisted date wakes up subscriptions. Fresh queries remain accurate if the job is delayed.
+  const today = localDate(Date.now());
+  return clock && clock.date > today ? clock.date : today;
+}
+
+async function card(ctx: QueryCtx, g: Doc<"guides">) {
+  const p = await ctx.db.get("profiles", g.profileId);
+  return {
+    _id: g._id,
+    name: p?.name ?? "Guide",
+    bio: g.bio,
+    specialties: g.specialties,
+    rating: g.rating,
+    ratingCount: g.ratingCount,
+    toursServed: g.toursServed,
+    rates: g.rates,
+    certificate: g.certificate,
+  };
+}
+
+// ───────────────────────── public ─────────────────────────
+
+/** Verified, visible guides with a valid certificate (TC-P2-01-01, TC-P2-01-02). */
+export const list = query({
+  args: { tenantSlug: v.string(), onDate: v.string() },
+  handler: async (ctx, args) => {
+    const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    const today = await calendarDate(ctx);
+    const approved = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(100);
+    const shown = approved.filter((g) => g.visible && guideListable(g, today));
+    const cards = await Promise.all(shown.map((g) => card(ctx, g)));
+    return cards.sort((a, b) => b.rating - a.rating);
+  },
+});
+
+/** One listed guide with the free days ahead (marked available and not booked). Null if not listed. */
+export const get = query({
+  args: { guideId: v.id("guides"), onDate: v.string() },
+  handler: async (ctx, args) => {
+    const g = await ctx.db.get("guides", args.guideId);
+    const today = await calendarDate(ctx);
+    if (!g || !g.visible || !guideListable(g, today) || !isCalendarDate(args.onDate)) return null;
+    const end = addDays(today, GUIDE_BOOK_AHEAD_DAYS);
+    const days = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", g._id).gte("date", today).lte("date", end)).take(GUIDE_BOOK_AHEAD_DAYS + 1);
+    const bookedDates = await bookingDates(ctx, g._id, days.map((d) => d.date));
+    const reviews = await ctx.db.query("guideReviews").withIndex("by_guideId", (q) => q.eq("guideId", g._id)).order("desc").take(5);
+    return {
+      ...(await card(ctx, g)),
+      // Free days stop at the certificate's expiry: a guide cannot be booked past it.
+      freeDates: days.map((d) => d.date).filter((d) => !bookedDates.has(d) && certificateValid(g.certificate, d)),
+      reviews: reviews.map((r) => ({ _id: r._id, at: r._creationTime, rating: r.rating, comment: r.comment, reply: r.reply ?? null })),
+    };
+  },
+});
+
+// ───────────────────────── tourist ─────────────────────────
+
+const requestArg = v.union(v.object({ kind: v.literal("hourly"), hours: v.number(), photoAddOn: v.boolean() }), v.object({ kind: v.literal("fullDay") }));
+
+/** P2-02: request a guide for one day. Refused on a day the guide is not available (TC-P2-02-01). */
+export const request = mutation({
+  args: { guideId: v.id("guides"), date: v.string(), startTime: v.string(), groupSize: v.number(), request: requestArg, note: v.string() },
+  returns: v.id("guideBookings"),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "booking:create");
+    const g = await ctx.db.get("guides", args.guideId);
+    if (!g || g.tenantId !== me.tenantId) throw new ConvexError({ code: "guide_not_found" });
+    assertPlanningDate(args.date);
+    const today = localDate(Date.now());
+    if (!g.visible || !guideListable(g, today) || !certificateValid(g.certificate, args.date)) throw new ConvexError({ code: "guide_not_available" });
+    if (!TIME.test(args.startTime)) throw new ConvexError({ code: "invalid_time" });
+    if (startInstant(args.date, args.startTime) <= Date.now()) throw new ConvexError({ code: "request_expired" });
+    if (!Number.isInteger(args.groupSize) || args.groupSize < 1 || args.groupSize > GUIDE_MAX_GROUP) throw new ConvexError({ code: "invalid_group_size" });
+    const note = args.note.trim();
+    if (note.length > 300) throw new ConvexError({ code: "invalid_message" });
+
+    const open = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", g._id).eq("date", args.date)).first();
+    if (!open || (await dayIsBooked(ctx, g._id, args.date))) throw new ConvexError({ code: "guide_unavailable_on_date" });
+
+    const mine = await ctx.db.query("guideBookings").withIndex("by_touristId_and_guideId_and_status_and_date", (q) =>
+      q.eq("touristId", me._id).eq("guideId", g._id).eq("status", "requested").gte("date", today)).take(MAX_OPEN_PER_GUIDE);
+    if (mine.length >= MAX_OPEN_PER_GUIDE) throw new ConvexError({ code: "too_many_open_requests" });
+
+    let quote;
+    try {
+      quote = quoteGuide(g.rates, args.request);
+    } catch (e) {
+      if (e instanceof GuideOptionUnavailableError) throw new ConvexError({ code: "guide_option_unavailable", option: e.option });
+      throw new ConvexError({ code: "invalid_hours" });
+    }
+
+    const id = await ctx.db.insert("guideBookings", {
+      tenantId: g.tenantId, guideId: g._id, touristId: me._id, date: args.date, startTime: args.startTime, groupSize: args.groupSize,
+      request: args.request, quote, note, status: "requested",
+    });
+    await notifyProfile(ctx, g.profileId, g.tenantId, "New tour request", `${firstName(me)} · ${args.date} ${args.startTime} · ${args.groupSize} pax. Accept or decline in your guide dashboard.`);
+    return id;
+  },
+});
+
+/** The tourist's guide bookings, newest first. */
+export const myBookings = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "booking:create");
+    const rows = await ctx.db.query("guideBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(50);
+    return await Promise.all(
+      rows.map(async (b) => {
+        const g = await ctx.db.get("guides", b.guideId);
+        const p = g ? await ctx.db.get("profiles", g.profileId) : null;
+        const review = await ctx.db.query("guideReviews").withIndex("by_guideBookingId", (q) => q.eq("guideBookingId", b._id)).first();
+        return {
+          _id: b._id, guideId: b.guideId, guideName: p?.name ?? "Guide", date: b.date, startTime: b.startTime, groupSize: b.groupSize,
+          request: b.request, quote: b.quote, note: b.note, status: b.status, itinerary: b.itinerary ?? null, myRating: review?.rating ?? null,
+        };
+      }),
+    );
+  },
+});
+
+/** The tourist cancels a request or an accepted tour before its day. */
+export const cancel = mutation({
+  args: { guideBookingId: v.id("guideBookings") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "booking:create");
+    const b = await ctx.db.get("guideBookings", args.guideBookingId);
+    if (!b || b.touristId !== me._id) throw new ConvexError({ code: "booking_not_found" });
+    if ((b.status !== "requested" && b.status !== "accepted") || b.date < localDate(Date.now())) throw new ConvexError({ code: "cannot_cancel", status: b.status });
+    await ctx.db.patch("guideBookings", b._id, { status: "cancelled" });
+    const g = await ctx.db.get("guides", b.guideId);
+    if (g) await notifyProfile(ctx, g.profileId, g.tenantId, "Tour cancelled", `${firstName(me)} cancelled the tour on ${b.date}. The day is free again.`);
+    return null;
+  },
+});
+
+/** Rate a completed guided tour, once. The guide's average moves like a driver's (stored unrounded). */
+export const review = mutation({
+  args: { guideBookingId: v.id("guideBookings"), rating: v.number(), comment: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "booking:review");
+    const b = await ctx.db.get("guideBookings", args.guideBookingId);
+    if (!b || b.touristId !== me._id) throw new ConvexError({ code: "booking_not_found" });
+    if (b.status !== "completed") throw new ConvexError({ code: "cannot_rate", status: b.status });
+    if (!Number.isInteger(args.rating) || args.rating < 1 || args.rating > 5) throw new ConvexError({ code: "invalid_rating" });
+    const comment = args.comment.trim();
+    if (comment.length > 500) throw new ConvexError({ code: "comment_too_long" });
+    if (await ctx.db.query("guideReviews").withIndex("by_guideBookingId", (q) => q.eq("guideBookingId", b._id)).first()) throw new ConvexError({ code: "already_rated" });
+    await ctx.db.insert("guideReviews", { tenantId: b.tenantId, guideId: b.guideId, guideBookingId: b._id, touristId: me._id, rating: args.rating, comment });
+    const g = await ctx.db.get("guides", b.guideId);
+    if (g) await ctx.db.patch("guides", g._id, { rating: (g.rating * g.ratingCount + args.rating) / (g.ratingCount + 1), ratingCount: g.ratingCount + 1 });
+    return null;
+  },
+});
+
+// ───────────────────────── guide ─────────────────────────
+
+/** Everything the guide dashboard needs, live. `onDate` = tenant-local today (queries cannot read the clock). */
+export const dashboard = query({
+  args: { onDate: v.string() },
+  handler: async (ctx, args) => {
+    const { me, guide } = await ownGuide(ctx);
+    if (!isCalendarDate(args.onDate)) throw new ConvexError({ code: "invalid_date" });
+    const horizon = addDays(args.onDate, 34);
+    const days = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", guide._id).gte("date", args.onDate).lte("date", horizon)).take(40);
+    const open = new Set(days.map((d) => d.date));
+
+    const withTourist = async (b: Doc<"guideBookings">) => ({
+      _id: b._id, date: b.date, startTime: b.startTime, groupSize: b.groupSize, request: b.request, quote: b.quote, note: b.note,
+      status: b.status, itinerary: b.itinerary ?? null, touristFirstName: firstName(await ctx.db.get("profiles", b.touristId)),
+    });
+    const requests = await ctx.db.query("guideBookings").withIndex("by_guideId_and_status_and_date", (q) =>
+      q.eq("guideId", guide._id).eq("status", "requested").gte("date", args.onDate)).take(50);
+    const upcoming = await ctx.db.query("guideBookings").withIndex("by_guideId_and_status_and_date", (q) =>
+      q.eq("guideId", guide._id).eq("status", "accepted").gte("date", args.onDate)).take(100);
+    // Reserve space for upcoming tours even if past tours still need to be marked complete.
+    const overdue = await ctx.db.query("guideBookings").withIndex("by_guideId_and_status_and_date", (q) =>
+      q.eq("guideId", guide._id).eq("status", "accepted").lt("date", args.onDate)).order("desc").take(50);
+    const completed = await ctx.db.query("guideBookings").withIndex("by_guideId_and_status", (q) => q.eq("guideId", guide._id).eq("status", "completed")).order("desc").take(200);
+    const calendarDates = Array.from({ length: 35 }, (_, i) => addDays(args.onDate, i));
+    const bookedDates = await bookingDates(ctx, guide._id, calendarDates);
+    const month = args.onDate.slice(0, 7);
+    const reviews = await ctx.db.query("guideReviews").withIndex("by_guideId", (q) => q.eq("guideId", guide._id)).order("desc").take(5);
+
+    return {
+      name: me.name,
+      status: guide.status,
+      certificate: guide.certificate,
+      certificateValid: certificateValid(guide.certificate, args.onDate),
+      listed: guide.visible && guideListable(guide, args.onDate),
+      bio: guide.bio,
+      specialties: guide.specialties,
+      rates: guide.rates,
+      visible: guide.visible,
+      rating: guide.rating,
+      ratingCount: guide.ratingCount,
+      toursServed: guide.toursServed,
+      monthEarnings: completed.filter((b) => b.date.startsWith(month)).reduce((s, b) => s + b.quote.total, 0),
+      calendar: calendarDates.map((date) => ({ date, state: bookedDates.has(date) ? ("booked" as const) : open.has(date) ? ("available" as const) : ("off" as const) })),
+      requests: await Promise.all(requests.map(withTourist)),
+      upcoming: await Promise.all([...overdue, ...upcoming].map(withTourist)),
+      reviews: await Promise.all(
+        reviews.map(async (r) => ({ _id: r._id, at: r._creationTime, rating: r.rating, comment: r.comment, reply: r.reply ?? null, touristFirstName: firstName(await ctx.db.get("profiles", r.touristId)) })),
+      ),
+    };
+  },
+});
+
+/** Bio, specialties, prices and the "shown to tourists" switch. */
+export const updateProfile = mutation({
+  args: {
+    bio: v.string(),
+    specialties: v.array(v.string()),
+    rates: v.object({ hourly: v.number(), photoAddOn: v.union(v.number(), v.null()), fullDayPackage: v.union(v.number(), v.null()) }),
+    visible: v.boolean(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { guide } = await ownGuide(ctx);
+    const bio = args.bio.trim();
+    const specialties = args.specialties.map((s) => s.trim()).filter(Boolean);
+    if (bio.length > 500 || specialties.length > 5 || specialties.some((s) => s.length > 40)) throw new ConvexError({ code: "invalid_profile" });
+    if (!validRates(args.rates)) throw new ConvexError({ code: "invalid_rates" });
+    await ctx.db.patch("guides", guide._id, { bio, specialties, rates: args.rates, visible: args.visible });
+    return null;
+  },
+});
+
+/** Submit or renew the LGU certificate. A change sends the guide back to the admin for verification. */
+export const submitCertificate = mutation({
+  args: { number: v.string(), expiresOn: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { guide } = await ownGuide(ctx);
+    const number = args.number.trim();
+    if (number.length < 3 || number.length > 40) throw new ConvexError({ code: "invalid_certificate" });
+    if (!isCalendarDate(args.expiresOn) || args.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "invalid_certificate" });
+    if (guide.status === "rejected") throw new ConvexError({ code: "guide_rejected" });
+    // The admin must check the new certificate before the guide is listed again (suspensions stay).
+    await ctx.db.patch("guides", guide._id, { certificate: { number, expiresOn: args.expiresOn }, status: guide.status === "suspended" ? "suspended" : "pending", expiryNotifiedOn: undefined });
+    return null;
+  },
+});
+
+/** Mark a day available or not. A booked day cannot be closed; cancel with the tourist first. */
+export const setDay = mutation({
+  args: { date: v.string(), available: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { guide } = await ownGuide(ctx);
+    assertPlanningDate(args.date);
+    const row = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", guide._id).eq("date", args.date)).first();
+    if (args.available && !row) await ctx.db.insert("guideDays", { tenantId: guide.tenantId, guideId: guide._id, date: args.date });
+    if (!args.available && row) {
+      if (await dayIsBooked(ctx, guide._id, args.date)) throw new ConvexError({ code: "day_booked" });
+      await ctx.db.delete(row._id);
+    }
+    return null;
+  },
+});
+
+/** Accept (with an itinerary) or decline a request. Accepting books the day and declines other requests for it. */
+export const respond = mutation({
+  args: { guideBookingId: v.id("guideBookings"), accept: v.boolean(), itinerary: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { me, guide } = await ownGuide(ctx);
+    const b = await ctx.db.get("guideBookings", args.guideBookingId);
+    if (!b || b.guideId !== guide._id) throw new ConvexError({ code: "request_not_found" });
+    if (b.status !== "requested") throw new ConvexError({ code: "already_answered" });
+    if (!args.accept) {
+      await ctx.db.patch("guideBookings", b._id, { status: "declined" });
+      await notifyProfile(ctx, b.touristId, b.tenantId, `${me.name} cannot guide you`, `Your request for ${b.date} was declined. Try another day or guide.`);
+      return null;
+    }
+    const itinerary = (args.itinerary ?? "").trim();
+    if (itinerary.length > 500) throw new ConvexError({ code: "invalid_message" });
+    if (startInstant(b.date, b.startTime) <= Date.now()) throw new ConvexError({ code: "request_expired" });
+    if (guide.status !== "approved" || !certificateValid(guide.certificate, b.date)) throw new ConvexError({ code: "guide_not_available" });
+    const open = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) =>
+      q.eq("guideId", guide._id).eq("date", b.date)).first();
+    if (!open) throw new ConvexError({ code: "guide_unavailable_on_date" });
+    if (await dayIsBooked(ctx, guide._id, b.date)) throw new ConvexError({ code: "day_booked" });
+    await ctx.db.patch("guideBookings", b._id, { status: "accepted", itinerary });
+    await notifyProfile(ctx, b.touristId, b.tenantId, `${me.name} will guide you`, `${b.date} at ${b.startTime}.${itinerary ? ` Plan: ${itinerary.slice(0, 140)}` : ""}`);
+    await declineCompetingRequests(ctx, b, me.name);
+    return null;
+  },
+});
+
+async function declineCompetingRequests(ctx: MutationCtx, booking: Doc<"guideBookings">, guideName: string) {
+  const rows = await ctx.db.query("guideBookings").withIndex("by_guideId_and_status_and_date", (q) =>
+    q.eq("guideId", booking.guideId).eq("status", "requested").eq("date", booking.date)).take(GUIDE_BATCH_SIZE + 1);
+  for (const other of rows.slice(0, GUIDE_BATCH_SIZE)) {
+    await ctx.db.patch("guideBookings", other._id, { status: "declined" });
+    await notifyProfile(ctx, other.touristId, other.tenantId, `${guideName} is booked on ${booking.date}`, "Your request was declined because the day is now booked. Try another day or guide.");
+  }
+  if (rows.length > GUIDE_BATCH_SIZE) {
+    await ctx.scheduler.runAfter(0, internal.guides.declineCompetingBatch, { bookingId: booking._id, guideName });
+  }
+}
+
+export const declineCompetingBatch = internalMutation({
+  args: { bookingId: v.id("guideBookings"), guideName: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { bookingId, guideName }) => {
+    const booking = await ctx.db.get("guideBookings", bookingId);
+    // A cancellation can reopen the day between batches. Keep requests eligible if that happens.
+    if (booking?.status === "accepted" || booking?.status === "completed") {
+      await declineCompetingRequests(ctx, booking, guideName);
+    }
+    return null;
+  },
+});
+
+/** After the tour: mark it done (cash received). The tourist can then rate it. */
+export const complete = mutation({
+  args: { guideBookingId: v.id("guideBookings") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { guide } = await ownGuide(ctx);
+    const b = await ctx.db.get("guideBookings", args.guideBookingId);
+    if (!b || b.guideId !== guide._id) throw new ConvexError({ code: "request_not_found" });
+    if (b.status === "completed") return null;
+    if (b.status !== "accepted" || startInstant(b.date, b.startTime) > Date.now()) throw new ConvexError({ code: "cannot_complete", status: b.status });
+    await ctx.db.patch("guideBookings", b._id, { status: "completed" });
+    await ctx.db.patch("guides", guide._id, { toursServed: guide.toursServed + 1 });
+    await notifyProfile(ctx, b.touristId, b.tenantId, "Tour completed", "Thanks for touring Bolinao! You can now rate your guide.");
+    return null;
+  },
+});
+
+/** The guide answers a review once (shown under it on the public profile). */
+export const replyReview = mutation({
+  args: { reviewId: v.id("guideReviews"), reply: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { guide } = await ownGuide(ctx);
+    const r = await ctx.db.get("guideReviews", args.reviewId);
+    if (!r || r.guideId !== guide._id) throw new ConvexError({ code: "review_not_found" });
+    if (r.reply) throw new ConvexError({ code: "already_answered" });
+    const reply = args.reply.trim();
+    if (reply.length === 0 || reply.length > 500) throw new ConvexError({ code: "invalid_message" });
+    await ctx.db.patch("guideReviews", r._id, { reply });
+    return null;
+  },
+});
+
+// ───────────────────────── certificate expiry (TC-P2-01-02) ─────────────────────────
+
+/** Daily job (crons.ts): tell each listed guide once when their certificate has expired. Listing hides them already. */
+export const notifyExpiredCertificates = internalMutation({
+  args: { cursor: v.optional(v.string()), date: v.optional(v.string()) },
+  returns: v.number(),
+  handler: async (ctx, { cursor, date }) => {
+    const today = date ?? localDate(Date.now());
+    if (cursor === undefined) {
+      const clock = await ctx.db.query("guideCalendarClock").unique();
+      if (!clock) await ctx.db.insert("guideCalendarClock", { date: today });
+      else if (clock.date < today) await ctx.db.patch("guideCalendarClock", clock._id, { date: today });
+    }
+    const page = await ctx.db.query("guides").withIndex("by_status", (q) => q.eq("status", "approved"))
+      .paginate({ cursor: cursor ?? null, numItems: GUIDE_BATCH_SIZE });
+    let notified = 0;
+    for (const g of page.page) {
+      if (!g.certificate || certificateValid(g.certificate, today) || g.expiryNotifiedOn === g.certificate.expiresOn) continue;
+      await notifyProfile(ctx, g.profileId, g.tenantId, "Your guide certificate expired", "Tourists cannot see or book you until you add a renewed certificate in your guide dashboard.");
+      await ctx.db.patch("guides", g._id, { expiryNotifiedOn: g.certificate.expiresOn });
+      notified++;
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.guides.notifyExpiredCertificates, { cursor: page.continueCursor, date: today });
+    return notified;
+  },
+});

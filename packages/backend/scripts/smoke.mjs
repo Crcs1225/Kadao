@@ -91,9 +91,8 @@ await second.c.mutation(api.dispatch.respond, { offerId: second.h.offer.offerId,
 let tb = await tourist.query(api.bookings.get, { bookingId: ride });
 ok(tb.status === "accepted" && tb.driver !== null, `tourist sees driver assigned: ${tb.driver?.name} (${tb.driver?.plate})`);
 
-let wrong = false;
-try { await second.c.mutation(api.dispatch.startTrip, { bookingId: ride, tripCode: "BLN-ZZZZ", clientEventId: `${ride}:bad` }); } catch { wrong = true; }
-ok(wrong, "wrong trip code rejected");
+const wrong = await second.c.mutation(api.dispatch.startTrip, { bookingId: ride, tripCode: "BLN-ZZZZ", clientEventId: `${ride}:bad` });
+ok(wrong?.wrongTripCode?.attemptsLeft === 4, "wrong trip code rejected (and counted)");
 await second.c.mutation(api.dispatch.startTrip, { bookingId: ride, tripCode: tb.tripCode, clientEventId: `${ride}:start` });
 await second.c.mutation(api.dispatch.endTrip, { bookingId: ride, clientEventId: `${ride}:end` });
 tb = await tourist.query(api.bookings.get, { bookingId: ride });

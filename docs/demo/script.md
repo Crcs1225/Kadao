@@ -65,8 +65,8 @@ Optional: on Phone A, *Booking Confirmed* shows Ben, his plate and the **trip co
 ## 7. Admin and LGU (1.5 min) — laptop
 
 1. Admin → **Settings**: change the booking fee to ₱15 with an approval reference → **Save as new version**. Say: old bookings keep ₱10; versions are never edited.
-2. Admin → **Fare tables**: **New draft** → it is not used until **Mark approved** with the LGU reference.
-3. Admin → **Drivers**: approve the new applicant **Paolo Lim**. **Resorts**: set a permit → the tier changes.
+2. Admin → **Fare Management** (`/admin/fares`): create a new draft. It takes effect after approval with an LGU reference, from the effective date.
+3. Admin → **Driver Queue** (`/admin/drivers`): approve the new applicant **Paolo Lim**. Open **Resorts** (`/admin/resorts`) and set a permit to update its tier.
 4. LGU tab: approved fare table, resorts by permit status, incident log, bookings per day, and the pilot metrics (offers accepted in window, completion, average rating). Say: read-only, no tourist names.
 
 ## Close

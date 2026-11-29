@@ -1,8 +1,10 @@
-import { verificationTier } from "@kadao/core";
+import { certificateValid, verificationTier } from "@kadao/core";
+import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
-import { env, mutation, query } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import { components } from "./_generated/api";
+import { env, mutation, query, type QueryCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { takeDriverOffDuty } from "./lib/dispatch";
@@ -31,7 +33,10 @@ function assertRange(name: string, value: number, min: number, max: number) {
 
 // ───────────────────────── settings (versioned) ─────────────────────────
 
-/** All settings versions, newest first, with the one in force today. */
+const settingsRow = (s: Doc<"settingsVersions">) => ({ version: s.version, effectiveFrom: s.effectiveFrom, approvalRef: s.approvalRef, settings: s.settings });
+const fareRow = (d: Doc<"fareTables">) => ({ version: d.version, effectiveFrom: d.effectiveFrom, approvalRef: d.lguApprovalRef, entries: d.entries });
+
+/** Recent settings versions, newest first, with the one in force today. */
 export const settings = query({
   args: { onDate: v.string() },
   handler: async (ctx, args) => {
@@ -40,7 +45,16 @@ export const settings = query({
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
     const versions = await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").take(50);
     const inForce = await settingsInForce(ctx, tenant, args.onDate).catch(() => null);
-    return { inForceVersion: inForce?.version ?? null, versions: versions.map((s) => ({ version: s.version, effectiveFrom: s.effectiveFrom, approvalRef: s.approvalRef, settings: s.settings })) };
+    return { inForceVersion: inForce?.version ?? null, inForceSettings: inForce?.config ?? null, versions: versions.map(settingsRow) };
+  },
+});
+
+export const settingsPage = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "queue_rules:edit");
+    const result = await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").paginate(pageOptions(args.paginationOpts));
+    return { ...result, page: result.page.map(settingsRow) };
   },
 });
 
@@ -108,8 +122,17 @@ export const fareTables = query({
     return {
       inForceVersion: inForce?.version ?? null,
       destinations: destinations.map((d) => ({ slug: d.slug, name: d.name })),
-      tables: docs.map((d) => ({ version: d.version, effectiveFrom: d.effectiveFrom, approvalRef: d.lguApprovalRef, entries: d.entries })),
+      tables: docs.map(fareRow),
     };
+  },
+});
+
+export const farePage = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "fares:edit");
+    const result = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").paginate(pageOptions(args.paginationOpts));
+    return { ...result, page: result.page.map(fareRow) };
   },
 });
 
@@ -211,6 +234,94 @@ export const approveFareTable = mutation({
 
 // ───────────────────────── verification ─────────────────────────
 
+export const createDriverAccount = mutation({
+  args: {
+    username: v.string(), password: v.string(), name: v.string(), todaMemberNo: v.string(),
+    plate: v.string(), vehicle: v.union(v.literal("tricycle"), v.literal("motorbike")), hasSmartphone: v.boolean(),
+  },
+  returns: v.id("drivers"),
+  handler: async (ctx, args) => {
+    const admin = await requirePermission(ctx, "verification:manage");
+    const username = args.username.trim().toLowerCase();
+    const name = args.name.trim();
+    const todaMemberNo = args.todaMemberNo.trim().toUpperCase();
+    const plate = args.plate.trim().toUpperCase();
+    if (!/^[a-z0-9_]{3,32}$/.test(username) || !name || name.length > 80 ||
+        !todaMemberNo || todaMemberNo.length > 40 || !plate || plate.length > 20 ||
+        args.password.length < 12 || args.password.length > 72) {
+      throw new ConvexError({ code: "invalid_driver_account" });
+    }
+
+    const reserved = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", username)).first();
+    const existing = await ctx.runQuery(components.authUsername.public.getUserIdByUsername, { username });
+    if (reserved || existing) throw new ConvexError({ code: "driver_username_taken" });
+
+    const userId = await ctx.db.insert("users", {});
+    const handle = await ctx.runMutation(components.authUsername.public.setUsername, { userId, username });
+    if (!handle.success) throw new ConvexError({ code: "invalid_driver_account" });
+    const credential = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, {
+      userId, password: args.password, minimumLength: 12,
+    });
+    if (!credential.success) throw new ConvexError({ code: "invalid_driver_account" });
+
+    const tenantId = admin.tenantId;
+    const profileId = await ctx.db.insert("profiles", {
+      tenantId, userId, username, name, phone: null, roles: ["driver"], activeRole: "driver", suspended: false,
+    });
+    const driverId = await ctx.db.insert("drivers", {
+      tenantId, profileId, todaMemberNo, plate, vehicle: args.vehicle,
+      vehicleDescription: args.vehicle === "tricycle" ? "Tricycle" : "Motorbike",
+      status: "pending", hasSmartphone: args.hasSmartphone, yearsActive: 0, rating: 0, ratingCount: 0, tripCount: 0,
+    });
+    await audit(ctx, { tenantId, actorId: admin._id, action: "driver.create_account", entity: "drivers", entityId: driverId });
+    return driverId;
+  },
+});
+
+const verificationStatus = v.union(v.literal("pending"), v.literal("approved"), v.literal("suspended"), v.literal("rejected"));
+const reportStatus = v.union(v.literal("open"), v.literal("resolved"));
+const pageOptions = (options: PaginationOptions): PaginationOptions => ({
+  ...options,
+  numItems: Number.isSafeInteger(options.numItems) ? Math.max(1, Math.min(options.numItems, 50)) : 10,
+  maximumRowsRead: 100,
+  maximumBytesRead: 1024 * 1024,
+});
+const matches = (search: string | undefined, ...values: (string | null)[]) => {
+  const needle = search?.trim().toLowerCase();
+  return !needle || values.some((value) => value?.toLowerCase().includes(needle));
+};
+
+async function driverRow(ctx: QueryCtx, d: Doc<"drivers">) {
+  const p = await ctx.db.get("profiles", d.profileId);
+  return { _id: d._id, name: p?.name ?? "", username: p?.username ?? "", todaMemberNo: d.todaMemberNo, plate: d.plate, status: d.status, rating: d.rating, tripCount: d.tripCount, hasSmartphone: d.hasSmartphone };
+}
+
+export const driverPage = query({
+  args: { paginationOpts: paginationOptsValidator, status: v.optional(verificationStatus), search: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const status = args.status;
+    const result = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => {
+      const tenant = q.eq("tenantId", me.tenantId);
+      return status ? tenant.eq("status", status) : tenant;
+    }).paginate(pageOptions(args.paginationOpts));
+    const rows = await Promise.all(result.page.map((row) => driverRow(ctx, row)));
+    return { ...result, page: rows.filter((row) => matches(args.search, row.name, row.username, row.todaMemberNo, row.plate)) };
+  },
+});
+
+export const driverCapacity = query({
+  args: { activeDrivers: v.array(v.id("drivers")) },
+  returns: v.union(v.number(), v.null()),
+  handler: async (ctx, { activeDrivers }) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const approved = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "approved")).take(1001);
+    if (!approved.length || approved.length > 1000) return null;
+    const active = new Set(activeDrivers);
+    return Math.round(approved.filter((driver) => active.has(driver._id)).length / approved.length * 100);
+  },
+});
+
 export const drivers = query({
   args: {},
   handler: async (ctx) => {
@@ -219,8 +330,7 @@ export const drivers = query({
     for (const status of ["pending", "approved", "suspended", "rejected"] as const) {
       const docs = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status)).take(200);
       for (const d of docs) {
-        const p = await ctx.db.get("profiles", d.profileId);
-        rows.push({ _id: d._id, name: p?.name ?? "", username: p?.username ?? "", todaMemberNo: d.todaMemberNo, plate: d.plate, status: d.status, rating: d.rating, tripCount: d.tripCount, hasSmartphone: d.hasSmartphone });
+        rows.push(await driverRow(ctx, d));
       }
     }
     return rows;
@@ -244,12 +354,23 @@ export const setDriverStatus = mutation({
   },
 });
 
+const resortRow = (r: Doc<"resorts">, onDate: string) => ({ _id: r._id, name: r.name, permit: r.permit, tier: verificationTier(r.permit, onDate) });
+
+export const resortPage = query({
+  args: { onDate: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const result = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).paginate(pageOptions(args.paginationOpts));
+    return { ...result, page: result.page.map((row) => resortRow(row, args.onDate)) };
+  },
+});
+
 export const resorts = query({
   args: { onDate: v.string() },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const docs = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200);
-    return docs.map((r) => ({ _id: r._id, name: r.name, permit: r.permit, tier: verificationTier(r.permit, args.onDate) }));
+    return docs.map((r) => resortRow(r, args.onDate));
   },
 });
 
@@ -271,7 +392,112 @@ export const setResortPermit = mutation({
   },
 });
 
+// ───────────────────────── guides (P2-01) ─────────────────────────
+
+async function guideRow(ctx: QueryCtx, g: Doc<"guides">, onDate: string) {
+  const p = await ctx.db.get("profiles", g.profileId);
+  return {
+    _id: g._id, name: p?.name ?? "", username: p?.username ?? "", status: g.status, certificate: g.certificate,
+    certificateValid: certificateValid(g.certificate, onDate), rating: g.rating, ratingCount: g.ratingCount, toursServed: g.toursServed,
+  };
+}
+
+export const guidePage = query({
+  args: { onDate: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const result = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId)).paginate(pageOptions(args.paginationOpts));
+    return { ...result, page: await Promise.all(result.page.map((row) => guideRow(ctx, row, args.onDate))) };
+  },
+});
+
+export const guides = query({
+  args: { onDate: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const rows = [];
+    for (const status of ["pending", "approved", "suspended", "rejected"] as const) {
+      const docs = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status)).take(200);
+      for (const g of docs) {
+        rows.push(await guideRow(ctx, g, args.onDate));
+      }
+    }
+    return rows;
+  },
+});
+
+/** P2-01: approve a guide after checking the LGU certificate, or reject an applicant, or suspend / reinstate. */
+export const setGuideStatus = mutation({
+  args: { guideId: v.id("guides"), status: v.union(v.literal("approved"), v.literal("rejected"), v.literal("suspended")) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const g = await ctx.db.get("guides", args.guideId);
+    if (!g || g.tenantId !== me.tenantId) throw new ConvexError({ code: "guide_not_found" });
+    if (args.status === "approved" && !certificateValid(g.certificate, localDate(Date.now()))) throw new ConvexError({ code: "certificate_missing_or_expired" });
+    if (args.status === "rejected" && g.status !== "pending") throw new ConvexError({ code: "invalid_status_change", from: g.status, to: args.status });
+    await ctx.db.patch("guides", g._id, { status: args.status });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "guide.set_status", entity: "guides", entityId: g._id, detail: `${g.status} -> ${args.status}${g.certificate ? `, cert ${g.certificate.number} until ${g.certificate.expiresOn}` : ""}` });
+    const title = args.status === "approved" ? "You are verified as a Kadao guide" : args.status === "suspended" ? "Your guide profile is paused" : "Your guide application was not approved";
+    const body = args.status === "approved" ? "Tourists can now find and book you on the days you mark available." : "Contact the Kadao admin or the LGU tourism office.";
+    await ctx.db.insert("notifications", { tenantId: g.tenantId, profileId: g.profileId, type: "system", title, body, bookingId: null, read: false });
+    return null;
+  },
+});
+
 // ───────────────────────── reports (D-09) ─────────────────────────
+
+async function reportRow(ctx: QueryCtx, r: Doc<"reports">) {
+  const [driver, reporter, booking] = await Promise.all([
+    ctx.db.get("drivers", r.driverId), ctx.db.get("profiles", r.reporterId),
+    r.bookingId ? ctx.db.get("bookings", r.bookingId) : null,
+  ]);
+  const driverProfile = driver ? await ctx.db.get("profiles", driver.profileId) : null;
+  return {
+    _id: r._id, _creationTime: r._creationTime, status: r.status, serious: r.serious, text: r.text,
+    category: r.category, categoryLabel: REPORT_CATEGORIES[r.category as keyof typeof REPORT_CATEGORIES]?.label ?? r.category,
+    driverId: r.driverId, driverName: driverProfile?.name ?? "", plate: driver?.plate ?? "", driverStatus: driver?.status ?? null,
+    reporterFirstName: reporter?.name.split(" ")[0] ?? "Tourist", tripCode: booking?.tripCode ?? null,
+    photoUrls: (await Promise.all(r.photoIds.map((id) => ctx.storage.getUrl(id)))).filter((u): u is string => u !== null),
+  };
+}
+
+export const reportPage = query({
+  args: {
+    paginationOpts: paginationOptsValidator, status: v.optional(reportStatus), search: v.optional(v.string()),
+    kind: v.optional(v.union(v.literal("incident"), v.literal("dispute"))),
+  },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const status = args.status;
+    const reports = status
+      ? ctx.db.query("reports").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status))
+      : ctx.db.query("reports").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId));
+    const result = await reports.order("desc").paginate(pageOptions(args.paginationOpts));
+    const records = result.page.filter((row) => !args.kind || (args.kind === "dispute") === (row.category === "overcharging"));
+    const rows = await Promise.all(records.map((row) => reportRow(ctx, row)));
+    return { ...result, page: rows.filter((row) => matches(args.search, row.categoryLabel, row.driverName, row.plate, row.reporterFirstName, row.tripCode, row.text)) };
+  },
+});
+
+export const hasUrgentReports = query({
+  args: {},
+  returns: v.boolean(),
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const report = await ctx.db.query("reports").withIndex("by_tenantId_and_status_and_serious", (q) => q.eq("tenantId", me.tenantId).eq("status", "open").eq("serious", true)).first();
+    return report !== null;
+  },
+});
+
+export const reportDetail = query({
+  args: { reportId: v.id("reports") },
+  handler: async (ctx, { reportId }) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const report = await ctx.db.get("reports", reportId);
+    return report?.tenantId === me.tenantId ? reportRow(ctx, report) : null;
+  },
+});
 
 export const reports = query({
   args: {},
@@ -281,17 +507,7 @@ export const reports = query({
     for (const status of ["open", "resolved"] as const) {
       const docs = await ctx.db.query("reports").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status)).order("desc").take(100);
       for (const r of docs) {
-        const driver = await ctx.db.get("drivers", r.driverId);
-        const driverProfile = driver ? await ctx.db.get("profiles", driver.profileId) : null;
-        const reporter = await ctx.db.get("profiles", r.reporterId);
-        const booking = r.bookingId ? await ctx.db.get("bookings", r.bookingId) : null;
-        out.push({
-          _id: r._id, _creationTime: r._creationTime, status: r.status, serious: r.serious, text: r.text,
-          category: r.category, categoryLabel: REPORT_CATEGORIES[r.category as keyof typeof REPORT_CATEGORIES]?.label ?? r.category,
-          driverId: r.driverId, driverName: driverProfile?.name ?? "", plate: driver?.plate ?? "", driverStatus: driver?.status ?? null,
-          reporterFirstName: reporter?.name.split(" ")[0] ?? "Tourist", tripCode: booking?.tripCode ?? null,
-          photoUrls: (await Promise.all(r.photoIds.map((id) => ctx.storage.getUrl(id)))).filter((u): u is string => u !== null),
-        });
+        out.push(await reportRow(ctx, r));
       }
     }
     return out;

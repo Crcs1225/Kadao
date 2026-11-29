@@ -1,0 +1,12 @@
+import type { Metadata } from "next";
+
+import { GuidesPage } from "@/features/site/guides-page";
+
+export const metadata: Metadata = {
+  title: "Guides · Kadao",
+  description: "Book an LGU-certified local guide in Bolinao, and read how to get around with the TODA and stay safe.",
+};
+
+export default function Page() {
+  return <GuidesPage />;
+}

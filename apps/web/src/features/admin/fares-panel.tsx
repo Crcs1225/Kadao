@@ -1,11 +1,15 @@
+"use client";
+
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useState } from "react";
 
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
 import { manilaToday, peso } from "@/lib/format";
 
 import { fareCentavos } from "./money-input";
+import { adminTableHeader, adminTableRows } from "./admin-table";
+import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
 
 export function FaresPanel() {
@@ -16,6 +20,7 @@ export function FaresPanel() {
   const { error, pending, run } = useAction();
   const [edits, setEdits] = useState<Record<number, { effectiveFrom: string; fares: Record<string, string>; approvalRef: string }>>({});
 
+  const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.farePage, {}, { initialNumItems: 10 });
   if (!data) return <p className="text-muted">Loading…</p>;
   const inForce = data.tables.find((t) => t.version === data.inForceVersion);
   const hasDraft = data.tables.some((t) => t.approvalRef === null);
@@ -23,9 +28,8 @@ export function FaresPanel() {
   return (
     <div className="space-y-5">
       {error ? <Alert>{error}</Alert> : null}
-      <Section
+      <Section variant="admin"
         title="Fare tables"
-        count={data.tables.length}
         action={
           <button
             disabled={pending || hasDraft || !inForce}
@@ -39,7 +43,7 @@ export function FaresPanel() {
       >
         <p className="mb-4 text-sm text-muted">A draft is never used for quotes. Once approved with the LGU reference, it is in force from its effective date.</p>
         <div className="space-y-4">
-          {data.tables.map((t) => {
+          {rows?.map((t) => {
             const draft = t.approvalRef === null;
             const edit = edits[t.version] ?? { effectiveFrom: t.effectiveFrom, fares: Object.fromEntries(t.entries.map((e) => [e.destinationSlug, String(e.fare / 100)])), approvalRef: "" };
             const setEdit = (patch: Partial<typeof edit>) => setEdits({ ...edits, [t.version]: { ...edit, ...patch } });
@@ -58,8 +62,9 @@ export function FaresPanel() {
                     from {t.effectiveFrom} · {t.approvalRef ?? "not approved"}
                   </span>
                 </div>
-                <table className="w-full max-w-md text-sm">
-                  <tbody className="divide-y divide-line">
+                <table className="w-full text-left text-sm">
+                  <thead className={adminTableHeader}><tr><th scope="col" className="px-3 py-3">Destination</th><th scope="col" className="px-3 py-3 text-right">TODA fare</th></tr></thead>
+                  <tbody className={adminTableRows}>
                     {t.entries.map((e) => (
                       <tr key={e.destinationSlug}>
                         <td className="py-1.5">{e.destinationName}</td>
@@ -112,7 +117,8 @@ export function FaresPanel() {
             );
           })}
         </div>
-      </Section>
+      <AdminLoadMore status={status} loadMore={loadMore} label="fare table versions" />
+    </Section>
     </div>
   );
 }

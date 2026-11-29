@@ -9,11 +9,13 @@
  */
 
 import type * as admin from "../admin.js";
+import type * as adminAnalytics from "../adminAnalytics.js";
 import type * as auth from "../auth.js";
 import type * as bookings from "../bookings.js";
 import type * as catalog from "../catalog.js";
 import type * as crons from "../crons.js";
 import type * as dispatch from "../dispatch.js";
+import type * as guides from "../guides.js";
 import type * as lgu from "../lgu.js";
 import type * as lib_audit from "../lib/audit.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -41,11 +43,13 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
+  adminAnalytics: typeof adminAnalytics;
   auth: typeof auth;
   bookings: typeof bookings;
   catalog: typeof catalog;
   crons: typeof crons;
   dispatch: typeof dispatch;
+  guides: typeof guides;
   lgu: typeof lgu;
   "lib/audit": typeof lib_audit;
   "lib/auth": typeof lib_auth;

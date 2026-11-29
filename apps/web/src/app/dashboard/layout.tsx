@@ -1,0 +1,10 @@
+import type { Metadata } from "next";
+
+import { TouristShell } from "@/features/tourist/tourist-shell";
+
+export const metadata: Metadata = { title: "Your Kadao" };
+
+/** Signed-in tourist area on the web: book, pay the fee, follow the trip. */
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return <TouristShell>{children}</TouristShell>;
+}

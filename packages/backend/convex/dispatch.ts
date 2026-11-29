@@ -11,6 +11,7 @@ import {
   dispatchWaiting,
   joinLines,
   leaveLines,
+  offerNext,
   openOfferForDriver,
   passOffer,
   queueDoc,
@@ -92,10 +93,15 @@ async function checkInDriver(ctx: MutationCtx, driver: Doc<"drivers">, today: st
   await dispatchWaiting(ctx, terminal._id);
 }
 
-async function checkOutDriver(ctx: MutationCtx, driver: Doc<"drivers">, today: string) {
-  if (await openOfferForDriver(ctx, driver._id)) throw new ConvexError({ code: "respond_to_offer_first" });
+async function checkOutDriver(ctx: MutationCtx, driver: Doc<"drivers">, today: string, releaseOffer = false) {
+  const offer = await openOfferForDriver(ctx, driver._id);
+  if (offer && !releaseOffer) throw new ConvexError({ code: "respond_to_offer_first" });
   const terminal = await terminalFor(ctx, driver.tenantId);
   await leaveLines(ctx, terminal._id, driver._id, today);
+  if (offer) {
+    await ctx.db.patch("offers", offer._id, { response: "expired" });
+    await offerNext(ctx, offer.bookingId);
+  }
   await dispatchWaiting(ctx, terminal._id);
 }
 
@@ -123,10 +129,10 @@ export const checkIn = mutation({
 });
 
 export const checkOut = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { releaseOffer: v.optional(v.boolean()) },
+  handler: async (ctx, { releaseOffer }) => {
     const { driver } = await requireDriver(ctx);
-    await checkOutDriver(ctx, driver, localDate(Date.now()));
+    await checkOutDriver(ctx, driver, localDate(Date.now()), releaseOffer);
     return null;
   },
 });
@@ -182,12 +188,33 @@ async function recordEvent(ctx: MutationCtx, booking: Doc<"bookings">, clientEve
   });
 }
 
+/** Trip codes are 4 characters: after this many wrong tries the booking refuses codes for a while. */
+export const MAX_TRIP_CODE_ATTEMPTS = 5;
+const TRIP_CODE_LOCK_MS = 10 * 60 * 1000;
+
+const startResult = v.union(v.null(), v.object({ wrongTripCode: v.object({ attemptsLeft: v.number(), lockedUntil: v.union(v.number(), v.null()) }) }));
+
 async function startAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, tripCode: string, clientEventId: string) {
   if (booking.status === "in_progress") return null;
   if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_start", status: booking.status });
-  if (tripCode.trim().toUpperCase() !== booking.tripCode) throw new ConvexError({ code: "wrong_trip_code" });
+  const now = Date.now();
+  if (booking.tripCodeLockedUntil !== undefined && booking.tripCodeLockedUntil > now) {
+    throw new ConvexError({ code: "trip_code_locked", until: booking.tripCodeLockedUntil });
+  }
+  if (tripCode.trim().toUpperCase() !== booking.tripCode) {
+    // Returned, not thrown: a thrown error would roll back the count. The apps show it as an error.
+    const failures = (booking.tripCodeFailures ?? 0) + 1;
+    if (failures < MAX_TRIP_CODE_ATTEMPTS) {
+      await ctx.db.patch("bookings", booking._id, { tripCodeFailures: failures });
+      return { wrongTripCode: { attemptsLeft: MAX_TRIP_CODE_ATTEMPTS - failures, lockedUntil: null } };
+    }
+    const lockedUntil = now + TRIP_CODE_LOCK_MS;
+    await ctx.db.patch("bookings", booking._id, { tripCodeFailures: 0, tripCodeLockedUntil: lockedUntil });
+    await notify(ctx, booking, "Wrong trip codes entered", "A wrong trip code was entered several times for your booking. Only show your code to the driver assigned in the app.");
+    return { wrongTripCode: { attemptsLeft: 0, lockedUntil } };
+  }
   await recordEvent(ctx, booking, clientEventId, "trip_started");
-  await ctx.db.patch("bookings", booking._id, { status: "in_progress" });
+  await ctx.db.patch("bookings", booking._id, { status: "in_progress", tripCodeFailures: 0 });
   await notify(ctx, booking, "Trip started", "Enjoy your ride! Use SOS if you need help.");
   return null;
 }
@@ -208,7 +235,7 @@ async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, drive
 /** Start the trip by entering (or scanning) the tourist's trip code. */
 export const startTrip = mutation({
   args: { bookingId: v.id("bookings"), tripCode: v.string(), clientEventId: v.string() },
-  returns: v.null(),
+  returns: startResult,
   handler: async (ctx, args) => {
     const { booking } = await ownTrip(ctx, args.bookingId);
     return await startAssignedTrip(ctx, booking, args.tripCode, args.clientEventId);
@@ -254,7 +281,35 @@ export const driverAccount = query({
     const profile = await requirePermission(ctx, "offer:respond");
     const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", profile._id)).unique();
     if (!driver) return null;
-    return { status: driver.status, name: profile.name, plate: driver.plate };
+    const active = driver.status === "suspended" ? await activeBookingForDriver(ctx, driver._id) : null;
+    const finishingTrip = active?.status === "in_progress"
+      ? { ...(await bookingSummary(ctx, active)), tripCodeLength: active.tripCode.length }
+      : null;
+    return { status: driver.status, name: profile.name, plate: driver.plate, finishingTrip };
+  },
+});
+
+/**
+ * The signed-in driver's recent offers (what happened to each) and latest ratings. Ratings show
+ * no tourist names: drivers see the feedback, not who gave it.
+ */
+export const driverActivity = query({
+  args: {},
+  handler: async (ctx) => {
+    const { driver } = await requireDriver(ctx);
+    const offers = await ctx.db.query("offers").withIndex("by_driverId", (q) => q.eq("driverId", driver._id)).order("desc").take(8);
+    const recentOffers = [];
+    for (const o of offers) {
+      const b = await ctx.db.get("bookings", o.bookingId);
+      if (!b) continue;
+      const s = await bookingSummary(ctx, b);
+      recentOffers.push({ offerId: o._id, at: o._creationTime, response: o.response, byDispatcher: o.acceptedByDispatcherId !== null, kind: s.kind, pickup: s.pickup, destinationName: s.destinationName, fare: s.fare });
+    }
+    const reviews = await ctx.db.query("reviews").withIndex("by_driverId", (q) => q.eq("driverId", driver._id)).order("desc").take(5);
+    return {
+      recentOffers,
+      recentReviews: reviews.map((r) => ({ at: r._creationTime, rating: r.rating, comment: r.comment })),
+    };
   },
 });
 
@@ -337,7 +392,7 @@ async function requireAssistedTrip(ctx: QueryCtx, bookingId: Id<"bookings">) {
 
 export const startTripForDriver = mutation({
   args: { bookingId: v.id("bookings"), tripCode: v.string(), clientEventId: v.string() },
-  returns: v.null(),
+  returns: startResult,
   handler: async (ctx, args) => {
     const { booking } = await requireAssistedTrip(ctx, args.bookingId);
     return await startAssignedTrip(ctx, booking, args.tripCode, args.clientEventId);

@@ -18,6 +18,8 @@ export const REPORT_CATEGORIES = {
 type Category = keyof typeof REPORT_CATEGORIES;
 const category = v.union(...(Object.keys(REPORT_CATEGORIES) as Category[]).map((c) => v.literal(c)));
 
+const SOS_DEDUPE_MS = 30 * 1000;
+
 /**
  * D-09: record an SOS press. The phone shares the location itself (share sheet / SMS); this only
  * logs it so the LGU sees incidents. Works with or without a booking, and without a location.
@@ -38,6 +40,18 @@ export const logSos = mutation({
     const lat = valid(args.lat, 90);
     const lng = valid(args.lng, 180);
     const located = lat !== null && lng !== null;
+    // Repeated presses within 30 s are one incident: keeps the LGU count honest and the table small.
+    const last = await ctx.db.query("sosEvents").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").first();
+    if (last && last._creationTime > Date.now() - SOS_DEDUPE_MS &&
+        last.tenantId === me.tenantId && (!last.bookingId || !bookingId || last.bookingId === bookingId)) {
+      if ((located && (last.lat == null || last.lng == null)) || (!last.bookingId && bookingId)) {
+        await ctx.db.patch("sosEvents", last._id, {
+          bookingId: last.bookingId ?? bookingId,
+          ...(located && (last.lat == null || last.lng == null) ? { lat, lng, located: true } : {}),
+        });
+      }
+      return null;
+    }
     await ctx.db.insert("sosEvents", { tenantId: me.tenantId, profileId: me._id, bookingId, lat: located ? lat : null, lng: located ? lng : null, located });
     return null;
   },

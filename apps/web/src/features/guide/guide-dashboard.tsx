@@ -1,0 +1,430 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import type { Id } from "@kadao/backend/dataModel";
+import { useMutation, useQuery } from "convex/react";
+import { BadgeCheck, CalendarDays, Clock3, MessageSquareReply, Star, Users } from "lucide-react";
+import { useState } from "react";
+
+import { DashboardColumns, DashboardMetric } from "@/components/ui/dashboard";
+
+import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
+import { errorText } from "@/lib/errors";
+import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
+
+type Dashboard = NonNullable<ReturnType<typeof useQuery<typeof api.guides.dashboard>>>;
+type Booking = Dashboard["requests"][number];
+
+const toCentavos = (pesos: string) => (pesos.trim() === "" ? null : Math.round(Number(pesos) * 100));
+const toPesos = (c: number | null) => (c === null ? "" : String(c / 100));
+const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const requestLabel = (b: Pick<Booking, "request">) => (b.request.kind === "fullDay" ? "Full-day package" : `${b.request.hours} h guiding${b.request.photoAddOn ? " + photographer" : ""}`);
+
+/** Superdesign "Kadao Guide Dashboard" on real data: certificate, availability, rates, requests, tours and reviews. */
+export function GuideDashboard() {
+  const today = manilaToday();
+  const d = useQuery(api.guides.dashboard, { onDate: today });
+  const [error, setError] = useState<string | null>(null);
+  const updateProfile = useMutation(api.guides.updateProfile);
+
+  if (d === undefined) return <p className="text-muted">Loading…</p>;
+
+  const statusNote =
+    d.status === "pending"
+      ? "The admin is checking your LGU certificate. Tourists will see you once it is verified."
+      : d.status === "suspended"
+        ? "Your profile is paused by the admin. Contact the Kadao admin or the LGU tourism office."
+        : d.status === "rejected"
+          ? "Your application was not approved. Contact the LGU tourism office."
+          : !d.certificateValid
+            ? "Your certificate has expired. Add a renewed one below to be listed again."
+            : !d.visible
+              ? "You are paused: tourists cannot see or book you."
+              : "Tourists can find you and request the days you open.";
+
+  return (
+    <div className="mx-auto max-w-[88rem] space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-ink">{d.name}</h1>
+          <p className="mt-1 text-sm text-muted">{d.specialties.join(" · ") || "Local guide"}</p>
+        </div>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full bg-white px-4 shadow-soft">
+          <span className={`size-2.5 rounded-full ${d.listed ? "bg-success" : "bg-faint"}`} />
+          <span className="text-sm font-bold text-ink">{d.listed ? "Listed for tourists" : "Not listed"}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Show me to tourists"
+            checked={d.visible}
+            disabled={d.status !== "approved"}
+            onChange={(e) => {
+              setError(null);
+              updateProfile({ bio: d.bio, specialties: d.specialties, rates: d.rates, visible: e.target.checked }).catch((err: unknown) => setError(errorText(err)));
+            }}
+            className="size-5 accent-primary"
+          />
+        </label>
+      </header>
+      <p className={`rounded-2xl p-4 text-sm ${d.listed ? "bg-success-soft text-success" : "bg-warning-soft text-ink"}`}>{statusNote}</p>
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+
+      <DashboardColumns>
+        <div className="space-y-6 lg:col-span-2">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Stat label="This month · cash" value={pesoExact(d.monthEarnings)} />
+            <Stat label="Tours served" value={String(d.toursServed)} />
+            <Stat label="Avg rating" value={d.ratingCount > 0 ? `${d.rating.toFixed(1)} ★` : "—"} hint={`${d.ratingCount} ratings`} />
+          </div>
+
+          <Calendar calendar={d.calendar} />
+          <Requests requests={d.requests} />
+          <Upcoming upcoming={d.upcoming} today={today} />
+          <Reviews reviews={d.reviews} />
+        </div>
+
+        <div className="space-y-6">
+          <Certificate certificate={d.certificate} valid={d.certificateValid} status={d.status} />
+          <ProfileEditor key={`${d.bio}|${d.specialties.join()}|${JSON.stringify(d.rates)}`} bio={d.bio} specialties={d.specialties} rates={d.rates} visible={d.visible} />
+        </div>
+      </DashboardColumns>
+    </div>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return <DashboardMetric label={label} value={value} hint={hint} />;
+}
+
+function Requests({ requests }: { requests: Booking[] }) {
+  return (
+    <section className={card} aria-labelledby="requests">
+      <h2 id="requests" className="mb-4 flex items-center gap-2 text-lg font-bold text-ink">
+        Booking requests {requests.length > 0 ? <span className="rounded-full bg-primary px-2 text-xs text-white">{requests.length} new</span> : null}
+      </h2>
+      {requests.length === 0 ? (
+        <p className="text-sm text-muted">New requests from tourists appear here.</p>
+      ) : (
+        <ul className="space-y-4">
+          {requests.map((r) => (
+            <RequestRow key={r._id} r={r} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function RequestRow({ r }: { r: Booking }) {
+  const respond = useMutation(api.guides.respond);
+  const [itinerary, setItinerary] = useState("");
+  const [busy, setBusy] = useState<"yes" | "no" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const answer = (accept: boolean) => {
+    setBusy(accept ? "yes" : "no");
+    setError(null);
+    respond({ guideBookingId: r._id as Id<"guideBookings">, accept, itinerary })
+      .catch((e: unknown) => setError(errorText(e)))
+      .finally(() => setBusy(null));
+  };
+  return (
+    <li className="rounded-2xl bg-cream p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-bold text-ink">
+          {r.touristFirstName} · <Users size={14} className="inline" aria-hidden /> {r.groupSize} pax
+        </p>
+        <p className="text-sm font-semibold text-ink">
+          {dayLabel(r.date)} · {r.startTime}
+        </p>
+      </div>
+      <p className="mt-1 text-sm text-muted">
+        {requestLabel(r)} · <b className="text-ink">{pesoExact(r.quote.total)}</b> cash
+      </p>
+      {r.note ? <p className="mt-2 rounded-xl bg-white p-2 text-sm text-ink">&ldquo;{r.note}&rdquo;</p> : null}
+      <label className="mt-3 block">
+        <span className="sr-only">Plan for the day (optional, sent when you accept)</span>
+        <textarea value={itinerary} maxLength={500} onChange={(e) => setItinerary(e.target.value)} placeholder="Plan for the day (optional, sent when you accept)" className={`${input} min-h-16 py-2`} />
+      </label>
+      {error ? <div className="mt-2"><ErrorNote>{error}</ErrorNote></div> : null}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" disabled={busy !== null} onClick={() => answer(false)} className={button.outline}>
+          {busy === "no" ? "…" : "Decline"}
+        </button>
+        <button type="button" disabled={busy !== null} onClick={() => answer(true)} className={button.primary}>
+          {busy === "yes" ? "…" : "Accept"}
+        </button>
+      </div>
+    </li>
+  );
+}
+
+function Upcoming({ upcoming, today }: { upcoming: Booking[]; today: string }) {
+  const complete = useMutation(api.guides.complete);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section className={card} aria-labelledby="upcoming">
+      <h2 id="upcoming" className="mb-4 text-lg font-bold text-ink">Your tours</h2>
+      {error ? <div className="mb-3"><ErrorNote>{error}</ErrorNote></div> : null}
+      {upcoming.length === 0 ? (
+        <p className="text-sm text-muted">Accepted tours appear here.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {upcoming.map((b) => (
+            <li key={b._id} className="flex flex-wrap items-center gap-3 py-3">
+              <span className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                <span className="block font-semibold text-ink">
+                  {dayLabel(b.date)} · {b.startTime} · {b.touristFirstName} ({b.groupSize} pax)
+                </span>
+                <span className="block text-xs text-muted">
+                  {requestLabel(b)} · {pesoExact(b.quote.total)} cash{b.itinerary ? ` · ${b.itinerary}` : ""}
+                </span>
+              </span>
+              {b.date <= today ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    complete({ guideBookingId: b._id as Id<"guideBookings"> }).catch((e: unknown) => setError(errorText(e)));
+                  }}
+                  className={button.primary}
+                >
+                  Mark done · cash received
+                </button>
+              ) : (
+                <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">Upcoming</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Calendar({ calendar }: { calendar: Dashboard["calendar"] }) {
+  const setDay = useMutation(api.guides.setDay);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  // Align the grid to weekdays: blank cells before the first day.
+  const lead = new Date(`${calendar[0]!.date}T00:00:00Z`).getUTCDay();
+  return (
+    <section className={card} aria-labelledby="calendar">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="calendar" className="flex items-center gap-2 text-lg font-bold text-ink">
+          <CalendarDays size={18} className="text-primary" aria-hidden /> Availability
+        </h2>
+        <p className="flex flex-wrap gap-3 text-xs text-muted">
+          <span className="flex items-center gap-1"><span className="size-3 rounded bg-success-soft ring-1 ring-success/40" /> Open</span>
+          <span className="flex items-center gap-1"><span className="size-3 rounded bg-primary" /> Booked</span>
+          <span className="flex items-center gap-1"><span className="size-3 rounded bg-cream ring-1 ring-line" /> Off</span>
+        </p>
+      </div>
+      <p className="mb-3 text-sm text-muted">Tap a day to open or close it. Tourists can only request open days.</p>
+      {error ? <div className="mb-3"><ErrorNote>{error}</ErrorNote></div> : null}
+      <div className="grid grid-cols-7 gap-1.5 text-center text-xs" role="grid" aria-label="Next five weeks">
+        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w) => (
+          <div key={w} className="font-bold uppercase text-muted">{w}</div>
+        ))}
+        {Array.from({ length: lead }, (_, i) => <div key={`lead-${i}`} />)}
+        {calendar.map((c) => (
+          <button
+            key={c.date}
+            type="button"
+            disabled={c.state === "booked" || pending !== null}
+            aria-label={`${dayLabel(c.date)}: ${c.state === "booked" ? "booked" : c.state === "available" ? "open, tap to close" : "off, tap to open"}`}
+            onClick={() => {
+              setPending(c.date);
+              setError(null);
+              setDay({ date: c.date, available: c.state !== "available" })
+                .catch((e: unknown) => setError(errorText(e)))
+                .finally(() => setPending(null));
+            }}
+            className={`flex h-11 flex-col items-center justify-center rounded-xl font-bold sm:h-12 ${
+              c.state === "booked" ? "bg-primary text-white" : c.state === "available" ? "bg-success-soft text-success ring-1 ring-success/40 hover:bg-success/20" : "bg-cream text-muted hover:ring-1 hover:ring-primary/30"
+            } ${pending === c.date ? "opacity-50" : ""}`}
+          >
+            {Number(c.date.slice(8))}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Reviews({ reviews }: { reviews: Dashboard["reviews"] }) {
+  return (
+    <section className={card} aria-labelledby="reviews">
+      <h2 id="reviews" className="mb-4 text-lg font-bold text-ink">Recent reviews</h2>
+      {reviews.length === 0 ? (
+        <p className="text-sm text-muted">Ratings from completed tours appear here.</p>
+      ) : (
+        <ul className="space-y-4">
+          {reviews.map((r) => (
+            <ReviewRow key={r._id} r={r} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ReviewRow({ r }: { r: Dashboard["reviews"][number] }) {
+  const reply = useMutation(api.guides.replyReview);
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <li className="rounded-2xl bg-cream p-4">
+      <p className="flex items-center gap-2 text-sm font-bold text-ink">
+        <Star size={14} className="fill-star text-star" aria-hidden /> {r.rating} · {r.touristFirstName} · <span className="font-normal text-muted">{manilaDateTime(r.at)}</span>
+      </p>
+      {r.comment ? <p className="mt-2 text-sm text-ink">&ldquo;{r.comment}&rdquo;</p> : null}
+      {r.reply ? (
+        <p className="mt-3 rounded-xl bg-white p-3 text-sm text-ink">
+          <span className="block text-xs font-bold uppercase tracking-widest text-muted">Your reply</span>
+          {r.reply}
+        </p>
+      ) : open ? (
+        <div className="mt-3 space-y-2">
+          <textarea value={text} maxLength={500} onChange={(e) => setText(e.target.value)} className={`${input} min-h-16 py-2`} aria-label="Your reply" />
+          {error ? <ErrorNote>{error}</ErrorNote> : null}
+          <button
+            type="button"
+            disabled={!text.trim()}
+            onClick={() => {
+              setError(null);
+              reply({ reviewId: r._id as Id<"guideReviews">, reply: text }).catch((e: unknown) => setError(errorText(e)));
+            }}
+            className={button.primary}
+          >
+            Send reply
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">
+          <MessageSquareReply size={14} aria-hidden /> Reply to review
+        </button>
+      )}
+    </li>
+  );
+}
+
+function Certificate({ certificate, valid, status }: { certificate: Dashboard["certificate"]; valid: boolean; status: Dashboard["status"] }) {
+  const submit = useMutation(api.guides.submitCertificate);
+  const [number, setNumber] = useState("");
+  const [expiresOn, setExpiresOn] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section className={card} aria-labelledby="cert">
+      <h2 id="cert" className="flex items-center gap-2 text-lg font-bold text-ink">
+        <BadgeCheck size={18} className="text-primary" aria-hidden /> LGU certificate
+      </h2>
+      {certificate ? (
+        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">Number</dt>
+            <dd className="font-semibold text-ink">{certificate.number}</dd>
+          </div>
+          <div>
+            <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">Expires</dt>
+            <dd className={`font-semibold ${valid ? "text-ink" : "text-danger"}`}>{certificate.expiresOn}</dd>
+          </div>
+          <div className="col-span-2">
+            <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">Status</dt>
+            <dd className="font-semibold text-ink">{status === "approved" ? (valid ? "Verified by the admin" : "Expired") : status === "pending" ? "Waiting for the admin" : status}</dd>
+          </div>
+        </dl>
+      ) : (
+        <p className="mt-2 text-sm text-muted">No certificate yet.</p>
+      )}
+      <form
+        className="mt-4 space-y-2 border-t border-line pt-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setPending(true);
+          setError(null);
+          submit({ number, expiresOn })
+            .then(() => {
+              setNumber("");
+              setExpiresOn("");
+            })
+            .catch((err: unknown) => setError(errorText(err)))
+            .finally(() => setPending(false));
+        }}
+      >
+        <p className="text-xs font-bold uppercase tracking-widest text-muted">{certificate ? "Renewed certificate" : "Add your certificate"}</p>
+        <input className={input} placeholder="Certificate number" value={number} maxLength={40} onChange={(e) => setNumber(e.target.value)} aria-label="Certificate number" />
+        <input className={input} type="date" value={expiresOn} min={manilaToday()} onChange={(e) => setExpiresOn(e.target.value)} aria-label="Expiry date" />
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
+        <button type="submit" disabled={pending || number.trim().length < 3 || !expiresOn} className={`${button.outline} w-full`}>
+          {pending ? "Sending…" : "Send to the admin"}
+        </button>
+        <p className="text-xs text-muted">The admin checks it with the LGU tourism office before you are listed.</p>
+      </form>
+    </section>
+  );
+}
+
+function ProfileEditor({ bio, specialties, rates, visible }: Pick<Dashboard, "bio" | "specialties" | "rates" | "visible">) {
+  const update = useMutation(api.guides.updateProfile);
+  const [form, setForm] = useState({ bio, specialties: specialties.join(", "), hourly: toPesos(rates.hourly), photoAddOn: toPesos(rates.photoAddOn), fullDayPackage: toPesos(rates.fullDayPackage) });
+  const [state, setState] = useState<{ pending: boolean; error: string | null; saved: boolean }>({ pending: false, error: null, saved: false });
+  const set = (patch: Partial<typeof form>) => {
+    setForm({ ...form, ...patch });
+    setState({ ...state, saved: false });
+  };
+  return (
+    <section className={card} aria-labelledby="profile">
+      <h2 id="profile" className="text-lg font-bold text-ink">Profile and rates</h2>
+      <form
+        className="mt-4 space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const hourly = toCentavos(form.hourly);
+          if (hourly === null) return setState({ pending: false, error: "Enter your hourly rate.", saved: false });
+          setState({ pending: true, error: null, saved: false });
+          update({
+            bio: form.bio,
+            specialties: form.specialties.split(",").map((s) => s.trim()).filter(Boolean),
+            rates: { hourly, photoAddOn: toCentavos(form.photoAddOn), fullDayPackage: toCentavos(form.fullDayPackage) },
+            visible,
+          })
+            .then(() => setState({ pending: false, error: null, saved: true }))
+            .catch((err: unknown) => setState({ pending: false, error: errorText(err), saved: false }));
+        }}
+      >
+        <label className="block">
+          <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">About you</span>
+          <textarea className={`${input} min-h-24 py-2`} maxLength={500} value={form.bio} onChange={(e) => set({ bio: e.target.value })} />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">Specialties (comma-separated, up to 5)</span>
+          <input className={input} value={form.specialties} onChange={(e) => set({ specialties: e.target.value })} />
+        </label>
+        <div className="grid gap-3">
+          <RateField label="Guiding per hour (₱)" value={form.hourly} onChange={(hourly) => set({ hourly })} required />
+          <RateField label="Photographer add-on per tour (₱, optional)" value={form.photoAddOn} onChange={(photoAddOn) => set({ photoAddOn })} />
+          <RateField label="Full-day package, photos included (₱, optional)" value={form.fullDayPackage} onChange={(fullDayPackage) => set({ fullDayPackage })} />
+        </div>
+        <p className="flex items-center gap-2 text-xs text-muted">
+          <Clock3 size={12} aria-hidden /> Tourists pay you in cash at the tour. Leave an option empty if you don&apos;t offer it.
+        </p>
+        {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
+        {state.saved ? <p className="text-sm font-semibold text-success">Saved.</p> : null}
+        <button type="submit" disabled={state.pending} className={`${button.primary} w-full`}>
+          {state.pending ? "Saving…" : "Save profile"}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function RateField({ label, value, onChange, required }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold text-muted">{label}</span>
+      <input className={input} type="number" min="1" step="1" inputMode="numeric" required={required} value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}

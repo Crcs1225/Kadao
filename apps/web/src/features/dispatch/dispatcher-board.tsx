@@ -3,42 +3,21 @@
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { formatPeso } from "@kadao/core";
-import { useServerClock } from "@kadao/ui/use-server-clock";
-import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
 import { Phone, Smartphone } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Section } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 import { manilaToday } from "@/lib/format";
+import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
 
 const pickupDateTime = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
   timeStyle: "short",
   timeZone: "Asia/Manila",
 });
-
-function useVisibleServerClock(offerIds: string) {
-  const { isWebSocketConnected, connectionCount } = useConvexConnectionState();
-  const serverTime = useMutation(api.dispatch.serverTime);
-  const sample = useCallback(() => serverTime({}), [serverTime]);
-  const [visibility, setVisibility] = useState({ visible: true, activation: 0 });
-  useEffect(() => {
-    const update = () => setVisibility((previous) => {
-      const visible = !document.hidden;
-      return visible === previous.visible ? previous : { visible, activation: previous.activation + 1 };
-    });
-    update();
-    document.addEventListener("visibilitychange", update);
-    return () => document.removeEventListener("visibilitychange", update);
-  }, []);
-  return useServerClock(
-    sample,
-    Boolean(offerIds) && isWebSocketConnected && visibility.visible,
-    connectionCount,
-    `${visibility.activation}:${offerIds}`,
-  );
-}
 
 type Board = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.board>>>;
 type LineRow = Board["rideLine"][number];
@@ -65,7 +44,11 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
         onAction(async () => {
           try {
             const args = { bookingId: trip.bookingId, clientEventId: crypto.randomUUID() };
-            if (starting) await startTrip({ ...args, tripCode });
+            if (starting) {
+              const r = await startTrip({ ...args, tripCode });
+              // A wrong code is returned (so the server can count it), not thrown.
+              if (r) throw new ConvexError({ code: r.wrongTripCode.attemptsLeft > 0 ? "wrong_trip_code" : "trip_code_locked" });
+            }
             else await endTrip({ ...args, cashReceived, cashShown: cashOwed });
           } finally {
             setPending(false);
@@ -168,7 +151,7 @@ export function DispatcherBoard() {
               ) : rotation === "ride" ? (
                 <div className="flex items-center gap-3">
                   <span className="text-sm text-muted">Waiting for a booking</span>
-                  <button onClick={() => act(() => checkOut({ driverId: r.driverId as Id<"drivers"> }))} className="ml-auto text-sm font-semibold text-muted hover:text-danger">
+                  <button onClick={() => act(() => checkOut({ driverId: r.driverId as Id<"drivers"> }))} className="ml-auto min-h-11 px-2 text-sm font-semibold text-muted hover:text-danger md:min-h-0">
                     Check out
                   </button>
                 </div>
@@ -230,7 +213,7 @@ export function DispatcherBoard() {
                 <span className="flex-1">
                   <b>{d.name}</b> · {d.plate} {!d.hasSmartphone ? <span className="text-warning">· no smartphone</span> : null}
                 </span>
-                <button onClick={() => act(() => checkIn({ driverId: d.driverId as Id<"drivers"> }))} className="rounded-input bg-primary-soft px-3 py-1 font-semibold text-primary">
+                <button onClick={() => act(() => checkIn({ driverId: d.driverId as Id<"drivers"> }))} className="min-h-11 shrink-0 rounded-input bg-primary-soft px-3 py-1 font-semibold text-primary md:min-h-0">
                   Check in
                 </button>
               </li>

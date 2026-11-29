@@ -1,0 +1,109 @@
+import { Info } from "lucide-react";
+
+import { pesoExact } from "@/lib/format";
+
+/** Shared look of the tourist area: glass cards on cream, pill buttons, booking status labels. */
+
+export const card = "rounded-[2rem] border border-white/60 bg-white/80 p-6 shadow-soft backdrop-blur-md";
+
+export const button = {
+  primary:
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-5 font-bold text-white shadow-cta transition-colors hover:bg-[#2563eb] disabled:cursor-not-allowed disabled:opacity-50",
+  outline: "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 font-semibold text-ink hover:bg-cream disabled:opacity-50",
+  danger: "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-danger px-5 font-bold text-white disabled:opacity-50",
+};
+
+export const input = "min-h-11 w-full rounded-2xl border border-line bg-white px-4 text-sm text-ink outline-none focus:ring-2 focus:ring-primary/20";
+
+type Tone = "primary" | "success" | "warning" | "neutral" | "danger";
+const TONE: Record<Tone, string> = {
+  primary: "bg-primary-soft text-primary",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  neutral: "bg-cream text-muted",
+  danger: "bg-danger-soft text-danger",
+};
+
+export const STATUS: Record<string, { label: string; tone: Tone }> = {
+  pending_payment: { label: "Unpaid", tone: "warning" },
+  offering: { label: "Finding driver", tone: "primary" },
+  scheduled: { label: "Scheduled", tone: "primary" },
+  accepted: { label: "Driver on the way", tone: "primary" },
+  in_progress: { label: "On trip", tone: "primary" },
+  completed: { label: "Completed", tone: "success" },
+  cancelled: { label: "Cancelled", tone: "neutral" },
+  no_show: { label: "No-show", tone: "danger" },
+};
+
+/** Status of a booking as the tourist sees it (a paid ride waiting for its pickup time is "scheduled"). */
+export const statusKey = (b: { status: string; dispatchScheduled: boolean }) => (b.dispatchScheduled ? "scheduled" : b.status);
+export const ACTIVE = new Set(["pending_payment", "offering", "accepted", "in_progress"]);
+
+export function StatusPill({ status }: { status: string }) {
+  const s = STATUS[status] ?? STATUS.offering!;
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[s.tone]}`}>{s.label}</span>;
+}
+
+export function PageTitle({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <header className="mb-8">
+      <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{title}</h1>
+      {children ? <p className="mt-2 max-w-2xl text-muted">{children}</p> : null}
+    </header>
+  );
+}
+
+export function ErrorNote({ children }: { children: React.ReactNode }) {
+  return (
+    <p role="alert" className="rounded-2xl bg-danger-soft p-3 text-sm text-danger">
+      {children}
+    </p>
+  );
+}
+
+function Row({ label, hint, value, strong }: { label: string; hint?: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-1.5">
+      <div>
+        <p className={strong ? "font-bold text-ink" : "text-sm font-medium text-muted"}>{label}</p>
+        {hint ? <p className="text-xs text-faint">{hint}</p> : null}
+      </div>
+      <p className={strong ? "text-xl font-extrabold text-primary" : "text-sm font-semibold text-ink"}>{value}</p>
+    </div>
+  );
+}
+
+/** The money rule made visible: the fare is cash to the driver, only the booking fee is paid online. Amounts come from the server quote. */
+export function FareBreakdown({
+  fare,
+  bookingFee,
+  total,
+  creditApplied = 0,
+  overtime = 0,
+  kind = "ride",
+  note = true,
+}: {
+  fare: number;
+  bookingFee: number;
+  total: number;
+  creditApplied?: number;
+  overtime?: number;
+  kind?: "ride" | "tour";
+  note?: boolean;
+}) {
+  return (
+    <div>
+      <Row label={kind === "tour" ? "Tour package" : "TODA fare"} hint="Cash to the driver after the trip" value={pesoExact(fare)} />
+      {overtime > 0 ? <Row label="Extra time (confirmed)" hint="Cash to the driver" value={pesoExact(overtime)} /> : null}
+      <Row label={kind === "tour" ? "Tour service fee" : "Booking fee"} hint="Paid online (GCash or Maya)" value={pesoExact(bookingFee)} />
+      {creditApplied > 0 ? <Row label="Credit applied" value={`−${pesoExact(creditApplied)}`} /> : null}
+      <div className="my-2 border-t border-line" />
+      <Row label={creditApplied > 0 ? "Total after credit" : "Total"} value={pesoExact(total + overtime - creditApplied)} strong />
+      {note ? (
+        <p className="mt-3 flex gap-2 rounded-2xl bg-primary-soft p-3 text-xs text-primary">
+          <Info size={16} className="shrink-0" aria-hidden /> Official TODA rates. Pay the booking fee online and the fare in cash to your driver.
+        </p>
+      ) : null}
+    </div>
+  );
+}

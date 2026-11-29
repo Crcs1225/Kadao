@@ -65,14 +65,42 @@ export const consoleFor = (role: WebRole): ConsoleInfo => {
   return info;
 };
 
+const PORTALS = { tourist: "/dashboard", driver: "/driver", guide: "/guide" } as const;
+const ROLE_AREAS: { role: Role; href: string }[] = [
+  ...CONSOLES,
+  { role: "tourist", href: PORTALS.tourist },
+  { role: "driver", href: PORTALS.driver },
+  { role: "guide", href: PORTALS.guide },
+];
+
+export function homeForRole(role: Role): string {
+  switch (role) {
+    case "tourist":
+    case "driver":
+    case "guide":
+      return PORTALS[role];
+    default: return consoleFor(role).href;
+  }
+}
+
 /**
  * The admin also opens the dispatcher and LGU views. Not the resort or accountant consoles:
  * those act on the owner's own listing and on refunds, which the admin role has no rights to.
  */
 const ADMIN_CAN_OPEN: readonly WebRole[] = ["admin", "toda_dispatcher", "lgu_viewer"];
 
-export function canOpenConsole(role: Role, consoleRole: WebRole) {
-  return role === consoleRole || (role === "admin" && ADMIN_CAN_OPEN.includes(consoleRole));
+export function canOpenConsole(role: Role, consoleRole: Role) {
+  return role === consoleRole || (role === "admin" && ADMIN_CAN_OPEN.some((allowed) => allowed === consoleRole));
+}
+
+/** Match a protected role area and its descendants, never a similarly named public page. */
+export function roleForPath(path: string): Role | undefined {
+  return ROLE_AREAS.find(({ href }) => path === href || path.startsWith(`${href}/`))?.role;
+}
+
+/** The public guide profile is the only supported post-sign-in continuation. */
+export function guideReturnPath(path: string | null): string | null {
+  return path !== null && /^\/guides\/[a-z0-9]{1,128}$/.test(path) ? path : null;
 }
 
 export function allowedConsoles(role: Role) {

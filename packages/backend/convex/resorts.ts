@@ -32,6 +32,19 @@ function assertStay(checkIn: string, checkOut: string) {
   if (checkIn < today || n < 1 || n > MAX_NIGHTS) throw new ConvexError({ code: "invalid_dates" });
 }
 
+/** A tourist may have at most this many unanswered requests and inquiries open at one resort (owner inbox flood). */
+const MAX_OPEN_PER_RESORT = 3;
+
+async function assertFewOpenRequests(ctx: QueryCtx, touristId: Id<"profiles">, resortId: Id<"resorts">) {
+  const [requests, inquiries] = await Promise.all([
+    ctx.db.query("resortBookings").withIndex("by_touristId_and_resortId_and_status_and_reply",
+      (q) => q.eq("touristId", touristId).eq("resortId", resortId).eq("status", "requested")).take(MAX_OPEN_PER_RESORT),
+    ctx.db.query("resortBookings").withIndex("by_touristId_and_resortId_and_status_and_reply",
+      (q) => q.eq("touristId", touristId).eq("resortId", resortId).eq("status", "inquiry").eq("reply", undefined)).take(MAX_OPEN_PER_RESORT),
+  ]);
+  if (requests.length + inquiries.length >= MAX_OPEN_PER_RESORT) throw new ConvexError({ code: "too_many_open_requests" });
+}
+
 async function notifyProfile(ctx: MutationCtx, profileId: Id<"profiles">, tenantId: Id<"tenants">, title: string, body: string) {
   await ctx.db.insert("notifications", { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
@@ -70,6 +83,7 @@ export const request = mutation({
     if (!canBookOnline(verificationTier(resort.permit, localDate(Date.now())))) throw new ConvexError({ code: "inquiry_only" });
     if (!resort.ownerId) throw new ConvexError({ code: "resort_not_on_kadao" });
     assertStay(args.checkIn, args.checkOut);
+    await assertFewOpenRequests(ctx, me._id, resort._id);
     const id = await ctx.db.insert("resortBookings", {
       tenantId: resort.tenantId, resortId: resort._id, roomId: room._id, touristId: me._id,
       checkIn: args.checkIn, checkOut: args.checkOut, status: "requested", pickupBookingId: null,
@@ -89,6 +103,7 @@ export const inquire = mutation({
     if (!resort.ownerId) throw new ConvexError({ code: "resort_not_on_kadao" });
     const message = args.message.trim();
     if (message.length === 0 || message.length > 500) throw new ConvexError({ code: "invalid_message" });
+    await assertFewOpenRequests(ctx, me._id, resort._id);
     const today = localDate(Date.now());
     const id = await ctx.db.insert("resortBookings", {
       tenantId: resort.tenantId, resortId: resort._id, roomId: null, touristId: me._id,

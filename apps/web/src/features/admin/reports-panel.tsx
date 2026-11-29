@@ -1,63 +1,92 @@
+﻿"use client";
+
 import { api } from "@kadao/backend/api";
-import type { Id } from "@kadao/backend/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { usePaginatedQuery, useQuery } from "convex/react";
+import { Camera, Eye, Search, ShieldAlert } from "lucide-react";
+import { useState } from "react";
 
-import { Alert, btn, Pill, Section } from "@/components/ui/console-ui";
+import { Card } from "@/components/ui/card";
+import { btn, field, Pill } from "@/components/ui/console-ui";
+import { DashboardHeading } from "@/components/ui/dashboard";
+import { manilaDateTime } from "@/lib/format";
 
-import { useAction } from "./use-action";
+import { AdminLoadMore } from "./admin-pagination";
+import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
+import { ReportDetailDialog, type AdminReport } from "./report-detail-dialog";
 
-export function ReportsPanel() {
-  const reports = useQuery(api.admin.reports, {});
-  const resolve = useMutation(api.admin.resolveReport);
-  const setStatus = useMutation(api.admin.setDriverStatus);
-  const { error, pending, run } = useAction();
-  if (!reports) return <p className="text-muted">Loading…</p>;
+const statuses = ["all", "open", "resolved"] as const;
+
+export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<(typeof statuses)[number]>("all");
+  const [selectedId, setSelectedId] = useState<AdminReport["_id"] | null>(null);
+  const { results: rows, status: pageStatus, loadMore } = usePaginatedQuery(api.admin.reportPage, {
+    kind, status: status === "all" ? undefined : status,
+    search: search.trim() || undefined,
+  }, { initialNumItems: 10 });
+  const selected = useQuery(api.admin.reportDetail, selectedId ? { reportId: selectedId } : "skip");
+  const title = kind === "dispute" ? "Fare disputes" : "Incident reports";
+
   return (
-    <Section title="Reports" count={reports.filter((r) => r.status === "open").length}>
-      {error ? <Alert>{error}</Alert> : null}
-      {reports.length === 0 ? <p className="text-sm text-muted">No reports.</p> : null}
-      <ul className="space-y-3">
-        {reports.map((r) => (
-          <li key={r._id} className={`rounded-card border p-4 ${r.status === "open" && r.serious ? "border-danger" : "border-line"}`}>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <Pill tone={r.serious ? "danger" : "warning"}>{r.categoryLabel}</Pill>
-              <Pill tone={r.status === "open" ? "primary" : "neutral"}>{r.status}</Pill>
-              <span className="text-muted">
-                {new Date(r._creationTime).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })} · by {r.reporterFirstName}
-                {r.tripCode ? ` · trip ${r.tripCode}` : ""}
-              </span>
-            </div>
-            <p className="mt-2 text-sm">
-              Driver <b>{r.driverName}</b> ({r.plate}) · {r.driverStatus}
-            </p>
-            {r.text ? <p className="mt-1 text-sm text-ink">“{r.text}”</p> : null}
-            {r.photoUrls.length > 0 ? (
-              <div className="mt-2 flex gap-2">
-                {r.photoUrls.map((u) => (
-                  // eslint-disable-next-line @next/next/no-img-element -- signed Convex storage URL; next/image would need remote config per deployment
-                  <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt="Report photo" className="h-24 w-24 rounded-input object-cover" /></a>
-                ))}
-              </div>
-            ) : null}
-            {r.status === "open" ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {r.driverStatus === "suspended" ? (
-                  <button disabled={pending} className={btn.soft} onClick={() => void run(() => setStatus({ driverId: r.driverId as Id<"drivers">, status: "approved" }))}>
-                    Reinstate driver
-                  </button>
-                ) : (
-                  <button disabled={pending} className={btn.outline} onClick={() => void run(() => setStatus({ driverId: r.driverId as Id<"drivers">, status: "suspended" }))}>
-                    Suspend driver
-                  </button>
-                )}
-                <button disabled={pending} className={btn.primary} onClick={() => void run(() => resolve({ reportId: r._id }))}>
-                  Mark resolved
+    <Card as="section" className="overflow-hidden rounded-[2.5rem]" aria-label={title}>
+      <div className="space-y-5 border-b border-line px-5 py-6 sm:px-8">
+        <DashboardHeading title={title} icon={<ShieldAlert size={21} className="text-danger" aria-hidden="true" />} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div role="group" aria-label="Report status" className="flex flex-wrap gap-2">
+            {statuses.map((option) => (
+              <button key={option} type="button" aria-pressed={status === option} onClick={() => setStatus(option)}
+                className={`min-h-10 rounded-full px-4 text-sm font-bold capitalize ${status === option ? "bg-primary text-white" : "bg-primary-soft text-ink hover:bg-primary/20"}`}>
+                {option}
+              </button>
+            ))}
+          </div>
+          <label className="relative w-full sm:w-72">
+            <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <input type="search" aria-label="Search reports" placeholder="Search reports…" value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className={`${field} rounded-full bg-slate-50 pl-10`} />
+          </label>
+        </div>
+      </div>
+
+      <AdminTable label={title} className="min-w-[46rem]">
+        <thead className={adminTableHeader}>
+          <tr>
+            <th scope="col" className="px-5 py-4 sm:px-8">Report</th>
+            <th scope="col" className="px-4 py-4">Driver</th>
+            <th scope="col" className="px-4 py-4">Reported</th>
+            <th scope="col" className="px-4 py-4">Status</th>
+            <th scope="col" className="px-4 py-4">Photos</th>
+            <th scope="col" className="px-5 py-4 text-right sm:px-8">Action</th>
+          </tr>
+        </thead>
+        <tbody className={adminTableRows}>
+          {rows?.map((report) => (
+            <tr key={report._id} className="hover:bg-slate-50">
+              <td className="px-5 py-4 sm:px-8">
+                <p className="font-bold text-ink">{report.categoryLabel}</p>
+                {report.serious ? <Pill tone="danger">Urgent</Pill> : null}
+              </td>
+              <td className="px-4 py-4"><p className="font-semibold text-ink">{report.driverName || "—"}</p>{report.plate ? <p className="text-xs text-muted">{report.plate}</p> : null}</td>
+              <td className="whitespace-nowrap px-4 py-4 text-muted">{manilaDateTime(report._creationTime)}</td>
+              <td className="px-4 py-4"><Pill tone={report.status === "open" ? "primary" : "neutral"}>{report.status === "open" ? "Open" : "Resolved"}</Pill></td>
+              <td className="px-4 py-4 text-muted">{report.photoUrls.length ? <span className="inline-flex items-center gap-1.5"><Camera size={15} aria-hidden="true" />{report.photoUrls.length}</span> : "—"}</td>
+              <td className="px-5 py-4 text-right sm:px-8">
+                <button type="button" className={`${btn.soft} inline-flex items-center gap-2 whitespace-nowrap`} onClick={() => setSelectedId(report._id)} aria-label={`View ${report.categoryLabel} report`}>
+                  <Eye size={16} aria-hidden="true" /> View details
                 </button>
-              </div>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-    </Section>
+              </td>
+            </tr>
+          ))}
+          {!rows?.length ? (
+            <tr><td colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">
+              {pageStatus === "LoadingFirstPage" ? "Loading reports…" : pageStatus === "Exhausted" ? "No reports match these filters." : "No matches in the records checked so far."}
+            </td></tr>
+          ) : null}
+        </tbody>
+      </AdminTable>
+      <AdminLoadMore status={pageStatus} loadMore={loadMore} label="reports" searching={Boolean(search.trim())} />
+      {selected ? <ReportDetailDialog key={selected._id} report={selected} onClose={() => setSelectedId(null)} /> : null}
+    </Card>
   );
 }

@@ -9,7 +9,7 @@ export type BookingStatus =
   | "cancelled"
   | "no_show";
 
-/** Features deliberately left out of the pilot MVP; enable per tenant once a phase gate is passed. */
+/** Features deliberately left out of the pilot MVP; enable per tenant once a phase gate is passed. Guides were pulled into the demo early (P2-01, P2-02). */
 export interface FeatureFlags {
   guides: boolean;
   advanceBookings: boolean;
@@ -19,7 +19,7 @@ export interface FeatureFlags {
 }
 
 export const PILOT_FLAGS: FeatureFlags = {
-  guides: false,
+  guides: true,
   advanceBookings: false,
   motorbikeDrivers: false,
   nearestDriverFallback: false,

@@ -1,0 +1,84 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import { useMutation } from "convex/react";
+import { useState, type FormEvent } from "react";
+
+import { Alert, btn, field } from "@/components/ui/console-ui";
+
+import { useAction } from "./use-action";
+
+export function CreateDriverForm() {
+  const create = useMutation(api.admin.createDriverAccount);
+  const { error, pending, run } = useAction();
+  const [created, setCreated] = useState<string | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const username = String(values.get("username")).trim().toLowerCase();
+    setCreated(null);
+    if (await run(() => create({
+      username,
+      name: String(values.get("name")),
+      password: String(values.get("password")),
+      todaMemberNo: String(values.get("todaMemberNo")),
+      plate: String(values.get("plate")),
+      vehicle: values.get("vehicle") === "motorbike" ? "motorbike" : "tricycle",
+      hasSmartphone: values.has("hasSmartphone"),
+    }))) {
+      form.reset();
+      setCreated(username);
+    }
+  }
+
+  return (
+    <details className="rounded-xl border border-line bg-white p-4">
+      <summary className="cursor-pointer text-sm font-bold text-primary">Add driver account</summary>
+      <form className="mt-4 space-y-4" onSubmit={(event) => void submit(event)} autoComplete="off">
+        <p className="text-sm text-muted">Share the sign-in details privately and ask the driver to change their starter password. The driver starts in Pending verification.</p>
+        <fieldset disabled={pending} className="grid gap-4 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm font-semibold">
+            Full name
+            <input name="name" className={field} maxLength={80} required />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            Username
+            <input name="username" className={field} pattern="[A-Za-z0-9_]{3,32}" required />
+            <span className="text-xs font-normal text-muted">3–32 letters, numbers, or underscores.</span>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            TODA member number
+            <input name="todaMemberNo" className={field} maxLength={40} required />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            Plate number
+            <input name="plate" className={field} maxLength={20} required />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            Vehicle
+            <select name="vehicle" className={field}>
+              <option value="tricycle">Tricycle</option>
+              <option value="motorbike">Motorbike</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            Starter password
+            <input name="password" type="password" autoComplete="new-password" className={field} minLength={12} maxLength={72} required />
+            <span className="text-xs font-normal text-muted">12–72 characters.</span>
+          </label>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input name="hasSmartphone" type="checkbox" defaultChecked />
+            Driver has a smartphone
+          </label>
+        </fieldset>
+        {error ? <Alert>{error}</Alert> : null}
+        {created ? <p role="status" className="text-sm text-success">Account @{created} created and pending verification.</p> : null}
+        <button type="submit" className={btn.primary} disabled={pending}>
+          {pending ? "Creating…" : "Create driver account"}
+        </button>
+      </form>
+    </details>
+  );
+}

@@ -1,11 +1,16 @@
+"use client";
+
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useState } from "react";
 
-import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
 import { manilaToday, peso } from "@/lib/format";
 
 import { toCentavos } from "./money-input";
+import { AdminLoadMore } from "./admin-pagination";
+import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
 
 export function SettingsPanel() {
@@ -15,9 +20,9 @@ export function SettingsPanel() {
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
 
+  const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.settingsPage, {}, { initialNumItems: 10 });
   if (!data) return <p className="text-muted">Loading…</p>;
-  const current = data.versions.find((v) => v.version === data.inForceVersion) ?? data.versions[0];
-  const s = current?.settings;
+  const s = data.inForceSettings ?? data.versions[0]?.settings;
   const values =
     form ??
     (s
@@ -44,10 +49,14 @@ export function SettingsPanel() {
   );
 
   return (
-    <div className="space-y-5">
-      <Section title="New settings version" action={data.inForceVersion !== null ? <Pill tone="success">v{data.inForceVersion} in force today</Pill> : null}>
+    <div className="space-y-6">
+      <Card as="section" aria-labelledby="settings-editor" className="overflow-hidden rounded-[2.5rem]">
+        <CardHeader className="justify-between border-b border-line px-5 py-6 sm:px-8">
+          <h2 id="settings-editor" className="text-lg font-bold">New settings version</h2>
+          {data.inForceVersion !== null ? <Pill tone="success">v{data.inForceVersion} in force today</Pill> : null}
+        </CardHeader>
         <form
-          className="grid gap-4 md:grid-cols-2"
+          className="divide-y divide-line px-5 sm:px-8"
           onSubmit={(e) => {
             e.preventDefault();
             setSaved(null);
@@ -69,63 +78,83 @@ export function SettingsPanel() {
             });
           }}
         >
-          {input("bookingFee", "Booking fee (₱)", "Paid online by the tourist for each ride.")}
-          {input("driverShareOfBookingFee", "Driver share of the fee (₱)", "Paid out to the driver; at most the booking fee.")}
-          {input("tourServiceFee", "Tour service fee (₱)", "Paid online for tour packages.")}
-          {input("depositPercent", "Advance deposit (%)", "Phase 2 advance bookings.")}
-          {input("acceptWindowSeconds", "Accept window (seconds)", "10–120. TODA agreement.")}
-          {input("freeSkipsPerDay", "Free skips per day", "0–10. Declines that keep the driver's place.")}
-          {input("cutoffTime", "Tour cutoff", "Local time, HH:mm.", "text")}
-          {input("overtimePerHour", "Overtime per started hour (₱)", "Charged only if the tourist confirms.")}
-          {input("effectiveFrom", "Effective from", "Today or later.", "date")}
-          {input("approvalRef", "Approval reference", "Ordinance or resolution number.", "text")}
-          <div className="flex items-center gap-3 md:col-span-2">
-            <button type="submit" disabled={pending || !values.approvalRef?.trim()} className={btn.primary}>
-              Save as new version
-            </button>
-            {saved ? <span className="text-sm text-success">Saved as v{saved}. New quotes use it from its effective date.</span> : null}
-          </div>
-          {error ? (
-            <div className="md:col-span-2">
-              <Alert>{error}</Alert>
+          <SettingsGroup title="Fees and deposits">
+            {input("bookingFee", "Booking fee (₱)", "Paid online by the tourist for each ride.")}
+            {input("driverShareOfBookingFee", "Driver share of the fee (₱)", "Cannot exceed the booking fee.")}
+            {input("tourServiceFee", "Tour service fee (₱)", "Paid online for tour packages.")}
+            {input("depositPercent", "Advance deposit (%)", "Phase 2 advance bookings.")}
+          </SettingsGroup>
+          <SettingsGroup title="Driver queue">
+            {input("acceptWindowSeconds", "Accept window (seconds)", "10–120 seconds under the TODA agreement.")}
+            {input("freeSkipsPerDay", "Free skips per day", "0–10 declines that keep the driver's place.")}
+          </SettingsGroup>
+          <SettingsGroup title="Tour rules">
+            {input("cutoffTime", "Tour cutoff", "Local time, HH:mm.", "text")}
+            {input("overtimePerHour", "Overtime per started hour (₱)", "Charged only if the tourist confirms.")}
+          </SettingsGroup>
+          <SettingsGroup title="Approval and schedule">
+            {input("effectiveFrom", "Effective from", "Today or later.", "date")}
+            {input("approvalRef", "Approval reference", "Ordinance or resolution number.", "text")}
+          </SettingsGroup>
+          <div className="space-y-3 py-5">
+            {error ? <Alert>{error}</Alert> : null}
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" disabled={pending || !values.approvalRef?.trim()} className={btn.primary}>
+                {pending ? "Saving…" : "Save as new version"}
+              </button>
+              {saved ? <span role="status" className="text-sm text-success">Saved as v{saved}. New quotes use it from its effective date.</span> : null}
             </div>
-          ) : null}
+          </div>
         </form>
-      </Section>
-      <Section title="Versions" count={data.versions.length}>
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase text-muted">
-            <tr>
-              <th className="py-1">Version</th>
-              <th>From</th>
-              <th>Approval</th>
-              <th>Fee / driver</th>
-              <th>Window / skips</th>
-              <th>Cutoff / overtime</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {data.versions.map((v) => (
-              <tr key={v.version}>
-                <td className="py-2 font-bold">
-                  v{v.version} {v.version === data.inForceVersion ? <Pill tone="success">in force</Pill> : null}
-                </td>
-                <td>{v.effectiveFrom}</td>
-                <td>{v.approvalRef ?? "—"}</td>
-                <td>
-                  {peso(v.settings.fees.bookingFee)} / {peso(v.settings.fees.driverShareOfBookingFee)}
-                </td>
-                <td>
-                  {v.settings.queue.acceptWindowSeconds}s / {v.settings.queue.freeSkipsPerDay}
-                </td>
-                <td>
-                  {v.settings.tours.cutoffTime} / {peso(v.settings.tours.overtimePerHour)}
-                </td>
+      </Card>
+      <Card as="section" aria-labelledby="settings-history" className="overflow-hidden rounded-[2.5rem]">
+        <CardHeader className="border-b border-line px-5 py-6 sm:px-8">
+          <h2 id="settings-history" className="text-lg font-bold">Version history</h2>
+        </CardHeader>
+        <AdminTable label="Settings versions" className="min-w-[48rem] [&_td]:px-4 [&_td]:py-4 [&_td:first-child]:pl-5 [&_th]:px-4 [&_th]:py-4 [&_th:first-child]:pl-5 sm:[&_td:first-child]:pl-8 sm:[&_th:first-child]:pl-8">
+            <thead className={adminTableHeader}>
+              <tr>
+                <th scope="col">Version</th>
+                <th scope="col">Effective from</th>
+                <th scope="col">Approval reference</th>
+                <th scope="col">Booking fee / driver share</th>
+                <th scope="col">Accept window / free skips</th>
+                <th scope="col">Tour cutoff / overtime</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </Section>
+            </thead>
+            <tbody className={adminTableRows}>
+              {rows?.map((v) => (
+                <tr key={v.version} className="hover:bg-slate-50">
+                  <td className="whitespace-nowrap font-bold">
+                    v{v.version} {v.version === data.inForceVersion ? <Pill tone="success">in force</Pill> : null}
+                  </td>
+                  <td className="whitespace-nowrap tabular-nums">{v.effectiveFrom}</td>
+                  <td className="break-words">{v.approvalRef ?? "—"}</td>
+                  <td>
+                    {peso(v.settings.fees.bookingFee)} / {peso(v.settings.fees.driverShareOfBookingFee)}
+                  </td>
+                  <td>
+                    {v.settings.queue.acceptWindowSeconds}s / {v.settings.queue.freeSkipsPerDay}
+                  </td>
+                  <td>
+                    {v.settings.tours.cutoffTime} / {peso(v.settings.tours.overtimePerHour)}
+                  </td>
+                </tr>
+              ))}
+              {!rows?.length ? <tr><td colSpan={6} className="text-muted">No settings versions yet.</td></tr> : null}
+            </tbody>
+        </AdminTable>
+        <AdminLoadMore status={status} loadMore={loadMore} label="settings versions" />
+      </Card>
     </div>
+  );
+}
+
+function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="py-5">
+      <h3 className="mb-3 text-sm font-bold">{title}</h3>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </section>
   );
 }

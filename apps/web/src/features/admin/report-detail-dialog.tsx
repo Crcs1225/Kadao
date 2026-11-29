@@ -1,0 +1,93 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import { useMutation } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { ExternalLink, X } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
+
+import { Alert, btn, Pill } from "@/components/ui/console-ui";
+import { manilaDateTime } from "@/lib/format";
+
+import { useAction } from "./use-action";
+
+export type AdminReport = FunctionReturnType<typeof api.admin.reports>[number];
+
+export function ReportDetailDialog({ report, onClose }: { report: AdminReport; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const resolve = useMutation(api.admin.resolveReport);
+  const setStatus = useMutation(api.admin.setDriverStatus);
+  const { error, pending, run } = useAction();
+  const canSuspend = report.driverStatus === "approved";
+  const canReinstate = report.driverStatus === "suspended";
+
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, []);
+
+  return (
+    <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId} className="m-auto w-[calc(100vw-2rem)] max-w-3xl overflow-hidden rounded-card border border-line bg-white text-ink shadow-soft backdrop:bg-ink/45">
+      <div className="grid max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)_auto]">
+        <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
+          <div>
+            <h2 id={titleId} className="text-xl font-bold">{report.categoryLabel}</h2>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {report.serious ? <Pill tone="danger">Urgent</Pill> : null}
+              <Pill tone={report.status === "open" ? "primary" : "neutral"}>{report.status === "open" ? "Open" : "Resolved"}</Pill>
+              <time className="text-xs text-muted" dateTime={new Date(report._creationTime).toISOString()}>{manilaDateTime(report._creationTime)}</time>
+            </div>
+          </div>
+          <form method="dialog">
+            <button type="submit" aria-label="Close report" className="grid size-10 place-items-center rounded-full text-muted hover:bg-primary-soft"><X size={19} aria-hidden="true" /></button>
+          </form>
+        </header>
+
+        <div className="space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+          <dl className="grid gap-4 rounded-2xl bg-slate-50 p-4 text-sm sm:grid-cols-3">
+            <div><dt className="text-xs text-muted">Driver</dt><dd className="mt-1 font-semibold">{report.driverName || "—"}</dd>{report.plate ? <dd className="text-xs text-muted">{report.plate}</dd> : null}</div>
+            <div><dt className="text-xs text-muted">Reported by</dt><dd className="mt-1 font-semibold">{report.reporterFirstName}</dd></div>
+            <div><dt className="text-xs text-muted">Trip code</dt><dd className="mt-1 font-semibold">{report.tripCode || "—"}</dd></div>
+          </dl>
+          <section>
+            <h3 className="text-sm font-bold">Report details</h3>
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted">{report.text || "No description provided."}</p>
+          </section>
+          <section>
+            <h3 className="text-sm font-bold">Photos{report.photoUrls.length ? ` (${report.photoUrls.length})` : ""}</h3>
+            {report.photoUrls.length === 0 ? <p className="mt-2 text-sm text-muted">No photos attached.</p> : (
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                {report.photoUrls.map((url, index) => (
+                  <li key={url}>
+                    <a href={url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-line bg-slate-50 hover:border-primary">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- attachment URLs are issued by the configured Convex deployment */}
+                      <img src={url} alt={`Report attachment ${index + 1}`} loading="lazy" className="aspect-[4/3] w-full object-contain" />
+                      <span className="flex items-center justify-between gap-2 bg-white px-3 py-2 text-xs font-semibold text-primary">Open photo {index + 1}<ExternalLink size={14} aria-hidden="true" /></span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <footer className="space-y-3 border-t border-line bg-white px-5 py-4 sm:px-6">
+          {error ? <Alert>{error}</Alert> : null}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted">Driver status: <span className="font-semibold capitalize text-ink">{report.driverStatus ?? "Unknown"}</span></p>
+            {report.status === "open" ? (
+              <div className="flex flex-wrap gap-2">
+                {canSuspend || canReinstate ? (
+                  <button type="button" disabled={pending} className={canSuspend ? btn.outline : btn.soft} onClick={() => void run(() => setStatus({ driverId: report.driverId, status: canSuspend ? "suspended" : "approved" }))}>
+                    {canSuspend ? "Suspend driver" : "Reinstate driver"}
+                  </button>
+                ) : null}
+                <button type="button" disabled={pending} className={btn.primary} onClick={() => void run(() => resolve({ reportId: report._id }))}>Mark resolved</button>
+              </div>
+            ) : null}
+          </div>
+        </footer>
+      </div>
+    </dialog>
+  );
+}

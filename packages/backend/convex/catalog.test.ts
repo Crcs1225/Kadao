@@ -16,10 +16,10 @@ async function seeded() {
 }
 
 describe("seed + catalog", () => {
-  it("TC-D-01-03 seeds 15 drivers, 4 resorts, 3 tours", async () => {
+  it("TC-D-01-03 seeds 15 drivers, 4 resorts, 3 tours (and 3 guides)", async () => {
     const t = convexTest(schema, modules);
     const result = await t.mutation(internal.seed.run, {});
-    expect(result).toEqual({ seeded: true, drivers: 15, resorts: 4, tours: 3 });
+    expect(result).toEqual({ seeded: true, drivers: 15, resorts: 4, tours: 3, guides: 3 });
     expect(await t.mutation(internal.seed.run, {})).toMatchObject({ seeded: false });
   });
 

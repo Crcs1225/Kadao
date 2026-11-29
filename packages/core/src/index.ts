@@ -7,3 +7,4 @@ export * from "./resort";
 export * from "./roles";
 export * from "./tenant";
 export * from "./password";
+export * from "./guides";

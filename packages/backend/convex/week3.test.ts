@@ -265,7 +265,14 @@ describe("D-09 safety", () => {
     const bookingId = await payRide(tourist);
     await acceptAndStart(t, driver, tourist, bookingId);
     await tourist.mutation(api.safety.logSos, { bookingId, lat: 16.39, lng: 119.89 });
-    await tourist.mutation(api.safety.logSos, { bookingId: null, lat: null, lng: null });
+    // A later press (presses within 30 s count as one incident).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 31_000);
+      await tourist.mutation(api.safety.logSos, { bookingId: null, lat: null, lng: null });
+    } finally {
+      vi.useRealTimers();
+    }
     const stranger = await signUpTourist(t, "stranger@example.com");
     await stranger.mutation(api.safety.logSos, { bookingId, lat: 999, lng: 119.89 });
     const rows = await t.run((ctx) => ctx.db.query("sosEvents").collect());
@@ -430,6 +437,30 @@ describe("D-12 ratings and cancellation credit", () => {
 
 // ───────────────────────── D-13 demo reset ─────────────────────────
 
+describe("Local admin examples", () => {
+  it("seeds dashboard records once without suspending either driver", async () => {
+    vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
+    const t = await seededBackend();
+
+    expect(await t.mutation(internal.seed.adminExamples, {})).toEqual({ inserted: true });
+    expect(await t.mutation(internal.seed.adminExamples, {})).toEqual({ inserted: false });
+
+    const admin = await signInAs(t, "admin");
+    expect(await admin.query(api.admin.reports, {})).toEqual(expect.arrayContaining([
+      expect.objectContaining({ categoryLabel: "Reported Accident", serious: true, driverStatus: "approved" }),
+      expect.objectContaining({ category: "overcharging", serious: false, driverStatus: "approved" }),
+    ]));
+    expect((await admin.query(api.dispatch.board, { onDate: today() })).rideLine).toHaveLength(7);
+    const activity = await admin.query(api.lgu.dashboard, { onDate: today() });
+    expect(activity.bookingsPerDay.at(-1)).toMatchObject({ ride: 7 });
+  });
+
+  it("refuses to seed examples on hosted deployments", async () => {
+    const t = await seededBackend();
+    await expect(t.mutation(internal.seed.adminExamples, {})).rejects.toThrow(/local development deployments only/);
+  });
+});
+
 describe("D-13 demo reset", () => {
   it("is refused on a deployment without DEMO_MODE", async () => {
     const t = await seededBackend();
@@ -523,6 +554,7 @@ describe("week-3 review fixes", () => {
     const bookingId = await payRide(tourist);
     await acceptAndStart(t, driver, tourist, bookingId);
     expect(await tourist.mutation(api.safety.createReport, { bookingId, category: "unsafe_driving", text: "Too fast.", photoId: null })).toEqual({ suspended: true });
+    expect(await driver.query(api.dispatch.driverAccount, {})).toMatchObject({ status: "suspended", finishingTrip: { bookingId } });
     const dispatcher = await signInAs(t, "dispatcher");
     const board = await dispatcher.query(api.dispatch.board, { onDate: today() });
     expect(board.onTrip).toEqual([expect.objectContaining({ suspended: true, assisted: true, trip: expect.objectContaining({ bookingId }) })]);
@@ -711,5 +743,45 @@ describe("week-3 third review fixes", () => {
     const view = await admin.query(api.admin.fareTables, { onDate: today() });
     expect(view.inForceVersion).toBe(1);
     expect(view.tables.some((x) => x.version === 1)).toBe(true);
+  });
+});
+
+// ───────────────────────── security review (regressions) ─────────────────────────
+
+describe("security review fixes", () => {
+  it("repeated SOS presses within 30 s count as one incident", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    for (let i = 0; i < 5; i++) await tourist.mutation(api.safety.logSos, { bookingId: null, lat: 16.39, lng: 119.89 });
+    expect(await t.run((ctx) => ctx.db.query("sosEvents").collect())).toHaveLength(1);
+  });
+
+  it("adds coordinates to a recent locationless SOS when the location becomes available", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    await tourist.mutation(api.safety.logSos, { bookingId: null, lat: null, lng: null });
+    await tourist.mutation(api.safety.logSos, { bookingId: null, lat: 16.39, lng: 119.89 });
+    await tourist.mutation(api.safety.logSos, { bookingId: null, lat: null, lng: null });
+    expect(await t.run((ctx) => ctx.db.query("sosEvents").collect())).toEqual([
+      expect.objectContaining({ lat: 16.39, lng: 119.89, located: true }),
+    ]);
+  });
+
+  it("a tourist cannot flood a resort: at most 3 open requests and inquiries", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const patar = (await tourist.query(api.catalog.resorts, { tenantSlug: "bolinao", onDate: today() })).find((r) => r.name === "Patar Seaside Cottages")!;
+    const room = (await tourist.query(api.resorts.get, { resortId: patar._id, onDate: today() }))!.rooms[0]!;
+    await tourist.mutation(api.resorts.request, { resortId: patar._id, roomId: room._id, checkIn: plusDays(1), checkOut: plusDays(2) });
+    await tourist.mutation(api.resorts.inquire, { resortId: patar._id, message: "Pets allowed?" });
+    await tourist.mutation(api.resorts.inquire, { resortId: patar._id, message: "Parking?" });
+    await t.run(async (ctx) => {
+      const original = await ctx.db.query("resortBookings").withIndex("by_resortId_and_status", (q) => q.eq("resortId", patar._id).eq("status", "requested")).first();
+      if (!original) throw new Error("Missing stay request");
+      const { _id, _creationTime, ...stay } = original;
+      await Promise.all(Array.from({ length: 101 }, () => ctx.db.insert("resortBookings", { ...stay, status: "declined" })));
+    });
+    await expect(tourist.mutation(api.resorts.inquire, { resortId: patar._id, message: "Breakfast?" })).rejects.toThrow(/too_many_open_requests/);
+    await expect(tourist.mutation(api.resorts.request, { resortId: patar._id, roomId: room._id, checkIn: plusDays(3), checkOut: plusDays(4) })).rejects.toThrow(/too_many_open_requests/);
   });
 });
