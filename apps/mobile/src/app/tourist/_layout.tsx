@@ -1,7 +1,7 @@
 import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 
-import { RoleGate } from '@/components/domain/role-gate';
 import { Button, Screen, Text } from '@/components/ui';
+import { RoleGate } from '@/features/auth/role-gate';
 import { errorMessage } from '@/lib/format';
 
 /** Friendly fallback instead of a red error screen (e.g. a booking link that isn't yours). */

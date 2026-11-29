@@ -1,7 +1,7 @@
 import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 
-import { RoleGate } from '@/components/domain/role-gate';
 import { Button, Screen, Text } from '@/components/ui';
+import { RoleGate } from '@/features/auth/role-gate';
 import { errorMessage } from '@/lib/format';
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {

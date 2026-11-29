@@ -4,7 +4,10 @@ import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
-import { Alert, btn, errorText, field, manilaToday, PageHeader, peso, Pill, Section, TIER_PILL } from "@/components/console-ui";
+import { Alert, btn, field, PageHeader, Pill, Section } from "@/components/ui/console-ui";
+import { TIER_PILL } from "@/features/resorts/tier-pill";
+import { errorText } from "@/lib/errors";
+import { manilaToday, peso } from "@/lib/format";
 
 const PICKUP_STATUS: Record<string, string> = {
   offering: "Finding a TODA driver",

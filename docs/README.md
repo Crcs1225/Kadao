@@ -20,6 +20,7 @@ Planning-phase documentation for Kadao, the local travel app (first tenant: Boli
 | Security | [security/privacy.md](security/privacy.md) | Personal data, retention, Data Privacy Act |
 | Security | [security/incident-response.md](security/incident-response.md) | Safety and security incident handling |
 | Guidelines | [guidelines/coding.md](guidelines/coding.md) | TypeScript, React, React Native, Next.js rules |
+| Guidelines | [guidelines/project-structure.md](guidelines/project-structure.md) | Feature folders, package responsibilities, mobile and web practices |
 | Guidelines | [guidelines/testing.md](guidelines/testing.md) | Test pyramid, acceptance test format |
 | Guidelines | [guidelines/git-workflow.md](guidelines/git-workflow.md) | Branches, commits, PRs, releases |
 | Skills | [skills/](skills/) | Step-by-step playbooks for humans and AI agents |

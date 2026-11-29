@@ -3,7 +3,7 @@ import { fetchQuery } from "convex/nextjs";
 import { NextResponse } from "next/server";
 
 import { canOpenConsole, CONSOLES } from "@/lib/consoles";
-import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convexAuth";
+import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convex-auth";
 
 const EMAIL_LINK_PAGES = new Set(["/validate-email", "/reset-password"]);
 

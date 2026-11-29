@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Button, Card, Label, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 
-import { CountdownRing } from './countdown';
+import { CountdownRing } from './countdown-ring';
 
 export type Offer = {
   offerId: string;

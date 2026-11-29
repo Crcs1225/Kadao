@@ -1,0 +1,37 @@
+import { api } from "@kadao/backend/api";
+import { useMutation, useQuery } from "convex/react";
+import { useState } from "react";
+
+import { Alert, btn, Section } from "@/components/ui/console-ui";
+
+import { useAction } from "./use-action";
+
+export function DemoPanel() {
+  const status = useQuery(api.admin.demoStatus, {});
+  const reset = useMutation(api.admin.resetDemo);
+  const { error, pending, run } = useAction();
+  const [done, setDone] = useState<string | null>(null);
+  if (!status) return <p className="text-muted">Loading…</p>;
+  return (
+    <Section title="Reset demo data">
+      <p className="text-sm text-muted">Deletes all bookings, reports, resort requests and settings changes and restores the starting demo state. Demo logins keep working; tourists who signed up by email start fresh.</p>
+      {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
+      {done ? <p className="mt-3 text-sm text-success">{done}</p> : null}
+      <button
+        disabled={pending || !status.resetAllowed}
+        className={`${btn.danger} mt-4`}
+        onClick={() => {
+          if (!window.confirm("Reset all demo data now? This cannot be undone.")) return;
+          setDone(null);
+          void run(async () => {
+            const r = await reset({});
+            setDone(`Demo data reset. ${r.relinked} demo logins kept.`);
+          });
+        }}
+      >
+        Reset demo data
+      </button>
+      {!status.resetAllowed ? <p className="mt-2 text-xs text-muted">Disabled on this deployment. Reset works locally and where DEMO_MODE=true (the hosted demo), never in production.</p> : null}
+    </Section>
+  );
+}

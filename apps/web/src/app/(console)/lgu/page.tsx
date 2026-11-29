@@ -1,4 +1,4 @@
-import { LguDashboard } from "@/components/lgu-dashboard";
+import { LguDashboard } from "@/features/lgu/lgu-dashboard";
 
 export default function LguPage() {
   return <LguDashboard />;

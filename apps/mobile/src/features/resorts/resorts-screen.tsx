@@ -1,0 +1,63 @@
+import { api } from '@kadao/backend/api';
+import { colors } from '@kadao/ui';
+import { useQuery } from 'convex/react';
+import { router } from 'expo-router';
+import { ShieldCheck } from 'lucide-react-native';
+import { ActivityIndicator, View } from 'react-native';
+
+import { Badge, Card, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { useTenant } from '@/lib/session';
+
+import { TIER_BADGE } from './tier-badge';
+
+const STAY_STATUS: Record<string, string> = { requested: 'Waiting for the resort', confirmed: 'Confirmed', declined: 'Declined', inquiry: 'Inquiry sent' };
+
+/** Draft 03 — Resort Browse (D-08). Ranked by permit tier, then rating. Only verified resorts take online requests. */
+export function ResortsScreen() {
+  const { tenantSlug, onDate } = useTenant();
+  const resorts = useQuery(api.catalog.resorts, { tenantSlug, onDate });
+  const mine = useQuery(api.resorts.mine, {});
+
+  return (
+    <Screen header={<Header title="Resorts" />}>
+      <View className="gap-4 px-6">
+        <Text className="text-sm text-muted">Verified resorts have a valid business permit on file with the LGU. Others take inquiries only.</Text>
+        {resorts === undefined ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
+        {(resorts ?? []).map((r) => (
+          <Card key={r._id} onPress={() => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: r._id } })} className="gap-2">
+            <View className="flex-row items-start justify-between gap-3">
+              <Text weight="bold" className="flex-1 text-base">
+                {r.name}
+              </Text>
+              <RatingPill value={r.rating} />
+            </View>
+            <Text className="text-xs text-muted" numberOfLines={2}>
+              {r.description}
+            </Text>
+            <View className="flex-row items-center gap-2">
+              <Badge label={TIER_BADGE[r.tier].label} tone={TIER_BADGE[r.tier].tone} icon={r.tier === 'verified' ? <ShieldCheck size={10} color={colors.success} /> : undefined} />
+              {!r.canBookOnline ? <Text className="text-xs text-faint">Inquiry only</Text> : null}
+            </View>
+          </Card>
+        ))}
+
+        {mine && mine.length > 0 ? (
+          <View className="mt-4 gap-3">
+            <Label>Your requests</Label>
+            {mine.map((s) => (
+              <Card key={s._id} className="gap-1">
+                <View className="flex-row items-center justify-between">
+                  <Text weight="bold">{s.resortName}</Text>
+                  <Badge label={STAY_STATUS[s.status] ?? s.status} tone={s.status === 'confirmed' ? 'success' : s.status === 'declined' ? 'danger' : 'primary'} />
+                </View>
+                <Text className="text-xs text-muted">{s.roomName ? `${s.roomName} · ${s.checkIn} → ${s.checkOut}` : s.message}</Text>
+                {s.reply ? <Text className="text-sm text-ink">Reply: “{s.reply}”</Text> : null}
+                {s.pickupBookingId ? <Text className="text-xs text-primary">The resort booked a TODA pick-up for you. See Trips.</Text> : null}
+              </Card>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </Screen>
+  );
+}

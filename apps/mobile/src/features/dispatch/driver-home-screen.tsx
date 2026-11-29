@@ -1,0 +1,332 @@
+import { api } from '@kadao/backend/api';
+import type { Id } from '@kadao/backend/dataModel';
+import { colors } from '@kadao/ui';
+import { useAuthActions } from '@convex-dev/auth/react';
+import { useMutation, useQuery } from 'convex/react';
+import { router } from 'expo-router';
+import { Banknote, Clock, Hash, KeyRound, LogOut, MapPin, Power, ShieldCheck } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+
+import { Avatar, Badge, Button, Card, Chip, Input, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { errorMessage, pesoExact } from '@/lib/format';
+import { manilaToday } from '@/lib/time';
+
+import { OfferSheet } from './offer-sheet';
+
+type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
+
+/** The fare plus overtime the tourist confirmed. */
+const cashToCollect = (trip: { fare: number; overtime: Overtime }) => trip.fare + (trip.overtime?.status === 'confirmed' ? trip.overtime.amount : 0);
+
+/** A pending application or a suspension gets an explanation instead of the dashboard. */
+export function DriverHomeScreen() {
+  const account = useQuery(api.dispatch.driverAccount, {});
+  const { signOut } = useAuthActions();
+  if (account === undefined) {
+    return (
+      <Screen>
+        <ActivityIndicator className="mt-24" color={colors.primary} />
+      </Screen>
+    );
+  }
+  if (account && account.status === 'approved') return <DriverHome />;
+  const copy =
+    account?.status === 'pending'
+      ? { title: 'Application under review', body: 'The TODA and the Kadao admin are checking your documents. You can receive bookings once you are approved.' }
+      : account?.status === 'suspended'
+        ? { title: 'Account suspended', body: 'You cannot receive bookings while a report is reviewed. Contact the TODA office.' }
+        : { title: 'Not available', body: 'This driver account cannot receive bookings. Contact the TODA office.' };
+  return (
+    <Screen className="px-6">
+      <Text weight="extrabold" className="mt-24 text-2xl">
+        {copy.title}
+      </Text>
+      {account ? (
+        <Text className="mt-1 text-sm text-muted">
+          {account.name} · {account.plate}
+        </Text>
+      ) : null}
+      <Text className="mt-3 text-muted">{copy.body}</Text>
+      <Button title="Sign out" variant="outline" className="mt-8" onPress={() => void signOut().then(() => router.replace('/sign-in'))} />
+    </Screen>
+  );
+}
+
+/** D-07: add time past the cutoff (optionally one more stop). The tourist must confirm it in their app. */
+function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'bookings'>; overtime: Overtime; cutoff: string }) {
+  const propose = useMutation(api.tours.proposeOvertime);
+  const [minutes, setMinutes] = useState(60);
+  const [stop, setStop] = useState('');
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (overtime?.status === 'confirmed') {
+    return (
+      <View className="rounded-2xl bg-primary-soft p-3">
+        <Text weight="bold" className="text-primary">
+          Overtime confirmed: {overtime.minutesPastCutoff} min · {pesoExact(overtime.amount)} cash
+        </Text>
+      </View>
+    );
+  }
+  if (overtime?.status === 'proposed' && !open) {
+    return (
+      <View className="gap-1 rounded-2xl bg-warning-soft p-3">
+        <Text weight="bold" className="text-warning">
+          Waiting for the tourist to confirm {pesoExact(overtime.amount)}
+        </Text>
+        <Text className="text-xs text-muted">Do not add the time until they confirm in their app.</Text>
+      </View>
+    );
+  }
+  if (!open) {
+    return (
+      <View className="gap-2">
+        {overtime?.status === 'declined' ? <Text className="text-xs text-danger">The tourist declined the extra time. Finish by {cutoff}.</Text> : null}
+        <Button title="Add time / one more stop" variant="outline" icon={<Clock size={16} color={colors.ink} />} onPress={() => setOpen(true)} />
+      </View>
+    );
+  }
+  return (
+    <View className="gap-3 rounded-2xl border border-line p-3">
+      <Label>Minutes past {cutoff}</Label>
+      <View className="flex-row flex-wrap gap-2">
+        {[30, 60, 90, 120].map((m) => (
+          <Chip key={m} label={`${m} min`} selected={m === minutes} onPress={() => setMinutes(m)} />
+        ))}
+      </View>
+      <Input icon={<MapPin size={18} color={colors.faint} />} placeholder="Extra stop (optional)" value={stop} onChangeText={setStop} maxLength={80} />
+      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <View className="flex-row gap-2">
+        <Button title="Cancel" variant="ghost" className="flex-1" onPress={() => setOpen(false)} />
+        <Button
+          title="Ask the tourist"
+          className="flex-1"
+          loading={pending}
+          onPress={() => {
+            setPending(true);
+            setError(null);
+            propose({ bookingId, minutesPastCutoff: minutes, extraStop: stop.trim() || null })
+              .then(() => setOpen(false))
+              .catch((e: unknown) => setError(errorMessage(e)))
+              .finally(() => setPending(false));
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** Draft 09 — TODA Driver Dashboard, adapted to rotation: one offer at a time, queue position, skips. */
+function DriverHome() {
+  const home = useQuery(api.dispatch.driverHome, { onDate: manilaToday() });
+  const checkIn = useMutation(api.dispatch.checkIn);
+  const checkOut = useMutation(api.dispatch.checkOut);
+  const respond = useMutation(api.dispatch.respond);
+  const startTrip = useMutation(api.dispatch.startTrip);
+  const endTrip = useMutation(api.dispatch.endTrip);
+  const { signOut } = useAuthActions();
+
+  const [terminalCode, setTerminalCode] = useState('');
+  const [tripCode, setTripCode] = useState('');
+  const [error, setError] = useState<{ message: string; offerId?: Id<'offers'> } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const pending = useRef(false);
+
+  async function run(label: string, fn: () => Promise<unknown>, offerId?: Id<'offers'>) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(label);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError({ message: errorMessage(e), offerId });
+    } finally {
+      pending.current = false;
+      setBusy(null);
+    }
+  }
+
+  if (!home) {
+    return (
+      <Screen>
+        <ActivityIndicator className="mt-24" color={colors.primary} />
+      </Screen>
+    );
+  }
+
+  const { driver, trip, offer } = home;
+
+  return (
+    <Screen>
+      {offer ? (
+        <OfferSheet
+          key={offer.offerId}
+          offer={offer}
+          skipsLeft={home.skipsLeft}
+          busy={busy}
+          error={error?.offerId === offer.offerId ? error.message : null}
+          onRespond={(accept) => run(accept ? 'accept' : 'decline', () => respond({ offerId: offer.offerId, accept }), offer.offerId)}
+        />
+      ) : null}
+
+      <View className="flex-row items-center gap-4 px-6 pt-6">
+        <Avatar name={driver.name} size={56} />
+        <View className="flex-1 gap-1">
+          <Text weight="extrabold" className="text-xl">
+            {driver.name}
+          </Text>
+          <Text className="text-xs text-muted">
+            {driver.plate} • {driver.vehicleDescription}
+          </Text>
+          <View className="flex-row items-center gap-2">
+            <RatingPill value={driver.rating} />
+            <Badge label="Verified Driver" icon={<ShieldCheck size={10} color={colors.primary} />} />
+          </View>
+        </View>
+      </View>
+
+      <View className="mt-6 gap-4 px-6">
+        {error && (!offer || error.offerId !== offer.offerId) ? (
+          <View className="rounded-2xl bg-danger-soft p-3">
+            <Text accessibilityRole="alert" className="text-sm text-danger">{error.message}</Text>
+          </View>
+        ) : null}
+
+        {trip ? (
+          <Card className="gap-4 border-primary">
+            <View className="flex-row items-center justify-between">
+              <Label>{trip.status === 'in_progress' ? 'On trip' : 'Pick up your passenger'}</Label>
+              <Badge label={trip.kind === 'tour' ? 'Tour' : 'Ride'} />
+            </View>
+            <View className="gap-1">
+              <Text weight="bold" className="text-lg">
+                {trip.touristFirstName} · {trip.pickup}
+              </Text>
+              <View className="flex-row items-center gap-2">
+                <MapPin size={14} color={colors.danger} />
+                <Text weight="semibold">{trip.destinationName}</Text>
+              </View>
+            </View>
+            <View className="flex-row items-center gap-3 rounded-2xl bg-success-soft p-3">
+              <Banknote size={20} color={colors.success} />
+              <Text weight="bold" className="flex-1 text-success">
+                Collect {pesoExact(cashToCollect(trip))} cash at the end
+              </Text>
+            </View>
+            {trip.kind === 'tour' && trip.status === 'in_progress' ? <OvertimeControls bookingId={trip.bookingId} overtime={trip.overtime} cutoff={trip.tour?.cutoffTime ?? ''} /> : null}
+            {trip.status === 'accepted' ? (
+              <>
+                <Input
+                  icon={<Hash size={18} color={colors.faint} />}
+                  placeholder="Tourist's trip code (e.g. BLN-7K2Q)"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  value={tripCode}
+                  onChangeText={setTripCode}
+                />
+                <Button
+                  title="Start trip"
+                  loading={busy === 'start'}
+                  disabled={tripCode.trim().length < 4}
+                  onPress={() =>
+                    void run('start', async () => {
+                      await startTrip({ bookingId: trip.bookingId, tripCode, clientEventId: `${trip.bookingId}:start` });
+                      setTripCode('');
+                    })
+                  }
+                />
+              </>
+            ) : (
+              <Button
+                title={`End trip · ${pesoExact(cashToCollect(trip))} received`}
+                loading={busy === 'end'}
+                onPress={() => void run('end', () => endTrip({ bookingId: trip.bookingId, clientEventId: `${trip.bookingId}:end`, cashShown: cashToCollect(trip) }))}
+              />
+            )}
+          </Card>
+        ) : (
+          <Card className="gap-3">
+            <Label>Current Status</Label>
+            <View className="flex-row items-center gap-3">
+              <View className={home.checkedIn ? 'h-3 w-3 rounded-full bg-success' : 'h-3 w-3 rounded-full bg-faint'} />
+              <Text weight="extrabold" className="text-xl">
+                {home.checkedIn ? 'You are Online' : 'You are Offline'}
+              </Text>
+            </View>
+            {home.checkedIn ? (
+              <>
+                <View className="flex-row gap-3">
+                  <Stat label="Ride line" value={home.position.ride ? `#${home.position.ride} of ${home.lineLength}` : '—'} />
+                  <Stat label="Tour line" value={home.position.tour ? `#${home.position.tour}` : '—'} />
+                  <Stat label="Free skips" value={String(home.skipsLeft)} />
+                </View>
+                <Text className="text-sm text-muted">Waiting at {home.terminal.name}. Offers arrive here in turn — no need to refresh.</Text>
+                <Button title="Go off duty" variant="outline" icon={<Power size={16} color={colors.ink} />} loading={busy === 'out'} onPress={() => void run('out', () => checkOut({}))} />
+              </>
+            ) : (
+              <>
+                <Text className="text-sm text-muted">Check in at {home.terminal.name} with the code on the terminal sign to join the line.</Text>
+                <Input placeholder="Terminal code (e.g. BLN-T1)" autoCapitalize="characters" autoCorrect={false} value={terminalCode} onChangeText={setTerminalCode} />
+                <Button title="Check in" loading={busy === 'in'} disabled={!terminalCode.trim()} onPress={() => void run('in', () => checkIn({ terminalCode }))} />
+              </>
+            )}
+          </Card>
+        )}
+
+        <Card className="gap-3">
+          <Label>Today</Label>
+          <View className="flex-row gap-3">
+            <Stat label="Trips" value={String(home.today.trips)} />
+            <Stat label="Cash fares" value={pesoExact(home.today.cashFares)} />
+            <Stat label="Fee share" value={pesoExact(home.today.feeShare)} />
+          </View>
+          <Text className="text-xs text-muted">Fee share is paid out on the schedule agreed with TODA.</Text>
+        </Card>
+
+        <Card className="gap-1">
+          <Label>Queue rules (TODA)</Label>
+          <Text className="text-sm">• {home.acceptWindowSeconds} seconds to accept or decline an offer</Text>
+          <Text className="text-sm">• Free skips keep your place; after that you move to the back</Text>
+          <Text className="text-sm">• Tours have their own rotation · after a trip, check in again</Text>
+        </Card>
+
+        <Pressable onPress={() => router.push('/change-password')} className="min-h-14 flex-row items-center justify-center gap-2 rounded-card border border-line bg-white active:opacity-80">
+          <KeyRound size={18} color={colors.muted} />
+          <Text weight="semibold">Change password</Text>
+        </Pressable>
+        <Pressable
+          disabled={busy !== null}
+          onPress={() =>
+            void run('signout', async () => {
+              // A signed-out phone cannot answer offers: leave the line first, so the rotation
+              // skips this driver instead of timing out on them and using their free skips.
+              if (home.checkedIn) await checkOut({});
+              await signOut();
+              router.replace('/sign-in');
+            })
+          }
+          className="min-h-14 flex-row items-center justify-center gap-2 rounded-card bg-danger-soft active:opacity-80">
+          {busy === 'signout' ? <ActivityIndicator color={colors.danger} /> : <LogOut size={18} color={colors.danger} />}
+          <Text weight="bold" className="text-danger">
+            {home.checkedIn ? 'Go off duty and sign out' : 'Sign out'}
+          </Text>
+        </Pressable>
+      </View>
+    </Screen>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="flex-1 rounded-2xl bg-cream p-3">
+      <Label>{label}</Label>
+      <Text weight="extrabold" className="mt-1 text-lg">
+        {value}
+      </Text>
+    </View>
+  );
+}
