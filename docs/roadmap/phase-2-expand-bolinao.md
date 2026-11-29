@@ -19,7 +19,7 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 | P2-10 | Masked calling between tourist and driver | Gate 1 | Todo |
 | P2-11 | Resort commission and reporting | P2-04 | Todo |
 | P2-12 | Restaurants: listing, menus and the restaurant account | Gate 1 | **Done early (web, demo)**: owner console `/restaurant`, public `/restaurants`, admin Restaurants tab. Mobile screens Todo |
-| P2-13 | Restaurant pre-orders: pax, dishes, full payment, no-shows | P2-12, Q18 | Todo |
+| P2-13 | Restaurant pre-orders: pax, dishes, full payment (gateway split), no-shows | P2-12, Q18 | Todo |
 | P2-14 | Restaurant refund claims with photo proof and escalation | P2-13, P1-15 | Todo |
 | P2-15 | Restaurant payouts and statements | P2-13, P1-16 | Todo |
 
@@ -146,26 +146,55 @@ See [roadmap.md](roadmap.md#gate-2--expand-to-another-town). Record the decision
 
 ## Restaurants (P2-12 to P2-15)
 
-Tourists book a table and pre-order from a restaurant's menu, paying the **whole order plus a flat Kadao booking fee** online. Unlike rides (where only the fee is online and the fare is cash), Kadao collects the meal price and owes it to the restaurant, so this needs restaurant payouts and a legal check of holding that money (Q18).
+Tourists book a table and pre-order from a restaurant's menu, paying the **whole order plus a flat Kadao booking fee** online. Unlike rides (where only the fee is online and the fare is cash), the meal price is paid online too, so this needs a way to get that money to the restaurant, and refunds that work across both.
 
 Decisions (2026-11-29):
 - A no-show after the restaurant started cooking is **kept by the restaurant** (the meal is paid).
 - Kadao earns a **flat booking fee per order** (a commission can be added later, like P2-11).
 - A declined refund claim can be **escalated to the Kadao admin**, whose decision is final.
+- **Kadao never holds the meal money.** Payments go through the payment gateway's marketplace (split) payments: the meal goes to the restaurant's sub-account, the booking fee to Kadao. See "Money flow" below and Q18.
+- **Refunds go back to the customer's original payment method** through the gateway, funded from the restaurant's share. Kadao credit stays for Kadao's own fees.
 - Built in phases, one PR each: P2-12, P2-13, P2-14, P2-15.
 
 Order states:
 
 ```
 pending_payment ─pay─► requested ─restaurant accepts─► confirmed ─starts cooking─► preparing ─► served
-      │                   ├─ restaurant declines ─► declined (full refund to wallet)          └─► no_show (restaurant keeps the meal)
-      │                   ├─ no answer in time ─► expired (full refund to wallet)
-      │                   └─ customer cancels ─► cancelled (full refund to wallet)
+      │                   ├─ restaurant declines ─► declined (full refund)                    └─► no_show (restaurant keeps the meal)
+      │                   ├─ no answer in time ─► expired (full refund)
+      │                   └─ customer cancels ─► cancelled (full refund)
       └─ not paid in time ─► unpaid_expired
-confirmed ─ customer cancels before cooking ─► cancelled (full refund to wallet)
+confirmed ─ customer cancels before cooking ─► cancelled (full refund)
 ```
 
-Money per order (centavos): `itemsTotal` (menu prices × quantities, snapshotted at order time) + `bookingFee` (flat, from settings) = `total`. The restaurant earns `itemsTotal` when the order is `served` or `no_show`; Kadao earns `bookingFee`. Refunds after serving come out of the restaurant's earnings, never out of Kadao's fee unless the admin decides so on escalation.
+"Full refund" = items total and booking fee, back to the original payment method (GCash, Maya, card…).
+
+Money per order (centavos): `itemsTotal` (menu prices × quantities, snapshotted at order time) + `bookingFee` (flat, from settings) = `total`. The restaurant earns `itemsTotal` when the order is `served` or `no_show`; Kadao earns `bookingFee`. Refunds after serving come out of the restaurant's share, never out of Kadao's fee unless the admin decides so on escalation.
+
+### Money flow (gateway split payments)
+
+Restaurants do **not** need their own gateway account. Only Kadao has the gateway account (PayMongo or Xendit, Q18) and the one integration.
+
+1. **Onboarding.** When the admin approves a restaurant for pre-orders, Kadao creates a **sub-account** for it under Kadao's gateway account. The restaurant gives, once: business permit, DTI or SEC registration, BIR Form 2303, an owner ID, and its **payout account**: GCash, Maya, a digital bank (GoTyme, Maya Bank, CIMB…) or a traditional bank (BDO, BPI, Landbank…). The gateway does the identity check (KYC). The restaurant never logs in to the gateway.
+2. **Payment.** The customer pays the total through Kadao's checkout. The gateway **splits** it: `itemsTotal` to the restaurant's sub-account, `bookingFee` to Kadao.
+3. **Hold until served (preferred).** The restaurant's share stays held by the gateway until the order is `served` or `no_show`, so a cancellation before cooking is a simple refund of the held money. If the gateway cannot hold, the share settles at once and refunds are recovered from the next payout (step 5).
+4. **Payout.** The gateway sends the restaurant's released money to its payout account on a schedule (daily or weekly), through InstaPay or PESONet. Refunds and deductions are taken out first.
+5. **Refunds.** Kadao tells the gateway (API) to refund the customer's original payment method:
+   - before serving: from the held share (full refund, fee included);
+   - after serving, approved claim: from the restaurant's held or next settlement; if already paid out, Kadao may pay the customer first and deduct it from the restaurant's next payout. The restaurant agreement must allow this deduction.
+   - "Refunded in person": no money moves in Kadao.
+6. **Kadao credit** (in-app wallet) pays only Kadao's booking fee, as for rides. Meal money is never turned into Kadao credit, so the wallet does not become stored meal value (e-money concern, Q18).
+
+Fallbacks if no gateway offers sub-accounts for small restaurants:
+- **A. Kadao collects everything and pays restaurants by hand** (like P1-15 cash-outs). Simplest to build, but Kadao then holds merchant money, which likely needs BSP registration as an operator of payment system: only with the lawyer's approval.
+- **B. Meal paid at the restaurant**, only the booking fee online (like rides). No licence issue; no no-show protection for restaurants.
+
+Questions for PayMongo and Xendit (record answers under Q18):
+- Sub-accounts for small restaurants (sole proprietors, not only corporations)? Which documents?
+- Payouts to GCash and Maya, or only to bank accounts? Schedule?
+- Can a sub-account's share be held until a later event (served) and refunded from it?
+- Fees per payment, per payout and per refund; refund time to the customer.
+- Withholding under BIR RR 16-2023: who is the withholding agent when the gateway pays out?
 
 ## P2-12 Restaurants: listing, menus and the restaurant account
 
@@ -185,36 +214,39 @@ Money per order (centavos): `itemsTotal` (menu prices × quantities, snapshotted
 ## P2-13 Restaurant pre-orders: pax, dishes, full payment, no-shows
 
 **AC**
-1. Tourist picks date, time (within opening hours and at least a lead time ahead), number of people (pax), dishes and quantities, and a note; sees items total + booking fee = total before paying (GCash, Maya or credit).
-2. The restaurant is notified and accepts or declines (with a reason) within a time limit; unanswered requests expire and are refunded in full to the wallet.
-3. The customer can cancel for a full refund to the wallet until the restaurant marks the order **preparing**; after that, cancelling is refused.
-4. The restaurant marks **served** or **no-show**. A no-show after preparing keeps the meal paid (the restaurant earns it); Kadao keeps the booking fee.
-5. Receipts: customer and restaurant see an itemised Kadao receipt. It is not the restaurant's official BIR receipt, which the restaurant still issues.
-6. Sales (`/admin/sales`) count restaurant orders separately: meal value owed to restaurants is not Kadao revenue.
+1. **Payment onboarding:** before a restaurant can take pre-orders, its owner submits the documents and payout account listed in "Money flow" (step 1); the admin checks them and Kadao creates the gateway sub-account. Until then the restaurant is listed (menu only) but cannot be pre-ordered. Account numbers are shown masked, except to the owner and admins.
+2. Tourist picks date, time (within opening hours and at least a lead time ahead), number of people (pax), dishes and quantities, and a note; sees items total + booking fee = total before paying. The total is paid through the gateway (GCash, Maya, card…) with the split described in "Money flow"; Kadao credit can pay the booking fee only.
+3. The restaurant is notified and accepts or declines (with a reason) within a time limit; unanswered requests expire. Both are refunded in full to the original payment method.
+4. The customer can cancel for a full refund to the original payment method until the restaurant marks the order **preparing**; after that, cancelling is refused. The customer sees and accepts this rule (and the no-show rule) at checkout.
+5. The restaurant marks **served** or **no-show**. A no-show after preparing keeps the meal paid: the restaurant's share is released to it; Kadao keeps the booking fee.
+6. Receipts: customer and restaurant see an itemised Kadao receipt. The restaurant issues its own BIR invoice for the food; Kadao invoices only its booking fee.
+7. Sales (`/admin/sales`) count restaurant orders separately: meal value belongs to restaurants and is not Kadao revenue.
+8. Until a gateway is signed, the demo uses a mock gateway (as ride checkout does today), with the same split, hold, release and refund steps.
 
 **TC**
 - TC-P2-13-01 [auto] Given an order, then total = Σ(price × qty) + booking fee, with prices taken from the menu at order time.
-- TC-P2-13-02 [auto] Given a confirmed order not yet preparing, when the customer cancels, then the full total is credited to their wallet.
+- TC-P2-13-02 [auto] Given a confirmed order not yet preparing, when the customer cancels, then a full refund (items total + fee) to the original payment method is requested from the gateway and nothing is released to the restaurant.
 - TC-P2-13-03 [auto] Given a preparing order, when the customer cancels, then it is refused.
-- TC-P2-13-04 [auto] Given a no-show after preparing, then the restaurant earns the items total and nothing is credited.
-- TC-P2-13-05 [auto] Given a declined or expired request, then the full total is credited to the wallet.
+- TC-P2-13-04 [auto] Given a no-show after preparing, then the restaurant's share is released and nothing is refunded.
+- TC-P2-13-05 [auto] Given a declined or expired request, then a full refund to the original payment method is requested.
+- TC-P2-13-06 [auto] Given a restaurant without a payout sub-account, when a tourist tries to pre-order, then it is refused.
+- TC-P2-13-07 [auto] Given Kadao credit, when paying a pre-order, then credit covers at most the booking fee.
 
 ## P2-14 Restaurant refund claims with photo proof and escalation
 
 **AC**
 1. After an order is served, the customer can file one claim per order within a time window: reason (missing item, wrong item, quality, other), amount (≤ items total) and photos (for example their receipt).
 2. The restaurant is notified in the app (staff may also call it) and answers, attaching photos or a note as proof:
-   - **Refund to wallet**: the amount goes to the customer's Kadao credit at once.
-   - **Refund in cash**: sent by hand like P1-15 cash-outs, recorded with a transfer reference.
+   - **Refund**: the amount goes back to the customer's original payment method through the gateway, from the restaurant's held share or next settlement.
    - **Refunded in person**: the restaurant already paid it back face to face. The claim closes when the customer confirms, or disputes it (which escalates).
    - **Decline** with a reason.
-3. Any refund is deducted from the restaurant's next payout.
-4. A declined claim (or one unanswered after the time limit) can be escalated by the customer. It appears on the admin **Disputes** page with both sides' photos; the admin decides (refund to wallet, refund in cash, or close). The decision is final and audited.
+3. If the restaurant's money was already paid out, Kadao may refund the customer first and deduct the amount from the restaurant's next payout (restaurant agreement).
+4. A declined claim (or one unanswered after the time limit) can be escalated by the customer. It appears on the admin **Disputes** page with both sides' photos; the admin decides (refund, or close). The decision is final and audited.
 5. Photos are private: only the customer, that restaurant and admins can see them.
 
 **TC**
 - TC-P2-14-01 [auto] Given a claim above the items total, then it is refused.
-- TC-P2-14-02 [auto] Given a claim approved to wallet, then a credit entry and a payout deduction exist and both are audited.
+- TC-P2-14-02 [auto] Given an approved claim, then a gateway refund to the original payment method and a deduction from the restaurant's share or next payout exist, and both are audited.
 - TC-P2-14-03 [auto] Given "refunded in person", then no money moves in Kadao and the claim closes only when the customer confirms or the time limit passes.
 - TC-P2-14-04 [auto] Given a declined claim, when the customer escalates, then it appears in admin Disputes and the restaurant is notified.
 - TC-P2-14-05 [auto] Given another customer or restaurant, when reading the claim photos, then it is denied.
@@ -222,10 +254,12 @@ Money per order (centavos): `itemsTotal` (menu prices × quantities, snapshotted
 ## P2-15 Restaurant payouts and statements
 
 **AC**
-1. The restaurant sees earned (served and no-show items totals), refunds deducted, paid out and pending, per order.
-2. The admin closes a payout period per restaurant and records the transfer reference (manual at first, like driver payouts in P1-16).
-3. Totals reconcile to the centavo: Σ earned − Σ refunds = Σ payouts + pending.
+1. The gateway pays each restaurant's released money to its payout account (GCash, Maya or bank) on the agreed schedule; refunds and deductions are taken out first.
+2. The restaurant sees, per order and per payout: earned (served and no-show items totals), refunds and deductions, held, paid out (with the gateway's payout reference) and pending.
+3. The admin sees the same for every restaurant, reconciles it with the gateway's settlement reports, and can pause a restaurant's payouts during an open dispute.
+4. Withholding tax on payouts (BIR RR 16-2023) is applied as the tax adviser and gateway decide (Q18).
+5. Totals reconcile to the centavo: Σ earned − Σ refunds and deductions = Σ paid out + held + pending.
 
 **TC**
-- TC-P2-15-01 [auto] Given 3 served orders and one wallet refund, then pending = Σ items totals − refund.
-- TC-P2-15-02 [manual] Given a closed period, then the statement balances to the centavo.
+- TC-P2-15-01 [auto] Given 3 served orders and one approved refund, then pending = Σ items totals − refund.
+- TC-P2-15-02 [manual] Given a payout period, then the statement balances to the centavo against the gateway's settlement report.
