@@ -46,6 +46,7 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 | LGU viewer is read-only | Only `SELECT` on approved views |
 | Accountant sees refund requests and payment refs only | Dedicated view; no access to bookings beyond refund context |
 | Completed trips cannot be edited without an audit entry | Trigger writes `audit_log`; direct `UPDATE` denied |
+| Restaurant owners manage only their own listing and menu | `restaurant:manage_listing`; every write looks up the owner's restaurant from the session, another restaurant's dish is reported as not found; listings are public only after admin approval (`verification:manage`, audited) |
 | Resorts cannot set their own tier | Tier is computed from `business_permits` verified by admin |
 | Only a super admin opens the data console | `data:browse` / `data:edit` (only `super_admin`); the web proxy also refuses `/admin/data` for other roles |
 | Nobody can grant themselves super admin | Granted only by the internal mutation `data:grantSuperAdmin` (dashboard or CLI); logged as `role.grant` |

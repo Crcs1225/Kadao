@@ -47,7 +47,7 @@ export async function tourCutoffFor(ctx: QueryCtx, booking: Doc<"bookings">) {
   return config?.tours.cutoffTime ?? null;
 }
 
-export async function fareTableFor(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string): Promise<FareTableVersion> {
+export async function fareTableFor(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string): Promise<FareTableVersion & { routes?: Doc<"fareTables">["routes"] }> {
   // Every approved version counts (an older version can have the later effective date); drafts are skipped.
   const docs: Doc<"fareTables">[] = [];
   for await (const d of ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId))) {
@@ -64,5 +64,5 @@ export async function fareTableFor(ctx: QueryCtx, tenantId: Id<"tenants">, onDat
     onDate,
   );
   if (!table) throw new ConvexError({ code: "no_fare_table_in_force", onDate });
-  return table;
+  return { ...table, routes: docs.find((doc) => doc.version === table.version)?.routes };
 }

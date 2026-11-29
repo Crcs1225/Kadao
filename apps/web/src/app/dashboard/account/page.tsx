@@ -1,5 +1,5 @@
-import { AccountSettings } from "@/features/auth/account-settings";
+import { TouristAccount } from "@/features/tourist/tourist-account";
 
 export default function Page() {
-  return <AccountSettings />;
+  return <TouristAccount />;
 }

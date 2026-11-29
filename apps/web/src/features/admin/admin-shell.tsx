@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Banknote, ChartNoAxesColumn, LayoutDashboard, LogOut, MapPin, MessageSquare, Settings, ShieldAlert, UserCheck, Users, Building2, Database, History, Table2, Undo2, Wallet } from "lucide-react";
+import { Banknote, ChartNoAxesColumn, LayoutDashboard, LogOut, MapPin, MessageSquare, Settings, ShieldAlert, UserCheck, Users, Building2, Database, History, Table2, Undo2, Wallet, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -28,6 +28,7 @@ const navigation = [
       { label: "Fare Management", href: "/admin/fares", icon: Banknote },
       { label: "Guides", href: "/admin/guides", icon: Users },
       { label: "Resorts", href: "/admin/resorts", icon: Building2 },
+      { label: "Restaurants", href: "/admin/restaurants", icon: UtensilsCrossed },
     ],
   },
   {
