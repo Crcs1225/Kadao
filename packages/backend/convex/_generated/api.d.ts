@@ -27,6 +27,7 @@ import type * as lib_bookingRules from "../lib/bookingRules.js";
 import type * as lib_dispatch from "../lib/dispatch.js";
 import type * as lib_emailSettings from "../lib/emailSettings.js";
 import type * as lib_ledger from "../lib/ledger.js";
+import type * as lib_rideRoutes from "../lib/rideRoutes.js";
 import type * as lib_tenant from "../lib/tenant.js";
 import type * as lib_time from "../lib/time.js";
 import type * as me from "../me.js";
@@ -36,6 +37,7 @@ import type * as reviews from "../reviews.js";
 import type * as safety from "../safety.js";
 import type * as sales from "../sales.js";
 import type * as seed from "../seed.js";
+import type * as touristDrivers from "../touristDrivers.js";
 import type * as tours from "../tours.js";
 import type * as users from "../users.js";
 
@@ -65,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   "lib/dispatch": typeof lib_dispatch;
   "lib/emailSettings": typeof lib_emailSettings;
   "lib/ledger": typeof lib_ledger;
+  "lib/rideRoutes": typeof lib_rideRoutes;
   "lib/tenant": typeof lib_tenant;
   "lib/time": typeof lib_time;
   me: typeof me;
@@ -74,6 +77,7 @@ declare const fullApi: ApiFromModules<{
   safety: typeof safety;
   sales: typeof sales;
   seed: typeof seed;
+  touristDrivers: typeof touristDrivers;
   tours: typeof tours;
   users: typeof users;
 }>;

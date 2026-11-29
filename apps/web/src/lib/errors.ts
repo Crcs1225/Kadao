@@ -2,6 +2,8 @@ import { ConvexError } from "convex/values";
 
 /** Messages for typed Convex error codes, shared by every console. */
 const MESSAGES: Record<string, string> = {
+  favorite_driver_unavailable: "This driver is no longer available.",
+  driver_favorite_limit: "You can save up to 12 drivers. Remove a favorite first.",
   invalid_account_name: "Enter a display name between 1 and 80 characters.",
   account_driver_on_trip: "This driver is on a trip. Wait for the trip to finish before suspending account access.",
   // Tourist booking (same wording as the mobile app).
@@ -70,6 +72,10 @@ const MESSAGES: Record<string, string> = {
   effective_date_in_past: "The effective date cannot be in the past.",
   invalid_date: "Enter a valid date.",
   fare_table_approved: "Approved fare tables cannot be changed. Create a new draft.",
+  invalid_resort_location: "Enter valid latitude and longitude for the resort pickup point.",
+  ride_route_unavailable: "This route has no approved fare for the selected date.",
+  ride_quote_changed: "The fare changed. Review the updated price before continuing.",
+  invalid_ride_route: "Choose two existing, distinct places and avoid duplicating a fare already listed in this table.",
   unknown_destination: "That destination is not on the TODA fare table.",
   duplicate_destination: "A destination appears twice.",
   demo_reset_disabled: "Reset is only allowed on the demo deployment (DEMO_MODE=true).",

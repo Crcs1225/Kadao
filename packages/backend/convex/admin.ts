@@ -8,6 +8,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { takeDriverOffDuty } from "./lib/dispatch";
+import { ridePlaces, routeEntries, terminalPlace } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { REPORT_CATEGORIES } from "./safety";
@@ -34,7 +35,7 @@ function assertRange(name: string, value: number, min: number, max: number) {
 // ───────────────────────── settings (versioned) ─────────────────────────
 
 const settingsRow = (s: Doc<"settingsVersions">) => ({ version: s.version, effectiveFrom: s.effectiveFrom, approvalRef: s.approvalRef, settings: s.settings });
-const fareRow = (d: Doc<"fareTables">) => ({ version: d.version, effectiveFrom: d.effectiveFrom, approvalRef: d.lguApprovalRef, entries: d.entries });
+const fareRow = (d: Doc<"fareTables">) => ({ version: d.version, effectiveFrom: d.effectiveFrom, approvalRef: d.lguApprovalRef, entries: d.entries, routes: d.routes ?? [] });
 
 /** Recent settings versions, newest first, with the one in force today. */
 export const settings = query({
@@ -118,11 +119,13 @@ export const fareTables = query({
       const row = await fareTableByVersion(ctx, me.tenantId, inForce.version);
       docs.push(row);
     }
+    const places = await ridePlaces(ctx, me.tenantId);
     const destinations = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", me.tenantId)).take(100);
     return {
       inForceVersion: inForce?.version ?? null,
       destinations: destinations.map((d) => ({ slug: d.slug, name: d.name })),
       tables: docs.map(fareRow),
+      places,
     };
   },
 });
@@ -135,6 +138,22 @@ export const farePage = query({
     return { ...result, page: result.page.map(fareRow) };
   },
 });
+
+async function resolveRoutes(ctx: Parameters<typeof requirePermission>[0], tenantId: Id<"tenants">, routes: NonNullable<Doc<"fareTables">["routes"]>, entries: { destinationSlug: string }[]) {
+  if (routes.length > 100) throw new ConvexError({ code: "invalid_fare_table" });
+  const places = new Set((await ridePlaces(ctx, tenantId)).map((place) => place.id));
+  const terminalDestinations = new Set(entries.map((entry) => entry.destinationSlug));
+  const seen = new Set<string>();
+  for (const route of routes) {
+    const key = JSON.stringify([route.from, route.to]);
+    if (route.from === route.to || seen.has(key) || !places.has(route.from) || !places.has(route.to) || (route.from === terminalPlace && terminalDestinations.has(route.to))) {
+      throw new ConvexError({ code: "invalid_ride_route" });
+    }
+    seen.add(key);
+    assertRange("fare", route.fare, 0, 5000 * PESO);
+  }
+  return routes;
+}
 
 const fareEntries = v.array(v.object({ destinationSlug: v.string(), fare: v.number() }));
 
@@ -167,7 +186,7 @@ async function assertCoversCurrentTable(ctx: Parameters<typeof requirePermission
 
 /** D-10: a new fare table starts as a draft. Drafts are never used for quotes. */
 export const createFareDraft = mutation({
-  args: { effectiveFrom: v.string(), entries: fareEntries },
+  args: { effectiveFrom: v.string(), entries: fareEntries, routes: v.optional(routeEntries) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "fares:edit");
     assertDate(args.effectiveFrom);
@@ -175,7 +194,10 @@ export const createFareDraft = mutation({
     await assertCoversCurrentTable(ctx, me.tenantId, entries);
     const latest = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").first();
     const version = (latest?.version ?? 0) + 1;
-    await ctx.db.insert("fareTables", { tenantId: me.tenantId, version, effectiveFrom: args.effectiveFrom, lguApprovalRef: null, entries });
+    const routes = args.routes === undefined
+      ? (await fareTableFor(ctx, me.tenantId, localDate(Date.now())).catch(() => null))?.routes
+      : await resolveRoutes(ctx, me.tenantId, args.routes, entries);
+    await ctx.db.insert("fareTables", { tenantId: me.tenantId, version, effectiveFrom: args.effectiveFrom, lguApprovalRef: null, entries, routes });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.create_draft", entity: "fareTables", entityId: String(version) });
     return { version };
   },
@@ -188,7 +210,7 @@ async function fareTableByVersion(ctx: Parameters<typeof requirePermission>[0], 
 }
 
 export const updateFareDraft = mutation({
-  args: { version: v.number(), effectiveFrom: v.string(), entries: fareEntries },
+  args: { version: v.number(), effectiveFrom: v.string(), entries: fareEntries, routes: v.optional(routeEntries) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "fares:edit");
@@ -197,7 +219,8 @@ export const updateFareDraft = mutation({
     assertDate(args.effectiveFrom);
     const entries = await resolveEntries(ctx, me.tenantId, args.entries);
     await assertCoversCurrentTable(ctx, me.tenantId, entries);
-    await ctx.db.patch("fareTables", t._id, { effectiveFrom: args.effectiveFrom, entries });
+    const routes = args.routes === undefined ? t.routes : await resolveRoutes(ctx, me.tenantId, args.routes, entries);
+    await ctx.db.patch("fareTables", t._id, { effectiveFrom: args.effectiveFrom, entries, routes });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.update_draft", entity: "fareTables", entityId: String(t.version) });
     return null;
   },
@@ -211,6 +234,7 @@ export const approveFareTable = mutation({
     /** The fares and date on the approver's screen: saved and approved in one step, so no other edit slips in between. */
     effectiveFrom: v.optional(v.string()),
     entries: v.optional(fareEntries),
+    routes: v.optional(routeEntries),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -226,7 +250,8 @@ export const approveFareTable = mutation({
     }
     await assertCoversCurrentTable(ctx, me.tenantId, entries);
     const ref = cleanRef(args.approvalRef);
-    await ctx.db.patch("fareTables", t._id, { effectiveFrom, entries, lguApprovalRef: ref });
+    const routes = args.routes === undefined ? t.routes : await resolveRoutes(ctx, me.tenantId, args.routes, entries);
+    await ctx.db.patch("fareTables", t._id, { effectiveFrom, entries, routes, lguApprovalRef: ref });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.approve", entity: "fareTables", entityId: String(t.version), detail: `from ${effectiveFrom}, ref ${ref}` });
     return null;
   },

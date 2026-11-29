@@ -61,6 +61,7 @@ export const get = query({
       _id: resort._id,
       name: resort.name,
       description: resort.description,
+      location: resort.location ?? null,
       rating: resort.rating,
       ratingCount: resort.ratingCount,
       tier,
@@ -138,10 +139,24 @@ export const mine = query({
 
 async function ownResort(ctx: QueryCtx) {
   const me = await requirePermission(ctx, "resort:manage_listing");
-  const resort = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).filter((q) => q.eq(q.field("ownerId"), me._id)).first();
+  const resort = await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", me._id)).first();
   if (!resort) throw new ConvexError({ code: "no_resort_listing" });
   return { me, resort };
 }
+
+export const setLocation = mutation({
+  args: { location: v.union(v.object({ lat: v.number(), lng: v.number() }), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, { location }) => {
+    const { resort } = await ownResort(ctx);
+    if (location && (!Number.isFinite(location.lat) || !Number.isFinite(location.lng)
+        || Math.abs(location.lat) > 90 || Math.abs(location.lng) > 180)) {
+      throw new ConvexError({ code: "invalid_resort_location" });
+    }
+    await ctx.db.patch("resorts", resort._id, { location: location ?? undefined });
+    return null;
+  },
+});
 
 /** D-08: the owner's listing, rooms and guest requests. */
 export const dashboard = query({
@@ -161,7 +176,7 @@ export const dashboard = query({
     }
     const tier = verificationTier(resort.permit, args.onDate);
     return {
-      resort: { _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier, permit: resort.permit },
+      resort: { _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier, permit: resort.permit, location: resort.location ?? null },
       rooms: rooms.map((r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity })),
       requests,
     };

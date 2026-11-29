@@ -3,7 +3,7 @@
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
-import { Timer } from "lucide-react";
+import { Map, Timer } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -46,20 +46,20 @@ export function ToursPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <PageTitle title="Tours">One TODA driver takes you around several spots in one trip. Extra time past the cutoff is charged only if you confirm it.</PageTitle>
+    <div className="min-w-0">
+      <PageTitle title="Tours & arkila">One TODA driver takes you around several spots in one trip. Extra time past the cutoff is charged only if you confirm it.</PageTitle>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <div role="radiogroup" aria-label="Tour package" className="space-y-4 lg:col-span-3">
+      <div className="grid items-start gap-6 xl:grid-cols-5">
+        <section aria-labelledby="tour-packages" className="min-w-0 space-y-4 xl:col-span-3">
+          <h2 id="tour-packages" className="flex items-center gap-2 text-xl font-extrabold"><Map size={20} className="text-primary" aria-hidden /> Available packages</h2>
           {tours === undefined ? (
             <p className="text-muted">Loading tours…</p>
           ) : (
-            tours.map((t) => (
+            tours.length === 0 ? <p className={card}>No packages are available for this pickup date.</p> : tours.map((t) => (
               <button
                 key={t._id}
                 type="button"
-                role="radio"
-                aria-checked={selected?._id === t._id}
+                aria-pressed={selected?._id === t._id}
                 onClick={() => setTourId(t._id)}
                 className={`${card} block w-full text-left transition ${selected?._id === t._id ? "ring-2 ring-primary" : "hover:ring-1 hover:ring-primary/30"}`}
               >
@@ -75,10 +75,10 @@ export function ToursPage() {
               </button>
             ))
           )}
-        </div>
+        </section>
 
-        <aside className="lg:col-span-2">
-          <section className={`${card} lg:sticky lg:top-8`}>
+        <aside className="min-w-0 xl:col-span-2">
+          <section className={`${card} xl:sticky xl:top-8`}>
             <h2 className="mb-3 text-lg font-bold text-ink">{selected ? selected.name : "Choose a tour"}</h2>
             <label className="block">
               <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-muted">Pickup</span>
