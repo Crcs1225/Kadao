@@ -3,7 +3,9 @@
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 
-import { manilaToday, PageHeader, peso, Pill, Section, TIER_PILL } from "@/components/console-ui";
+import { PageHeader, Pill, Section } from "@/components/ui/console-ui";
+import { TIER_PILL } from "@/features/resorts/tier-pill";
+import { manilaToday, peso } from "@/lib/format";
 
 /** D-11: read-only LGU view. No tourist names or contact details reach this page. */
 export function LguDashboard() {

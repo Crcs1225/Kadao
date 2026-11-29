@@ -11,14 +11,15 @@
   },
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
+    "@kadao/backend": "*",
     "@kadao/core": "*",
+    "@kadao/ui": "*",
     "convex": "^1.51.0",
     "lucide-react": "^1.83.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "@kadao/backend": "*",
-    "@kadao/ui": "*"
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

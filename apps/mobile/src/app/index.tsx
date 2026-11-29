@@ -7,8 +7,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Button, Screen, Text } from '@/components/ui';
+import { linkProfile } from '@/features/auth/pending-name';
 import { errorMessage } from '@/lib/format';
-import { linkProfile } from '@/lib/pending-name';
 
 /** Entry gate: signed out → sign-in; signed in → the home of the active role. */
 export default function Index() {

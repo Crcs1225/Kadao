@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { AppHandoff } from "@/components/app-handoff";
+import { AppHandoff } from "@/features/auth/app-handoff";
 
 export default function ResetPasswordPage() {
   return (

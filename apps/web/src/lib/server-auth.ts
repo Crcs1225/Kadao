@@ -1,3 +1,5 @@
+import "server-only";
+
 import { setupConvexAuthServer } from "@convex-dev/auth/ssr";
 import { api } from "@kadao/backend/api";
 

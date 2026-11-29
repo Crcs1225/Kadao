@@ -4,6 +4,8 @@ Owner: @Marc · Status: Accepted · Last reviewed: 2026-11-28
 
 ## General
 
+- **File size:** Around 300 lines in a handwritten application file, review whether distinct responsibilities should be split. Keep cohesive code together. Tests and schemas may exceed this guideline, and generated files follow their generator. See [project structure](project-structure.md#file-size).
+
 - **TypeScript strict** everywhere; `noUncheckedIndexedAccess` on in shared packages. No `any`; use `unknown` and narrow.
 - **Domain language** from the [glossary](../product/glossary.md) in names: `bookingFee`, `rotation`, `freeSkipsPerDay`, not `fee2`, `list`, `skips`.
 - **Money:** `Centavos` (integer). Never floats, never strings. Format only at the edge with `formatPeso()`.
@@ -20,10 +22,12 @@ Owner: @Marc · Status: Accepted · Last reviewed: 2026-11-28
 | Business rule (pricing, queue, tiers, ledger, permissions) | `packages/core` + tests |
 | Schema, queries, mutations, auth checks | `packages/backend/convex` |
 | Timers, crons, webhooks | `packages/backend/convex` (scheduler, `crons.ts`, `http.ts`) |
-| Screens and navigation | `apps/mobile/src/app/<role>/…` |
-| Mobile UI components | `apps/mobile/src/components` |
-| Web console pages | `apps/web/src/app/(console)/<role>/…` |
-| Web components | `apps/web/src/components` |
+| Routes and navigation (thin: read params, mount the screen) | `apps/mobile/src/app/<role>/…`, `apps/web/src/app/(console)/<role>/…` |
+| Feature screens, forms, hooks and feature-only helpers | `apps/<app>/src/features/<feature>/` |
+| App-wide UI primitives | `apps/<app>/src/components/ui` |
+| App-wide infrastructure (providers, session, formatting, error messages) | `apps/<app>/src/lib` |
+
+See [project structure](project-structure.md) for the feature folders and dependency direction.
 
 Never duplicate a rule in an app. If you need it in two places, it belongs in core.
 

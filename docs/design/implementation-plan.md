@@ -61,7 +61,7 @@ apps/mobile/src/
     driver/offer/[offerId].tsx     full-screen 30 s offer (new)
     driver/trip/[bookingId].tsx    start/end by code (new)
   components/ui/                   primitives (below)
-  components/domain/               DriverCard, TripCard, ResortCard, SpotCard, FareBreakdown, OfferCard…
+  features/<feature>/              screens and feature components: booking (FareBreakdown), dispatch (OfferSheet)…
   lib/convex.ts                    client + hooks
 ```
 

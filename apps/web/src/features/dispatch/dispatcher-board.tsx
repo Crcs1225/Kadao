@@ -5,11 +5,13 @@ import type { Id } from "@kadao/backend/dataModel";
 import { formatPeso } from "@kadao/core";
 import { useServerClock } from "@kadao/ui/use-server-clock";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
-import { ConvexError } from "convex/values";
 import { Phone, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
-const manilaToday = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+import { Section } from "@/components/ui/console-ui";
+import { errorText } from "@/lib/errors";
+import { manilaToday } from "@/lib/format";
+
 const pickupDateTime = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -36,24 +38,6 @@ function useVisibleServerClock(offerIds: string) {
     connectionCount,
     `${visibility.activation}:${offerIds}`,
   );
-}
-
-function errorText(e: unknown) {
-  if (e instanceof ConvexError && typeof e.data === "object" && e.data && "code" in e.data) {
-    const code = String((e.data as { code: unknown }).code);
-    return (
-      {
-        offer_expired: "Too late — the offer moved on.",
-        forbidden: "This account cannot do that.",
-        on_a_trip: "That driver is on a trip.",
-        respond_to_offer_first: "Answer the driver's offer first.",
-        wrong_trip_code: "The trip code does not match. Check with the tourist.",
-        cash_confirmation_required: "Confirm that the driver received the cash fare.",
-      }[code] ??
-      code
-    );
-  }
-  return "Something went wrong.";
 }
 
 type Board = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.board>>>;
@@ -143,17 +127,6 @@ function OfferCell({ row, now, onAction }: { row: LineRow; now: number | null; o
         </button>
       </span>
     </div>
-  );
-}
-
-function Section({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
-  return (
-    <section className="rounded-card border border-line bg-white p-5 shadow-soft">
-      <h2 className="mb-3 flex items-center gap-2 font-bold text-ink">
-        {title} <span className="rounded-full bg-cream px-2 text-xs text-muted">{count}</span>
-      </h2>
-      {children}
-    </section>
   );
 }
 
