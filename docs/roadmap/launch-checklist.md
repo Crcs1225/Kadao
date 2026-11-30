@@ -1,6 +1,6 @@
 # Launch checklist and backlog
 
-Owner: @Marc · Last reviewed: 2026-11-29
+Owner: @Marc · Last reviewed: 2026-11-30
 
 Everything needed before Kadao goes to production: accounts, credentials, domain, settings, legal and the remaining code work. Tick items as they are done. Prices are approximate; check the provider before paying.
 
@@ -26,7 +26,7 @@ Related: [phase-0 blockers B-01..B-07](phase-0-demo-mvp.md), [open questions Q1.
 | C-05 | Expo / EAS | Android and iOS builds, signing keys, push | Free tier to start | Login + 2FA; EAS manages the signing keys | ☐ |
 | C-06 | Google Play Console | Android app on the Play Store | $25 one-time | Login + 2FA | ☐ |
 | C-07 | Apple Developer Program | iOS app (optional for the pilot) | $99/yr | Login + 2FA | ☐ |
-| C-08 | Payment aggregator (e.g. PayMongo, Xendit, Maya Business) | Booking-fee payment by GCash / Maya (Q8, B-05) | Per-transaction fee; needs a registered business | Secret key + webhook signing secret | ☐ |
+| C-08 | Payment gateway (candidate: GanapPay; PayMongo or Xendit as fallback). Last step before the demo (Q18) | Booking-fee payment by GCash / Maya (Q8, B-05) | Per-transaction fee; needs a registered business | Secret key + webhook signing secret | ☐ |
 | C-09 | SMS provider (Semaphore) | Phone sign-in codes and alerts (Phase 1) | ~₱0.50 per SMS; sender name registration | API key; approved sender name | ☐ |
 | C-10 | Push notifications (Expo push → FCM / APNs) | Driver offer alerts when the app is closed | Free | FCM key (Android), APNs key (iOS) via EAS | ☐ |
 | C-11 | Error monitoring (e.g. Sentry), optional | Crash and error alerts | Free tier | DSN | ☐ |
@@ -35,7 +35,7 @@ Related: [phase-0 blockers B-01..B-07](phase-0-demo-mvp.md), [open questions Q1.
 
 ## 2. Domain and DNS
 
-- [ ] **D-01** Choose the TLD (`kadao.ph`, `kadao.com`, `kadao.app`, …) and buy it with 2FA on the registrar account.
+- [ ] **D-01** (backlog, owner) Choose the TLD (`kadao.ph`, `kadao.com`, `kadao.app`, …) and buy it with 2FA on the registrar account.
 - [ ] **D-02** Web: point the domain (e.g. `kadao.ph` or `app.kadao.ph`) at the web host. HTTPS is required.
 - [ ] **D-03** Resend: add the domain, then copy its SPF and DKIM records to DNS; add a DMARC record. Wait for "Verified".
 - [ ] **D-04** Sender address, e.g. `Kadao <hello@kadao.ph>`. Set it as `AUTH_EMAIL_FROM` (§3).
@@ -85,6 +85,7 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 | L-06 | E-money question: refunds as credit, credit expiry | Q9 | ☐ |
 | L-07 | Passenger accident insurance | B-07, Q7 | ☐ |
 | L-08 | Pilot terminal, 3 spots, 2–3 resorts, verified emergency numbers | B-06, Q12 | ☐ |
+| L-09 | KBITSolutions company details on the legal and About pages: registered name and number (DTI/SEC), address, TIN, contact email and phone | L-01, L-04 | ☐ backlog (owner adds later) |
 
 ## 6. Security backlog (code)
 

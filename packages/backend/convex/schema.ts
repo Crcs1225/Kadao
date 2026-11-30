@@ -495,7 +495,8 @@ export default defineSchema({
     reference: v.string(),
   })
     .index("by_tenantId", ["tenantId"])
-    .index("by_profileId", ["profileId"]),
+    .index("by_profileId", ["profileId"])
+    .index("by_businessId", ["business.id"]),
 
   /** P2-13: a table booking with pre-ordered dishes, paid in full online through the gateway. */
   restaurantOrders: defineTable({

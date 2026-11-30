@@ -15,7 +15,8 @@ import { Loading } from "@/components/ui/loading";
 
 const icons = { booking: Car, promotion: Tag, system: Bell };
 
-export function TouristUpdatesPage() {
+/** Notifications list. Business owners use it too (`bookingLinks` off: ride pages are the tourist's). */
+export function TouristUpdatesPage({ bookingLinks = true }: { bookingLinks?: boolean } = {}) {
   const [type, setType] = useState<keyof typeof icons | "all">("all");
   const { results, status, loadMore } = usePaginatedQuery(api.notifications.page, { unreadOnly: false, type: type === "all" ? undefined : type }, { initialNumItems: 20 });
   const unread = useQuery(api.notifications.unreadCount, {});
@@ -40,7 +41,7 @@ export function TouristUpdatesPage() {
     <div className="min-w-0 space-y-5">
       <PageTitle title="Updates" actions={unread || failed ? (
         <button type="button" className={btn.outline} disabled={pending} onClick={() => void retryMarkRead()}>
-          {pending ? "Marking?" : "Mark all read"}
+          {pending ? "Marking…" : "Mark all read"}
         </button>
       ) : null}>
         Booking activity, promotions, and safety notices.
@@ -71,7 +72,7 @@ export function TouristUpdatesPage() {
                       </div>
                       <p className="mt-1 text-sm text-muted">{notice.body}</p>
                       <time className="mt-2 block text-xs text-muted" dateTime={new Date(notice._creationTime).toISOString()}>{manilaDateTime(notice._creationTime)}</time>
-                      {notice.bookingId ? <Link href={`/dashboard/bookings/${notice.bookingId}`} className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">View booking</Link> : null}
+                      {bookingLinks && notice.bookingId ? <Link href={`/dashboard/bookings/${notice.bookingId}`} className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">View booking</Link> : null}
                     </div>
                   </li>
                 );

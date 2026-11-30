@@ -349,7 +349,84 @@ export async function seedTouristShowcase(ctx: MutationCtx) {
     await ctx.db.insert("favorites", { tenantId, profileId: touristId, kind, targetId });
   }
 
+  await seedBusinessShowcase(ctx, { tenantId, touristId, kubo, patar, patarRoom });
   return { added: true };
+}
+
+/** Manila "HH:MM" and date of an instant. */
+function manilaClock(at: number) {
+  const m = new Date(at + 8 * 60 * 60 * 1000);
+  return { date: localDate(at), time: `${String(m.getUTCHours()).padStart(2, "0")}:${String(m.getUTCMinutes()).padStart(2, "0")}` };
+}
+
+/**
+ * Demo history for the business dashboards (restaurant and resort owners): a week of served
+ * orders and completed stays (earned), one order and one stay request waiting for an answer,
+ * a guest staying tonight with the deposit held, an event inquiry and a stay inquiry.
+ */
+async function seedBusinessShowcase(ctx: MutationCtx, s: { tenantId: Id<"tenants">; touristId: Id<"profiles">; kubo: Id<"restaurants">; patar: Doc<"resorts">; patarRoom: Doc<"rooms"> }) {
+  const { tenantId, touristId, kubo, patar, patarRoom } = s;
+  const bookingFee = pesos(10);
+  const dishes = (await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", kubo)).take(20)).filter((d) => d.available);
+  const now = Date.now();
+
+  async function order(n: number, at: number, status: "served" | "requested", fulfillment: "dine_in" | "pickup") {
+    const picks = [dishes[n % dishes.length]!, dishes[(n + 2) % dishes.length]!];
+    const items = picks.map((d, i) => ({ menuItemId: d._id, name: d.name, price: d.price, qty: 1 + ((n + i) % 2) }));
+    const itemsTotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+    const { date, time } = manilaClock(at);
+    const id = await ctx.db.insert("restaurantOrders", {
+      tenantId, restaurantId: kubo, touristId, date, time, pax: 2, note: "", items, fulfillment,
+      quote: { itemsTotal, deliveryFee: 0, bookingFee, total: itemsTotal + bookingFee }, code: `R-HIST${n}`, status,
+      ...(status === "served"
+        ? { phaseAt: { confirmed: at - 3 * 60 * 60 * 1000, preparing: at - 60 * 60 * 1000, cooking: at - 40 * 60 * 1000, ready: at - 10 * 60 * 1000, served: at } }
+        : { respondBy: now + 90 * 60 * 1000 }),
+    });
+    const chargeId = await ctx.db.insert("gatewayCharges", {
+      tenantId, profileId: touristId, subject: { kind: "restaurantOrder", id }, business: { kind: "restaurant", id: kubo },
+      method: n % 2 ? "gcash" : "maya", charged: itemsTotal + bookingFee, creditApplied: 0, businessShare: itemsTotal, kadaoFee: bookingFee,
+      status: status === "served" ? "released" : "held", refunded: 0, reference: `DEMO-R-HIST${n}`,
+    });
+    await ctx.db.patch("restaurantOrders", id, { chargeId });
+  }
+  // Served on each of the last six days (two on some days), and a new paid order for later today.
+  for (const [n, days] of [[1, 1], [2, 1], [3, 2], [4, 3], [5, 4], [6, 4], [7, 5], [8, 6]] as const) {
+    await order(n, now - days * DAY_MS, "served", n % 3 ? "dine_in" : "pickup");
+  }
+  await order(9, now + 3 * 60 * 60 * 1000, "requested", "pickup");
+  await ctx.db.insert("restaurantEvents", {
+    tenantId, restaurantId: kubo, touristId, date: localDate(now + 14 * DAY_MS), time: "18:00", guests: 25,
+    occasion: "Family reunion", message: "Seafood set menu for 25, with a cake table if possible.", status: "requested",
+  });
+
+  async function stay(fromDays: number, nights: number, status: "confirmed" | "requested", charge: "released" | "held" | null) {
+    const checkIn = localDate(now + fromDays * DAY_MS);
+    const checkOut = localDate(now + (fromDays + nights) * DAY_MS);
+    const stayPrice = stayQuote(patar, patarRoom, checkIn, checkOut);
+    const quote = quoteStayTotal({ stayTotal: stayPrice.total, nights, depositPercent: patar.depositPercent ?? 30, bookingFee });
+    const id = await ctx.db.insert("resortBookings", {
+      tenantId, resortId: patar._id, roomId: patarRoom._id, touristId, checkIn, checkOut, guests: 2, stayPrice, status, pickupBookingId: null, stayQuote: quote,
+      ...(charge === "released" ? { completedAt: now + (fromDays + nights) * DAY_MS } : {}),
+    });
+    if (charge) {
+      const chargeId = await ctx.db.insert("gatewayCharges", {
+        tenantId, profileId: touristId, subject: { kind: "stay", id }, business: { kind: "resort", id: patar._id },
+        method: "gcash", charged: quote.dueNow, creditApplied: 0, businessShare: quote.deposit, kadaoFee: bookingFee,
+        status: charge, refunded: 0, reference: `DEMO-STAY-${checkIn}`,
+      });
+      await ctx.db.patch("resortBookings", id, { chargeId });
+    }
+  }
+  // Stays completed this week, a guest staying tonight, and a request waiting for an answer.
+  await stay(-7, 2, "confirmed", "released");
+  await stay(-5, 1, "confirmed", "released");
+  await stay(-3, 2, "confirmed", "released");
+  await stay(-1, 2, "confirmed", "held");
+  await stay(10, 2, "requested", null);
+  await ctx.db.insert("resortBookings", {
+    tenantId, resortId: patar._id, roomId: null, touristId, checkIn: localDate(now + 20 * DAY_MS), checkOut: localDate(now + 22 * DAY_MS),
+    message: "Do you allow small pets in the cottages?", status: "inquiry", pickupBookingId: null,
+  });
 }
 
 export const touristShowcase = internalMutation({

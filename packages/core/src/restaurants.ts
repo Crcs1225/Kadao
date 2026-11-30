@@ -120,6 +120,17 @@ export function nextOrderPhase(status: OrderStatus, fulfillment: FulfillmentMeth
   return next && next !== "served" ? next : null;
 }
 
+/**
+ * Cooking can start at most this long before the visit. Until then the customer can still cancel
+ * for a full refund, so a kitchen cannot lock in an order days ahead by marking it "cooking".
+ */
+export const COOK_WINDOW_MS = 3 * 60 * 60 * 1000;
+/** A no-show can be recorded only this long after the visit time (the customer may run late). */
+export const NO_SHOW_GRACE_MS = 30 * 60 * 1000;
+
+export const canStartCooking = (visitAt: number, now: number) => now >= visitAt - COOK_WINDOW_MS;
+export const canRecordNoShow = (visitAt: number, now: number) => now >= visitAt + NO_SHOW_GRACE_MS;
+
 /** The customer can cancel for a full refund until cooking starts (TC-P2-13-02/03). */
 export const customerCanCancelOrder = (status: OrderStatus) => status === "requested" || status === "confirmed" || status === "preparing";
 

@@ -1,4 +1,4 @@
-import { canCloseOrder, CheckoutInputError, inServiceArea, customerCanCancelOrder, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, COOK_WINDOW_MS, inServiceArea, customerCanCancelOrder, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -90,7 +90,8 @@ export const create = idempotentMutation("restaurantOrders.create", {
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
     const r = await ctx.db.get("restaurants", args.restaurantId);
-    if (!r || r.tenantId !== me.tenantId || !r.ownerId) throw new ConvexError({ code: "restaurant_not_found" });
+    // Only listed restaurants take orders (pending and hidden ones are not shown to tourists).
+    if (!r || r.tenantId !== me.tenantId || !r.ownerId || r.status !== "approved") throw new ConvexError({ code: "restaurant_not_found" });
     const ownerProfile = await ctx.db.get("profiles", r.ownerId);
     // A suspended owner cannot answer orders, so none are taken.
     if (!ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
@@ -312,6 +313,9 @@ export const advance = mutation({
     const { o, r } = await ownerOrder(ctx, args.orderId);
     const next = nextOrderPhase(o.status, o.fulfillment ?? "dine_in");
     if (!next) throw new ConvexError({ code: "invalid_order_step" });
+    // Cooking ends the customer's right to cancel, so it can start only shortly before the visit.
+    const visit = visitAt(o.date, o.time);
+    if (next === "cooking" && !canStartCooking(visit, Date.now())) throw new ConvexError({ code: "too_early_to_cook", from: visit - COOK_WINDOW_MS });
     let rider: Partial<Doc<"restaurantOrders">> = {};
     if (next === "out_for_delivery") {
       // Delivery always goes with one of the restaurant's own active riders.
@@ -332,6 +336,8 @@ export const complete = mutation({
   handler: async (ctx, args) => {
     const { o, r } = await ownerOrder(ctx, args.orderId);
     if (!canCloseOrder(o.status, args.outcome, o.fulfillment ?? "dine_in")) throw new ConvexError({ code: "invalid_order_step" });
+    // A no-show keeps the customer's money, so it can be recorded only after the visit time has passed.
+    if (args.outcome === "no_show" && !canRecordNoShow(visitAt(o.date, o.time), Date.now())) throw new ConvexError({ code: "too_early_for_no_show" });
     await releaseToBusiness(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, {
       status: args.outcome, ...(args.outcome === "served" ? { phaseAt: { ...o.phaseAt, served: Date.now() } } : {}),

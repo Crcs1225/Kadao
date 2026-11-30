@@ -34,14 +34,56 @@ async function upload(getUrl: () => Promise<string>, file: File): Promise<Id<"_s
   return ((await res.json()) as { storageId: Id<"_storage"> }).storageId;
 }
 
-/** P2-12 restaurant owner console: listing, photo and menu. */
-export function RestaurantConsole() {
+export type RestaurantSection = "orders" | "events" | "menu" | "riders" | "settings";
+
+const HEADERS: Record<RestaurantSection, { title: string; summary: string }> = {
+  orders: { title: "Orders", summary: "Answer pre-orders and move each one through the kitchen." },
+  events: { title: "Events", summary: "Event-space inquiries: accept with your terms or decline with a reason." },
+  menu: { title: "Menu", summary: "Dishes, prices, photos and what is available today." },
+  riders: { title: "Delivery riders", summary: "Your own riders: customers see the name, photo, vehicle and plate during delivery." },
+  settings: { title: "Settings", summary: "Your profile, photo and the services you offer." },
+};
+
+/** P2-12 / P2-13: one page of the restaurant owner's dashboard (the overview is restaurant-overview.tsx). */
+export function RestaurantConsole({ section }: { section: RestaurantSection }) {
   const mine = useQuery(api.restaurants.mine, {});
   if (mine === undefined) return <PageLoading />;
+  if (mine === null) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Your restaurant" summary="Create your listing to start taking pre-orders on Kadao." />
+        <CreateListing />
+      </div>
+    );
+  }
+  const live = mine.restaurant.status === "approved";
   return (
     <div className="space-y-6">
-      <PageHeader title="Restaurant" summary="Your pre-orders, listing and menu on Kadao." />
-      {mine === null ? <CreateListing /> : <Dashboard mine={mine} />}
+      <PageHeader {...HEADERS[section]} />
+      {!live && (section === "orders" || section === "events") ? <StatusBanner mine={mine} /> : null}
+      {section === "orders" && live ? <RestaurantOrders /> : null}
+      {section === "events" && live ? (mine.restaurant.acceptsEvents ? <RestaurantEvents /> : <Section title="Event inquiries"><p className="text-sm text-muted">Event inquiries are off. Turn them on in <Link href="/restaurant/settings" className="font-semibold text-primary underline">Settings</Link>.</p></Section>) : null}
+      {section === "menu" ? <MenuSection menu={mine.menu} /> : null}
+      {section === "riders" ? <RidersSection mine={mine} /> : null}
+      {section === "settings" ? (
+        <>
+          <StatusBanner mine={mine} />
+          <ProfileSection mine={mine} />
+          <ServicesSection mine={mine} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function StatusBanner({ mine }: { mine: Mine }) {
+  const r = mine.restaurant;
+  const status = STATUS[r.status];
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-white p-4">
+      <Pill tone={status.tone}>{status.label}</Pill>
+      <p className="min-w-0 flex-1 text-sm text-muted">{status.body}</p>
+      {r.status === "approved" ? <Link href={`/restaurants/${r._id}`} className="text-sm font-semibold text-primary underline">View public page</Link> : null}
     </div>
   );
 }
@@ -84,26 +126,6 @@ function CreateListing() {
         {pending ? "Saving…" : "Create listing"}
       </button>
     </Section>
-  );
-}
-
-function Dashboard({ mine }: { mine: Mine }) {
-  const r = mine.restaurant;
-  const status = STATUS[r.status];
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-white p-4">
-        <Pill tone={status.tone}>{status.label}</Pill>
-        <p className="flex-1 text-sm text-muted">{status.body}</p>
-        {r.status === "approved" ? <Link href={`/restaurants/${r._id}`} className="text-sm font-semibold text-primary underline">View public page</Link> : null}
-      </div>
-      {r.status === "approved" ? <RestaurantOrders /> : null}
-      {r.status === "approved" && r.acceptsEvents ? <RestaurantEvents /> : null}
-      <ServicesSection mine={mine} />
-      <RidersSection mine={mine} />
-      <ProfileSection mine={mine} />
-      <MenuSection menu={mine.menu} />
-    </>
   );
 }
 

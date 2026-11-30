@@ -163,7 +163,7 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
           <section className="rounded-[2.5rem] bg-gradient-to-br from-primary to-accent p-6 text-ink shadow-cta sm:p-8">
             <h2 className="text-lg font-bold">Weekly Insight</h2>
             <p className="mt-3 text-sm">
-              {weekTotal == null ? "Loading booking activity?" : `${weekTotal.toLocaleString("en-PH")} bookings in the last seven days.`}
+              {weekTotal == null ? "Loading booking activity…" : `${weekTotal.toLocaleString("en-PH")} bookings in the last seven days.`}
               {todayShare !== null ? ` Today accounts for ${todayShare}% of that activity.` : null}
             </p>
             {capacity !== null ? (

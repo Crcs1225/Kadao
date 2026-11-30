@@ -1,7 +1,7 @@
-import { RestaurantConsole } from "@/features/restaurants/restaurant-console";
+import { RestaurantOverview } from "@/features/restaurants/restaurant-overview";
 
 export const metadata = { title: "Restaurant | Kadao" };
 
 export default function Page() {
-  return <RestaurantConsole />;
+  return <RestaurantOverview />;
 }
