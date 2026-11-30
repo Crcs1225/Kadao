@@ -11,6 +11,7 @@ import { card, PageTitle } from "@/features/tourist/tourist-ui";
 import { pesoExact } from "@/lib/format";
 
 import { HeartButton } from "./heart-button";
+import { Loading } from "@/components/ui/loading";
 
 type Data = FunctionReturnType<typeof api.favorites.list>;
 type Item = Data["items"][number];
@@ -45,7 +46,7 @@ export function FavoritesPage() {
             className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${tab === t.id ? "border-primary bg-primary text-white" : "border-line bg-white text-ink hover:border-primary/40"}`}>{t.label}</button>
         ))}
       </div>
-      {data === undefined ? <p role="status" className="text-muted">Loading favorites…</p> : empty ? (
+      {data === undefined ? <Loading label="Loading favorites…" /> : empty ? (
         <div className={`${card} text-center`}>
           <Heart className="mx-auto text-muted" aria-hidden />
           <p className="mt-2 font-semibold text-ink">Nothing saved here yet.</p>

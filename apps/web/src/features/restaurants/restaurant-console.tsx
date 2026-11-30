@@ -14,6 +14,7 @@ import { useAction } from "@/features/admin/use-action";
 import { pesoExact } from "@/lib/format";
 
 import { RestaurantEvents, RestaurantOrders } from "./restaurant-orders";
+import { PageLoading } from "@/components/ui/loading";
 
 type Mine = NonNullable<FunctionReturnType<typeof api.restaurants.mine>>;
 type Item = Mine["menu"][number];
@@ -36,7 +37,7 @@ async function upload(getUrl: () => Promise<string>, file: File): Promise<Id<"_s
 /** P2-12 restaurant owner console: listing, photo and menu. */
 export function RestaurantConsole() {
   const mine = useQuery(api.restaurants.mine, {});
-  if (mine === undefined) return <p className="text-muted">Loading…</p>;
+  if (mine === undefined) return <PageLoading />;
   return (
     <div className="space-y-6">
       <PageHeader title="Restaurant" summary="Your pre-orders, listing and menu on Kadao." />

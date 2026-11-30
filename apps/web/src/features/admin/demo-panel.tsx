@@ -7,13 +7,14 @@ import { useState } from "react";
 import { Alert, btn, Section } from "@/components/ui/console-ui";
 
 import { useAction } from "./use-action";
+import { PageLoading } from "@/components/ui/loading";
 
 export function DemoPanel() {
   const status = useQuery(api.admin.demoStatus, {});
   const reset = useMutation(api.admin.resetDemo);
   const { error, pending, run } = useAction();
   const [done, setDone] = useState<string | null>(null);
-  if (!status) return <p className="text-muted">Loading…</p>;
+  if (!status) return <PageLoading />;
   return (
     <Section variant="admin" title="Reset demo data">
       <p className="text-sm text-muted">Deletes all bookings, reports, resort requests and settings changes and restores the starting demo state. Demo logins keep working; tourists who signed up by email start fresh.</p>

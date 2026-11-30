@@ -16,6 +16,7 @@ import { errorText } from "@/lib/errors";
 import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminControl, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { formatValue, Modal, RecordForm, RecordView, type TableInfo } from "./data-record-dialog";
+import { PageLoading } from "@/components/ui/loading";
 
 /** Rows shown first; "Load more" adds more (the server reads at most 2,000 per table). */
 const FIRST_ROWS = 25;
@@ -27,7 +28,7 @@ type Browse = FunctionReturnType<typeof api.data.browse>;
 export function DataConsole() {
   const tables = useQuery(api.data.tables, {});
   const [tableName, setTableName] = useState("bookings");
-  if (tables === undefined) return <p className="text-muted">Loading…</p>;
+  if (tables === undefined) return <PageLoading />;
   const table = tables.find((t) => t.name === tableName) ?? tables[0]!;
   // Remount on table change so search, filter, sort and rows start fresh.
   return <TableBrowser key={table.name} tables={tables} table={table} onTable={setTableName} />;

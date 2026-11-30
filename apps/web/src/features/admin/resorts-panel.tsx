@@ -12,13 +12,14 @@ import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
 
 import { StayReviewQueue } from "./stay-review-queue";
+import { PageLoading } from "@/components/ui/loading";
 
 export function ResortsPanel() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.resortPage, { onDate: manilaToday() }, { initialNumItems: 10 });
   const setPermit = useMutation(api.admin.setResortPermit);
   const { error, pending, run } = useAction();
   const [expiry, setExpiry] = useState<Record<string, string>>({});
-  if (status === "LoadingFirstPage") return <p className="text-muted">Loading…</p>;
+  if (status === "LoadingFirstPage") return <PageLoading />;
   return (
     <div className="space-y-5">
     <Section variant="admin" title="Stay listings">

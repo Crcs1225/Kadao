@@ -17,6 +17,7 @@ import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
 
 import { DriverLocationSharing } from "./driver-location-sharing";
 import { DriverTripMap } from "./driver-trip-map";
+import { Loading, PageLoading } from "@/components/ui/loading";
 
 type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHome>>>;
 type Trip = NonNullable<Home["trip"]>;
@@ -28,7 +29,7 @@ const cashToCollect = (trip: Pick<Trip, "fare" | "overtime">) => trip.fare + (tr
 /** A pending application or a suspension gets an explanation instead of the dashboard (as in the app). */
 export function DriverDashboard() {
   const account = useQuery(api.dispatch.driverAccount, {});
-  if (account === undefined) return <p className="text-muted">Loading…</p>;
+  if (account === undefined) return <PageLoading />;
   if (account?.status === "approved") return <DriverHome />;
   const copy =
     account?.status === "pending"
@@ -74,7 +75,7 @@ function DriverHome() {
     }
   }
 
-  if (!home) return <p className="text-muted">Loading…</p>;
+  if (!home) return <PageLoading />;
   const { driver, trip, offer } = home;
 
   return (
@@ -187,7 +188,7 @@ function DriverHome() {
           <section className={card} aria-labelledby="history">
             <h2 id="history" className="mb-4 text-lg font-bold text-ink">Offer history</h2>
             {activity === undefined ? (
-              <p className="text-sm text-muted">Loading…</p>
+              <Loading />
             ) : activity.recentOffers.length === 0 ? (
               <p className="text-sm text-muted">Your offers will appear here.</p>
             ) : (

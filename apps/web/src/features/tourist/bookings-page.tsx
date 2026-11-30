@@ -11,6 +11,7 @@ import { Pill } from "@/components/ui/console-ui";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { button, card, PageTitle } from "./tourist-ui";
+import { Loading } from "@/components/ui/loading";
 
 type Data = FunctionReturnType<typeof api.myBookings.list>;
 type Row = Data["rows"][number];
@@ -83,7 +84,7 @@ export function BookingsPage() {
         ))}
       </div>
 
-      {data === undefined ? <p role="status" className="text-muted">Loading your bookings…</p> : rows.length === 0 ? (
+      {data === undefined ? <Loading label="Loading your bookings…" /> : rows.length === 0 ? (
         <div className={`${card} text-center`}>
           <p className="font-semibold text-ink">{when === "current" ? "Nothing coming up." : "Nothing here."}</p>
           <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">

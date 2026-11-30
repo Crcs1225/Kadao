@@ -10,6 +10,7 @@ import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 
 import { AppNote, Band, PageHero, TENANT } from "./site-parts";
+import { Loading } from "@/components/ui/loading";
 
 const GETTING_AROUND = [
   {
@@ -76,7 +77,7 @@ export function GuidesPage() {
               <ShieldAlert size={20} aria-hidden /> Emergency numbers
             </h3>
             {numbers === undefined ? (
-              <p className="text-muted">Loading…</p>
+              <Loading />
             ) : (
               <ul className="space-y-3">
                 {confirmed.map((n) => (
@@ -118,7 +119,7 @@ function LocalGuides() {
   return (
     <Band id="local-guides" title="Local guides" intro="Every guide here holds a valid LGU tourism certificate checked by the Kadao admin. You pay the guide in cash on the day.">
       {status === "LoadingFirstPage" ? (
-        <p className="text-muted">Loading guides…</p>
+        <Loading label="Loading guides…" />
       ) : guides.length === 0 ? (
         <p className="text-muted">{status === "Exhausted" ? "No guides are available right now." : "No guides in the results loaded so far."}</p>
       ) : (

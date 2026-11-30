@@ -12,6 +12,7 @@ import { manilaDateTime, peso } from "@/lib/format";
 
 import { fareCentavos } from "./money-input";
 import { useAction } from "./use-action";
+import { Loading } from "@/components/ui/loading";
 
 export type TableInfo = FunctionReturnType<typeof api.data.tables>[number];
 type FieldInfo = NonNullable<TableInfo["fields"]>[number];
@@ -170,7 +171,7 @@ export function RecordView({ table, id, onClose }: { table: TableInfo; id: strin
   const { error, pending, run } = useAction();
   const editable = table.fields !== null;
 
-  if (data === undefined) return <p className="text-muted">Loading…</p>;
+  if (data === undefined) return <Loading className="p-5" />;
   const { row, names } = data;
   const hidden = new Set(row._hidden);
 

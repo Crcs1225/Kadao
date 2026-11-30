@@ -16,6 +16,7 @@ import { DriverPhoto } from "./driver-photo";
 import { TouristAccountMenu } from "./tourist-account-menu";
 import { TouristDriversCard } from "./tourist-drivers-card";
 import { ACTIVE, StatusPill, statusKey } from "./tourist-ui";
+import { Loading } from "@/components/ui/loading";
 
 /** Tourist dashboard (Superdesign "Kadao Tourist Dashboard"), limited to what Kadao really does. */
 export function DashboardPage() {
@@ -70,7 +71,7 @@ export function DashboardPage() {
             </CardHeader>
             <Card className="rounded-[2.5rem] border-white bg-white/75 p-5 backdrop-blur-md sm:p-8">
               {bookings === undefined ? (
-                <p className="text-sm text-muted">Loading…</p>
+                <Loading />
               ) : active ? (
                 <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(10rem,0.8fr)]">
                   <div className="space-y-5">
@@ -120,7 +121,7 @@ export function DashboardPage() {
           <section aria-labelledby="history">
             <h2 id="history" className="mb-4 text-2xl font-extrabold tracking-tight text-ink">Recent history</h2>
             {bookings === undefined ? (
-              <p className="text-sm text-muted">Loading…</p>
+              <Loading />
             ) : history.length === 0 ? (
               <p className="text-sm text-muted">Your finished trips will appear here.</p>
             ) : (
@@ -193,7 +194,7 @@ export function DashboardPage() {
               <Building2 size={18} className="text-primary" aria-hidden /> Resort requests
             </h2>
             {stays === undefined ? (
-              <p className="text-sm text-muted">Loading…</p>
+              <Loading />
             ) : stays.length === 0 ? (
               <p className="text-sm text-muted">
                 None yet. <Link href="/resorts" className="font-semibold text-primary">Browse resorts</Link>

@@ -16,10 +16,11 @@ import { pesoExact } from "@/lib/format";
 import { PickupSchedule, usePickupSchedule } from "./pickup-schedule";
 import { RidePlacePicker } from "./ride-place-picker";
 import { button, card, ErrorNote, FareBreakdown, input, PageTitle } from "./tourist-ui";
+import { Loading } from "@/components/ui/loading";
 
 const RidePlaceMap = dynamic(() => import("./ride-place-map").then((module) => module.RidePlaceMap), {
   ssr: false,
-  loading: () => <p role="status" className="text-sm text-muted">Loading map...</p>,
+  loading: () => <Loading label="Loading map…" />,
 });
 
 export function BookRidePage() {
@@ -123,7 +124,7 @@ export function BookRidePage() {
                 </label>
               ) : null}
             </fieldset>
-          ) : <p role="status" className="text-sm text-muted">Loading places...</p>}
+          ) : <Loading label="Loading places…" />}
         </section>
 
         <section className={`${card} space-y-4 xl:sticky xl:top-8`} aria-labelledby="fare-heading">

@@ -12,6 +12,7 @@ import { useRef, useState } from "react";
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
+import { PageLoading } from "@/components/ui/loading";
 
 const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
@@ -21,7 +22,7 @@ export function GuideProfilePage() {
   const g = useQuery(api.guides.get, { guideId, onDate: manilaToday() });
   const profile = useQuery(api.me.profile, {});
 
-  if (g === undefined) return <p className="px-4 py-16 text-center text-muted sm:px-6">Loading…</p>;
+  if (g === undefined) return <PageLoading />;
   if (g === null) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">

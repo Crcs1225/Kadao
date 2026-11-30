@@ -11,13 +11,14 @@ import { errorText } from "@/lib/errors";
 import { pesoExact } from "@/lib/format";
 
 import { selectedPhotos } from "./stay-photos";
+import { Loading } from "@/components/ui/loading";
 
 export function StayRequestsPage() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
   return (
     <div>
       <PageTitle title="My stays" actions={<Link href="/dashboard/stays" className={button.outline}>Find a stay</Link>} />
-      {status === "LoadingFirstPage" ? <p role="status">Loading stays...</p> : !rows.length ? <p>You haven&rsquo;t requested a stay yet.</p> : (
+      {status === "LoadingFirstPage" ? <Loading label="Loading stays…" /> : !rows.length ? <p>You haven&rsquo;t requested a stay yet.</p> : (
         <ul className="grid items-start gap-4 xl:grid-cols-2">
           {rows.map((stay) => <li key={stay._id} className={`${card} space-y-2`}>
             <Link href={`/dashboard/stays/${stay.resortId}`} className="text-lg font-extrabold underline">{stay.resortName}</Link>

@@ -10,6 +10,7 @@ import { useParams } from "next/navigation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { button } from "./tourist-ui";
+import { PageLoading } from "@/components/ui/loading";
 
 type ReceiptProps = {
   title: string;
@@ -94,7 +95,7 @@ export function BookingReceipt() {
   const { bookingId } = useParams<{ bookingId: Id<"bookings"> }>();
   const booking = useQuery(api.bookings.get, { bookingId });
   const back = `/dashboard/bookings/${bookingId}`;
-  if (!booking) return <p role="status">Loading receipt…</p>;
+  if (!booking) return <PageLoading label="Loading receipt…" />;
   const payment = booking.payment;
   if (!payment || booking.status === "cancelled") return <Link href={back}>Receipt unavailable. Return to booking.</Link>;
 
@@ -126,7 +127,7 @@ export function GuideReceipt() {
   const { guideBookingId } = useParams<{ guideBookingId: Id<"guideBookings"> }>();
   const booking = useQuery(api.guides.receipt, { guideBookingId });
   const back = `/dashboard/guides#${guideBookingId}`;
-  if (booking === undefined) return <p role="status">Loading receipt…</p>;
+  if (booking === undefined) return <PageLoading label="Loading receipt…" />;
   if (!booking) return <Link href="/dashboard/guides">Receipt unavailable. Return to guide tours.</Link>;
   return (
     <Receipt title="Tour statement" back={back} status="Completed tour" reference={guideBookingId}

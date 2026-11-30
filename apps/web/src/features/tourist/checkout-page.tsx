@@ -14,6 +14,7 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { TypeBadge } from "./checkout-parts";
 import { button, card, ErrorNote, FareBreakdown, PageTitle } from "./tourist-ui";
+import { PageLoading } from "@/components/ui/loading";
 
 type Method = "gcash" | "maya";
 
@@ -67,7 +68,7 @@ export function CheckoutPage() {
     if (booking && !pending) router.replace(`/dashboard/bookings/${bookingId}`);
   }, [booking, pending, bookingId, router]);
 
-  if (!booking || credit === undefined || !pending) return <p className="text-muted">Loading…</p>;
+  if (!booking || credit === undefined || !pending) return <PageLoading />;
 
   const creditApplied = Math.min(credit, fee);
   const toPay = fee - creditApplied;

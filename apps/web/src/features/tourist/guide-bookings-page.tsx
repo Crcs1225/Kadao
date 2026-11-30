@@ -12,6 +12,7 @@ import { manilaToday, pesoExact } from "@/lib/format";
 
 import { ToursTabs } from "./tours-tabs";
 import { button, card, ErrorNote, input, LoadOlder, PageTitle } from "./tourist-ui";
+import { Loading } from "@/components/ui/loading";
 
 type GuideBooking = NonNullable<ReturnType<typeof useQuery<typeof api.guides.myBookings>>>[number];
 
@@ -45,7 +46,7 @@ export function GuideBookingsPage() {
         </select>
       </label>
       {status === "LoadingFirstPage" ? (
-        <p className="text-muted">Loading…</p>
+        <Loading />
       ) : rows.length === 0 ? (
         <div className={`${card} text-center`}>
           <p className="font-semibold text-ink">{filter === "all" ? "No guide tours yet" : "No guide tours match this status"}</p>

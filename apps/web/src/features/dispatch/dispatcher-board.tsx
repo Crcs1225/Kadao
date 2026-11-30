@@ -12,6 +12,7 @@ import { Section } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 import { manilaToday } from "@/lib/format";
 import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
+import { PageLoading } from "@/components/ui/loading";
 
 const pickupDateTime = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -129,7 +130,7 @@ export function DispatcherBoard() {
     fn().catch((e: unknown) => setError(errorText(e)));
   };
 
-  if (board === undefined) return <p className="text-muted">Loading the queue…</p>;
+  if (board === undefined) return <PageLoading label="Loading the queue…" />;
 
   const line = (rows: LineRow[], rotation: string) =>
     rows.length === 0 ? (

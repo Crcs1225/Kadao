@@ -10,6 +10,7 @@ import { manilaToday, peso } from "@/lib/format";
 
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { BarChart, ChartCard, count, DonutChart, SalesTrend } from "./analytics-charts";
+import { Loading } from "@/components/ui/loading";
 
 export type SalesRange = 1 | 7 | 30 | 90;
 export const SALES_RANGES: { days: SalesRange; label: string }[] = [
@@ -27,7 +28,7 @@ const rangeText = (days: SalesRange) => (days === 1 ? "Today (Manila)" : `Last $
  */
 export function SalesOverview({ days, compact = false }: { days: SalesRange; compact?: boolean }) {
   const data = useQuery(api.sales.summary, { days, onDate: manilaToday() });
-  if (data === undefined) return <p role="status" className="text-sm text-muted">Loading sales…</p>;
+  if (data === undefined) return <Loading label="Loading sales…" />;
   const t = data.totals;
 
   return (

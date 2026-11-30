@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Alert, btn, field, Section } from "@/components/ui/console-ui";
 
 import { useAction } from "./use-action";
+import { Loading } from "@/components/ui/loading";
 
 const reasons = { spam: "Spam", abuse: "Abusive content", privacy: "Private information", unrelated: "Unrelated" } as const;
 type Reason = keyof typeof reasons;
@@ -22,7 +23,7 @@ export function StayReviewQueue() {
     <Section variant="admin" title="Stay review moderation">
       <p className="mb-3 text-sm text-muted">Approve genuine positive and negative feedback. Decline only for the listed reasons. Approved reviews are published as written.</p>
       {error && <Alert>{error}</Alert>}
-      {reviews === undefined ? <p role="status">Loading reviews...</p> : !reviews.length ? <p className="text-sm text-muted">No reviews awaiting moderation.</p> : (
+      {reviews === undefined ? <Loading label="Loading reviews…" /> : !reviews.length ? <p className="text-sm text-muted">No reviews awaiting moderation.</p> : (
         <ul className="divide-y divide-line">{reviews.map((review) => {
           const reason = choices[review.id];
           return (

@@ -14,6 +14,7 @@ import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { fareCentavos } from "./money-input";
 import { RideCatalogForm } from "./ride-catalog-form";
 import { useAction } from "./use-action";
+import { PageLoading } from "@/components/ui/loading";
 
 type FareTable = FunctionReturnType<typeof api.admin.fareTables>["tables"][number];
 type Place = { id: string; name: string };
@@ -23,7 +24,7 @@ export function FaresPanel() {
   const data = useQuery(api.admin.fareTables, { onDate: manilaToday() });
   const [editor, setEditor] = useState<Editor | null>(null);
   const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.farePage, {}, { initialNumItems: 10 });
-  if (!data) return <p className="text-muted">Loading…</p>;
+  if (!data) return <PageLoading />;
   const placeNames = new Map(data.places.map((place) => [place.id, place.name]));
   const inForce = data.tables.find((table) => table.version === data.inForceVersion);
   const draft = data.tables.find((table) => table.approvalRef === null);

@@ -17,6 +17,7 @@ import { manilaToday } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 
 import { stayDemoMedia } from "./stay-demo-media";
+import { Loading } from "@/components/ui/loading";
 
 export const stayTypes = { resort: "Resort", hotel: "Hotel", transient: "Transient stay" } as const;
 
@@ -43,7 +44,7 @@ export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) 
           </select>
         </label>
       </div>
-      {status === "LoadingFirstPage" ? <p role="status">Loading stays...</p> : matching.length === 0 ? <p>{status === "Exhausted" ? "No stays match your search." : "No matches in the stays loaded so far."}</p> : (
+      {status === "LoadingFirstPage" ? <Loading label="Loading stays…" /> : matching.length === 0 ? <p>{status === "Exhausted" ? "No stays match your search." : "No matches in the stays loaded so far."}</p> : (
         <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {matching.map((stay) => {
             const cover = stay.cover ?? stayDemoMedia(stay.demoMedia)?.cover ?? null;

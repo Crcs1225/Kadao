@@ -11,6 +11,7 @@ import { Alert, btn, Pill } from "@/components/ui/console-ui";
 import { manilaDateTime } from "@/lib/format";
 
 import { input, LoadOlder, PageTitle } from "./tourist-ui";
+import { Loading } from "@/components/ui/loading";
 
 const icons = { booking: Car, promotion: Tag, system: Bell };
 
@@ -54,7 +55,7 @@ export function TouristUpdatesPage() {
         </select>
       </label>
       {failed ? <Alert>Couldn’t mark updates as read. Try again.</Alert> : null}
-      {status === "LoadingFirstPage" ? <p role="status" className="text-sm text-muted">Loading updates…</p> : (
+      {status === "LoadingFirstPage" ? <Loading label="Loading updates…" /> : (
         <Card className="divide-y divide-line overflow-hidden">
           {results.length ? (
             <ul className="divide-y divide-line">
