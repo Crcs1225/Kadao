@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
 import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { localDate } from "./lib/time";
 
 const HOUR = 60 * 60 * 1000;
@@ -172,7 +173,7 @@ describe("bug sweep: nothing is held or blocked forever", () => {
     const tourist = await signInAs(t, "tourist");
     const k = await find(t, "Kubo sa Dagat");
     const base = { restaurantId: k.restaurantId, pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] };
-    const ids = [];
+    const ids: Id<"restaurantOrders">[] = [];
     for (let i = 0; i < 3; i++) ids.push(await tourist.mutation(api.restaurantOrders.create, { ...base, ...visit(4) }));
     await expect(tourist.mutation(api.restaurantOrders.create, { ...base, ...visit(4) })).rejects.toThrow(/too_many_unpaid/);
     // Move one visit into the past few minutes: it can no longer be paid.
