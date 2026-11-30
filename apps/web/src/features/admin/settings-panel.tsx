@@ -12,6 +12,7 @@ import { toCentavos } from "./money-input";
 import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
+import { PageLoading } from "@/components/ui/loading";
 
 export function SettingsPanel() {
   const data = useQuery(api.admin.settings, { onDate: manilaToday() });
@@ -21,7 +22,7 @@ export function SettingsPanel() {
   const [saved, setSaved] = useState<number | null>(null);
 
   const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.settingsPage, {}, { initialNumItems: 10 });
-  if (!data) return <p className="text-muted">Loading…</p>;
+  if (!data) return <PageLoading />;
   const s = data.inForceSettings ?? data.versions[0]?.settings;
   const values =
     form ??

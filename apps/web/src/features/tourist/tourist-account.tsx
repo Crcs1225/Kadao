@@ -12,6 +12,7 @@ import { AccountSettings } from "@/features/auth/account-settings";
 import { errorText } from "@/lib/errors";
 
 import { button, ErrorNote, input, PageTitle } from "./tourist-ui";
+import { Loading } from "@/components/ui/loading";
 
 type Details = NonNullable<FunctionReturnType<typeof api.me.details>>;
 
@@ -22,7 +23,7 @@ export function TouristAccount() {
     <div className="min-w-0">
       <PageTitle title="Your account">Keep your details up to date. Drivers, riders and places use your name and mobile for your bookings; your emergency contact is who Kadao calls if you send an SOS.</PageTitle>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        {details === undefined ? <p role="status" className="text-muted">Loading your details…</p> : details === null ? <p>Profile unavailable.</p> : <DetailsForm d={details} />}
+        {details === undefined ? <Loading label="Loading your details…" /> : details === null ? <p>Profile unavailable.</p> : <DetailsForm d={details} />}
         <div className="space-y-5">
           <PrivacyNote />
           <div id="settings" className="scroll-mt-20"><AccountSettings /></div>

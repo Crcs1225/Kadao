@@ -10,6 +10,7 @@ import { manilaToday } from "@/lib/format";
 
 import { BarChart, BookingTrend, ChartCard, count, DonutChart, ProgressRate } from "./analytics-charts";
 import { SalesOverview } from "./sales-overview";
+import { Loading } from "@/components/ui/loading";
 
 const ranges = [7, 30] as const;
 const labels: Record<string, string> = { pending_payment: "Awaiting payment", in_progress: "In progress", no_show: "No-show", urgentOpen: "Urgent and open", expired: "Expired or closed" };
@@ -87,7 +88,7 @@ export function AdminAnalytics() {
             </ChartCard>
           </div>
         </>
-      ) : <p role="status" className="text-sm text-muted">Loading analytics…</p>}
+      ) : <Loading label="Loading analytics…" />}
     </div>
   );
 }

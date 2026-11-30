@@ -15,6 +15,7 @@ import { useNow } from "@/lib/use-now";
 import { manilaToday } from "@/lib/format";
 
 import { button, card, PageTitle } from "./tourist-ui";
+import { Loading } from "@/components/ui/loading";
 
 const LiveMap = dynamic(() => import("@/features/maps/live-map").then((m) => m.LiveMap), { ssr: false, loading: () => <div className="h-72 animate-pulse rounded-2xl bg-primary-soft sm:h-96" /> });
 
@@ -65,7 +66,7 @@ export function LivePage() {
         <LiveMap pins={pins} />
       </section>
 
-      {live === undefined ? <p role="status" className="text-muted">Loading…</p> : nothing ? (
+      {live === undefined ? <Loading /> : nothing ? (
         <div className={`${card} text-center`}>
           <p className="font-semibold text-ink">Nothing is happening right now.</p>
           <p className="mt-1 text-sm text-muted">Book a <Link href="/dashboard/book" className="font-semibold text-primary">ride</Link> or order from a <Link href="/dashboard/restaurants" className="font-semibold text-primary">restaurant</Link>: it shows here live.</p>

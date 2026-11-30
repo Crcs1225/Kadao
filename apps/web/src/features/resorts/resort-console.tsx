@@ -16,6 +16,7 @@ import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { ResortLocationForm } from "./resort-location-form";
 
 import { StayOwnerTools } from "./stay-owner-tools";
+import { Loading, PageLoading } from "@/components/ui/loading";
 
 const PICKUP_STATUS: Record<string, string> = {
   offering: "Finding a TODA driver",
@@ -45,7 +46,7 @@ export function ResortConsole() {
       .finally(() => setPending(null));
   };
 
-  if (d === undefined) return <p className="text-muted">Loading…</p>;
+  if (d === undefined) return <PageLoading />;
   const tier = TIER_PILL[d.resort.tier];
   const open = d.requests.filter((r) => r.status === "requested" || (r.status === "inquiry" && !r.reply));
   const confirmed = d.requests.filter((r) => r.status === "confirmed");
@@ -170,7 +171,7 @@ export function ResortConsole() {
           </div>
 
           <Section title="Confirmed stays">
-            {confirmedPage.status === "LoadingFirstPage" ? <p role="status">Loading confirmed stays...</p> : confirmedPage.results.length === 0 ? <p className="text-sm text-muted">No confirmed stays yet.</p> : null}
+            {confirmedPage.status === "LoadingFirstPage" ? <Loading label="Loading confirmed stays…" /> : confirmedPage.results.length === 0 ? <p className="text-sm text-muted">No confirmed stays yet.</p> : null}
             <ul className="divide-y divide-line">
               {confirmedPage.results.map((r) => (
                 <li key={r._id} className="flex flex-wrap items-center gap-3 py-3 text-sm">

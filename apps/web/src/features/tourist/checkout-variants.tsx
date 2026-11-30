@@ -14,6 +14,7 @@ import { pesoExact } from "@/lib/format";
 import { CheckoutSteps, PayMethods, PayPanel, SummaryCard, type PayMethod } from "./checkout-parts";
 import { OrderLines } from "./restaurant-pages";
 import { PageTitle } from "./tourist-ui";
+import { PageLoading } from "@/components/ui/loading";
 
 /** Shared submit state: one payment at a time, demo failure, errors. */
 function usePay(pay: (simulateFailure: boolean) => Promise<{ status: "paid" | "failed" }>, onPaid: () => void) {
@@ -54,7 +55,7 @@ export function RestaurantCheckoutPage() {
   useEffect(() => {
     if (o && o.status !== "pending_payment") router.replace(detail);
   }, [o, detail, router]);
-  if (!o || credit === undefined || o.status !== "pending_payment") return <p className="text-muted">Loading…</p>;
+  if (!o || credit === undefined || o.status !== "pending_payment") return <PageLoading />;
 
   const creditApplied = Math.min(credit, o.quote.bookingFee);
   const dueNow = o.quote.total - creditApplied;
@@ -110,7 +111,7 @@ export function StayCheckoutPage() {
   useEffect(() => {
     if (stay && !stay.depositDue) router.replace("/dashboard/stays");
   }, [stay, router]);
-  if (!stay || credit === undefined || !stay.depositDue || !stay.stayQuote) return <p className="text-muted">Loading…</p>;
+  if (!stay || credit === undefined || !stay.depositDue || !stay.stayQuote) return <PageLoading />;
 
   const q = stay.stayQuote;
   const creditApplied = Math.min(credit, q.bookingFee);

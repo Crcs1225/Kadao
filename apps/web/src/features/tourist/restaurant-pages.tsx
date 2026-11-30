@@ -22,6 +22,7 @@ import { useNow } from "@/lib/use-now";
 
 import { TypeBadge } from "./checkout-parts";
 import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
+import { PageLoading } from "@/components/ui/loading";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.get>;
 type Method = RestaurantDetail["methods"][number];
@@ -143,7 +144,7 @@ export function RestaurantOrderPage() {
   const r = useQuery(api.restaurants.get, { tenantSlug: TENANT, restaurantId });
   const [tab, setTab] = useState<"order" | "event">(params.get("tab") === "event" ? "event" : "order");
 
-  if (r === undefined) return <p className="text-muted">Loading…</p>;
+  if (r === undefined) return <PageLoading />;
   if (r === null) return <div className={card}><p className="font-bold text-ink">This restaurant is not available.</p><Link href="/dashboard/restaurants" className="mt-3 inline-block text-primary underline">All restaurants</Link></div>;
   const showEvent = r.acceptsEvents && (tab === "event" || r.methods.length === 0);
 
@@ -316,7 +317,7 @@ export function RestaurantOrderDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  if (o === undefined) return <p className="text-muted">Loading…</p>;
+  if (o === undefined) return <PageLoading />;
   const canCancel = o.canCancel;
 
   return (

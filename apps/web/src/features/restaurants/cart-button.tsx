@@ -11,6 +11,7 @@ import { pesoExact } from "@/lib/format";
 
 import { useCart } from "./cart";
 import { cartLines } from "./restaurant-menu";
+import { Loading } from "@/components/ui/loading";
 
 /**
  * Cart icon with the number of dishes, opening the cart: change quantities, remove dishes, clear
@@ -52,7 +53,7 @@ export function CartButton({ hideWhenEmpty = false, checkoutBase = "/dashboard/r
 function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { restaurantId: string; restaurantName: string; checkoutBase: string; onNavigate: () => void }) {
   const r = useQuery(api.restaurants.get, { tenantSlug: TENANT, restaurantId });
   const { qty, set, clear, cart } = useCart();
-  if (r === undefined) return <p className="p-5 text-muted">Loading…</p>;
+  if (r === undefined) return <Loading className="p-5" />;
   if (r === null) {
     return (
       <div className="space-y-3 p-5">

@@ -8,6 +8,7 @@ import { Clock, Droplets, Landmark, Mountain, Store, Ticket, Timer, Waves, type 
 import { manilaToday } from "@/lib/format";
 
 import { AppNote, Band, PageHero, TENANT } from "./site-parts";
+import { Loading } from "@/components/ui/loading";
 
 const CATEGORY: Record<string, { icon: LucideIcon; label: string; tint: string }> = {
   beach: { icon: Waves, label: "Beach", tint: "from-primary to-accent" },
@@ -33,7 +34,7 @@ export function DiscoverPage() {
 
       <Band title="Places to go" intro="Fares come from the LGU-approved fare table in force today.">
         {spots === undefined ? (
-          <p className="text-muted">Loading places…</p>
+          <Loading label="Loading places…" />
         ) : (
           <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {spots.map((s) => {
@@ -74,7 +75,7 @@ export function DiscoverPage() {
 
       <Band id="tours" tint="bg-transparent" title="Tour packages" intro="A TODA driver takes you around the stops in one trip. The package price is cash to the driver; the tour service fee is paid online.">
         {tours === undefined ? (
-          <p className="text-muted">Loading tours…</p>
+          <Loading label="Loading tours…" />
         ) : (
           <ul className="grid gap-6 lg:grid-cols-3">
             {tours.map((t) => (

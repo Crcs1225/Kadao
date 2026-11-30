@@ -7,11 +7,12 @@ import { PageHeader, Pill, Section, TableScroll } from "@/components/ui/console-
 import { DashboardMetric as Metric } from "@/components/ui/dashboard";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { manilaToday, peso } from "@/lib/format";
+import { PageLoading } from "@/components/ui/loading";
 
 /** D-11: read-only LGU view. No tourist names or contact details reach this page. */
 export function LguDashboard() {
   const d = useQuery(api.lgu.dashboard, { onDate: manilaToday() });
-  if (d === undefined) return <p className="text-muted">Loading…</p>;
+  if (d === undefined) return <PageLoading />;
   const m = d.metrics;
   const maxDay = Math.max(1, ...d.bookingsPerDay.map((x) => x.ride + x.tour));
   const pct = (v: number | null) => (v === null ? "—" : `${v}%`);

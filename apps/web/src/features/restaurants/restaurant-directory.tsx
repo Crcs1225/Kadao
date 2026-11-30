@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { TENANT } from "@/features/site/site-parts";
 import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
+import { Loading } from "@/components/ui/loading";
 
 type Restaurant = FunctionReturnType<typeof api.restaurants.list>[number];
 type Method = Restaurant["methods"][number];
@@ -75,7 +76,7 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
         ) : null}
       </div>
 
-      {restaurants === undefined ? <p className="text-muted">Loading restaurants…</p> : (
+      {restaurants === undefined ? <Loading label="Loading restaurants…" /> : (
         <>
           <p className="text-sm text-muted" aria-live="polite">{shown.length} of {restaurants.length} restaurants</p>
           {shown.length === 0 ? (

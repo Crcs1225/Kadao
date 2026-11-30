@@ -8,6 +8,7 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 
 import { card, LoadOlder } from "@/features/tourist/tourist-ui";
+import { Loading } from "@/components/ui/loading";
 
 const PAGE_SIZE = 5;
 
@@ -23,7 +24,7 @@ export function StayGuestReviews({ resortId }: { resortId: Id<"resorts"> }) {
     <section className={`${card} min-w-0 p-4 sm:p-6`} aria-labelledby="guest-reviews">
       <h2 id="guest-reviews" className="text-xl font-extrabold text-ink">Verified guest reviews</h2>
       <p className="mt-1 text-sm text-muted">Guests who booked through Kadao can review once the property marks their stay completed.</p>
-      {status === "LoadingFirstPage" ? <p className="mt-4 text-sm text-muted" role="status">Loading reviews...</p> :
+      {status === "LoadingFirstPage" ? <Loading label="Loading reviews…" className="mt-4" /> :
         reviews.length === 0 ? <p className="mt-4 text-sm text-muted">No published reviews yet.</p> : (
           <ul className="mt-4 divide-y divide-line border-t border-line">
             {reviews.map((review) => (

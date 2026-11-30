@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import { errorText } from "@/lib/errors";
 
 import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
+import { Loading } from "@/components/ui/loading";
 
 const MAX_PHOTO_BYTES = 900_000;
 
@@ -69,7 +70,7 @@ export function ReportPage() {
           <fieldset>
             <legend className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">What happened?</legend>
             {categories === undefined ? (
-              <p className="text-sm text-muted">Loading…</p>
+              <Loading />
             ) : (
               <div className="grid gap-2 sm:grid-cols-2">
                 {categories.map((c) => (

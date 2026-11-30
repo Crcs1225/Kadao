@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 
 import { ToursPage } from "@/features/tourist/tours-page";
+import { Loading } from "@/components/ui/loading";
 
 export const instant = false;
 
 export default function Page() {
-  return <Suspense fallback={<p role="status" className="text-muted">Loading...</p>}><ToursPage /></Suspense>;
+  return <Suspense fallback={<Loading />}><ToursPage /></Suspense>;
 }

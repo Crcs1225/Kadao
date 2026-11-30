@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { AppIcon } from "@/components/ui/app-icon";
+import { Loading } from "@/components/ui/loading";
 
 type Share = "off" | "starting" | "on" | "denied" | "error";
 
@@ -59,7 +60,7 @@ export function RiderPage() {
     <main className="flex min-h-svh flex-col bg-cream px-4 py-6">
       <div className="mx-auto w-full max-w-md space-y-4">
         <p className="flex items-center gap-2 text-lg font-extrabold text-ink"><AppIcon size={32} /> Kadao delivery</p>
-        {job === undefined ? <p className="text-muted">Loading…</p> : job === null ? (
+        {job === undefined ? <Loading /> : job === null ? (
           <div className="rounded-3xl border border-line bg-white p-5">
             <p className="font-bold text-ink">This delivery link is no longer active.</p>
             <p className="mt-1 text-sm text-muted">The order was delivered or is not out for delivery. Ask the restaurant for a new link.</p>

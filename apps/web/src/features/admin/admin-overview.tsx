@@ -13,6 +13,7 @@ import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { DriverVerificationActions } from "./driver-verification-actions";
 import { ReportDetailDialog, type AdminReport } from "./report-detail-dialog";
+import { Loading } from "@/components/ui/loading";
 
 type Section = "Driver Queue" | "Fare Management" | "Incidents" | "Settings";
 const action = "inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-primary hover:bg-primary-soft";
@@ -149,7 +150,7 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
 
           <section aria-label="Sales today" className={`${dashboardCard} p-6 sm:p-8`}>
             <DashboardHeading title="Sales Today" icon={<Wallet className="text-success" aria-hidden="true" />} />
-            {sales === undefined ? <p className="mt-4 text-sm text-muted">Loading sales…</p> : (
+            {sales === undefined ? <Loading label="Loading sales…" className="mt-4" /> : (
               <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-muted">Net booking fees</dt><dd className="mt-1 text-xl font-bold tabular-nums text-ink">{peso(sales.totals.netFees)}</dd></div>
                 <div className="rounded-2xl bg-success-soft p-4"><dt className="text-muted">Kadao revenue</dt><dd className="mt-1 text-xl font-bold tabular-nums text-ink">{peso(sales.totals.platformRevenue)}</dd></div>

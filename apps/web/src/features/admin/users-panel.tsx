@@ -15,6 +15,7 @@ import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
+import { Loading } from "@/components/ui/loading";
 
 type User = NonNullable<FunctionReturnType<typeof api.adminUsers.detail>>;
 const roleLabel: Record<Role, string> = {
@@ -58,7 +59,7 @@ export function UserDetail() {
   return (
     <div className="space-y-5">
       <Link href="/admin/users" className="inline-block text-sm font-semibold text-primary hover:underline">Back to users</Link>
-      {user === undefined ? <p role="status" className="text-sm text-muted">Loading account…</p> : !user ? (
+      {user === undefined ? <Loading label="Loading account…" /> : !user ? (
         <p className="text-sm text-muted">This account is unavailable.</p>
       ) : (
         <>

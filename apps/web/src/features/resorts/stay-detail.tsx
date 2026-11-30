@@ -18,6 +18,7 @@ import { StayGuestReviews } from "./stay-guest-reviews";
 import { stayTypes } from "./stay-directory";
 import { StayPromotionVoucher } from "./stay-promotion-voucher";
 import { TIER_PILL } from "./tier-pill";
+import { PageLoading } from "@/components/ui/loading";
 
 export function StayDetail() {
   const { resortId } = useParams<{ resortId: Id<"resorts"> }>();
@@ -26,7 +27,7 @@ export function StayDetail() {
   const stay = useQuery(api.resorts.get, { resortId, onDate: manilaToday() });
   const [roomId, setRoom] = useState<Id<"rooms">>();
   const selected = stay?.rooms.find((room) => room._id === roomId) ?? stay?.rooms[0];
-  if (stay === undefined) return <p className="p-8" role="status">Loading stay...</p>;
+  if (stay === undefined) return <PageLoading label="Loading stay…" />;
   if (!stay) return <p className="p-8">Listing unavailable. <Link className="underline" href={allStays}>Browse stays</Link></p>;
 
   const demo = stayDemoMedia(stay.demoMedia);

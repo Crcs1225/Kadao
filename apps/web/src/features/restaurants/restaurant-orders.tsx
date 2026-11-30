@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
 import { useAction } from "@/features/admin/use-action";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
+import { Loading } from "@/components/ui/loading";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.inbox>[number];
 type EventRow = FunctionReturnType<typeof api.restaurantEvents.inbox>[number];
@@ -43,7 +44,7 @@ export function RestaurantOrders() {
           <button key={g.id} type="button" aria-pressed={group === g.id} onClick={() => setGroup(g.id)} className={group === g.id ? btn.primary : btn.outline}>{g.label} ({count(g.id)})</button>
         ))}
       </div>
-      {orders === undefined ? <p className="text-sm text-muted">Loading…</p> : shown.length === 0 ? <p className="text-sm text-muted">No orders here.</p> : (
+      {orders === undefined ? <Loading /> : shown.length === 0 ? <p className="text-sm text-muted">No orders here.</p> : (
         <ul className="space-y-3">{shown.map((o) => <OrderCard key={o._id} o={o} />)}</ul>
       )}
     </Section>
@@ -125,7 +126,7 @@ export function RestaurantEvents() {
         <button type="button" aria-pressed={open} onClick={() => setOpen(true)} className={open ? btn.primary : btn.outline}>New ({waiting})</button>
         <button type="button" aria-pressed={!open} onClick={() => setOpen(false)} className={!open ? btn.primary : btn.outline}>Answered</button>
       </div>
-      {rows === undefined ? <p className="text-sm text-muted">Loading…</p> : shown.length === 0 ? <p className="text-sm text-muted">No inquiries here.</p> : (
+      {rows === undefined ? <Loading /> : shown.length === 0 ? <p className="text-sm text-muted">No inquiries here.</p> : (
         <ul className="space-y-3">{shown.map((e) => <EventCard key={e._id} e={e} />)}</ul>
       )}
     </Section>

@@ -12,6 +12,7 @@ import { SignOutButton } from "@/features/auth/sign-out-button";
 import { Logo } from "@/features/site/site-nav";
 import { homeForRole } from "@/lib/consoles";
 import { CartButton } from "@/features/restaurants/cart-button";
+import { PageLoading } from "@/components/ui/loading";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -96,7 +97,7 @@ export function TouristShell({ children }: { children: React.ReactNode }) {
 
       <main className="min-w-0 flex-1 bg-cream p-4 sm:p-8 print:bg-white print:p-0">
         {profile === undefined ? (
-          <p role="status" className="text-muted">Loading your account…</p>
+          <PageLoading label="Loading your account…" />
         ) : !profile || profile.suspended || profile.activeRole !== "tourist" ? (
           <div className="mx-auto max-w-xl rounded-[2rem] border border-line bg-white p-8 text-center shadow-soft">
             <h1 className="text-2xl font-extrabold text-ink">This area is for tourists</h1>

@@ -17,6 +17,7 @@ import { RidePlacePicker } from "./ride-place-picker";
 import { TourItinerary } from "./tour-itinerary";
 import { ToursTabs } from "./tours-tabs";
 import { button, card, ErrorNote, FareBreakdown, input, PageTitle } from "./tourist-ui";
+import { Loading } from "@/components/ui/loading";
 
 function fitsBeforeCutoff(date: string, cutoff: string, durationHours: number, pickupAt: number | null, now = Date.now()) {
   return (pickupAt ?? now) + durationHours * 3_600_000 <= Date.parse(`${date}T${cutoff}:00+08:00`);
@@ -72,7 +73,7 @@ export function ToursPage() {
         <section aria-labelledby="tour-packages" className="min-w-0 space-y-4 xl:col-span-3">
           <h2 id="tour-packages" className="flex items-center gap-2 text-xl font-extrabold"><Map size={20} className="text-primary" aria-hidden /> Available packages</h2>
           {tours === undefined ? (
-            <p className="text-muted">Loading tours…</p>
+            <Loading label="Loading tours…" />
           ) : (
             tours.length === 0 ? <p className={card}>No packages are available for this pickup date.</p> : tours.map((t) => (
               <div key={t._id} className="relative">
@@ -115,7 +116,7 @@ export function ToursPage() {
                 </label>
               ) : places ? <RidePlacePicker label="Pickup" places={places} selected={pickup} active
                 onSelect={(id) => { setPickupId(id); setError(null); }} onSearch={() => undefined} /> :
-                <p role="status" className="text-sm text-muted">Loading pickup places...</p>}
+                <Loading label="Loading pickup places…" />}
               <button type="button" className="min-h-10 text-left text-sm font-bold text-ink underline"
                 onClick={() => { setCustomPickup((active) => !active); setError(null); }}>
                 {customPickup ? "Search Kadao pickup places" : "Enter a different pickup address"}

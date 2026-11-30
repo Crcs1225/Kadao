@@ -11,6 +11,7 @@ import { DashboardColumns, DashboardMetric } from "@/components/ui/dashboard";
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
+import { PageLoading } from "@/components/ui/loading";
 
 type Dashboard = NonNullable<ReturnType<typeof useQuery<typeof api.guides.dashboard>>>;
 type Booking = Dashboard["requests"][number];
@@ -27,7 +28,7 @@ export function GuideDashboard() {
   const [error, setError] = useState<string | null>(null);
   const updateProfile = useMutation(api.guides.updateProfile);
 
-  if (d === undefined) return <p className="text-muted">Loading…</p>;
+  if (d === undefined) return <PageLoading />;
 
   const statusNote =
     d.status === "pending"

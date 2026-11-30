@@ -11,10 +11,11 @@ import { pesoExact } from "@/lib/format";
 
 import { TourStopPhotos } from "./tour-stop-photos";
 import { button, card } from "./tourist-ui";
+import { Loading } from "@/components/ui/loading";
 
 const ItineraryMap = dynamic(() => import("./ride-place-map").then((module) => module.RidePlaceMap), {
   ssr: false,
-  loading: () => <p role="status" className="text-sm text-muted">Loading itinerary map...</p>,
+  loading: () => <Loading label="Loading itinerary map…" />,
 });
 
 export function TourItinerary({ stops, names }: { stops: string[]; names: string[] }) {

@@ -15,6 +15,7 @@ import { DriverPhoto } from "./driver-photo";
 import { TripTrackingCard } from "./trip-tracking-card";
 import { shareSos } from "./sos";
 import { button, card, ErrorNote, FareBreakdown, input, StatusPill, statusKey } from "./tourist-ui";
+import { PageLoading } from "@/components/ui/loading";
 
 const HERO: Record<string, { icon: typeof Search; tone: string; title: string; body: string }> = {
   pending_payment: { icon: CreditCard, tone: "text-warning", title: "Waiting for payment", body: "Pay the booking fee to send your request to the TODA line." },
@@ -37,7 +38,7 @@ export function BookingDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const [sos, setSos] = useState<{ pending: boolean; note: string | null }>({ pending: false, note: null });
 
-  if (booking === undefined) return <p className="text-muted">Loading…</p>;
+  if (booking === undefined) return <PageLoading />;
 
   const key = statusKey(booking);
   const hero = HERO[key] ?? HERO.offering!;

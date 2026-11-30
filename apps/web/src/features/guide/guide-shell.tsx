@@ -10,6 +10,7 @@ import { SignOutButton } from "@/features/auth/sign-out-button";
 import { MobileDrawer } from "@/components/ui/mobile-drawer";
 import { Logo } from "@/features/site/site-nav";
 import { homeForRole } from "@/lib/consoles";
+import { PageLoading } from "@/components/ui/loading";
 
 /** Guide area on the web (P2-01/P2-02). Only guide accounts use it. */
 export function GuideShell({ children }: { children: React.ReactNode }) {
@@ -52,7 +53,7 @@ export function GuideShell({ children }: { children: React.ReactNode }) {
       </header>
       <main className="min-w-0 flex-1 bg-cream p-4 sm:p-8">
         {profile === undefined ? (
-          <p role="status" className="text-muted">Loading your account…</p>
+          <PageLoading label="Loading your account…" />
         ) : !profile || profile.suspended || profile.activeRole !== "guide" ? (
           <div className="mx-auto max-w-xl rounded-[2rem] border border-line bg-white p-8 text-center shadow-soft">
             <h1 className="text-2xl font-extrabold text-ink">This area is for guides</h1>

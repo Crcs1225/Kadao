@@ -13,6 +13,7 @@ import { cartLines, RestaurantMenu, RestaurantPhoto } from "@/features/restauran
 import { pesoExact } from "@/lib/format";
 
 import { Band, PageHero, TENANT } from "./site-parts";
+import { PageLoading } from "@/components/ui/loading";
 
 /** Public restaurant directory (P2-12): search, filter by service and how you get the meal. */
 export function RestaurantsPage() {
@@ -34,7 +35,7 @@ export function RestaurantMenuPage() {
   const r = useQuery(api.restaurants.get, { tenantSlug: TENANT, restaurantId });
   const { qty } = useCart();
 
-  if (r === undefined) return <p className="px-4 py-16 text-center text-muted sm:px-6">Loading…</p>;
+  if (r === undefined) return <PageLoading />;
   if (r === null) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">

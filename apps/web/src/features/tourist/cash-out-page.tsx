@@ -11,6 +11,7 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
 
 import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
+import { PageLoading } from "@/components/ui/loading";
 
 const METHODS = [
   { id: "gcash", label: "GCash", numberLabel: "GCash mobile number" },
@@ -43,7 +44,7 @@ export function WalletPage() {
   const [pending, setPending] = useState(false);
   const [sentFor, setSentFor] = useState<number | null>(null);
 
-  if (data === undefined) return <p role="status" className="text-muted">Loading your credit…</p>;
+  if (data === undefined) return <PageLoading label="Loading your credit…" />;
   const open = data.requests.find((r) => r.status === "requested");
   const amountText = amount ?? (data.balance > 0 ? (data.balance / 100).toFixed(2) : "");
   const centavos = parsePesos(amountText);
