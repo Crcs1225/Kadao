@@ -68,7 +68,7 @@ export function offeredFulfillment(settings: FulfillmentSettings): FulfillmentMe
   return FULFILLMENT_METHODS.filter((m) => offersFulfillment(settings, m));
 }
 
-export type ServiceSettingsProblem = "fulfillment" | "deliveryFee" | "deliveryArea" | "eventCapacity" | "eventDetails";
+export type ServiceSettingsProblem = "fulfillment" | "deliveryFee" | "deliveryArea" | "riders" | "eventCapacity" | "eventDetails";
 
 /** What is wrong with a restaurant's service settings (empty list = valid). */
 export function serviceSettingsProblems(s: {
@@ -79,12 +79,15 @@ export function serviceSettingsProblems(s: {
   acceptsEvents: boolean;
   eventCapacity: number;
   eventDetails: string;
+  /** Active riders the restaurant registered. Delivery is only offered with the restaurant's own riders. */
+  activeRiders?: number;
 }): ServiceSettingsProblem[] {
   const problems: ServiceSettingsProblem[] = [];
   if (s.acceptsPreorders && offeredFulfillment(s.fulfillment).length === 0) problems.push("fulfillment");
   if (!Number.isInteger(s.deliveryFee) || s.deliveryFee < 0 || s.deliveryFee > MAX_DELIVERY_FEE) problems.push("deliveryFee");
   const area = s.deliveryArea.trim();
   if (s.fulfillment.delivery ? area.length < 3 || area.length > 200 : area.length > 200) problems.push("deliveryArea");
+  if (s.fulfillment.delivery && (s.activeRiders ?? 0) < 1) problems.push("riders");
   if (s.acceptsEvents ? !Number.isInteger(s.eventCapacity) || s.eventCapacity < 2 || s.eventCapacity > 500 : s.eventCapacity < 0) problems.push("eventCapacity");
   if (s.eventDetails.trim().length > 600) problems.push("eventDetails");
   return problems;

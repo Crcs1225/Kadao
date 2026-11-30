@@ -16,7 +16,7 @@ export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated
   // Landing pages of emailed links: opened from a tourist's inbox, before any sign-in.
   if (EMAIL_LINK_PAGES.has(pathname)) return;
   // The public site (landing, Discover, Resorts, Guides, About).
-  if (PUBLIC_PAGES.has(pathname) || /^\/(?:guides|resorts|restaurants)\/[^/]+$/.test(pathname)) return;
+  if (PUBLIC_PAGES.has(pathname) || /^\/(?:guides|resorts|restaurants|rider)\/[^/]+$/.test(pathname)) return;
   const authenticated = await isAuthenticated();
   const isSignIn = pathname === "/sign-in";
   if (isSignIn && !authenticated) return;

@@ -7,6 +7,7 @@ import type { FunctionReturnType } from "convex/server";
 import { ArrowLeft, ArrowRight, Clock3, MapPin, PartyPopper, Phone, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 
 import { useCart } from "@/features/restaurants/cart";
@@ -325,6 +326,7 @@ export function RestaurantOrderDetailPage() {
           {o.restaurant.phone ? <a href={`tel:${o.restaurant.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-primary underline"><Phone size={14} aria-hidden />{o.restaurant.phone}</a> : null}
         </p>
         {o.phases.includes(o.status) ? <OrderTracker o={o} /> : null}
+        {o.rider && o.status === "out_for_delivery" ? <RiderCard rider={o.rider} /> : null}
         <OrderLines o={o} />
         {o.declineReason ? <p className="rounded-2xl bg-cream p-3 text-sm text-ink">Restaurant&apos;s reason: {o.declineReason}</p> : null}
         {o.payment ? (
@@ -402,6 +404,28 @@ function OrderTracker({ o }: { o: Order }) {
         })}
       </ol>
       {hint ? <p className="mt-3 text-sm font-semibold text-ink">{hint}</p> : null}
+    </div>
+  );
+}
+
+const LiveTripMap = dynamic(() => import("./live-trip-map").then((m) => m.LiveTripMap), { ssr: false, loading: () => <p className="text-sm text-muted">Loading map…</p> });
+
+/** Who is bringing the order, and where they are (the rider's phone shares GPS while on the way). */
+function RiderCard({ rider }: { rider: NonNullable<Order["rider"]> }) {
+  return (
+    <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
+      <div className="flex items-center gap-3">
+        {rider.photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={rider.photoUrl} alt={rider.name} className="size-14 shrink-0 rounded-full object-cover" />
+        ) : <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary-soft font-bold text-primary" aria-hidden>{rider.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>}
+        <div className="min-w-0 flex-1">
+          <p className="font-bold text-ink">{rider.name}</p>
+          <p className="text-sm text-muted">{rider.vehicle} · plate <span className="font-mono font-bold text-ink">{rider.plate}</span></p>
+        </div>
+        <a href={`tel:${rider.phone}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-bold text-primary"><Phone size={16} aria-hidden /> Call</a>
+      </div>
+      {rider.location ? <LiveTripMap pickup={null} dropoff={null} driver={rider.location} driverLabel="Rider" /> : <p className="text-sm text-muted">The rider&apos;s location shows here once they start sharing it.</p>}
     </div>
   );
 }

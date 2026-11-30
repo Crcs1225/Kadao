@@ -12,7 +12,9 @@ const labels: Record<Pin, string> = { pickup: "Pickup", dropoff: "Drop-off", dri
 const colors: Record<Pin, string> = { pickup: "#6753c9", dropoff: "#3A86FF", driver: "#16845b" };
 const kinds = ["pickup", "dropoff", "driver"] as const;
 
-export function LiveTripMap({ pickup, dropoff, driver }: MapPoints) {
+/** `driverLabel` names the moving pin ("Driver" for rides, "Rider" for restaurant deliveries). */
+export function LiveTripMap({ pickup, dropoff, driver, driverLabel = "Driver" }: MapPoints & { driverLabel?: string }) {
+  const label = (kind: Pin) => (kind === "driver" ? driverLabel : labels[kind]);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LibreMap | null>(null);
   const markers = useRef<Partial<Record<Pin, Marker>>>({});
@@ -69,8 +71,9 @@ export function LiveTripMap({ pickup, dropoff, driver }: MapPoints) {
       bounds.extend(position);
       const marker = markers.current[kind] ?? new Marker({ color: colors[kind] })
         .setLngLat(position).addTo(view);
-      marker.getElement().setAttribute("aria-label", labels[kind]);
-      marker.getElement().title = labels[kind];
+      const name = kind === "driver" ? driverLabel : labels[kind];
+      marker.getElement().setAttribute("aria-label", name);
+      marker.getElement().title = name;
       marker.setLngLat(position);
       markers.current[kind] = marker;
     }
@@ -80,7 +83,7 @@ export function LiveTripMap({ pickup, dropoff, driver }: MapPoints) {
       framedEndpoints.current = true;
       framedDriver.current = Boolean(driver);
     }
-  }, [pickup, dropoff, driver]);
+  }, [pickup, dropoff, driver, driverLabel]);
 
   if (unavailable) return <p role="status" className="text-sm text-muted">The live map needs WebGL. Trip details are still available below.</p>;
 
@@ -91,12 +94,12 @@ export function LiveTripMap({ pickup, dropoff, driver }: MapPoints) {
         <ul aria-label="Map pins" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           {kinds.filter((kind) => ({ pickup, dropoff, driver })[kind]).map((kind) => (
             <li key={kind} className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full" style={{ backgroundColor: colors[kind] }} /> {labels[kind]}
+              <span className="size-2.5 rounded-full" style={{ backgroundColor: colors[kind] }} /> {label(kind)}
             </li>
           ))}
         </ul>
         {driver && <button type="button" className="min-h-10 text-sm font-bold text-ink underline"
-          onClick={() => map.current?.jumpTo({ center: [driver.lng, driver.lat], zoom: 15 })}>Center on driver</button>}
+          onClick={() => map.current?.jumpTo({ center: [driver.lng, driver.lat], zoom: 15 })}>Center on {driverLabel.toLowerCase()}</button>}
       </div>
     </div>
   );

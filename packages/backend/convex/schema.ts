@@ -500,6 +500,10 @@ export default defineSchema({
       v.literal("served"), v.literal("no_show"), v.literal("declined"), v.literal("expired"), v.literal("cancelled"),
     ),
     chargeId: v.optional(v.id("gatewayCharges")),
+    /** Delivery: the restaurant's rider, the secret link the rider opens to share GPS, and the last position. */
+    riderId: v.optional(v.id("restaurantRiders")),
+    riderToken: v.optional(v.string()),
+    riderLocation: v.optional(v.object({ lat: v.number(), lng: v.number(), at: v.number() })),
     /** When each phase started (ms), for the customer's live order tracker. */
     phaseAt: v.optional(v.object({
       confirmed: v.optional(v.number()), preparing: v.optional(v.number()), cooking: v.optional(v.number()),
@@ -512,7 +516,21 @@ export default defineSchema({
   })
     .index("by_touristId", ["touristId"])
     .index("by_restaurantId_and_status", ["restaurantId", "status"])
-    .index("by_tenantId", ["tenantId"]),
+    .index("by_tenantId", ["tenantId"])
+    .index("by_riderToken", ["riderToken"]),
+
+  /** The restaurant's own delivery riders. Delivery is offered only by restaurants with an active rider. */
+  restaurantRiders: defineTable({
+    tenantId: v.id("tenants"),
+    restaurantId: v.id("restaurants"),
+    name: v.string(),
+    phone: v.string(),
+    /** Motorcycle or tricycle plate number, shown to the customer. */
+    plate: v.string(),
+    vehicle: v.string(),
+    photoId: v.optional(v.id("_storage")),
+    active: v.boolean(),
+  }).index("by_restaurantId", ["restaurantId"]),
 
   /** P2-16: an inquiry to book a restaurant's event space. No payment: the restaurant replies with its terms. */
   restaurantEvents: defineTable({

@@ -99,6 +99,7 @@ function Dashboard({ mine }: { mine: Mine }) {
       {r.status === "approved" ? <RestaurantOrders /> : null}
       {r.status === "approved" && r.acceptsEvents ? <RestaurantEvents /> : null}
       <ServicesSection mine={mine} />
+      <RidersSection mine={mine} />
       <ProfileSection mine={mine} />
       <MenuSection menu={mine.menu} />
     </>
@@ -313,6 +314,78 @@ function ServicesSection({ mine }: { mine: Mine }) {
         {saved ? <span role="status" className="text-sm text-success">Saved.</span> : null}
       </div>
     </Section>
+  );
+}
+
+type Rider = Mine["riders"][number];
+const emptyRider = { name: "", phone: "", plate: "", vehicle: "", active: true };
+
+/** The restaurant's own riders. Delivery is offered only with at least one active rider. */
+function RidersSection({ mine }: { mine: Mine }) {
+  const [editing, setEditing] = useState<Rider | "new" | null>(null);
+  const active = mine.riders.filter((r) => r.active).length;
+  return (
+    <Section title="Delivery riders" count={mine.riders.length} action={<button type="button" className={`${btn.primary} inline-flex items-center gap-2`} onClick={() => setEditing("new")}><Plus size={16} aria-hidden /> Add rider</button>}>
+      <p className="mb-3 text-sm text-muted">Delivery uses your own riders. When an order goes out, you pick the rider and send them a link: their phone shares its location with the customer until you mark the order delivered. Customers see the rider&apos;s name, photo, vehicle and plate.{active === 0 ? " Add an active rider before turning on delivery." : ""}</p>
+      {editing ? <RiderForm rider={editing === "new" ? null : editing} onDone={() => setEditing(null)} /> : null}
+      {mine.riders.length === 0 ? <p className="text-sm text-muted">No riders yet.</p> : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {mine.riders.map((r) => (
+            <li key={r._id} className="flex items-center gap-3 rounded-card border border-line bg-white p-3">
+              <RiderAvatar url={r.photoUrl} name={r.name} />
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-ink">{r.name} {r.active ? null : <Pill tone="neutral">Inactive</Pill>}</p>
+                <p className="text-xs text-muted">{r.vehicle} · {r.plate} · {r.phone}</p>
+              </div>
+              <button type="button" aria-label={`Edit ${r.name}`} className={btn.outline} onClick={() => setEditing(r)}><Pencil size={16} aria-hidden /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+export function RiderAvatar({ url, name }: { url: string | null; name: string }) {
+  return url ? (
+    // Convex storage URL (signed), so a plain <img>.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url} alt={name} className="size-12 shrink-0 rounded-full object-cover" />
+  ) : <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-primary" aria-hidden>{name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>;
+}
+
+function RiderForm({ rider, onDone }: { rider: Rider | null; onDone: () => void }) {
+  const save = useMutation(api.restaurants.saveRider);
+  const getUrl = useMutation(api.restaurants.generateUploadUrl);
+  const setPhoto = useMutation(api.restaurants.setRiderPhoto);
+  const { error, pending, run } = useAction();
+  const [form, setForm] = useState(rider ? { name: rider.name, phone: rider.phone, plate: rider.plate, vehicle: rider.vehicle, active: rider.active } : emptyRider);
+  const [file, setFile] = useState<File | null>(null);
+  const text = (key: "name" | "phone" | "plate" | "vehicle", label: string, placeholder: string) => (
+    <label className="block text-sm font-semibold text-ink">{label}<input className={`${field} mt-1`} value={form[key]} placeholder={placeholder} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>
+  );
+  return (
+    <div className="mb-4 space-y-3 rounded-card border border-line bg-cream p-4">
+      {error ? <Alert>{error}</Alert> : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {text("name", "Full name", "Juan Dela Cruz")}
+        {text("phone", "Mobile number", "0917 123 4567")}
+        {text("plate", "Plate number", "AB 1234")}
+        {text("vehicle", "Vehicle", "Red Honda motorcycle")}
+        <label className="block text-sm font-semibold text-ink">Photo (shown to customers)
+          <input type="file" accept="image/*" className="mt-1 block w-full text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </label>
+        <label className="flex items-center gap-3 text-sm font-semibold text-ink"><input type="checkbox" className="size-5 accent-primary" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active (can be assigned)</label>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(async () => {
+          const riderId = await save({ ...(rider ? { riderId: rider._id } : {}), ...form });
+          if (file) await setPhoto({ riderId, photoId: await upload(() => getUrl({}), file) });
+          onDone();
+        })}>{pending ? "Saving…" : "Save rider"}</button>
+        <button type="button" className={btn.outline} disabled={pending} onClick={onDone}>Cancel</button>
+      </div>
+    </div>
   );
 }
 

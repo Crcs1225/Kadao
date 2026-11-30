@@ -94,17 +94,49 @@ describe("order phases the customer follows", () => {
     const owner = await signInAs(t, "restaurant");
     await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
     const seen = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       await owner.mutation(api.restaurantOrders.advance, { orderId });
       seen.push((await tourist.query(api.restaurantOrders.get, { orderId })).status);
     }
+    // Out for delivery needs one of the restaurant's own riders.
+    await expect(owner.mutation(api.restaurantOrders.advance, { orderId })).rejects.toThrow(/rider_not_found/);
+    const rider = (await owner.query(api.restaurants.mine, {}))!.riders[0]!;
+    await owner.mutation(api.restaurantOrders.advance, { orderId, riderId: rider._id });
+    seen.push((await tourist.query(api.restaurantOrders.get, { orderId })).status);
     expect(seen).toEqual(["preparing", "cooking", "ready", "out_for_delivery"]);
+
+    // The rider opens the link and shares GPS; the customer sees the rider and the position.
+    const token = (await owner.query(api.restaurantOrders.inbox, {})).find((x) => x._id === orderId)!.riderToken!;
+    expect(await t.query(api.restaurantOrders.riderJob, { token })).toMatchObject({ address: "Puerto del Sol, Patar", customer: "Marc" });
+    await expect(t.mutation(api.restaurantOrders.riderPing, { token, lat: 40.7, lng: -74 })).rejects.toThrow(/invalid_location/);
+    await t.mutation(api.restaurantOrders.riderPing, { token, lat: 16.39, lng: 119.89 });
+    expect((await tourist.query(api.restaurantOrders.get, { orderId })).rider).toMatchObject({ name: rider.name, plate: rider.plate, location: { lat: 16.39, lng: 119.89 } });
+    expect(await t.query(api.restaurantOrders.riderJob, { token: "0".repeat(36) })).toBeNull();
     await expect(owner.mutation(api.restaurantOrders.advance, { orderId })).rejects.toThrow(/invalid_order_step/);
     await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" });
     const done = await tourist.query(api.restaurantOrders.get, { orderId });
     expect(done.status).toBe("served");
+    expect(done.rider?.location).toBeNull();
+    // The rider's link stops working once delivered.
+    expect(await t.query(api.restaurantOrders.riderJob, { token })).toBeNull();
     expect(Object.keys(done.phaseAt).sort()).toEqual(["confirmed", "cooking", "out_for_delivery", "preparing", "ready", "served"]);
     const titles = await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).map((n) => n.title));
     expect(titles).toEqual(expect.arrayContaining(["Order cooking", "Order ready", "Order on the way"]));
   });
 });
+
+describe("restaurant riders", () => {
+  it("delivery needs an active rider; riders are validated and private to their restaurant", async () => {
+    const t = await seededBackend();
+    const venue = await signInAs(t, "venue");
+    const settings = { acceptsPreorders: true, fulfillment: { dineIn: false, pickup: true, delivery: true }, deliveryFee: 3000, deliveryArea: "Poblacion", acceptsEvents: true, eventCapacity: 120, eventDetails: "" };
+    await expect(venue.mutation(api.restaurants.updateServices, settings)).rejects.toThrow(/invalid_services/);
+    await expect(venue.mutation(api.restaurants.saveRider, { name: "Ben", phone: "abc", plate: "XY 1", vehicle: "Motorcycle", active: true })).rejects.toThrow(/invalid_rider/);
+    const riderId = await venue.mutation(api.restaurants.saveRider, { name: "Ben Ramos", phone: "0917 555 1234", plate: "xy 9012", vehicle: "Motorcycle", active: true });
+    expect((await venue.query(api.restaurants.mine, {}))!.riders[0]).toMatchObject({ phone: "09175551234", plate: "XY 9012" });
+    await venue.mutation(api.restaurants.updateServices, settings);
+    const kubo = await signInAs(t, "restaurant");
+    await expect(kubo.mutation(api.restaurants.saveRider, { riderId, name: "Ben Ramos", phone: "09175551234", plate: "XY 9012", vehicle: "Motorcycle", active: false })).rejects.toThrow(/rider_not_found/);
+  });
+});
+

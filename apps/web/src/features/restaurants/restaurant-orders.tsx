@@ -2,6 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
+import type { Id } from "@kadao/backend/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
@@ -52,6 +53,8 @@ export function RestaurantOrders() {
 function OrderCard({ o }: { o: Order }) {
   const respond = useMutation(api.restaurantOrders.respond);
   const advance = useMutation(api.restaurantOrders.advance);
+  const riders = useQuery(api.restaurants.mine, {})?.riders ?? [];
+  const [riderId, setRiderId] = useState("");
   const complete = useMutation(api.restaurantOrders.complete);
   const { error, pending, run } = useAction();
   const [declining, setDeclining] = useState(false);
@@ -90,7 +93,16 @@ function OrderCard({ o }: { o: Order }) {
             </div>
           </div>
         ) : null}
-        {o.next ? <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => advance({ orderId: o._id }))}>{NEXT_LABEL[o.next] ?? "Next step"}</button> : null}
+        {o.next === "out_for_delivery" ? (
+          <span className="flex w-full flex-wrap items-center gap-2">
+            <select className={`${field} w-auto min-w-48`} value={riderId} onChange={(e) => setRiderId(e.target.value)} aria-label="Rider for this delivery">
+              <option value="">Choose a rider…</option>
+              {riders.filter((r) => r.active).map((r) => <option key={r._id} value={r._id}>{r.name} · {r.plate}</option>)}
+            </select>
+            <button type="button" className={btn.primary} disabled={pending || !riderId} onClick={() => void run(() => advance({ orderId: o._id, riderId: riderId as Id<"restaurantRiders"> }))}>Send out for delivery</button>
+          </span>
+        ) : o.next ? <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => advance({ orderId: o._id }))}>{NEXT_LABEL[o.next] ?? "Next step"}</button> : null}
+        {o.status === "out_for_delivery" && o.riderToken ? <RiderLink o={o} token={o.riderToken} /> : null}
         {o.status === "ready" || o.status === "out_for_delivery" ? <button type="button" className={btn.soft} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "served" }))}>{{ dine_in: "Served", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment]}</button> : null}
         {o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery" ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</button> : null}
       </div>
@@ -146,6 +158,23 @@ function EventCard({ e }: { e: EventRow }) {
         </div>
       ) : null}
     </li>
+  );
+}
+
+/** The link the rider opens to share GPS with the customer: copy it or text it to the rider. */
+function RiderLink({ o, token }: { o: Order; token: string }) {
+  const [copied, setCopied] = useState(false);
+  const url = typeof window === "undefined" ? `/rider/${token}` : `${window.location.origin}/rider/${token}`;
+  const sms = `sms:${o.rider?.phone ?? ""}?body=${encodeURIComponent(`Kadao delivery ${o.code}: open ${url} and tap "Start sharing my location".`)}`;
+  return (
+    <div className="w-full rounded-input border border-line bg-cream p-3 text-sm">
+      <p className="font-semibold text-ink">Out with {o.rider?.name ?? "your rider"}{o.rider?.location ? " · sharing location" : " · not sharing location yet"}</p>
+      <p className="mt-1 break-all text-xs text-muted">{url}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className={btn.outline} onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true)); }}>{copied ? "Copied" : "Copy rider link"}</button>
+        <a className={btn.outline} href={sms}>Text it to the rider</a>
+      </div>
+    </div>
   );
 }
 

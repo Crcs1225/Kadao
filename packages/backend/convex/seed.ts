@@ -614,6 +614,14 @@ export async function seedDemo(ctx: MutationCtx) {
       dishIds.push(ids);
     }
 
+    // Kubo sa Dagat delivers with its own riders (sample names and plates for the demo).
+    for (const [name, phone, plate, vehicle] of [
+      ["Jun Dela Cruz", "09171234567", "AB 1234", "Red Honda TMX motorcycle"],
+      ["Rhea Soriano", "09181234567", "CD 5678", "Blue Yamaha Mio scooter"],
+    ] as const) {
+      await ctx.db.insert("restaurantRiders", { tenantId, restaurantId: restaurantIds[0]!, name, phone, plate, vehicle, active: true });
+    }
+
     // Example history for the demo tourist: a served pickup order (paid through the mock gateway)
     // and an event inquiry waiting for the venue's answer.
     const kubo = restaurantIds[0]!;
@@ -647,7 +655,7 @@ export async function seedDemo(ctx: MutationCtx) {
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "rideCatalogPlaces", "liveTripLocations", "reviews", "reports",
-  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantOrders", "restaurantEvents", "gatewayCharges",
+  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {

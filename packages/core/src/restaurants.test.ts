@@ -40,7 +40,8 @@ describe("restaurant services", () => {
   });
   it("needs at least one way to serve pre-orders, a delivery area for delivery and a capacity for events", () => {
     expect(serviceSettingsProblems({ ...base, fulfillment: { dineIn: false, pickup: false, delivery: false } })).toEqual(["fulfillment"]);
-    expect(serviceSettingsProblems({ ...base, fulfillment: { dineIn: false, pickup: false, delivery: true }, deliveryFee: pesos(40) })).toEqual(["deliveryArea"]);
+    expect(serviceSettingsProblems({ ...base, fulfillment: { dineIn: false, pickup: false, delivery: true }, deliveryFee: pesos(40), activeRiders: 1 })).toEqual(["deliveryArea"]);
+    expect(serviceSettingsProblems({ ...base, fulfillment: { dineIn: true, pickup: false, delivery: true }, deliveryArea: "Patar" })).toEqual(["riders"]);
     expect(serviceSettingsProblems({ ...base, deliveryFee: pesos(600) })).toEqual(["deliveryFee"]);
     expect(serviceSettingsProblems({ ...base, acceptsEvents: true, eventCapacity: 1 })).toEqual(["eventCapacity"]);
     expect(serviceSettingsProblems({ ...base, acceptsEvents: true, eventCapacity: 40 })).toEqual([]);

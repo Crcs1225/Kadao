@@ -138,6 +138,16 @@ async function ownRestaurant(ctx: QueryCtx) {
   return { me, restaurant };
 }
 
+const MAX_RIDERS = 30;
+
+async function ridersOf(ctx: QueryCtx, restaurantId: Id<"restaurants">) {
+  return await ctx.db.query("restaurantRiders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", restaurantId)).take(MAX_RIDERS);
+}
+
+export async function presentRider(ctx: QueryCtx, r: Doc<"restaurantRiders">) {
+  return { _id: r._id, name: r.name, phone: r.phone, plate: r.plate, vehicle: r.vehicle, active: r.active, photoUrl: await photoUrl(ctx, r.photoId) };
+}
+
 /** The owner's restaurant and full menu (null until they create the listing). */
 export const mine = query({
   args: {},
@@ -150,7 +160,51 @@ export const mine = query({
         phone: r.phone, status: r.status, photoUrl: await photoUrl(ctx, r.photoId), ...restaurantServices(r),
       },
       menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
+      riders: await Promise.all((await ridersOf(ctx, r._id)).map((x) => presentRider(ctx, x))),
     };
+  },
+});
+
+const riderFields = { name: v.string(), phone: v.string(), plate: v.string(), vehicle: v.string(), active: v.boolean() };
+
+/** Add a rider, or change one (`riderId`). The customer sees the name, photo, vehicle and plate during delivery. */
+export const saveRider = mutation({
+  args: { riderId: v.optional(v.id("restaurantRiders")), ...riderFields },
+  returns: v.id("restaurantRiders"),
+  handler: async (ctx, args) => {
+    const { restaurant } = await ownRestaurant(ctx);
+    const name = args.name.trim();
+    const phone = args.phone.replace(/[\s-]/g, "");
+    const plate = args.plate.trim().toUpperCase();
+    const vehicle = args.vehicle.trim();
+    if (name.length < 2 || name.length > 60 || !/^\+?\d{7,15}$/.test(phone) || !/^[A-Z0-9 -]{3,12}$/.test(plate) || vehicle.length < 2 || vehicle.length > 40) {
+      throw new ConvexError({ code: "invalid_rider" });
+    }
+    const fields = { name, phone, plate, vehicle, active: args.active };
+    if (args.riderId) {
+      const rider = await ctx.db.get("restaurantRiders", args.riderId);
+      if (!rider || rider.restaurantId !== restaurant._id) throw new ConvexError({ code: "rider_not_found" });
+      const othersActive = (await ridersOf(ctx, restaurant._id)).filter((r) => r.active && r._id !== rider._id).length;
+      // Delivery is promised to customers: keep at least one active rider while it is on.
+      if (!fields.active && othersActive === 0 && restaurant.fulfillment?.delivery) throw new ConvexError({ code: "last_rider" });
+      await ctx.db.patch("restaurantRiders", rider._id, fields);
+      return rider._id;
+    }
+    if ((await ridersOf(ctx, restaurant._id)).length >= MAX_RIDERS) throw new ConvexError({ code: "invalid_rider" });
+    return await ctx.db.insert("restaurantRiders", { tenantId: restaurant.tenantId, restaurantId: restaurant._id, ...fields });
+  },
+});
+
+export const setRiderPhoto = mutation({
+  args: { riderId: v.id("restaurantRiders"), photoId: v.union(v.id("_storage"), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { restaurant } = await ownRestaurant(ctx);
+    const rider = await ctx.db.get("restaurantRiders", args.riderId);
+    if (!rider || rider.restaurantId !== restaurant._id) throw new ConvexError({ code: "rider_not_found" });
+    await replacePhoto(ctx, rider.photoId, args.photoId);
+    await ctx.db.patch("restaurantRiders", rider._id, { photoId: args.photoId ?? undefined });
+    return null;
   },
 });
 
@@ -187,7 +241,8 @@ export const updateServices = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { restaurant } = await ownRestaurant(ctx);
-    const problems = serviceSettingsProblems(args);
+    const activeRiders = (await ridersOf(ctx, restaurant._id)).filter((r) => r.active).length;
+    const problems = serviceSettingsProblems({ ...args, activeRiders });
     if (problems.length) throw new ConvexError({ code: "invalid_services", fields: problems });
     await ctx.db.patch("restaurants", restaurant._id, {
       ...args, deliveryArea: args.deliveryArea.trim(), eventDetails: args.eventDetails.trim(),
