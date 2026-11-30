@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { MobileDrawer } from "@/components/ui/mobile-drawer";
 import { allowedConsoles } from "@/lib/consoles";
 import { SignOutButton } from "@/features/auth/sign-out-button";
+import { AppIcon } from "@/components/ui/app-icon";
 
 /**
  * Console layout. Desktop: a fixed left sidebar. Phone and small tablet: a top bar whose menu
@@ -45,7 +46,8 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
     </>
   );
   const brand = (
-    <Link href="/console" className="py-2 font-extrabold text-ink">
+    <Link href="/console" className="flex items-center gap-2 py-2 font-extrabold text-ink">
+      <AppIcon size={32} />
       Kadao
     </Link>
   );

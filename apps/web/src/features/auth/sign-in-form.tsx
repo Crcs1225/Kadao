@@ -11,7 +11,7 @@ import {
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@kadao/backend/api";
 import { useMutation } from "convex/react";
-import { Eye, EyeOff, MapPin } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -19,6 +19,7 @@ import { Card } from "@/components/ui/card";
 import { Alert, btn, field } from "@/components/ui/console-ui";
 import { cn } from "@/lib/cn";
 import { touristReturnPath } from "@/lib/consoles";
+import { AppIcon } from "@/components/ui/app-icon";
 
 /**
  * Demo buttons sign in with the shared demo password. Shown in development; in a production build
@@ -98,7 +99,7 @@ export function SignInForm() {
     <main className="flex flex-1 items-center justify-center bg-cream px-4 py-8 sm:p-10">
       <div className="w-full max-w-md space-y-5">
         <Link href="/" className="mx-auto flex w-fit items-center gap-2 text-xl font-extrabold tracking-tight text-ink">
-          <span className="grid size-9 place-items-center rounded-xl bg-primary text-white"><MapPin size={20} aria-hidden="true" /></span>
+          <AppIcon size={36} />
           Kadao
         </Link>
         <Card className="space-y-6 p-6 sm:p-8">

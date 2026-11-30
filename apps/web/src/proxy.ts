@@ -20,7 +20,11 @@ export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated
   const authenticated = await isAuthenticated();
   const isSignIn = pathname === "/sign-in";
   if (isSignIn && !authenticated) return;
-  if (!authenticated) return nextjsProxyRedirect(request, "/sign-in");
+  if (!authenticated) {
+    // Keep where the tourist was going (for example their restaurant cart) through sign-in.
+    const returnTo = touristReturnPath(pathname);
+    return nextjsProxyRedirect(request, returnTo ? `/sign-in?returnTo=${encodeURIComponent(returnTo)}` : "/sign-in");
+  }
 
   const section = roleForPath(pathname);
   const isConsoleHome = pathname === CONSOLE_HOME;
@@ -48,5 +52,5 @@ export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated
 
 export const config = {
   // Auth handlers set their own cookies. The image optimizer fetches public assets without a session.
-  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|(?:landing|stay-demo|tour-stops)/).*)"],
+  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|kadao-icon.png|icon-192.png|icon-512.png|(?:landing|stay-demo|tour-stops)/).*)"],
 };

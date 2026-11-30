@@ -110,6 +110,12 @@ const MESSAGES: Record<string, string> = {
   dish_unavailable: "A dish in your order is no longer available. Update your order.",
   invalid_order: "Check your order: add at least one dish.",
   order_not_found: "This order no longer exists.",
+  fulfillment_unavailable: "This restaurant does not offer that option. Choose dine-in, pickup or delivery from the ones shown.",
+  invalid_delivery_address: "Enter the delivery address (building, street or resort name, and barangay).",
+  invalid_services: "Check the settings: choose at least one way to serve pre-orders, a delivery area for delivery, and a capacity for events.",
+  events_unavailable: "This place is not taking event inquiries right now.",
+  invalid_event_time: "Pick a date at least a day ahead and within the next 6 months.",
+  invalid_occasion: "Say what the event is (for example: birthday, reunion).",
   restaurant_not_taking_orders: "This restaurant is not taking pre-orders right now.",
   order_too_late: "Your visit is too soon to pay now. Order again with a later time.",
   invalid_order_step: "This order is not at that step.",
@@ -167,6 +173,7 @@ export function errorText(e: unknown): string {
     if (data.code === "credit_insufficient" && typeof (e.data as { balance?: unknown }).balance === "number") {
       return `The amount is more than the credit available (₱${((e.data as { balance: number }).balance / 100).toFixed(2)}).`;
     }
+    if (data.code === "invalid_event_guests") return `Enter the number of guests (2 to ${(e.data as { max?: number }).max ?? 2}).`;
     if (data.code === "record_in_use") return `This record is still used by ${(e.data as { usedBy?: string }).usedBy ?? "other records"}, so it cannot be deleted.`;
     if (data.code === "invalid_setting" && data.setting) return `“${data.setting}” is out of range${data.min !== undefined ? ` (${data.min}–${data.max})` : ""}.`;
     return MESSAGES[data.code] ?? data.code;

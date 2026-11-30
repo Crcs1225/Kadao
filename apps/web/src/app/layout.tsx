@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 
@@ -13,9 +13,12 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Kadao Console",
-  description: "Resort, TODA, admin, LGU and accountant consoles",
+  title: "Kadao",
+  description: "Rides, tours, stays and restaurants in Bolinao, and the consoles that run them.",
+  applicationName: "Kadao",
 };
+
+export const viewport: Viewport = { themeColor: "#3d8bff" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Banknote, ChartNoAxesColumn, LayoutDashboard, LogOut, MapPin, MessageSquare, Settings, ShieldAlert, UserCheck, Users, Building2, Database, History, Table2, Undo2, Wallet, UtensilsCrossed } from "lucide-react";
+import { Banknote, ChartNoAxesColumn, LayoutDashboard, LogOut, MessageSquare, Settings, ShieldAlert, UserCheck, Users, Building2, Database, History, Table2, Undo2, Wallet, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { MobileDrawer } from "@/components/ui/mobile-drawer";
 import { SidebarGroup } from "@/components/ui/sidebar-group";
 import { SignOutButton } from "@/features/auth/sign-out-button";
+import { AppIcon } from "@/components/ui/app-icon";
 
 const navigation = [
   {
@@ -61,7 +62,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const brand = (
     <Link href="/admin" className="flex min-w-0 items-center gap-2">
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-white"><MapPin size={20} aria-hidden="true" /></span>
+      <AppIcon size={32} />
       <span className="text-xl font-bold tracking-tighter text-primary">Kadao</span>
       <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold uppercase text-primary">Admin</span>
     </Link>
