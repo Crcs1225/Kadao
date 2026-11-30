@@ -1,11 +1,12 @@
 "use client";
 
+import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { api } from "@kadao/backend/api";
-import { useQuery } from "convex/react";
+import { usePaginatedQuery } from "convex/react";
 import { BadgeCheck, Banknote, Car, Hash, Map as MapIcon, Phone, ShieldAlert, Star, UserCheck, Wallet } from "lucide-react";
 import Link from "next/link";
 
-import { manilaToday, pesoExact } from "@/lib/format";
+import { pesoExact } from "@/lib/format";
 
 import { AppNote, Band, PageHero, TENANT } from "./site-parts";
 
@@ -111,13 +112,14 @@ export function GuidesPage() {
 
 /** P2-01: verified guides with a valid certificate, best rated first. */
 function LocalGuides() {
-  const guides = useQuery(api.guides.list, { tenantSlug: TENANT, onDate: manilaToday() });
+  const { results, status, loadMore } = usePaginatedQuery(api.guides.directory, { tenantSlug: TENANT }, { initialNumItems: 15 });
+  const guides = [...results].sort((a, b) => b.rating - a.rating);
   return (
     <Band id="local-guides" title="Local guides" intro="Every guide here holds a valid LGU tourism certificate checked by the Kadao admin. You pay the guide in cash on the day.">
-      {guides === undefined ? (
+      {status === "LoadingFirstPage" ? (
         <p className="text-muted">Loading guides…</p>
       ) : guides.length === 0 ? (
-        <p className="text-muted">No guides are available right now.</p>
+        <p className="text-muted">{status === "Exhausted" ? "No guides are available right now." : "No guides in the results loaded so far."}</p>
       ) : (
         <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {guides.map((g) => (
@@ -151,6 +153,7 @@ function LocalGuides() {
           ))}
         </ul>
       )}
+      <LoadOlder status={status} onLoad={() => loadMore(15)} label="Show more guides" />
     </Band>
   );
 }

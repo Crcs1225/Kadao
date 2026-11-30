@@ -4,10 +4,10 @@ import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
+import { env, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { notify, refundToCredit, withdrawOffers } from "./lib/booking";
-import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
+import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
 import { dispatchWaiting } from "./lib/dispatch";
 import { appendCredit, availableCredit } from "./lib/ledger";
 import { oneWayQuote, ridePlaces } from "./lib/rideRoutes";
@@ -69,7 +69,11 @@ export const createRide = mutation({
       kind: "ride",
       status: "pending_payment",
       pickup: origin?.name ?? cleanPickup(args.pickup),
-      ...(origin && destination ? { pickupPlace: origin.id, dropoffName: destination.name } : {}),
+      ...(origin && destination ? {
+        pickupPlace: origin.id, dropoffName: destination.name,
+        ...(origin.location ? { pickupLocation: origin.location } : {}),
+        ...(destination.location ? { dropoffLocation: destination.location } : {}),
+      } : {}),
       ...(args.pickupAt !== null ? { pickupAt } : {}),
       destinationSlug: args.destinationSlug,
       tourId: null,
@@ -90,7 +94,7 @@ export const createRide = mutation({
 });
 
 /** An unpaid booking can be paid until this long after its pickup time ("now" rides: after booking). */
-export const UNPAID_EXPIRY_MS = 30 * 60 * 1000;
+export { UNPAID_EXPIRY_MS } from "./lib/bookingRules";
 
 /**
  * Demo checkout: pays the booking fee (never the fare — that is cash to the driver).
@@ -109,7 +113,7 @@ export const payBookingFee = mutation({
     const { me, booking } = await ownBooking(ctx, args.bookingId);
     if (booking.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
     // Paying hours later would send a driver to a pickup time that is long past (and an old quote).
-    if (Date.now() > (booking.pickupAt ?? booking._creationTime) + UNPAID_EXPIRY_MS) throw new ConvexError({ code: "booking_expired" });
+    if (Date.now() >= unpaidExpiresAt(booking)) throw new ConvexError({ code: "booking_expired" });
 
     const fee = booking.quote.bookingFee + booking.quote.deposit;
     const credit = await availableCredit(ctx, me._id);
@@ -117,6 +121,9 @@ export const payBookingFee = mutation({
     const toCharge = fee - creditApplied;
     // The credit was spent elsewhere since the app checked: nothing is written, the tourist chooses again.
     if (args.creditOnly && toCharge > 0) throw new ConvexError({ code: "credit_insufficient" });
+    if (toCharge > 0 && env.DEMO_MODE !== "true" && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL)) {
+      throw new ConvexError({ code: "payment_provider_unavailable" });
+    }
     const reference = `DEMO-${args.method.toUpperCase()}-${booking.tripCode}`;
 
     if (args.simulateFailure && toCharge > 0) {
@@ -163,6 +170,24 @@ export const dispatchScheduledRide = internalMutation({
 });
 
 /** Tourist cancels before a driver accepts: the paid fee becomes in-app credit. */
+export const expireUnassigned = internalMutation({
+  args: { bookingId: v.id("bookings") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    const booking = await ctx.db.get("bookings", bookingId);
+    if (!booking || booking.status !== "offering" || booking.dispatchScheduled ||
+        booking.dispatchDeadline === undefined || Date.now() < booking.dispatchDeadline) return null;
+    await ctx.db.patch("bookings", bookingId, { status: "cancelled" });
+    const credited = await refundToCredit(ctx, booking);
+    await withdrawOffers(ctx, booking);
+    await notify(ctx, booking, "No driver available", credited > 0
+      ? "The dispatch window ended. Your booking fee was returned as credit."
+      : "The dispatch window ended without a driver.");
+    await dispatchWaiting(ctx, booking.terminalId);
+    return null;
+  },
+});
+
 export const cancel = mutation({
   args: { bookingId: v.id("bookings") },
   handler: async (ctx, args) => {
@@ -232,6 +257,78 @@ export const get = query({
       .filter((q) => q.eq(q.field("status"), "paid"))
       .first();
     return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null };
+  },
+});
+
+const liveLocationArgs = { bookingId: v.id("bookings") };
+const trackable = (status: Doc<"bookings">["status"]) => status === "accepted" || status === "in_progress";
+
+const livePointFor = (ctx: QueryCtx, bookingId: Id<"bookings">) =>
+  ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).unique();
+
+async function locationDriver(ctx: QueryCtx, bookingId: Id<"bookings">) {
+  const profile = await requirePermission(ctx, "trip:run");
+  const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", profile._id)).unique();
+  const booking = await ctx.db.get("bookings", bookingId);
+  if (!driver || !booking || booking.driverId !== driver._id || booking.tenantId !== profile.tenantId) {
+    throw new ConvexError({ code: "booking_not_found" });
+  }
+  return { driver, booking };
+}
+
+export const updateLiveLocation = mutation({
+  args: { ...liveLocationArgs, lat: v.number(), lng: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { bookingId, lat, lng }) => {
+    const { driver, booking } = await locationDriver(ctx, bookingId);
+    if (driver.status !== "approved" || !trackable(booking.status)) throw new ConvexError({ code: "trip_location_unavailable" });
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      throw new ConvexError({ code: "invalid_trip_location" });
+    }
+    const current = await livePointFor(ctx, bookingId);
+    const updatedAt = Date.now();
+    if (current && updatedAt - current.updatedAt < 4_000) return null;
+    if (current) await ctx.db.patch("liveTripLocations", current._id, { driverId: driver._id, lat, lng, updatedAt });
+    else await ctx.db.insert("liveTripLocations", { bookingId, driverId: driver._id, lat, lng, updatedAt });
+    return null;
+  },
+});
+
+export const stopLiveLocation = mutation({
+  args: liveLocationArgs,
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    const { driver } = await locationDriver(ctx, bookingId);
+    const current = await livePointFor(ctx, bookingId);
+    if (current?.driverId === driver._id) await ctx.db.delete("liveTripLocations", current._id);
+    return null;
+  },
+});
+
+export const tripMap = query({
+  args: liveLocationArgs,
+  handler: async (ctx, { bookingId }) => {
+    const { booking } = await ownBooking(ctx, bookingId);
+    if (!trackable(booking.status)) return null;
+    const current = await livePointFor(ctx, bookingId);
+    return {
+      pickup: booking.pickupLocation ?? null,
+      dropoff: booking.dropoffLocation ?? null,
+      driver: current && current.driverId === booking.driverId
+        ? { lat: current.lat, lng: current.lng, updatedAt: current.updatedAt } : null,
+    };
+  },
+});
+
+export const purgeOldLiveLocations = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const cutoff = Date.now() - 15 * 60_000;
+    const old = await ctx.db.query("liveTripLocations").withIndex("by_updatedAt", (q) => q.lt("updatedAt", cutoff)).take(200);
+    for (const point of old) await ctx.db.delete("liveTripLocations", point._id);
+    if (old.length === 200) await ctx.scheduler.runAfter(0, internal.bookings.purgeOldLiveLocations, {});
+    return null;
   },
 });
 

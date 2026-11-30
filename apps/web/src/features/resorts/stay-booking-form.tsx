@@ -1,0 +1,93 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import type { Id } from "@kadao/backend/dataModel";
+import { useMutation, useQuery } from "convex/react";
+import { ReceiptText } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+
+import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
+import { errorText } from "@/lib/errors";
+import { manilaToday, pesoExact } from "@/lib/format";
+
+import { StayDatePicker, type StayDates } from "./stay-date-picker";
+
+type Room = { _id: Id<"rooms">; name: string; capacity: number };
+
+export function StayBookingForm({ resortId, room }: { resortId: Id<"resorts">; room: Room }) {
+  const profile = useQuery(api.me.profile, {});
+  const [selection, setSelection] = useState<StayDates>({ checkIn: "", checkOut: "" });
+  const today = manilaToday();
+  const [guests, setGuests] = useState("1");
+  const [feedback, setFeedback] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const request = useMutation(api.resorts.request);
+  const { checkIn, checkOut } = selection;
+  const dates = checkIn >= today && checkOut > checkIn ? selection : null;
+  const nights = dates ? (Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000 : 0;
+  const quote = useQuery(api.resorts.quoteStay, dates ? { resortId, roomId: room._id, ...dates } : "skip");
+
+  async function submit() {
+    if (!dates || !quote?.available || busy || sent) return;
+    setBusy(true);
+    setFeedback("");
+    try {
+      await request({ resortId, roomId: room._id, ...dates, guests: Number(guests), expectedTotal: quote.total });
+      setSent(true);
+    } catch (failure) {
+      setFeedback(errorText(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={`${card} min-w-0 space-y-4 p-4 sm:p-6`} aria-labelledby="stay-dates">
+      <h2 id="stay-dates" className="text-xl font-extrabold">Dates for {room.name}</h2>
+      <StayDatePicker resortId={resortId} roomId={room._id} dates={selection} today={today} disabled={busy}
+        onChange={(value) => { setSelection(value); setSent(false); setFeedback(""); }} />
+      {checkIn && checkIn < today ? <ErrorNote>Check-in must be today or later.</ErrorNote> :
+        checkIn && !dates && <p role="status" className="rounded-xl bg-primary-soft p-3 text-sm text-ink">
+          Choose a checkout date after your check-in date.
+        </p>}
+      <label className="block text-sm font-bold">Guests (max {room.capacity})
+        <input className={`${input} mt-1`} type="number" min="1" max={room.capacity} value={guests}
+          onChange={(event) => setGuests(event.target.value)} disabled={busy || sent} />
+      </label>
+      {dates && <p className="text-sm font-semibold">{dates.checkIn} to {dates.checkOut}</p>}
+      {dates && quote === undefined && <p role="status" className="text-sm text-muted">Checking availability...</p>}
+      {dates && quote === null && <ErrorNote>Choose between 1 and 30 nights.</ErrorNote>}
+      {quote && (quote.available ? (
+        <section aria-label="Stay quote" className="rounded-2xl border border-accent/60 bg-white px-4 py-3 text-ink">
+          <h3 className="flex items-center gap-2 border-b border-line pb-3 font-extrabold">
+            <ReceiptText size={18} className="text-primary" aria-hidden /> Stay quote
+          </h3>
+          <dl className="space-y-2 pt-3 text-sm">
+            <div className="flex justify-between gap-3">
+              <dt className="min-w-0 text-muted">{nights} {nights === 1 ? "night" : "nights"} at {pesoExact(quote.nightlyRate)}</dt>
+              <dd className="shrink-0 font-semibold tabular-nums">{pesoExact(quote.total + quote.discount)}</dd>
+            </div>
+            {quote.discount > 0 && <div className="flex justify-between gap-3 text-success">
+              <dt className="min-w-0 break-words">{quote.promoName ?? "Promotion"}</dt>
+              <dd className="shrink-0 font-bold tabular-nums">-{pesoExact(quote.discount)}</dd>
+            </div>}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-dashed border-accent pt-3">
+              <dt className="font-extrabold">Stay total</dt>
+              <dd className="text-xl font-extrabold tabular-nums">{pesoExact(quote.total)}</dd>
+            </div>
+          </dl>
+        </section>
+      ) : <ErrorNote>One or more nights are full. Choose different dates or another room.</ErrorNote>)}
+      {feedback && <ErrorNote>{feedback}</ErrorNote>}
+      {sent ? <p role="status" className="text-sm font-semibold">Request sent. <Link href="/dashboard/stays/requests" className="underline">Track it in My stays</Link>.</p> :
+        profile === undefined ? null : !profile ? <Link href={`/sign-in?returnTo=${encodeURIComponent(`/resorts/${resortId}`)}`} className={button.primary}>Sign in to request a stay</Link> :
+          profile.activeRole !== "tourist" ? <p className="text-sm text-muted">Use a tourist account to request a stay.</p> :
+          <button type="button" className={`${button.primary} w-full`} disabled={!quote?.available || busy ||
+            !Number.isInteger(Number(guests)) || Number(guests) < 1 || Number(guests) > room.capacity}
+            onClick={() => void submit()}>{busy ? "Sending..." : "Request this room"}</button>}
+      <p className="text-xs text-muted">The property confirms availability and arranges payment directly with you.</p>
+    </section>
+  );
+}

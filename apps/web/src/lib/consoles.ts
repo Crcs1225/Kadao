@@ -105,9 +105,9 @@ export function roleForPath(path: string): Role | undefined {
   return ROLE_AREAS.find(({ href }) => path === href || path.startsWith(`${href}/`))?.role;
 }
 
-/** The public guide profile is the only supported post-sign-in continuation. */
-export function guideReturnPath(path: string | null): string | null {
-  return path !== null && /^\/guides\/[a-z0-9]{1,128}$/.test(path) ? path : null;
+/** Public guide and stay detail pages can resume after tourist sign-in. */
+export function touristReturnPath(path: string | null): string | null {
+  return path !== null && /^\/(?:guides|resorts)\/[a-z0-9]{1,128}$/.test(path) ? path : null;
 }
 
 export function allowedConsoles(role: Role) {

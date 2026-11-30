@@ -28,6 +28,7 @@ import type * as lib_dispatch from "../lib/dispatch.js";
 import type * as lib_emailSettings from "../lib/emailSettings.js";
 import type * as lib_ledger from "../lib/ledger.js";
 import type * as lib_rideRoutes from "../lib/rideRoutes.js";
+import type * as lib_stayInventory from "../lib/stayInventory.js";
 import type * as lib_tenant from "../lib/tenant.js";
 import type * as lib_time from "../lib/time.js";
 import type * as me from "../me.js";
@@ -68,6 +69,7 @@ declare const fullApi: ApiFromModules<{
   "lib/emailSettings": typeof lib_emailSettings;
   "lib/ledger": typeof lib_ledger;
   "lib/rideRoutes": typeof lib_rideRoutes;
+  "lib/stayInventory": typeof lib_stayInventory;
   "lib/tenant": typeof lib_tenant;
   "lib/time": typeof lib_time;
   me: typeof me;

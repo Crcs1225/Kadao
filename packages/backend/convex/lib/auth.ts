@@ -34,8 +34,9 @@ export async function requirePermission(ctx: QueryCtx, permission: Permission): 
 export async function optionalProfile(ctx: QueryCtx): Promise<Doc<"profiles"> | null> {
   const userId = await getAuthUserId(ctx);
   if (userId === null) return null;
-  return await ctx.db
+  const profile = await ctx.db
     .query("profiles")
     .withIndex("by_userId", (q) => q.eq("userId", userId))
     .unique();
+  return profile?.suspended ? null : profile;
 }

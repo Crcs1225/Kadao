@@ -26,6 +26,7 @@ export default defineConfig({
     testTimeout: 60_000,
     // A fully configured cloud deployment (auth.ts refuses to load on cloud without the email settings).
     env: {
+      DEMO_MODE: "true",
       CONVEX_CLOUD_URL: "https://test.convex.cloud",
       CONVEX_SITE_URL: "https://test.convex.site",
       SITE_URL: "https://kadao.test",

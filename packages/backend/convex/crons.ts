@@ -10,4 +10,6 @@ crons.daily("purge old SOS locations", { hourUTC: 18, minuteUTC: 30 }, internal.
 // Update certificate visibility and start sending expiry notices at midnight in Manila.
 crons.daily("notify expired guide certificates", { hourUTC: 16, minuteUTC: 0 }, internal.guides.notifyExpiredCertificates, {});
 
+crons.interval("purge stale live trips", { minutes: 15 }, internal.bookings.purgeOldLiveLocations, {});
+
 export default crons;

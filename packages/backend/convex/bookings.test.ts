@@ -172,6 +172,15 @@ describe("D-03 ride booking", () => {
     expect(await bob.query(api.bookings.mine, {})).toHaveLength(0);
   });
 
+  it("rejects a recently elapsed pickup for both rides and tours", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const [tour] = await tourist.query(api.catalog.tours, { tenantSlug: "bolinao" });
+    const pickup = { pickup: "Terminal", pickupAt: Date.now() - 30_000 };
+    await expect(tourist.mutation(api.bookings.createRide, { ...pickup, destinationSlug: "patar" })).rejects.toThrow(/advance_booking_unavailable/);
+    await expect(tourist.mutation(api.tours.book, { ...pickup, tourId: tour!._id })).rejects.toThrow(/advance_booking_unavailable/);
+  });
+
   it("TC-P1-05-05 advance booking (3 days ahead) is rejected in the pilot", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");

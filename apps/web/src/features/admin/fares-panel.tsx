@@ -12,6 +12,7 @@ import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { fareCentavos } from "./money-input";
+import { RideCatalogForm } from "./ride-catalog-form";
 import { useAction } from "./use-action";
 
 type FareTable = FunctionReturnType<typeof api.admin.fareTables>["tables"][number];
@@ -41,6 +42,7 @@ export function FaresPanel() {
       )
     }>
       <p className="mb-4 text-sm text-muted">Quotes use the approved fare table in force on the trip date.</p>
+      <RideCatalogForm />
       <div className="space-y-4">
         {rows.map((table) => {
           const isDraft = table.approvalRef === null;

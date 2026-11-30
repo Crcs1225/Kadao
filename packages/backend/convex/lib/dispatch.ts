@@ -18,6 +18,13 @@ import { settingsInForce } from "./tenant";
 import { localDate } from "./time";
 
 export const MAX_OFFER_ROUNDS = 2;
+const DISPATCH_WAIT_MS = 30 * 60 * 1000;
+
+export async function scheduleDispatchDeadline(ctx: MutationCtx, bookingId: Id<"bookings">) {
+  const deadline = Date.now() + DISPATCH_WAIT_MS;
+  await ctx.db.patch("bookings", bookingId, { dispatchDeadline: deadline });
+  await ctx.scheduler.runAt(deadline, internal.bookings.expireUnassigned, { bookingId });
+}
 const ROTATIONS: Rotation[] = ["ride", "tour"];
 
 export const rotationFor = (booking: Doc<"bookings">): Rotation => (booking.kind === "tour" ? "tour" : "ride");
@@ -192,7 +199,7 @@ export async function acceptOffer(ctx: MutationCtx, offer: Doc<"offers">, dispat
   if (!booking || booking.status !== "offering") throw new ConvexError({ code: "offer_expired" });
   if (!(await canReceiveOffers(ctx, offer.driverId, booking.tenantId))) throw new ConvexError({ code: "driver_not_approved" });
   await ctx.db.patch("offers", offer._id, { response: "accepted", acceptedByDispatcherId: dispatcherId });
-  await ctx.db.patch("bookings", booking._id, { status: "accepted", driverId: offer.driverId });
+  await ctx.db.patch("bookings", booking._id, { status: "accepted", driverId: offer.driverId, assignedAt: Date.now() });
   await leaveLines(ctx, booking.terminalId, offer.driverId, localDate(Date.now()));
   const driver = await ctx.db.get("drivers", offer.driverId);
   const profile = driver ? await ctx.db.get("profiles", driver.profileId) : null;
@@ -219,7 +226,8 @@ export async function takeDriverOffDuty(ctx: MutationCtx, driver: Doc<"drivers">
     .withIndex("by_driverId_and_status", (q) => q.eq("driverId", driver._id).eq("status", "accepted"))
     .take(10);
   for (const b of notStarted) {
-    await ctx.db.patch("bookings", b._id, { status: "offering", driverId: null });
+    await ctx.db.patch("bookings", b._id, { status: "offering", driverId: null, assignedAt: undefined });
+    await scheduleDispatchDeadline(ctx, b._id);
     await notify(ctx, b, "Finding you another driver", "Your driver can no longer take this trip. We are offering it to the next TODA driver in line.");
   }
   const today = localDate(Date.now());

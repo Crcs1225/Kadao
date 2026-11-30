@@ -4,6 +4,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission, requireProfile } from "./lib/auth";
+import { audit } from "./lib/audit";
 import { notify } from "./lib/booking";
 import {
   acceptOffer,
@@ -226,6 +227,8 @@ async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, drive
   if (cashShown !== undefined && cashShown !== cashFor(booking)) throw new ConvexError({ code: "cash_amount_changed", amount: cashFor(booking) });
   await recordEvent(ctx, booking, clientEventId, "trip_ended");
   await ctx.db.patch("bookings", booking._id, { status: "completed" });
+  const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
+  if (location) await ctx.db.delete("liveTripLocations", location._id);
   await ctx.db.patch("drivers", driver._id, { tripCount: driver.tripCount + 1 });
   await notify(ctx, booking, "Trip completed", "Your driver confirmed receipt of the cash fare. Thanks for riding with TODA! You can now rate your trip.");
   await dispatchWaiting(ctx, booking.terminalId);
@@ -239,6 +242,50 @@ export const startTrip = mutation({
   handler: async (ctx, args) => {
     const { booking } = await ownTrip(ctx, args.bookingId);
     return await startAssignedTrip(ctx, booking, args.tripCode, args.clientEventId);
+  },
+});
+
+const NO_SHOW_WAIT_MS = 15 * 60 * 1000;
+const noShowArgs = { bookingId: v.id("bookings"), lat: v.number(), lng: v.number() };
+
+async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: Id<"profiles">, lat: number, lng: number) {
+  if (booking.status === "no_show") return null;
+  if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_mark_no_show" });
+  const accepted = booking.assignedAt === undefined
+    ? await ctx.db.query("offers").withIndex("by_bookingId_and_response", (q) =>
+        q.eq("bookingId", booking._id).eq("response", "accepted")).order("desc").first()
+    : null;
+  const readyAt = Math.max(booking.pickupAt ?? 0, booking.assignedAt ?? accepted?._creationTime ?? booking._creationTime);
+  if (Date.now() < readyAt + NO_SHOW_WAIT_MS) throw new ConvexError({ code: "no_show_wait" });
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    throw new ConvexError({ code: "invalid_trip_location" });
+  }
+  await ctx.db.patch("bookings", booking._id, { status: "no_show", noShowLocation: { lat, lng } });
+  const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
+  if (location) await ctx.db.delete("liveTripLocations", location._id);
+  await audit(ctx, { tenantId: booking.tenantId, actorId, action: "trip.no_show", entity: "bookings", entityId: booking._id });
+  await notify(ctx, booking, "Trip marked as a no-show", "Contact Kadao support if you were at the pickup point.");
+  await dispatchWaiting(ctx, booking.terminalId);
+  return null;
+}
+
+export const markNoShow = mutation({
+  args: noShowArgs,
+  returns: v.null(),
+  handler: async (ctx, { bookingId, lat, lng }) => {
+    const actor = await requirePermission(ctx, "trip:run");
+    const { booking } = await ownTrip(ctx, bookingId);
+    return await closeNoShow(ctx, booking, actor._id, lat, lng);
+  },
+});
+
+export const markNoShowForDriver = mutation({
+  args: noShowArgs,
+  returns: v.null(),
+  handler: async (ctx, { bookingId, lat, lng }) => {
+    const actor = await requirePermission(ctx, "offer:respond_for_driver");
+    const { booking } = await requireAssistedTrip(ctx, bookingId);
+    return await closeNoShow(ctx, booking, actor._id, lat, lng);
   },
 });
 

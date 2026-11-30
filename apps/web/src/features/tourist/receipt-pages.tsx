@@ -129,10 +129,10 @@ export function GuideReceipt() {
   if (booking === undefined) return <p role="status">Loading receipt…</p>;
   if (!booking) return <Link href="/dashboard/guides">Receipt unavailable. Return to guide tours.</Link>;
   return (
-    <Receipt title="Tour receipt" back={back} status="Completed tour" reference={guideBookingId}
+    <Receipt title="Tour statement" back={back} status="Completed tour" reference={guideBookingId}
       date={`${booking.date} · ${booking.startTime} Manila time`} provider={booking.guide}
       details={[booking.guest, `${booking.groupSize} guests`]} lines={booking.quote.lines}
-      total={booking.quote.total} totalLabel="Total recorded" method="Cash to the guide"
+      total={booking.quote.total} totalLabel="Quoted tour total" method="Paid directly to the guide, if collected"
       note={booking.itinerary ? `Itinerary: ${booking.itinerary}` : "The guide marked this tour complete."}
       rebook="/guides#local-guides" rateGuide
     />

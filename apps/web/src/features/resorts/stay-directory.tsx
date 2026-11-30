@@ -1,0 +1,69 @@
+﻿"use client";
+
+import { api } from "@kadao/backend/api";
+import { usePaginatedQuery } from "convex/react";
+import { rankResorts } from "@kadao/core";
+import { Building2 } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useState } from "react";
+
+import { Card } from "@/components/ui/card";
+import { Pill } from "@/components/ui/console-ui";
+import { TENANT } from "@/features/site/site-parts";
+import { TIER_PILL } from "@/features/resorts/tier-pill";
+import { button, input, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
+import { manilaToday } from "@/lib/format";
+
+import { patarDemoMedia } from "./stay-demo-media";
+
+export const stayTypes = { resort: "Resort", hotel: "Hotel", transient: "Transient stay" } as const;
+
+export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) {
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("all");
+  const { results: stays, status, loadMore } = usePaginatedQuery(api.catalog.resortDirectory, { tenantSlug: TENANT, onDate: manilaToday() }, { initialNumItems: 15 });
+  const matching = rankResorts(stays).filter((stay) => (kind === "all" || stay.stayType === kind) &&
+    `${stay.name} ${stay.description}`.toLowerCase().includes(search.trim().toLowerCase()));
+
+  return (
+    <div className={publicPage ? "mx-auto max-w-7xl px-4 py-10 sm:px-8" : undefined}>
+      <PageTitle title="Stays in Bolinao" actions={!publicPage && <Link href="/dashboard/stays/requests" className={button.outline}>My stays</Link>}>
+        Find a resort, hotel, or transient stay and check available dates.
+      </PageTitle>
+      <div className="mb-6 flex flex-wrap gap-3">
+        <label className="w-full sm:max-w-sm"><span className="sr-only">Search stays</span>
+          <input className={input} type="search" placeholder="Search stays" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        <label><span className="sr-only">Property type</span>
+          <select className={input} value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="all">All property types</option>
+            {Object.entries(stayTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      {status === "LoadingFirstPage" ? <p role="status">Loading stays...</p> : matching.length === 0 ? <p>{status === "Exhausted" ? "No stays match your search." : "No matches in the stays loaded so far."}</p> : (
+        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {matching.map((stay) => {
+            const cover = stay.cover ?? (stay.demoMedia === "patar-cottages" ? patarDemoMedia.cover : null);
+            return (
+              <li key={stay._id} className="min-w-0">
+                <Card className="h-full overflow-hidden">
+                  {cover ? <div className="relative aspect-video"><Image src={cover} alt="" fill unoptimized={Boolean(stay.cover)} className="object-cover" sizes="(max-width: 640px) 100vw, 420px" /></div> :
+                    <div className="grid h-28 place-items-center bg-primary-soft text-primary"><Building2 size={28} aria-hidden /></div>}
+                  <div className="space-y-3 p-5">
+                    <div className="flex flex-wrap gap-2"><Pill>{stayTypes[stay.stayType]}</Pill><Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill></div>
+                    <h2 className="break-words text-xl font-extrabold">{stay.name}</h2>
+                    <p className="line-clamp-3 text-sm text-muted">{stay.description}</p>
+                    <Link href={`/resorts/${stay._id}`} className={button.primary}>View rooms &amp; dates</Link>
+                  </div>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <LoadOlder status={status} onLoad={() => loadMore(15)} label="Show more stays" />
+    </div>
+  );
+}

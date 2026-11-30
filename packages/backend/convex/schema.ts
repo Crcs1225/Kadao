@@ -81,6 +81,21 @@ export default defineSchema({
     lng: v.number(),
   }).index("by_tenantId_and_slug", ["tenantId", "slug"]),
 
+  liveTripLocations: defineTable({
+    bookingId: v.id("bookings"),
+    driverId: v.id("drivers"),
+    lat: v.number(),
+    lng: v.number(),
+    updatedAt: v.number(),
+  }).index("by_bookingId", ["bookingId"]).index("by_updatedAt", ["updatedAt"]),
+
+  rideCatalogPlaces: defineTable({
+    tenantId: v.id("tenants"),
+    name: v.string(),
+    category: v.union(v.literal("restaurant"), v.literal("hotel"), v.literal("resort"), v.literal("transient"), v.literal("landmark")),
+    location: v.optional(v.object({ lat: v.number(), lng: v.number() })),
+  }).index("by_tenantId", ["tenantId"]),
+
   /** Versioned TODA fare tables; only versions with an LGU approval ref are ever in force. */
   fareTables: defineTable({
     tenantId: v.id("tenants"),
@@ -153,6 +168,9 @@ export default defineSchema({
     pickup: v.string(),
     pickupAt: v.optional(v.number()),
     dispatchScheduled: v.optional(v.boolean()),
+    assignedAt: v.optional(v.number()),
+    dispatchDeadline: v.optional(v.number()),
+    noShowLocation: v.optional(v.object({ lat: v.number(), lng: v.number() })),
     destinationSlug: v.union(v.string(), v.null()),
     tourId: v.union(v.id("tours"), v.null()),
     quote: v.object({
@@ -182,6 +200,8 @@ export default defineSchema({
     /** Where the driver actually goes when it differs from the fare zone (e.g. the resort itself). */
     dropoffName: v.optional(v.string()),
     pickupPlace: v.optional(v.string()),
+    pickupLocation: v.optional(v.object({ lat: v.number(), lng: v.number() })),
+    dropoffLocation: v.optional(v.object({ lat: v.number(), lng: v.number() })),
     /** Wrong trip codes entered since the last lock (codes are short: guessing must be limited). */
     tripCodeFailures: v.optional(v.number()),
     /** No trip-code attempts are accepted until this time. */
@@ -248,6 +268,10 @@ export default defineSchema({
     ownerId: v.union(v.id("profiles"), v.null()),
     name: v.string(),
     description: v.string(),
+    stayType: v.optional(v.union(v.literal("resort"), v.literal("hotel"), v.literal("transient"))),
+    gallery: v.optional(v.array(v.id("_storage"))),
+    demoMedia: v.optional(v.literal("patar-cottages")),
+    promos: v.optional(v.array(v.object({ id: v.string(), name: v.string(), percent: v.number(), from: v.string(), through: v.string() }))),
     rating: v.number(),
     ratingCount: v.number(),
     /** Public guest pickup point, entered by the resort owner. */
@@ -266,6 +290,8 @@ export default defineSchema({
     name: v.string(),
     nightlyRate: v.number(),
     capacity: v.number(),
+    units: v.optional(v.number()),
+    description: v.optional(v.string()),
   }).index("by_resortId", ["resortId"]),
 
   resortBookings: defineTable({
@@ -276,16 +302,35 @@ export default defineSchema({
     touristId: v.id("profiles"),
     checkIn: v.string(),
     checkOut: v.string(),
+    guests: v.optional(v.number()),
+    stayPrice: v.optional(v.object({ nightlyRate: v.number(), discount: v.number(), total: v.number(), promoName: v.union(v.string(), v.null()) })),
     message: v.optional(v.string()),
     /** The resort's answer to an inquiry, shown to the tourist. */
     reply: v.optional(v.string()),
-    status: v.union(v.literal("requested"), v.literal("confirmed"), v.literal("declined"), v.literal("inquiry")),
+    status: v.union(v.literal("requested"), v.literal("confirmed"), v.literal("declined"), v.literal("inquiry"), v.literal("cancelled")),
+    completedAt: v.optional(v.number()),
     pickupBookingId: v.union(v.id("bookings"), v.null()),
   })
+    .index("by_touristId_and_resortId_and_status_and_checkIn", ["touristId", "resortId", "status", "checkIn"])
+    .index("by_roomId_and_status_and_checkOut", ["roomId", "status", "checkOut"])
     .index("by_resortId_and_status", ["resortId", "status"])
     .index("by_touristId_and_resortId_and_status_and_reply", ["touristId", "resortId", "status", "reply"])
     .index("by_tenantId", ["tenantId"])
     .index("by_touristId", ["touristId"]),
+
+  stayReviews: defineTable({
+    tenantId: v.id("tenants"),
+    resortId: v.id("resorts"),
+    stayId: v.id("resortBookings"),
+    authorId: v.id("profiles"),
+    rating: v.number(),
+    comment: v.string(),
+    photos: v.array(v.id("_storage")),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    moderationReason: v.optional(v.string()),
+  }).index("by_stayId", ["stayId"])
+    .index("by_resortId_and_status", ["resortId", "status"])
+    .index("by_tenantId_and_status", ["tenantId", "status"]),
 
   reviews: defineTable({
     tenantId: v.id("tenants"),
@@ -411,6 +456,7 @@ export default defineSchema({
   /** D-09: SOS presses (location shared by the phone). Counted as incidents for the LGU. */
   sosEvents: defineTable({
     tenantId: v.id("tenants"),
+    acknowledgedAt: v.optional(v.number()),
     profileId: v.id("profiles"),
     bookingId: v.union(v.id("bookings"), v.null()),
     lat: v.union(v.number(), v.null()),
@@ -419,6 +465,7 @@ export default defineSchema({
     located: v.optional(v.boolean()),
   })
     .index("by_tenantId", ["tenantId"])
+    .index("by_tenantId_and_acknowledgedAt", ["tenantId", "acknowledgedAt"])
     .index("by_located", ["located"])
     .index("by_profileId", ["profileId"]),
 

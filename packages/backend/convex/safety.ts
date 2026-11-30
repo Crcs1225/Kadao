@@ -1,6 +1,8 @@
 import { ConvexError, v } from "convex/values";
 
-import { internalMutation, mutation, query } from "./_generated/server";
+import { action, internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { takeDriverOffDuty } from "./lib/dispatch";
@@ -42,7 +44,7 @@ export const logSos = mutation({
     const located = lat !== null && lng !== null;
     // Repeated presses within 30 s are one incident: keeps the LGU count honest and the table small.
     const last = await ctx.db.query("sosEvents").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").first();
-    if (last && last._creationTime > Date.now() - SOS_DEDUPE_MS &&
+    if (last && last.acknowledgedAt === undefined && last._creationTime > Date.now() - SOS_DEDUPE_MS &&
         last.tenantId === me.tenantId && (!last.bookingId || !bookingId || last.bookingId === bookingId)) {
       if ((located && (last.lat == null || last.lng == null)) || (!last.bookingId && bookingId)) {
         await ctx.db.patch("sosEvents", last._id, {
@@ -57,57 +59,98 @@ export const logSos = mutation({
   },
 });
 
-/** Upload URL for a report photo (stored in Convex file storage; shown only to the admin). */
-export const generateUploadUrl = mutation({
-  args: {},
-  returns: v.string(),
-  handler: async (ctx) => {
-    await requirePermission(ctx, "booking:report");
-    return await ctx.storage.generateUploadUrl();
+const reportFields = { bookingId: v.id("bookings"), category, text: v.string() };
+const reportResult = v.object({ suspended: v.boolean() });
+
+export const createReport = mutation({
+  args: { ...reportFields, photoId: v.null() },
+  returns: reportResult,
+  handler: async (ctx, args) => await saveReport(ctx, args),
+});
+
+export const reportUploadAccess = internalQuery({
+  args: { bookingId: v.id("bookings") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    const me = await requirePermission(ctx, "booking:report");
+    const booking = await ctx.db.get("bookings", bookingId);
+    if (!booking || booking.touristId !== me._id || booking.tenantId !== me.tenantId) throw new ConvexError({ code: "booking_not_found" });
+    return null;
   },
 });
 
-/** D-09: report the driver of one of the caller's bookings. A serious report suspends the driver. */
-export const createReport = mutation({
-  args: { bookingId: v.id("bookings"), category, text: v.string(), photoId: v.union(v.id("_storage"), v.null()) },
-  returns: v.object({ suspended: v.boolean() }),
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "booking:report");
-    const booking = await ctx.db.get("bookings", args.bookingId);
-    if (!booking || booking.touristId !== me._id) throw new ConvexError({ code: "booking_not_found" });
-    if (!booking.driverId) throw new ConvexError({ code: "no_driver_to_report" });
-    const text = args.text.trim();
-    if (text.length > 1000) throw new ConvexError({ code: "report_too_long" });
-    if (args.photoId) {
-      const meta = await ctx.db.system.get("_storage", args.photoId);
-      if (!meta || !meta.contentType?.startsWith("image/") || meta.size > 10 * 1024 * 1024) throw new ConvexError({ code: "invalid_photo" });
+export const submitReport = action({
+  args: { ...reportFields, photo: v.optional(v.object({ bytes: v.bytes(), mime: v.string() })) },
+  returns: reportResult,
+  handler: async (ctx, { photo, ...args }): Promise<{ suspended: boolean }> => {
+    let photoId: Id<"_storage"> | null = null;
+    if (photo) {
+      await ctx.runQuery(internal.safety.reportUploadAccess, { bookingId: args.bookingId });
+      if (!validPhoto(photo.bytes, photo.mime)) throw new ConvexError({ code: "invalid_photo" });
+      photoId = await ctx.storage.store(new Blob([photo.bytes], { type: photo.mime }));
     }
-    // One report per booking: a retried submit must not file (and suspend) twice.
-    const existing = await ctx.db.query("reports").withIndex("by_bookingId_and_reporterId", (q) => q.eq("bookingId", booking._id).eq("reporterId", me._id)).first();
-    if (existing) throw new ConvexError({ code: "already_reported" });
-    const { serious } = REPORT_CATEGORIES[args.category];
-    const reportId = await ctx.db.insert("reports", {
-      tenantId: booking.tenantId,
-      bookingId: booking._id,
-      reporterId: me._id,
-      driverId: booking.driverId,
-      category: args.category,
-      serious,
-      text,
-      photoIds: args.photoId ? [args.photoId] : [],
-      status: "open",
-    });
-    if (serious) {
-      const driver = await ctx.db.get("drivers", booking.driverId);
-      if (driver && driver.status === "approved") {
-        await ctx.db.patch("drivers", driver._id, { status: "suspended" });
-        await audit(ctx, { tenantId: booking.tenantId, actorId: null, action: "driver.auto_suspend", entity: "drivers", entityId: driver._id, detail: `serious report ${reportId} (${args.category})` });
-        await takeDriverOffDuty(ctx, { ...driver, status: "suspended" });
-      }
+    try {
+      return await ctx.runMutation(internal.safety.commitReport, { ...args, photoId });
+    } catch (error) {
+      if (photoId) await ctx.storage.delete(photoId);
+      throw error;
     }
-    return { suspended: serious };
   },
 });
+
+export const commitReport = internalMutation({
+  args: { ...reportFields, photoId: v.union(v.id("_storage"), v.null()) },
+  returns: reportResult,
+  handler: async (ctx, args) => await saveReport(ctx, args),
+});
+
+function validPhoto(data: ArrayBuffer, mime: string) {
+  if (data.byteLength > 900_000) return false;
+  const bytes = new Uint8Array(data);
+  if (mime === "image/jpeg") return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+  if (mime === "image/png") return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte);
+  if (mime === "image/webp") {
+    const header = String.fromCharCode(...bytes.slice(0, 12));
+    return header.startsWith("RIFF") && header.endsWith("WEBP");
+  }
+  return false;
+}
+
+async function saveReport(ctx: MutationCtx, args: { bookingId: Id<"bookings">; category: Category; text: string; photoId: Id<"_storage"> | null }) {
+  const me = await requirePermission(ctx, "booking:report");
+  const booking = await ctx.db.get("bookings", args.bookingId);
+  if (!booking || booking.touristId !== me._id || booking.tenantId !== me.tenantId) throw new ConvexError({ code: "booking_not_found" });
+  if (!booking.driverId) throw new ConvexError({ code: "no_driver_to_report" });
+  const text = args.text.trim();
+  if (text.length > 1000) throw new ConvexError({ code: "report_too_long" });
+  // One report per booking: a retried submit must not file (and suspend) twice.
+  const existing = await ctx.db.query("reports").withIndex("by_bookingId_and_reporterId", (q) => q.eq("bookingId", booking._id).eq("reporterId", me._id)).first();
+  if (existing) throw new ConvexError({ code: "already_reported" });
+  const { serious } = REPORT_CATEGORIES[args.category];
+  const reportId = await ctx.db.insert("reports", {
+    tenantId: booking.tenantId,
+    bookingId: booking._id,
+    reporterId: me._id,
+    driverId: booking.driverId,
+    category: args.category,
+    serious,
+    text,
+    photoIds: args.photoId ? [args.photoId] : [],
+    status: "open",
+  });
+  const eligibleForAutomaticSuspension = serious && (booking.status === "in_progress" || booking.status === "completed");
+  let suspended = false;
+  if (eligibleForAutomaticSuspension) {
+    const driver = await ctx.db.get("drivers", booking.driverId);
+    if (driver && driver.status === "approved") {
+      await ctx.db.patch("drivers", driver._id, { status: "suspended" });
+      await audit(ctx, { tenantId: booking.tenantId, actorId: null, action: "driver.auto_suspend", entity: "drivers", entityId: driver._id, detail: `serious report ${reportId} (${args.category})` });
+      await takeDriverOffDuty(ctx, { ...driver, status: "suspended" });
+      suspended = true;
+    }
+  }
+  return { suspended };
+}
 
 /** Categories for the report form. */
 export const reportCategories = query({

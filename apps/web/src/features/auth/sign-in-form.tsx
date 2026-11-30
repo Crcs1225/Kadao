@@ -18,7 +18,7 @@ import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Alert, btn, field } from "@/components/ui/console-ui";
 import { cn } from "@/lib/cn";
-import { guideReturnPath } from "@/lib/consoles";
+import { touristReturnPath } from "@/lib/consoles";
 
 /**
  * Demo buttons sign in with the shared demo password. Shown in development; in a production build
@@ -86,7 +86,7 @@ export function SignInForm() {
         await signOut().catch(() => undefined);
         return setError("This account has no Kadao profile.");
       }
-      const returnTo = guideReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
+      const returnTo = touristReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
       window.location.replace(returnTo ? `/console?returnTo=${encodeURIComponent(returnTo)}` : "/console");
     } finally {
       setPending(false);

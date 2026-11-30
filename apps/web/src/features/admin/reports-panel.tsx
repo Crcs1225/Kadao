@@ -1,13 +1,14 @@
 ﻿"use client";
 
 import { api } from "@kadao/backend/api";
-import { usePaginatedQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { Camera, Eye, Search, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { btn, field, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
+import { errorText } from "@/lib/errors";
 import { manilaDateTime } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
@@ -27,6 +28,8 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
   const title = kind === "dispute" ? "Fare disputes" : "Incident reports";
 
   return (
+    <div className="space-y-4">
+    {kind === "incident" && <SosAlerts />}
     <Card as="section" className="overflow-hidden rounded-[2.5rem]" aria-label={title}>
       <div className="space-y-5 border-b border-line px-5 py-6 sm:px-8">
         <DashboardHeading title={title} icon={<ShieldAlert size={21} className="text-danger" aria-hidden="true" />} />
@@ -87,5 +90,32 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="reports" searching={Boolean(search.trim())} />
       {selectedId ? <ReportDetailDialog key={selectedId} reportId={selectedId} onClose={() => setSelectedId(null)} /> : null}
     </Card>
+    </div>
   );
+}
+
+
+function SosAlerts() {
+  const alerts = useQuery(api.admin.activeSos, {});
+  const acknowledge = useMutation(api.admin.acknowledgeSos);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!alerts?.length) return null;
+  return <Card as="section" className="space-y-3 p-5" aria-label="Active SOS alerts">
+    <DashboardHeading title="Active SOS alerts" icon={<ShieldAlert size={20} className="text-danger" aria-hidden />} />
+    <ul className="divide-y divide-line">
+      {alerts.map((event) => <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div><p className="font-bold">{event.name}</p><p className="text-sm text-muted">{manilaDateTime(event.time)}</p>
+          {event.lat !== null && event.lng !== null && <p className="text-sm text-muted">Reported coordinates {event.lat.toFixed(5)}, {event.lng.toFixed(5)}</p>}
+        </div>
+        <button type="button" className={btn.outline} disabled={busy} onClick={async () => {
+          setBusy(true);
+          setError("");
+          try { await acknowledge({ id: event.id }); } catch (failure) { setError(errorText(failure)); }
+          finally { setBusy(false); }
+        }}>Acknowledge</button>
+      </li>)}
+    </ul>
+    {error && <p role="alert" className="text-danger">{error}</p>}
+  </Card>;
 }
