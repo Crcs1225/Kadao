@@ -35,6 +35,7 @@ import type * as lib_tenant from "../lib/tenant.js";
 import type * as lib_time from "../lib/time.js";
 import type * as maintenance from "../maintenance.js";
 import type * as me from "../me.js";
+import type * as myBookings from "../myBookings.js";
 import type * as notifications from "../notifications.js";
 import type * as refunds from "../refunds.js";
 import type * as resorts from "../resorts.js";
@@ -83,6 +84,7 @@ declare const fullApi: ApiFromModules<{
   "lib/time": typeof lib_time;
   maintenance: typeof maintenance;
   me: typeof me;
+  myBookings: typeof myBookings;
   notifications: typeof notifications;
   refunds: typeof refunds;
   resorts: typeof resorts;

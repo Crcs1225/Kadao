@@ -1,7 +1,6 @@
-import { CashOutPage } from "@/features/tourist/cash-out-page";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Cash out credit | Kadao" };
-
+/** Cash-out moved into the wallet page. */
 export default function Page() {
-  return <CashOutPage />;
+  redirect("/dashboard/wallet#cash-out");
 }

@@ -2,8 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { ArrowLeft, CheckCircle2, Wallet } from "lucide-react";
-import Link from "next/link";
+import { CheckCircle2, Wallet } from "lucide-react";
 import { useState } from "react";
 
 import { errorText } from "@/lib/errors";
@@ -34,10 +33,11 @@ function toCentavos(text: string): number | null {
 }
 
 /**
- * P1-15: ask for in-app credit back in cash. Kadao staff send it by hand to the tourist's own
+ * The tourist's wallet in one page: credit balance, how it was earned and spent, and cash-out
+ * (P1-15): ask for in-app credit back in cash. Kadao staff send it by hand to the tourist's own
  * GCash, Maya or bank account and record the transfer; the tourist is notified with the reference.
  */
-export function CashOutPage() {
+export function WalletPage() {
   const data = useQuery(api.refunds.mine, {});
   const request = useKeyedMutation(api.refunds.request);
   const [amount, setAmount] = useState<string | null>(null);
@@ -76,24 +76,36 @@ export function CashOutPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/dashboard" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-primary">
-        <ArrowLeft size={16} aria-hidden /> Dashboard
-      </Link>
-      <PageTitle title="Cash out credit">
-        Credit comes from cancelled bookings and promos, and pays your next booking fee automatically. If you would rather have it in cash,
-        ask here: Kadao sends it by hand to your own GCash, Maya or bank account and notifies you with the transfer reference.
+      <PageTitle title="Wallet">
+        Your Kadao credit comes from cancelled bookings and promos and pays your next booking fee automatically. You can also cash it out:
+        Kadao sends it to your own GCash, Maya or bank account and notifies you with the transfer reference.
       </PageTitle>
 
-      <section className={`${card} mb-6 flex flex-wrap items-center justify-between gap-4`} aria-label="Your credit">
-        <div className="flex items-center gap-4">
-          <span className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary"><Wallet aria-hidden /></span>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-muted">Your credit</p>
-            <p className="text-3xl font-extrabold tabular-nums text-ink">{pesoExact(data.balance)}</p>
-          </div>
-        </div>
-        {open ? <p className="rounded-2xl bg-primary-soft px-4 py-2 text-sm font-semibold text-primary">Request for {pesoExact(open.amount)} is waiting for Kadao</p> : null}
+      <section className="mb-6 rounded-[1.75rem] bg-gradient-to-br from-blue-700 to-violet-700 p-5 text-white sm:p-6" aria-label="Your credit">
+        <p className="flex items-center gap-2 text-xs font-bold tracking-widest text-white/90 uppercase"><Wallet size={16} aria-hidden /> Kadao credit</p>
+        <p className="mt-1 text-4xl font-extrabold tabular-nums">{pesoExact(data.balance)}</p>
+        <p className="mt-3 text-sm text-white/90">{open ? `Cash-out of ${pesoExact(open.amount)} is waiting for Kadao.` : data.balance > 0 ? "Used automatically on your next booking fee, or cash it out below." : "Credit from cancelled bookings and promos shows here."}</p>
+        {data.balance > 0 && !open ? <a href="#cash-out" className="mt-4 inline-flex min-h-11 items-center rounded-2xl bg-white/20 px-4 text-sm font-bold text-white hover:bg-white/30">Cash out</a> : null}
       </section>
+
+      <section className={`${card} mb-6`} aria-labelledby="credit-history">
+        <h2 id="credit-history" className="mb-3 text-lg font-bold text-ink">Credit history</h2>
+        {data.history.length === 0 ? <p className="text-sm text-muted">No credit yet.</p> : (
+          <ul className="divide-y divide-line">
+            {data.history.map((h) => (
+              <li key={h._id} className="flex items-start justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink">{h.label}</p>
+                  <p className="text-xs text-muted">{manilaDateTime(h.at)}{h.balanceAfter !== null ? ` · balance ${pesoExact(h.balanceAfter)}` : ""}</p>
+                </div>
+                <span className={`shrink-0 font-bold tabular-nums ${h.amount >= 0 ? "text-success" : "text-ink"}`}>{h.amount >= 0 ? "+" : "−"}{pesoExact(Math.abs(h.amount))}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <h2 id="cash-out" className="mb-3 scroll-mt-24 text-xl font-extrabold text-ink">Cash out</h2>
 
       {sentFor !== null ? (
         <p role="status" className="mb-6 flex items-start gap-3 rounded-2xl bg-success-soft p-4 text-sm text-ink">
@@ -173,3 +185,6 @@ export function CashOutPage() {
     </div>
   );
 }
+
+/** Old name: the cash-out page is now part of the wallet. */
+export const CashOutPage = WalletPage;
