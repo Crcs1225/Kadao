@@ -18,13 +18,9 @@ import { DAY_MS, localDate } from "./lib/time";
 const LIMIT = 2000;
 const EXPORT_CAP = 5000;
 
-async function paidPayment(ctx: QueryCtx, bookingId: Id<"bookings">) {
-  return await ctx.db.query("payments").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).filter((q) => q.eq(q.field("status"), "paid")).first();
-}
-
 function toSale(b: Doc<"bookings">, payment: Doc<"payments"> | null): SaleInput {
   return {
-    date: localDate(b._creationTime),
+    date: localDate(payment?._creationTime ?? b._creationTime),
     kind: b.kind,
     status: b.status,
     bookingFee: b.quote.bookingFee,
@@ -43,20 +39,27 @@ function window(onDate: string, days: number) {
   return { start, end: today + DAY_MS, dates: Array.from({ length: days }, (_, i) => localDate(start + i * DAY_MS)) };
 }
 
-/** Totals, daily trend and top sellers for bookings made in the last `days` Manila days. */
+/** Totals, daily trend and top sellers for payments recorded in the last `days` Manila days. */
 export const summary = query({
   args: { days: v.union(v.literal(1), v.literal(7), v.literal(30), v.literal(90)), onDate: v.string() },
   handler: async (ctx, { days, onDate }) => {
     const { tenantId } = await requirePermission(ctx, "sales:view");
     const { start, end, dates } = window(onDate, days);
-    const bookings = await ctx.db.query("bookings").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", start).lt("_creationTime", end)).order("desc").take(LIMIT + 1);
-
-    const sales: SaleInput[] = [];
+    const [payments, unpaid] = await Promise.all([
+      ctx.db.query("payments").withIndex("by_tenantId", (q) =>
+        q.eq("tenantId", tenantId).gte("_creationTime", start).lt("_creationTime", end))
+        .filter((q) => q.eq(q.field("status"), "paid")).order("desc").take(LIMIT + 1),
+      ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) =>
+        q.eq("tenantId", tenantId).eq("status", "pending_payment").gte("_creationTime", start).lt("_creationTime", end))
+        .order("desc").take(LIMIT + 1),
+    ]);
+    const sales: SaleInput[] = unpaid.slice(0, LIMIT).map((booking) => toSale(booking, null));
     const top = new Map<string, { label: string; bookings: number; netFees: number }>();
     const tourNames = new Map<string, string>();
-    for (const b of bookings.slice(0, LIMIT)) {
-      // An unpaid booking has no payment row worth reading.
-      const sale = toSale(b, b.status === "pending_payment" ? null : await paidPayment(ctx, b._id));
+    for (const payment of payments.slice(0, LIMIT)) {
+      const b = await ctx.db.get("bookings", payment.bookingId);
+      if (!b || b.tenantId !== tenantId) continue;
+      const sale = toSale(b, payment);
       sales.push(sale);
       const state = saleState(sale);
       if (state === "unpaid" || !sale.payment) continue;
@@ -83,7 +86,7 @@ export const summary = query({
       trend: salesByDay(sales, dates),
       top: [...top.values()].sort((a, b) => b.netFees - a.netFees || b.bookings - a.bookings).slice(0, 6),
       guideCash,
-      limited: bookings.length > LIMIT || guideBookings.length > LIMIT,
+      limited: payments.length > LIMIT || unpaid.length > LIMIT || guideBookings.length > LIMIT,
     };
   },
 });

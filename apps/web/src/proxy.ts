@@ -2,7 +2,7 @@ import { api } from "@kadao/backend/api";
 import { fetchQuery } from "convex/nextjs";
 import { NextResponse } from "next/server";
 
-import { canOpenConsole, guideReturnPath, homeForRole, roleForPath, SUPER_ADMIN_PATHS } from "@/lib/consoles";
+import { canOpenConsole, touristReturnPath, homeForRole, roleForPath, SUPER_ADMIN_PATHS } from "@/lib/consoles";
 import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convex-auth";
 
 const EMAIL_LINK_PAGES = new Set(["/validate-email", "/reset-password"]);
@@ -16,11 +16,15 @@ export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated
   // Landing pages of emailed links: opened from a tourist's inbox, before any sign-in.
   if (EMAIL_LINK_PAGES.has(pathname)) return;
   // The public site (landing, Discover, Resorts, Guides, About).
-  if (PUBLIC_PAGES.has(pathname) || /^\/(guides|restaurants)\/[^/]+$/.test(pathname)) return;
+  if (PUBLIC_PAGES.has(pathname) || /^\/(?:guides|resorts|restaurants)\/[^/]+$/.test(pathname)) return;
   const authenticated = await isAuthenticated();
   const isSignIn = pathname === "/sign-in";
   if (isSignIn && !authenticated) return;
-  if (!authenticated) return nextjsProxyRedirect(request, "/sign-in");
+  if (!authenticated) {
+    // Keep where the tourist was going (for example their restaurant cart) through sign-in.
+    const returnTo = touristReturnPath(pathname);
+    return nextjsProxyRedirect(request, returnTo ? `/sign-in?returnTo=${encodeURIComponent(returnTo)}` : "/sign-in");
+  }
 
   const section = roleForPath(pathname);
   const isConsoleHome = pathname === CONSOLE_HOME;
@@ -31,7 +35,7 @@ export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated
   const profile = await fetchQuery(api.me.profile, {}, { token });
   if (isSignIn || isConsoleHome) {
     if (profile && !profile.suspended) {
-      const guidePath = profile.activeRole === "tourist" ? guideReturnPath(request.nextUrl.searchParams.get("returnTo")) : null;
+      const guidePath = profile.activeRole === "tourist" ? touristReturnPath(request.nextUrl.searchParams.get("returnTo")) : null;
       return nextjsProxyRedirect(request, guidePath ?? homeForRole(profile.activeRole));
     }
     if (isSignIn) return nextjsProxyRedirect(request, CONSOLE_HOME);
@@ -47,7 +51,6 @@ export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated
 });
 
 export const config = {
-  // Keep /auth/* out: those route handlers set their own cookies. /landing/* holds the public
-  // landing page's images (the image optimizer fetches them without a session).
-  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|landing/).*)"],
+  // Auth handlers set their own cookies. The image optimizer fetches public assets without a session.
+  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|kadao-icon.png|icon-192.png|icon-512.png|(?:landing|stay-demo|tour-stops)/).*)"],
 };

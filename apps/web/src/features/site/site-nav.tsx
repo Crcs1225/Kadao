@@ -1,5 +1,5 @@
-import { MapPin } from "lucide-react";
 import Link from "next/link";
+import { AppIcon } from "@/components/ui/app-icon";
 
 /** Public site navigation, shared by the header (client) and the footer (server). */
 export const SITE_NAV = [
@@ -13,9 +13,7 @@ export const SITE_NAV = [
 export function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2" aria-label="Kadao home">
-      <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-white">
-        <MapPin size={22} aria-hidden />
-      </span>
+      <AppIcon size={40} />
       <span className="text-2xl font-extrabold tracking-tighter text-primary">Kadao</span>
     </Link>
   );

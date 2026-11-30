@@ -1,7 +1,7 @@
-import { StaysPage } from "@/features/tourist/stay-pages";
+import { StayDirectory } from "@/features/resorts/stay-directory";
 
-export const metadata = { title: "Stays | Kadao" };
+export const instant = false;
 
 export default function Page() {
-  return <StaysPage />;
+  return <StayDirectory />;
 }

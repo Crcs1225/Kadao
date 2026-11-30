@@ -12,7 +12,8 @@ describe("checkout amounts", () => {
   });
 
   it("TC-P2-13-01 restaurant order: Σ(price × qty) + booking fee", () => {
-    expect(quoteRestaurantOrder([{ price: pesos(280), qty: 2 }, { price: pesos(60), qty: 3 }], pesos(10))).toEqual({ itemsTotal: pesos(740), bookingFee: pesos(10), total: pesos(750) });
+    expect(quoteRestaurantOrder([{ price: pesos(280), qty: 2 }, { price: pesos(60), qty: 3 }], pesos(10))).toEqual({ itemsTotal: pesos(740), deliveryFee: 0, bookingFee: pesos(10), total: pesos(750) });
+    expect(quoteRestaurantOrder([{ price: pesos(280), qty: 1 }], pesos(10), pesos(50)).total).toBe(pesos(340));
     expect(() => quoteRestaurantOrder([], pesos(10))).toThrow(CheckoutInputError);
     expect(() => quoteRestaurantOrder([{ price: pesos(280), qty: 0 }], pesos(10))).toThrow(CheckoutInputError);
     expect(() => quoteRestaurantOrder([{ price: pesos(280), qty: 1.5 }], pesos(10))).toThrow(CheckoutInputError);

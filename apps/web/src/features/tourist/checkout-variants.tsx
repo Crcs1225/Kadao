@@ -62,13 +62,15 @@ export function RestaurantCheckoutPage() {
       <PageTitle title="Checkout">You pay the whole order and Kadao&apos;s booking fee now. The meal is held for the restaurant until you are served; cancel before the kitchen starts for a full refund.</PageTitle>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <SummaryCard title={o.restaurant.name} type={{ kind: "restaurant" }}>
-          <p className="mb-4 flex items-center gap-2 text-sm text-muted"><CalendarDays size={16} aria-hidden />{o.date} at {o.time} · {o.pax} pax</p>
+          <p className="mb-4 flex items-center gap-2 text-sm text-muted"><CalendarDays size={16} aria-hidden />{{ dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" }[o.fulfillment]} · {o.date} at {o.time}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""}</p>
+          {o.deliveryAddress ? <p className="mb-4 text-sm text-muted">Deliver to {o.deliveryAddress}</p> : null}
           <OrderLines o={o} />
         </SummaryCard>
         <PayPanel
           methods={<PayMethods value={method} onChange={setMethod} disabled={paying} label="Pay with" />}
           lines={[
             { label: "Order (to the restaurant)", amount: o.quote.itemsTotal },
+            ...(o.quote.deliveryFee ? [{ label: "Delivery fee (to the restaurant)", amount: o.quote.deliveryFee }] : []),
             { label: "Kadao booking fee", amount: o.quote.bookingFee },
             ...(creditApplied ? [{ label: "Kadao credit (fee only)", amount: creditApplied, tone: "credit" as const }] : []),
           ]}

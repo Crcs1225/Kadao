@@ -19,6 +19,7 @@ const NAV = [
   { href: "/dashboard/restaurants", label: "Restaurants", icon: UtensilsCrossed },
   { href: "/dashboard/stays", label: "Stays", icon: BedDouble },
   { href: "/dashboard/bookings", label: "My bookings", icon: ListChecks },
+  { href: "/dashboard/stays", label: "Stays", icon: BedDouble },
   { href: "/dashboard/guides", label: "Guide tours", icon: UserCheck },
   { href: "/discover", label: "Explore Bolinao", icon: Compass },
   { href: "/dashboard#wallet", label: "Wallet & credits", icon: Wallet, exact: true },

@@ -1,11 +1,11 @@
 import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
-import { useQuery } from 'convex/react';
+import { usePaginatedQuery, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { ShieldCheck } from 'lucide-react-native';
 import { ActivityIndicator, View } from 'react-native';
 
-import { Badge, Card, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
 import { useTenant } from '@/lib/session';
 
 import { TIER_BADGE } from './tier-badge';
@@ -16,7 +16,7 @@ const STAY_STATUS: Record<string, string> = { requested: 'Waiting for the resort
 export function ResortsScreen() {
   const { tenantSlug, onDate } = useTenant();
   const resorts = useQuery(api.catalog.resorts, { tenantSlug, onDate });
-  const mine = useQuery(api.resorts.mine, {});
+  const { results: mine, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
 
   return (
     <Screen header={<Header title="Resorts" />}>
@@ -41,20 +41,23 @@ export function ResortsScreen() {
           </Card>
         ))}
 
-        {mine && mine.length > 0 ? (
+        {mine.length > 0 ? (
           <View className="mt-4 gap-3">
             <Label>Your requests</Label>
             {mine.map((s) => (
               <Card key={s._id} className="gap-1">
                 <View className="flex-row items-center justify-between">
                   <Text weight="bold">{s.resortName}</Text>
-                  <Badge label={STAY_STATUS[s.status] ?? s.status} tone={s.status === 'confirmed' ? 'success' : s.status === 'declined' ? 'danger' : 'primary'} />
+                  <Badge label={s.completedAt !== null ? 'Completed' : STAY_STATUS[s.status] ?? s.status} tone={s.status === 'confirmed' ? 'success' : s.status === 'declined' ? 'danger' : 'primary'} />
                 </View>
                 <Text className="text-xs text-muted">{s.roomName ? `${s.roomName} · ${s.checkIn} → ${s.checkOut}` : s.message}</Text>
                 {s.reply ? <Text className="text-sm text-ink">Reply: “{s.reply}”</Text> : null}
                 {s.pickupBookingId ? <Text className="text-xs text-primary">The resort booked a TODA pick-up for you. See Trips.</Text> : null}
               </Card>
             ))}
+            {status === 'CanLoadMore' || status === 'LoadingMore' ? (
+              <Button title="Show older stays" loading={status === 'LoadingMore'} onPress={() => loadMore(15)} />
+            ) : null}
           </View>
         ) : null}
       </View>

@@ -1,0 +1,100 @@
+﻿"use client";
+
+import { api } from "@kadao/backend/api";
+import type { Id } from "@kadao/backend/dataModel";
+import { useAction, useMutation, usePaginatedQuery } from "convex/react";
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+
+import { button, card, ErrorNote, input, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
+import { errorText } from "@/lib/errors";
+import { pesoExact } from "@/lib/format";
+
+import { selectedPhotos } from "./stay-photos";
+
+export function StayRequestsPage() {
+  const { results: rows, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
+  return (
+    <div>
+      <PageTitle title="My stays" actions={<Link href="/dashboard/stays" className={button.outline}>Find a stay</Link>} />
+      {status === "LoadingFirstPage" ? <p role="status">Loading stays...</p> : !rows.length ? <p>You haven&rsquo;t requested a stay yet.</p> : (
+        <ul className="grid items-start gap-4 xl:grid-cols-2">
+          {rows.map((stay) => <li key={stay._id} className={`${card} space-y-2`}>
+            <Link href={`/dashboard/stays/${stay.resortId}`} className="text-lg font-extrabold underline">{stay.resortName}</Link>
+            <p className="text-sm capitalize text-ink">{stay.completedAt !== null ? "completed" : stay.status} · {stay.roomName ?? "General inquiry"}</p>
+            {stay.roomName && <p className="text-sm text-muted">{stay.checkIn} to {stay.checkOut}{stay.guests ? ` · ${stay.guests} guests` : ""}</p>}
+            {stay.stayPrice && <p className="text-sm font-bold">{pesoExact(stay.stayPrice.total)}</p>}
+            {stay.reply && <p className="text-sm">{stay.reply}</p>}
+            {stay.reviewStatus && <p className="text-sm text-muted">Review {stay.reviewStatus === "pending" ? "awaiting moderation" : stay.reviewStatus}.</p>}
+            {stay.depositDue && stay.stayQuote ? <Link href={`/dashboard/checkout/stay/${stay._id}`} className={button.primary}>Pay deposit {pesoExact(stay.stayQuote.dueNow)}</Link> : null}
+            {stay.depositPaid ? <p className="text-sm text-success">Deposit paid. Pay the rest ({stay.stayQuote ? pesoExact(stay.stayQuote.dueAtCheckIn) : ""}) at check-in.</p> : null}
+            {stay.canCancel && <CancelStay stayId={stay._id} confirmed={stay.status === "confirmed"} />}
+            {stay.canReview && <StayReviewForm stayId={stay._id} />}
+          </li>)}
+        </ul>
+      )}
+      <LoadOlder status={status} onLoad={() => loadMore(15)} label="Show older stays" />
+    </div>
+  );
+}
+
+function CancelStay({ stayId, confirmed }: { stayId: Id<"resortBookings">; confirmed: boolean }) {
+  const cancel = useMutation(api.resorts.cancelStay);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return <>
+    <button type="button" className={button.outline} disabled={busy} onClick={async () => {
+      if (!window.confirm(confirmed ? "Cancel this stay with the property?" : "Withdraw this stay request?")) return;
+      setBusy(true);
+      setError("");
+      try {
+        await cancel({ resortBookingId: stayId });
+      } catch (failure) {
+        setError(errorText(failure));
+      } finally {
+        setBusy(false);
+      }
+    }}>{confirmed ? "Cancel stay" : "Withdraw request"}</button>
+    {error && <ErrorNote>{error}</ErrorNote>}
+  </>;
+}
+
+function StayReviewForm({ stayId }: { stayId: Id<"resortBookings"> }) {
+  const send = useAction(api.resorts.submitStayReview);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setError("");
+    setBusy(true);
+    try {
+      await send({ stayId, rating: Number(data.get("rating")), comment: String(data.get("comment") ?? ""),
+        photos: await selectedPhotos((form.elements.namedItem("photos") as HTMLInputElement).files, 3) });
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <details className="border-t border-line pt-3">
+      <summary className="cursor-pointer font-bold">Write a review</summary>
+      <form className="mt-3 space-y-3" onSubmit={(event) => void submit(event)}>
+        <p className="text-sm text-muted">Reviews go through moderation before publication. Critical feedback is welcome.</p>
+        <label className="block text-sm font-bold">Rating<select name="rating" className={input} required defaultValue="">
+          <option value="" disabled>Choose a rating</option>
+          {[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} out of 5</option>)}
+        </select></label>
+        <label className="block text-sm font-bold">Your review<textarea name="comment" className={`${input} py-2`} rows={4} required maxLength={2_000} /></label>
+        <label className="block text-sm font-bold">Photos (optional, up to 3, max 900 KB each)
+          <input name="photos" className="block w-full text-sm" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+        </label>
+        <button type="submit" disabled={busy} className={button.primary}>{busy ? "Submitting..." : "Submit review"}</button>
+        {error && <ErrorNote>{error}</ErrorNote>}
+      </form>
+    </details>
+  );
+}

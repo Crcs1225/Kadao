@@ -32,7 +32,15 @@ export function quoteStay(input: { nightlyRate: Centavos; nights: number; deposi
   if (!Number.isInteger(nightlyRate) || nightlyRate <= 0) throw new CheckoutInputError("nightlyRate");
   if (!Number.isInteger(nights) || nights < 1 || nights > 30) throw new CheckoutInputError("nights");
   if (!Number.isFinite(depositPercent) || depositPercent < 0 || depositPercent > 100) throw new CheckoutInputError("depositPercent");
-  const stayTotal = nightlyRate * nights;
+  return quoteStayTotal({ stayTotal: nightlyRate * nights, nights, depositPercent, bookingFee });
+}
+
+/** Same as quoteStay, from a stay total already priced (for example after a place's promo). */
+export function quoteStayTotal(input: { stayTotal: Centavos; nights: number; depositPercent: number; bookingFee: Centavos }): StayQuote {
+  const { stayTotal, nights, depositPercent, bookingFee } = input;
+  if (!Number.isInteger(stayTotal) || stayTotal <= 0) throw new CheckoutInputError("stayTotal");
+  if (!Number.isInteger(nights) || nights < 1 || nights > 30) throw new CheckoutInputError("nights");
+  if (!Number.isFinite(depositPercent) || depositPercent < 0 || depositPercent > 100) throw new CheckoutInputError("depositPercent");
   const deposit = Math.round((stayTotal * depositPercent) / 100);
   return { nights, stayTotal, deposit, bookingFee, dueNow: deposit + bookingFee, dueAtCheckIn: stayTotal - deposit };
 }
@@ -47,12 +55,15 @@ export const MAX_LINE_QTY = 50;
 
 export interface OrderQuote {
   itemsTotal: Centavos;
+  /** The restaurant's own delivery fee (0 for dine-in and pickup); goes to the restaurant. */
+  deliveryFee: Centavos;
   bookingFee: Centavos;
   total: Centavos;
 }
 
-/** P2-13: the whole order plus Kadao's flat booking fee, paid online. */
-export function quoteRestaurantOrder(lines: readonly OrderLine[], bookingFee: Centavos): OrderQuote {
+/** P2-13: the whole order (plus the restaurant's delivery fee, if delivered) and Kadao's flat booking fee, paid online. */
+export function quoteRestaurantOrder(lines: readonly OrderLine[], bookingFee: Centavos, deliveryFee: Centavos = 0): OrderQuote {
+  if (!Number.isInteger(deliveryFee) || deliveryFee < 0) throw new CheckoutInputError("deliveryFee");
   if (lines.length === 0 || lines.length > MAX_ORDER_LINES) throw new CheckoutInputError("items");
   let itemsTotal = 0;
   for (const l of lines) {
@@ -60,7 +71,7 @@ export function quoteRestaurantOrder(lines: readonly OrderLine[], bookingFee: Ce
     if (!Number.isInteger(l.price) || l.price <= 0) throw new CheckoutInputError("price");
     itemsTotal += l.price * l.qty;
   }
-  return { itemsTotal, bookingFee, total: itemsTotal + bookingFee };
+  return { itemsTotal, deliveryFee, bookingFee, total: itemsTotal + deliveryFee + bookingFee };
 }
 
 /**

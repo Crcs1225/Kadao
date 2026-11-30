@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { notify } from "./booking";
-import { offerNext } from "./dispatch";
+import { offerNext, scheduleDispatchDeadline } from "./dispatch";
 import { DAY_MS, localDate } from "./time";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -24,18 +24,25 @@ export async function uniqueTripCode(ctx: QueryCtx): Promise<string> {
 
 /** Unpaid bookings a tourist may hold at once (anti-spam; they never reach drivers). */
 export const MAX_UNPAID = 3;
+export const UNPAID_EXPIRY_MS = 30 * 60 * 1000;
 
-export async function assertUnpaidLimit(ctx: QueryCtx, touristId: Id<"profiles">) {
-  const unpaid = await ctx.db
-    .query("bookings")
+export function unpaidExpiresAt(booking: Doc<"bookings">) {
+  return (booking.pickupAt ?? booking._creationTime) + UNPAID_EXPIRY_MS;
+}
+
+export async function assertUnpaidLimit(ctx: MutationCtx, touristId: Id<"profiles">) {
+  const unpaid = await ctx.db.query("bookings")
     .withIndex("by_touristId_and_status", (q) => q.eq("touristId", touristId).eq("status", "pending_payment"))
     .take(MAX_UNPAID);
-  if (unpaid.length >= MAX_UNPAID) throw new ConvexError({ code: "too_many_unpaid" });
+  const now = Date.now();
+  const expired = unpaid.filter((booking) => unpaidExpiresAt(booking) <= now);
+  if (unpaid.length - expired.length >= MAX_UNPAID) throw new ConvexError({ code: "too_many_unpaid" });
+  for (const booking of expired) await ctx.db.patch("bookings", booking._id, { status: "cancelled" });
 }
 
 /** Pilot: same-day or next-day pickups only (advance booking is Phase 2). Returns the pickup's local day. */
 export function pickupDayFor(pickupAt: number, now: number): string {
-  if (!Number.isSafeInteger(pickupAt) || pickupAt < now - 5 * 60 * 1000 || pickupAt >= now + 2 * DAY_MS) {
+  if (!Number.isSafeInteger(pickupAt) || pickupAt < now || pickupAt >= now + 2 * DAY_MS) {
     throw new ConvexError({ code: "advance_booking_unavailable" });
   }
   const day = localDate(pickupAt);
@@ -60,6 +67,7 @@ export async function terminalForTenant(ctx: QueryCtx, tenantId: Id<"tenants">) 
 
 /** Tell the tourist and offer the booking to the next driver in its rotation. */
 export async function startDispatch(ctx: MutationCtx, booking: Doc<"bookings">) {
+  await scheduleDispatchDeadline(ctx, booking._id);
   await notify(
     ctx,
     booking,

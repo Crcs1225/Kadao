@@ -12,6 +12,7 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { DriverPhoto } from "./driver-photo";
+import { TripTrackingCard } from "./trip-tracking-card";
 import { shareSos } from "./sos";
 import { button, card, ErrorNote, FareBreakdown, input, StatusPill, statusKey } from "./tourist-ui";
 
@@ -88,6 +89,8 @@ export function BookingDetailPage() {
               <div className="mt-3"><StatusPill status={key} /></div>
             </div>
           </section>
+
+          {onTrip && <TripTrackingCard key={bookingId} bookingId={bookingId} />}
 
           {booking.driver ? (
             <section className={`${card} flex items-center gap-4`}>

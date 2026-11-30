@@ -15,6 +15,8 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
 
+import { DriverLocationSharing } from "./driver-location-sharing";
+
 type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHome>>>;
 type Trip = NonNullable<Home["trip"]>;
 type Offer = NonNullable<Home["offer"]>;
@@ -355,12 +357,13 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
 function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boolean }) {
   const startTrip = useMutation(api.dispatch.startTrip);
   const endTrip = useMutation(api.dispatch.endTrip);
+  const markNoShow = useMutation(api.dispatch.markNoShow);
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState<"start" | "end" | null>(null);
+  const [busy, setBusy] = useState<"start" | "end" | "no_show" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cash = cashToCollect(trip);
 
-  async function act(label: "start" | "end", fn: () => Promise<unknown>) {
+  async function act(label: "start" | "end" | "no_show", fn: () => Promise<unknown>) {
     setBusy(label);
     setError(null);
     try {
@@ -389,6 +392,8 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
         <Banknote size={20} aria-hidden /> Collect {pesoExact(cash)} cash at the end
       </p>
 
+      {!finishOnly && <DriverLocationSharing key={trip.bookingId} bookingId={trip.bookingId as Id<"bookings">} />}
+
       {!finishOnly && trip.kind === "tour" && trip.status === "in_progress" && trip.tour ? <OvertimeControls bookingId={trip.bookingId as Id<"bookings">} overtime={trip.overtime} cutoff={trip.tour.cutoffTime} /> : null}
 
       {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
@@ -416,6 +421,16 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
           <button type="submit" disabled={busy !== null || code.trim().length < 4} className={button.primary}>
             {busy === "start" ? "Starting…" : "Start trip"}
           </button>
+          <button type="button" disabled={busy !== null} className={button.outline} onClick={() => {
+            if (!window.confirm("Mark the passenger as a no-show? You must wait 15 minutes and share your pickup location.")) return;
+            void act("no_show", async () => {
+              if (!navigator.geolocation) throw new Error("Location is unavailable.");
+              const { coords } = await new Promise<GeolocationPosition>((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, () => reject(new Error("Allow location access to mark a no-show.")), { timeout: 10_000 });
+              });
+              await markNoShow({ bookingId: trip.bookingId as Id<"bookings">, lat: coords.latitude, lng: coords.longitude });
+            });
+          }}>{busy === "no_show" ? "Saving..." : "Mark no-show"}</button>
         </form>
       ) : (
         <button

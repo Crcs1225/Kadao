@@ -56,7 +56,7 @@ export const summary = query({
     const permit = { verified: 0, pending: 0, unverified: 0 };
     for (const resort of resorts.slice(0, LIMIT)) permit[verificationTier(resort.permit, onDate)]++;
 
-    const resortRequests = { requested: 0, confirmed: 0, declined: 0, inquiry: 0 };
+    const resortRequests = { requested: 0, confirmed: 0, declined: 0, inquiry: 0, cancelled: 0 };
     for (const booking of resortBookings.slice(0, LIMIT)) resortRequests[booking.status]++;
     const guideRequests = { requested: 0, accepted: 0, declined: 0, cancelled: 0, completed: 0 };
     for (const booking of guideBookings.slice(0, LIMIT)) guideRequests[booking.status]++;

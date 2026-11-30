@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { BedDouble, CalendarDays, CarFront, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
@@ -12,7 +12,10 @@ import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { errorText } from "@/lib/errors";
 import { manilaAt, manilaDate, manilaToday, peso } from "@/lib/format";
 
+import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { ResortLocationForm } from "./resort-location-form";
+
+import { StayOwnerTools } from "./stay-owner-tools";
 
 const PICKUP_STATUS: Record<string, string> = {
   offering: "Finding a TODA driver",
@@ -26,6 +29,8 @@ const PICKUP_STATUS: Record<string, string> = {
 export function ResortConsole() {
   const d = useQuery(api.resorts.dashboard, { onDate: manilaToday() });
   const respond = useMutation(api.resorts.respond);
+  const completeStay = useMutation(api.resorts.completeStay);
+  const confirmedPage = usePaginatedQuery(api.resorts.confirmedStayPage, {}, { initialNumItems: 15 });
   const requestPickup = useMutation(api.resorts.requestPickup);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -117,6 +122,8 @@ export function ResortConsole() {
             </Section>
           </div>
 
+          <StayOwnerTools resort={d.resort} rooms={d.rooms} />
+
           <div id="guest-requests" className="scroll-mt-20">
           <Section title="New requests and inquiries" count={open.length}>
             {open.length === 0 ? <p className="text-sm text-muted">Nothing new.</p> : null}
@@ -125,6 +132,7 @@ export function ResortConsole() {
                 <li key={r._id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                   <span className="min-w-56 flex-1">
                     <b>{r.guestFirstName}</b> · {r.status === "inquiry" ? <Pill tone="primary">inquiry</Pill> : <>{r.roomName} · {r.checkIn} → {r.checkOut} ({r.nights} night{r.nights === 1 ? "" : "s"})</>}
+                    {r.stayPrice && <span className="block text-muted">{r.guests} guests ? {peso(r.stayPrice.total)} total</span>}
                     {r.message ? <span className="block text-muted">“{r.message}”</span> : null}
                   </span>
                   {r.status === "requested" ? (
@@ -132,7 +140,7 @@ export function ResortConsole() {
                       <button disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => respond({ resortBookingId: r._id, confirm: false }))}>
                         Decline
                       </button>
-                      <button disabled={pending !== null} className={btn.primary} onClick={() => act(r._id, () => respond({ resortBookingId: r._id, confirm: true }))}>
+                      <button disabled={pending !== null || r.checkIn < manilaToday()} className={btn.primary} onClick={() => act(r._id, () => respond({ resortBookingId: r._id, confirm: true }))}>
                         Confirm
                       </button>
                     </span>
@@ -161,15 +169,21 @@ export function ResortConsole() {
           </Section>
           </div>
 
-          <Section title="Confirmed stays" count={confirmed.length}>
-            {confirmed.length === 0 ? <p className="text-sm text-muted">No confirmed stays yet.</p> : null}
+          <Section title="Confirmed stays">
+            {confirmedPage.status === "LoadingFirstPage" ? <p role="status">Loading confirmed stays...</p> : confirmedPage.results.length === 0 ? <p className="text-sm text-muted">No confirmed stays yet.</p> : null}
             <ul className="divide-y divide-line">
-              {confirmed.map((r) => (
+              {confirmedPage.results.map((r) => (
                 <li key={r._id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                   <span className="min-w-56 flex-1">
                     <b>{r.guestFirstName}</b> · {r.roomName} · {r.checkIn} → {r.checkOut}
                   </span>
-                  {r.pickupBookingId ? (
+                  {r.completedAt !== null ? (
+                    <Pill tone="success">Completed</Pill>
+                  ) : r.checkOut <= manilaToday() ? (
+                    <button disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>
+                      Mark completed
+                    </button>
+                  ) : r.pickupBookingId ? (
                     <Pill tone="success">Pick-up: {PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill>
                   ) : r.checkIn === manilaToday() ? (
                     <button disabled={pending !== null} className={btn.soft} onClick={() => act(r._id, () => requestPickup({ resortBookingId: r._id }))}>
@@ -181,6 +195,7 @@ export function ResortConsole() {
                 </li>
               ))}
             </ul>
+            <LoadOlder status={confirmedPage.status} onLoad={() => confirmedPage.loadMore(15)} label="Show older stays" />
             <p className="mt-3 text-xs text-muted">A pick-up goes to the next TODA driver in line, from the terminal to your resort. The booking fee is charged to your resort.</p>
           </Section>
 

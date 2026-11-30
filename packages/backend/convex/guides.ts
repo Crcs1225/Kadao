@@ -71,8 +71,14 @@ async function calendarDate(ctx: QueryCtx) {
   return clock && clock.date > today ? clock.date : today;
 }
 
+async function availableGuideProfile(ctx: QueryCtx, guide: Doc<"guides">) {
+  const profile = await ctx.db.get("profiles", guide.profileId);
+  return profile && profile.tenantId === guide.tenantId && !profile.suspended && profile.roles.includes("guide") ? profile : null;
+}
+
 async function card(ctx: QueryCtx, g: Doc<"guides">) {
-  const p = await ctx.db.get("profiles", g.profileId);
+  const p = await availableGuideProfile(ctx, g);
+  if (!p) return null;
   return {
     _id: g._id,
     name: p?.name ?? "Guide",
@@ -89,6 +95,19 @@ async function card(ctx: QueryCtx, g: Doc<"guides">) {
 // ───────────────────────── public ─────────────────────────
 
 /** Verified, visible guides with a valid certificate (TC-P2-01-01, TC-P2-01-02). */
+export const directory = query({
+  args: { tenantSlug: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { tenantSlug, paginationOpts }) => {
+    const tenant = await tenantBySlug(ctx, tenantSlug);
+    const today = await calendarDate(ctx);
+    const result = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) =>
+      q.eq("tenantId", tenant._id).eq("status", "approved"))
+      .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems) });
+    const cards = await Promise.all(result.page.filter((guide) => guide.visible && guideListable(guide, today)).map((guide) => card(ctx, guide)));
+    return { ...result, page: cards.filter((guide) => guide !== null) };
+  },
+});
+
 export const list = query({
   args: { tenantSlug: v.string(), onDate: v.string() },
   handler: async (ctx, args) => {
@@ -97,7 +116,7 @@ export const list = query({
     const approved = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(100);
     const shown = approved.filter((g) => g.visible && guideListable(g, today));
     const cards = await Promise.all(shown.map((g) => card(ctx, g)));
-    return cards.sort((a, b) => b.rating - a.rating);
+    return cards.filter((guide) => guide !== null).sort((a, b) => b.rating - a.rating);
   },
 });
 
@@ -108,12 +127,14 @@ export const get = query({
     const g = await ctx.db.get("guides", args.guideId);
     const today = await calendarDate(ctx);
     if (!g || !g.visible || !guideListable(g, today) || !isCalendarDate(args.onDate)) return null;
+    const guide = await card(ctx, g);
+    if (!guide) return null;
     const end = addDays(today, GUIDE_BOOK_AHEAD_DAYS);
     const days = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", g._id).gte("date", today).lte("date", end)).take(GUIDE_BOOK_AHEAD_DAYS + 1);
     const bookedDates = await bookingDates(ctx, g._id, days.map((d) => d.date));
     const reviews = await ctx.db.query("guideReviews").withIndex("by_guideId", (q) => q.eq("guideId", g._id)).order("desc").take(5);
     return {
-      ...(await card(ctx, g)),
+      ...guide,
       // Free days stop at the certificate's expiry: a guide cannot be booked past it.
       freeDates: days.map((d) => d.date).filter((d) => !bookedDates.has(d) && certificateValid(g.certificate, d)),
       reviews: reviews.map((r) => ({ _id: r._id, at: r._creationTime, rating: r.rating, comment: r.comment, reply: r.reply ?? null })),
@@ -133,6 +154,7 @@ export const request = mutation({
     const me = await requirePermission(ctx, "booking:create");
     const g = await ctx.db.get("guides", args.guideId);
     if (!g || g.tenantId !== me.tenantId) throw new ConvexError({ code: "guide_not_found" });
+    if (!(await availableGuideProfile(ctx, g))) throw new ConvexError({ code: "guide_not_available" });
     assertPlanningDate(args.date);
     const today = localDate(Date.now());
     if (!g.visible || !guideListable(g, today) || !certificateValid(g.certificate, args.date)) throw new ConvexError({ code: "guide_not_available" });
@@ -428,7 +450,11 @@ export const complete = mutation({
     const b = await ctx.db.get("guideBookings", args.guideBookingId);
     if (!b || b.guideId !== guide._id) throw new ConvexError({ code: "request_not_found" });
     if (b.status === "completed") return null;
-    if (b.status !== "accepted" || startInstant(b.date, b.startTime) > Date.now()) throw new ConvexError({ code: "cannot_complete", status: b.status });
+    // Full-day bookings do not have a configured duration; they can be closed the next day.
+    const ended = b.request.kind === "hourly"
+      ? startInstant(b.date, b.startTime) + b.request.hours * 3_600_000 <= Date.now()
+      : b.date < localDate(Date.now());
+    if (b.status !== "accepted" || !ended) throw new ConvexError({ code: "cannot_complete", status: b.status });
     await ctx.db.patch("guideBookings", b._id, { status: "completed" });
     await ctx.db.patch("guides", guide._id, { toursServed: guide.toursServed + 1 });
     await notifyProfile(ctx, b.touristId, b.tenantId, "Tour completed", "Thanks for touring Bolinao! You can now rate your guide.");

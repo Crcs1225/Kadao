@@ -13,7 +13,7 @@ import { fareCentavos } from "@/features/admin/money-input";
 import { useAction } from "@/features/admin/use-action";
 import { pesoExact } from "@/lib/format";
 
-import { RestaurantOrders } from "./restaurant-orders";
+import { RestaurantEvents, RestaurantOrders } from "./restaurant-orders";
 
 type Mine = NonNullable<FunctionReturnType<typeof api.restaurants.mine>>;
 type Item = Mine["menu"][number];
@@ -97,6 +97,8 @@ function Dashboard({ mine }: { mine: Mine }) {
         {r.status === "approved" ? <Link href={`/restaurants/${r._id}`} className="text-sm font-semibold text-primary underline">View public page</Link> : null}
       </div>
       {r.status === "approved" ? <RestaurantOrders /> : null}
+      {r.status === "approved" && r.acceptsEvents ? <RestaurantEvents /> : null}
+      <ServicesSection mine={mine} />
       <ProfileSection mine={mine} />
       <MenuSection menu={mine.menu} />
     </>
@@ -110,7 +112,6 @@ function ProfileSection({ mine }: { mine: Mine }) {
   const setPhoto = useMutation(api.restaurants.setPhoto);
   const { error, pending, run } = useAction();
   const [form, setForm] = useState<ProfileForm>({ name: r.name, description: r.description, cuisine: r.cuisine, address: r.address, openingHours: r.openingHours, phone: r.phone ?? "" });
-  const [preorders, setPreorders] = useState(r.acceptsPreorders);
   const [saved, setSaved] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -134,12 +135,8 @@ function ProfileSection({ mine }: { mine: Mine }) {
         {r.photoUrl ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => setPhoto({ photoId: null }))}>Remove photo</button> : null}
       </div>
       <ProfileFields form={form} set={(f) => { setForm(f); setSaved(false); }} />
-      <label className="mt-4 flex items-center gap-3 text-sm font-semibold text-ink">
-        <input type="checkbox" className="size-5 accent-primary" checked={preorders} onChange={(e) => { setPreorders(e.target.checked); setSaved(false); }} />
-        Take pre-orders (table bookings with dishes paid online)
-      </label>
       <div className="mt-4 flex items-center gap-3">
-        <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(async () => { await update({ ...toArgs(form), acceptsPreorders: preorders }); setSaved(true); })}>
+        <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(async () => { await update(toArgs(form)); setSaved(true); })}>
           {pending ? "Saving…" : "Save profile"}
         </button>
         {saved ? <span role="status" className="text-sm text-success">Saved.</span> : null}
@@ -253,3 +250,69 @@ function ItemForm({ item, categories, onDone }: { item: Item | null; categories:
     </div>
   );
 }
+
+/** What the restaurant offers: pre-orders (dine-in, pickup, delivery) and event-space inquiries. */
+function ServicesSection({ mine }: { mine: Mine }) {
+  const r = mine.restaurant;
+  const save = useMutation(api.restaurants.updateServices);
+  const { error, pending, run } = useAction();
+  const [preorders, setPreorders] = useState(r.acceptsPreorders);
+  const [ways, setWays] = useState(r.fulfillment);
+  const [fee, setFee] = useState(r.deliveryFee ? String(r.deliveryFee / 100) : "");
+  const [area, setArea] = useState(r.deliveryArea);
+  const [events, setEvents] = useState(r.acceptsEvents);
+  const [capacity, setCapacity] = useState(r.eventCapacity ? String(r.eventCapacity) : "");
+  const [details, setDetails] = useState(r.eventDetails);
+  const [saved, setSaved] = useState(false);
+  const touch = () => setSaved(false);
+  const box = (checked: boolean, onChange: (v: boolean) => void, label: string, hint?: string) => (
+    <label className="flex items-start gap-3 text-sm text-ink">
+      <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={checked} onChange={(e) => { onChange(e.target.checked); touch(); }} />
+      <span><span className="font-semibold">{label}</span>{hint ? <span className="block text-xs text-muted">{hint}</span> : null}</span>
+    </label>
+  );
+  const feeCentavos = fee.trim() === "" ? 0 : fareCentavos(fee);
+  return (
+    <Section title="Services">
+      {error ? <Alert>{error}</Alert> : null}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <fieldset className="space-y-3">
+          <legend className="mb-2 font-bold text-ink">Meal pre-orders</legend>
+          {box(preorders, setPreorders, "Take pre-orders", "Customers pay the whole order online; the money is released to you once served.")}
+          {preorders ? (
+            <div className="ml-8 space-y-3">
+              {box(ways.dineIn, (v) => setWays({ ...ways, dineIn: v }), "Dine-in", "The table is ready and the food is served on arrival.")}
+              {box(ways.pickup, (v) => setWays({ ...ways, pickup: v }), "Pickup", "The customer collects the order at the time they chose.")}
+              {box(ways.delivery, (v) => setWays({ ...ways, delivery: v }), "Delivery", "You deliver with your own rider and set your own fee.")}
+              {ways.delivery ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm font-semibold text-ink">Delivery fee (₱)<input className={`${field} mt-1`} inputMode="decimal" value={fee} placeholder="0" onChange={(e) => { setFee(e.target.value); touch(); }} /></label>
+                  <label className="block text-sm font-semibold text-ink sm:col-span-2">Where you deliver<input className={`${field} mt-1`} value={area} maxLength={200} placeholder="e.g. Patar and the Poblacion" onChange={(e) => { setArea(e.target.value); touch(); }} /></label>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </fieldset>
+        <fieldset className="space-y-3">
+          <legend className="mb-2 font-bold text-ink">Event place</legend>
+          {box(events, setEvents, "Take event inquiries", "Groups ask for a date; you answer with your package and deposit terms. Nothing is paid in Kadao yet.")}
+          {events ? (
+            <div className="ml-8 grid gap-3">
+              <label className="block text-sm font-semibold text-ink">Most guests<input className={`${field} mt-1 max-w-32`} inputMode="numeric" value={capacity} onChange={(e) => { setCapacity(e.target.value); touch(); }} /></label>
+              <label className="block text-sm font-semibold text-ink">About the space<textarea className={`${field} mt-1 h-24 py-2`} value={details} maxLength={600} placeholder="Air-conditioned hall, sound system…" onChange={(e) => { setDetails(e.target.value); touch(); }} /></label>
+            </div>
+          ) : null}
+        </fieldset>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button type="button" className={btn.primary} disabled={pending || feeCentavos === null} onClick={() => void run(async () => {
+          await save({ acceptsPreorders: preorders, fulfillment: ways, deliveryFee: feeCentavos ?? 0, deliveryArea: area, acceptsEvents: events, eventCapacity: Number(capacity) || 0, eventDetails: details });
+          setSaved(true);
+        })}>{pending ? "Saving…" : "Save services"}</button>
+        {feeCentavos === null ? <span className="text-sm text-danger">Enter the delivery fee in pesos, e.g. 50.</span> : null}
+        {saved ? <span role="status" className="text-sm text-success">Saved.</span> : null}
+      </div>
+    </Section>
+  );
+}
+

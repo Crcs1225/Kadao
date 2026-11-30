@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -12,15 +12,14 @@ import { errorText } from "@/lib/errors";
 
 import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
 
-const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const MAX_PHOTO_BYTES = 900_000;
 
 /** D-09: report the driver of one of your trips. A serious report pauses the driver until the admin reviews it. */
 export function ReportPage() {
   const { bookingId } = useParams<{ bookingId: Id<"bookings"> }>();
   const booking = useQuery(api.bookings.get, { bookingId });
   const categories = useQuery(api.safety.reportCategories, {});
-  const generateUploadUrl = useMutation(api.safety.generateUploadUrl);
-  const createReport = useMutation(api.safety.createReport);
+  const submitReport = useAction(api.safety.submitReport);
   const [category, setCategory] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
@@ -36,14 +35,8 @@ export function ReportPage() {
     setPending(true);
     setError(null);
     try {
-      let photoId: Id<"_storage"> | null = null;
-      if (photo) {
-        const url = await generateUploadUrl({});
-        const res = await fetch(url, { method: "POST", headers: { "Content-Type": photo.type }, body: photo });
-        if (!res.ok) throw new Error("The photo could not be uploaded. Try again or send without it.");
-        photoId = ((await res.json()) as { storageId: Id<"_storage"> }).storageId;
-      }
-      setDone(await createReport({ bookingId, category: selected.id, text, photoId }));
+      const attachment = photo ? { bytes: await photo.arrayBuffer(), mime: photo.type } : undefined;
+      setDone(await submitReport({ bookingId, category: selected.id, text, photo: attachment }));
     } catch (e) {
       setError(e instanceof Error && e.message.startsWith("The photo") ? e.message : errorText(e));
     } finally {
@@ -100,7 +93,7 @@ export function ReportPage() {
               accept="image/*"
               onChange={(e) => {
                 const f = e.target.files?.[0] ?? null;
-                setError(f && f.size > MAX_PHOTO_BYTES ? "The photo is larger than 10 MB. Choose a smaller one." : null);
+                setError(f && f.size > MAX_PHOTO_BYTES ? "The photo is larger than 900 KB. Choose a smaller one." : null);
                 setPhoto(f && f.size <= MAX_PHOTO_BYTES ? f : null);
               }}
               className="block w-full text-sm text-muted file:mr-4 file:min-h-11 file:rounded-2xl file:border-0 file:bg-primary-soft file:px-4 file:font-semibold file:text-primary"

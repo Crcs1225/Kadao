@@ -1,0 +1,25 @@
+.stay-availability-calendar.rdp-root {
+  --rdp-accent-color: var(--color-primary);
+  --rdp-day-height: clamp(2.25rem, 7vw, 3.5rem);
+  --rdp-day-width: auto;
+  --rdp-day_button-border-radius: 0.75rem;
+  --rdp-day_button-height: var(--rdp-day-height);
+  --rdp-day_button-width: 100%;
+
+  width: 100%;
+}
+
+.stay-availability-calendar .rdp-months,
+.stay-availability-calendar .rdp-month,
+.stay-availability-calendar .rdp-month_grid {
+  width: 100%;
+  max-width: none;
+}
+
+.stay-availability-calendar .rdp-month_grid {
+  table-layout: fixed;
+}
+
+.stay-availability-calendar .stay-calendar-selected-span {
+  background-color: var(--color-primary-soft);
+}

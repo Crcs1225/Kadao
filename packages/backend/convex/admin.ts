@@ -130,6 +130,29 @@ export const fareTables = query({
   },
 });
 
+export const addRideCatalogPlace = mutation({
+  args: {
+    name: v.string(),
+    category: v.union(v.literal("restaurant"), v.literal("hotel"), v.literal("resort"), v.literal("transient"), v.literal("landmark")),
+    location: v.optional(v.object({ lat: v.number(), lng: v.number() })),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "fares:edit");
+    const name = args.name.trim();
+    const location = args.location;
+    if (!name || name.length > 120 ||
+        (location && (!Number.isFinite(location.lat) || !Number.isFinite(location.lng) || Math.abs(location.lat) > 90 || Math.abs(location.lng) > 180))) {
+      throw new ConvexError({ code: "invalid_ride_place" });
+    }
+    const existing = await ctx.db.query("rideCatalogPlaces").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200);
+    if (existing.length >= 200) throw new ConvexError({ code: "ride_place_limit" });
+    const id = await ctx.db.insert("rideCatalogPlaces", { tenantId: me.tenantId, name, category: args.category, location });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.add_ride_place", entity: "rideCatalogPlaces", entityId: id, detail: name });
+    return null;
+  },
+});
+
 export const farePage = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
@@ -379,7 +402,7 @@ export const setDriverStatus = mutation({
   },
 });
 
-const resortRow = (r: Doc<"resorts">, onDate: string) => ({ _id: r._id, name: r.name, permit: r.permit, tier: verificationTier(r.permit, onDate) });
+const resortRow = (r: Doc<"resorts">, onDate: string) => ({ _id: r._id, name: r.name, stayType: r.stayType ?? "resort", promos: r.promos ?? [], permit: r.permit, tier: verificationTier(r.permit, onDate) });
 
 export const resortPage = query({
   args: { onDate: v.string(), paginationOpts: paginationOptsValidator },
@@ -505,13 +528,44 @@ export const reportPage = query({
   },
 });
 
+export const activeSos = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const rows = await ctx.db.query("sosEvents").withIndex("by_tenantId_and_acknowledgedAt", (q) =>
+      q.eq("tenantId", me.tenantId).eq("acknowledgedAt", undefined)).order("desc").take(10);
+    return await Promise.all(rows.map(async (row) => ({
+      id: row._id, time: row._creationTime, bookingId: row.bookingId,
+      name: (await ctx.db.get("profiles", row.profileId))?.name ?? "Kadao user",
+      lat: row.lat, lng: row.lng,
+    })));
+  },
+});
+
+export const acknowledgeSos = mutation({
+  args: { id: v.id("sosEvents") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const event = await ctx.db.get("sosEvents", id);
+    if (!event || event.tenantId !== me.tenantId) throw new ConvexError({ code: "report_not_found" });
+    if (event.acknowledgedAt === undefined) {
+      await ctx.db.patch("sosEvents", id, { acknowledgedAt: Date.now() });
+      await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "sos.acknowledge", entity: "sosEvents", entityId: id });
+    }
+    return null;
+  },
+});
+
 export const hasUrgentReports = query({
   args: {},
   returns: v.boolean(),
   handler: async (ctx) => {
     const me = await requirePermission(ctx, "dispute:resolve");
     const report = await ctx.db.query("reports").withIndex("by_tenantId_and_status_and_serious", (q) => q.eq("tenantId", me.tenantId).eq("status", "open").eq("serious", true)).first();
-    return report !== null;
+    if (report) return true;
+    return (await ctx.db.query("sosEvents").withIndex("by_tenantId_and_acknowledgedAt", (q) =>
+      q.eq("tenantId", me.tenantId).eq("acknowledgedAt", undefined)).first()) !== null;
   },
 });
 

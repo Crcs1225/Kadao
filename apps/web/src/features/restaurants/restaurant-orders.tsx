@@ -10,6 +10,9 @@ import { useAction } from "@/features/admin/use-action";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.inbox>[number];
+type EventRow = FunctionReturnType<typeof api.restaurantEvents.inbox>[number];
+
+const HOW = { dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" } as const;
 
 const GROUPS = [
   { id: "new", label: "New", statuses: ["requested"] },
@@ -56,14 +59,16 @@ function OrderCard({ o }: { o: Order }) {
     <li className="rounded-card border border-line bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-bold text-ink">{o.guestFirstName} · {o.pax} pax · {o.date} at {o.time}</p>
+          <p className="font-bold text-ink">{o.guestFirstName} · {HOW[o.fulfillment]}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""} · {o.date} at {o.time}</p>
+          {o.deliveryAddress ? <p className="text-sm text-ink">Deliver to: {o.deliveryAddress}</p> : null}
           <p className="text-xs text-muted">Order {o.code}{o.respondBy && o.status === "requested" ? ` · answer by ${manilaDateTime(o.respondBy)}` : ""}</p>
         </div>
         <Pill tone={TONE[o.status] ?? "neutral"}>{LABEL[o.status] ?? o.status}</Pill>
       </div>
       <ul className="mt-3 space-y-0.5 text-sm">
         {o.items.map((i) => <li key={i.name} className="flex justify-between gap-3"><span>{i.qty} × {i.name}</span><span className="tabular-nums">{pesoExact(i.price * i.qty)}</span></li>)}
-        <li className="flex justify-between gap-3 border-t border-line pt-1 font-bold"><span>For you</span><span className="tabular-nums">{pesoExact(o.quote.itemsTotal)}</span></li>
+        {o.quote.deliveryFee ? <li className="flex justify-between gap-3"><span>Your delivery fee</span><span className="tabular-nums">{pesoExact(o.quote.deliveryFee)}</span></li> : null}
+        <li className="flex justify-between gap-3 border-t border-line pt-1 font-bold"><span>For you</span><span className="tabular-nums">{pesoExact(o.quote.itemsTotal + o.quote.deliveryFee)}</span></li>
       </ul>
       {o.note ? <p className="mt-2 rounded-input bg-cream p-2 text-sm">Note: {o.note}</p> : null}
       {o.declineReason ? <p className="mt-2 text-sm text-muted">Your reason: {o.declineReason}</p> : null}
@@ -91,3 +96,55 @@ function OrderCard({ o }: { o: Order }) {
     </li>
   );
 }
+
+const EVENT_TONE = { requested: "warning", accepted: "success", declined: "neutral", cancelled: "neutral" } as const;
+const EVENT_LABEL = { requested: "Waiting for you", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled by customer" } as const;
+
+/** P2-16: event-space inquiries. Answer with your terms (package, deposit, how to pay) or a reason. */
+export function RestaurantEvents() {
+  const rows = useQuery(api.restaurantEvents.inbox, {});
+  const [open, setOpen] = useState(true);
+  const shown = (rows ?? []).filter((e) => (open ? e.status === "requested" : e.status !== "requested"));
+  const waiting = (rows ?? []).filter((e) => e.status === "requested").length;
+  return (
+    <Section title="Event inquiries">
+      <div role="group" aria-label="Inquiry status" className="mb-4 flex flex-wrap gap-2">
+        <button type="button" aria-pressed={open} onClick={() => setOpen(true)} className={open ? btn.primary : btn.outline}>New ({waiting})</button>
+        <button type="button" aria-pressed={!open} onClick={() => setOpen(false)} className={!open ? btn.primary : btn.outline}>Answered</button>
+      </div>
+      {rows === undefined ? <p className="text-sm text-muted">Loading…</p> : shown.length === 0 ? <p className="text-sm text-muted">No inquiries here.</p> : (
+        <ul className="space-y-3">{shown.map((e) => <EventCard key={e._id} e={e} />)}</ul>
+      )}
+    </Section>
+  );
+}
+
+function EventCard({ e }: { e: EventRow }) {
+  const answer = useMutation(api.restaurantEvents.answer);
+  const { error, pending, run } = useAction();
+  const [reply, setReply] = useState("");
+  return (
+    <li className="rounded-card border border-line bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-bold text-ink">{e.occasion} · {e.guests} guests</p>
+          <p className="text-sm text-muted">{e.guestFirstName} · {e.date} at {e.time}</p>
+        </div>
+        <Pill tone={EVENT_TONE[e.status]}>{EVENT_LABEL[e.status]}</Pill>
+      </div>
+      {e.message ? <p className="mt-2 rounded-input bg-cream p-2 text-sm">{e.message}</p> : null}
+      {e.reply ? <p className="mt-2 text-sm text-muted">Your answer: {e.reply}</p> : null}
+      {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
+      {e.status === "requested" ? (
+        <div className="mt-3 space-y-2">
+          <textarea className={`${field} h-20 py-2`} value={reply} maxLength={1000} onChange={(ev) => setReply(ev.target.value)} placeholder="Your terms (package, price per head, deposit and how to pay) or why you cannot host it" />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={btn.primary} disabled={pending || reply.trim().length < 3} onClick={() => void run(() => answer({ eventId: e._id, accept: true, reply }))}>Accept</button>
+            <button type="button" className={btn.outline} disabled={pending || reply.trim().length < 3} onClick={() => void run(() => answer({ eventId: e._id, accept: false, reply }))}>Decline</button>
+          </div>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+

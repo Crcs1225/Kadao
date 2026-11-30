@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { pesos } from "./money";
-import { menuItemOrderable, menuItemProblems, restaurantListable } from "./restaurants";
+import { DEFAULT_FULFILLMENT, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "./restaurants";
 
 const item = { name: "Grilled bangus", description: "Milkfish with garlic rice", category: "Mains", price: pesos(280), serves: 1 };
 
@@ -29,5 +29,20 @@ describe("restaurants", () => {
     expect(menuItemProblems({ ...item, price: pesos(25_000) })).toEqual(["price"]);
     expect(menuItemProblems({ ...item, serves: 0 })).toEqual(["serves"]);
     expect(menuItemProblems({ ...item, serves: null })).toEqual([]);
+  });
+});
+
+describe("restaurant services", () => {
+  const base = { acceptsPreorders: true, fulfillment: DEFAULT_FULFILLMENT, deliveryFee: 0, deliveryArea: "", acceptsEvents: false, eventCapacity: 0, eventDetails: "" };
+  it("offers dine-in only by default", () => {
+    expect(offeredFulfillment(DEFAULT_FULFILLMENT)).toEqual(["dine_in"]);
+    expect(serviceSettingsProblems(base)).toEqual([]);
+  });
+  it("needs at least one way to serve pre-orders, a delivery area for delivery and a capacity for events", () => {
+    expect(serviceSettingsProblems({ ...base, fulfillment: { dineIn: false, pickup: false, delivery: false } })).toEqual(["fulfillment"]);
+    expect(serviceSettingsProblems({ ...base, fulfillment: { dineIn: false, pickup: false, delivery: true }, deliveryFee: pesos(40) })).toEqual(["deliveryArea"]);
+    expect(serviceSettingsProblems({ ...base, deliveryFee: pesos(600) })).toEqual(["deliveryFee"]);
+    expect(serviceSettingsProblems({ ...base, acceptsEvents: true, eventCapacity: 1 })).toEqual(["eventCapacity"]);
+    expect(serviceSettingsProblems({ ...base, acceptsEvents: true, eventCapacity: 40 })).toEqual([]);
   });
 });

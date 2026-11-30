@@ -1,7 +1,9 @@
+import type { Doc } from "./_generated/dataModel";
+import { paginationOptsValidator } from "convex/server";
 import { quoteRide, rankResorts, verificationTier } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
-import { query } from "./_generated/server";
+import { query, type QueryCtx } from "./_generated/server";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce, tenantBySlug } from "./lib/tenant";
 
@@ -131,6 +133,28 @@ export const tours = query({
 });
 
 /** Resorts ranked by verification tier, then rating. Only verified resorts can be booked online. */
+export const resortDirectory = query({
+  args: { ...tenantArgs, paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { tenantSlug, onDate, paginationOpts }) => {
+    const tenant = await tenantBySlug(ctx, tenantSlug);
+    const result = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
+      .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems) });
+    const page = await Promise.all(result.page.map((resort) => presentResort(ctx, resort, onDate)));
+    return { ...result, page };
+  },
+});
+
+async function presentResort(ctx: QueryCtx, resort: Doc<"resorts">, onDate: string) {
+  const tier = verificationTier(resort.permit, onDate);
+  const owner = resort.ownerId ? await ctx.db.get("profiles", resort.ownerId) : null;
+  return {
+    _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier,
+    canBookOnline: tier === "verified" && owner !== null && owner.tenantId === resort.tenantId && !owner.suspended && owner.roles.includes("resort"),
+    stayType: resort.stayType ?? "resort", demoMedia: resort.demoMedia ?? null,
+    cover: resort.gallery?.[0] ? await ctx.storage.getUrl(resort.gallery[0]) : null,
+  };
+}
+
 export const resorts = query({
   args: tenantArgs,
   handler: async (ctx, args) => {
@@ -139,11 +163,6 @@ export const resorts = query({
       .query("resorts")
       .withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
       .take(200);
-    return rankResorts(
-      docs.map((r) => {
-        const tier = verificationTier(r.permit, args.onDate);
-        return { _id: r._id, name: r.name, description: r.description, rating: r.rating, tier, canBookOnline: tier === "verified" && !!r.ownerId };
-      }),
-    );
+    return rankResorts(await Promise.all(docs.map((resort) => presentResort(ctx, resort, args.onDate))));
   },
 });

@@ -3,10 +3,12 @@ import { v } from "convex/values";
 
 import { api, components, internal } from "./_generated/api";
 import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { activeBookingForDriver, joinLines, openOfferForDriver } from "./lib/dispatch";
 import { appendCredit } from "./lib/ledger";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
-import { localDate } from "./lib/time";
+import { stayQuote } from "./lib/stayInventory";
+import { DAY_MS, localDate } from "./lib/time";
 
 /**
  * Demo seed for the Bolinao tenant. All fares, fees and emergency numbers are EXAMPLES,
@@ -77,6 +79,120 @@ export const touristDashboardExamples = internalMutation({
       return { promotionAdded: !promo, tripAdded: true };
     }
     return { promotionAdded: !promo, tripAdded: false };
+  },
+});
+
+/** Seed stays, reviews and a promotion for the tourist account on the local demo. */
+export const touristStayExamples = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL)) {
+      throw new Error("Tourist stay examples require a local deployment.");
+    }
+    const tourist = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+    const owner = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "resort")).unique();
+    if (!tourist || !owner || tourist.activeRole !== "tourist" || owner.tenantId !== tourist.tenantId) throw new Error("Seed the demo accounts first.");
+    const tenantId = tourist.tenantId;
+    const resort = await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", tenantId).eq("ownerId", owner._id)).first();
+    if (!resort) throw new Error("Missing the demo resort.");
+    const rooms = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).take(2);
+    if (rooms.length < 2) throw new Error("Missing the demo rooms.");
+    const now = Date.now();
+    const day = (offset: number) => localDate(now + offset * DAY_MS);
+    const examples = [
+      { marker: "DEMO-STAY-HISTORY", from: -12, to: -10, room: rooms[0]!, status: "confirmed", rating: 5, review: "Easy check-in and a quiet room.", moderation: "approved" },
+      { marker: "DEMO-STAY-REVIEW", from: -6, to: -4, room: rooms[1]!, status: "confirmed", rating: 2, review: "The room was clean, but it was too noisy at night.", moderation: "pending" },
+      { marker: "DEMO-STAY-REVIEWABLE", from: -3, to: -1, room: rooms[0]!, status: "confirmed" },
+      { marker: "DEMO-STAY-UPCOMING", from: 2, to: 4, room: rooms[0]!, status: "confirmed" },
+      { marker: "DEMO-STAY-REQUEST", from: 5, to: 7, room: rooms[1]!, status: "requested" },
+    ] as const;
+    const prior = await ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", tourist._id)).take(100);
+    const promo = { id: "demo-stay-discount", name: "Demo Patar stay discount", percent: 15, from: day(0), through: day(30) };
+    const promos = resort.promos ?? [];
+    if (!promos.some((item) => item.id === promo.id) && promos.length < 20) {
+      await ctx.db.patch("resorts", resort._id, { promos: [...promos, promo] });
+    }
+    const pricedResort = await ctx.db.get("resorts", resort._id) ?? resort;
+    let stays = 0;
+    let reviews = 0;
+    for (const example of examples) {
+      if (prior.some((record) => record.resortId === resort._id && record.message === example.marker)) continue;
+      const checkIn = day(example.from);
+      const checkOut = day(example.to);
+      const stayId = await ctx.db.insert("resortBookings", {
+        tenantId, resortId: resort._id, roomId: example.room._id, touristId: tourist._id,
+        checkIn, checkOut, guests: 2, status: example.status, message: example.marker, pickupBookingId: null,
+        ...("review" in example ? { completedAt: Date.now() } : {}),
+        stayPrice: stayQuote(pricedResort, example.room, checkIn, checkOut),
+      });
+      stays++;
+      if ("review" in example) {
+        await ctx.db.insert("stayReviews", {
+          tenantId, resortId: resort._id, stayId, authorId: tourist._id, rating: example.rating,
+          comment: example.review, photos: [], status: example.moderation,
+        });
+        reviews++;
+      }
+    }
+    return { stays, reviews, resortId: resort._id };
+  },
+});
+
+/** Attach labeled demo media and editable room descriptions to the local Patar listing. */
+export const touristStayMediaExamples = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL)) {
+      throw new Error("Stay media examples require a local deployment.");
+    }
+    const owner = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "resort")).unique();
+    if (!owner) throw new Error("The demo resort owner is missing.");
+    const resort = await ctx.db.query("resorts")
+      .withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", owner.tenantId).eq("ownerId", owner._id)).first();
+    if (resort?.name !== "Patar Seaside Cottages") throw new Error("The Patar demo listing is missing.");
+    if (resort.demoMedia) return { updated: false, resortId: resort._id };
+    await ctx.db.patch("resorts", resort._id, {
+      demoMedia: "patar-cottages",
+      ...(resort.description.startsWith("Beachfront cottages on Patar's white sand")
+        ? { description: "A demo beachfront stay near Patar White Sand Beach. Choose a fan-cooled room for two or an air-conditioned family room for up to five. The listing is set up for testing room availability, booking requests, and resort promos." } : {}),
+    });
+    const rooms = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).take(50);
+    const descriptions: Record<string, string> = {
+      "Standard room": "Fan-cooled room for two with a double bed, screened windows, and a private shower.",
+      "Family room": "Air-conditioned room for up to five, with two double beds, a pull-out bed, a private bathroom, and a small dining nook.",
+    };
+    for (const room of rooms) {
+      const description = descriptions[room.name];
+      if (description && !room.description) await ctx.db.patch("rooms", room._id, { description });
+    }
+    return { updated: true, resortId: resort._id };
+  },
+});
+
+/** Add up to two sample photos to the approved Patar demo review. */
+export const touristStayReviewPhoto = internalMutation({
+  args: { photoId: v.optional(v.id("_storage")) },
+  handler: async (ctx, { photoId }) => {
+    if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL)) {
+      throw new Error("Review sample photos require a local deployment.");
+    }
+    const tourist = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+    if (!tourist) throw new Error("Seed the local tourist first.");
+    const stay = await ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", tourist._id))
+      .filter((q) => q.eq(q.field("message"), "DEMO-STAY-HISTORY")).first();
+    const review = stay ? await ctx.db.query("stayReviews").withIndex("by_stayId", (q) => q.eq("stayId", stay._id)).unique() : null;
+    if (!review || review.authorId !== tourist._id || review.status !== "approved" || review.comment !== "Easy check-in and a quiet room.") {
+      throw new Error("Seed the approved Patar stay review first.");
+    }
+    if (!photoId) return { uploadUrl: review.photos.length < 2 ? await ctx.storage.generateUploadUrl() : null, photos: review.photos.length };
+    if (review.photos.includes(photoId)) return { uploadUrl: null, photos: review.photos.length };
+    const file = await ctx.db.system.get("_storage", photoId);
+    if (review.photos.length >= 2 || !file || file.contentType !== "image/webp" || file.size > 900_000) {
+      throw new Error("Expected an unused demo WebP photo under 900 KB.");
+    }
+    const photos = [...review.photos, photoId];
+    await ctx.db.patch("stayReviews", review._id, { photos });
+    return { uploadUrl: null, photos: photos.length };
   },
 });
 
@@ -371,11 +487,11 @@ export async function seedDemo(ctx: MutationCtx) {
     const resortRows = [
       { name: "Patar Seaside Cottages", rating: 4.6, zone: "patar", permit: { status: "on_file" as const, expiresOn: "2027-12-31" },
         description: "Beachfront cottages on Patar's white sand, a short walk from the lighthouse road." },
-      { name: "Lighthouse View Inn", rating: 4.3, zone: "lighthouse", permit: { status: "on_file" as const, expiresOn: "2027-06-30" },
+      { name: "Lighthouse View Inn", stayType: "hotel" as const, rating: 4.3, zone: "lighthouse", permit: { status: "on_file" as const, expiresOn: "2027-06-30" },
         description: "Simple rooms on the hill with a view of the Cape Bolinao lighthouse." },
       { name: "Falls Garden Rooms", rating: 4.8, zone: "falls", permit: { status: "in_process" as const, expiresOn: null },
         description: "Garden rooms near Bolinao Falls. Business permit in process." },
-      { name: "Cove Homestay", rating: 4.1, zone: "enchanted-cave", permit: null,
+      { name: "Cove Homestay", stayType: "transient" as const, rating: 4.1, zone: "enchanted-cave", permit: null,
         description: "Family-run homestay near the Enchanted Cave. No permit on file." },
     ];
     for (const [i, r] of resortRows.entries()) {
@@ -383,6 +499,7 @@ export async function seedDemo(ctx: MutationCtx) {
         tenantId,
         ownerId: resortOwners[i]!,
         name: r.name,
+        stayType: r.stayType ?? "resort",
         description: r.description,
         fareDestinationSlug: r.zone,
         rating: r.rating,
@@ -431,11 +548,14 @@ export async function seedDemo(ctx: MutationCtx) {
     // P2-12 restaurants: two listed (one with the demo owner login `restaurant`) and one waiting for approval.
     // Menus and prices are sample values for the demo.
     const restaurantOwner = await profile("restaurant", "Demo Restaurant Owner", ["restaurant"]);
+    const venueOwner = await profile("venue", "Demo Event Venue Owner", ["restaurant"]);
     type Dish = [name: string, category: string, pesos: number, serves: number | null, description: string];
-    const restaurants: { owner: typeof restaurantOwner | null; status: "approved" | "pending"; name: string; cuisine: string; address: string; openingHours: string; description: string; dishes: Dish[] }[] = [
+    type Services = { preorders: boolean; dineIn: boolean; pickup: boolean; delivery: boolean; deliveryFee?: number; deliveryArea?: string; eventCapacity?: number; eventDetails?: string };
+    const restaurants: { owner: typeof restaurantOwner | null; status: "approved" | "pending"; name: string; cuisine: string; address: string; openingHours: string; description: string; services: Services; dishes: Dish[] }[] = [
       {
         owner: restaurantOwner, status: "approved", name: "Kubo sa Dagat", cuisine: "Filipino seafood", address: "Patar Road, near Patar Beach",
         openingHours: "10:00 AM - 9:00 PM daily", description: "Bamboo huts by the beach serving grilled seafood and Pangasinan favourites. Sample demo listing.",
+        services: { preorders: true, dineIn: true, pickup: true, delivery: true, deliveryFee: 50, deliveryArea: "Patar and the Poblacion (resorts along Patar Road included)", eventCapacity: 40, eventDetails: "Beachfront hut for birthdays and reunions, up to 40 guests. Boodle sets on request." },
         dishes: [
           ["Grilled bangus", "Seafood", 280, 1, "Bolinao milkfish grilled with tomato and onion."],
           ["Sinigang na hipon", "Seafood", 420, 3, "Shrimp in sour tamarind soup with vegetables."],
@@ -450,6 +570,7 @@ export async function seedDemo(ctx: MutationCtx) {
       {
         owner: null, status: "approved", name: "Lighthouse Grill", cuisine: "Grill and pancit", address: "Cape Bolinao road, Barangay Patar",
         openingHours: "11:00 AM - 8:00 PM, closed Mondays", description: "Grilled meats and noodles on the way to the lighthouse. Sample demo listing.",
+        services: { preorders: true, dineIn: true, pickup: true, delivery: false },
         dishes: [
           ["Pork barbecue (3 sticks)", "Mains", 150, 1, ""],
           ["Chicken inasal", "Mains", 190, 1, "With garlic rice."],
@@ -460,26 +581,73 @@ export async function seedDemo(ctx: MutationCtx) {
       {
         owner: null, status: "pending", name: "Lola's Carinderia", cuisine: "Home cooking", address: "Poblacion, near the public market",
         openingHours: "6:00 AM - 2:00 PM", description: "Waiting for the admin's review. Sample demo listing.",
+        services: { preorders: false, dineIn: true, pickup: false, delivery: false },
         dishes: [["Tapsilog", "Mains", 110, 1, ""]],
       },
+      {
+        owner: venueOwner, status: "approved", name: "Bolinao Bay Pavilion", cuisine: "Events and catering", address: "Germinal Road, Poblacion",
+        openingHours: "Events by booking, 9:00 AM - 10:00 PM", description: "Function hall by the bay for weddings, debuts and company outings. Catering trays for pickup. Sample demo listing.",
+        services: { preorders: true, dineIn: false, pickup: true, delivery: false, eventCapacity: 120, eventDetails: "Air-conditioned hall for up to 120 guests, sound system and tables included. Packages are quoted per head." },
+        dishes: [
+          ["Pancit bihon tray", "Sets", 900, 10, "Party tray, good for 10."],
+          ["Lumpiang shanghai tray", "Sets", 750, 10, "50 pieces with sweet chili sauce."],
+          ["Leche flan tray", "Desserts", 600, 10, ""],
+        ],
+      },
     ];
+    const restaurantIds: Id<"restaurants">[] = [];
+    const dishIds: Id<"menuItems">[][] = [];
     for (const r of restaurants) {
+      const sv = r.services;
       const restaurantId = await ctx.db.insert("restaurants", {
         tenantId, ownerId: r.owner, name: r.name, description: r.description, cuisine: r.cuisine, address: r.address,
-        openingHours: r.openingHours, phone: null, status: r.status, acceptsPreorders: r.status === "approved",
+        openingHours: r.openingHours, phone: null, status: r.status, acceptsPreorders: r.status === "approved" && sv.preorders,
+        fulfillment: { dineIn: sv.dineIn, pickup: sv.pickup, delivery: sv.delivery },
+        deliveryFee: pesos(sv.deliveryFee ?? 0), deliveryArea: sv.deliveryArea ?? "",
+        acceptsEvents: sv.eventCapacity !== undefined, eventCapacity: sv.eventCapacity ?? 0, eventDetails: sv.eventDetails ?? "",
       });
+      restaurantIds.push(restaurantId);
+      const ids: Id<"menuItems">[] = [];
       for (const [name, category, price, serves, description] of r.dishes) {
-        await ctx.db.insert("menuItems", { tenantId, restaurantId, name, description, category, price: pesos(price), serves, available: true });
+        ids.push(await ctx.db.insert("menuItems", { tenantId, restaurantId, name, description, category, price: pesos(price), serves, available: true }));
       }
+      dishIds.push(ids);
     }
+
+    // Example history for the demo tourist: a served pickup order (paid through the mock gateway)
+    // and an event inquiry waiting for the venue's answer.
+    const kubo = restaurantIds[0]!;
+    const [bangus, , , , garlicRice] = dishIds[0]!;
+    const lastWeek = localDate(Date.now() - 7 * DAY_MS);
+    const items = [
+      { menuItemId: bangus!, name: "Grilled bangus", price: pesos(280), qty: 2 },
+      { menuItemId: garlicRice!, name: "Garlic rice", price: pesos(60), qty: 2 },
+    ];
+    const itemsTotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+    const bookingFee = pesos(10);
+    const orderId = await ctx.db.insert("restaurantOrders", {
+      tenantId, restaurantId: kubo, touristId, date: lastWeek, time: "12:30", pax: 2, note: "", items,
+      quote: { itemsTotal, deliveryFee: 0, bookingFee, total: itemsTotal + bookingFee }, fulfillment: "pickup",
+      status: "served", code: "R-DEMO01",
+    });
+    const chargeId = await ctx.db.insert("gatewayCharges", {
+      tenantId, profileId: touristId, subject: { kind: "restaurantOrder", id: orderId }, business: { kind: "restaurant", id: kubo },
+      method: "gcash", charged: itemsTotal + bookingFee, creditApplied: 0, businessShare: itemsTotal, kadaoFee: bookingFee,
+      status: "released", refunded: 0, reference: "DEMO-GCASH-R-DEMO01",
+    });
+    await ctx.db.patch("restaurantOrders", orderId, { chargeId });
+    await ctx.db.insert("restaurantEvents", {
+      tenantId, restaurantId: restaurantIds[3]!, touristId, date: localDate(Date.now() + 21 * DAY_MS), time: "17:00", guests: 60,
+      occasion: "Family reunion", message: "Dinner buffet for about 60 people, with a small stage for the program.", status: "requested",
+    });
 
     return { seeded: true, drivers: driverIds.length, resorts: resortRows.length, tours: tourRows.length, guides: guideRows.length };
 }
 
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
-  "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "reviews", "reports",
-  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantOrders", "gatewayCharges",
+  "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "rideCatalogPlaces", "liveTripLocations", "reviews", "reports",
+  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantOrders", "restaurantEvents", "gatewayCharges",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {

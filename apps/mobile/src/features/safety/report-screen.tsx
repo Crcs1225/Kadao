@@ -1,7 +1,7 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
-import { useMutation, useQuery } from 'convex/react';
+import { useAction, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -16,8 +16,7 @@ import { errorMessage } from '@/lib/format';
 export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const booking = useQuery(api.bookings.get, { bookingId });
   const categories = useQuery(api.safety.reportCategories, {});
-  const generateUploadUrl = useMutation(api.safety.generateUploadUrl);
-  const createReport = useMutation(api.safety.createReport);
+  const submitReport = useAction(api.safety.submitReport);
   const [category, setCategory] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState<{ uri: string; mimeType: string } | null>(null);
@@ -38,15 +37,9 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
     setPending(true);
     setError(null);
     try {
-      let photoId: Id<'_storage'> | null = null;
-      if (photo) {
-        const uploadUrl = await generateUploadUrl({});
-        const blob = await (await fetch(photo.uri)).blob();
-        const res = await fetch(uploadUrl, { method: 'POST', headers: { 'Content-Type': photo.mimeType }, body: blob });
-        if (!res.ok) throw new Error('The photo could not be uploaded. Try again or send without it.');
-        photoId = ((await res.json()) as { storageId: Id<'_storage'> }).storageId;
-      }
-      setDone(await createReport({ bookingId, category: selected.id, text, photoId }));
+      const attachment = photo ? { bytes: await (await fetch(photo.uri)).arrayBuffer(), mime: photo.mimeType } : undefined;
+      if (attachment && attachment.bytes.byteLength > 900_000) throw new Error('Choose a photo smaller than 900 KB.');
+      setDone(await submitReport({ bookingId, category: selected.id, text, photo: attachment }));
     } catch (e) {
       setError(errorMessage(e));
     } finally {

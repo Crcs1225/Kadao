@@ -11,6 +11,8 @@ import { manilaToday } from "@/lib/format";
 import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
 
+import { StayReviewQueue } from "./stay-review-queue";
+
 export function ResortsPanel() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.resortPage, { onDate: manilaToday() }, { initialNumItems: 10 });
   const setPermit = useMutation(api.admin.setResortPermit);
@@ -18,7 +20,8 @@ export function ResortsPanel() {
   const [expiry, setExpiry] = useState<Record<string, string>>({});
   if (status === "LoadingFirstPage") return <p className="text-muted">Loading…</p>;
   return (
-    <Section variant="admin" title="Resorts">
+    <div className="space-y-5">
+    <Section variant="admin" title="Stay listings">
       <p className="mb-3 text-sm text-muted">The tier follows the permit: a valid permit on file is Verified (online booking); in process or expired is Permit pending; none is Unverified (inquiry only).</p>
       {error ? <Alert>{error}</Alert> : null}
       <ul className="divide-y divide-line">
@@ -28,6 +31,10 @@ export function ResortsPanel() {
             <li key={r._id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
               <span className="min-w-52 flex-1">
                 <b>{r.name}</b> <Pill tone={TIER_PILL[r.tier].tone}>{TIER_PILL[r.tier].label}</Pill>
+                <span className="block text-xs capitalize text-muted">{r.stayType}</span>
+                {!!r.promos.length && <ul className="mt-1 space-y-1 text-xs text-muted">
+                  {r.promos.map((promo) => <li key={promo.id}>{promo.name} ? {promo.percent}% off ? {promo.from} to {promo.through}</li>)}
+                </ul>}
                 <span className="block text-xs text-muted">{r.permit ? `Permit ${r.permit.status === "on_file" ? "on file" : "in process"}${r.permit.expiresOn ? `, expires ${r.permit.expiresOn}` : ""}` : "No permit information"}</span>
               </span>
               <input aria-label={`Permit expiry for ${r.name}`} className={`${field} h-8 w-40`} type="date" value={date} onChange={(e) => setExpiry({ ...expiry, [r._id]: e.target.value })} />
@@ -46,5 +53,7 @@ export function ResortsPanel() {
       </ul>
     <AdminLoadMore status={status} loadMore={loadMore} label="resorts" />
     </Section>
+    <StayReviewQueue />
+    </div>
   );
 }

@@ -9,7 +9,7 @@ const dish = { name: "Kinilaw", description: "Fresh fish in vinegar", category: 
 it("TC-P2-12-01 lists only approved restaurants, with their menus and price range", async () => {
   const t = await seededBackend();
   const list = await t.query(api.restaurants.list, TENANT);
-  expect(list.map((r) => r.name).sort()).toEqual(["Kubo sa Dagat", "Lighthouse Grill"]);
+  expect(list.map((r) => r.name).sort()).toEqual(["Bolinao Bay Pavilion", "Kubo sa Dagat", "Lighthouse Grill"]);
   const kubo = list.find((r) => r.name === "Kubo sa Dagat")!;
   expect(kubo).toMatchObject({ dishes: 8, priceRange: { min: 6000, max: 165000 }, acceptsPreorders: true });
 

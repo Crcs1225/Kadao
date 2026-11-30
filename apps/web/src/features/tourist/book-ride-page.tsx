@@ -10,8 +10,10 @@ import { useCallback, useRef, useState } from "react";
 
 import { TENANT } from "@/features/site/site-parts";
 import { errorText } from "@/lib/errors";
-import { manilaAt, manilaDate, manilaToday, pesoExact } from "@/lib/format";
+import { pesoExact } from "@/lib/format";
 
+import { PickupSchedule, usePickupSchedule } from "./pickup-schedule";
+import { RidePlacePicker } from "./ride-place-picker";
 import { button, card, ErrorNote, FareBreakdown, input, PageTitle } from "./tourist-ui";
 
 const RidePlaceMap = dynamic(() => import("./ride-place-map").then((module) => module.RidePlaceMap), {
@@ -19,15 +21,15 @@ const RidePlaceMap = dynamic(() => import("./ride-place-map").then((module) => m
   loading: () => <p role="status" className="text-sm text-muted">Loading map...</p>,
 });
 
-type Place = { id: string; name: string };
-
 export function BookRidePage() {
   const router = useRouter();
   const params = useSearchParams();
   const [fromId, setFrom] = useState(params.get("from") ?? "terminal");
   const [toId, setTo] = useState(params.get("to") ?? "");
+  const [activePicker, setActivePicker] = useState<"pickup" | "dropoff">("dropoff");
   const [showMap, setShowMap] = useState(false);
-  const [when, setWhen] = useState("now");
+  const schedule = usePickupSchedule();
+  const { pickupAt, validTime, onDate } = schedule;
   const [tripType, setTripType] = useState<"one_way" | "two_way">(params.get("trip") === "two_way" ? "two_way" : "one_way");
   const [returnTime, setReturnTime] = useState("16:00");
   // The page's own "now", captured once (React renders must not read the clock).
@@ -38,15 +40,13 @@ export function BookRidePage() {
   const selectPickup = useCallback((id: string) => { setFrom(id); setError(null); }, []);
   const selectDropoff = useCallback((id: string) => { setTo(id); setError(null); }, []);
 
-  const pickupAt = when === "now" ? null : manilaAt(1, 9);
-  const onDate = pickupAt === null ? manilaToday() : manilaDate(pickupAt);
   const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug: TENANT });
   const from = places?.find((place) => place.id === fromId);
   const to = places?.find((place) => place.id === toId);
   const validRoute = from && to && from.id !== to.id;
-  const quote = useQuery(api.catalog.oneWayRideQuote, validRoute ? { tenantSlug: TENANT, onDate, from: from.id, to: to.id } : "skip");
+  const quote = useQuery(api.catalog.oneWayRideQuote, validRoute && validTime ? { tenantSlug: TENANT, onDate, from: from.id, to: to.id } : "skip");
   const twoWay = tripType === "two_way";
-  const backQuote = useQuery(api.catalog.returnRideQuote, validRoute && twoWay ? { tenantSlug: TENANT, onDate, from: from.id, to: to.id } : "skip");
+  const backQuote = useQuery(api.catalog.returnRideQuote, validRoute && validTime && twoWay ? { tenantSlug: TENANT, onDate, from: from.id, to: to.id } : "skip");
   // The way back is on the same Manila day as the pickup, at least 30 minutes later.
   const returnAt = twoWay && /^\d{2}:\d{2}$/.test(returnTime) ? Date.parse(`${onDate}T${returnTime}:00+08:00`) : null;
   const returnTooEarly = returnAt !== null && returnAt < (pickupAt ?? openedAt) + 30 * 60 * 1000;
@@ -55,6 +55,10 @@ export function BookRidePage() {
 
   async function book() {
     if (!validRoute || !ready || inFlight.current) return;
+    if (pickupAt !== null && pickupAt <= Date.now()) {
+      setError("Choose a pickup time that is still in the future.");
+      return;
+    }
     inFlight.current = true;
     setError(null);
     setSubmitting(true);
@@ -80,9 +84,15 @@ export function BookRidePage() {
       <PageTitle title={twoWay ? "Book a two-way ride" : "Book a one-way ride"} actions={<Link href="/dashboard/tours" className={button.outline}>Browse tours &amp; arkila</Link>}>
         Choose a pickup and drop-off in Bolinao. Kadao assigns a driver through the TODA queue.{twoWay ? " The way back is its own ride, picked up at your return time." : ""}
       </PageTitle>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <section className={`${card} space-y-5`} aria-labelledby="trip-heading">
-          <h2 id="trip-heading" className="text-xl font-extrabold text-ink">Trip details</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="trip-heading" className="text-xl font-extrabold text-ink">Where are you going?</h2>
+            <button type="button" className={button.outline} aria-expanded={showMap} aria-controls="ride-map-panel"
+              onClick={() => setShowMap((visible) => !visible)}>
+              <MapPin size={16} aria-hidden /> {showMap ? "Hide map" : "Browse map"}
+            </button>
+          </div>
           {places ? (
             <fieldset disabled={submitting} className="space-y-5">
               <legend className="sr-only">Pickup, drop-off, and time</legend>
@@ -94,15 +104,16 @@ export function BookRidePage() {
                   </button>
                 ))}
               </div>
-              <PlacePicker label="Pickup" places={places} selected={from} onSelect={selectPickup} />
-              <PlacePicker label="Drop-off" places={places} selected={to} onSelect={selectDropoff} />
-              <label className="grid gap-2 text-sm font-bold text-ink">
-                Pickup time
-                <select className={input} value={when} onChange={(event) => { setWhen(event.target.value); setError(null); }}>
-                  <option value="now">Now</option>
-                  <option value="tomorrow">Tomorrow at 9:00 AM</option>
-                </select>
-              </label>
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 rounded-3xl bg-cream p-3 sm:p-4">
+                <div className="relative flex flex-col items-center pt-2" aria-hidden="true">
+                  <CircleDot size={17} className="text-primary" />
+                  <span className="mt-1 flex-1 border-l border-dashed border-primary/35" />
+                </div>
+                <RidePlacePicker label="Pickup" active={!showMap && activePicker === "pickup"} places={places} selected={from} onSelect={selectPickup} onSearch={() => { setActivePicker("pickup"); setShowMap(false); }} />
+                <MapPin size={17} className="mt-2 text-primary" aria-hidden />
+                <RidePlacePicker label="Drop-off" active={!showMap && activePicker === "dropoff"} places={places} selected={to} onSelect={selectDropoff} onSearch={() => { setActivePicker("dropoff"); setShowMap(false); }} />
+              </div>
+              <PickupSchedule schedule={schedule} onChange={() => setError(null)} />
               {twoWay ? (
                 <label className="grid gap-2 text-sm font-bold text-ink">
                   Pickup time for the way back {to ? `(from ${to.name})` : ""}
@@ -140,7 +151,7 @@ export function BookRidePage() {
             ) : (
               <p className="text-sm text-muted">
                 {!from || !to ? "Select both places to see the fare." : !validRoute ? "Choose a different drop-off." :
-                  quote === undefined ? "Checking the fare..." : "This route has no approved fare for the selected date and is unavailable for online booking."}
+                  !validTime ? "Choose a valid pickup time to see the fare." : quote === undefined ? "Checking the fare..." : "This route has no approved fare for the selected date and is unavailable for online booking."}
               </p>
             )}
           </div>
@@ -151,50 +162,12 @@ export function BookRidePage() {
         </section>
       </div>
 
-      <section className={`${card} mt-6 space-y-3`} aria-labelledby="ride-map-heading">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="ride-map-heading" className="text-xl font-extrabold text-ink">Bolinao map</h2>
-          <button type="button" className={button.outline} aria-expanded={showMap} aria-controls="ride-map-panel"
-            onClick={() => setShowMap((visible) => !visible)}>
-            <MapPin size={16} aria-hidden /> {showMap ? "Hide map" : "Show map"}
-          </button>
-        </div>
+      <section hidden={!showMap} className={`${card} mx-auto mt-5 w-full max-w-[min(56rem,85svh)] space-y-3`} aria-labelledby="ride-map-heading">
+        <h2 id="ride-map-heading" className="text-xl font-extrabold text-ink">Bolinao map</h2>
         <div id="ride-map-panel" hidden={!showMap} className="space-y-2">
           {showMap && <RidePlaceMap pickup={from?.id} dropoff={to?.id} onPickup={selectPickup} onDropoff={selectDropoff} disabled={submitting} />}
         </div>
       </section>
-    </div>
-  );
-}
-
-function PlacePicker({ label, places, selected, onSelect }: {
-  label: string;
-  places: Place[];
-  selected?: Place;
-  onSelect: (id: string) => void;
-}) {
-  const [search, setSearch] = useState("");
-  const term = search.trim().toLowerCase();
-  const results = places.filter((place) => place.name.toLowerCase().includes(term)).slice(0, term ? 10 : 7);
-  return (
-    <div className="space-y-2">
-      <label className="grid gap-2 text-sm font-bold text-ink">
-        {label}
-        <input type="search" className={input} value={selected?.name ?? search} placeholder="Search markets, landmarks, or resorts"
-          onChange={(event) => { setSearch(event.target.value); onSelect(""); }} />
-      </label>
-      {!selected && (results.length ? (
-        <ul aria-label={`${label} suggestions`} className="max-h-52 divide-y divide-line overflow-y-auto rounded-2xl border border-line bg-white">
-          {results.map((place) => (
-            <li key={place.id}>
-              <button type="button" className="min-h-11 w-full px-4 py-2 text-left text-sm font-semibold text-ink hover:bg-primary-soft"
-                onClick={() => { setSearch(""); onSelect(place.id); }}>
-                {place.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="text-sm text-muted">No matching places.</p>)}
     </div>
   );
 }

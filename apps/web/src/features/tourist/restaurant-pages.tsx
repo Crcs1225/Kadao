@@ -4,11 +4,14 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowLeft, ArrowRight, Clock3, MapPin, Minus, Phone, Plus, UtensilsCrossed } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock3, MapPin, PartyPopper, Phone, ShoppingBag } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { useCart } from "@/features/restaurants/cart";
+import { METHOD_ICON, METHOD_LABEL, RestaurantDirectory } from "@/features/restaurants/restaurant-directory";
+import { cartLines, RestaurantMenu, type RestaurantDetail } from "@/features/restaurants/restaurant-menu";
 import { TENANT } from "@/features/site/site-parts";
 import { errorText } from "@/lib/errors";
 import { manilaDate, manilaDateTime, pesoExact } from "@/lib/format";
@@ -17,6 +20,7 @@ import { TypeBadge } from "./checkout-parts";
 import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.get>;
+type Method = RestaurantDetail["methods"][number];
 
 export const ORDER_STATUS: Record<string, { label: string; className: string }> = {
   pending_payment: { label: "Unpaid", className: "bg-warning-soft text-warning" },
@@ -35,13 +39,21 @@ export function OrderStatus({ status }: { status: string }) {
   return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${s.className}`}>{s.label}</span>;
 }
 
-/** Tourist area: the customer's pre-orders, then restaurants to order from. */
+const EVENT_STATUS: Record<string, { label: string; className: string }> = {
+  requested: { label: "Waiting for the place", className: "bg-primary-soft text-primary" },
+  accepted: { label: "Accepted", className: "bg-success-soft text-success" },
+  declined: { label: "Declined", className: "bg-cream text-muted" },
+  cancelled: { label: "Cancelled", className: "bg-cream text-muted" },
+};
+
+/** Tourist area: the customer's pre-orders and event inquiries, then restaurants to order from. */
 export function RestaurantsBrowsePage() {
-  const restaurants = useQuery(api.restaurants.list, { tenantSlug: TENANT });
   const orders = useQuery(api.restaurantOrders.mine, {});
+  const events = useQuery(api.restaurantEvents.mine, {});
   return (
     <div className="min-w-0">
-      <PageTitle title="Restaurants">Book a table and pre-order your meal so it is ready when you arrive. You pay the order and a small booking fee online.</PageTitle>
+      <PageTitle title="Restaurants">Pre-order your meal for dine-in, pickup or delivery, or ask about an event place. You pay the order and a small booking fee online.</PageTitle>
+      <CartNotice />
       {orders && orders.length > 0 ? (
         <section className={`${card} mb-6`} aria-labelledby="my-orders">
           <h2 id="my-orders" className="mb-3 text-xl font-extrabold text-ink">Your pre-orders</h2>
@@ -49,9 +61,9 @@ export function RestaurantsBrowsePage() {
             {orders.map((o) => (
               <li key={o._id}>
                 <Link href={o.status === "pending_payment" ? `/dashboard/checkout/restaurant/${o._id}` : `/dashboard/restaurants/orders/${o._id}`} className="flex flex-wrap items-center justify-between gap-3 py-3 hover:text-primary">
-                  <span>
+                  <span className="min-w-0">
                     <span className="block font-bold text-ink">{o.restaurant.name}</span>
-                    <span className="text-sm text-muted">{o.date} at {o.time} · {o.pax} pax · {pesoExact(o.quote.total)}</span>
+                    <span className="text-sm text-muted">{METHOD_LABEL[o.fulfillment]} · {o.date} at {o.time}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""} · {pesoExact(o.quote.total)}</span>
                   </span>
                   <OrderStatus status={o.status} />
                 </Link>
@@ -60,67 +72,135 @@ export function RestaurantsBrowsePage() {
           </ul>
         </section>
       ) : null}
-      {restaurants === undefined ? <p className="text-muted">Loading restaurants…</p> : restaurants.length === 0 ? <p className="text-muted">No restaurants are listed yet.</p> : (
-        <ul className="grid gap-6 md:grid-cols-2">
-          {restaurants.map((r) => (
-            <li key={r._id}>
-              <Link href={`/dashboard/restaurants/${r._id}`} className={`${card} flex h-full gap-4 transition-shadow hover:shadow-lg`}>
-                {r.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.photoUrl} alt="" className="size-20 shrink-0 rounded-2xl object-cover" />
-                ) : <span className="grid size-20 shrink-0 place-items-center rounded-2xl bg-pink/50"><UtensilsCrossed className="text-primary" aria-hidden /></span>}
+      {events && events.length > 0 ? <MyEvents events={events} /> : null}
+      <RestaurantDirectory basePath="/dashboard/restaurants" />
+    </div>
+  );
+}
+
+function CartNotice() {
+  const { cart, count } = useCart();
+  if (!cart || count === 0) return null;
+  return (
+    <Link href={`/dashboard/restaurants/${cart.restaurantId}`} className={`${card} mb-6 flex flex-wrap items-center justify-between gap-3 hover:border-primary`}>
+      <span className="inline-flex items-center gap-2 font-bold text-ink"><ShoppingBag size={18} className="text-primary" aria-hidden />Your cart: {count} {count === 1 ? "dish" : "dishes"} from {cart.restaurantName}</span>
+      <span className="inline-flex items-center gap-1 text-sm font-bold text-primary">Continue <ArrowRight size={16} aria-hidden /></span>
+    </Link>
+  );
+}
+
+function MyEvents({ events }: { events: FunctionReturnType<typeof api.restaurantEvents.mine> }) {
+  const cancel = useMutation(api.restaurantEvents.cancel);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section className={`${card} mb-6`} aria-labelledby="my-events">
+      <h2 id="my-events" className="mb-3 text-xl font-extrabold text-ink">Your event inquiries</h2>
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      <ul className="divide-y divide-line">
+        {events.map((e) => {
+          const st = EVENT_STATUS[e.status] ?? EVENT_STATUS.requested!;
+          return (
+            <li key={e._id} className="space-y-1 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="min-w-0">
-                  <span className="block text-lg font-bold text-ink">{r.name}</span>
-                  <span className="block text-sm font-semibold text-primary">{r.cuisine}</span>
-                  <span className="mt-1 block text-xs text-muted">{r.address} · {r.openingHours}</span>
-                  <span className="mt-2 block text-sm font-semibold text-ink">{r.acceptsPreorders ? "Takes pre-orders" : "Menu only"}</span>
+                  <span className="block font-bold text-ink">{e.occasion} · {e.restaurant.name}</span>
+                  <span className="text-sm text-muted">{e.date} at {e.time} · {e.guests} guests</span>
                 </span>
-              </Link>
+                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${st.className}`}>{st.label}</span>
+              </div>
+              {e.reply ? <p className="rounded-2xl bg-cream p-3 text-sm text-ink">{e.restaurant.name}: {e.reply}</p> : null}
+              {e.status === "requested" || e.status === "accepted" ? (
+                <button type="button" className="text-sm font-semibold text-danger underline" onClick={() => {
+                  if (!window.confirm(e.status === "accepted" ? "Cancel this event with the place?" : "Withdraw this inquiry?")) return;
+                  setError(null);
+                  cancel({ eventId: e._id }).catch((err: unknown) => setError(errorText(err)));
+                }}>{e.status === "accepted" ? "Cancel event" : "Withdraw inquiry"}</button>
+              ) : null}
             </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function nextDays(n: number, from: number) {
+  return Array.from({ length: n }, (_, i) => manilaDate(from + i * 24 * 60 * 60 * 1000));
+}
+
+/** Menu with the cart, then how and when → creates an unpaid order and opens its checkout. Or an event inquiry. */
+export function RestaurantOrderPage() {
+  const { restaurantId } = useParams<{ restaurantId: string }>();
+  const params = useSearchParams();
+  const r = useQuery(api.restaurants.get, { tenantSlug: TENANT, restaurantId });
+  const [tab, setTab] = useState<"order" | "event">(params.get("tab") === "event" ? "event" : "order");
+
+  if (r === undefined) return <p className="text-muted">Loading…</p>;
+  if (r === null) return <div className={card}><p className="font-bold text-ink">This restaurant is not available.</p><Link href="/dashboard/restaurants" className="mt-3 inline-block text-primary underline">All restaurants</Link></div>;
+  const showEvent = r.acceptsEvents && (tab === "event" || r.methods.length === 0);
+
+  return (
+    <div className="min-w-0">
+      <Link href="/dashboard/restaurants" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-primary"><ArrowLeft size={16} aria-hidden /> Restaurants</Link>
+      <PageTitle title={r.name}>{r.cuisine} · {r.address} · {r.openingHours}</PageTitle>
+      {r.methods.length > 0 && r.acceptsEvents ? (
+        <div role="tablist" aria-label="Booking type" className="mb-6 inline-flex rounded-full border border-line bg-white p-1">
+          {([["order", "Meal pre-order"], ["event", "Event place"]] as const).map(([id, label]) => (
+            <button key={id} role="tab" type="button" aria-selected={(id === "event") === showEvent} onClick={() => setTab(id)}
+              className={`min-h-10 rounded-full px-4 text-sm font-bold ${(id === "event") === showEvent ? "bg-primary text-white" : "text-ink"}`}>{label}</button>
           ))}
-        </ul>
+        </div>
+      ) : null}
+      {showEvent ? <EventInquiry r={r} /> : r.methods.length === 0 ? (
+        <>
+          <p className={`${card} mb-6 text-muted`}>This restaurant is not taking pre-orders right now. You can still see its menu.</p>
+          <RestaurantMenu r={r} />
+        </>
+      ) : (
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <RestaurantMenu r={r} />
+          <OrderPanel r={r} />
+        </div>
       )}
     </div>
   );
 }
 
-function nextDays(n: number) {
-  return Array.from({ length: n }, (_, i) => manilaDate(Date.now() + i * 24 * 60 * 60 * 1000));
-}
-
-/** Menu with quantities, then visit details → creates an unpaid order and opens its checkout. */
-export function RestaurantOrderPage() {
-  const { restaurantId } = useParams<{ restaurantId: string }>();
+function OrderPanel({ r }: { r: RestaurantDetail }) {
   const router = useRouter();
-  const r = useQuery(api.restaurants.get, { tenantSlug: TENANT, restaurantId });
   const create = useMutation(api.restaurantOrders.create);
-  const [qty, setQty] = useState<Record<string, number>>({});
-  const [date, setDate] = useState(nextDays(1)[0]!);
+  const { qty, clear } = useCart();
+  const [openedAt] = useState(() => Date.now());
+  const days = nextDays(14, openedAt);
+  const [method, setMethod] = useState<Method>(r.methods[0]!);
+  const [date, setDate] = useState(days[0]!);
   const [time, setTime] = useState("18:00");
   const [pax, setPax] = useState(2);
+  const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
 
-  if (r === undefined) return <p className="text-muted">Loading…</p>;
-  if (r === null) return <div className={card}><p className="font-bold text-ink">This restaurant is not available.</p><Link href="/dashboard/restaurants" className="mt-3 inline-block text-primary underline">All restaurants</Link></div>;
-
-  const lines = r.menu.filter((i) => (qty[i._id] ?? 0) > 0);
-  const itemsTotal = lines.reduce((sum, i) => sum + i.price * (qty[i._id] ?? 0), 0);
-  const categories = [...new Set(r.menu.map((i) => i.category))];
-  const set = (id: string, n: number) => setQty((cur) => ({ ...cur, [id]: Math.max(0, Math.min(50, n)) }));
+  const lines = cartLines(r, qty);
+  const itemsTotal = lines.reduce((sum, l) => sum + l.dish.price * l.qty, 0);
+  const deliveryFee = method === "delivery" ? r.deliveryFee : 0;
+  const ready = lines.length > 0 && (method !== "delivery" || address.trim().length >= 5);
+  const timeLabel = { dine_in: "Arrival time", pickup: "Pickup time", delivery: "Delivery time" }[method];
 
   async function order() {
-    if (inFlight.current || lines.length === 0) return;
+    if (inFlight.current || !ready) return;
     inFlight.current = true;
     setSaving(true);
     setError(null);
     try {
       const orderId = await create({
-        restaurantId: r!._id, date, time, pax, note,
-        items: lines.map((i) => ({ menuItemId: i._id as Id<"menuItems">, qty: qty[i._id]! })),
+        restaurantId: r._id as Id<"restaurants">, date, time, note, fulfillment: method,
+        pax: method === "dine_in" ? pax : 1,
+        ...(method === "delivery" ? { deliveryAddress: address } : {}),
+        items: lines.map((l) => ({ menuItemId: l.dish._id as Id<"menuItems">, qty: l.qty })),
       });
+      clear();
       router.push(`/dashboard/checkout/restaurant/${orderId}`);
     } catch (e) {
       setError(errorText(e));
@@ -130,61 +210,92 @@ export function RestaurantOrderPage() {
   }
 
   return (
-    <div className="min-w-0">
-      <Link href="/dashboard/restaurants" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-primary"><ArrowLeft size={16} aria-hidden /> Restaurants</Link>
-      <PageTitle title={r.name}>{r.cuisine} · {r.address} · {r.openingHours}</PageTitle>
-      {!r.acceptsPreorders ? <p className={`${card} mb-6 text-muted`}>This restaurant is not taking pre-orders right now. You can still see its menu.</p> : null}
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="space-y-6">
-          {categories.map((c) => (
-            <section key={c} className={card} aria-labelledby={`c-${c}`}>
-              <h2 id={`c-${c}`} className="mb-3 text-lg font-extrabold text-ink">{c}</h2>
-              <ul className="divide-y divide-line">
-                {r.menu.filter((i) => i.category === c).map((i) => (
-                  <li key={i._id} className={`flex items-center gap-3 py-3 ${i.orderable ? "" : "opacity-60"}`}>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-bold text-ink">{i.name} <span className="tabular-nums">· {pesoExact(i.price)}</span></span>
-                      <span className="block text-xs text-muted">{[i.description, i.serves && i.serves > 1 ? `good for ${i.serves}` : "", i.available ? "" : "not available today"].filter(Boolean).join(" · ")}</span>
-                    </span>
-                    {i.orderable ? (
-                      <span className="flex items-center gap-2">
-                        <button type="button" aria-label={`Fewer ${i.name}`} className="grid size-10 place-items-center rounded-full border border-line" onClick={() => set(i._id, (qty[i._id] ?? 0) - 1)} disabled={!qty[i._id]}><Minus size={16} aria-hidden /></button>
-                        <span className="w-6 text-center font-bold tabular-nums" aria-live="polite">{qty[i._id] ?? 0}</span>
-                        <button type="button" aria-label={`More ${i.name}`} className="grid size-10 place-items-center rounded-full bg-primary text-white" onClick={() => set(i._id, (qty[i._id] ?? 0) + 1)}><Plus size={16} aria-hidden /></button>
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-        <section className={`${card} space-y-4 xl:sticky xl:top-8`} aria-labelledby="visit">
-          <h2 id="visit" className="text-xl font-extrabold text-ink">Your visit</h2>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="grid gap-1 text-sm font-bold text-ink">Date
-              <select className={input} value={date} onChange={(e) => setDate(e.target.value)}>{nextDays(14).map((d) => <option key={d} value={d}>{d}</option>)}</select>
-            </label>
-            <label className="grid gap-1 text-sm font-bold text-ink">Time<input type="time" className={input} value={time} onChange={(e) => setTime(e.target.value)} /></label>
-            <label className="grid gap-1 text-sm font-bold text-ink">People (pax)<input type="number" min={1} max={30} className={input} value={pax} onChange={(e) => setPax(Number(e.target.value))} /></label>
-          </div>
-          <label className="grid gap-1 text-sm font-bold text-ink">Note for the restaurant<input className={input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Optional, e.g. no chili" /></label>
-          <div className="rounded-2xl bg-cream p-4 text-sm">
-            {lines.length === 0 ? <p className="text-muted">Add dishes from the menu.</p> : (
-              <ul className="space-y-1">
-                {lines.map((i) => <li key={i._id} className="flex justify-between gap-3"><span>{qty[i._id]} × {i.name}</span><span className="tabular-nums">{pesoExact(i.price * qty[i._id]!)}</span></li>)}
-                <li className="flex justify-between gap-3 border-t border-line pt-2 font-bold"><span>Order total</span><span className="tabular-nums">{pesoExact(itemsTotal)}</span></li>
-              </ul>
-            )}
-            <p className="mt-2 text-xs text-muted">Kadao&apos;s booking fee is added at checkout. Cancel for a full refund until the restaurant starts cooking; after that the meal stays paid.</p>
-          </div>
-          {error ? <ErrorNote>{error}</ErrorNote> : null}
-          <button type="button" className={`${button.primary} w-full`} disabled={!r.acceptsPreorders || lines.length === 0 || saving} onClick={() => void order()}>
-            {saving ? "Creating order…" : "Continue to checkout"} <ArrowRight size={16} aria-hidden />
-          </button>
-        </section>
+    <section className={`${card} space-y-4 xl:sticky xl:top-8`} aria-labelledby="your-order">
+      <h2 id="your-order" className="text-xl font-extrabold text-ink">Your order</h2>
+      <div role="radiogroup" aria-label="How you get your meal" className="grid grid-cols-3 gap-2">
+        {r.methods.map((m) => {
+          const Icon = METHOD_ICON[m];
+          return (
+            <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => { setMethod(m); setError(null); }}
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl border px-2 text-sm font-bold ${method === m ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>
+              <Icon size={18} aria-hidden />{METHOD_LABEL[m]}
+            </button>
+          );
+        })}
       </div>
-    </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date
+          <select className={input} value={date} onChange={(e) => setDate(e.target.value)}>{days.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+        </label>
+        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">{timeLabel}<input type="time" className={input} value={time} onChange={(e) => setTime(e.target.value)} /></label>
+        {method === "dine_in" ? <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">People (pax)<input type="number" min={1} max={30} className={input} value={pax} onChange={(e) => setPax(Number(e.target.value))} /></label> : null}
+      </div>
+      {method === "delivery" ? (
+        <label className="grid gap-1 text-sm font-bold text-ink">Delivery address
+          <input className={input} value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} placeholder="Resort or building, street, barangay" />
+          {r.deliveryArea ? <span className="text-xs font-normal text-muted">Delivers to: {r.deliveryArea}</span> : null}
+        </label>
+      ) : null}
+      <label className="grid gap-1 text-sm font-bold text-ink">Note for the restaurant<input className={input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Optional, e.g. no chili" /></label>
+      <div className="rounded-2xl bg-cream p-4 text-sm">
+        {lines.length === 0 ? <p className="text-muted">Add dishes from the menu.</p> : (
+          <ul className="space-y-1">
+            {lines.map((l) => <li key={l.dish._id} className="flex justify-between gap-3"><span className="min-w-0">{l.qty} × {l.dish.name}</span><span className="tabular-nums">{pesoExact(l.dish.price * l.qty)}</span></li>)}
+            <li className="flex justify-between gap-3 border-t border-line pt-2 font-bold"><span>Order total</span><span className="tabular-nums">{pesoExact(itemsTotal)}</span></li>
+            {deliveryFee ? <li className="flex justify-between gap-3"><span>Delivery fee (restaurant)</span><span className="tabular-nums">{pesoExact(deliveryFee)}</span></li> : null}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-muted">Kadao&apos;s booking fee is added at checkout. Cancel for a full refund until the restaurant starts cooking; after that the meal stays paid.</p>
+      </div>
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      <button type="button" className={`${button.primary} w-full`} disabled={!ready || saving} onClick={() => void order()}>
+        {saving ? "Creating order…" : "Continue to checkout"} <ArrowRight size={16} aria-hidden />
+      </button>
+    </section>
+  );
+}
+
+function EventInquiry({ r }: { r: RestaurantDetail }) {
+  const request = useMutation(api.restaurantEvents.request);
+  const [openedAt] = useState(() => Date.now());
+  const [date, setDate] = useState(manilaDate(openedAt + 7 * 24 * 60 * 60 * 1000));
+  const [time, setTime] = useState("17:00");
+  const [guests, setGuests] = useState(20);
+  const [occasion, setOccasion] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  if (sent) {
+    return (
+      <section className={`${card} max-w-2xl space-y-3`} role="status">
+        <h2 className="text-xl font-extrabold text-ink">Inquiry sent</h2>
+        <p className="text-sm text-muted">{r.name} will answer with its terms (package, deposit, how to pay). You get a notification, and the answer shows in Restaurants.</p>
+        <Link href="/dashboard/restaurants" className={button.outline}>Back to restaurants</Link>
+      </section>
+    );
+  }
+  return (
+    <section className={`${card} max-w-2xl space-y-4`} aria-labelledby="event-heading">
+      <h2 id="event-heading" className="inline-flex items-center gap-2 text-xl font-extrabold text-ink"><PartyPopper size={20} className="text-primary" aria-hidden /> Event place inquiry</h2>
+      <p className="text-sm text-muted">{r.eventDetails || `Up to ${r.eventCapacity} guests.`} Nothing is paid now: the place replies with its terms.</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date<input type="date" className={input} value={date} min={manilaDate(openedAt + 24 * 60 * 60 * 1000)} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Start time<input type="time" className={input} value={time} onChange={(e) => setTime(e.target.value)} /></label>
+        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Guests<input type="number" min={2} max={r.eventCapacity} className={input} value={guests} onChange={(e) => setGuests(Number(e.target.value))} /></label>
+      </div>
+      <label className="grid gap-1 text-sm font-bold text-ink">Occasion<input className={input} value={occasion} maxLength={80} onChange={(e) => setOccasion(e.target.value)} placeholder="Birthday, reunion, team dinner…" /></label>
+      <label className="grid gap-1 text-sm font-bold text-ink">Message<textarea className={`${input} h-28 py-2`} value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} placeholder="Food, setup or budget you have in mind (optional)" /></label>
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      <button type="button" className={button.primary} disabled={saving || occasion.trim().length < 3} onClick={() => {
+        setSaving(true);
+        setError(null);
+        request({ restaurantId: r._id as Id<"restaurants">, date, time, guests, occasion, message })
+          .then(() => setSent(true), (e: unknown) => setError(errorText(e)))
+          .finally(() => setSaving(false));
+      }}>{saving ? "Sending…" : "Send inquiry"}</button>
+    </section>
   );
 }
 
@@ -206,8 +317,8 @@ export function RestaurantOrderDetailPage() {
       <div className="mb-6 flex flex-wrap items-center gap-3"><TypeBadge type={{ kind: "restaurant" }} /><OrderStatus status={o.status} /></div>
       <section className={`${card} space-y-4`}>
         <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
-          <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden />{o.date} at {o.time} · {o.pax} pax</span>
-          <span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden />{o.restaurant.address}</span>
+          <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden />{METHOD_LABEL[o.fulfillment]} · {o.date} at {o.time}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""}</span>
+          <span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden />{o.fulfillment === "delivery" && o.deliveryAddress ? `Deliver to ${o.deliveryAddress}` : o.restaurant.address}</span>
           {o.restaurant.phone ? <a href={`tel:${o.restaurant.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-primary underline"><Phone size={14} aria-hidden />{o.restaurant.phone}</a> : null}
         </p>
         <OrderLines o={o} />
@@ -243,6 +354,7 @@ export function OrderLines({ o }: { o: Pick<Order, "items" | "quote" | "note"> }
       <ul className="space-y-1">
         {o.items.map((i) => <li key={i.name} className="flex justify-between gap-3"><span>{i.qty} × {i.name}</span><span className="tabular-nums">{pesoExact(i.price * i.qty)}</span></li>)}
         <li className="flex justify-between gap-3 border-t border-line pt-2"><span>Order total</span><span className="tabular-nums">{pesoExact(o.quote.itemsTotal)}</span></li>
+        {o.quote.deliveryFee ? <li className="flex justify-between gap-3 text-muted"><span>Delivery fee (restaurant)</span><span className="tabular-nums">{pesoExact(o.quote.deliveryFee)}</span></li> : null}
         <li className="flex justify-between gap-3 text-muted"><span>Kadao booking fee</span><span className="tabular-nums">{pesoExact(o.quote.bookingFee)}</span></li>
         <li className="flex justify-between gap-3 font-bold"><span>Total</span><span className="tabular-nums">{pesoExact(o.quote.total)}</span></li>
       </ul>

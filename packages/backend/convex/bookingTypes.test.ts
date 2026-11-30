@@ -44,7 +44,7 @@ describe("restaurant pre-orders (P2-13)", () => {
     const t = await seededBackend();
     const { tourist, orderId } = await paidOrder(t);
     const o = await tourist.query(api.restaurantOrders.get, { orderId });
-    expect(o.quote).toEqual({ itemsTotal: 2 * 28000 + 3 * 6000, bookingFee: 1000, total: 74000 + 1000 });
+    expect(o.quote).toEqual({ itemsTotal: 2 * 28000 + 3 * 6000, deliveryFee: 0, bookingFee: 1000, total: 74000 + 1000 });
     expect(o.status).toBe("pending_payment");
     const paid = await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
     expect(paid).toMatchObject({ status: "paid", charged: 75000, creditApplied: 0 });
@@ -160,7 +160,7 @@ describe("stay deposits (P2-04)", () => {
     const after = await tourist.query(api.resorts.getStay, { resortBookingId: stayId });
     expect(after).toMatchObject({ depositPaid: true, depositDue: false, payment: { method: "card" } });
     await expect(tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: stayId, method: "gcash" })).rejects.toThrow(/already_paid/);
-    const c = await t.run(async (ctx) => (await ctx.db.query("gatewayCharges").collect())[0]!);
+    const c = await t.run(async (ctx) => (await ctx.db.query("gatewayCharges").collect()).find((g) => g.subject.id === stayId)!);
     expect(c).toMatchObject({ status: "released", businessShare: stay.stayQuote!.deposit, kadaoFee: 1000 });
   });
 });

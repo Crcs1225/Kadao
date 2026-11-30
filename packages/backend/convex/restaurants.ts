@@ -1,4 +1,4 @@
-import { MENU_CATEGORIES, menuItemOrderable, menuItemProblems, restaurantListable } from "@kadao/core";
+import { DEFAULT_FULFILLMENT, MENU_CATEGORIES, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -71,6 +71,21 @@ function priceRange(items: Doc<"menuItems">[]) {
   return prices.length ? { min: Math.min(...prices), max: Math.max(...prices) } : null;
 }
 
+/** What the restaurant offers: meal pre-orders (with how they are served) and event-space inquiries. */
+export function restaurantServices(r: Doc<"restaurants">) {
+  const fulfillment = r.fulfillment ?? DEFAULT_FULFILLMENT;
+  return {
+    acceptsPreorders: r.acceptsPreorders,
+    fulfillment,
+    methods: r.acceptsPreorders ? offeredFulfillment(fulfillment) : [],
+    deliveryFee: r.deliveryFee ?? 0,
+    deliveryArea: r.deliveryArea ?? "",
+    acceptsEvents: (r.acceptsEvents ?? false) && !!r.ownerId,
+    eventCapacity: r.eventCapacity ?? 0,
+    eventDetails: r.eventDetails ?? "",
+  };
+}
+
 // ───────────────────────── public ─────────────────────────
 
 /** Approved restaurants of a town, for tourists. */
@@ -83,8 +98,9 @@ export const list = query({
       const items = await itemsOf(ctx, r._id);
       return {
         _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
-        acceptsPreorders: r.acceptsPreorders, photoUrl: await photoUrl(ctx, r.photoId),
+        photoUrl: await photoUrl(ctx, r.photoId), ...restaurantServices(r),
         dishes: items.filter((i) => i.available).length, priceRange: priceRange(items),
+        categories: [...new Set(items.filter((i) => i.available).map((i) => i.category))],
       };
     }));
   },
@@ -100,7 +116,7 @@ export const get = query({
     if (!r || r.tenantId !== tenant._id || !restaurantListable(r)) return null;
     return {
       _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
-      phone: r.phone, acceptsPreorders: r.acceptsPreorders, photoUrl: await photoUrl(ctx, r.photoId),
+      phone: r.phone, photoUrl: await photoUrl(ctx, r.photoId), ...restaurantServices(r),
       menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
     };
   },
@@ -131,7 +147,7 @@ export const mine = query({
     return {
       restaurant: {
         _id: r._id, name: r.name, description: r.description, cuisine: r.cuisine, address: r.address, openingHours: r.openingHours,
-        phone: r.phone, status: r.status, acceptsPreorders: r.acceptsPreorders, photoUrl: await photoUrl(ctx, r.photoId),
+        phone: r.phone, status: r.status, photoUrl: await photoUrl(ctx, r.photoId), ...restaurantServices(r),
       },
       menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
     };
@@ -149,11 +165,34 @@ export const create = mutation({
 });
 
 export const updateProfile = mutation({
-  args: { ...profileFields, acceptsPreorders: v.boolean() },
+  args: profileFields,
   handler: async (ctx, args) => {
     const { restaurant } = await ownRestaurant(ctx);
-    const { acceptsPreorders, ...fields } = args;
-    await ctx.db.patch("restaurants", restaurant._id, { ...cleanProfile(fields), acceptsPreorders });
+    await ctx.db.patch("restaurants", restaurant._id, cleanProfile(args));
+    return null;
+  },
+});
+
+/** What the restaurant offers: pre-orders (dine-in, pickup, delivery) and event-space inquiries. */
+export const updateServices = mutation({
+  args: {
+    acceptsPreorders: v.boolean(),
+    fulfillment: v.object({ dineIn: v.boolean(), pickup: v.boolean(), delivery: v.boolean() }),
+    deliveryFee: v.number(),
+    deliveryArea: v.string(),
+    acceptsEvents: v.boolean(),
+    eventCapacity: v.number(),
+    eventDetails: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { restaurant } = await ownRestaurant(ctx);
+    const problems = serviceSettingsProblems(args);
+    if (problems.length) throw new ConvexError({ code: "invalid_services", fields: problems });
+    await ctx.db.patch("restaurants", restaurant._id, {
+      ...args, deliveryArea: args.deliveryArea.trim(), eventDetails: args.eventDetails.trim(),
+      eventCapacity: args.acceptsEvents ? args.eventCapacity : 0,
+    });
     return null;
   },
 });
@@ -245,7 +284,7 @@ export const adminList = query({
       for (const r of docs) {
         const ownerProfile = r.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
         rows.push({
-          _id: r._id, name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, status: r.status, acceptsPreorders: r.acceptsPreorders,
+          _id: r._id, name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, status: r.status, ...restaurantServices(r),
           owner: ownerProfile ? { name: ownerProfile.name, username: ownerProfile.username } : null,
           dishes: (await itemsOf(ctx, r._id)).length,
         });
