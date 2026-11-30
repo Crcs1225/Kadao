@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { ArrowRight, CircleDot, MapPin } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { TENANT } from "@/features/site/site-parts";
 import { errorText } from "@/lib/errors";
+import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { pesoExact } from "@/lib/format";
 
 import { PickupSchedule, usePickupSchedule } from "./pickup-schedule";
@@ -51,7 +52,7 @@ export function BookRidePage() {
   const returnAt = twoWay && /^\d{2}:\d{2}$/.test(returnTime) ? Date.parse(`${onDate}T${returnTime}:00+08:00`) : null;
   const returnTooEarly = returnAt !== null && returnAt < (pickupAt ?? openedAt) + 30 * 60 * 1000;
   const ready = !!quote && (!twoWay || (!!backQuote && returnAt !== null && !returnTooEarly));
-  const createRide = useMutation(api.bookings.createRide);
+  const createRide = useKeyedMutation(api.bookings.createRide);
 
   async function book() {
     if (!validRoute || !ready || inFlight.current) return;

@@ -1,6 +1,6 @@
 import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
-import { useMutation, useQuery } from 'convex/react';
+import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Car, CircleDot, MapPin, Palmtree } from 'lucide-react-native';
 import { useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Badge, Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
 import { manilaAt, manilaToday } from '@/lib/time';
@@ -32,7 +33,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
   // Only quote destinations that exist on the fare table (a stale ?to= link must not crash the screen).
   const validTo = to && catalog?.destinations.some((d) => d.slug === to) ? to : null;
   const quote = useQuery(api.catalog.rideQuote, validTo ? { tenantSlug, onDate: pickupDate, destinationSlug: validTo } : 'skip');
-  const createRide = useMutation(api.bookings.createRide);
+  const createRide = useKeyedMutation(api.bookings.createRide);
   const inFlight = useRef(false);
 
   async function book() {

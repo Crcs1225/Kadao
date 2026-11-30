@@ -2,12 +2,13 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { BedDouble, CalendarDays } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { errorText } from "@/lib/errors";
+import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { pesoExact } from "@/lib/format";
 
 import { CheckoutSteps, PayMethods, PayPanel, SummaryCard, type PayMethod } from "./checkout-parts";
@@ -44,7 +45,7 @@ export function RestaurantCheckoutPage() {
   const router = useRouter();
   const o = useQuery(api.restaurantOrders.get, { orderId });
   const credit = useQuery(api.bookings.creditBalance, {});
-  const payOrder = useMutation(api.restaurantOrders.pay);
+  const payOrder = useKeyedMutation(api.restaurantOrders.pay);
   const [method, setMethod] = useState<PayMethod>("gcash");
   const detail = `/dashboard/restaurants/orders/${orderId}`;
   const { error, paying, submit } = usePay((simulateFailure) => payOrder({ orderId, method, simulateFailure }), () => router.replace(detail));
@@ -97,7 +98,7 @@ export function StayCheckoutPage() {
   const router = useRouter();
   const stay = useQuery(api.resorts.getStay, { resortBookingId: stayId });
   const credit = useQuery(api.bookings.creditBalance, {});
-  const payDeposit = useMutation(api.resorts.payStayDeposit);
+  const payDeposit = useKeyedMutation(api.resorts.payStayDeposit);
   const [method, setMethod] = useState<PayMethod>("gcash");
   const { error, paying, submit } = usePay((simulateFailure) => payDeposit({ resortBookingId: stayId, method, simulateFailure }), () => router.replace("/dashboard/stays"));
 

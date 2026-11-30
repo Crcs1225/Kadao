@@ -4,6 +4,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
 import { localDate } from "./lib/time";
+import { idempotentMutation } from "./lib/idempotency";
 
 /**
  * P2-16: event-space inquiries (birthdays, reunions, team dinners). No money moves here: the
@@ -37,7 +38,7 @@ async function present(ctx: QueryCtx, e: Doc<"restaurantEvents">) {
 }
 
 /** Ask a restaurant to host an event in its space. */
-export const request = mutation({
+export const request = idempotentMutation("restaurantEvents.request", {
   args: { restaurantId: v.id("restaurants"), date: v.string(), time: v.string(), guests: v.number(), occasion: v.string(), message: v.string() },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");

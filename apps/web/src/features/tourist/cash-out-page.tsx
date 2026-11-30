@@ -1,12 +1,13 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { ArrowLeft, CheckCircle2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { errorText } from "@/lib/errors";
+import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
@@ -38,7 +39,7 @@ function toCentavos(text: string): number | null {
  */
 export function CashOutPage() {
   const data = useQuery(api.refunds.mine, {});
-  const request = useMutation(api.refunds.request);
+  const request = useKeyedMutation(api.refunds.request);
   const [amount, setAmount] = useState<string | null>(null);
   const [method, setMethod] = useState<Method>("gcash");
   const [accountName, setAccountName] = useState("");

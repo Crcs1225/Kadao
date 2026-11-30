@@ -2,13 +2,14 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
+import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaToday, pesoExact } from "@/lib/format";
 
 import { StayDatePicker, type StayDates } from "./stay-date-picker";
@@ -23,7 +24,7 @@ export function StayBookingForm({ resortId, room }: { resortId: Id<"resorts">; r
   const [feedback, setFeedback] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const request = useMutation(api.resorts.request);
+  const request = useKeyedMutation(api.resorts.request);
   const { checkIn, checkOut } = selection;
   const dates = checkIn >= today && checkOut > checkIn ? selection : null;
   const nights = dates ? (Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000 : 0;

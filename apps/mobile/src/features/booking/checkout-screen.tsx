@@ -1,7 +1,7 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
-import { useMutation, useQuery } from 'convex/react';
+import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { Banknote, Check, Lock } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
@@ -9,6 +9,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Badge, Button, Card, Header, Label, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { errorMessage, pesoExact } from '@/lib/format';
 
 import { FareBreakdown } from './fare-breakdown';
@@ -22,7 +23,7 @@ type Method = 'gcash' | 'maya';
 export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const booking = useQuery(api.bookings.get, { bookingId });
   const credit = useQuery(api.bookings.creditBalance, {});
-  const pay = useMutation(api.bookings.payBookingFee);
+  const pay = useKeyedMutation(api.bookings.payBookingFee);
   const [method, setMethod] = useState<Method>('gcash');
   const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);

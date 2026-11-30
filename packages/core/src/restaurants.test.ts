@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { pesos } from "./money";
-import { DEFAULT_FULFILLMENT, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "./restaurants";
+import { canCloseOrder, customerCanCancelOrder, DEFAULT_FULFILLMENT, menuItemOrderable, menuItemProblems, nextOrderPhase, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "./restaurants";
 
 const item = { name: "Grilled bangus", description: "Milkfish with garlic rice", category: "Mains", price: pesos(280), serves: 1 };
 
@@ -40,9 +40,29 @@ describe("restaurant services", () => {
   });
   it("needs at least one way to serve pre-orders, a delivery area for delivery and a capacity for events", () => {
     expect(serviceSettingsProblems({ ...base, fulfillment: { dineIn: false, pickup: false, delivery: false } })).toEqual(["fulfillment"]);
-    expect(serviceSettingsProblems({ ...base, fulfillment: { dineIn: false, pickup: false, delivery: true }, deliveryFee: pesos(40) })).toEqual(["deliveryArea"]);
+    expect(serviceSettingsProblems({ ...base, fulfillment: { dineIn: false, pickup: false, delivery: true }, deliveryFee: pesos(40), activeRiders: 1 })).toEqual(["deliveryArea"]);
+    expect(serviceSettingsProblems({ ...base, fulfillment: { dineIn: true, pickup: false, delivery: true }, deliveryArea: "Patar" })).toEqual(["riders"]);
     expect(serviceSettingsProblems({ ...base, deliveryFee: pesos(600) })).toEqual(["deliveryFee"]);
     expect(serviceSettingsProblems({ ...base, acceptsEvents: true, eventCapacity: 1 })).toEqual(["eventCapacity"]);
     expect(serviceSettingsProblems({ ...base, acceptsEvents: true, eventCapacity: 40 })).toEqual([]);
+  });
+});
+
+describe("order phases", () => {
+  it("moves confirmed → preparing → cooking → ready (→ out for delivery), then the restaurant closes it", () => {
+    expect(nextOrderPhase("confirmed", "pickup")).toBe("preparing");
+    expect(nextOrderPhase("preparing", "dine_in")).toBe("cooking");
+    expect(nextOrderPhase("cooking", "dine_in")).toBe("ready");
+    expect(nextOrderPhase("ready", "dine_in")).toBeNull();
+    expect(nextOrderPhase("ready", "delivery")).toBe("out_for_delivery");
+    expect(nextOrderPhase("requested", "pickup")).toBeNull();
+  });
+  it("lets the customer cancel until cooking; no-show only once the food is cooking", () => {
+    expect(customerCanCancelOrder("preparing")).toBe(true);
+    expect(customerCanCancelOrder("cooking")).toBe(false);
+    expect(canCloseOrder("preparing", "no_show")).toBe(false);
+    expect(canCloseOrder("cooking", "no_show")).toBe(true);
+    expect(canCloseOrder("cooking", "served")).toBe(false);
+    expect(canCloseOrder("ready", "served")).toBe(true);
   });
 });

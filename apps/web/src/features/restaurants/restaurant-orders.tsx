@@ -2,6 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
+import type { Id } from "@kadao/backend/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
@@ -13,18 +14,19 @@ type Order = FunctionReturnType<typeof api.restaurantOrders.inbox>[number];
 type EventRow = FunctionReturnType<typeof api.restaurantEvents.inbox>[number];
 
 const HOW = { dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" } as const;
+const NEXT_LABEL: Record<string, string> = { preparing: "Start preparing", cooking: "Start cooking", ready: "Mark ready", out_for_delivery: "Out for delivery" };
 
 const GROUPS = [
   { id: "new", label: "New", statuses: ["requested"] },
-  { id: "active", label: "Confirmed and cooking", statuses: ["confirmed", "preparing"] },
+  { id: "active", label: "In the kitchen", statuses: ["confirmed", "preparing", "cooking", "ready", "out_for_delivery"] },
   { id: "done", label: "Done", statuses: ["served", "no_show", "declined", "expired", "cancelled"] },
 ] as const;
 
 const TONE: Record<string, "primary" | "success" | "warning" | "danger" | "neutral"> = {
-  requested: "warning", confirmed: "primary", preparing: "primary", served: "success", no_show: "danger", declined: "neutral", expired: "neutral", cancelled: "neutral",
+  requested: "warning", confirmed: "primary", preparing: "primary", cooking: "primary", ready: "success", out_for_delivery: "primary", served: "success", no_show: "danger", declined: "neutral", expired: "neutral", cancelled: "neutral",
 };
 const LABEL: Record<string, string> = {
-  requested: "Waiting for you", confirmed: "Confirmed", preparing: "Preparing", served: "Served", no_show: "No-show", declined: "Declined", expired: "Expired (not answered)", cancelled: "Cancelled by customer",
+  requested: "Waiting for you", confirmed: "Confirmed", preparing: "Preparing (customer can still cancel)", cooking: "Cooking", ready: "Ready", out_for_delivery: "Out for delivery", served: "Served", no_show: "No-show", declined: "Declined", expired: "Expired (not answered)", cancelled: "Cancelled by customer",
 };
 
 /** P2-13: the restaurant's pre-orders. Customers appear by first name only. */
@@ -35,7 +37,7 @@ export function RestaurantOrders() {
   const count = (id: string) => (orders ?? []).filter((o) => (GROUPS.find((g) => g.id === id)!.statuses as readonly string[]).includes(o.status)).length;
   return (
     <Section title="Pre-orders">
-      <p className="mb-3 text-sm text-muted">Customers pay the whole order online; the money is held for you and released when you mark the order served (or no-show after you started preparing). Declining or not answering in time refunds the customer in full.</p>
+      <p className="mb-3 text-sm text-muted">Customers pay the whole order online; the money is held for you and released when you mark the order served (or no-show once cooking started). Move each order through preparing, cooking and ready: the customer sees every step and can cancel only until you start cooking. Declining or not answering in time refunds the customer in full.</p>
       <div role="group" aria-label="Order status" className="mb-4 flex flex-wrap gap-2">
         {GROUPS.map((g) => (
           <button key={g.id} type="button" aria-pressed={group === g.id} onClick={() => setGroup(g.id)} className={group === g.id ? btn.primary : btn.outline}>{g.label} ({count(g.id)})</button>
@@ -50,7 +52,9 @@ export function RestaurantOrders() {
 
 function OrderCard({ o }: { o: Order }) {
   const respond = useMutation(api.restaurantOrders.respond);
-  const preparing = useMutation(api.restaurantOrders.markPreparing);
+  const advance = useMutation(api.restaurantOrders.advance);
+  const riders = useQuery(api.restaurants.mine, {})?.riders ?? [];
+  const [riderId, setRiderId] = useState("");
   const complete = useMutation(api.restaurantOrders.complete);
   const { error, pending, run } = useAction();
   const [declining, setDeclining] = useState(false);
@@ -89,9 +93,18 @@ function OrderCard({ o }: { o: Order }) {
             </div>
           </div>
         ) : null}
-        {o.status === "confirmed" ? <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => preparing({ orderId: o._id }))}>Start preparing</button> : null}
-        {o.status === "confirmed" || o.status === "preparing" ? <button type="button" className={btn.soft} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "served" }))}>Served</button> : null}
-        {o.status === "preparing" ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</button> : null}
+        {o.next === "out_for_delivery" ? (
+          <span className="flex w-full flex-wrap items-center gap-2">
+            <select className={`${field} w-auto min-w-48`} value={riderId} onChange={(e) => setRiderId(e.target.value)} aria-label="Rider for this delivery">
+              <option value="">Choose a rider…</option>
+              {riders.filter((r) => r.active).map((r) => <option key={r._id} value={r._id}>{r.name} · {r.plate}</option>)}
+            </select>
+            <button type="button" className={btn.primary} disabled={pending || !riderId} onClick={() => void run(() => advance({ orderId: o._id, riderId: riderId as Id<"restaurantRiders"> }))}>Send out for delivery</button>
+          </span>
+        ) : o.next ? <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => advance({ orderId: o._id }))}>{NEXT_LABEL[o.next] ?? "Next step"}</button> : null}
+        {o.status === "out_for_delivery" && o.riderToken ? <RiderLink o={o} token={o.riderToken} /> : null}
+        {o.status === "ready" || o.status === "out_for_delivery" ? <button type="button" className={btn.soft} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "served" }))}>{{ dine_in: "Served", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment]}</button> : null}
+        {o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery" ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</button> : null}
       </div>
     </li>
   );
@@ -145,6 +158,23 @@ function EventCard({ e }: { e: EventRow }) {
         </div>
       ) : null}
     </li>
+  );
+}
+
+/** The link the rider opens to share GPS with the customer: copy it or text it to the rider. */
+function RiderLink({ o, token }: { o: Order; token: string }) {
+  const [copied, setCopied] = useState(false);
+  const url = typeof window === "undefined" ? `/rider/${token}` : `${window.location.origin}/rider/${token}`;
+  const sms = `sms:${o.rider?.phone ?? ""}?body=${encodeURIComponent(`Kadao delivery ${o.code}: open ${url} and tap "Start sharing my location".`)}`;
+  return (
+    <div className="w-full rounded-input border border-line bg-cream p-3 text-sm">
+      <p className="font-semibold text-ink">Out with {o.rider?.name ?? "your rider"}{o.rider?.location ? " · sharing location" : " · not sharing location yet"}</p>
+      <p className="mt-1 break-all text-xs text-muted">{url}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className={btn.outline} onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true)); }}>{copied ? "Copied" : "Copy rider link"}</button>
+        <a className={btn.outline} href={sms}>Text it to the rider</a>
+      </div>
+    </div>
   );
 }
 

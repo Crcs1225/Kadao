@@ -7,6 +7,7 @@ import type { FunctionReturnType } from "convex/server";
 import { ArrowLeft, ArrowRight, Clock3, MapPin, PartyPopper, Phone, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 
 import { useCart } from "@/features/restaurants/cart";
@@ -14,6 +15,7 @@ import { METHOD_ICON, METHOD_LABEL, RestaurantDirectory } from "@/features/resta
 import { cartLines, RestaurantMenu, type RestaurantDetail } from "@/features/restaurants/restaurant-menu";
 import { TENANT } from "@/features/site/site-parts";
 import { errorText } from "@/lib/errors";
+import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaDate, manilaDateTime, pesoExact } from "@/lib/format";
 
 import { TypeBadge } from "./checkout-parts";
@@ -27,6 +29,9 @@ export const ORDER_STATUS: Record<string, { label: string; className: string }> 
   requested: { label: "Waiting for the restaurant", className: "bg-primary-soft text-primary" },
   confirmed: { label: "Confirmed", className: "bg-success-soft text-success" },
   preparing: { label: "Being prepared", className: "bg-success-soft text-success" },
+  cooking: { label: "Cooking", className: "bg-success-soft text-success" },
+  ready: { label: "Ready", className: "bg-success-soft text-success" },
+  out_for_delivery: { label: "On the way", className: "bg-success-soft text-success" },
   served: { label: "Served", className: "bg-cream text-muted" },
   no_show: { label: "No-show", className: "bg-danger-soft text-danger" },
   declined: { label: "Declined · refunded", className: "bg-cream text-muted" },
@@ -168,7 +173,7 @@ export function RestaurantOrderPage() {
 
 function OrderPanel({ r }: { r: RestaurantDetail }) {
   const router = useRouter();
-  const create = useMutation(api.restaurantOrders.create);
+  const create = useKeyedMutation(api.restaurantOrders.create);
   const { qty, clear } = useCart();
   const [openedAt] = useState(() => Date.now());
   const days = nextDays(14, openedAt);
@@ -256,7 +261,7 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
 }
 
 function EventInquiry({ r }: { r: RestaurantDetail }) {
-  const request = useMutation(api.restaurantEvents.request);
+  const request = useKeyedMutation(api.restaurantEvents.request);
   const [openedAt] = useState(() => Date.now());
   const [date, setDate] = useState(manilaDate(openedAt + 7 * 24 * 60 * 60 * 1000));
   const [time, setTime] = useState("17:00");
@@ -308,7 +313,7 @@ export function RestaurantOrderDetailPage() {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   if (o === undefined) return <p className="text-muted">Loading…</p>;
-  const canCancel = o.status === "requested" || o.status === "confirmed";
+  const canCancel = o.canCancel;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -321,6 +326,8 @@ export function RestaurantOrderDetailPage() {
           <span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden />{o.fulfillment === "delivery" && o.deliveryAddress ? `Deliver to ${o.deliveryAddress}` : o.restaurant.address}</span>
           {o.restaurant.phone ? <a href={`tel:${o.restaurant.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-primary underline"><Phone size={14} aria-hidden />{o.restaurant.phone}</a> : null}
         </p>
+        {o.phases.includes(o.status) ? <OrderTracker o={o} /> : null}
+        {o.rider && o.status === "out_for_delivery" ? <RiderCard rider={o.rider} /> : null}
         <OrderLines o={o} />
         {o.declineReason ? <p className="rounded-2xl bg-cream p-3 text-sm text-ink">Restaurant&apos;s reason: {o.declineReason}</p> : null}
         {o.payment ? (
@@ -335,14 +342,14 @@ export function RestaurantOrderDetailPage() {
         {canCancel ? (
           confirming ? (
             <div className="rounded-2xl bg-danger-soft p-4 text-sm text-danger">
-              <p className="font-semibold">Cancel this order? You get a full refund because the restaurant has not started cooking.</p>
+              <p className="font-semibold">Cancel this order? You get a full refund because cooking has not started.</p>
               <div className="mt-3 flex gap-2">
                 <button type="button" className={button.outline} disabled={busy} onClick={() => setConfirming(false)}>Keep it</button>
                 <button type="button" className={button.danger} disabled={busy} onClick={() => { setBusy(true); setError(null); cancel({ orderId: o._id }).catch((e) => setError(errorText(e))).finally(() => { setBusy(false); setConfirming(false); }); }}>Cancel order</button>
               </div>
             </div>
           ) : <button type="button" className={button.outline} onClick={() => setConfirming(true)}>Cancel order</button>
-        ) : o.status === "preparing" ? <p className="text-sm text-muted">The kitchen has started: this order can no longer be cancelled.</p> : null}
+        ) : o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery" ? <p className="text-sm text-muted">The food is cooked for you, so this order can no longer be cancelled; it stays paid even if you do not come.</p> : null}
       </section>
     </div>
   );
@@ -362,3 +369,65 @@ export function OrderLines({ o }: { o: Pick<Order, "items" | "quote" | "note"> }
     </div>
   );
 }
+
+const READY_LABEL = { dine_in: "Table ready", pickup: "Ready for pickup", delivery: "Ready" } as const;
+const DONE_LABEL = { dine_in: "Served", pickup: "Picked up", delivery: "Delivered" } as const;
+
+function phaseLabel(phase: string, fulfillment: keyof typeof READY_LABEL) {
+  if (phase === "ready") return READY_LABEL[fulfillment];
+  if (phase === "served") return DONE_LABEL[fulfillment];
+  return ({ confirmed: "Confirmed", preparing: "Preparing", cooking: "Cooking", out_for_delivery: "On the way" } as Record<string, string>)[phase] ?? phase;
+}
+
+/** Live phases of the order, like a food delivery app: updates as the kitchen moves it along. */
+function OrderTracker({ o }: { o: Order }) {
+  const current = o.phases.indexOf(o.status);
+  const at = o.phaseAt as Record<string, number | undefined>;
+  const hint = o.status === "confirmed" || o.status === "preparing"
+    ? "You can still cancel for a full refund until cooking starts."
+    : o.status === "cooking" ? "Your food is cooking. It can no longer be cancelled."
+      : o.status === "ready" ? (o.fulfillment === "delivery" ? "Ready: it goes out for delivery soon." : `Ready: come any time${o.fulfillment === "pickup" ? " to pick it up" : ""}. Show code ${o.code}.`)
+        : o.status === "out_for_delivery" ? "The restaurant's rider is on the way." : null;
+  return (
+    <div className="rounded-2xl bg-cream p-4" aria-live="polite">
+      <ol className="grid gap-3 sm:flex sm:gap-0">
+        {o.phases.map((phase, i) => {
+          const done = i <= current;
+          return (
+            <li key={phase} className="flex items-center gap-3 sm:flex-1 sm:flex-col sm:gap-1 sm:text-center">
+              <span className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold ${i === current ? "bg-primary text-white ring-4 ring-primary/20" : done ? "bg-primary text-white" : "bg-white text-muted ring-1 ring-line"}`}>{i + 1}</span>
+              <span className="min-w-0">
+                <span className={`block text-sm font-bold ${done ? "text-ink" : "text-muted"}`}>{phaseLabel(phase, o.fulfillment)}</span>
+                {at[phase] ? <span className="block text-xs text-muted">{new Date(at[phase]!).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" })}</span> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      {hint ? <p className="mt-3 text-sm font-semibold text-ink">{hint}</p> : null}
+    </div>
+  );
+}
+
+const LiveTripMap = dynamic(() => import("./live-trip-map").then((m) => m.LiveTripMap), { ssr: false, loading: () => <p className="text-sm text-muted">Loading map…</p> });
+
+/** Who is bringing the order, and where they are (the rider's phone shares GPS while on the way). */
+function RiderCard({ rider }: { rider: NonNullable<Order["rider"]> }) {
+  return (
+    <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
+      <div className="flex items-center gap-3">
+        {rider.photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={rider.photoUrl} alt={rider.name} className="size-14 shrink-0 rounded-full object-cover" />
+        ) : <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary-soft font-bold text-primary" aria-hidden>{rider.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>}
+        <div className="min-w-0 flex-1">
+          <p className="font-bold text-ink">{rider.name}</p>
+          <p className="text-sm text-muted">{rider.vehicle} · plate <span className="font-mono font-bold text-ink">{rider.plate}</span></p>
+        </div>
+        <a href={`tel:${rider.phone}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-bold text-primary"><Phone size={16} aria-hidden /> Call</a>
+      </div>
+      {rider.location ? <LiveTripMap pickup={null} dropoff={null} driver={rider.location} driverLabel="Rider" /> : <p className="text-sm text-muted">The rider&apos;s location shows here once they start sharing it.</p>}
+    </div>
+  );
+}
+

@@ -163,8 +163,9 @@ Decisions (2026-11-29):
 Order states:
 
 ```
-pending_payment ─pay─► requested ─restaurant accepts─► confirmed ─starts cooking─► preparing ─► served
-      │                   ├─ restaurant declines ─► declined (full refund)                    └─► no_show (restaurant keeps the meal)
+pending_payment ─pay─► requested ─accepts─► confirmed ─► preparing ─► cooking ─► ready ─(delivery: ► out_for_delivery)─► served
+      │                   │                    └── customer can cancel (full refund) ──┘   └── cooking on: no cancel; no_show keeps the meal paid
+      │                   ├─ restaurant declines ─► declined (full refund)
       │                   ├─ no answer in time ─► expired (full refund)
       │                   └─ customer cancels ─► cancelled (full refund)
       └─ not paid in time ─► unpaid_expired
@@ -221,17 +222,18 @@ Questions for PayMongo and Xendit (record answers under Q18):
 1. **Payment onboarding:** before a restaurant can take pre-orders, its owner submits the documents and payout account listed in "Money flow" (step 1); the admin checks them and Kadao creates the gateway sub-account. Until then the restaurant is listed (menu only) but cannot be pre-ordered. Account numbers are shown masked, except to the owner and admins.
 2. Tourist picks date, time (within opening hours and at least a lead time ahead), number of people (pax), dishes and quantities, and a note; sees items total + booking fee = total before paying. The total is paid through the gateway (GCash, Maya, card…) with the split described in "Money flow"; Kadao credit can pay the booking fee only.
 3. The restaurant is notified and accepts or declines (with a reason) within a time limit; unanswered requests expire. Both are refunded in full to the original payment method.
-4. The customer can cancel for a full refund to the original payment method until the restaurant marks the order **preparing**; after that, cancelling is refused. The customer sees and accepts this rule (and the no-show rule) at checkout.
-5. The restaurant marks **served** or **no-show**. A no-show after preparing keeps the meal paid: the restaurant's share is released to it; Kadao keeps the booking fee.
+4. The kitchen moves the order through phases the customer sees live, like a food delivery app: **preparing → cooking → ready** (→ **out for delivery** for delivery), with a notification at each step. The customer can cancel for a full refund to the original payment method while the order is confirmed or preparing; once **cooking** starts, cancelling is refused because the food is being made. At **ready** the customer can come any time. The customer sees and accepts this rule (and the no-show rule) at checkout.
+5. The restaurant marks **served** (picked up / delivered) once the order is ready, or **no-show** once cooking started. A no-show keeps the meal paid: the restaurant's share is released to it; Kadao keeps the booking fee.
 6. Receipts: customer and restaurant see an itemised Kadao receipt. The restaurant issues its own BIR invoice for the food; Kadao invoices only its booking fee.
 7. Sales (`/admin/sales`) count restaurant orders separately: meal value belongs to restaurants and is not Kadao revenue.
 8. Until a gateway is signed, the demo uses a mock gateway (as ride checkout does today), with the same split, hold, release and refund steps.
 
 **TC**
 - TC-P2-13-01 [auto] Given an order, then total = Σ(price × qty) + booking fee, with prices taken from the menu at order time.
-- TC-P2-13-02 [auto] Given a confirmed order not yet preparing, when the customer cancels, then a full refund (items total + fee) to the original payment method is requested from the gateway and nothing is released to the restaurant.
-- TC-P2-13-03 [auto] Given a preparing order, when the customer cancels, then it is refused.
-- TC-P2-13-04 [auto] Given a no-show after preparing, then the restaurant's share is released and nothing is refunded.
+- TC-P2-13-02 [auto] Given a confirmed or preparing order (not yet cooking), when the customer cancels, then a full refund (items total + fee) to the original payment method is requested from the gateway and nothing is released to the restaurant.
+- TC-P2-13-03 [auto] Given a cooking (or later) order, when the customer cancels, then it is refused.
+- TC-P2-13-04 [auto] Given a no-show once cooking started, then the restaurant's share is released and nothing is refunded.
+- TC-P2-13-07 [auto] Given an order, when the kitchen advances it, then it moves preparing → cooking → ready (→ out for delivery) in order, the customer is notified at each step, and served needs ready.
 - TC-P2-13-05 [auto] Given a declined or expired request, then a full refund to the original payment method is requested.
 - TC-P2-13-06 [auto] Given a restaurant without a payout sub-account, when a tourist tries to pre-order, then it is refused.
 - TC-P2-13-07 [auto] Given Kadao credit, when paying a pre-order, then credit covers at most the booking fee.

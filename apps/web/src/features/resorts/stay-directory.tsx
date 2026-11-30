@@ -15,7 +15,7 @@ import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { button, input, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
 import { manilaToday } from "@/lib/format";
 
-import { patarDemoMedia } from "./stay-demo-media";
+import { stayDemoMedia } from "./stay-demo-media";
 
 export const stayTypes = { resort: "Resort", hotel: "Hotel", transient: "Transient stay" } as const;
 
@@ -45,7 +45,7 @@ export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) 
       {status === "LoadingFirstPage" ? <p role="status">Loading stays...</p> : matching.length === 0 ? <p>{status === "Exhausted" ? "No stays match your search." : "No matches in the stays loaded so far."}</p> : (
         <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {matching.map((stay) => {
-            const cover = stay.cover ?? (stay.demoMedia === "patar-cottages" ? patarDemoMedia.cover : null);
+            const cover = stay.cover ?? stayDemoMedia(stay.demoMedia)?.cover ?? null;
             return (
               <li key={stay._id} className="min-w-0">
                 <Card className="h-full overflow-hidden">

@@ -1,4 +1,4 @@
-import { CheckoutInputError, DEFAULT_FULFILLMENT, menuItemOrderable, offersFulfillment, quoteRestaurantOrder } from "@kadao/core";
+import { canCloseOrder, CheckoutInputError, customerCanCancelOrder, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -7,7 +7,9 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
 import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness } from "./lib/gateway";
 import { settingsInForce } from "./lib/tenant";
+import { presentRider } from "./restaurants";
 import { localDate } from "./lib/time";
+import { idempotentMutation } from "./lib/idempotency";
 
 /**
  * P2-13 restaurant pre-orders (docs/roadmap/phase-2-expand-bolinao.md). The tourist pays the whole
@@ -40,12 +42,27 @@ async function notify(ctx: MutationCtx, o: Doc<"restaurantOrders">, profileId: I
   if (profileId) await ctx.db.insert("notifications", { tenantId: o.tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
+/** Rider GPS older than this is shown as stale and no longer drawn on the map. */
+const RIDER_FRESH_MS = 3 * 60 * 1000;
+
+async function riderView(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
+  if (!o.riderId) return null;
+  const rider = await ctx.db.get("restaurantRiders", o.riderId);
+  if (!rider) return null;
+  // The location is shared only while the order is on its way.
+  const live = o.status === "out_for_delivery" && o.riderLocation && Date.now() - o.riderLocation.at < RIDER_FRESH_MS ? o.riderLocation : null;
+  return { ...(await presentRider(ctx, rider)), location: live };
+}
+
 async function present(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
   const r = await ctx.db.get("restaurants", o.restaurantId);
   const charge = o.chargeId ? await ctx.db.get("gatewayCharges", o.chargeId) : null;
   return {
     _id: o._id, _creationTime: o._creationTime, code: o.code, status: o.status, date: o.date, time: o.time, pax: o.pax, note: o.note,
     fulfillment: o.fulfillment ?? "dine_in", deliveryAddress: o.deliveryAddress ?? null,
+    phases: orderPhases(o.fulfillment ?? "dine_in"), phaseAt: o.phaseAt ?? {},
+    canCancel: customerCanCancelOrder(o.status), next: nextOrderPhase(o.status, o.fulfillment ?? "dine_in"),
+    rider: await riderView(ctx, o),
     items: o.items.map((i) => ({ name: i.name, price: i.price, qty: i.qty })), quote: { ...o.quote, deliveryFee: o.quote.deliveryFee ?? 0 }, respondBy: o.respondBy ?? null,
     declineReason: o.declineReason ?? null,
     restaurant: { _id: o.restaurantId, name: r?.name ?? "Restaurant", address: r?.address ?? "", phone: r?.phone ?? null },
@@ -56,7 +73,7 @@ async function present(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
 // ───────────────────────── tourist ─────────────────────────
 
 /** Create an unpaid pre-order. Prices are copied from the menu now; the checkout comes next. */
-export const create = mutation({
+export const create = idempotentMutation("restaurantOrders.create", {
   args: {
     restaurantId: v.id("restaurants"),
     date: v.string(),
@@ -120,7 +137,7 @@ async function ownOrder(ctx: QueryCtx, orderId: Id<"restaurantOrders">) {
 }
 
 /** Pay the whole order + fee through the gateway split (demo). Credit pays only Kadao's fee. */
-export const pay = mutation({
+export const pay = idempotentMutation("restaurantOrders.pay", {
   args: { orderId: v.id("restaurantOrders"), method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("card")), simulateFailure: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const { me, o } = await ownOrder(ctx, args.orderId);
@@ -145,7 +162,7 @@ export const pay = mutation({
   },
 });
 
-/** TC-P2-13-02/03: cancel with a full refund until the restaurant starts preparing. */
+/** TC-P2-13-02/03: cancel with a full refund until the kitchen starts cooking. */
 export const cancel = mutation({
   args: { orderId: v.id("restaurantOrders") },
   handler: async (ctx, args) => {
@@ -154,7 +171,7 @@ export const cancel = mutation({
       await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
       return { refunded: null };
     }
-    if (o.status !== "requested" && o.status !== "confirmed") throw new ConvexError({ code: "cannot_cancel", status: o.status });
+    if (!customerCanCancelOrder(o.status)) throw new ConvexError({ code: "cannot_cancel", status: o.status });
     const refund = await refundInFull(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
     const r = await ctx.db.get("restaurants", o.restaurantId);
@@ -211,11 +228,12 @@ export const inbox = query({
     const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
     if (!r) return [];
     const rows = [];
-    for (const status of ["requested", "confirmed", "preparing", "served", "no_show", "declined", "expired", "cancelled"] as const) {
+    for (const status of ["requested", "confirmed", "preparing", "cooking", "ready", "out_for_delivery", "served", "no_show", "declined", "expired", "cancelled"] as const) {
       const docs = await ctx.db.query("restaurantOrders").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", status)).order("desc").take(50);
       for (const o of docs) {
         const guest = await ctx.db.get("profiles", o.touristId);
-        rows.push({ ...(await present(ctx, o)), guestFirstName: guest?.name.split(" ")[0] ?? "Guest" });
+        // The owner sends this link to the rider (no Kadao account needed); it only shares GPS for this order.
+      rows.push({ ...(await present(ctx, o)), guestFirstName: guest?.name.split(" ")[0] ?? "Guest", riderToken: o.status === "out_for_delivery" ? o.riderToken ?? null : null });
       }
     }
     return rows;
@@ -228,7 +246,7 @@ export const respond = mutation({
     const { o, r } = await ownerOrder(ctx, args.orderId);
     if (o.status !== "requested") throw new ConvexError({ code: "already_answered" });
     if (args.accept) {
-      await ctx.db.patch("restaurantOrders", o._id, { status: "confirmed" });
+      await ctx.db.patch("restaurantOrders", o._id, { status: "confirmed", phaseAt: { confirmed: Date.now() } });
       await notify(ctx, o, o.touristId, "Pre-order confirmed", `${r.name} confirmed your order ${o.code} for ${o.date} at ${o.time}.`);
       return null;
     }
@@ -241,26 +259,99 @@ export const respond = mutation({
   },
 });
 
-/** The kitchen starts: from now on the customer can no longer cancel. */
-export const markPreparing = mutation({
-  args: { orderId: v.id("restaurantOrders") },
+const PHASE_NOTICE: Partial<Record<string, (o: Doc<"restaurantOrders">, name: string) => [string, string]>> = {
+  preparing: (o, name) => ["Order being prepared", `${name} is preparing order ${o.code}. You can still cancel for a full refund until cooking starts.`],
+  cooking: (o, name) => ["Order cooking", `${name} started cooking order ${o.code}. It can no longer be cancelled.`],
+  ready: (o, name) => o.fulfillment === "pickup"
+    ? ["Order ready for pickup", `Order ${o.code} is ready at ${name}. Come any time to pick it up.`]
+    : o.fulfillment === "delivery"
+      ? ["Order ready", `Order ${o.code} is ready and will go out for delivery soon.`]
+      : ["Your table is ready", `Order ${o.code} is ready at ${name}. Come any time; show code ${o.code}.`],
+  out_for_delivery: (o, name) => ["Order on the way", `${name}'s rider is bringing order ${o.code} to ${o.deliveryAddress ?? "your address"}.`],
+};
+
+/** The kitchen moves the order to its next phase (preparing → cooking → ready → out for delivery). The customer is told each time. */
+export const advance = mutation({
+  args: { orderId: v.id("restaurantOrders"), riderId: v.optional(v.id("restaurantRiders")) },
+  returns: v.null(),
   handler: async (ctx, args) => {
-    const { o } = await ownerOrder(ctx, args.orderId);
-    if (o.status !== "confirmed") throw new ConvexError({ code: "invalid_order_step" });
-    await ctx.db.patch("restaurantOrders", o._id, { status: "preparing" });
+    const { o, r } = await ownerOrder(ctx, args.orderId);
+    const next = nextOrderPhase(o.status, o.fulfillment ?? "dine_in");
+    if (!next) throw new ConvexError({ code: "invalid_order_step" });
+    let rider: Partial<Doc<"restaurantOrders">> = {};
+    if (next === "out_for_delivery") {
+      // Delivery always goes with one of the restaurant's own active riders.
+      const chosen = args.riderId ? await ctx.db.get("restaurantRiders", args.riderId) : null;
+      if (!chosen || chosen.restaurantId !== r._id || !chosen.active) throw new ConvexError({ code: "rider_not_found" });
+      rider = { riderId: chosen._id, riderToken: riderToken(), riderLocation: undefined };
+    }
+    await ctx.db.patch("restaurantOrders", o._id, { status: next, phaseAt: { ...o.phaseAt, [next]: Date.now() }, ...rider });
+    const notice = PHASE_NOTICE[next]?.(o, r.name);
+    if (notice) await notify(ctx, o, o.touristId, notice[0], notice[1]);
     return null;
   },
 });
 
-/** Served, or no-show after preparing (TC-P2-13-04): either way the meal is released to the restaurant. */
+/** Served (picked up / delivered) once ready, or no-show once cooking (TC-P2-13-04): either way the meal is released to the restaurant. */
 export const complete = mutation({
   args: { orderId: v.id("restaurantOrders"), outcome: v.union(v.literal("served"), v.literal("no_show")) },
   handler: async (ctx, args) => {
     const { o } = await ownerOrder(ctx, args.orderId);
-    const allowed = args.outcome === "served" ? o.status === "confirmed" || o.status === "preparing" : o.status === "preparing";
-    if (!allowed) throw new ConvexError({ code: "invalid_order_step" });
+    if (!canCloseOrder(o.status, args.outcome)) throw new ConvexError({ code: "invalid_order_step" });
     await releaseToBusiness(ctx, o.chargeId!);
-    await ctx.db.patch("restaurantOrders", o._id, { status: args.outcome });
+    await ctx.db.patch("restaurantOrders", o._id, {
+      status: args.outcome, ...(args.outcome === "served" ? { phaseAt: { ...o.phaseAt, served: Date.now() } } : {}),
+      // The delivery is over: the rider's link stops working and the last position is dropped.
+      riderToken: undefined, riderLocation: undefined,
+    });
     return null;
   },
 });
+
+function riderToken() {
+  const bytes = new Uint8Array(18);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const TOKEN = /^[0-9a-f]{36}$/;
+
+async function orderByRiderToken(ctx: QueryCtx, token: string) {
+  if (!TOKEN.test(token)) return null;
+  const o = await ctx.db.query("restaurantOrders").withIndex("by_riderToken", (q) => q.eq("riderToken", token)).unique();
+  return o && o.status === "out_for_delivery" ? o : null;
+}
+
+/** The rider's page (opened from the link the restaurant sends): where to deliver. No Kadao account needed. */
+export const riderJob = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const o = await orderByRiderToken(ctx, token);
+    if (!o) return null;
+    const r = await ctx.db.get("restaurants", o.restaurantId);
+    const guest = await ctx.db.get("profiles", o.touristId);
+    const rider = o.riderId ? await ctx.db.get("restaurantRiders", o.riderId) : null;
+    return {
+      code: o.code, restaurant: r?.name ?? "Restaurant", address: o.deliveryAddress ?? "", customer: guest?.name.split(" ")[0] ?? "Guest",
+      items: o.items.map((i) => ({ name: i.name, qty: i.qty })), note: o.note, rider: rider ? rider.name : null,
+      lastPing: o.riderLocation?.at ?? null,
+    };
+  },
+});
+
+/** The rider's phone shares its GPS position while delivering. At most one update every 5 seconds per order. */
+export const riderPing = mutation({
+  args: { token: v.string(), lat: v.number(), lng: v.number() },
+  returns: v.object({ ok: v.boolean() }),
+  handler: async (ctx, { token, lat, lng }) => {
+    const o = await orderByRiderToken(ctx, token);
+    if (!o) return { ok: false };
+    // Pangasinan and the provinces around it: anything else is a bad reading or a spoofed call.
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 14.5 || lat > 18.5 || lng < 119 || lng > 122) throw new ConvexError({ code: "invalid_location" });
+    const now = Date.now();
+    if (o.riderLocation && now - o.riderLocation.at < 5000) return { ok: true };
+    await ctx.db.patch("restaurantOrders", o._id, { riderLocation: { lat, lng, at: now } });
+    return { ok: true };
+  },
+});
+

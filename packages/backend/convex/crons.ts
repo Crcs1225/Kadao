@@ -12,4 +12,7 @@ crons.daily("notify expired guide certificates", { hourUTC: 16, minuteUTC: 0 }, 
 
 crons.interval("purge stale live trips", { minutes: 15 }, internal.bookings.purgeOldLiveLocations, {});
 
+// Idempotency keys only need to outlive a client's retries.
+crons.hourly("purge old idempotency keys", { minuteUTC: 7 }, internal.maintenance.purgeIdempotencyKeys, {});
+
 export default crons;

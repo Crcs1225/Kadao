@@ -274,7 +274,7 @@ export default defineSchema({
     description: v.string(),
     stayType: v.optional(v.union(v.literal("resort"), v.literal("hotel"), v.literal("transient"))),
     gallery: v.optional(v.array(v.id("_storage"))),
-    demoMedia: v.optional(v.literal("patar-cottages")),
+    demoMedia: v.optional(v.union(v.literal("patar-cottages"), v.literal("lighthouse-inn"), v.literal("falls-garden"), v.literal("cove-homestay"))),
     promos: v.optional(v.array(v.object({ id: v.string(), name: v.string(), percent: v.number(), from: v.string(), through: v.string() }))),
     rating: v.number(),
     ratingCount: v.number(),
@@ -420,6 +420,8 @@ export default defineSchema({
     openingHours: v.string(),
     phone: v.union(v.string(), v.null()),
     photoId: v.optional(v.id("_storage")),
+    /** Demo seed only: a bundled sample photo (public path), used until the owner uploads one. */
+    demoPhoto: v.optional(v.string()),
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("suspended")),
     /** The owner's switch for taking pre-orders (P2-13). */
     acceptsPreorders: v.boolean(),
@@ -445,6 +447,8 @@ export default defineSchema({
     category: v.string(),
     price: v.number(),
     photoId: v.optional(v.id("_storage")),
+    /** Demo seed only: a bundled sample photo (public path), used until the owner uploads one. */
+    demoPhoto: v.optional(v.string()),
     available: v.boolean(),
     /** "Good for N people", if the restaurant says so. */
     serves: v.union(v.number(), v.null()),
@@ -496,9 +500,19 @@ export default defineSchema({
     deliveryAddress: v.optional(v.string()),
     status: v.union(
       v.literal("pending_payment"), v.literal("requested"), v.literal("confirmed"), v.literal("preparing"),
+      v.literal("cooking"), v.literal("ready"), v.literal("out_for_delivery"),
       v.literal("served"), v.literal("no_show"), v.literal("declined"), v.literal("expired"), v.literal("cancelled"),
     ),
     chargeId: v.optional(v.id("gatewayCharges")),
+    /** Delivery: the restaurant's rider, the secret link the rider opens to share GPS, and the last position. */
+    riderId: v.optional(v.id("restaurantRiders")),
+    riderToken: v.optional(v.string()),
+    riderLocation: v.optional(v.object({ lat: v.number(), lng: v.number(), at: v.number() })),
+    /** When each phase started (ms), for the customer's live order tracker. */
+    phaseAt: v.optional(v.object({
+      confirmed: v.optional(v.number()), preparing: v.optional(v.number()), cooking: v.optional(v.number()),
+      ready: v.optional(v.number()), out_for_delivery: v.optional(v.number()), served: v.optional(v.number()),
+    })),
     /** The restaurant must accept or decline before this time, or the order expires (full refund). */
     respondBy: v.optional(v.number()),
     declineReason: v.optional(v.string()),
@@ -506,7 +520,21 @@ export default defineSchema({
   })
     .index("by_touristId", ["touristId"])
     .index("by_restaurantId_and_status", ["restaurantId", "status"])
-    .index("by_tenantId", ["tenantId"]),
+    .index("by_tenantId", ["tenantId"])
+    .index("by_riderToken", ["riderToken"]),
+
+  /** The restaurant's own delivery riders. Delivery is offered only by restaurants with an active rider. */
+  restaurantRiders: defineTable({
+    tenantId: v.id("tenants"),
+    restaurantId: v.id("restaurants"),
+    name: v.string(),
+    phone: v.string(),
+    /** Motorcycle or tricycle plate number, shown to the customer. */
+    plate: v.string(),
+    vehicle: v.string(),
+    photoId: v.optional(v.id("_storage")),
+    active: v.boolean(),
+  }).index("by_restaurantId", ["restaurantId"]),
 
   /** P2-16: an inquiry to book a restaurant's event space. No payment: the restaurant replies with its terms. */
   restaurantEvents: defineTable({
@@ -524,6 +552,16 @@ export default defineSchema({
   })
     .index("by_touristId", ["touristId"])
     .index("by_restaurantId_and_status", ["restaurantId", "status"]),
+
+  /** Results of money and booking mutations by idempotency key, so a retried call is not applied twice (lib/idempotency.ts). */
+  idempotencyKeys: defineTable({
+    key: v.string(),
+    /** The auth user who sent it ("anonymous" when signed out). */
+    owner: v.string(),
+    fn: v.string(),
+    result: v.any(),
+    createdAt: v.number(),
+  }).index("by_key", ["key"]).index("by_createdAt", ["createdAt"]),
 
   /** Server-maintained Manila date used to invalidate public guide listings at midnight. */
   guideCalendarClock: defineTable({ date: v.string() }),

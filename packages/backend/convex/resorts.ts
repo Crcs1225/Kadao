@@ -12,6 +12,7 @@ import { startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingR
 import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, stayAvailability, stayQuote } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
+import { idempotentMutation } from "./lib/idempotency";
 
 function nights(checkIn: string, checkOut: string) {
   return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
@@ -79,7 +80,7 @@ export const get = query({
 });
 
 /** D-08: request a booking at a verified resort. The resort confirms or declines. */
-export const request = mutation({
+export const request = idempotentMutation("resorts.request", {
   args: { resortId: v.id("resorts"), roomId: v.id("rooms"), checkIn: v.string(), checkOut: v.string(), guests: v.optional(v.number()), expectedTotal: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
@@ -167,7 +168,7 @@ export const getStay = query({
  * P2-04: after the resort confirms, the tourist secures the stay with the deposit + Kadao's fee,
  * paid through the gateway split (deposit to the resort, fee to Kadao); the rest is paid at check-in.
  */
-export const payStayDeposit = mutation({
+export const payStayDeposit = idempotentMutation("resorts.payStayDeposit", {
   args: { resortBookingId: v.id("resortBookings"), method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("card")), simulateFailure: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
