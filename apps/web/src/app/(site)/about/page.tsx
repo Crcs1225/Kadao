@@ -4,7 +4,7 @@ import { AboutPage } from "@/features/site/about-page";
 
 export const metadata: Metadata = {
   title: "About Kadao · Kadao",
-  description: "Kadao is a local travel app for Bolinao, Pangasinan, built for its TODA drivers, resorts and visitors.",
+  description: "Kadao by KBITSolutions: the all-in-one local travel platform for bookings, transportation, food, stays and guides, started in Bolinao, Pangasinan.",
 };
 
 export default function Page() {

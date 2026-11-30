@@ -94,7 +94,7 @@ export function BookingsPage() {
           </p>
         </div>
       ) : (
-        <ul className="grid gap-3 xl:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           {rows.map((r) => <BookingCard key={r.key} r={r} />)}
         </ul>
       )}

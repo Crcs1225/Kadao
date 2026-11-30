@@ -51,7 +51,7 @@ export function FavoritesPage() {
           <p className="mt-1 text-sm text-muted">Browse <Link href="/dashboard/stays" className="font-semibold text-primary">stays</Link>, <Link href="/dashboard/restaurants" className="font-semibold text-primary">restaurants</Link>, <Link href="/dashboard/tours" className="font-semibold text-primary">tours</Link> or <Link href="/guides" className="font-semibold text-primary">guides</Link>.</p>
         </div>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {drivers.map((d) => <DriverCard key={d.driverId} d={d} />)}
           {items.map((i) => <ItemCard key={`${i.kind}:${i.targetId}`} i={i} />)}
         </ul>
@@ -63,14 +63,14 @@ export function FavoritesPage() {
 function ItemCard({ i }: { i: Item }) {
   const Icon = ICON[i.kind];
   return (
-    <li className="relative">
-      <Link href={i.href} className={`${card} flex h-full items-center gap-3 p-3 pr-14 transition hover:border-primary/40`}>
+    <li className="relative min-w-0">
+      <Link href={i.href} className={`${card} flex h-full min-w-0 items-center gap-3 p-3 pr-14 transition hover:border-primary/40`}>
         {i.image ? (
           // Convex storage or bundled demo photo.
           // eslint-disable-next-line @next/next/no-img-element
           <img src={i.image} alt="" className="size-16 shrink-0 rounded-2xl object-cover" />
         ) : <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Icon size={24} aria-hidden /></span>}
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span className="text-xs font-bold tracking-wider text-muted uppercase">{KIND_LABEL[i.kind]}</span>
           <span className="block truncate font-bold text-ink">{i.title}</span>
           <span className="line-clamp-2 block text-sm text-muted">{i.subtitle}</span>
@@ -84,7 +84,7 @@ function ItemCard({ i }: { i: Item }) {
 function DriverCard({ d }: { d: Data["drivers"][number] }) {
   const save = useMutation(api.touristDrivers.setFavorite);
   return (
-    <li className={`${card} relative flex items-center gap-3 p-3 pr-14`}>
+    <li className={`${card} relative flex min-w-0 items-center gap-3 p-3 pr-14`}>
       {d.photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={d.photoUrl} alt="" className="size-16 shrink-0 rounded-2xl object-cover" />

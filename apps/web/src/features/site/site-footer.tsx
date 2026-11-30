@@ -1,18 +1,19 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 
+import { LEGAL_LINKS } from "./legal-pages";
 import { Logo, SITE_NAV } from "./site-nav";
 
 export function SiteFooter() {
   return (
     <footer className="bg-white px-4 pb-10 pt-20 sm:px-6">
       <div className="mx-auto max-w-7xl">
-        <div className="grid gap-12 border-b border-line pb-14 md:grid-cols-4">
-          <div className="md:col-span-2">
+        <div className="grid gap-12 border-b border-line pb-14 sm:grid-cols-2 md:grid-cols-5">
+          <div className="sm:col-span-2">
             <div className="mb-6">
               <Logo />
             </div>
-            <p className="max-w-xs text-muted">The local travel app for Bolinao, Pangasinan, built for its TODA drivers, resorts and visitors.</p>
+            <p className="max-w-xs text-muted">The all-in-one local travel platform: rides, stays, food and guides. A brand of KBITSolutions, started in Bolinao, Pangasinan.</p>
           </div>
           <nav aria-label="Explore">
             <h2 className="mb-5 font-bold">Explore</h2>
@@ -34,9 +35,15 @@ export function SiteFooter() {
               <li><Link href="/sign-in" className="text-muted transition-colors hover:text-primary">LGU and admin</Link></li>
             </ul>
           </nav>
+          <nav aria-label="Legal">
+            <h2 className="mb-5 font-bold">Legal</h2>
+            <ul className="space-y-3">
+              {LEGAL_LINKS.map((l) => <li key={l.href}><Link href={l.href} className="text-muted transition-colors hover:text-primary">{l.label}</Link></li>)}
+            </ul>
+          </nav>
         </div>
         <div className="flex flex-col items-center justify-between gap-4 pt-8 text-sm text-faint md:flex-row">
-          <p>© 2026 Kadao. All rights reserved.</p>
+          <p>© 2026 KBITSolutions. Kadao is a brand of KBITSolutions. All rights reserved.</p>
           <p className="flex items-center gap-2">
             <MapPin size={16} aria-hidden /> Bolinao, Pangasinan · English (Philippines)
           </p>

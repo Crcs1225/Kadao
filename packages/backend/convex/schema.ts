@@ -118,6 +118,11 @@ export default defineSchema({
     activeRole: role,
     suspended: v.boolean(),
     favoriteDriverIds: v.optional(v.array(v.id("drivers"))),
+    /** Optional personal details the person manages on their account page (shown only to them and to admins). */
+    photoId: v.optional(v.id("_storage")),
+    birthday: v.optional(v.string()),
+    address: v.optional(v.object({ street: v.string(), city: v.string(), province: v.string() })),
+    emergencyContact: v.optional(v.object({ name: v.string(), relationship: v.string(), phone: v.string() })),
   })
     .index("by_userId", ["userId"])
     .index("by_username", ["username"])

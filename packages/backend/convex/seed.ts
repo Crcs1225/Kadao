@@ -1,9 +1,9 @@
-import { BOLINAO_PILOT, pesos, quoteRide } from "@kadao/core";
+import { BOLINAO_PILOT, pesos, quoteRide, quoteStayTotal } from "@kadao/core";
 import { v } from "convex/values";
 
 import { api, components, internal } from "./_generated/api";
 import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { activeBookingForDriver, joinLines, openOfferForDriver } from "./lib/dispatch";
 import { appendCredit } from "./lib/ledger";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
@@ -279,6 +279,85 @@ export const sampleSales = internalMutation({
     const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL);
     if (!local && env.DEMO_MODE !== "true") throw new Error("Demo deployments only (DEMO_MODE=true).");
     return await seedSampleSales(ctx);
+  },
+});
+
+/**
+ * Demo tourist showcase: a filled-in profile, credit history, favorites and one booking of each
+ * kind in a different state, so My bookings, Wallet, Favorites and Account have something to show.
+ * Run after the seed (the demo reset does it); kept out of the base seed so tests start clean.
+ */
+export async function seedTouristShowcase(ctx: MutationCtx) {
+  const tenant = (await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", BOLINAO_PILOT.id)).unique())!;
+  const tenantId = tenant._id;
+  const touristId = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!._id;
+  const kubo = (await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(20)).find((r) => r.name === "Kubo sa Dagat")!._id;
+  const bookingFee = pesos(10);
+  if ((await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", touristId)).take(50)).some((o) => o.code === "R-DEMO02")) return { added: false };
+  // Demo tourist showcase: a filled-in profile, credit history, favorites and one booking of each
+  // kind in a different state, so My bookings, Wallet, Favorites and Account have something to show.
+  await ctx.db.patch("profiles", touristId, {
+    phone: "09171234567",
+    address: { street: "", city: "Quezon City", province: "Metro Manila" },
+    emergencyContact: { name: "Ana Reyes", relationship: "Sister", phone: "09187654321" },
+  });
+  await appendCredit(ctx, { tenantId, profileId: touristId, kind: "credit_promo", amount: pesos(50), ref: "demo-welcome-promo" });
+
+  const patar = (await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(10)).find((r) => r.name === "Patar Seaside Cottages")!;
+  const patarRoom = (await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", patar._id)).take(5)).find((r) => r.name === "Standard room")!;
+  const checkIn = localDate(Date.now() + 5 * DAY_MS);
+  const checkOut = localDate(Date.now() + 7 * DAY_MS);
+  const stayPrice = stayQuote(patar, patarRoom, checkIn, checkOut);
+  await ctx.db.insert("resortBookings", {
+    tenantId, resortId: patar._id, roomId: patarRoom._id, touristId, checkIn, checkOut, guests: 2, stayPrice, status: "confirmed", pickupBookingId: null,
+    stayQuote: quoteStayTotal({ stayTotal: stayPrice.total, nights: 2, depositPercent: 30, bookingFee: pesos(10) }),
+  });
+
+  // A pickup order the kitchen is cooking now (paid, held for the restaurant until served).
+  const halo = (await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", kubo)).take(20)).find((d) => d.name === "Halo-halo")!;
+  const soon = Date.now() + 60 * 60 * 1000;
+  const soonManila = new Date(soon + 8 * 60 * 60 * 1000);
+  const cookingItems = [{ menuItemId: halo._id, name: halo.name, price: halo.price, qty: 2 }];
+  const cookingTotal = halo.price * 2;
+  const cookingId = await ctx.db.insert("restaurantOrders", {
+    tenantId, restaurantId: kubo, touristId, date: localDate(soon),
+    time: `${String(soonManila.getUTCHours()).padStart(2, "0")}:${String(soonManila.getUTCMinutes()).padStart(2, "0")}`,
+    pax: 1, note: "Less ice, please.", items: cookingItems, quote: { itemsTotal: cookingTotal, deliveryFee: 0, bookingFee, total: cookingTotal + bookingFee },
+    fulfillment: "pickup", status: "cooking", code: "R-DEMO02",
+    phaseAt: { confirmed: Date.now() - 20 * 60 * 1000, preparing: Date.now() - 12 * 60 * 1000, cooking: Date.now() - 5 * 60 * 1000 },
+  });
+  const cookingCharge = await ctx.db.insert("gatewayCharges", {
+    tenantId, profileId: touristId, subject: { kind: "restaurantOrder", id: cookingId }, business: { kind: "restaurant", id: kubo },
+    method: "maya", charged: cookingTotal + bookingFee, creditApplied: 0, businessShare: cookingTotal, kadaoFee: bookingFee,
+    status: "held", refunded: 0, reference: "DEMO-MAYA-R-DEMO02",
+  });
+  await ctx.db.patch("restaurantOrders", cookingId, { chargeId: cookingCharge });
+
+  // An accepted guide tour in three days.
+  const lorna = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).first();
+  if (lorna) {
+    await ctx.db.insert("guideBookings", {
+      tenantId, guideId: lorna._id, touristId, date: localDate(Date.now() + 3 * DAY_MS), startTime: "08:00", groupSize: 2,
+      request: { kind: "hourly", hours: 3, photoAddOn: false }, quote: { lines: [{ label: "3 hours", amount: pesos(1200) }], total: pesos(1200) },
+      note: "Patar and the lighthouse, please.", status: "accepted", itinerary: "8:00 Patar Beach · 9:30 Cape Bolinao Lighthouse · 10:30 back to town",
+    });
+  }
+
+  // Favorites of each kind.
+  const firstTour = (await ctx.db.query("tours").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(1))[0];
+  for (const [kind, targetId] of [["restaurant", kubo], ["dish", halo._id], ["stay", patar._id], ...(firstTour ? [["tour", firstTour._id]] : [])] as [Doc<"favorites">["kind"], string][]) {
+    await ctx.db.insert("favorites", { tenantId, profileId: touristId, kind, targetId });
+  }
+
+  return { added: true };
+}
+
+export const touristShowcase = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL);
+    if (!local && env.DEMO_MODE !== "true") throw new Error("Demo deployments only (DEMO_MODE=true).");
+    return await seedTouristShowcase(ctx);
   },
 });
 
@@ -667,7 +746,7 @@ export async function seedDemo(ctx: MutationCtx) {
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "rideCatalogPlaces", "liveTripLocations", "reviews", "reports",
-  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges",
+  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {

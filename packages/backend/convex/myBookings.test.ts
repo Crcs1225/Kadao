@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
 import { api } from "./_generated/api";
+import { seedTouristShowcase } from "./seed";
 
 describe("all my bookings in one list", () => {
   it("lists rides, stays, restaurant orders, events and guide tours, current and upcoming first", async () => {
@@ -25,5 +26,19 @@ describe("all my bookings in one list", () => {
 
     const other = await signInAs(t, "driver01");
     await expect(other.query(api.myBookings.list, { type: "all" })).rejects.toThrow();
+  });
+
+  it("the demo showcase gives the tourist one booking of each kind, wallet history, favorites and a full profile", async () => {
+    const t = await seededBackend();
+    await t.run((ctx) => seedTouristShowcase(ctx));
+    expect(await t.run((ctx) => seedTouristShowcase(ctx))).toEqual({ added: false });
+    const tourist = await signInAs(t, "tourist");
+    const all = await tourist.query(api.myBookings.list, { type: "all" });
+    expect(new Set(all.rows.map((r) => r.type))).toEqual(new Set(["stay", "restaurant", "event", "guide"]));
+    expect(all.rows[0]).toMatchObject({ type: "restaurant", status: "Cooking", phase: "active" });
+    expect(all.rows.find((r) => r.type === "stay")).toMatchObject({ action: "Pay the deposit" });
+    expect((await tourist.query(api.refunds.mine, {})).history[0]).toMatchObject({ label: "Promo credit", amount: 5000 });
+    expect((await tourist.query(api.favorites.list, {})).items).toHaveLength(4);
+    expect(await tourist.query(api.me.details, {})).toMatchObject({ emergencyContact: { name: "Ana Reyes" } });
   });
 });

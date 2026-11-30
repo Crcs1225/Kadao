@@ -9,7 +9,7 @@ const EMAIL_LINK_PAGES = new Set(["/validate-email", "/reset-password"]);
 /** Legacy landing URL and fallback for accounts without an active profile. */
 const CONSOLE_HOME = "/console";
 /** Public site pages (plus each guide's profile, /guides/<id>). "/resorts" and "/restaurants" are public lists (plus /restaurants/<id>); the owner consoles are "/resort" and "/restaurant". */
-const PUBLIC_PAGES = new Set(["/", "/discover", "/resorts", "/restaurants", "/guides", "/about"]);
+const PUBLIC_PAGES = new Set(["/", "/discover", "/resorts", "/restaurants", "/guides", "/about", "/terms", "/privacy", "/refunds", "/cookies"]);
 
 export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated }) => {
   const pathname = request.nextUrl.pathname;

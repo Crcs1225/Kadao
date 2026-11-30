@@ -174,6 +174,7 @@ export function SignInForm() {
             </details>
           ) : null}
         </Card>
+        <p className="text-center text-xs text-muted">By using Kadao you agree to the <Link href="/terms" className="font-semibold text-primary underline">Terms</Link> and <Link href="/privacy" className="font-semibold text-primary underline">Privacy policy</Link>.</p>
       </div>
     </main>
   );
