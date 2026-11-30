@@ -16,6 +16,7 @@ import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
 
 import { DriverLocationSharing } from "./driver-location-sharing";
+import { DriverTripMap } from "./driver-trip-map";
 
 type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHome>>>;
 type Trip = NonNullable<Home["trip"]>;
@@ -393,6 +394,7 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
       </p>
 
       {!finishOnly && <DriverLocationSharing key={trip.bookingId} bookingId={trip.bookingId as Id<"bookings">} />}
+      {!finishOnly && <DriverTripMap key={`map-${trip.bookingId}`} bookingId={trip.bookingId as Id<"bookings">} />}
 
       {!finishOnly && trip.kind === "tour" && trip.status === "in_progress" && trip.tour ? <OvertimeControls bookingId={trip.bookingId as Id<"bookings">} overtime={trip.overtime} cutoff={trip.tour.cutoffTime} /> : null}
 

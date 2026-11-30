@@ -34,6 +34,7 @@ import type * as lib_rideRoutes from "../lib/rideRoutes.js";
 import type * as lib_stayInventory from "../lib/stayInventory.js";
 import type * as lib_tenant from "../lib/tenant.js";
 import type * as lib_time from "../lib/time.js";
+import type * as live from "../live.js";
 import type * as maintenance from "../maintenance.js";
 import type * as me from "../me.js";
 import type * as myBookings from "../myBookings.js";
@@ -84,6 +85,7 @@ declare const fullApi: ApiFromModules<{
   "lib/stayInventory": typeof lib_stayInventory;
   "lib/tenant": typeof lib_tenant;
   "lib/time": typeof lib_time;
+  live: typeof live;
   maintenance: typeof maintenance;
   me: typeof me;
   myBookings: typeof myBookings;

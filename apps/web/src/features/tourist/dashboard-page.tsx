@@ -39,6 +39,7 @@ export function DashboardPage() {
 
   return (
     <div className="min-w-0">
+      <LiveBanner />
       <header className="mb-8 flex flex-wrap items-center justify-between gap-4 xl:mb-10">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">Kumusta{firstName ? `, ${firstName}` : ""}!</h1>
@@ -228,6 +229,24 @@ function QuickAction({ href, icon: Icon, title, body, price, tone }: { href: str
       <span className="relative mt-6 inline-flex items-center gap-2 rounded-xl bg-white/85 px-4 py-2 text-sm font-bold text-ink">
         {price ?? "Browse options"} <ArrowRight size={16} aria-hidden="true" />
       </span>
+    </Link>
+  );
+}
+
+/** Shown while something is happening (driver on the way, on a trip, food cooking or on the way): opens the live map. */
+function LiveBanner() {
+  const live = useQuery(api.live.mine, {});
+  if (!live) return null;
+  const first = live.rides[0]?.headline ?? (live.deliveries.length ? "Your food is on the way" : live.kitchen[0] ? `${live.kitchen[0].restaurant}: your order is ${live.kitchen[0].status === "ready" ? "ready" : "being made"}` : null);
+  if (!first) return null;
+  const more = live.rides.length + live.deliveries.length + live.kitchen.length - 1;
+  return (
+    <Link href="/dashboard/live" className="mb-6 flex items-center justify-between gap-3 rounded-[1.5rem] bg-gradient-to-r from-primary to-violet-600 p-4 text-white shadow-cta">
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="relative flex size-3 shrink-0"><span className="absolute inline-flex size-full animate-ping rounded-full bg-white/70" /><span className="relative inline-flex size-3 rounded-full bg-white" /></span>
+        <span className="min-w-0"><span className="block font-bold">{first}</span>{more > 0 ? <span className="text-sm text-white/85">and {more} more happening now</span> : null}</span>
+      </span>
+      <span className="shrink-0 text-sm font-bold underline">Open live map</span>
     </Link>
   );
 }

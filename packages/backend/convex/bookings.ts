@@ -390,10 +390,64 @@ export const tripMap = query({
     if (!trackable(booking.status)) return null;
     const current = await livePointFor(ctx, bookingId);
     return {
+      status: booking.status,
       pickup: booking.pickupLocation ?? null,
       dropoff: booking.dropoffLocation ?? null,
       driver: current && current.driverId === booking.driverId
         ? { lat: current.lat, lng: current.lng, updatedAt: current.updatedAt } : null,
+    };
+  },
+});
+
+/** A passenger position older than this is not shown to the driver. */
+const PASSENGER_FRESH_MS = 3 * 60_000;
+const touristPointFor = (ctx: QueryCtx, bookingId: Id<"bookings">) =>
+  ctx.db.query("liveTouristLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).unique();
+
+function assertCoordinates(lat: number, lng: number) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new ConvexError({ code: "invalid_trip_location" });
+}
+
+/** The passenger shares their GPS while the driver is coming and during the trip, so the driver can find them. */
+export const shareMyLocation = mutation({
+  args: { ...liveLocationArgs, lat: v.number(), lng: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { bookingId, lat, lng }) => {
+    const { me, booking } = await ownBooking(ctx, bookingId);
+    if (!trackable(booking.status)) throw new ConvexError({ code: "trip_location_unavailable" });
+    assertCoordinates(lat, lng);
+    const current = await touristPointFor(ctx, bookingId);
+    const updatedAt = Date.now();
+    if (current && updatedAt - current.updatedAt < 4_000) return null;
+    if (current) await ctx.db.patch("liveTouristLocations", current._id, { lat, lng, updatedAt });
+    else await ctx.db.insert("liveTouristLocations", { bookingId, profileId: me._id, lat, lng, updatedAt });
+    return null;
+  },
+});
+
+export const stopSharingMyLocation = mutation({
+  args: liveLocationArgs,
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    await ownBooking(ctx, bookingId);
+    const current = await touristPointFor(ctx, bookingId);
+    if (current) await ctx.db.delete("liveTouristLocations", current._id);
+    return null;
+  },
+});
+
+/** The driver's map of their current trip: pickup, drop-off and the passenger's live position. */
+export const driverTripMap = query({
+  args: liveLocationArgs,
+  handler: async (ctx, { bookingId }) => {
+    const { booking } = await locationDriver(ctx, bookingId);
+    if (!trackable(booking.status)) return null;
+    const passenger = await touristPointFor(ctx, bookingId);
+    return {
+      status: booking.status,
+      pickup: booking.pickupLocation ?? null,
+      dropoff: booking.dropoffLocation ?? null,
+      passenger: passenger && Date.now() - passenger.updatedAt < PASSENGER_FRESH_MS ? { lat: passenger.lat, lng: passenger.lng, updatedAt: passenger.updatedAt } : null,
     };
   },
 });
@@ -405,7 +459,9 @@ export const purgeOldLiveLocations = internalMutation({
     const cutoff = Date.now() - 15 * 60_000;
     const old = await ctx.db.query("liveTripLocations").withIndex("by_updatedAt", (q) => q.lt("updatedAt", cutoff)).take(200);
     for (const point of old) await ctx.db.delete("liveTripLocations", point._id);
-    if (old.length === 200) await ctx.scheduler.runAfter(0, internal.bookings.purgeOldLiveLocations, {});
+    const oldPassengers = await ctx.db.query("liveTouristLocations").withIndex("by_updatedAt", (q) => q.lt("updatedAt", cutoff)).take(200);
+    for (const point of oldPassengers) await ctx.db.delete("liveTouristLocations", point._id);
+    if (old.length === 200 || oldPassengers.length === 200) await ctx.scheduler.runAfter(0, internal.bookings.purgeOldLiveLocations, {});
     return null;
   },
 });

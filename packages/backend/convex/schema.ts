@@ -90,6 +90,15 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_bookingId", ["bookingId"]).index("by_updatedAt", ["updatedAt"]),
 
+  /** The passenger's live position during an active ride, so the driver can find them (deleted after 15 minutes idle). */
+  liveTouristLocations: defineTable({
+    bookingId: v.id("bookings"),
+    profileId: v.id("profiles"),
+    lat: v.number(),
+    lng: v.number(),
+    updatedAt: v.number(),
+  }).index("by_bookingId", ["bookingId"]).index("by_updatedAt", ["updatedAt"]),
+
   rideCatalogPlaces: defineTable({
     tenantId: v.id("tenants"),
     name: v.string(),

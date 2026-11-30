@@ -361,6 +361,84 @@ export const touristShowcase = internalMutation({
   },
 });
 
+/**
+ * Demo only: a live scene for the tourist's Live map, fresh for a few minutes. An accepted ride with
+ * driver01 (pickup at the terminal, Patar as destination) with live driver and passenger
+ * positions, and a Kubo sa Dagat delivery out with a rider sharing GPS. Run again for fresh points.
+ */
+export const liveShowcase = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL);
+    if (!local && env.DEMO_MODE !== "true") throw new Error("Demo deployments only (DEMO_MODE=true).");
+    const tenant = (await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", BOLINAO_PILOT.id)).unique())!;
+    const tenantId = tenant._id;
+    const tourist = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
+    const driverProfile = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "driver01")).unique())!;
+    const driver = (await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", driverProfile._id)).unique())!;
+    const now = Date.now();
+    const terminalPin = { lat: 16.3897, lng: 119.8935 };
+    const patarPin = { lat: 16.3352, lng: 119.7957 };
+
+    let bookingId = (await ctx.db.query("bookings").withIndex("by_tripCode", (q) => q.eq("tripCode", "LIVE-DEMO")).first())?._id;
+    if (!bookingId) {
+      const terminal = (await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first())!;
+      const today = localDate(now);
+      const settings = await settingsInForce(ctx, tenant, today);
+      const q = quoteRide(await fareTableFor(ctx, tenantId, today), "patar", settings.config);
+      bookingId = await ctx.db.insert("bookings", {
+        tenantId, touristId: tourist._id, terminalId: terminal._id, kind: "ride", status: "accepted", pickup: terminal.name,
+        destinationSlug: "patar", dropoffName: "Patar Beach", tourId: null, driverId: driver._id, tripCode: "LIVE-DEMO",
+        pickupLocation: terminalPin, dropoffLocation: patarPin,
+        quote: { fare: q.fare, bookingFee: q.bookingFee, deposit: q.deposit, total: q.total, driverShare: q.split.driver,
+          platformShare: q.split.platform, fareTableVersion: q.fareTableVersion, settingsVersion: settings.version },
+      });
+      await ctx.db.insert("payments", { tenantId, bookingId, profileId: tourist._id, method: "gcash", amount: q.bookingFee, creditApplied: 0, reference: "DEMO-GCASH-LIVE", status: "paid" });
+    } else {
+      await ctx.db.patch("bookings", bookingId, { status: "accepted", driverId: driver._id });
+    }
+    // Driver about 1.5 km from the terminal, passenger at the terminal.
+    const driverPoint = { lat: 16.3805, lng: 119.8812 };
+    const livePoint = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).unique();
+    if (livePoint) await ctx.db.patch("liveTripLocations", livePoint._id, { ...driverPoint, driverId: driver._id, updatedAt: now });
+    else await ctx.db.insert("liveTripLocations", { bookingId, driverId: driver._id, ...driverPoint, updatedAt: now });
+    const passenger = await ctx.db.query("liveTouristLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).unique();
+    if (passenger) await ctx.db.patch("liveTouristLocations", passenger._id, { ...terminalPin, updatedAt: now });
+    else await ctx.db.insert("liveTouristLocations", { bookingId, profileId: tourist._id, ...terminalPin, updatedAt: now });
+
+    // A delivery on its way from Kubo sa Dagat with its rider sharing GPS.
+    const kubo = (await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(20)).find((r) => r.name === "Kubo sa Dagat")!;
+    const rider = (await ctx.db.query("restaurantRiders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", kubo._id)).first())!;
+    const riderPoint = { lat: 16.3601, lng: 119.8452, at: now };
+    const existing = (await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", tourist._id)).take(50)).find((o) => o.code === "R-LIVE01");
+    if (existing) {
+      await ctx.db.patch("restaurantOrders", existing._id, { status: "out_for_delivery", riderId: rider._id, riderLocation: riderPoint });
+    } else {
+      const dish = (await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", kubo._id)).take(20)).find((d) => d.name === "Inihaw na pusit")!;
+      const fee = pesos(10);
+      const deliveryFee = kubo.deliveryFee ?? 0;
+      const visit = now + 30 * 60 * 1000;
+      const m = new Date(visit + 8 * 60 * 60 * 1000);
+      const orderId = await ctx.db.insert("restaurantOrders", {
+        tenantId, restaurantId: kubo._id, touristId: tourist._id, date: localDate(visit),
+        time: `${String(m.getUTCHours()).padStart(2, "0")}:${String(m.getUTCMinutes()).padStart(2, "0")}`, pax: 1, note: "",
+        items: [{ menuItemId: dish._id, name: dish.name, price: dish.price, qty: 1 }],
+        quote: { itemsTotal: dish.price, deliveryFee, bookingFee: fee, total: dish.price + deliveryFee + fee },
+        fulfillment: "delivery", deliveryAddress: "Puerto del Sol Resort, Patar", status: "out_for_delivery", code: "R-LIVE01",
+        riderId: rider._id, riderToken: "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b", riderLocation: riderPoint,
+        phaseAt: { confirmed: now - 40 * 60_000, preparing: now - 30 * 60_000, cooking: now - 20 * 60_000, ready: now - 8 * 60_000, out_for_delivery: now - 5 * 60_000 },
+      });
+      const chargeId = await ctx.db.insert("gatewayCharges", {
+        tenantId, profileId: tourist._id, subject: { kind: "restaurantOrder", id: orderId }, business: { kind: "restaurant", id: kubo._id },
+        method: "gcash", charged: dish.price + deliveryFee + fee, creditApplied: 0, businessShare: dish.price + deliveryFee, kadaoFee: fee,
+        status: "held", refunded: 0, reference: "DEMO-GCASH-R-LIVE01",
+      });
+      await ctx.db.patch("restaurantOrders", orderId, { chargeId });
+    }
+    return { bookingId };
+  },
+});
+
 /** Seeded staff demo accounts (one role each). */
 const STAFF_PROFILES = [
   { username: "dispatcher", name: "Demo Dispatcher", role: "toda_dispatcher" },
