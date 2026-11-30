@@ -5,7 +5,7 @@ import type { Id } from "@kadao/backend/dataModel";
 import { useQuery } from "convex/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { Pill } from "@/components/ui/console-ui";
@@ -21,11 +21,13 @@ import { TIER_PILL } from "./tier-pill";
 
 export function StayDetail() {
   const { resortId } = useParams<{ resortId: Id<"resorts"> }>();
+  // The same page serves the public site (/resorts/<id>) and the tourist dashboard (/dashboard/stays/<id>).
+  const allStays = usePathname().startsWith("/dashboard") ? "/dashboard/stays" : "/resorts";
   const stay = useQuery(api.resorts.get, { resortId, onDate: manilaToday() });
   const [roomId, setRoom] = useState<Id<"rooms">>();
   const selected = stay?.rooms.find((room) => room._id === roomId) ?? stay?.rooms[0];
   if (stay === undefined) return <p className="p-8" role="status">Loading stay...</p>;
-  if (!stay) return <p className="p-8">Listing unavailable. <Link className="underline" href="/resorts">Browse stays</Link></p>;
+  if (!stay) return <p className="p-8">Listing unavailable. <Link className="underline" href={allStays}>Browse stays</Link></p>;
 
   const demo = stay.demoMedia === "patar-cottages" ? patarDemoMedia : null;
   const [uploadedCover, ...uploadedGallery] = stay.photos;
@@ -35,7 +37,7 @@ export function StayDetail() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
-      <Link href="/resorts" className="mb-4 inline-block text-sm font-bold text-ink underline">All stays</Link>
+      <Link href={allStays} className="mb-4 inline-block text-sm font-bold text-ink underline">All stays</Link>
       <div className="mb-6 overflow-hidden rounded-[2rem] border border-line bg-white shadow-soft">
         {cover && <div className="relative h-44 bg-primary-soft sm:h-72 lg:h-80">
           <Image src={cover} alt={uploadedCover ? `${stay.name} cover photo` : "Patar White Sand Beach, demo cover"}

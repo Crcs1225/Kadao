@@ -140,7 +140,7 @@ async function presentStay(ctx: QueryCtx, b: Doc<"resortBookings">) {
   return {
     _id: b._id, status: b.status, checkIn: b.checkIn, checkOut: b.checkOut, message: b.message ?? null, reply: b.reply ?? null,
     resortName: resort?.name ?? "", roomName: room?.name ?? null, nightlyRate: room?.nightlyRate ?? null,
-    canCancel: b.completedAt === undefined && b.checkIn >= localDate(Date.now()) && !b.pickupBookingId &&
+    canCancel: b.completedAt === undefined && b.checkIn >= localDate(Date.now()) && !b.pickupBookingId && b.chargeId === undefined &&
       (b.status === "requested" || b.status === "confirmed"),
     guests: b.guests ?? null, completedAt: b.completedAt ?? null, stayPrice: b.stayPrice ?? null,
     nights: b.roomId ? nights(b.checkIn, b.checkOut) : null, pickupBookingId: b.pickupBookingId,
@@ -331,6 +331,8 @@ export const cancelStay = mutation({
         stay.checkIn < localDate(Date.now()) || stay.pickupBookingId) {
       throw new ConvexError({ code: "stay_cancellation_unavailable" });
     }
+    // A paid deposit is held for the place: cancelling it is the place's call (its own policy), not a self-service action.
+    if (stay.chargeId !== undefined) throw new ConvexError({ code: "stay_deposit_paid" });
     const resort = await ctx.db.get("resorts", stay.resortId);
     await ctx.db.patch("resortBookings", stay._id, { status: "cancelled" });
     if (resort?.ownerId) {

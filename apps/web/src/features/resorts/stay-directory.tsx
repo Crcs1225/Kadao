@@ -55,7 +55,7 @@ export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) 
                     <div className="flex flex-wrap gap-2"><Pill>{stayTypes[stay.stayType]}</Pill><Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill></div>
                     <h2 className="break-words text-xl font-extrabold">{stay.name}</h2>
                     <p className="line-clamp-3 text-sm text-muted">{stay.description}</p>
-                    <Link href={`/resorts/${stay._id}`} className={button.primary}>View rooms &amp; dates</Link>
+                    <Link href={publicPage ? `/resorts/${stay._id}` : `/dashboard/stays/${stay._id}`} className={button.primary}>View rooms &amp; dates</Link>
                   </div>
                 </Card>
               </li>

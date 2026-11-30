@@ -20,12 +20,14 @@ export function StayRequestsPage() {
       {status === "LoadingFirstPage" ? <p role="status">Loading stays...</p> : !rows.length ? <p>You haven&rsquo;t requested a stay yet.</p> : (
         <ul className="grid items-start gap-4 xl:grid-cols-2">
           {rows.map((stay) => <li key={stay._id} className={`${card} space-y-2`}>
-            <Link href={`/resorts/${stay.resortId}`} className="text-lg font-extrabold underline">{stay.resortName}</Link>
+            <Link href={`/dashboard/stays/${stay.resortId}`} className="text-lg font-extrabold underline">{stay.resortName}</Link>
             <p className="text-sm capitalize text-ink">{stay.completedAt !== null ? "completed" : stay.status} · {stay.roomName ?? "General inquiry"}</p>
             {stay.roomName && <p className="text-sm text-muted">{stay.checkIn} to {stay.checkOut}{stay.guests ? ` · ${stay.guests} guests` : ""}</p>}
             {stay.stayPrice && <p className="text-sm font-bold">{pesoExact(stay.stayPrice.total)}</p>}
             {stay.reply && <p className="text-sm">{stay.reply}</p>}
             {stay.reviewStatus && <p className="text-sm text-muted">Review {stay.reviewStatus === "pending" ? "awaiting moderation" : stay.reviewStatus}.</p>}
+            {stay.depositDue && stay.stayQuote ? <Link href={`/dashboard/checkout/stay/${stay._id}`} className={button.primary}>Pay deposit {pesoExact(stay.stayQuote.dueNow)}</Link> : null}
+            {stay.depositPaid ? <p className="text-sm text-success">Deposit paid. Pay the rest ({stay.stayQuote ? pesoExact(stay.stayQuote.dueAtCheckIn) : ""}) at check-in.</p> : null}
             {stay.canCancel && <CancelStay stayId={stay._id} confirmed={stay.status === "confirmed"} />}
             {stay.canReview && <StayReviewForm stayId={stay._id} />}
           </li>)}

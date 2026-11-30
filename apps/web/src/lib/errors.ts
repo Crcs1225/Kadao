@@ -123,6 +123,7 @@ const MESSAGES: Record<string, string> = {
   payment_not_found: "The payment for this booking was not found.",
   payment_not_refundable: "This payment was already released or refunded.",
   stay_not_found: "This stay no longer exists.",
+  stay_deposit_paid: "Your deposit is paid, so the place handles cancellations. Contact them; refunds follow their policy.",
   deposit_not_due: "The deposit is due once the place confirms your dates.",
   invalid_deposit_percent: "Use a whole number from 0 to 100.",
   pickup_needs_confirmed_booking: "Confirm the booking before requesting a pick-up.",
