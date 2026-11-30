@@ -52,5 +52,5 @@ export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated
 
 export const config = {
   // Auth handlers set their own cookies. The image optimizer fetches public assets without a session.
-  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|kadao-icon.png|icon-192.png|icon-512.png|(?:landing|stay-demo|tour-stops)/).*)"],
+  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|kadao-icon.png|icon-192.png|icon-512.png|(?:landing|stay-demo|tour-stops|restaurant-demo)/).*)"],
 };

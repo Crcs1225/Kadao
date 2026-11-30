@@ -13,7 +13,7 @@ import { card } from "@/features/tourist/tourist-ui";
 import { manilaToday, pesoExact } from "@/lib/format";
 
 import { StayBookingForm } from "./stay-booking-form";
-import { patarDemoMedia } from "./stay-demo-media";
+import { stayDemoMedia } from "./stay-demo-media";
 import { StayGuestReviews } from "./stay-guest-reviews";
 import { stayTypes } from "./stay-directory";
 import { StayPromotionVoucher } from "./stay-promotion-voucher";
@@ -29,7 +29,7 @@ export function StayDetail() {
   if (stay === undefined) return <p className="p-8" role="status">Loading stay...</p>;
   if (!stay) return <p className="p-8">Listing unavailable. <Link className="underline" href={allStays}>Browse stays</Link></p>;
 
-  const demo = stay.demoMedia === "patar-cottages" ? patarDemoMedia : null;
+  const demo = stayDemoMedia(stay.demoMedia);
   const [uploadedCover, ...uploadedGallery] = stay.photos;
   const cover = uploadedCover ?? demo?.cover;
   const gallery = uploadedCover ? uploadedGallery : demo?.gallery ?? [];
@@ -40,12 +40,12 @@ export function StayDetail() {
       <Link href={allStays} className="mb-4 inline-block text-sm font-bold text-ink underline">All stays</Link>
       <div className="mb-6 overflow-hidden rounded-[2rem] border border-line bg-white shadow-soft">
         {cover && <div className="relative h-44 bg-primary-soft sm:h-72 lg:h-80">
-          <Image src={cover} alt={uploadedCover ? `${stay.name} cover photo` : "Patar White Sand Beach, demo cover"}
+          <Image src={cover} alt={uploadedCover ? `${stay.name} cover photo` : demo?.coverAlt ?? `${stay.name} cover photo`}
             fill unoptimized={Boolean(uploadedCover)} className="object-cover" sizes="(max-width: 1280px) 100vw, 1216px" />
         </div>}
         <div className="relative space-y-3 p-4 sm:p-6">
           <div className={`relative grid size-20 place-items-center overflow-hidden rounded-2xl border-4 border-white bg-primary-soft text-2xl font-extrabold text-primary shadow-sm ${cover ? "-mt-12" : ""}`}>
-            {demo ? <Image src={demo.icon} alt="" fill className="object-cover" sizes="80px" /> : <span aria-hidden="true">{initials}</span>}
+            {demo?.icon ? <Image src={demo.icon} alt="" fill className="object-cover" sizes="80px" /> : <span aria-hidden="true">{initials}</span>}
           </div>
           <div className="flex flex-wrap gap-2">
             <Pill>{stayTypes[stay.stayType]}</Pill><Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>

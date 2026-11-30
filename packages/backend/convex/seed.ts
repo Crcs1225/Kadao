@@ -22,6 +22,16 @@ const DRIVER_NAMES = [
 
 export const DEMO_PASSWORD = "Bolinao-Demo-2026";
 
+/** Bundled sample photos (apps/web/public/restaurant-demo, credits in CREDITS.md there). */
+const RESTAURANT_PHOTOS: Record<string, string> = { "Kubo sa Dagat": "kubo-sa-dagat", "Lighthouse Grill": "lighthouse-grill", "Bolinao Bay Pavilion": "bolinao-bay-pavilion" };
+const DISH_PHOTOS: Record<string, string> = {
+  "Grilled bangus": "grilled-bangus", "Sinigang na hipon": "sinigang-na-hipon", "Inihaw na pusit": "inihaw-na-pusit", Pinakbet: "pinakbet",
+  "Garlic rice": "garlic-rice", "Boodle set for 4": "boodle-set", "Buko juice": "buko-juice", "Halo-halo": "halo-halo",
+  "Pork barbecue (3 sticks)": "pork-barbecue", "Chicken inasal": "chicken-inasal", "Pancit canton": "pancit-canton", "Iced tea pitcher": "iced-tea",
+  "Pancit bihon tray": "pancit-bihon", "Lumpiang shanghai tray": "lumpiang-shanghai", "Leche flan tray": "leche-flan", Tapsilog: "tapsilog",
+};
+const demoPhoto = (photos: Record<string, string>, name: string) => (photos[name] ? { demoPhoto: `/restaurant-demo/${photos[name]}.webp` } : {});
+
 /** Add wallet credit and an assigned ride for the tourist dashboard on a seeded demo. */
 export const touristDashboardExamples = internalMutation({
   args: {},
@@ -485,13 +495,13 @@ export async function seedDemo(ctx: MutationCtx) {
       await profile("resort4", "Cove Homestay Owner", ["resort"]),
     ];
     const resortRows = [
-      { name: "Patar Seaside Cottages", rating: 4.6, zone: "patar", permit: { status: "on_file" as const, expiresOn: "2027-12-31" },
+      { name: "Patar Seaside Cottages", demoMedia: "patar-cottages" as const, rating: 4.6, zone: "patar", permit: { status: "on_file" as const, expiresOn: "2027-12-31" },
         description: "Beachfront cottages on Patar's white sand, a short walk from the lighthouse road." },
-      { name: "Lighthouse View Inn", stayType: "hotel" as const, rating: 4.3, zone: "lighthouse", permit: { status: "on_file" as const, expiresOn: "2027-06-30" },
+      { name: "Lighthouse View Inn", demoMedia: "lighthouse-inn" as const, stayType: "hotel" as const, rating: 4.3, zone: "lighthouse", permit: { status: "on_file" as const, expiresOn: "2027-06-30" },
         description: "Simple rooms on the hill with a view of the Cape Bolinao lighthouse." },
-      { name: "Falls Garden Rooms", rating: 4.8, zone: "falls", permit: { status: "in_process" as const, expiresOn: null },
+      { name: "Falls Garden Rooms", demoMedia: "falls-garden" as const, rating: 4.8, zone: "falls", permit: { status: "in_process" as const, expiresOn: null },
         description: "Garden rooms near Bolinao Falls. Business permit in process." },
-      { name: "Cove Homestay", stayType: "transient" as const, rating: 4.1, zone: "enchanted-cave", permit: null,
+      { name: "Cove Homestay", demoMedia: "cove-homestay" as const, stayType: "transient" as const, rating: 4.1, zone: "enchanted-cave", permit: null,
         description: "Family-run homestay near the Enchanted Cave. No permit on file." },
     ];
     for (const [i, r] of resortRows.entries()) {
@@ -500,6 +510,7 @@ export async function seedDemo(ctx: MutationCtx) {
         ownerId: resortOwners[i]!,
         name: r.name,
         stayType: r.stayType ?? "resort",
+        demoMedia: r.demoMedia,
         description: r.description,
         fareDestinationSlug: r.zone,
         rating: r.rating,
@@ -605,11 +616,12 @@ export async function seedDemo(ctx: MutationCtx) {
         fulfillment: { dineIn: sv.dineIn, pickup: sv.pickup, delivery: sv.delivery },
         deliveryFee: pesos(sv.deliveryFee ?? 0), deliveryArea: sv.deliveryArea ?? "",
         acceptsEvents: sv.eventCapacity !== undefined, eventCapacity: sv.eventCapacity ?? 0, eventDetails: sv.eventDetails ?? "",
+        ...demoPhoto(RESTAURANT_PHOTOS, r.name),
       });
       restaurantIds.push(restaurantId);
       const ids: Id<"menuItems">[] = [];
       for (const [name, category, price, serves, description] of r.dishes) {
-        ids.push(await ctx.db.insert("menuItems", { tenantId, restaurantId, name, description, category, price: pesos(price), serves, available: true }));
+        ids.push(await ctx.db.insert("menuItems", { tenantId, restaurantId, name, description, category, price: pesos(price), serves, available: true, ...demoPhoto(DISH_PHOTOS, name) }));
       }
       dishIds.push(ids);
     }

@@ -274,7 +274,7 @@ export default defineSchema({
     description: v.string(),
     stayType: v.optional(v.union(v.literal("resort"), v.literal("hotel"), v.literal("transient"))),
     gallery: v.optional(v.array(v.id("_storage"))),
-    demoMedia: v.optional(v.literal("patar-cottages")),
+    demoMedia: v.optional(v.union(v.literal("patar-cottages"), v.literal("lighthouse-inn"), v.literal("falls-garden"), v.literal("cove-homestay"))),
     promos: v.optional(v.array(v.object({ id: v.string(), name: v.string(), percent: v.number(), from: v.string(), through: v.string() }))),
     rating: v.number(),
     ratingCount: v.number(),
@@ -420,6 +420,8 @@ export default defineSchema({
     openingHours: v.string(),
     phone: v.union(v.string(), v.null()),
     photoId: v.optional(v.id("_storage")),
+    /** Demo seed only: a bundled sample photo (public path), used until the owner uploads one. */
+    demoPhoto: v.optional(v.string()),
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("suspended")),
     /** The owner's switch for taking pre-orders (P2-13). */
     acceptsPreorders: v.boolean(),
@@ -445,6 +447,8 @@ export default defineSchema({
     category: v.string(),
     price: v.number(),
     photoId: v.optional(v.id("_storage")),
+    /** Demo seed only: a bundled sample photo (public path), used until the owner uploads one. */
+    demoPhoto: v.optional(v.string()),
     available: v.boolean(),
     /** "Good for N people", if the restaurant says so. */
     serves: v.union(v.number(), v.null()),

@@ -15,7 +15,8 @@ import { tenantBySlug } from "./lib/tenant";
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const MAX_ITEMS = 150;
 
-const photoUrl = (ctx: QueryCtx, id: Id<"_storage"> | undefined) => (id ? ctx.storage.getUrl(id) : Promise.resolve(null));
+const photoUrl = (ctx: QueryCtx, id: Id<"_storage"> | undefined, demo?: string) =>
+  id ? ctx.storage.getUrl(id) : Promise.resolve(demo && /^\/restaurant-demo\/[a-z0-9-]+\.webp$/.test(demo) ? demo : null);
 
 async function assertPhoto(ctx: QueryCtx, id: Id<"_storage">) {
   const meta = await ctx.db.system.get("_storage", id);
@@ -62,7 +63,7 @@ async function presentItems(ctx: QueryCtx, r: Doc<"restaurants">, items: Doc<"me
   const sorted = [...items].sort((a, b) => categoryOrder(a.category) - categoryOrder(b.category) || a.name.localeCompare(b.name));
   return await Promise.all(sorted.map(async (i) => ({
     _id: i._id, name: i.name, description: i.description, category: i.category, price: i.price, serves: i.serves,
-    available: i.available, orderable: menuItemOrderable(r, i), photoUrl: await photoUrl(ctx, i.photoId),
+    available: i.available, orderable: menuItemOrderable(r, i), photoUrl: await photoUrl(ctx, i.photoId, i.demoPhoto),
   })));
 }
 
@@ -98,7 +99,7 @@ export const list = query({
       const items = await itemsOf(ctx, r._id);
       return {
         _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
-        photoUrl: await photoUrl(ctx, r.photoId), ...restaurantServices(r),
+        photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
         dishes: items.filter((i) => i.available).length, priceRange: priceRange(items),
         categories: [...new Set(items.filter((i) => i.available).map((i) => i.category))],
       };
@@ -116,7 +117,7 @@ export const get = query({
     if (!r || r.tenantId !== tenant._id || !restaurantListable(r)) return null;
     return {
       _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
-      phone: r.phone, photoUrl: await photoUrl(ctx, r.photoId), ...restaurantServices(r),
+      phone: r.phone, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
       menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
     };
   },
@@ -157,7 +158,7 @@ export const mine = query({
     return {
       restaurant: {
         _id: r._id, name: r.name, description: r.description, cuisine: r.cuisine, address: r.address, openingHours: r.openingHours,
-        phone: r.phone, status: r.status, photoUrl: await photoUrl(ctx, r.photoId), ...restaurantServices(r),
+        phone: r.phone, status: r.status, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
       },
       menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
       riders: await Promise.all((await ridersOf(ctx, r._id)).map((x) => presentRider(ctx, x))),
