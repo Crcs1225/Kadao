@@ -128,6 +128,7 @@ const TABLES = {
   menuItems: { label: "Menu items", group: "Trips", description: "Dishes on restaurant menus. Owners edit them in their console." },
   restaurantRiders: { label: "Restaurant riders", group: "People", description: "Restaurants' own delivery riders.", masked: ["phone", "photoId"] },
   restaurantOrders: { label: "Restaurant orders", group: "Trips", description: "Meal pre-orders. Changed only by the order flow.", masked: ["deliveryAddress", "riderToken", "riderLocation", "note"] },
+  favorites: { label: "Favorites", group: "People", description: "Stays, restaurants, dishes, tours and guides tourists saved." },
   restaurantEvents: { label: "Event inquiries", group: "Trips", description: "Requests to book a restaurant's event place.", masked: ["message"] },
   reviews: { label: "Driver reviews", group: "Feedback & safety", description: "Tourist ratings of completed trips." },
   guideReviews: { label: "Guide reviews", group: "Feedback & safety", description: "Tourist ratings of guided tours." },

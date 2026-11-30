@@ -14,6 +14,7 @@ import { TENANT } from "@/features/site/site-parts";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { button, input, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
 import { manilaToday } from "@/lib/format";
+import { HeartButton } from "@/features/favorites/heart-button";
 
 import { stayDemoMedia } from "./stay-demo-media";
 
@@ -47,7 +48,8 @@ export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) 
           {matching.map((stay) => {
             const cover = stay.cover ?? stayDemoMedia(stay.demoMedia)?.cover ?? null;
             return (
-              <li key={stay._id} className="min-w-0">
+              <li key={stay._id} className="relative min-w-0">
+                <HeartButton kind="stay" targetId={stay._id} name={stay.name} className="absolute top-3 right-3 z-10" />
                 <Card className="h-full overflow-hidden">
                   {cover ? <div className="relative aspect-video"><Image src={cover} alt="" fill unoptimized={Boolean(stay.cover)} className="object-cover" sizes="(max-width: 640px) 100vw, 420px" /></div> :
                     <div className="grid h-28 place-items-center bg-primary-soft text-primary"><Building2 size={28} aria-hidden /></div>}

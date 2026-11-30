@@ -5,6 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Minus, Plus, UtensilsCrossed, Users } from "lucide-react";
 
 import { pesoExact } from "@/lib/format";
+import { HeartButton } from "@/features/favorites/heart-button";
 
 import { useCart } from "./cart";
 
@@ -63,7 +64,7 @@ export function RestaurantMenu({ r }: { r: RestaurantDetail }) {
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="font-bold text-ink">{i.name}</h3>
-                    <p className="shrink-0 font-bold tabular-nums text-ink">{pesoExact(i.price)}</p>
+                    <span className="flex shrink-0 items-center gap-2"><p className="font-bold tabular-nums text-ink">{pesoExact(i.price)}</p><HeartButton kind="dish" targetId={i._id} name={i.name} className="size-9" /></span>
                   </div>
                   {i.description ? <p className="text-sm text-muted">{i.description}</p> : null}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2">

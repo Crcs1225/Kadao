@@ -23,7 +23,7 @@ const NAV = [
   { href: "/dashboard/guides", label: "Guide tours", icon: UserCheck },
   { href: "/discover", label: "Explore Bolinao", icon: Compass },
   { href: "/dashboard/wallet", label: "Wallet", icon: Wallet },
-  { href: "/dashboard#drivers", label: "Favorite drivers", icon: Heart, exact: true },
+  { href: "/dashboard/favorites", label: "Favorites", icon: Heart },
   { href: "/dashboard/updates", label: "Updates", icon: Bell },
   { href: "/dashboard/account", label: "Account", icon: KeyRound },
 ] as const;

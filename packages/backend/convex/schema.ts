@@ -553,6 +553,17 @@ export default defineSchema({
     .index("by_touristId", ["touristId"])
     .index("by_restaurantId_and_status", ["restaurantId", "status"]),
 
+  /** A tourist's saved stays, restaurants, dishes, tours and guides (favorite drivers stay on the profile). */
+  favorites: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    kind: v.union(v.literal("stay"), v.literal("restaurant"), v.literal("dish"), v.literal("tour"), v.literal("guide")),
+    /** The saved document's id (resorts, restaurants, menuItems, tours or guides). */
+    targetId: v.string(),
+  })
+    .index("by_profileId_and_kind", ["profileId", "kind"])
+    .index("by_profileId_and_kind_and_targetId", ["profileId", "kind", "targetId"]),
+
   /** Results of money and booking mutations by idempotency key, so a retried call is not applied twice (lib/idempotency.ts). */
   idempotencyKeys: defineTable({
     key: v.string(),

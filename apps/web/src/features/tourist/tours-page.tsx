@@ -10,6 +10,7 @@ import { useRef, useState } from "react";
 import { TENANT } from "@/features/site/site-parts";
 import { errorText } from "@/lib/errors";
 import { pesoExact } from "@/lib/format";
+import { HeartButton } from "@/features/favorites/heart-button";
 
 import { PickupSchedule, usePickupSchedule } from "./pickup-schedule";
 import { RidePlacePicker } from "./ride-place-picker";
@@ -72,8 +73,9 @@ export function ToursPage() {
             <p className="text-muted">Loading tours…</p>
           ) : (
             tours.length === 0 ? <p className={card}>No packages are available for this pickup date.</p> : tours.map((t) => (
+              <div key={t._id} className="relative">
+              <HeartButton kind="tour" targetId={t._id} name={t.name} className="absolute top-3 right-3 z-10" />
               <button
-                key={t._id}
                 type="button"
                 aria-pressed={selected?._id === t._id}
                 onClick={() => { setTourId(t._id); setError(null); }}
@@ -92,6 +94,7 @@ export function ToursPage() {
                 <span className="mt-1 block text-sm text-muted">{t.stopNames.join(" / ")}</span>
                 <span className="mt-3 block font-bold text-primary">{pesoExact(t.price + t.serviceFee)} total</span>
               </button>
+              </div>
             ))
           )}
           {selected && <TourItinerary key={selected._id} stops={selected.stops} names={selected.stopNames} />}
