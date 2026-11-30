@@ -55,12 +55,15 @@ export const MAX_LINE_QTY = 50;
 
 export interface OrderQuote {
   itemsTotal: Centavos;
+  /** The restaurant's own delivery fee (0 for dine-in and pickup); goes to the restaurant. */
+  deliveryFee: Centavos;
   bookingFee: Centavos;
   total: Centavos;
 }
 
-/** P2-13: the whole order plus Kadao's flat booking fee, paid online. */
-export function quoteRestaurantOrder(lines: readonly OrderLine[], bookingFee: Centavos): OrderQuote {
+/** P2-13: the whole order (plus the restaurant's delivery fee, if delivered) and Kadao's flat booking fee, paid online. */
+export function quoteRestaurantOrder(lines: readonly OrderLine[], bookingFee: Centavos, deliveryFee: Centavos = 0): OrderQuote {
+  if (!Number.isInteger(deliveryFee) || deliveryFee < 0) throw new CheckoutInputError("deliveryFee");
   if (lines.length === 0 || lines.length > MAX_ORDER_LINES) throw new CheckoutInputError("items");
   let itemsTotal = 0;
   for (const l of lines) {
@@ -68,7 +71,7 @@ export function quoteRestaurantOrder(lines: readonly OrderLine[], bookingFee: Ce
     if (!Number.isInteger(l.price) || l.price <= 0) throw new CheckoutInputError("price");
     itemsTotal += l.price * l.qty;
   }
-  return { itemsTotal, bookingFee, total: itemsTotal + bookingFee };
+  return { itemsTotal, deliveryFee, bookingFee, total: itemsTotal + deliveryFee + bookingFee };
 }
 
 /**

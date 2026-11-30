@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+
+import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
+import { api } from "./_generated/api";
+import { localDate } from "./lib/time";
+
+const HOUR = 60 * 60 * 1000;
+function visit(hours: number) {
+  const at = Date.now() + hours * HOUR;
+  const manila = new Date(at + 8 * HOUR);
+  return { date: localDate(at), time: `${String(manila.getUTCHours()).padStart(2, "0")}:${String(manila.getUTCMinutes()).padStart(2, "0")}` };
+}
+
+async function find(t: TestBackend, name: string) {
+  return await t.run(async (ctx) => {
+    const r = (await ctx.db.query("restaurants").filter((q) => q.eq(q.field("name"), name)).first())!;
+    const items = await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id)).collect();
+    return { restaurantId: r._id, item: items[0]! };
+  });
+}
+
+describe("restaurant services: pickup, delivery and events", () => {
+  it("lists each restaurant's services and ways to get the meal", async () => {
+    const t = await seededBackend();
+    const list = await t.query(api.restaurants.list, { tenantSlug: "bolinao" });
+    expect(list.find((r) => r.name === "Kubo sa Dagat")).toMatchObject({ methods: ["dine_in", "pickup", "delivery"], deliveryFee: 5000, acceptsEvents: true });
+    expect(list.find((r) => r.name === "Lighthouse Grill")).toMatchObject({ methods: ["dine_in", "pickup"], acceptsEvents: false });
+    expect(list.find((r) => r.name === "Bolinao Bay Pavilion")).toMatchObject({ methods: ["pickup"], acceptsEvents: true, eventCapacity: 120 });
+  });
+
+  it("adds the restaurant's delivery fee to the business share and needs an address", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const k = await find(t, "Kubo sa Dagat");
+    const base = { restaurantId: k.restaurantId, ...visit(4), pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] };
+    await expect(tourist.mutation(api.restaurantOrders.create, { ...base, fulfillment: "delivery", deliveryAddress: "" })).rejects.toThrow(/invalid_delivery_address/);
+    const orderId = await tourist.mutation(api.restaurantOrders.create, { ...base, fulfillment: "delivery", deliveryAddress: "Room 4, Puerto del Sol, Patar" });
+    const o = await tourist.query(api.restaurantOrders.get, { orderId });
+    expect(o).toMatchObject({ fulfillment: "delivery", deliveryAddress: "Room 4, Puerto del Sol, Patar" });
+    expect(o.quote.total).toBe(k.item.price + 5000 + 1000);
+    await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
+    const charge = await t.run(async (ctx) => (await ctx.db.get("gatewayCharges", (await ctx.db.get("restaurantOrders", orderId))!.chargeId!))!);
+    expect(charge).toMatchObject({ businessShare: k.item.price + 5000, kadaoFee: 1000 });
+  });
+
+  it("refuses a way of serving the restaurant does not offer", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const p = await find(t, "Bolinao Bay Pavilion");
+    await expect(tourist.mutation(api.restaurantOrders.create, { restaurantId: p.restaurantId, ...visit(4), pax: 2, note: "", items: [{ menuItemId: p.item._id, qty: 1 }] })).rejects.toThrow(/fulfillment_unavailable/);
+    const id = await tourist.mutation(api.restaurantOrders.create, { restaurantId: p.restaurantId, ...visit(4), pax: 1, note: "", fulfillment: "pickup", items: [{ menuItemId: p.item._id, qty: 1 }] });
+    expect((await tourist.query(api.restaurantOrders.get, { orderId: id })).quote.deliveryFee).toBe(0);
+  });
+
+  it("owners set services; invalid settings are refused", async () => {
+    const t = await seededBackend();
+    const owner = await signInAs(t, "restaurant");
+    const settings = { acceptsPreorders: true, fulfillment: { dineIn: false, pickup: false, delivery: true }, deliveryFee: 4000, deliveryArea: "", acceptsEvents: false, eventCapacity: 0, eventDetails: "" };
+    await expect(owner.mutation(api.restaurants.updateServices, settings)).rejects.toThrow(/invalid_services/);
+    await owner.mutation(api.restaurants.updateServices, { ...settings, deliveryArea: "Patar only" });
+    expect((await owner.query(api.restaurants.mine, {}))!.restaurant).toMatchObject({ methods: ["delivery"], deliveryFee: 4000, acceptsEvents: false });
+  });
+
+  it("event inquiries: within capacity, answered by the venue, cancellable by the customer", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const p = await find(t, "Bolinao Bay Pavilion");
+    const when = visit(72);
+    const base = { restaurantId: p.restaurantId, ...when, occasion: "Debut", message: "" };
+    await expect(tourist.mutation(api.restaurantEvents.request, { ...base, guests: 500 })).rejects.toThrow(/invalid_event_guests/);
+    await expect(tourist.mutation(api.restaurantEvents.request, { ...base, ...visit(2), guests: 50 })).rejects.toThrow(/invalid_event_time/);
+    const lighthouse = await find(t, "Lighthouse Grill");
+    await expect(tourist.mutation(api.restaurantEvents.request, { ...base, restaurantId: lighthouse.restaurantId, guests: 20 })).rejects.toThrow(/restaurant_not_found|events_unavailable/);
+
+    const eventId = await tourist.mutation(api.restaurantEvents.request, { ...base, guests: 80 });
+    const venue = await signInAs(t, "venue");
+    const other = await signInAs(t, "restaurant");
+    await expect(other.mutation(api.restaurantEvents.answer, { eventId, accept: true, reply: "Yes" })).rejects.toThrow(/request_not_found/);
+    expect((await venue.query(api.restaurantEvents.inbox, {})).find((e) => e._id === eventId)).toMatchObject({ guestFirstName: "Marc", guests: 80 });
+    await venue.mutation(api.restaurantEvents.answer, { eventId, accept: true, reply: "Available. ₱450 per head; 30% deposit by GCash." });
+    expect((await tourist.query(api.restaurantEvents.mine, {})).find((e) => e._id === eventId)).toMatchObject({ status: "accepted", reply: "Available. ₱450 per head; 30% deposit by GCash." });
+    await tourist.mutation(api.restaurantEvents.cancel, { eventId });
+    expect((await tourist.query(api.restaurantEvents.mine, {})).find((e) => e._id === eventId)?.status).toBe("cancelled");
+  });
+});

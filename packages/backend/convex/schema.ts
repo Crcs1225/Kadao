@@ -423,6 +423,15 @@ export default defineSchema({
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("suspended")),
     /** The owner's switch for taking pre-orders (P2-13). */
     acceptsPreorders: v.boolean(),
+    /** How pre-ordered meals are served. Missing = dine-in only. */
+    fulfillment: v.optional(v.object({ dineIn: v.boolean(), pickup: v.boolean(), delivery: v.boolean() })),
+    /** The restaurant's own delivery fee (centavos) and where it delivers. */
+    deliveryFee: v.optional(v.number()),
+    deliveryArea: v.optional(v.string()),
+    /** The owner's switch for event-space inquiries (parties, groups), with the space's capacity. */
+    acceptsEvents: v.optional(v.boolean()),
+    eventCapacity: v.optional(v.number()),
+    eventDetails: v.optional(v.string()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_ownerId", ["ownerId"]),
@@ -481,7 +490,10 @@ export default defineSchema({
     note: v.string(),
     /** Copies of the dishes at order time (later menu changes do not affect this order). */
     items: v.array(v.object({ menuItemId: v.id("menuItems"), name: v.string(), price: v.number(), qty: v.number() })),
-    quote: v.object({ itemsTotal: v.number(), bookingFee: v.number(), total: v.number() }),
+    quote: v.object({ itemsTotal: v.number(), deliveryFee: v.optional(v.number()), bookingFee: v.number(), total: v.number() }),
+    /** Missing = dine-in (orders placed before pickup and delivery existed). */
+    fulfillment: v.optional(v.union(v.literal("dine_in"), v.literal("pickup"), v.literal("delivery"))),
+    deliveryAddress: v.optional(v.string()),
     status: v.union(
       v.literal("pending_payment"), v.literal("requested"), v.literal("confirmed"), v.literal("preparing"),
       v.literal("served"), v.literal("no_show"), v.literal("declined"), v.literal("expired"), v.literal("cancelled"),
@@ -495,6 +507,23 @@ export default defineSchema({
     .index("by_touristId", ["touristId"])
     .index("by_restaurantId_and_status", ["restaurantId", "status"])
     .index("by_tenantId", ["tenantId"]),
+
+  /** P2-16: an inquiry to book a restaurant's event space. No payment: the restaurant replies with its terms. */
+  restaurantEvents: defineTable({
+    tenantId: v.id("tenants"),
+    restaurantId: v.id("restaurants"),
+    touristId: v.id("profiles"),
+    /** Tenant-local date and start time. */
+    date: v.string(),
+    time: v.string(),
+    guests: v.number(),
+    occasion: v.string(),
+    message: v.string(),
+    status: v.union(v.literal("requested"), v.literal("accepted"), v.literal("declined"), v.literal("cancelled")),
+    reply: v.optional(v.string()),
+  })
+    .index("by_touristId", ["touristId"])
+    .index("by_restaurantId_and_status", ["restaurantId", "status"]),
 
   /** Server-maintained Manila date used to invalidate public guide listings at midnight. */
   guideCalendarClock: defineTable({ date: v.string() }),

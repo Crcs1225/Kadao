@@ -4,12 +4,13 @@ import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { env, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { notify, refundToCredit, withdrawOffers } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
 import { dispatchWaiting } from "./lib/dispatch";
 import { appendCredit, availableCredit } from "./lib/ledger";
+import { demoPaymentsEnabled } from "./lib/gateway";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 
@@ -176,7 +177,7 @@ export const payBookingFee = mutation({
     let credit = await availableCredit(ctx, me._id);
     // The credit was spent elsewhere since the app checked: nothing is written, the tourist chooses again.
     if (args.creditOnly && credit < totalFee) throw new ConvexError({ code: "credit_insufficient" });
-    if (credit < totalFee && env.DEMO_MODE !== "true" && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL)) {
+    if (credit < totalFee && !demoPaymentsEnabled()) {
       throw new ConvexError({ code: "payment_provider_unavailable" });
     }
     const reference = `DEMO-${args.method.toUpperCase()}-${booking.tripCode}`;

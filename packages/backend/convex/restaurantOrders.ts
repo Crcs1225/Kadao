@@ -1,4 +1,4 @@
-import { CheckoutInputError, menuItemOrderable, quoteRestaurantOrder } from "@kadao/core";
+import { CheckoutInputError, DEFAULT_FULFILLMENT, menuItemOrderable, offersFulfillment, quoteRestaurantOrder } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -45,7 +45,8 @@ async function present(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
   const charge = o.chargeId ? await ctx.db.get("gatewayCharges", o.chargeId) : null;
   return {
     _id: o._id, _creationTime: o._creationTime, code: o.code, status: o.status, date: o.date, time: o.time, pax: o.pax, note: o.note,
-    items: o.items.map((i) => ({ name: i.name, price: i.price, qty: i.qty })), quote: o.quote, respondBy: o.respondBy ?? null,
+    fulfillment: o.fulfillment ?? "dine_in", deliveryAddress: o.deliveryAddress ?? null,
+    items: o.items.map((i) => ({ name: i.name, price: i.price, qty: i.qty })), quote: { ...o.quote, deliveryFee: o.quote.deliveryFee ?? 0 }, respondBy: o.respondBy ?? null,
     declineReason: o.declineReason ?? null,
     restaurant: { _id: o.restaurantId, name: r?.name ?? "Restaurant", address: r?.address ?? "", phone: r?.phone ?? null },
     payment: charge ? { method: charge.method, reference: charge.reference, charged: charge.charged, creditApplied: charge.creditApplied, status: charge.status, refunded: charge.refunded } : null,
@@ -63,15 +64,25 @@ export const create = mutation({
     pax: v.number(),
     note: v.string(),
     items: v.array(v.object({ menuItemId: v.id("menuItems"), qty: v.number() })),
+    /** Missing = dine-in. Only the methods the restaurant offers are accepted. */
+    fulfillment: v.optional(v.union(v.literal("dine_in"), v.literal("pickup"), v.literal("delivery"))),
+    deliveryAddress: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
     const r = await ctx.db.get("restaurants", args.restaurantId);
     if (!r || r.tenantId !== me.tenantId || !r.ownerId) throw new ConvexError({ code: "restaurant_not_found" });
+    const ownerProfile = await ctx.db.get("profiles", r.ownerId);
+    // A suspended owner cannot answer orders, so none are taken.
+    if (!ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
     const now = Date.now();
     const at = visitAt(args.date, args.time);
     if (at < now + LEAD_MS || at > now + MAX_DAYS_AHEAD * DAY_MS) throw new ConvexError({ code: "invalid_visit_time" });
     if (!Number.isInteger(args.pax) || args.pax < 1 || args.pax > 30) throw new ConvexError({ code: "invalid_pax" });
+    const fulfillment = args.fulfillment ?? "dine_in";
+    if (!r.acceptsPreorders || !offersFulfillment(r.fulfillment ?? DEFAULT_FULFILLMENT, fulfillment)) throw new ConvexError({ code: "fulfillment_unavailable" });
+    const deliveryAddress = fulfillment === "delivery" ? (args.deliveryAddress ?? "").trim() : "";
+    if (fulfillment === "delivery" && (deliveryAddress.length < 5 || deliveryAddress.length > 200)) throw new ConvexError({ code: "invalid_delivery_address" });
     const note = args.note.trim();
     if (note.length > 300) throw new ConvexError({ code: "invalid_note" });
     const unpaid = await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(20);
@@ -89,14 +100,14 @@ export const create = mutation({
     const { config } = await settingsInForce(ctx, tenant, args.date);
     let quote;
     try {
-      quote = quoteRestaurantOrder(items, config.fees.bookingFee);
+      quote = quoteRestaurantOrder(items, config.fees.bookingFee, fulfillment === "delivery" ? r.deliveryFee ?? 0 : 0);
     } catch (e) {
       if (e instanceof CheckoutInputError) throw new ConvexError({ code: "invalid_order", field: e.field });
       throw e;
     }
     return await ctx.db.insert("restaurantOrders", {
       tenantId: r.tenantId, restaurantId: r._id, touristId: me._id, date: args.date, time: args.time, pax: args.pax, note,
-      items, quote, status: "pending_payment", code: orderCode(),
+      items, quote, fulfillment, ...(deliveryAddress ? { deliveryAddress } : {}), status: "pending_payment", code: orderCode(),
     });
   },
 });
@@ -121,13 +132,15 @@ export const pay = mutation({
     if (at < now + 15 * 60 * 1000) throw new ConvexError({ code: "order_too_late" });
     const result = await chargeWithSplit(ctx, {
       tenantId: o.tenantId, profileId: me._id, subject: { kind: "restaurantOrder", id: o._id }, business: { kind: "restaurant", id: r._id },
-      method: args.method, businessShare: o.quote.itemsTotal, kadaoFee: o.quote.bookingFee, code: o.code, simulateFailure: args.simulateFailure,
+      // The delivery fee is the restaurant's own; it travels with the meal in the business share.
+      method: args.method, businessShare: o.quote.itemsTotal + (o.quote.deliveryFee ?? 0), kadaoFee: o.quote.bookingFee, code: o.code, simulateFailure: args.simulateFailure,
     });
     if (result.status === "failed") return { status: "failed" as const };
     const respondBy = Math.min(now + RESPOND_MS, at);
     await ctx.db.patch("restaurantOrders", o._id, { status: "requested", chargeId: result.chargeId, respondBy });
     await ctx.scheduler.runAt(respondBy, internal.restaurantOrders.expireUnanswered, { orderId: o._id });
-    await notify(ctx, o, r.ownerId, "New pre-order", `${o.pax} pax on ${o.date} at ${o.time}, ${o.items.reduce((n, i) => n + i.qty, 0)} dishes. Accept or decline in your restaurant dashboard.`);
+    const how = { dine_in: `${o.pax} pax, dine-in`, pickup: "pickup", delivery: "delivery" }[o.fulfillment ?? "dine_in"];
+    await notify(ctx, o, r.ownerId, "New pre-order", `${how} on ${o.date} at ${o.time}, ${o.items.reduce((n, i) => n + i.qty, 0)} dishes. Accept or decline in your restaurant dashboard.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
   },
 });

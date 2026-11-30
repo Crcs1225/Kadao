@@ -2,7 +2,7 @@ import { splitCheckout } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import { env, type MutationCtx } from "../_generated/server";
 import { appendCredit, availableCredit } from "./ledger";
 
 /**
@@ -18,6 +18,11 @@ export type GatewayMethod = "gcash" | "maya" | "card";
 type Subject = Doc<"gatewayCharges">["subject"];
 type Business = Doc<"gatewayCharges">["business"];
 
+/** Simulated GCash/Maya/card charges run only on the demo deployment or a local backend. */
+export function demoPaymentsEnabled() {
+  return env.DEMO_MODE === "true" || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL ?? "");
+}
+
 export async function chargeWithSplit(ctx: MutationCtx, input: {
   tenantId: Id<"tenants">;
   profileId: Id<"profiles">;
@@ -31,6 +36,7 @@ export async function chargeWithSplit(ctx: MutationCtx, input: {
 }) {
   const credit = await availableCredit(ctx, input.profileId);
   const { creditApplied, charged } = splitCheckout({ businessShare: input.businessShare, kadaoFee: input.kadaoFee, credit });
+  if (charged > 0 && !demoPaymentsEnabled()) throw new ConvexError({ code: "payment_provider_unavailable" });
   if (input.simulateFailure) return { status: "failed" as const };
   if (creditApplied > 0) {
     await appendCredit(ctx, { tenantId: input.tenantId, profileId: input.profileId, kind: "debit_checkout", amount: creditApplied, ref: input.subject.id }, credit);

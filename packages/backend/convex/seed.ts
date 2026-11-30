@@ -3,6 +3,7 @@ import { v } from "convex/values";
 
 import { api, components, internal } from "./_generated/api";
 import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { activeBookingForDriver, joinLines, openOfferForDriver } from "./lib/dispatch";
 import { appendCredit } from "./lib/ledger";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
@@ -547,11 +548,14 @@ export async function seedDemo(ctx: MutationCtx) {
     // P2-12 restaurants: two listed (one with the demo owner login `restaurant`) and one waiting for approval.
     // Menus and prices are sample values for the demo.
     const restaurantOwner = await profile("restaurant", "Demo Restaurant Owner", ["restaurant"]);
+    const venueOwner = await profile("venue", "Demo Event Venue Owner", ["restaurant"]);
     type Dish = [name: string, category: string, pesos: number, serves: number | null, description: string];
-    const restaurants: { owner: typeof restaurantOwner | null; status: "approved" | "pending"; name: string; cuisine: string; address: string; openingHours: string; description: string; dishes: Dish[] }[] = [
+    type Services = { preorders: boolean; dineIn: boolean; pickup: boolean; delivery: boolean; deliveryFee?: number; deliveryArea?: string; eventCapacity?: number; eventDetails?: string };
+    const restaurants: { owner: typeof restaurantOwner | null; status: "approved" | "pending"; name: string; cuisine: string; address: string; openingHours: string; description: string; services: Services; dishes: Dish[] }[] = [
       {
         owner: restaurantOwner, status: "approved", name: "Kubo sa Dagat", cuisine: "Filipino seafood", address: "Patar Road, near Patar Beach",
         openingHours: "10:00 AM - 9:00 PM daily", description: "Bamboo huts by the beach serving grilled seafood and Pangasinan favourites. Sample demo listing.",
+        services: { preorders: true, dineIn: true, pickup: true, delivery: true, deliveryFee: 50, deliveryArea: "Patar and the Poblacion (resorts along Patar Road included)", eventCapacity: 40, eventDetails: "Beachfront hut for birthdays and reunions, up to 40 guests. Boodle sets on request." },
         dishes: [
           ["Grilled bangus", "Seafood", 280, 1, "Bolinao milkfish grilled with tomato and onion."],
           ["Sinigang na hipon", "Seafood", 420, 3, "Shrimp in sour tamarind soup with vegetables."],
@@ -566,6 +570,7 @@ export async function seedDemo(ctx: MutationCtx) {
       {
         owner: null, status: "approved", name: "Lighthouse Grill", cuisine: "Grill and pancit", address: "Cape Bolinao road, Barangay Patar",
         openingHours: "11:00 AM - 8:00 PM, closed Mondays", description: "Grilled meats and noodles on the way to the lighthouse. Sample demo listing.",
+        services: { preorders: true, dineIn: true, pickup: true, delivery: false },
         dishes: [
           ["Pork barbecue (3 sticks)", "Mains", 150, 1, ""],
           ["Chicken inasal", "Mains", 190, 1, "With garlic rice."],
@@ -576,18 +581,65 @@ export async function seedDemo(ctx: MutationCtx) {
       {
         owner: null, status: "pending", name: "Lola's Carinderia", cuisine: "Home cooking", address: "Poblacion, near the public market",
         openingHours: "6:00 AM - 2:00 PM", description: "Waiting for the admin's review. Sample demo listing.",
+        services: { preorders: false, dineIn: true, pickup: false, delivery: false },
         dishes: [["Tapsilog", "Mains", 110, 1, ""]],
       },
+      {
+        owner: venueOwner, status: "approved", name: "Bolinao Bay Pavilion", cuisine: "Events and catering", address: "Germinal Road, Poblacion",
+        openingHours: "Events by booking, 9:00 AM - 10:00 PM", description: "Function hall by the bay for weddings, debuts and company outings. Catering trays for pickup. Sample demo listing.",
+        services: { preorders: true, dineIn: false, pickup: true, delivery: false, eventCapacity: 120, eventDetails: "Air-conditioned hall for up to 120 guests, sound system and tables included. Packages are quoted per head." },
+        dishes: [
+          ["Pancit bihon tray", "Sets", 900, 10, "Party tray, good for 10."],
+          ["Lumpiang shanghai tray", "Sets", 750, 10, "50 pieces with sweet chili sauce."],
+          ["Leche flan tray", "Desserts", 600, 10, ""],
+        ],
+      },
     ];
+    const restaurantIds: Id<"restaurants">[] = [];
+    const dishIds: Id<"menuItems">[][] = [];
     for (const r of restaurants) {
+      const sv = r.services;
       const restaurantId = await ctx.db.insert("restaurants", {
         tenantId, ownerId: r.owner, name: r.name, description: r.description, cuisine: r.cuisine, address: r.address,
-        openingHours: r.openingHours, phone: null, status: r.status, acceptsPreorders: r.status === "approved",
+        openingHours: r.openingHours, phone: null, status: r.status, acceptsPreorders: r.status === "approved" && sv.preorders,
+        fulfillment: { dineIn: sv.dineIn, pickup: sv.pickup, delivery: sv.delivery },
+        deliveryFee: pesos(sv.deliveryFee ?? 0), deliveryArea: sv.deliveryArea ?? "",
+        acceptsEvents: sv.eventCapacity !== undefined, eventCapacity: sv.eventCapacity ?? 0, eventDetails: sv.eventDetails ?? "",
       });
+      restaurantIds.push(restaurantId);
+      const ids: Id<"menuItems">[] = [];
       for (const [name, category, price, serves, description] of r.dishes) {
-        await ctx.db.insert("menuItems", { tenantId, restaurantId, name, description, category, price: pesos(price), serves, available: true });
+        ids.push(await ctx.db.insert("menuItems", { tenantId, restaurantId, name, description, category, price: pesos(price), serves, available: true }));
       }
+      dishIds.push(ids);
     }
+
+    // Example history for the demo tourist: a served pickup order (paid through the mock gateway)
+    // and an event inquiry waiting for the venue's answer.
+    const kubo = restaurantIds[0]!;
+    const [bangus, , , , garlicRice] = dishIds[0]!;
+    const lastWeek = localDate(Date.now() - 7 * DAY_MS);
+    const items = [
+      { menuItemId: bangus!, name: "Grilled bangus", price: pesos(280), qty: 2 },
+      { menuItemId: garlicRice!, name: "Garlic rice", price: pesos(60), qty: 2 },
+    ];
+    const itemsTotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+    const bookingFee = pesos(10);
+    const orderId = await ctx.db.insert("restaurantOrders", {
+      tenantId, restaurantId: kubo, touristId, date: lastWeek, time: "12:30", pax: 2, note: "", items,
+      quote: { itemsTotal, deliveryFee: 0, bookingFee, total: itemsTotal + bookingFee }, fulfillment: "pickup",
+      status: "served", code: "R-DEMO01",
+    });
+    const chargeId = await ctx.db.insert("gatewayCharges", {
+      tenantId, profileId: touristId, subject: { kind: "restaurantOrder", id: orderId }, business: { kind: "restaurant", id: kubo },
+      method: "gcash", charged: itemsTotal + bookingFee, creditApplied: 0, businessShare: itemsTotal, kadaoFee: bookingFee,
+      status: "released", refunded: 0, reference: "DEMO-GCASH-R-DEMO01",
+    });
+    await ctx.db.patch("restaurantOrders", orderId, { chargeId });
+    await ctx.db.insert("restaurantEvents", {
+      tenantId, restaurantId: restaurantIds[3]!, touristId, date: localDate(Date.now() + 21 * DAY_MS), time: "17:00", guests: 60,
+      occasion: "Family reunion", message: "Dinner buffet for about 60 people, with a small stage for the program.", status: "requested",
+    });
 
     return { seeded: true, drivers: driverIds.length, resorts: resortRows.length, tours: tourRows.length, guides: guideRows.length };
 }
@@ -595,7 +647,7 @@ export async function seedDemo(ctx: MutationCtx) {
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "rideCatalogPlaces", "liveTripLocations", "reviews", "reports",
-  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantOrders", "gatewayCharges",
+  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantOrders", "restaurantEvents", "gatewayCharges",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {
