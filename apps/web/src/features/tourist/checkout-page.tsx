@@ -2,13 +2,14 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { Banknote, Check, Lock, MapPin, Navigation, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { errorText } from "@/lib/errors";
+import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { TypeBadge } from "./checkout-parts";
@@ -23,7 +24,7 @@ export function CheckoutPage() {
   const booking = useQuery(api.bookings.get, { bookingId });
   const profile = useQuery(api.me.profile, {});
   const credit = useQuery(api.bookings.creditBalance, {});
-  const pay = useMutation(api.bookings.payBookingFee);
+  const pay = useKeyedMutation(api.bookings.payBookingFee);
   const [method, setMethod] = useState<Method>("gcash");
   const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);

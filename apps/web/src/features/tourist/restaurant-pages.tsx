@@ -15,6 +15,7 @@ import { METHOD_ICON, METHOD_LABEL, RestaurantDirectory } from "@/features/resta
 import { cartLines, RestaurantMenu, type RestaurantDetail } from "@/features/restaurants/restaurant-menu";
 import { TENANT } from "@/features/site/site-parts";
 import { errorText } from "@/lib/errors";
+import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaDate, manilaDateTime, pesoExact } from "@/lib/format";
 
 import { TypeBadge } from "./checkout-parts";
@@ -172,7 +173,7 @@ export function RestaurantOrderPage() {
 
 function OrderPanel({ r }: { r: RestaurantDetail }) {
   const router = useRouter();
-  const create = useMutation(api.restaurantOrders.create);
+  const create = useKeyedMutation(api.restaurantOrders.create);
   const { qty, clear } = useCart();
   const [openedAt] = useState(() => Date.now());
   const days = nextDays(14, openedAt);
@@ -260,7 +261,7 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
 }
 
 function EventInquiry({ r }: { r: RestaurantDetail }) {
-  const request = useMutation(api.restaurantEvents.request);
+  const request = useKeyedMutation(api.restaurantEvents.request);
   const [openedAt] = useState(() => Date.now());
   const [date, setDate] = useState(manilaDate(openedAt + 7 * 24 * 60 * 60 * 1000));
   const [time, setTime] = useState("17:00");

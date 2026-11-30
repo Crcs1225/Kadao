@@ -553,6 +553,16 @@ export default defineSchema({
     .index("by_touristId", ["touristId"])
     .index("by_restaurantId_and_status", ["restaurantId", "status"]),
 
+  /** Results of money and booking mutations by idempotency key, so a retried call is not applied twice (lib/idempotency.ts). */
+  idempotencyKeys: defineTable({
+    key: v.string(),
+    /** The auth user who sent it ("anonymous" when signed out). */
+    owner: v.string(),
+    fn: v.string(),
+    result: v.any(),
+    createdAt: v.number(),
+  }).index("by_key", ["key"]).index("by_createdAt", ["createdAt"]),
+
   /** Server-maintained Manila date used to invalidate public guide listings at midnight. */
   guideCalendarClock: defineTable({ date: v.string() }),
 

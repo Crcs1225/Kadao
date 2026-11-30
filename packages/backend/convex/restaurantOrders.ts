@@ -9,6 +9,7 @@ import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness } from "
 import { settingsInForce } from "./lib/tenant";
 import { presentRider } from "./restaurants";
 import { localDate } from "./lib/time";
+import { idempotentMutation } from "./lib/idempotency";
 
 /**
  * P2-13 restaurant pre-orders (docs/roadmap/phase-2-expand-bolinao.md). The tourist pays the whole
@@ -72,7 +73,7 @@ async function present(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
 // ───────────────────────── tourist ─────────────────────────
 
 /** Create an unpaid pre-order. Prices are copied from the menu now; the checkout comes next. */
-export const create = mutation({
+export const create = idempotentMutation("restaurantOrders.create", {
   args: {
     restaurantId: v.id("restaurants"),
     date: v.string(),
@@ -136,7 +137,7 @@ async function ownOrder(ctx: QueryCtx, orderId: Id<"restaurantOrders">) {
 }
 
 /** Pay the whole order + fee through the gateway split (demo). Credit pays only Kadao's fee. */
-export const pay = mutation({
+export const pay = idempotentMutation("restaurantOrders.pay", {
   args: { orderId: v.id("restaurantOrders"), method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("card")), simulateFailure: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const { me, o } = await ownOrder(ctx, args.orderId);

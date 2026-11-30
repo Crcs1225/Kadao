@@ -6,6 +6,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { appendCredit, availableCredit } from "./lib/ledger";
+import { idempotentMutation } from "./lib/idempotency";
 
 /**
  * P1-15: refunds and cash-outs of in-app credit (docs/architecture/payments.md).
@@ -82,7 +83,7 @@ async function markSent(ctx: MutationCtx, staff: Doc<"profiles">, r: Doc<"refund
 // ───────────────────────── customer ─────────────────────────
 
 /** A customer asks for (part of) their credit in cash. One open request at a time. */
-export const request = mutation({
+export const request = idempotentMutation("refunds.request", {
   args: { amount: v.number(), reason: v.string(), payout },
   handler: async (ctx, args) => {
     const me = await requireProfile(ctx);
@@ -214,7 +215,7 @@ export const exportHistory = query({
 });
 
 /** Mark a customer's request as paid: the money was transferred by hand with this reference. */
-export const send = mutation({
+export const send = idempotentMutation("refunds.send", {
   args: { requestId: v.id("refundRequests"), paymentRef: v.string() },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "refund:process");
@@ -246,7 +247,7 @@ export const reject = mutation({
  * Record a cash-out arranged with the customer by phone, SMS or email, after the money was sent by
  * hand. Same rules as a customer request: amount within the balance, transfer reference required.
  */
-export const recordCashout = mutation({
+export const recordCashout = idempotentMutation("refunds.recordCashout", {
   args: { profileId: v.id("profiles"), amount: v.number(), payout, paymentRef: v.string(), note: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "refund:process");

@@ -11,6 +11,7 @@ import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading, DashboardMetric } from "@/components/ui/dashboard";
 import { downloadText, toCsv } from "@/lib/csv";
 import { errorText } from "@/lib/errors";
+import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
@@ -145,7 +146,7 @@ function Requests() {
 }
 
 function AnswerDialog({ r, mode, onClose }: { r: Request; mode: "send" | "reject"; onClose: () => void }) {
-  const send = useMutation(api.refunds.send);
+  const send = useKeyedMutation(api.refunds.send);
   const reject = useMutation(api.refunds.reject);
   const { error, pending, run } = useAction();
   const [text, setText] = useState("");
@@ -263,7 +264,7 @@ function Cancelled({ onCashout }: { onCashout: (c: Customer, balance: number) =>
 
 /** Record a cash-out arranged by phone, SMS or email, after sending the money by hand. */
 function CashoutDialog({ customer, balance, onClose }: { customer: Customer; balance: number; onClose: () => void }) {
-  const record = useMutation(api.refunds.recordCashout);
+  const record = useKeyedMutation(api.refunds.recordCashout);
   const { error, pending, run } = useAction();
   const [amount, setAmount] = useState(String(balance / 100));
   const [method, setMethod] = useState<"gcash" | "maya" | "bank">("gcash");

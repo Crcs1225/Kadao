@@ -13,6 +13,7 @@ import { appendCredit, availableCredit } from "./lib/ledger";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
+import { idempotentMutation } from "./lib/idempotency";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
   const me = await requireProfile(ctx);
@@ -27,7 +28,7 @@ async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ m
  * D-03: create a ride booking. The quote is computed here from the fare table and settings in force;
  * the client sends only where and when. Pilot: same-day or next-day only (advance booking is Phase 2).
  */
-export const createRide = mutation({
+export const createRide = idempotentMutation("bookings.createRide", {
   args: {
     destinationSlug: v.string(),
     pickup: v.string(),
@@ -157,7 +158,7 @@ export { UNPAID_EXPIRY_MS } from "./lib/bookingRules";
  * Credit is applied first. `simulateFailure` lets the demo show a failed payment.
  * Phase 1 replaces this with the payment aggregator + webhook.
  */
-export const payBookingFee = mutation({
+export const payBookingFee = idempotentMutation("bookings.payBookingFee", {
   args: {
     bookingId: v.id("bookings"),
     method: v.union(v.literal("gcash"), v.literal("maya")),
