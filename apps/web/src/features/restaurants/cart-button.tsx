@@ -1,0 +1,107 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import { useQuery } from "convex/react";
+import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { useRef } from "react";
+
+import { TENANT } from "@/features/site/site-parts";
+import { pesoExact } from "@/lib/format";
+
+import { useCart } from "./cart";
+import { cartLines } from "./restaurant-menu";
+
+/**
+ * Cart icon with the number of dishes, opening the cart: change quantities, remove dishes, clear
+ * it, or go to checkout. Names and prices come from the live menu (never from the stored cart).
+ */
+export function CartButton({ hideWhenEmpty = false, checkoutBase = "/dashboard/restaurants", browseHref = checkoutBase }: { hideWhenEmpty?: boolean; checkoutBase?: string; browseHref?: string }) {
+  const { cart, count } = useCart();
+  const dialog = useRef<HTMLDialogElement>(null);
+  if (hideWhenEmpty && count === 0) return null;
+  return (
+    <>
+      <button type="button" onClick={() => dialog.current?.showModal()} aria-label={count ? `Cart, ${count} ${count === 1 ? "dish" : "dishes"}` : "Cart, empty"}
+        className="relative grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white text-ink hover:border-primary hover:text-primary">
+        <ShoppingBag size={20} aria-hidden />
+        {count ? <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] leading-5 font-bold text-white" aria-hidden>{count > 99 ? "99+" : count}</span> : null}
+      </button>
+      <dialog ref={dialog} aria-labelledby="cart-title" onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}
+        className="m-0 ml-auto h-dvh max-h-none w-full max-w-md bg-white p-0 backdrop:bg-ink/40 sm:rounded-l-[2rem]">
+        <div className="flex h-full flex-col">
+          <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <h2 id="cart-title" className="inline-flex items-center gap-2 text-xl font-extrabold text-ink"><ShoppingBag size={20} className="text-primary" aria-hidden /> Your cart</h2>
+            <button type="button" aria-label="Close cart" className="grid size-11 place-items-center rounded-full hover:bg-cream" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button>
+          </header>
+          {cart && count ? <CartBody restaurantId={cart.restaurantId} restaurantName={cart.restaurantName} checkoutBase={checkoutBase} onNavigate={() => dialog.current?.close()} /> : (
+            <div className="grid flex-1 place-items-center p-8 text-center">
+              <div>
+                <p className="font-bold text-ink">Your cart is empty.</p>
+                <p className="mt-1 text-sm text-muted">Add dishes from a restaurant&apos;s menu to pre-order them.</p>
+                <Link href={browseHref} onClick={() => dialog.current?.close()} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-primary px-5 font-bold text-white">Browse restaurants</Link>
+              </div>
+            </div>
+          )}
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { restaurantId: string; restaurantName: string; checkoutBase: string; onNavigate: () => void }) {
+  const r = useQuery(api.restaurants.get, { tenantSlug: TENANT, restaurantId });
+  const { qty, set, clear, cart } = useCart();
+  if (r === undefined) return <p className="p-5 text-muted">Loading…</p>;
+  if (r === null) {
+    return (
+      <div className="space-y-3 p-5">
+        <p className="text-sm text-ink">{restaurantName} is no longer taking orders.</p>
+        <button type="button" className="min-h-11 rounded-full border border-line px-4 font-bold text-ink" onClick={clear}>Clear cart</button>
+      </div>
+    );
+  }
+  const lines = cartLines(r, qty);
+  const unavailable = Object.entries(cart?.lines ?? {}).filter(([id, n]) => n > 0 && !lines.some((l) => l.dish._id === id)).length;
+  const subtotal = lines.reduce((s, l) => s + l.qty * l.dish.price, 0);
+  return (
+    <>
+      <div className="flex-1 overflow-y-auto px-5 py-4">
+        <p className="mb-3 text-sm font-semibold text-muted">From <span className="text-ink">{r.name}</span></p>
+        {unavailable ? <p className="mb-3 rounded-2xl bg-warning-soft p-3 text-sm text-ink">{unavailable === 1 ? "A dish" : `${unavailable} dishes`} in your cart {unavailable === 1 ? "is" : "are"} no longer available and won&apos;t be ordered.</p> : null}
+        <ul className="divide-y divide-line">
+          {lines.map(({ dish, qty: n }) => (
+            <li key={dish._id} className="flex items-center gap-3 py-3">
+              {dish.photoUrl ? (
+                // Convex or bundled demo image.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={dish.photoUrl} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
+              ) : null}
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-ink">{dish.name}</p>
+                <p className="text-sm text-muted tabular-nums">{pesoExact(dish.price)} · {pesoExact(dish.price * n)}</p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button type="button" aria-label={n === 1 ? `Remove ${dish.name}` : `Fewer ${dish.name}`} className="grid size-9 place-items-center rounded-full border border-line" onClick={() => set(r, dish._id, n - 1)}>
+                  {n === 1 ? <Trash2 size={15} aria-hidden /> : <Minus size={15} aria-hidden />}
+                </button>
+                <span className="w-6 text-center font-bold tabular-nums" aria-live="polite">{n}</span>
+                <button type="button" aria-label={`More ${dish.name}`} className="grid size-9 place-items-center rounded-full bg-primary text-white" onClick={() => set(r, dish._id, n + 1)}><Plus size={15} aria-hidden /></button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="mt-3 text-sm font-semibold text-danger underline" onClick={() => { if (window.confirm("Remove every dish from your cart?")) clear(); }}>Clear cart</button>
+      </div>
+      <footer className="space-y-3 border-t border-line px-5 py-4">
+        <p className="flex justify-between text-base font-bold text-ink"><span>Subtotal</span><span className="tabular-nums">{pesoExact(subtotal)}</span></p>
+        <p className="text-xs text-muted">Delivery fee (if any) and Kadao&apos;s booking fee are shown at checkout.</p>
+        {lines.length ? (
+          <Link href={`${checkoutBase}/${r._id}`} onClick={onNavigate} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-bold text-white">
+            Checkout <ArrowRight size={16} aria-hidden />
+          </Link>
+        ) : null}
+      </footer>
+    </>
+  );
+}

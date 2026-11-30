@@ -33,7 +33,7 @@ function Stepper({ r, dish }: { r: RestaurantDetail; dish: Dish }) {
   if (n === 0) {
     return (
       <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-bold text-white" onClick={() => change(1)}>
-        <Plus size={15} aria-hidden /> Add<span className="sr-only"> {dish.name}</span>
+        <Plus size={15} aria-hidden /> Add to cart<span className="sr-only">: {dish.name}</span>
       </button>
     );
   }

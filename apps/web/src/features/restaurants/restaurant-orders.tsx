@@ -110,8 +110,8 @@ function OrderCard({ o }: { o: Order }) {
   );
 }
 
-const EVENT_TONE = { requested: "warning", accepted: "success", declined: "neutral", cancelled: "neutral" } as const;
-const EVENT_LABEL = { requested: "Waiting for you", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled by customer" } as const;
+const EVENT_TONE = { requested: "warning", accepted: "success", declined: "neutral", cancelled: "neutral", expired: "neutral" } as const;
+const EVENT_LABEL = { requested: "Waiting for you", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled by customer", expired: "Date passed (not answered)" } as const;
 
 /** P2-16: event-space inquiries. Answer with your terms (package, deposit, how to pay) or a reason. */
 export function RestaurantEvents() {

@@ -11,6 +11,7 @@ import { SidebarGroup } from "@/components/ui/sidebar-group";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { Logo } from "@/features/site/site-nav";
 import { homeForRole } from "@/lib/consoles";
+import { CartButton } from "@/features/restaurants/cart-button";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -78,14 +79,15 @@ export function TouristShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-cream lg:flex-row">
       <div className="lg:hidden print:hidden">
-        <MobileDrawer brand={<Logo />} label="Your Kadao" hideAt="lg" footer={footer}>
+        <MobileDrawer brand={<Logo />} label="Your Kadao" hideAt="lg" footer={footer} barEnd={<CartButton />}>
           {nav}
         </MobileDrawer>
       </div>
 
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-white bg-white/55 p-5 backdrop-blur-xl lg:flex xl:w-72 xl:p-7 print:hidden">
-        <div className="mb-8 px-2">
+        <div className="mb-8 flex items-center justify-between gap-2 px-2">
           <Logo />
+          <CartButton />
         </div>
         <nav aria-label="Your Kadao" className="min-h-0 flex-1 overflow-y-auto">
           {nav}

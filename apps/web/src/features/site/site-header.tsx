@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 
 import { NavDrawer } from "@/components/ui/mobile-drawer";
 import { TouristAccountMenu } from "@/features/tourist/tourist-account-menu";
+import { CartButton } from "@/features/restaurants/cart-button";
 
 import { Logo, SITE_NAV } from "./site-nav";
 
@@ -44,6 +45,7 @@ export function SiteHeader() {
               </Link>
             </>
           )}
+          <CartButton hideWhenEmpty browseHref="/restaurants" />
           <NavDrawer
             brand={<Logo />}
             label="Main"

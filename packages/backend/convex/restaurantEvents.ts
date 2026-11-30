@@ -32,7 +32,8 @@ async function present(ctx: QueryCtx, e: Doc<"restaurantEvents">) {
   const r = await ctx.db.get("restaurants", e.restaurantId);
   return {
     _id: e._id, _creationTime: e._creationTime, date: e.date, time: e.time, guests: e.guests, occasion: e.occasion, message: e.message,
-    status: e.status, reply: e.reply ?? null,
+    // A request nobody answered before the date is shown as expired (nothing to do anymore).
+    status: e.status === "requested" && e.date < localDate(Date.now()) ? ("expired" as const) : e.status, reply: e.reply ?? null,
     restaurant: { _id: e.restaurantId, name: r?.name ?? "Restaurant", address: r?.address ?? "", phone: r?.phone ?? null },
   };
 }
@@ -125,6 +126,7 @@ export const answer = mutation({
     const e = await ctx.db.get("restaurantEvents", args.eventId);
     if (!r || !e || e.restaurantId !== r._id) throw new ConvexError({ code: "request_not_found" });
     if (e.status !== "requested") throw new ConvexError({ code: "already_answered" });
+    if (e.date < localDate(Date.now())) throw new ConvexError({ code: "request_expired" });
     const reply = args.reply.trim();
     if (reply.length < 3 || reply.length > 1000) throw new ConvexError({ code: "invalid_reason" });
     await ctx.db.patch("restaurantEvents", e._id, { status: args.accept ? "accepted" : "declined", reply });

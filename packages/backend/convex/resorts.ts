@@ -148,7 +148,7 @@ async function presentStay(ctx: QueryCtx, b: Doc<"resortBookings">) {
     resortKind: resort?.stayType ?? "resort",
     stayQuote: b.stayQuote ?? null,
     depositPaid: b.chargeId !== undefined,
-    depositDue: b.status === "confirmed" && b.stayQuote !== undefined && b.chargeId === undefined,
+    depositDue: b.status === "confirmed" && b.stayQuote !== undefined && b.chargeId === undefined && b.completedAt === undefined && b.checkIn >= localDate(Date.now()),
   };
 }
 
@@ -176,6 +176,8 @@ export const payStayDeposit = idempotentMutation("resorts.payStayDeposit", {
     if (!b || b.touristId !== me._id) throw new ConvexError({ code: "stay_not_found" });
     if (b.chargeId) throw new ConvexError({ code: "already_paid" });
     if (b.status !== "confirmed" || !b.stayQuote) throw new ConvexError({ code: "deposit_not_due" });
+    // Past check-in (or completed), the guest pays the place directly.
+    if (b.completedAt !== undefined || b.checkIn < localDate(Date.now())) throw new ConvexError({ code: "deposit_window_closed" });
     const resort = (await ctx.db.get("resorts", b.resortId))!;
     const result = await chargeWithSplit(ctx, {
       tenantId: b.tenantId, profileId: me._id, subject: { kind: "stay", id: b._id }, business: { kind: "resort", id: resort._id },

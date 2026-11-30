@@ -76,6 +76,17 @@ export const summary = query({
       top.set(key, row);
     }
 
+    // Restaurant pre-orders and stay deposits go through the gateway split: the business share is the
+    // business's money; Kadao earns only its fee, and only on charges that were not refunded.
+    const charges = await ctx.db.query("gatewayCharges").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", start).lt("_creationTime", end)).take(LIMIT + 1);
+    const marketplace = { orders: 0, stays: 0, kadaoFees: 0, businessShare: 0, refunded: 0 };
+    for (const c of charges.slice(0, LIMIT)) {
+      if (c.subject.kind === "stay") marketplace.stays++; else marketplace.orders++;
+      if (c.status === "refunded") { marketplace.refunded += c.refunded; continue; }
+      marketplace.kadaoFees += c.kadaoFee;
+      marketplace.businessShare += c.businessShare;
+    }
+
     // Guides are paid in cash at the tour; shown for context, never counted as Kadao revenue.
     const guideBookings = await ctx.db.query("guideBookings").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", start).lt("_creationTime", end)).take(LIMIT + 1);
     const guideCash = guideBookings.slice(0, LIMIT).filter((g) => g.status === "completed").reduce((sum, g) => sum + g.quote.total, 0);
@@ -86,7 +97,8 @@ export const summary = query({
       trend: salesByDay(sales, dates),
       top: [...top.values()].sort((a, b) => b.netFees - a.netFees || b.bookings - a.bookings).slice(0, 6),
       guideCash,
-      limited: payments.length > LIMIT || unpaid.length > LIMIT || guideBookings.length > LIMIT,
+      marketplace,
+      limited: payments.length > LIMIT || unpaid.length > LIMIT || guideBookings.length > LIMIT || charges.length > LIMIT,
     };
   },
 });

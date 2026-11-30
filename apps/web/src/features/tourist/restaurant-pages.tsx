@@ -49,6 +49,7 @@ const EVENT_STATUS: Record<string, { label: string; className: string }> = {
   accepted: { label: "Accepted", className: "bg-success-soft text-success" },
   declined: { label: "Declined", className: "bg-cream text-muted" },
   cancelled: { label: "Cancelled", className: "bg-cream text-muted" },
+  expired: { label: "Not answered", className: "bg-cream text-muted" },
 };
 
 /** Tourist area: the customer's pre-orders and event inquiries, then restaurants to order from. */
@@ -178,7 +179,8 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
   const [openedAt] = useState(() => Date.now());
   const days = nextDays(14, openedAt);
   const [method, setMethod] = useState<Method>(r.methods[0]!);
-  const [date, setDate] = useState(days[0]!);
+  // 6:00 PM today is too soon after about 5 PM (orders need an hour's notice): default to tomorrow then.
+  const [date, setDate] = useState(new Date(openedAt + 8 * 60 * 60 * 1000).getUTCHours() >= 17 ? days[1]! : days[0]!);
   const [time, setTime] = useState("18:00");
   const [pax, setPax] = useState(2);
   const [address, setAddress] = useState("");

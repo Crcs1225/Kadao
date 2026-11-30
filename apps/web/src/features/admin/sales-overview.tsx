@@ -46,6 +46,15 @@ export function SalesOverview({ days, compact = false }: { days: SalesRange; com
           icon={<Undo2 className="size-12 rounded-2xl bg-pink/40 p-3 text-ink" aria-hidden="true" />} />
       </section>
 
+      <section aria-label="Restaurant and stay payments" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <DashboardMetric label="Restaurant and stay fees" value={peso(data.marketplace.kadaoFees)} hint={`Kadao's booking fees · ${count.format(data.marketplace.orders)} orders, ${count.format(data.marketplace.stays)} deposits`}
+          icon={<Banknote className="size-12 rounded-2xl bg-success-soft p-3 text-success" aria-hidden="true" />} />
+        <DashboardMetric label="Paid to businesses" value={peso(data.marketplace.businessShare)} hint="Meals, delivery and deposits through the gateway. Not Kadao revenue."
+          icon={<HandCoins className="size-12 rounded-2xl bg-accent/25 p-3 text-ink" aria-hidden="true" />} />
+        <DashboardMetric label="Refunded to customers" value={peso(data.marketplace.refunded)} hint="Declined, unanswered or cancelled orders, back to the original method"
+          icon={<Undo2 className="size-12 rounded-2xl bg-pink/40 p-3 text-ink" aria-hidden="true" />} />
+      </section>
+
       <ChartCard title="Sales trend" hint="Booking fees net of refunds, and Kadao's share once trips are completed. By booking date, Manila time.">
         <SalesTrend days={data.trend} format={peso} />
       </ChartCard>
