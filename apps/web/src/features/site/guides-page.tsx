@@ -7,6 +7,7 @@ import Link from "next/link";
 
 import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { pesoExact } from "@/lib/format";
+import { HeartButton } from "@/features/favorites/heart-button";
 
 import { AppNote, Band, PageHero, TENANT } from "./site-parts";
 
@@ -123,7 +124,8 @@ function LocalGuides() {
       ) : (
         <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {guides.map((g) => (
-            <li key={g._id}>
+            <li key={g._id} className="relative">
+              <HeartButton kind="guide" targetId={g._id} name={g.name} className="absolute top-4 right-4 z-10" />
               <Link href={`/guides/${g._id}`} className="block h-full rounded-[2rem] border border-line bg-white p-7 shadow-soft transition hover:-translate-y-1 hover:ring-1 hover:ring-primary/30">
                 <span className="flex items-center gap-3">
                   <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent text-lg font-extrabold text-white">{g.name.slice(0, 1)}</span>

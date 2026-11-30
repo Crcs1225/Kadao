@@ -99,14 +99,26 @@ export const request = idempotentMutation("refunds.request", {
   },
 });
 
-/** The customer's credit balance and their cash-out requests. */
+const LEDGER_LABEL = {
+  credit_cancellation: "Refund to credit (cancelled booking)",
+  credit_promo: "Promo credit",
+  debit_checkout: "Used to pay a booking fee",
+  debit_cash_refund: "Cashed out",
+} as const;
+
+/** The customer's wallet: credit balance, credit history and cash-out requests. */
 export const mine = query({
   args: {},
   handler: async (ctx) => {
     const me = await requireProfile(ctx);
     const rows = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(20);
+    const ledger = await ctx.db.query("ledgerEntries").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(30);
     return {
       balance: await availableCredit(ctx, me._id),
+      history: ledger.map((e) => ({
+        _id: e._id, at: e._creationTime, label: LEDGER_LABEL[e.kind],
+        amount: e.kind.startsWith("debit") ? -e.amount : e.amount, balanceAfter: e.balanceAfter ?? null,
+      })),
       requests: rows.map((r) => ({ _id: r._id, at: r._creationTime, amount: r.amount, status: r.status, paymentRef: r.paymentRef ?? null, note: r.note ?? null, method: r.payout.method })),
     };
   },

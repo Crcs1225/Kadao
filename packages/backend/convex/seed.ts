@@ -1,9 +1,9 @@
-import { BOLINAO_PILOT, pesos, quoteRide } from "@kadao/core";
+import { BOLINAO_PILOT, pesos, quoteRide, quoteStayTotal } from "@kadao/core";
 import { v } from "convex/values";
 
 import { api, components, internal } from "./_generated/api";
 import { env, internalAction, internalMutation, type MutationCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { activeBookingForDriver, joinLines, openOfferForDriver } from "./lib/dispatch";
 import { appendCredit } from "./lib/ledger";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
@@ -279,6 +279,163 @@ export const sampleSales = internalMutation({
     const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL);
     if (!local && env.DEMO_MODE !== "true") throw new Error("Demo deployments only (DEMO_MODE=true).");
     return await seedSampleSales(ctx);
+  },
+});
+
+/**
+ * Demo tourist showcase: a filled-in profile, credit history, favorites and one booking of each
+ * kind in a different state, so My bookings, Wallet, Favorites and Account have something to show.
+ * Run after the seed (the demo reset does it); kept out of the base seed so tests start clean.
+ */
+export async function seedTouristShowcase(ctx: MutationCtx) {
+  const tenant = (await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", BOLINAO_PILOT.id)).unique())!;
+  const tenantId = tenant._id;
+  const touristId = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!._id;
+  const kubo = (await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(20)).find((r) => r.name === "Kubo sa Dagat")!._id;
+  const bookingFee = pesos(10);
+  if ((await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", touristId)).take(50)).some((o) => o.code === "R-DEMO02")) return { added: false };
+  // Demo tourist showcase: a filled-in profile, credit history, favorites and one booking of each
+  // kind in a different state, so My bookings, Wallet, Favorites and Account have something to show.
+  await ctx.db.patch("profiles", touristId, {
+    phone: "09171234567",
+    address: { street: "", city: "Quezon City", province: "Metro Manila" },
+    emergencyContact: { name: "Ana Reyes", relationship: "Sister", phone: "09187654321" },
+  });
+  await appendCredit(ctx, { tenantId, profileId: touristId, kind: "credit_promo", amount: pesos(50), ref: "demo-welcome-promo" });
+
+  const patar = (await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(10)).find((r) => r.name === "Patar Seaside Cottages")!;
+  const patarRoom = (await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", patar._id)).take(5)).find((r) => r.name === "Standard room")!;
+  const checkIn = localDate(Date.now() + 5 * DAY_MS);
+  const checkOut = localDate(Date.now() + 7 * DAY_MS);
+  const stayPrice = stayQuote(patar, patarRoom, checkIn, checkOut);
+  await ctx.db.insert("resortBookings", {
+    tenantId, resortId: patar._id, roomId: patarRoom._id, touristId, checkIn, checkOut, guests: 2, stayPrice, status: "confirmed", pickupBookingId: null,
+    stayQuote: quoteStayTotal({ stayTotal: stayPrice.total, nights: 2, depositPercent: 30, bookingFee: pesos(10) }),
+  });
+
+  // A pickup order the kitchen is cooking now (paid, held for the restaurant until served).
+  const halo = (await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", kubo)).take(20)).find((d) => d.name === "Halo-halo")!;
+  const soon = Date.now() + 60 * 60 * 1000;
+  const soonManila = new Date(soon + 8 * 60 * 60 * 1000);
+  const cookingItems = [{ menuItemId: halo._id, name: halo.name, price: halo.price, qty: 2 }];
+  const cookingTotal = halo.price * 2;
+  const cookingId = await ctx.db.insert("restaurantOrders", {
+    tenantId, restaurantId: kubo, touristId, date: localDate(soon),
+    time: `${String(soonManila.getUTCHours()).padStart(2, "0")}:${String(soonManila.getUTCMinutes()).padStart(2, "0")}`,
+    pax: 1, note: "Less ice, please.", items: cookingItems, quote: { itemsTotal: cookingTotal, deliveryFee: 0, bookingFee, total: cookingTotal + bookingFee },
+    fulfillment: "pickup", status: "cooking", code: "R-DEMO02",
+    phaseAt: { confirmed: Date.now() - 20 * 60 * 1000, preparing: Date.now() - 12 * 60 * 1000, cooking: Date.now() - 5 * 60 * 1000 },
+  });
+  const cookingCharge = await ctx.db.insert("gatewayCharges", {
+    tenantId, profileId: touristId, subject: { kind: "restaurantOrder", id: cookingId }, business: { kind: "restaurant", id: kubo },
+    method: "maya", charged: cookingTotal + bookingFee, creditApplied: 0, businessShare: cookingTotal, kadaoFee: bookingFee,
+    status: "held", refunded: 0, reference: "DEMO-MAYA-R-DEMO02",
+  });
+  await ctx.db.patch("restaurantOrders", cookingId, { chargeId: cookingCharge });
+
+  // An accepted guide tour in three days.
+  const lorna = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).first();
+  if (lorna) {
+    await ctx.db.insert("guideBookings", {
+      tenantId, guideId: lorna._id, touristId, date: localDate(Date.now() + 3 * DAY_MS), startTime: "08:00", groupSize: 2,
+      request: { kind: "hourly", hours: 3, photoAddOn: false }, quote: { lines: [{ label: "3 hours", amount: pesos(1200) }], total: pesos(1200) },
+      note: "Patar and the lighthouse, please.", status: "accepted", itinerary: "8:00 Patar Beach · 9:30 Cape Bolinao Lighthouse · 10:30 back to town",
+    });
+  }
+
+  // Favorites of each kind.
+  const firstTour = (await ctx.db.query("tours").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(1))[0];
+  for (const [kind, targetId] of [["restaurant", kubo], ["dish", halo._id], ["stay", patar._id], ...(firstTour ? [["tour", firstTour._id]] : [])] as [Doc<"favorites">["kind"], string][]) {
+    await ctx.db.insert("favorites", { tenantId, profileId: touristId, kind, targetId });
+  }
+
+  return { added: true };
+}
+
+export const touristShowcase = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL);
+    if (!local && env.DEMO_MODE !== "true") throw new Error("Demo deployments only (DEMO_MODE=true).");
+    return await seedTouristShowcase(ctx);
+  },
+});
+
+/**
+ * Demo only: a live scene for the tourist's Live map, fresh for a few minutes. An accepted ride with
+ * driver01 (pickup at the terminal, Patar as destination) with live driver and passenger
+ * positions, and a Kubo sa Dagat delivery out with a rider sharing GPS. Run again for fresh points.
+ */
+export const liveShowcase = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL);
+    if (!local && env.DEMO_MODE !== "true") throw new Error("Demo deployments only (DEMO_MODE=true).");
+    const tenant = (await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", BOLINAO_PILOT.id)).unique())!;
+    const tenantId = tenant._id;
+    const tourist = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
+    const driverProfile = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "driver01")).unique())!;
+    const driver = (await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", driverProfile._id)).unique())!;
+    const now = Date.now();
+    const terminalPin = { lat: 16.3897, lng: 119.8935 };
+    const patarPin = { lat: 16.3352, lng: 119.7957 };
+
+    let bookingId = (await ctx.db.query("bookings").withIndex("by_tripCode", (q) => q.eq("tripCode", "LIVE-DEMO")).first())?._id;
+    if (!bookingId) {
+      const terminal = (await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first())!;
+      const today = localDate(now);
+      const settings = await settingsInForce(ctx, tenant, today);
+      const q = quoteRide(await fareTableFor(ctx, tenantId, today), "patar", settings.config);
+      bookingId = await ctx.db.insert("bookings", {
+        tenantId, touristId: tourist._id, terminalId: terminal._id, kind: "ride", status: "accepted", pickup: terminal.name,
+        destinationSlug: "patar", dropoffName: "Patar Beach", tourId: null, driverId: driver._id, tripCode: "LIVE-DEMO",
+        pickupLocation: terminalPin, dropoffLocation: patarPin,
+        quote: { fare: q.fare, bookingFee: q.bookingFee, deposit: q.deposit, total: q.total, driverShare: q.split.driver,
+          platformShare: q.split.platform, fareTableVersion: q.fareTableVersion, settingsVersion: settings.version },
+      });
+      await ctx.db.insert("payments", { tenantId, bookingId, profileId: tourist._id, method: "gcash", amount: q.bookingFee, creditApplied: 0, reference: "DEMO-GCASH-LIVE", status: "paid" });
+    } else {
+      await ctx.db.patch("bookings", bookingId, { status: "accepted", driverId: driver._id });
+    }
+    // Driver about 1.5 km from the terminal, passenger at the terminal.
+    const driverPoint = { lat: 16.3805, lng: 119.8812 };
+    const livePoint = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).unique();
+    if (livePoint) await ctx.db.patch("liveTripLocations", livePoint._id, { ...driverPoint, driverId: driver._id, updatedAt: now });
+    else await ctx.db.insert("liveTripLocations", { bookingId, driverId: driver._id, ...driverPoint, updatedAt: now });
+    const passenger = await ctx.db.query("liveTouristLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).unique();
+    if (passenger) await ctx.db.patch("liveTouristLocations", passenger._id, { ...terminalPin, updatedAt: now });
+    else await ctx.db.insert("liveTouristLocations", { bookingId, profileId: tourist._id, ...terminalPin, updatedAt: now });
+
+    // A delivery on its way from Kubo sa Dagat with its rider sharing GPS.
+    const kubo = (await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(20)).find((r) => r.name === "Kubo sa Dagat")!;
+    const rider = (await ctx.db.query("restaurantRiders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", kubo._id)).first())!;
+    const riderPoint = { lat: 16.3601, lng: 119.8452, at: now };
+    const existing = (await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", tourist._id)).take(50)).find((o) => o.code === "R-LIVE01");
+    if (existing) {
+      await ctx.db.patch("restaurantOrders", existing._id, { status: "out_for_delivery", riderId: rider._id, riderLocation: riderPoint });
+    } else {
+      const dish = (await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", kubo._id)).take(20)).find((d) => d.name === "Inihaw na pusit")!;
+      const fee = pesos(10);
+      const deliveryFee = kubo.deliveryFee ?? 0;
+      const visit = now + 30 * 60 * 1000;
+      const m = new Date(visit + 8 * 60 * 60 * 1000);
+      const orderId = await ctx.db.insert("restaurantOrders", {
+        tenantId, restaurantId: kubo._id, touristId: tourist._id, date: localDate(visit),
+        time: `${String(m.getUTCHours()).padStart(2, "0")}:${String(m.getUTCMinutes()).padStart(2, "0")}`, pax: 1, note: "",
+        items: [{ menuItemId: dish._id, name: dish.name, price: dish.price, qty: 1 }],
+        quote: { itemsTotal: dish.price, deliveryFee, bookingFee: fee, total: dish.price + deliveryFee + fee },
+        fulfillment: "delivery", deliveryAddress: "Puerto del Sol Resort, Patar", status: "out_for_delivery", code: "R-LIVE01",
+        riderId: rider._id, riderToken: "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b", riderLocation: riderPoint,
+        phaseAt: { confirmed: now - 40 * 60_000, preparing: now - 30 * 60_000, cooking: now - 20 * 60_000, ready: now - 8 * 60_000, out_for_delivery: now - 5 * 60_000 },
+      });
+      const chargeId = await ctx.db.insert("gatewayCharges", {
+        tenantId, profileId: tourist._id, subject: { kind: "restaurantOrder", id: orderId }, business: { kind: "restaurant", id: kubo._id },
+        method: "gcash", charged: dish.price + deliveryFee + fee, creditApplied: 0, businessShare: dish.price + deliveryFee, kadaoFee: fee,
+        status: "held", refunded: 0, reference: "DEMO-GCASH-R-LIVE01",
+      });
+      await ctx.db.patch("restaurantOrders", orderId, { chargeId });
+    }
+    return { bookingId };
   },
 });
 
@@ -667,7 +824,7 @@ export async function seedDemo(ctx: MutationCtx) {
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "rideCatalogPlaces", "liveTripLocations", "reviews", "reports",
-  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges",
+  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {

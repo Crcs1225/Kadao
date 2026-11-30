@@ -103,7 +103,7 @@ const TABLES = {
       { name: "capacity", label: "Capacity", type: "integer", min: 1, max: 50 },
     ],
   },
-  profiles: { label: "Accounts", group: "People", description: "Everyone with a Kadao account. Suspensions happen on the driver and incident pages.", manageAt: "/admin/drivers", masked: ["phone"] },
+  profiles: { label: "Accounts", group: "People", description: "Everyone with a Kadao account. Suspensions happen on the driver and incident pages.", manageAt: "/admin/drivers", masked: ["phone", "birthday", "address", "emergencyContact", "photoId"] },
   drivers: { label: "Drivers", group: "People", description: "TODA drivers.", manageAt: "/admin/drivers", masked: ["photoId"] },
   guides: { label: "Guides", group: "People", description: "Local tour guides.", manageAt: "/admin/guides" },
   notifications: {
@@ -128,6 +128,7 @@ const TABLES = {
   menuItems: { label: "Menu items", group: "Trips", description: "Dishes on restaurant menus. Owners edit them in their console." },
   restaurantRiders: { label: "Restaurant riders", group: "People", description: "Restaurants' own delivery riders.", masked: ["phone", "photoId"] },
   restaurantOrders: { label: "Restaurant orders", group: "Trips", description: "Meal pre-orders. Changed only by the order flow.", masked: ["deliveryAddress", "riderToken", "riderLocation", "note"] },
+  favorites: { label: "Favorites", group: "People", description: "Stays, restaurants, dishes, tours and guides tourists saved." },
   restaurantEvents: { label: "Event inquiries", group: "Trips", description: "Requests to book a restaurant's event place.", masked: ["message"] },
   reviews: { label: "Driver reviews", group: "Feedback & safety", description: "Tourist ratings of completed trips." },
   guideReviews: { label: "Guide reviews", group: "Feedback & safety", description: "Tourist ratings of guided tours." },

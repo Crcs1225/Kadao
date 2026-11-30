@@ -10,6 +10,7 @@ import { useState } from "react";
 import { errorText } from "@/lib/errors";
 import { manilaToday, pesoExact } from "@/lib/format";
 
+import { ToursTabs } from "./tours-tabs";
 import { button, card, ErrorNote, input, LoadOlder, PageTitle } from "./tourist-ui";
 
 type GuideBooking = NonNullable<ReturnType<typeof useQuery<typeof api.guides.myBookings>>>[number];
@@ -29,11 +30,13 @@ export function GuideBookingsPage() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.guides.touristHistory, { status: filter }, { initialNumItems: 12 });
   return (
     <div className="min-w-0">
-      <PageTitle title="My guide tours" actions={
+      <PageTitle title="Tours" actions={
         <Link href="/guides#local-guides" className={button.primary}><UserCheck size={18} aria-hidden /> Find a guide</Link>
       }>
-        View your guide requests and completed tours. Pay your guide in cash on the day.
+        Hire a TODA tricycle for a tour package, or book an LGU-certified local guide. Pay your guide in cash on the day.
       </PageTitle>
+      <ToursTabs />
+      <h2 className="mb-3 text-lg font-bold text-ink">Your guide tours</h2>
       <label className="mb-5 block w-fit">
         <span className="sr-only">Filter guide tours by status</span>
         <select className={input} value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>

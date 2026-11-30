@@ -12,7 +12,7 @@ import { ridePlaces, routeEntries, terminalPlace } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { REPORT_CATEGORIES } from "./safety";
-import { seedDemo, seedSampleSales, wipeAll } from "./seed";
+import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -534,11 +534,15 @@ export const activeSos = query({
     const me = await requirePermission(ctx, "dispute:resolve");
     const rows = await ctx.db.query("sosEvents").withIndex("by_tenantId_and_acknowledgedAt", (q) =>
       q.eq("tenantId", me.tenantId).eq("acknowledgedAt", undefined)).order("desc").take(10);
-    return await Promise.all(rows.map(async (row) => ({
-      id: row._id, time: row._creationTime, bookingId: row.bookingId,
-      name: (await ctx.db.get("profiles", row.profileId))?.name ?? "Kadao user",
-      lat: row.lat, lng: row.lng,
-    })));
+    return await Promise.all(rows.map(async (row) => {
+      const person = await ctx.db.get("profiles", row.profileId);
+      return {
+        id: row._id, time: row._creationTime, bookingId: row.bookingId, name: person?.name ?? "Kadao user",
+        // Who to call: the person's own mobile and the emergency contact they saved on their account.
+        phone: person?.phone ?? null, emergencyContact: person?.emergencyContact ?? null,
+        lat: row.lat, lng: row.lng,
+      };
+    }));
   },
 });
 
@@ -638,6 +642,7 @@ export const resetDemo = mutation({
     await wipeAll(ctx);
     await seedDemo(ctx);
     await seedSampleSales(ctx);
+    await seedTouristShowcase(ctx);
     let relinked = 0;
     for await (const p of ctx.db.query("profiles")) {
       const userId = links.get(p.username);

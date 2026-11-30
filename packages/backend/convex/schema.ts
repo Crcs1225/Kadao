@@ -90,6 +90,15 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_bookingId", ["bookingId"]).index("by_updatedAt", ["updatedAt"]),
 
+  /** The passenger's live position during an active ride, so the driver can find them (deleted after 15 minutes idle). */
+  liveTouristLocations: defineTable({
+    bookingId: v.id("bookings"),
+    profileId: v.id("profiles"),
+    lat: v.number(),
+    lng: v.number(),
+    updatedAt: v.number(),
+  }).index("by_bookingId", ["bookingId"]).index("by_updatedAt", ["updatedAt"]),
+
   rideCatalogPlaces: defineTable({
     tenantId: v.id("tenants"),
     name: v.string(),
@@ -118,6 +127,11 @@ export default defineSchema({
     activeRole: role,
     suspended: v.boolean(),
     favoriteDriverIds: v.optional(v.array(v.id("drivers"))),
+    /** Optional personal details the person manages on their account page (shown only to them and to admins). */
+    photoId: v.optional(v.id("_storage")),
+    birthday: v.optional(v.string()),
+    address: v.optional(v.object({ street: v.string(), city: v.string(), province: v.string() })),
+    emergencyContact: v.optional(v.object({ name: v.string(), relationship: v.string(), phone: v.string() })),
   })
     .index("by_userId", ["userId"])
     .index("by_username", ["username"])
@@ -552,6 +566,17 @@ export default defineSchema({
   })
     .index("by_touristId", ["touristId"])
     .index("by_restaurantId_and_status", ["restaurantId", "status"]),
+
+  /** A tourist's saved stays, restaurants, dishes, tours and guides (favorite drivers stay on the profile). */
+  favorites: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    kind: v.union(v.literal("stay"), v.literal("restaurant"), v.literal("dish"), v.literal("tour"), v.literal("guide")),
+    /** The saved document's id (resorts, restaurants, menuItems, tours or guides). */
+    targetId: v.string(),
+  })
+    .index("by_profileId_and_kind", ["profileId", "kind"])
+    .index("by_profileId_and_kind_and_targetId", ["profileId", "kind", "targetId"]),
 
   /** Results of money and booking mutations by idempotency key, so a retried call is not applied twice (lib/idempotency.ts). */
   idempotencyKeys: defineTable({

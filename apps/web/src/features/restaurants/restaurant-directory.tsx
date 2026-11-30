@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 
 import { TENANT } from "@/features/site/site-parts";
 import { pesoExact } from "@/lib/format";
+import { HeartButton } from "@/features/favorites/heart-button";
 
 type Restaurant = FunctionReturnType<typeof api.restaurants.list>[number];
 type Method = Restaurant["methods"][number];
@@ -85,7 +86,8 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
           ) : (
             <ul className="grid gap-5 md:grid-cols-2">
               {shown.map((r) => (
-                <li key={r._id}>
+                <li key={r._id} className="relative">
+                  <HeartButton kind="restaurant" targetId={r._id} name={r.name} className="absolute top-3 right-3 z-10" />
                   <Link href={`${basePath}/${r._id}`} className="flex h-full flex-col gap-4 rounded-[2rem] border border-line bg-white p-4 shadow-soft transition-shadow hover:shadow-lg sm:flex-row sm:p-5">
                     {r.photoUrl ? (
                       // Owner photos come from Convex storage (signed URLs), so a plain <img>.
