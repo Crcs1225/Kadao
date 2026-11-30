@@ -76,6 +76,7 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 - TC-P2-04-02 [auto] Given a resort's permit lapses, then new online bookings are blocked; existing ones remain.
 - TC-P2-04-03 [auto] Given a paid deposit, then it is held until the place marks the stay completed (or 2 days after check-out), so an admin-approved refund (Q22) can still go back to the guest; it is never released before check-out.
 - TC-P2-04-04 [auto] Given the place's owner account is suspended, then the guest cannot pay the deposit.
+- TC-P2-04-05 [auto] Given a paid deposit, when the guest asks for a refund with a reason, then only the admin can approve (whole charge back to the original method, credit back as credit, stay cancelled) or reject (deposit stays held, stay goes ahead); while the request is open the stay cannot be completed and the deposit is not released.
 
 ## P2-05 Cancellation fallback
 

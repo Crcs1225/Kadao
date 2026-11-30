@@ -136,6 +136,7 @@ const TABLES = {
   sosEvents: { label: "SOS events", group: "Feedback & safety", description: "SOS presses. Locations are removed after 30 days.", masked: ["lat", "lng"] },
   payments: { label: "Payments", group: "Money", description: "Booking-fee payments. Never edited.", masked: ["reference"] },
   gatewayCharges: { label: "Gateway charges", group: "Money", description: "Split payments for stays and restaurant orders. Never edited.", masked: ["reference"] },
+  stayRefundRequests: { label: "Stay refund requests", group: "Money", description: "Guests asking for a paid stay deposit back; the admin decides.", manageAt: "/admin/refunds", masked: ["reason"] },
   ledgerEntries: { label: "Credit ledger", group: "Money", description: "Append-only credit ledger. Never edited." },
   settingsVersions: { label: "Settings versions", group: "Rules & records", description: "Versioned fees and queue rules.", manageAt: "/admin/settings" },
   fareTables: { label: "Fare tables", group: "Rules & records", description: "Versioned TODA fares. Approved versions are locked.", manageAt: "/admin/fares" },

@@ -49,6 +49,7 @@ import type * as reviews from "../reviews.js";
 import type * as safety from "../safety.js";
 import type * as sales from "../sales.js";
 import type * as seed from "../seed.js";
+import type * as stayRefunds from "../stayRefunds.js";
 import type * as touristDrivers from "../touristDrivers.js";
 import type * as tours from "../tours.js";
 import type * as users from "../users.js";
@@ -101,6 +102,7 @@ declare const fullApi: ApiFromModules<{
   safety: typeof safety;
   sales: typeof sales;
   seed: typeof seed;
+  stayRefunds: typeof stayRefunds;
   touristDrivers: typeof touristDrivers;
   tours: typeof tours;
   users: typeof users;

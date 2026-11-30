@@ -416,6 +416,7 @@ async function seedBusinessShowcase(ctx: MutationCtx, s: { tenantId: Id<"tenants
       });
       await ctx.db.patch("resortBookings", id, { chargeId });
     }
+    return id;
   }
   // Stays completed this week, a guest staying tonight, and a request waiting for an answer.
   await stay(-7, 2, "confirmed", "released");
@@ -423,6 +424,12 @@ async function seedBusinessShowcase(ctx: MutationCtx, s: { tenantId: Id<"tenants
   await stay(-3, 2, "confirmed", "released");
   await stay(-1, 2, "confirmed", "held");
   await stay(10, 2, "requested", null);
+  // A paid stay the guest asked to cancel: waits in the admin's Refunds → Stay deposits (Q22).
+  const refundStay = await stay(8, 2, "confirmed", "held");
+  await ctx.db.insert("stayRefundRequests", {
+    tenantId, stayId: refundStay, resortId: patar._id, touristId, status: "requested",
+    reason: "Our flight to Manila was moved, so we cannot reach Bolinao on these dates.",
+  });
   await ctx.db.insert("resortBookings", {
     tenantId, resortId: patar._id, roomId: null, touristId, checkIn: localDate(now + 20 * DAY_MS), checkOut: localDate(now + 22 * DAY_MS),
     message: "Do you allow small pets in the cottages?", status: "inquiry", pickupBookingId: null,
@@ -901,7 +908,7 @@ export async function seedDemo(ctx: MutationCtx) {
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "rideCatalogPlaces", "liveTripLocations", "reviews", "reports",
-  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites",
+  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites", "stayRefundRequests",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {

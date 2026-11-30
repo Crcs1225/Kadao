@@ -13,6 +13,7 @@ import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, stayAvailability, stayQuote } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
+import { latestStayRefund, openStayRefund } from "./stayRefunds";
 
 function nights(checkIn: string, checkOut: string) {
   return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
@@ -152,6 +153,8 @@ async function presentStay(ctx: QueryCtx, b: Doc<"resortBookings">) {
     stayQuote: b.stayQuote ?? null,
     depositPaid: b.chargeId !== undefined,
     depositDue: b.status === "confirmed" && b.stayQuote !== undefined && b.chargeId === undefined && b.completedAt === undefined && b.checkIn >= localDate(Date.now()),
+    /** Q22: the guest's latest refund request for a paid deposit, if any. */
+    refund: b.chargeId ? await latestStayRefund(ctx, b._id) : null,
   };
 }
 
@@ -341,7 +344,7 @@ export const cancelStay = mutation({
         stay.checkIn < localDate(Date.now()) || stay.pickupBookingId) {
       throw new ConvexError({ code: "stay_cancellation_unavailable" });
     }
-    // A paid deposit is held for the place: cancelling it is the place's call (its own policy), not a self-service action.
+    // A paid deposit is cancelled only through a refund request the admin approves (Q22, stayRefunds.ts).
     if (stay.chargeId !== undefined) throw new ConvexError({ code: "stay_deposit_paid" });
     const resort = await ctx.db.get("resorts", stay.resortId);
     await ctx.db.patch("resortBookings", stay._id, { status: "cancelled" });
@@ -363,6 +366,8 @@ export const completeStay = mutation({
     if (stay.status !== "confirmed" || stay.checkOut > localDate(now)) {
       throw new ConvexError({ code: "stay_completion_unavailable" });
     }
+    // The admin decides an open refund request first (the deposit must still be there to give back).
+    if (await openStayRefund(ctx, stay._id)) throw new ConvexError({ code: "stay_refund_pending" });
     if (stay.completedAt === undefined) await ctx.db.patch("resortBookings", stay._id, { completedAt: now });
     // The stay happened: the held deposit goes to the place.
     if (stay.chargeId) await releaseToBusiness(ctx, stay.chargeId);
@@ -377,6 +382,11 @@ export const settleStayDeposit = internalMutation({
   handler: async (ctx, { resortBookingId }) => {
     const stay = await ctx.db.get("resortBookings", resortBookingId);
     if (!stay?.chargeId || stay.status !== "confirmed") return null;
+    // Wait for the admin to decide an open refund request; check again a day later.
+    if (await openStayRefund(ctx, stay._id)) {
+      await ctx.scheduler.runAfter(DAY_MS, internal.resorts.settleStayDeposit, { resortBookingId });
+      return null;
+    }
     await releaseToBusiness(ctx, stay.chargeId);
     return null;
   },

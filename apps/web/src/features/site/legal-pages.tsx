@@ -147,7 +147,7 @@ export function RefundsPage() {
       { id: "stays", title: "Stays", body: <>
         <ul>
           <li>Before you pay the deposit, you can withdraw a request or cancel at no cost.</li>
-          <li>After the deposit is paid, cancellations follow the place&apos;s own policy; contact the place through your booking.</li>
+          <li>After the deposit is paid, the payment is held until your stay is completed. To cancel, ask for a refund from My stays with your reason. Kadao checks with the place and decides; if approved, the stay is cancelled and the deposit and booking fee go back to how you paid.</li>
         </ul>
       </> },
       { id: "events", title: "Event places and guides", body: <p>Event inquiries are free; the place sends its own terms if it accepts. Guides are paid in cash on the day; cancel in the app before the tour.</p> },
