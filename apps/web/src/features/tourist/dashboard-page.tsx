@@ -235,7 +235,7 @@ function QuickAction({ href, icon: Icon, title, body, price, tone }: { href: str
 
 /** Shown while something is happening (driver on the way, on a trip, food cooking or on the way): opens the live map. */
 function LiveBanner() {
-  const live = useQuery(api.live.mine, {});
+  const live = useQuery(api.live.mine, { today: manilaToday() });
   if (!live) return null;
   const first = live.rides[0]?.headline ?? (live.deliveries.length ? "Your food is on the way" : live.kitchen[0] ? `${live.kitchen[0].restaurant}: your order is ${live.kitchen[0].status === "ready" ? "ready" : "being made"}` : null);
   if (!first) return null;

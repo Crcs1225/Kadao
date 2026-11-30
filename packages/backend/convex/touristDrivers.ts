@@ -6,13 +6,18 @@ import { requirePermission } from "./lib/auth";
 
 const MAX_FAVORITES = 12;
 
+/** How tourists see a driver's name: first name and last initial ("Ricardo D."). */
+export function driverShortName(fullName: string) {
+  const parts = fullName.trim().split(/\s+/);
+  const last = parts.slice(1).at(-1);
+  return last ? `${parts[0]} ${last.charAt(0)}.` : parts[0] ?? "";
+}
+
 async function present(ctx: QueryCtx, driver: Doc<"drivers">) {
   const profile = await ctx.db.get("profiles", driver.profileId);
   if (!profile || profile.suspended || profile.tenantId !== driver.tenantId) return null;
-  const firstName = profile.name.trim().split(/\s+/)[0] ?? "";
-  const lastName = profile.name.trim().split(/\s+/).slice(1).at(-1);
   return {
-    id: driver._id, name: lastName ? `${firstName} ${lastName.charAt(0)}.` : firstName,
+    id: driver._id, name: driverShortName(profile.name),
     vehicleDescription: driver.vehicleDescription, rating: driver.rating,
     demoPortrait: driver.demoPortrait ?? false, photoUrl: driver.photoId ? await ctx.storage.getUrl(driver.photoId) : null,
   };

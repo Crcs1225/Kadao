@@ -8,6 +8,7 @@ import { useState } from "react";
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
+import { parsePesos } from "@/lib/money-input";
 
 import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
 
@@ -24,13 +25,6 @@ const STATE: Record<string, { label: string; className: string }> = {
   rejected: { label: "Declined", className: "bg-cream text-muted" },
 };
 
-/** Pesos typed by the tourist to whole centavos, or null when not a positive amount. */
-function toCentavos(text: string): number | null {
-  const t = text.trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
-  const c = Math.round(Number(t) * 100);
-  return c > 0 ? c : null;
-}
 
 /**
  * The tourist's wallet in one page: credit balance, how it was earned and spent, and cash-out
@@ -52,7 +46,7 @@ export function WalletPage() {
   if (data === undefined) return <p role="status" className="text-muted">Loading your credit…</p>;
   const open = data.requests.find((r) => r.status === "requested");
   const amountText = amount ?? (data.balance > 0 ? (data.balance / 100).toFixed(2) : "");
-  const centavos = toCentavos(amountText);
+  const centavos = parsePesos(amountText);
   const tooMuch = centavos !== null && centavos > data.balance;
   const ready = !open && data.balance > 0 && centavos !== null && !tooMuch && accountName.trim().length >= 2 && accountNumber.trim().length >= 4 && reason.trim().length >= 3;
   const numberLabel = METHODS.find((m) => m.id === method)!.numberLabel;

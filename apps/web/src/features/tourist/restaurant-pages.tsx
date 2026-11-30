@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
+import { isFreshPoint } from "@kadao/core";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -16,7 +17,8 @@ import { cartLines, RestaurantMenu, type RestaurantDetail } from "@/features/res
 import { TENANT } from "@/features/site/site-parts";
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@/lib/keyed-mutation";
-import { manilaDate, manilaDateTime, pesoExact } from "@/lib/format";
+import { manilaDate, manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
+import { useNow } from "@/lib/use-now";
 
 import { TypeBadge } from "./checkout-parts";
 import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
@@ -55,7 +57,7 @@ const EVENT_STATUS: Record<string, { label: string; className: string }> = {
 /** Tourist area: the customer's pre-orders and event inquiries, then restaurants to order from. */
 export function RestaurantsBrowsePage() {
   const orders = useQuery(api.restaurantOrders.mine, {});
-  const events = useQuery(api.restaurantEvents.mine, {});
+  const events = useQuery(api.restaurantEvents.mine, { today: manilaToday() });
   return (
     <div className="min-w-0">
       <PageTitle title="Restaurants">Pre-order your meal for dine-in, pickup or delivery, or ask about an event place. You pay the order and a small booking fee online.</PageTitle>
@@ -415,6 +417,7 @@ const LiveTripMap = dynamic(() => import("./live-trip-map").then((m) => m.LiveTr
 
 /** Who is bringing the order, and where they are (the rider's phone shares GPS while on the way). */
 function RiderCard({ rider }: { rider: NonNullable<Order["rider"]> }) {
+  const now = useNow();
   return (
     <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
       <div className="flex items-center gap-3">
@@ -428,7 +431,7 @@ function RiderCard({ rider }: { rider: NonNullable<Order["rider"]> }) {
         </div>
         <a href={`tel:${rider.phone}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-bold text-primary"><Phone size={16} aria-hidden /> Call</a>
       </div>
-      {rider.location ? <LiveTripMap pickup={null} dropoff={null} driver={rider.location} driverLabel="Rider" /> : <p className="text-sm text-muted">The rider&apos;s location shows here once they start sharing it.</p>}
+      {isFreshPoint(rider.location, now) ? <LiveTripMap pickup={null} dropoff={null} driver={rider.location} driverLabel="Rider" /> : <p className="text-sm text-muted">The rider&apos;s location shows here once they share it.</p>}
     </div>
   );
 }

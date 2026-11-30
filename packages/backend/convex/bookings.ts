@@ -1,4 +1,4 @@
-import { quoteRide } from "@kadao/core";
+import { inServiceArea, quoteRide } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -339,6 +339,10 @@ export const get = query({
 });
 
 const liveLocationArgs = { bookingId: v.id("bookings") };
+
+function assertCoordinates(lat: number, lng: number) {
+  if (!inServiceArea(lat, lng)) throw new ConvexError({ code: "invalid_trip_location" });
+}
 const trackable = (status: Doc<"bookings">["status"]) => status === "accepted" || status === "in_progress";
 
 const livePointFor = (ctx: QueryCtx, bookingId: Id<"bookings">) =>
@@ -360,9 +364,7 @@ export const updateLiveLocation = mutation({
   handler: async (ctx, { bookingId, lat, lng }) => {
     const { driver, booking } = await locationDriver(ctx, bookingId);
     if (driver.status !== "approved" || !trackable(booking.status)) throw new ConvexError({ code: "trip_location_unavailable" });
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-      throw new ConvexError({ code: "invalid_trip_location" });
-    }
+    assertCoordinates(lat, lng);
     const current = await livePointFor(ctx, bookingId);
     const updatedAt = Date.now();
     if (current && updatedAt - current.updatedAt < 4_000) return null;
@@ -399,14 +401,10 @@ export const tripMap = query({
   },
 });
 
-/** A passenger position older than this is not shown to the driver. */
-const PASSENGER_FRESH_MS = 3 * 60_000;
 const touristPointFor = (ctx: QueryCtx, bookingId: Id<"bookings">) =>
   ctx.db.query("liveTouristLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).unique();
 
-function assertCoordinates(lat: number, lng: number) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new ConvexError({ code: "invalid_trip_location" });
-}
+
 
 /** The passenger shares their GPS while the driver is coming and during the trip, so the driver can find them. */
 export const shareMyLocation = mutation({
@@ -447,7 +445,8 @@ export const driverTripMap = query({
       status: booking.status,
       pickup: booking.pickupLocation ?? null,
       dropoff: booking.dropoffLocation ?? null,
-      passenger: passenger && Date.now() - passenger.updatedAt < PASSENGER_FRESH_MS ? { lat: passenger.lat, lng: passenger.lng, updatedAt: passenger.updatedAt } : null,
+      // The app shows it only while fresh (queries don't read the clock).
+      passenger: passenger ? { lat: passenger.lat, lng: passenger.lng, at: passenger.updatedAt } : null,
     };
   },
 });

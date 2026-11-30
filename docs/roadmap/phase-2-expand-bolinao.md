@@ -10,7 +10,7 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 | P2-01 | Guides: onboarding, certificate verification, profile | Gate 1 | **Done early (web, demo)**: guide dashboard `/guide`, admin Guides tab, daily expiry notice. Mobile app screens still Todo |
 | P2-02 | Guide booking, availability, photographer-assistant | P2-01 | **Done early (web, demo)**: availability calendar, rates, requests with itinerary, ratings and replies. Todo: reports and SOS for guided tours, mobile screens |
 | P2-03 | Advance bookings with deposit and advance rotation | Gate 1 | Todo |
-| P2-04 | Online resort booking and deposits (verified only) | P2-03 | Todo |
+| P2-04 | Online resort booking and deposits (verified only) | P2-03 | **Partly done early (web, demo)**: request, the place confirms, then the guest pays the place's own deposit % plus Kadao's fee (mock gateway). Decision (2026-11-30): request-then-confirm instead of instant booking until availability is trusted. Cancellation after the deposit waits for Q22 |
 | P2-05 | Cancellation fallback: reopen, tourist picks, nearest near pick-up | Gate 1 | Todo |
 | P2-06 | Automatic overtime billing | Gate 1 | Todo |
 | P2-07 | Motorbike drivers | Q17 | Todo |
@@ -224,6 +224,8 @@ Questions for PayMongo and Xendit (record answers under Q18):
 3. The restaurant is notified and accepts or declines (with a reason) within a time limit; unanswered requests expire. Both are refunded in full to the original payment method.
 4. The kitchen moves the order through phases the customer sees live, like a food delivery app: **preparing → cooking → ready** (→ **out for delivery** for delivery), with a notification at each step. The customer can cancel for a full refund to the original payment method while the order is confirmed or preparing; once **cooking** starts, cancelling is refused because the food is being made. At **ready** the customer can come any time. The customer sees and accepts this rule (and the no-show rule) at checkout.
 5. The restaurant marks **served** (picked up / delivered) once the order is ready, or **no-show** once cooking started. A no-show keeps the meal paid: the restaurant's share is released to it; Kadao keeps the booking fee.
+5a. Delivery uses the restaurant's own riders only: going out for delivery needs an active rider, and the rider gets a private link (no Kadao account) that shares the phone's GPS with the customer until the order is delivered; the link then stops working. A delivery is closed as delivered, or as a no-show if the rider could not hand it over, only after it went out.
+5b. Nothing is held forever: 12 hours after the visit, an order the restaurant never closed is settled automatically: never cooked → full refund; cooked → released to the restaurant as served.
 6. Receipts: customer and restaurant see an itemised Kadao receipt. The restaurant issues its own BIR invoice for the food; Kadao invoices only its booking fee.
 7. Sales (`/admin/sales`) count restaurant orders separately: meal value belongs to restaurants and is not Kadao revenue.
 8. Until a gateway is signed, the demo uses a mock gateway (as ride checkout does today), with the same split, hold, release and refund steps.

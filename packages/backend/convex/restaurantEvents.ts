@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
+import { unansweredAfter } from "@kadao/core";
 import { requirePermission } from "./lib/auth";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
@@ -28,12 +29,12 @@ async function notify(ctx: MutationCtx, e: Doc<"restaurantEvents">, profileId: I
   if (profileId) await ctx.db.insert("notifications", { tenantId: e.tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
-async function present(ctx: QueryCtx, e: Doc<"restaurantEvents">) {
+async function present(ctx: QueryCtx, e: Doc<"restaurantEvents">, today: string) {
   const r = await ctx.db.get("restaurants", e.restaurantId);
   return {
     _id: e._id, _creationTime: e._creationTime, date: e.date, time: e.time, guests: e.guests, occasion: e.occasion, message: e.message,
     // A request nobody answered before the date is shown as expired (nothing to do anymore).
-    status: e.status === "requested" && e.date < localDate(Date.now()) ? ("expired" as const) : e.status, reply: e.reply ?? null,
+    status: e.status === "requested" && unansweredAfter(e.date, today) ? ("expired" as const) : e.status, reply: e.reply ?? null,
     restaurant: { _id: e.restaurantId, name: r?.name ?? "Restaurant", address: r?.address ?? "", phone: r?.phone ?? null },
   };
 }
@@ -56,10 +57,9 @@ export const request = idempotentMutation("restaurantEvents.request", {
     const message = args.message.trim();
     if (occasion.length < 3 || occasion.length > 80) throw new ConvexError({ code: "invalid_occasion" });
     if (message.length > 1000) throw new ConvexError({ code: "invalid_message" });
-    const recent = await ctx.db.query("restaurantEvents").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(50);
-    if (recent.filter((e) => e.restaurantId === r._id && e.status === "requested").length >= MAX_OPEN_PER_RESTAURANT) {
-      throw new ConvexError({ code: "too_many_open_requests" });
-    }
+    const open = await ctx.db.query("restaurantEvents").withIndex("by_touristId_and_restaurantId_and_status", (q) =>
+      q.eq("touristId", me._id).eq("restaurantId", r._id).eq("status", "requested")).take(MAX_OPEN_PER_RESTAURANT);
+    if (open.length >= MAX_OPEN_PER_RESTAURANT) throw new ConvexError({ code: "too_many_open_requests" });
     const id = await ctx.db.insert("restaurantEvents", {
       tenantId: r.tenantId, restaurantId: r._id, touristId: me._id, date: args.date, time: args.time, guests: args.guests, occasion, message, status: "requested",
     });
@@ -70,11 +70,11 @@ export const request = idempotentMutation("restaurantEvents.request", {
 });
 
 export const mine = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { today: v.string() },
+  handler: async (ctx, { today }) => {
     const me = await requirePermission(ctx, "booking:create");
     const rows = await ctx.db.query("restaurantEvents").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(50);
-    return await Promise.all(rows.map((e) => present(ctx, e)));
+    return await Promise.all(rows.map((e) => present(ctx, e, today)));
   },
 });
 
@@ -99,8 +99,8 @@ export const cancel = mutation({
 
 /** The restaurant's event inquiries by status. Customers appear by first name only. */
 export const inbox = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { today: v.string() },
+  handler: async (ctx, { today }) => {
     const me = await requirePermission(ctx, "restaurant:manage_listing");
     const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
     if (!r) return [];
@@ -109,7 +109,7 @@ export const inbox = query({
       const docs = await ctx.db.query("restaurantEvents").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", status)).order("desc").take(50);
       for (const e of docs) {
         const guest = await ctx.db.get("profiles", e.touristId);
-        rows.push({ ...(await present(ctx, e)), guestFirstName: guest?.name.split(" ")[0] ?? "Guest" });
+        rows.push({ ...(await present(ctx, e, today)), guestFirstName: guest?.name.split(" ")[0] ?? "Guest" });
       }
     }
     return rows;

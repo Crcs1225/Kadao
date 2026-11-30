@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
+import { isFreshPoint } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Bike, Car, ChefHat, LocateFixed, LocateOff, Phone, Radio } from "lucide-react";
@@ -10,6 +11,8 @@ import { useCallback, useMemo } from "react";
 
 import { PIN, type MapPin } from "@/features/maps/live-map";
 import { LOCATION_MESSAGE, useMyLocation, type MyLocation } from "@/features/maps/use-my-location";
+import { useNow } from "@/lib/use-now";
+import { manilaToday } from "@/lib/format";
 
 import { button, card, PageTitle } from "./tourist-ui";
 
@@ -25,7 +28,8 @@ const KITCHEN: Record<string, string> = { confirmed: "Confirmed", preparing: "Be
  * shared with your driver so they can find you.
  */
 export function LivePage() {
-  const live = useQuery(api.live.mine, {});
+  const live = useQuery(api.live.mine, { today: manilaToday() });
+  const now = useNow();
   const share = useMutation(api.bookings.shareMyLocation);
   const stopShare = useMutation(api.bookings.stopSharingMyLocation);
   const sharedRides = useMemo(() => (live?.rides ?? []).filter((r) => r.status !== "offering").map((r) => r.bookingId), [live]);
@@ -34,7 +38,7 @@ export function LivePage() {
   }, [sharedRides, share]);
   const me = useMyLocation(onFix);
 
-  const pins = useMemo(() => buildPins(live, me.position), [live, me.position]);
+  const pins = useMemo(() => buildPins(live, me.position, now), [live, me.position, now]);
   const nothing = live && !live.rides.length && !live.deliveries.length && !live.kitchen.length;
 
   return (
@@ -75,7 +79,7 @@ export function LivePage() {
               <p className="text-sm text-muted">From {r.pickupName}{r.dropoffName ? ` to ${r.dropoffName}` : ""}</p>
               {r.driverName ? <p className="text-sm text-ink">{r.driverName} · {r.vehicle} · plate <span className="font-mono font-bold">{r.plate}</span></p> : null}
               {r.tripCode ? <p className="rounded-2xl bg-primary-soft p-3 text-sm font-bold text-ink">Trip code: <span className="font-mono text-lg tracking-widest text-primary">{r.tripCode}</span> · give it to your driver to start</p> : null}
-              <p className="text-xs text-muted">{r.status === "offering" ? "Drivers in the TODA line are being asked in turn." : r.driver ? "Driver location is live on the map." : "Waiting for the driver's location."}</p>
+              <p className="text-xs text-muted">{r.status === "offering" ? "Drivers in the TODA line are being asked in turn." : isFreshPoint(r.driver, now) ? "Driver location is live on the map." : "Waiting for the driver's location."}</p>
               <Link href={`/dashboard/bookings/${r.bookingId}`} className="text-sm font-bold text-primary underline">Trip details</Link>
             </li>
           ))}
@@ -85,7 +89,7 @@ export function LivePage() {
               <p className="text-lg font-extrabold text-ink">Your food is on the way</p>
               <p className="text-sm text-muted">{d.restaurant} · order {d.code} · to {d.address}</p>
               {d.riderName ? <p className="text-sm text-ink">{d.riderName} · plate <span className="font-mono font-bold">{d.plate}</span></p> : null}
-              <p className="text-xs text-muted">{d.rider ? "Rider location is live on the map." : "Waiting for the rider's location."}</p>
+              <p className="text-xs text-muted">{isFreshPoint(d.rider, now) ? "Rider location is live on the map." : "Waiting for the rider's location."}</p>
               <span className="flex flex-wrap gap-3">
                 {d.riderPhone ? <a href={`tel:${d.riderPhone}`} className="inline-flex items-center gap-1 text-sm font-bold text-primary underline"><Phone size={14} aria-hidden /> Call rider</a> : null}
                 <Link href={`/dashboard/restaurants/orders/${d.orderId}`} className="text-sm font-bold text-primary underline">Order details</Link>
@@ -106,17 +110,17 @@ export function LivePage() {
   );
 }
 
-function buildPins(live: Live | undefined, me: MyLocation | null): MapPin[] {
+function buildPins(live: Live | undefined, me: MyLocation | null, now: number): MapPin[] {
   const pins: MapPin[] = [];
   if (me) pins.push({ id: "me", label: "You", color: PIN.me, lat: me.lat, lng: me.lng, live: true });
   for (const r of live?.rides ?? []) {
-    if (r.driver) pins.push({ id: `driver:${r.bookingId}`, label: r.driverName ? `Driver ${r.driverName}` : "Driver", color: PIN.driver, lat: r.driver.lat, lng: r.driver.lng, live: true });
+    if (r.driver && isFreshPoint(r.driver, now)) pins.push({ id: `driver:${r.bookingId}`, label: r.driverName ? `Driver ${r.driverName}` : "Driver", color: PIN.driver, lat: r.driver.lat, lng: r.driver.lng, live: true });
     // Before pickup the pickup point matters; once on the trip, the destination.
     if (r.pickup && r.status !== "in_progress") pins.push({ id: `pickup:${r.bookingId}`, label: "Pickup", color: PIN.pickup, ...r.pickup });
     if (r.dropoff) pins.push({ id: `dropoff:${r.bookingId}`, label: "Destination", color: PIN.dropoff, ...r.dropoff });
   }
   for (const d of live?.deliveries ?? []) {
-    if (d.rider) pins.push({ id: `rider:${d.orderId}`, label: d.riderName ? `Rider ${d.riderName.split(" ")[0]}` : "Rider", color: PIN.rider, lat: d.rider.lat, lng: d.rider.lng, live: true });
+    if (d.rider && isFreshPoint(d.rider, now)) pins.push({ id: `rider:${d.orderId}`, label: d.riderName ? `Rider ${d.riderName.split(" ")[0]}` : "Rider", color: PIN.rider, lat: d.rider.lat, lng: d.rider.lng, live: true });
   }
   return pins;
 }

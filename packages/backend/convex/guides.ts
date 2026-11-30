@@ -100,10 +100,13 @@ export const directory = query({
   handler: async (ctx, { tenantSlug, paginationOpts }) => {
     const tenant = await tenantBySlug(ctx, tenantSlug);
     const today = await calendarDate(ctx);
+    // Visibility and a valid certificate are checked while paginating, so a page is never cut short
+    // while more guides remain (guideListable re-checks the full rule).
     const result = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) =>
       q.eq("tenantId", tenant._id).eq("status", "approved"))
+      .filter((q) => q.and(q.eq(q.field("visible"), true), q.gte(q.field("certificate.expiresOn"), today)))
       .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems) });
-    const cards = await Promise.all(result.page.filter((guide) => guide.visible && guideListable(guide, today)).map((guide) => card(ctx, guide)));
+    const cards = await Promise.all(result.page.filter((guide) => guideListable(guide, today)).map((guide) => card(ctx, guide)));
     return { ...result, page: cards.filter((guide) => guide !== null) };
   },
 });

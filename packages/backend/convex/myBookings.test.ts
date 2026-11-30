@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
 import { api } from "./_generated/api";
+import { localDate } from "./lib/time";
 import { seedTouristShowcase } from "./seed";
 
 describe("all my bookings in one list", () => {
@@ -9,7 +10,7 @@ describe("all my bookings in one list", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     await tourist.mutation(api.bookings.createRide, { pickup: "Terminal", destinationSlug: "patar", pickupAt: null });
-    const all = await tourist.query(api.myBookings.list, { type: "all" });
+    const all = await tourist.query(api.myBookings.list, { type: "all", today: localDate(Date.now()) });
     const types = new Set(all.rows.map((r) => r.type));
     for (const type of ["ride", "restaurant", "event"]) expect(types.has(type as never)).toBe(true);
     const unpaid = all.rows.find((r) => r.type === "ride" && r.status === "Unpaid")!;
@@ -20,12 +21,12 @@ describe("all my bookings in one list", () => {
     expect(phases.indexOf("past") === -1 || phases.lastIndexOf("upcoming") < phases.indexOf("past")).toBe(true);
     expect(all.counts.needsAction).toBeGreaterThanOrEqual(1);
 
-    const onlyFood = await tourist.query(api.myBookings.list, { type: "restaurant" });
+    const onlyFood = await tourist.query(api.myBookings.list, { type: "restaurant", today: localDate(Date.now()) });
     expect(onlyFood.rows.every((r) => r.type === "restaurant")).toBe(true);
     expect(onlyFood.rows[0]).toMatchObject({ title: "Kubo sa Dagat", status: "Done" });
 
     const other = await signInAs(t, "driver01");
-    await expect(other.query(api.myBookings.list, { type: "all" })).rejects.toThrow();
+    await expect(other.query(api.myBookings.list, { type: "all", today: localDate(Date.now()) })).rejects.toThrow();
   });
 
   it("the demo showcase gives the tourist one booking of each kind, wallet history, favorites and a full profile", async () => {
@@ -33,7 +34,7 @@ describe("all my bookings in one list", () => {
     await t.run((ctx) => seedTouristShowcase(ctx));
     expect(await t.run((ctx) => seedTouristShowcase(ctx))).toEqual({ added: false });
     const tourist = await signInAs(t, "tourist");
-    const all = await tourist.query(api.myBookings.list, { type: "all" });
+    const all = await tourist.query(api.myBookings.list, { type: "all", today: localDate(Date.now()) });
     expect(new Set(all.rows.map((r) => r.type))).toEqual(new Set(["stay", "restaurant", "event", "guide"]));
     expect(all.rows[0]).toMatchObject({ type: "restaurant", status: "Cooking", phase: "active" });
     expect(all.rows.find((r) => r.type === "stay")).toMatchObject({ action: "Pay the deposit" });

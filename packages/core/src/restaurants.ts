@@ -123,8 +123,61 @@ export function nextOrderPhase(status: OrderStatus, fulfillment: FulfillmentMeth
 /** The customer can cancel for a full refund until cooking starts (TC-P2-13-02/03). */
 export const customerCanCancelOrder = (status: OrderStatus) => status === "requested" || status === "confirmed" || status === "preparing";
 
-/** Served needs the food ready (or out for delivery); a no-show needs the food already cooking (TC-P2-13-04). */
-export function canCloseOrder(status: OrderStatus, outcome: "served" | "no_show") {
-  if (outcome === "served") return status === "ready" || status === "out_for_delivery";
-  return status === "cooking" || status === "ready" || status === "out_for_delivery";
+/**
+ * When the restaurant can close an order (TC-P2-13-04, TC-P2-13-07). Dine-in and pickup: served once
+ * ready; no-show once cooking. Delivery: delivered only after it went out with a rider, and a
+ * no-show only when the rider could not hand it over.
+ */
+export function canCloseOrder(status: OrderStatus, outcome: "served" | "no_show", fulfillment: FulfillmentMethod) {
+  if (fulfillment === "delivery") return status === "out_for_delivery";
+  if (outcome === "served") return status === "ready";
+  return status === "cooking" || status === "ready";
 }
+
+// ───────────────────────── stays ─────────────────────────
+
+export interface StayPromo { id: string; name: string; percent: number; from: string; through: string }
+
+const DAY = 86_400_000;
+const nextDate = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
+
+/** Nights between two calendar dates (check-in to check-out). */
+export const stayNights = (checkIn: string, checkOut: string) => Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / DAY);
+
+/**
+ * The stay price: nightly rate × nights, minus the best promo that covers the whole stay (the
+ * highest percent; ties go to the lowest id). The discount is rounded to whole centavos.
+ */
+export function priceStay(input: { nightlyRate: number; checkIn: string; checkOut: string; promos: readonly StayPromo[] }) {
+  const subtotal = input.nightlyRate * stayNights(input.checkIn, input.checkOut);
+  const promo = input.promos.filter((p) => p.from <= input.checkIn && p.through >= input.checkIn && nextDate(p.through) >= input.checkOut)
+    .sort((a, b) => b.percent - a.percent || a.id.localeCompare(b.id))[0];
+  const discount = promo ? Math.round((subtotal * promo.percent) / 100) : 0;
+  return { nightlyRate: input.nightlyRate, discount, total: subtotal - discount, promoName: promo?.name ?? null };
+}
+
+// ───────────────────────── live locations ─────────────────────────
+
+/** A live position (driver, rider or passenger) and when it was taken. */
+export interface LivePoint { lat: number; lng: number; at: number }
+
+/** Positions older than this are not drawn on maps. */
+export const LIVE_POINT_FRESH_MS = 3 * 60_000;
+
+export const isFreshPoint = (p: { at: number } | null | undefined, now: number) => !!p && now - p.at < LIVE_POINT_FRESH_MS;
+
+/** Kadao operates in the Philippines: anything outside is a bad GPS reading or a spoofed call. */
+export const PHILIPPINES_BOUNDS = { minLat: 4.5, maxLat: 21.5, minLng: 116, maxLng: 127 } as const;
+
+export function inServiceArea(lat: number, lng: number) {
+  const b = PHILIPPINES_BOUNDS;
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat >= b.minLat && lat <= b.maxLat && lng >= b.minLng && lng <= b.maxLng;
+}
+
+// ───────────────────────── request status ─────────────────────────
+
+/**
+ * Shared rule for requests waiting on a business (stays, events, guides): once its date has passed
+ * without an answer, it is closed as "Not answered".
+ */
+export const unansweredAfter = (date: string, today: string) => date < today;

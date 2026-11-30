@@ -6,6 +6,7 @@ import { env, mutation, query } from "./_generated/server";
 import { emailSettingsProblems } from "./lib/emailSettings";
 import { role } from "./schema";
 import { requireProfile, signedInProfile } from "./lib/auth";
+import { localDate } from "./lib/time";
 
 const DEFAULT_TENANT = "bolinao";
 
@@ -153,7 +154,7 @@ export const updateDetails = mutation({
     if (name.length < 2 || name.length > 80) problems.push("name");
     const phone = cleanPhone(args.phone);
     if (phone && !PH_MOBILE.test(phone)) problems.push("phone");
-    const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+    const today = localDate(Date.now());
     const birthday = args.birthday?.trim() || null;
     if (birthday && (!/^\d{4}-\d{2}-\d{2}$/.test(birthday) || Number.isNaN(Date.parse(birthday)) || ageOn(birthday, today) < 13 || ageOn(birthday, today) > 120)) problems.push("birthday");
     const address = blankToNull(args.address);

@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { optionalProfile, requirePermission } from "./lib/auth";
+import { driverShortName } from "./touristDrivers";
 
 /**
  * Favorites of every kind in one place: stays, restaurants, dishes, tours and guides (this table),
@@ -14,30 +15,31 @@ type Kind = "stay" | "restaurant" | "dish" | "tour" | "guide";
 const MAX_PER_KIND = 50;
 
 /** The favorited thing, if it still exists in the tourist's town and is public. */
-async function target(ctx: QueryCtx, tenantId: Id<"tenants">, kind: Kind, id: string) {
+async function favoriteTarget(ctx: QueryCtx, tenantId: Id<"tenants">, kind: Kind, id: string) {
   if (kind === "stay") {
     const r = await getSafe(ctx, "resorts", id);
-    return r && r.tenantId === tenantId ? { title: r.name, subtitle: r.description, image: null as string | null, href: `/dashboard/stays/${r._id}` } : null;
+    return r && r.tenantId === tenantId ? { title: r.name, subtitle: r.description, price: null as number | null, image: null as string | null, href: `/dashboard/stays/${r._id}` } : null;
   }
   if (kind === "restaurant") {
     const r = await getSafe(ctx, "restaurants", id);
     if (!r || r.tenantId !== tenantId || r.status !== "approved") return null;
-    return { title: r.name, subtitle: r.cuisine, image: await photo(ctx, r.photoId, r.demoPhoto), href: `/dashboard/restaurants/${r._id}` };
+    return { title: r.name, subtitle: r.cuisine, price: null, image: await photoUrlFor(ctx, r.photoId, r.demoPhoto), href: `/dashboard/restaurants/${r._id}` };
   }
   if (kind === "dish") {
     const d = await getSafe(ctx, "menuItems", id);
     const r = d ? await ctx.db.get("restaurants", d.restaurantId) : null;
     if (!d || !r || d.tenantId !== tenantId || r.status !== "approved") return null;
-    return { title: d.name, subtitle: `${r.name} · ${(d.price / 100).toLocaleString("en-PH", { style: "currency", currency: "PHP" })}${d.available ? "" : " · not available today"}`, image: await photo(ctx, d.photoId, d.demoPhoto), href: `/dashboard/restaurants/${r._id}` };
+    // The price stays in centavos; the app formats it.
+    return { title: d.name, subtitle: `${r.name}${d.available ? "" : " · not available today"}`, price: d.price, image: await photoUrlFor(ctx, d.photoId, d.demoPhoto), href: `/dashboard/restaurants/${r._id}` };
   }
   if (kind === "tour") {
     const t = await getSafe(ctx, "tours", id);
-    return t && t.tenantId === tenantId ? { title: t.name, subtitle: t.stops.join(" · "), image: null, href: `/dashboard/tours` } : null;
+    return t && t.tenantId === tenantId ? { title: t.name, subtitle: t.stops.join(" · "), price: null, image: null, href: `/dashboard/tours` } : null;
   }
   const g = await getSafe(ctx, "guides", id);
   if (!g || g.tenantId !== tenantId || g.status !== "approved") return null;
   const p = await ctx.db.get("profiles", g.profileId);
-  return { title: p?.name ?? "Local guide", subtitle: "LGU-certified local guide", image: null, href: `/guides/${g._id}` };
+  return { title: p?.name ?? "Local guide", subtitle: "LGU-certified local guide", price: null, image: null, href: `/guides/${g._id}` };
 }
 
 type Tables = { resorts: "resorts"; restaurants: "restaurants"; menuItems: "menuItems"; tours: "tours"; guides: "guides" };
@@ -46,7 +48,7 @@ async function getSafe<T extends keyof Tables>(ctx: QueryCtx, table: T, id: stri
   return normalized ? ((await ctx.db.get(table, normalized as never)) as Doc<T> | null) : null;
 }
 
-async function photo(ctx: QueryCtx, id: Id<"_storage"> | undefined, demo: string | undefined) {
+async function photoUrlFor(ctx: QueryCtx, id: Id<"_storage"> | undefined, demo: string | undefined) {
   if (id) return await ctx.storage.getUrl(id);
   return demo && /^\/restaurant-demo\/[a-z0-9-]+\.webp$/.test(demo) ? demo : null;
 }
@@ -73,7 +75,7 @@ export const toggle = mutation({
       return null;
     }
     if (existing) return null;
-    if (!(await target(ctx, me.tenantId, kind, targetId))) throw new ConvexError({ code: "favorite_unavailable" });
+    if (!(await favoriteTarget(ctx, me.tenantId, kind, targetId))) throw new ConvexError({ code: "favorite_unavailable" });
     const count = (await ctx.db.query("favorites").withIndex("by_profileId_and_kind", (q) => q.eq("profileId", me._id).eq("kind", kind)).take(MAX_PER_KIND)).length;
     if (count >= MAX_PER_KIND) throw new ConvexError({ code: "favorite_limit" });
     await ctx.db.insert("favorites", { tenantId: me.tenantId, profileId: me._id, kind, targetId });
@@ -86,10 +88,12 @@ export const list = query({
   args: {},
   handler: async (ctx) => {
     const me = await requirePermission(ctx, "booking:create");
-    const rows = await ctx.db.query("favorites").withIndex("by_profileId_and_kind", (q) => q.eq("profileId", me._id)).order("desc").take(MAX_PER_KIND * 5);
+    const rows = await ctx.db.query("favorites").withIndex("by_profileId_and_kind", (q) => q.eq("profileId", me._id)).take(MAX_PER_KIND * 5);
+    // Newest first across kinds (the index groups them by kind).
+    rows.sort((a, b) => b._creationTime - a._creationTime);
     const items = [];
     for (const r of rows) {
-      const t = await target(ctx, me.tenantId, r.kind, r.targetId);
+      const t = await favoriteTarget(ctx, me.tenantId, r.kind, r.targetId);
       if (t) items.push({ kind: r.kind, targetId: r.targetId, ...t });
     }
     const drivers = [];
@@ -97,8 +101,7 @@ export const list = query({
       const d = await ctx.db.get("drivers", id);
       const p = d && d.tenantId === me.tenantId && d.status === "approved" ? await ctx.db.get("profiles", d.profileId) : null;
       if (d && p && !p.suspended) {
-        const parts = p.name.trim().split(/\s+/);
-        drivers.push({ driverId: d._id, name: parts.length > 1 ? `${parts[0]} ${parts.at(-1)!.charAt(0)}.` : parts[0] ?? "", vehicle: d.vehicleDescription, rating: d.rating, photoUrl: d.photoId ? await ctx.storage.getUrl(d.photoId) : null });
+        drivers.push({ driverId: d._id, name: driverShortName(p.name), vehicle: d.vehicleDescription, rating: d.rating, photoUrl: d.photoId ? await ctx.storage.getUrl(d.photoId) : null });
       }
     }
     return { items, drivers };

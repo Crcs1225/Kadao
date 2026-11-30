@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
-import { localDate } from "./lib/time";
+import { unansweredAfter } from "@kadao/core";
 
 /**
  * One list of everything a tourist booked or ordered: rides, tours, stays, restaurant pre-orders,
@@ -88,7 +88,7 @@ async function stays(ctx: QueryCtx, touristId: Id<"profiles">, today: string): P
     const ended = b.completedAt !== undefined || b.checkOut < today;
     let s: { label: string; phase: Phase; tone: Tone };
     if (b.status === "inquiry") s = { label: b.reply ? "Answered" : "Inquiry sent", phase: b.reply ? "past" : "upcoming", tone: "neutral" };
-    else if (b.status === "requested") s = b.checkIn < today ? { label: "Not answered", phase: "closed", tone: "neutral" } : { label: "Waiting for the place", phase: "upcoming", tone: "warning" };
+    else if (b.status === "requested") s = unansweredAfter(b.checkIn, today) ? { label: "Not answered", phase: "closed", tone: "neutral" } : { label: "Waiting for the place", phase: "upcoming", tone: "warning" };
     else if (b.status === "confirmed") s = ended ? { label: "Stayed", phase: "past", tone: "success" } : b.checkIn <= today ? { label: "Checked in", phase: "active", tone: "primary" } : { label: "Confirmed", phase: "upcoming", tone: "success" };
     else s = { label: b.status === "declined" ? "Declined" : "Cancelled", phase: "closed", tone: "neutral" };
     const depositDue = b.status === "confirmed" && b.stayQuote !== undefined && b.chargeId === undefined && b.completedAt === undefined && b.checkIn >= today;
@@ -147,7 +147,7 @@ async function events(ctx: QueryCtx, touristId: Id<"profiles">, today: string): 
     const r = await ctx.db.get("restaurants", e.restaurantId);
     const past = e.date < today;
     const s: { label: string; phase: Phase; tone: Tone } =
-      e.status === "requested" ? (past ? { label: "Not answered", phase: "closed", tone: "neutral" } : { label: "Waiting for the place", phase: "upcoming", tone: "warning" })
+      e.status === "requested" ? (unansweredAfter(e.date, today) ? { label: "Not answered", phase: "closed", tone: "neutral" } : { label: "Waiting for the place", phase: "upcoming", tone: "warning" })
         : e.status === "accepted" ? (past ? { label: "Done", phase: "past", tone: "success" } : { label: "Accepted", phase: "upcoming", tone: "success" })
           : { label: e.status === "declined" ? "Declined" : "Cancelled", phase: "closed", tone: "neutral" };
     out.push({
@@ -165,7 +165,7 @@ async function guideTours(ctx: QueryCtx, touristId: Id<"profiles">, today: strin
     const guide = await ctx.db.get("guides", g.guideId);
     const profile = guide ? await ctx.db.get("profiles", guide.profileId) : null;
     const s: { label: string; phase: Phase; tone: Tone } =
-      g.status === "requested" ? (g.date < today ? { label: "Not answered", phase: "closed", tone: "neutral" } : { label: "Waiting for the guide", phase: "upcoming", tone: "warning" })
+      g.status === "requested" ? (unansweredAfter(g.date, today) ? { label: "Not answered", phase: "closed", tone: "neutral" } : { label: "Waiting for the guide", phase: "upcoming", tone: "warning" })
         : g.status === "accepted" ? (g.date === today ? { label: "Today", phase: "active", tone: "primary" } : g.date < today ? { label: "Done", phase: "past", tone: "success" } : { label: "Accepted", phase: "upcoming", tone: "success" })
           : g.status === "completed" ? { label: "Completed", phase: "past", tone: "success" }
             : { label: g.status === "declined" ? "Declined" : "Cancelled", phase: "closed", tone: "neutral" };
@@ -184,10 +184,11 @@ const PHASE_ORDER: Record<Phase, number> = { active: 0, upcoming: 1, past: 2, cl
 export const list = query({
   args: {
     type: v.union(v.literal("all"), v.literal("ride"), v.literal("tour"), v.literal("stay"), v.literal("restaurant"), v.literal("event"), v.literal("guide")),
+    /** The app's Manila date: queries never read the clock. */
+    today: v.string(),
   },
-  handler: async (ctx, { type }) => {
+  handler: async (ctx, { type, today }) => {
     const me = await requirePermission(ctx, "booking:create");
-    const today = localDate(Date.now());
     const want = (t: BookingType | "rides") => type === "all" || type === t || (t === "rides" && (type === "ride" || type === "tour"));
     const groups = await Promise.all([
       want("rides") ? rides(ctx, me._id) : [],

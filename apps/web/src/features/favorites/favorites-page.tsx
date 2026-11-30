@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { card, PageTitle } from "@/features/tourist/tourist-ui";
+import { pesoExact } from "@/lib/format";
 
 import { HeartButton } from "./heart-button";
 
@@ -73,7 +74,7 @@ function ItemCard({ i }: { i: Item }) {
         <span className="min-w-0 flex-1">
           <span className="text-xs font-bold tracking-wider text-muted uppercase">{KIND_LABEL[i.kind]}</span>
           <span className="block truncate font-bold text-ink">{i.title}</span>
-          <span className="line-clamp-2 block text-sm text-muted">{i.subtitle}</span>
+          <span className="line-clamp-2 block text-sm text-muted">{i.subtitle}{i.price !== null ? ` · ${pesoExact(i.price)}` : ""}</span>
         </span>
       </Link>
       <HeartButton kind={i.kind} targetId={i.targetId} name={i.title} className="absolute top-1/2 right-3 -translate-y-1/2" />
