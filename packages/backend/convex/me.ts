@@ -5,7 +5,7 @@ import { components } from "./_generated/api";
 import { env, mutation, query } from "./_generated/server";
 import { emailSettingsProblems } from "./lib/emailSettings";
 import { role } from "./schema";
-import { optionalProfile, requireProfile } from "./lib/auth";
+import { requireProfile, signedInProfile } from "./lib/auth";
 
 const DEFAULT_TENANT = "bolinao";
 
@@ -73,7 +73,7 @@ export const ensureProfile = mutation({
 export const profile = query({
   args: {},
   handler: async (ctx) => {
-    const p = await optionalProfile(ctx);
+    const p = await signedInProfile(ctx);
     if (!p) return null;
     const tenant = await ctx.db.get("tenants", p.tenantId);
     return {

@@ -33,6 +33,7 @@ const DEMO = [
   { username: "superadmin", label: "Super admin" },
   { username: "lgu", label: "LGU viewer" },
   { username: "resort", label: "Resort owner" },
+  { username: "restaurant", label: "Restaurant owner" },
 ];
 
 type Failure = Extract<SignInWithUsernamePasswordResult | EmailSignInResult, { status: "error" }>["userError"];

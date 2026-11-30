@@ -1,0 +1,115 @@
+import { expect, it } from "vitest";
+
+import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+
+const gcash = { method: "gcash" as const, accountName: "Marc Dela Cruz", accountNumber: "09171234567" };
+
+/** Give the demo tourist in-app credit the way a cancellation does (append-only ledger row). */
+async function giveCredit(t: TestBackend, amount: number) {
+  return await t.run(async (ctx) => {
+    const tourist = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
+    await ctx.db.insert("ledgerEntries", { tenantId: tourist.tenantId, profileId: tourist._id, kind: "credit_cancellation", amount, ref: "test-cancel", balanceAfter: amount });
+    return tourist._id;
+  });
+}
+
+const ledgerKinds = (t: TestBackend, profileId: Id<"profiles">) =>
+  t.run(async (ctx) => (await ctx.db.query("ledgerEntries").withIndex("by_profileId", (q) => q.eq("profileId", profileId)).collect()).map((e) => [e.kind, e.amount, e.balanceAfter]));
+
+it("TC-P1-15-02 a cash-out recorded with its transfer reference debits the credit and is audited", async () => {
+  const t = await seededBackend();
+  const touristId = await giveCredit(t, 3000);
+  const admin = await signInAs(t, "admin");
+  const tourist = await signInAs(t, "tourist");
+
+  await expect(admin.mutation(api.refunds.recordCashout, { profileId: touristId, amount: 3500, payout: gcash, paymentRef: "GC-1" })).rejects.toThrow(/credit_insufficient/);
+  await expect(admin.mutation(api.refunds.recordCashout, { profileId: touristId, amount: 10.5, payout: gcash, paymentRef: "GC-1" })).rejects.toThrow(/invalid_amount/);
+  await expect(admin.mutation(api.refunds.recordCashout, { profileId: touristId, amount: 1000, payout: gcash, paymentRef: " " })).rejects.toThrow(/invalid_reference/);
+  await expect(admin.mutation(api.refunds.recordCashout, { profileId: touristId, amount: 1000, payout: { ...gcash, accountNumber: "1" }, paymentRef: "GC-1" })).rejects.toThrow(/invalid_payout/);
+
+  await admin.mutation(api.refunds.recordCashout, { profileId: touristId, amount: 2000, payout: gcash, paymentRef: "GC-778899", note: "Called the guest" });
+  expect(await ledgerKinds(t, touristId)).toEqual([["credit_cancellation", 3000, 3000], ["debit_cash_refund", 2000, 1000]]);
+  expect((await tourist.query(api.refunds.mine, {})).balance).toBe(1000);
+
+  const log = await admin.query(api.activity.page, { paginationOpts: { numItems: 5, cursor: null }, entity: "refundRequests" });
+  expect(log.page[0]).toMatchObject({ action: "refund.sent", label: "Cash-out sent", actor: { name: "Demo Admin" } });
+  expect(log.page[0]!.detail).toContain("GC-778899");
+  expect(log.page[0]!.detail).not.toContain("09171234567");
+
+  const sent = await admin.query(api.refunds.requests, { paginationOpts: { numItems: 10, cursor: null }, status: "sent" });
+  expect(sent.page[0]).toMatchObject({ amount: 2000, source: "staff", paymentRef: "GC-778899", decidedBy: "Demo Admin", name: "Marc" });
+  const inbox = await t.run(async (ctx) => (await ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", touristId)).collect()).map((n) => n.title));
+  expect(inbox).toContain("Cash-out sent");
+});
+
+it("lets a customer ask once at a time, flags the 3rd request in 30 days, and keeps credit on decline", async () => {
+  const t = await seededBackend();
+  await giveCredit(t, 5000);
+  const tourist = await signInAs(t, "tourist");
+  const admin = await signInAs(t, "admin");
+  const ask = () => tourist.mutation(api.refunds.request, { amount: 1000, reason: "Trip cancelled, need cash", payout: gcash });
+
+  await expect(tourist.mutation(api.refunds.request, { amount: 9000, reason: "Too much", payout: gcash })).rejects.toThrow(/credit_insufficient/);
+  const first = await ask();
+  await expect(ask()).rejects.toThrow(/refund_already_open/);
+  expect((await admin.query(api.refunds.overview, {})).openRequests).toBe(1);
+
+  await expect(admin.mutation(api.refunds.reject, { requestId: first, reason: "" })).rejects.toThrow(/invalid_reason/);
+  await admin.mutation(api.refunds.reject, { requestId: first, reason: "Account name does not match." });
+  expect((await tourist.query(api.refunds.mine, {})).balance).toBe(5000);
+  await expect(admin.mutation(api.refunds.send, { requestId: first, paymentRef: "GC-1" })).rejects.toThrow(/refund_not_open/);
+
+  const second = await ask();
+  await admin.mutation(api.refunds.send, { requestId: second, paymentRef: "GC-2" });
+  const third = await ask();
+  const open = await admin.query(api.refunds.requests, { paginationOpts: { numItems: 10, cursor: null }, status: "requested" });
+  expect(open.page.find((r) => r._id === third)).toMatchObject({ flagged: true, source: "customer" });
+  expect((await admin.query(api.refunds.overview, {})).flagged).toBe(1);
+
+  // A staff cash-out while the customer has an open request is refused: answer the request instead.
+  const touristId = open.page[0]!.profileId;
+  await expect(admin.mutation(api.refunds.recordCashout, { profileId: touristId, amount: 500, payout: gcash, paymentRef: "GC-3" })).rejects.toThrow(/refund_already_open/);
+});
+
+it("is for refund staff only; customers see only their own requests", async () => {
+  const t = await seededBackend();
+  const touristId = await giveCredit(t, 1000);
+  for (const who of ["lgu", "dispatcher", "tourist", "driver01"]) {
+    const as = await signInAs(t, who);
+    await expect(as.query(api.refunds.balances, {})).rejects.toThrow(/forbidden/);
+    await expect(as.mutation(api.refunds.recordCashout, { profileId: touristId, amount: 100, payout: gcash, paymentRef: "X-123" })).rejects.toThrow(/forbidden/);
+  }
+  const driver = await signInAs(t, "driver01");
+  await expect(driver.mutation(api.refunds.request, { amount: 100, reason: "Want cash", payout: gcash })).rejects.toThrow(/forbidden/);
+  const superAdmin = await signInAs(t, "superadmin");
+  await expect(superAdmin.query(api.refunds.balances, {})).resolves.toBeTruthy();
+});
+
+it("lists credit balances with contact details and paid bookings that were cancelled", async () => {
+  const t = await seededBackend();
+  await t.run(async (ctx) => {
+    const tenant = (await ctx.db.query("tenants").first())!;
+    const terminal = (await ctx.db.query("terminals").first())!;
+    const tourist = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
+    await ctx.db.patch("profiles", tourist._id, { phone: "+63 917 555 0101" });
+    const quote = { fare: 5000, bookingFee: 1000, deposit: 0, total: 6000, driverShare: 5500, platformShare: 500, fareTableVersion: 1, settingsVersion: 1 };
+    const base = { tenantId: tenant._id, terminalId: terminal._id, touristId: tourist._id, driverId: null, kind: "ride" as const, status: "cancelled" as const, pickup: "Terminal", destinationSlug: "patar", tourId: null, quote };
+    const paid = await ctx.db.insert("bookings", { ...base, tripCode: "R-1" });
+    await ctx.db.insert("payments", { tenantId: tenant._id, bookingId: paid, profileId: tourist._id, method: "gcash", amount: 600, creditApplied: 400, reference: "R-1", status: "paid" });
+    await ctx.db.insert("ledgerEntries", { tenantId: tenant._id, profileId: tourist._id, kind: "credit_cancellation", amount: 1000, ref: paid, balanceAfter: 1000 });
+    const resortPaid = await ctx.db.insert("bookings", { ...base, tripCode: "R-2" });
+    await ctx.db.insert("payments", { tenantId: tenant._id, bookingId: resortPaid, profileId: tourist._id, method: "resort", amount: 1000, creditApplied: 0, reference: "R-2", status: "paid" });
+    await ctx.db.insert("bookings", { ...base, tripCode: "R-3" }); // never paid
+  });
+  const admin = await signInAs(t, "admin");
+
+  const balances = await admin.query(api.refunds.balances, {});
+  expect(balances.rows).toEqual([expect.objectContaining({ name: "Marc", phone: "+63 917 555 0101", balance: 1000, openRequestId: null })]);
+  expect(balances.total).toBe(1000);
+  expect((await admin.query(api.refunds.balances, { search: "nobody" })).rows).toHaveLength(0);
+
+  const cancelled = await admin.query(api.refunds.cancellations, { paginationOpts: { numItems: 20, cursor: null } });
+  expect(cancelled.page.map((r) => [r.method, r.credited])).toEqual([["resort", 0], ["gcash", 1000]]);
+});

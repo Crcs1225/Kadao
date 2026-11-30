@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Bell, BedDouble, Car, Compass, Heart, KeyRound, LayoutDashboard, LifeBuoy, ListChecks, LogOut, Map as MapIcon, UserCheck, Wallet } from "lucide-react";
+import { BedDouble, Bell, Car, Compass, Heart, KeyRound, LayoutDashboard, LifeBuoy, ListChecks, LogOut, Map as MapIcon, UserCheck, UtensilsCrossed, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -16,11 +16,14 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/book", label: "Book a ride", icon: Car },
   { href: "/dashboard/tours", label: "Tours", icon: MapIcon },
+  { href: "/dashboard/restaurants", label: "Restaurants", icon: UtensilsCrossed },
+  { href: "/dashboard/stays", label: "Stays", icon: BedDouble },
   { href: "/dashboard/bookings", label: "My bookings", icon: ListChecks },
   { href: "/dashboard/stays", label: "Stays", icon: BedDouble },
   { href: "/dashboard/guides", label: "Guide tours", icon: UserCheck },
   { href: "/discover", label: "Explore Bolinao", icon: Compass },
   { href: "/dashboard#wallet", label: "Wallet & credits", icon: Wallet, exact: true },
+  { href: "/dashboard/cash-out", label: "Cash out credit", icon: Wallet },
   { href: "/dashboard#drivers", label: "Favorite drivers", icon: Heart, exact: true },
   { href: "/dashboard/updates", label: "Updates", icon: Bell },
   { href: "/dashboard/account", label: "Account", icon: KeyRound },

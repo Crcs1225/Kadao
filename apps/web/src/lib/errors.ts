@@ -102,9 +102,35 @@ const MESSAGES: Record<string, string> = {
   duplicate_destination: "A destination appears twice.",
   demo_reset_disabled: "Reset is only allowed on the demo deployment (DEMO_MODE=true).",
   already_answered: "This request was already answered.",
+  // Booking types: two-way rides, stays, restaurant pre-orders.
+  invalid_return_time: "Pick a return time at least 30 minutes after the first pickup, the same day.",
+  invalid_visit_time: "Pick a date and time at least an hour from now and within the next 14 days.",
+  invalid_pax: "Enter the number of people (1 to 30).",
+  invalid_note: "Keep the note under 300 characters.",
+  dish_unavailable: "A dish in your order is no longer available. Update your order.",
+  invalid_order: "Check your order: add at least one dish.",
+  order_not_found: "This order no longer exists.",
+  restaurant_not_taking_orders: "This restaurant is not taking pre-orders right now.",
+  order_too_late: "Your visit is too soon to pay now. Order again with a later time.",
+  invalid_order_step: "This order is not at that step.",
+  invalid_reason: "Write a short reason (at least 3 characters).",
+  payment_not_found: "The payment for this booking was not found.",
+  payment_not_refundable: "This payment was already released or refunded.",
+  stay_not_found: "This stay no longer exists.",
+  deposit_not_due: "The deposit is due once the place confirms your dates.",
+  invalid_deposit_percent: "Use a whole number from 0 to 100.",
   pickup_needs_confirmed_booking: "Confirm the booking before requesting a pick-up.",
   pickup_already_requested: "A pick-up was already requested for this guest.",
   no_resort_listing: "This account has no resort listing yet.",
+  // Restaurants (P2-12).
+  no_restaurant_listing: "Create your restaurant listing first.",
+  restaurant_exists: "This account already has a restaurant listing.",
+  restaurant_not_found: "This restaurant no longer exists.",
+  invalid_restaurant: "Check the restaurant details: name, cuisine, address and opening hours are required.",
+  invalid_menu_item: "Check the dish: a name, a category and a price above ₱0 (whole centavos).",
+  menu_item_not_found: "This dish is no longer on your menu.",
+  menu_full: "The menu is full (150 dishes). Remove a dish first.",
+  invalid_photo: "Choose a photo (JPG or PNG) under 5 MB.",
   resort_has_no_fare_zone: "This resort has no TODA fare zone set. Ask the admin.",
   invalid_message: "Write a reply (up to 1,000 characters).",
   request_not_found: "This request is no longer open.",
@@ -118,6 +144,13 @@ const MESSAGES: Record<string, string> = {
   invalid_page: "That page is out of range.",
   invalid_range: "The start date must be before the end date.",
   invalid_actor: "Choose a person from the list.",
+  // Refunds and cash-outs.
+  invalid_amount: "Enter an amount above ₱0.",
+  invalid_payout: "Enter the account name and the GCash, Maya or bank account number.",
+  invalid_reference: "Enter the transfer reference from GCash, Maya or the bank.",
+  refund_already_open: "There is already an open cash-out request for this account. It has to be answered first.",
+  refund_not_open: "This request was already answered.",
+  own_cashout: "You cannot record a cash-out for your own account.",
 };
 
 export function errorText(e: unknown): string {
@@ -129,6 +162,10 @@ export function errorText(e: unknown): string {
     if (data.code === "invalid_value") {
       const d = e.data as { field?: string; reason?: string };
       return `“${d.field ?? "Value"}”: ${d.reason ?? "not valid"}.`;
+    }
+    // Cash-outs send the balance; checkout does not (it keeps its own wording).
+    if (data.code === "credit_insufficient" && typeof (e.data as { balance?: unknown }).balance === "number") {
+      return `The amount is more than the credit available (₱${((e.data as { balance: number }).balance / 100).toFixed(2)}).`;
     }
     if (data.code === "record_in_use") return `This record is still used by ${(e.data as { usedBy?: string }).usedBy ?? "other records"}, so it cannot be deleted.`;
     if (data.code === "invalid_setting" && data.setting) return `“${data.setting}” is out of range${data.min !== undefined ? ` (${data.min}–${data.max})` : ""}.`;

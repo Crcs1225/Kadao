@@ -1,11 +1,11 @@
 "use client";
 
-import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { api } from "@kadao/backend/api";
-import { usePaginatedQuery } from "convex/react";
+import { usePaginatedQuery, useQuery } from "convex/react";
 import { BadgeCheck, Banknote, Car, Hash, Map as MapIcon, Phone, ShieldAlert, Star, UserCheck, Wallet } from "lucide-react";
 import Link from "next/link";
 
+import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { pesoExact } from "@/lib/format";
 
 import { AppNote, Band, PageHero, TENANT } from "./site-parts";

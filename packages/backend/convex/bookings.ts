@@ -4,13 +4,13 @@ import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { env, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
+import { env, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { notify, refundToCredit, withdrawOffers } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
 import { dispatchWaiting } from "./lib/dispatch";
 import { appendCredit, availableCredit } from "./lib/ledger";
-import { oneWayQuote, ridePlaces } from "./lib/rideRoutes";
+import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
@@ -33,6 +33,8 @@ export const createRide = mutation({
     pickupPlace: v.optional(v.string()),
     expectedQuote: v.optional(v.object({ fareTableVersion: v.number(), settingsVersion: v.number() })),
     pickupAt: v.union(v.number(), v.null()),
+    /** Two-way ride: when to be picked up for the way back (a second, linked ride with its own fee). */
+    returnAt: v.optional(v.union(v.number(), v.null())),
   },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
@@ -62,7 +64,7 @@ export const createRide = mutation({
 
     const terminal = await terminalForTenant(ctx, tenant._id);
 
-    return await ctx.db.insert("bookings", {
+    const outboundId = await ctx.db.insert("bookings", {
       tenantId: tenant._id,
       touristId: me._id,
       terminalId: terminal._id,
@@ -90,8 +92,61 @@ export const createRide = mutation({
       driverId: null,
       tripCode: await uniqueTripCode(ctx),
     });
+
+    if (args.returnAt === undefined || args.returnAt === null) return outboundId;
+
+    // Two-way: the way back is its own ride (official fare + booking fee), dispatched at its time.
+    const returnAt = args.returnAt;
+    if (returnAt < pickupAt + RETURN_GAP_MS) throw new ConvexError({ code: "invalid_return_time" });
+    const returnDay = pickupDayFor(returnAt, now);
+    await assertUnpaidLimit(ctx, me._id);
+    const returnTable = await fareTableFor(ctx, tenant._id, returnDay);
+    const returnSettings = await settingsInForce(ctx, tenant, returnDay);
+    const back = origin && destination
+      ? returnQuote(returnTable, returnSettings.config, origin.id, destination.id)
+      : quoteRide(returnTable, args.destinationSlug, returnSettings.config);
+    if (!back) throw new ConvexError({ code: "ride_route_unavailable" });
+    const destinationName = destination?.name
+      ?? (await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id).eq("slug", args.destinationSlug)).unique())?.name
+      ?? args.destinationSlug;
+    await ctx.db.insert("bookings", {
+      tenantId: tenant._id,
+      touristId: me._id,
+      terminalId: terminal._id,
+      kind: "ride",
+      status: "pending_payment",
+      pickup: destinationName,
+      ...(origin && destination ? { pickupPlace: destination.id } : {}),
+      dropoffName: origin?.name ?? cleanPickup(args.pickup),
+      pickupAt: returnAt,
+      // The fare zone is the same in both directions; place-to-place rides use the reverse route.
+      destinationSlug: origin && destination ? origin.id : args.destinationSlug,
+      tourId: null,
+      quote: {
+        fare: back.fare,
+        bookingFee: back.bookingFee,
+        deposit: back.deposit,
+        total: back.total,
+        driverShare: back.split.driver,
+        platformShare: back.split.platform,
+        fareTableVersion: back.fareTableVersion,
+        settingsVersion: returnSettings.version,
+      },
+      driverId: null,
+      tripCode: await uniqueTripCode(ctx),
+      returnOf: outboundId,
+    });
+    return outboundId;
   },
 });
+
+/** The way back must be at least this long after the pickup. */
+const RETURN_GAP_MS = 30 * 60 * 1000;
+
+/** The unpaid return leg of a two-way ride, if any. */
+async function returnLegOf(ctx: QueryCtx, bookingId: Id<"bookings">) {
+  return await ctx.db.query("bookings").withIndex("by_returnOf", (q) => q.eq("returnOf", bookingId)).first();
+}
 
 /** An unpaid booking can be paid until this long after its pickup time ("now" rides: after booking). */
 export { UNPAID_EXPIRY_MS } from "./lib/bookingRules";
@@ -115,35 +170,51 @@ export const payBookingFee = mutation({
     // Paying hours later would send a driver to a pickup time that is long past (and an old quote).
     if (Date.now() >= unpaidExpiresAt(booking)) throw new ConvexError({ code: "booking_expired" });
 
-    const fee = booking.quote.bookingFee + booking.quote.deposit;
-    const credit = await availableCredit(ctx, me._id);
-    const creditApplied = Math.min(credit, fee);
-    const toCharge = fee - creditApplied;
+    const returnLeg = await returnLegOf(ctx, booking._id);
+    const legs = returnLeg?.status === "pending_payment" ? [booking, returnLeg] : [booking];
+    const totalFee = legs.reduce((sum, b) => sum + b.quote.bookingFee + b.quote.deposit, 0);
+    let credit = await availableCredit(ctx, me._id);
     // The credit was spent elsewhere since the app checked: nothing is written, the tourist chooses again.
-    if (args.creditOnly && toCharge > 0) throw new ConvexError({ code: "credit_insufficient" });
-    if (toCharge > 0 && env.DEMO_MODE !== "true" && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL)) {
+    if (args.creditOnly && credit < totalFee) throw new ConvexError({ code: "credit_insufficient" });
+    if (credit < totalFee && env.DEMO_MODE !== "true" && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL)) {
       throw new ConvexError({ code: "payment_provider_unavailable" });
     }
     const reference = `DEMO-${args.method.toUpperCase()}-${booking.tripCode}`;
 
-    if (args.simulateFailure && toCharge > 0) {
-      await ctx.db.insert("payments", { tenantId: booking.tenantId, bookingId: booking._id, profileId: me._id, method: args.method, amount: toCharge, creditApplied: 0, reference, status: "failed" });
+    if (args.simulateFailure && totalFee > credit) {
+      await ctx.db.insert("payments", { tenantId: booking.tenantId, bookingId: booking._id, profileId: me._id, method: args.method, amount: totalFee - Math.min(credit, totalFee), creditApplied: 0, reference, status: "failed" });
       return { status: "failed" as const };
     }
 
-    if (creditApplied > 0) {
-      await appendCredit(ctx, { tenantId: booking.tenantId, profileId: me._id, kind: "debit_checkout", amount: creditApplied, ref: booking._id }, credit);
+    let charged = 0;
+    let creditUsed = 0;
+    for (const leg of legs) {
+      const fee = leg.quote.bookingFee + leg.quote.deposit;
+      const creditApplied = Math.min(credit, fee);
+      const toCharge = fee - creditApplied;
+      if (creditApplied > 0) {
+        await appendCredit(ctx, { tenantId: leg.tenantId, profileId: me._id, kind: "debit_checkout", amount: creditApplied, ref: leg._id }, credit);
+        credit -= creditApplied;
+      }
+      await ctx.db.insert("payments", {
+        tenantId: leg.tenantId, bookingId: leg._id, profileId: me._id, method: toCharge === 0 ? "credit" : args.method,
+        amount: toCharge, creditApplied, reference: `DEMO-${args.method.toUpperCase()}-${leg.tripCode}`, status: "paid",
+      });
+      charged += toCharge;
+      creditUsed += creditApplied;
+      if (leg._id !== booking._id) {
+        // The way back is always scheduled for its own pickup time.
+        await ctx.db.patch("bookings", leg._id, { status: "offering", dispatchScheduled: true });
+        await ctx.scheduler.runAt(leg.pickupAt!, internal.bookings.dispatchScheduledRide, { bookingId: leg._id });
+      }
     }
-    await ctx.db.insert("payments", {
-      tenantId: booking.tenantId,
-      bookingId: booking._id,
-      profileId: me._id,
-      method: toCharge === 0 ? "credit" : args.method,
-      amount: toCharge,
-      creditApplied,
-      reference,
-      status: "paid",
-    });
+    await dispatchPaidOutbound(ctx, booking);
+    return { status: "paid" as const, reference, creditApplied: creditUsed, charged, legs: legs.length };
+  },
+});
+
+async function dispatchPaidOutbound(ctx: MutationCtx, booking: Doc<"bookings">) {
+
     if (booking.pickupAt !== undefined && booking.pickupAt > Date.now()) {
       await ctx.db.patch("bookings", booking._id, { status: "offering", dispatchScheduled: true });
       await ctx.scheduler.runAt(booking.pickupAt, internal.bookings.dispatchScheduledRide, { bookingId: booking._id });
@@ -152,9 +223,7 @@ export const payBookingFee = mutation({
       await ctx.db.patch("bookings", booking._id, { status: "offering" });
       await startDispatch(ctx, booking);
     }
-    return { status: "paid" as const, reference, creditApplied, charged: toCharge };
-  },
-});
+}
 
 export const dispatchScheduledRide = internalMutation({
   args: { bookingId: v.id("bookings") },
@@ -203,6 +272,11 @@ export const cancel = mutation({
       // The driver who held the offer is free again: give them the next waiting booking.
       await dispatchWaiting(ctx, booking.terminalId);
     }
+    const returnLeg = await returnLegOf(ctx, booking._id);
+    if (returnLeg && (returnLeg.status === "pending_payment" || (returnLeg.status === "offering" && returnLeg.dispatchScheduled))) {
+      await ctx.db.patch("bookings", returnLeg._id, { status: "cancelled" });
+      if (returnLeg.status === "offering") credited += await refundToCredit(ctx, returnLeg);
+    }
     return { credited };
   },
 });
@@ -244,6 +318,7 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     tour: tour ? { _id: tour._id, stops: tour.stops, durationHours: tour.durationHours, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, returnFee: tour.returnFee } : null,
     overtime: b.overtime ?? null,
     requestedByResort: b.requestedByResortId !== undefined,
+    returnOf: b.returnOf ?? null,
   };
 }
 
@@ -251,12 +326,13 @@ export const get = query({
   args: { bookingId: v.id("bookings") },
   handler: async (ctx, args) => {
     const { booking } = await ownBooking(ctx, args.bookingId);
+    const returnLeg = await returnLegOf(ctx, booking._id);
     const payment = await ctx.db
       .query("payments")
       .withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id))
       .filter((q) => q.eq(q.field("status"), "paid"))
       .first();
-    return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null };
+    return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null, returnLeg: returnLeg ? await present(ctx, returnLeg) : null };
   },
 });
 

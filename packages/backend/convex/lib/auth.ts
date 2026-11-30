@@ -31,12 +31,18 @@ export async function requirePermission(ctx: QueryCtx, permission: Permission): 
 }
 
 /** For queries that should render "signed out" rather than throw. */
+/** The signed-in, non-suspended profile, or null. Suspended accounts read no private data. */
 export async function optionalProfile(ctx: QueryCtx): Promise<Doc<"profiles"> | null> {
+  const profile = await signedInProfile(ctx);
+  return profile?.suspended ? null : profile;
+}
+
+/** The signed-in profile even when suspended: only for showing the account its own status. */
+export async function signedInProfile(ctx: QueryCtx): Promise<Doc<"profiles"> | null> {
   const userId = await getAuthUserId(ctx);
   if (userId === null) return null;
-  const profile = await ctx.db
+  return await ctx.db
     .query("profiles")
     .withIndex("by_userId", (q) => q.eq("userId", userId))
     .unique();
-  return profile?.suspended ? null : profile;
 }

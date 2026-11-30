@@ -59,3 +59,22 @@ export function oneWayQuote(
   if (from !== terminalPlace || !table.entries.some((entry) => entry.destinationId === to)) return null;
   return quoteRide(table, to, config);
 }
+
+/**
+ * The way back of a two-way ride (`from` → `to` is the way there). An explicit reverse route wins;
+ * otherwise the official fare of the way there applies, because a TODA fare zone is the same in both
+ * directions (to confirm with TODA, Q1). The quote is for travelling `to` → `from`.
+ */
+export function returnQuote(
+  table: FareTableVersion & { routes?: Doc<"fareTables">["routes"] },
+  config: TenantConfig,
+  from: string,
+  to: string,
+) {
+  const reverse = oneWayQuote(table, config, to, from);
+  if (reverse) return reverse;
+  const there = oneWayQuote(table, config, from, to);
+  if (!there) return null;
+  return quoteRide({ ...table, entries: [{ destinationId: from, destinationName: "", fare: there.fare }] }, from, config);
+}
+
