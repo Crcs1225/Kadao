@@ -13,18 +13,19 @@ type Order = FunctionReturnType<typeof api.restaurantOrders.inbox>[number];
 type EventRow = FunctionReturnType<typeof api.restaurantEvents.inbox>[number];
 
 const HOW = { dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" } as const;
+const NEXT_LABEL: Record<string, string> = { preparing: "Start preparing", cooking: "Start cooking", ready: "Mark ready", out_for_delivery: "Out for delivery" };
 
 const GROUPS = [
   { id: "new", label: "New", statuses: ["requested"] },
-  { id: "active", label: "Confirmed and cooking", statuses: ["confirmed", "preparing"] },
+  { id: "active", label: "In the kitchen", statuses: ["confirmed", "preparing", "cooking", "ready", "out_for_delivery"] },
   { id: "done", label: "Done", statuses: ["served", "no_show", "declined", "expired", "cancelled"] },
 ] as const;
 
 const TONE: Record<string, "primary" | "success" | "warning" | "danger" | "neutral"> = {
-  requested: "warning", confirmed: "primary", preparing: "primary", served: "success", no_show: "danger", declined: "neutral", expired: "neutral", cancelled: "neutral",
+  requested: "warning", confirmed: "primary", preparing: "primary", cooking: "primary", ready: "success", out_for_delivery: "primary", served: "success", no_show: "danger", declined: "neutral", expired: "neutral", cancelled: "neutral",
 };
 const LABEL: Record<string, string> = {
-  requested: "Waiting for you", confirmed: "Confirmed", preparing: "Preparing", served: "Served", no_show: "No-show", declined: "Declined", expired: "Expired (not answered)", cancelled: "Cancelled by customer",
+  requested: "Waiting for you", confirmed: "Confirmed", preparing: "Preparing (customer can still cancel)", cooking: "Cooking", ready: "Ready", out_for_delivery: "Out for delivery", served: "Served", no_show: "No-show", declined: "Declined", expired: "Expired (not answered)", cancelled: "Cancelled by customer",
 };
 
 /** P2-13: the restaurant's pre-orders. Customers appear by first name only. */
@@ -35,7 +36,7 @@ export function RestaurantOrders() {
   const count = (id: string) => (orders ?? []).filter((o) => (GROUPS.find((g) => g.id === id)!.statuses as readonly string[]).includes(o.status)).length;
   return (
     <Section title="Pre-orders">
-      <p className="mb-3 text-sm text-muted">Customers pay the whole order online; the money is held for you and released when you mark the order served (or no-show after you started preparing). Declining or not answering in time refunds the customer in full.</p>
+      <p className="mb-3 text-sm text-muted">Customers pay the whole order online; the money is held for you and released when you mark the order served (or no-show once cooking started). Move each order through preparing, cooking and ready: the customer sees every step and can cancel only until you start cooking. Declining or not answering in time refunds the customer in full.</p>
       <div role="group" aria-label="Order status" className="mb-4 flex flex-wrap gap-2">
         {GROUPS.map((g) => (
           <button key={g.id} type="button" aria-pressed={group === g.id} onClick={() => setGroup(g.id)} className={group === g.id ? btn.primary : btn.outline}>{g.label} ({count(g.id)})</button>
@@ -50,7 +51,7 @@ export function RestaurantOrders() {
 
 function OrderCard({ o }: { o: Order }) {
   const respond = useMutation(api.restaurantOrders.respond);
-  const preparing = useMutation(api.restaurantOrders.markPreparing);
+  const advance = useMutation(api.restaurantOrders.advance);
   const complete = useMutation(api.restaurantOrders.complete);
   const { error, pending, run } = useAction();
   const [declining, setDeclining] = useState(false);
@@ -89,9 +90,9 @@ function OrderCard({ o }: { o: Order }) {
             </div>
           </div>
         ) : null}
-        {o.status === "confirmed" ? <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => preparing({ orderId: o._id }))}>Start preparing</button> : null}
-        {o.status === "confirmed" || o.status === "preparing" ? <button type="button" className={btn.soft} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "served" }))}>Served</button> : null}
-        {o.status === "preparing" ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</button> : null}
+        {o.next ? <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => advance({ orderId: o._id }))}>{NEXT_LABEL[o.next] ?? "Next step"}</button> : null}
+        {o.status === "ready" || o.status === "out_for_delivery" ? <button type="button" className={btn.soft} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "served" }))}>{{ dine_in: "Served", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment]}</button> : null}
+        {o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery" ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</button> : null}
       </div>
     </li>
   );

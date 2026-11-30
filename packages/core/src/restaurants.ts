@@ -89,3 +89,39 @@ export function serviceSettingsProblems(s: {
   if (s.eventDetails.trim().length > 600) problems.push("eventDetails");
   return problems;
 }
+
+// ───────────────────────── order phases (P2-13) ─────────────────────────
+
+/**
+ * Kitchen phases the customer follows live, like a food delivery app. The customer can cancel
+ * (full refund) until cooking starts; from cooking on the food is being made and stays paid,
+ * whether or not the customer comes. "Ready" means the customer can come any time.
+ */
+export type OrderStatus =
+  | "pending_payment" | "requested" | "confirmed" | "preparing" | "cooking" | "ready" | "out_for_delivery"
+  | "served" | "no_show" | "declined" | "expired" | "cancelled";
+
+/** The phases an order moves through after the restaurant accepts it, for each way of serving. */
+export function orderPhases(fulfillment: FulfillmentMethod): OrderStatus[] {
+  return fulfillment === "delivery"
+    ? ["confirmed", "preparing", "cooking", "ready", "out_for_delivery", "served"]
+    : ["confirmed", "preparing", "cooking", "ready", "served"];
+}
+
+/** The next kitchen phase the restaurant can move the order to (null when only "served" or "no-show" remain). */
+export function nextOrderPhase(status: OrderStatus, fulfillment: FulfillmentMethod): OrderStatus | null {
+  const phases = orderPhases(fulfillment);
+  const i = phases.indexOf(status);
+  if (i === -1) return null;
+  const next = phases[i + 1];
+  return next && next !== "served" ? next : null;
+}
+
+/** The customer can cancel for a full refund until cooking starts (TC-P2-13-02/03). */
+export const customerCanCancelOrder = (status: OrderStatus) => status === "requested" || status === "confirmed" || status === "preparing";
+
+/** Served needs the food ready (or out for delivery); a no-show needs the food already cooking (TC-P2-13-04). */
+export function canCloseOrder(status: OrderStatus, outcome: "served" | "no_show") {
+  if (outcome === "served") return status === "ready" || status === "out_for_delivery";
+  return status === "cooking" || status === "ready" || status === "out_for_delivery";
+}

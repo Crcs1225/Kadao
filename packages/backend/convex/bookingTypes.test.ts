@@ -62,7 +62,7 @@ describe("restaurant pre-orders (P2-13)", () => {
     await expect(tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(4), pax: 0, note: "", items: [{ menuItemId: k.rice._id, qty: 1 }] })).rejects.toThrow(/invalid_pax/);
   });
 
-  it("TC-P2-13-02/03 cancel before cooking refunds in full; once preparing it is refused", async () => {
+  it("TC-P2-13-02/03 cancel before cooking refunds in full; once cooking it is refused", async () => {
     const t = await seededBackend();
     const { tourist, orderId } = await paidOrder(t);
     await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "maya" });
@@ -75,18 +75,27 @@ describe("restaurant pre-orders (P2-13)", () => {
     const second = await paidOrder(t);
     await second.tourist.mutation(api.restaurantOrders.pay, { orderId: second.orderId, method: "gcash" });
     await owner.mutation(api.restaurantOrders.respond, { orderId: second.orderId, accept: true });
-    await owner.mutation(api.restaurantOrders.markPreparing, { orderId: second.orderId });
+    // Preparing (before cooking): still cancellable.
+    await owner.mutation(api.restaurantOrders.advance, { orderId: second.orderId });
+    expect((await second.tourist.query(api.restaurantOrders.get, { orderId: second.orderId })).canCancel).toBe(true);
+    await owner.mutation(api.restaurantOrders.advance, { orderId: second.orderId });
+    const cooking = await second.tourist.query(api.restaurantOrders.get, { orderId: second.orderId });
+    expect(cooking).toMatchObject({ status: "cooking", canCancel: false });
+    expect(cooking.phaseAt.cooking).toBeTypeOf("number");
     await expect(second.tourist.mutation(api.restaurantOrders.cancel, { orderId: second.orderId })).rejects.toThrow(/cannot_cancel/);
   });
 
-  it("TC-P2-13-04 a no-show after preparing releases the meal to the restaurant; nothing is refunded", async () => {
+  it("TC-P2-13-04 a no-show after cooking starts releases the meal to the restaurant; nothing is refunded", async () => {
     const t = await seededBackend();
     const { tourist, orderId } = await paidOrder(t);
     await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
     const owner = await signInAs(t, "restaurant");
     await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
     await expect(owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "no_show" })).rejects.toThrow(/invalid_order_step/);
-    await owner.mutation(api.restaurantOrders.markPreparing, { orderId });
+    await owner.mutation(api.restaurantOrders.advance, { orderId }); // preparing
+    await expect(owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "no_show" })).rejects.toThrow(/invalid_order_step/);
+    await owner.mutation(api.restaurantOrders.advance, { orderId }); // cooking
+    await expect(owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" })).rejects.toThrow(/invalid_order_step/);
     await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "no_show" });
     expect(await charge(t, orderId)).toMatchObject({ status: "released", refunded: 0 });
     expect((await owner.query(api.restaurantOrders.inbox, {})).find((o) => o._id === orderId)).toMatchObject({ status: "no_show", guestFirstName: "Marc" });

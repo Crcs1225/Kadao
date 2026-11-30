@@ -496,9 +496,15 @@ export default defineSchema({
     deliveryAddress: v.optional(v.string()),
     status: v.union(
       v.literal("pending_payment"), v.literal("requested"), v.literal("confirmed"), v.literal("preparing"),
+      v.literal("cooking"), v.literal("ready"), v.literal("out_for_delivery"),
       v.literal("served"), v.literal("no_show"), v.literal("declined"), v.literal("expired"), v.literal("cancelled"),
     ),
     chargeId: v.optional(v.id("gatewayCharges")),
+    /** When each phase started (ms), for the customer's live order tracker. */
+    phaseAt: v.optional(v.object({
+      confirmed: v.optional(v.number()), preparing: v.optional(v.number()), cooking: v.optional(v.number()),
+      ready: v.optional(v.number()), out_for_delivery: v.optional(v.number()), served: v.optional(v.number()),
+    })),
     /** The restaurant must accept or decline before this time, or the order expires (full refund). */
     respondBy: v.optional(v.number()),
     declineReason: v.optional(v.string()),

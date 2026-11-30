@@ -83,3 +83,28 @@ describe("restaurant services: pickup, delivery and events", () => {
     expect((await tourist.query(api.restaurantEvents.mine, {})).find((e) => e._id === eventId)?.status).toBe("cancelled");
   });
 });
+
+describe("order phases the customer follows", () => {
+  it("delivery goes preparing → cooking → ready → out for delivery → delivered, with a notice at each step", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const k = await find(t, "Kubo sa Dagat");
+    const orderId = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(4), pax: 1, note: "", fulfillment: "delivery", deliveryAddress: "Puerto del Sol, Patar", items: [{ menuItemId: k.item._id, qty: 1 }] });
+    await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
+    const owner = await signInAs(t, "restaurant");
+    await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
+    const seen = [];
+    for (let i = 0; i < 4; i++) {
+      await owner.mutation(api.restaurantOrders.advance, { orderId });
+      seen.push((await tourist.query(api.restaurantOrders.get, { orderId })).status);
+    }
+    expect(seen).toEqual(["preparing", "cooking", "ready", "out_for_delivery"]);
+    await expect(owner.mutation(api.restaurantOrders.advance, { orderId })).rejects.toThrow(/invalid_order_step/);
+    await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" });
+    const done = await tourist.query(api.restaurantOrders.get, { orderId });
+    expect(done.status).toBe("served");
+    expect(Object.keys(done.phaseAt).sort()).toEqual(["confirmed", "cooking", "out_for_delivery", "preparing", "ready", "served"]);
+    const titles = await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).map((n) => n.title));
+    expect(titles).toEqual(expect.arrayContaining(["Order cooking", "Order ready", "Order on the way"]));
+  });
+});

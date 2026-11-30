@@ -1,4 +1,4 @@
-import { CheckoutInputError, DEFAULT_FULFILLMENT, menuItemOrderable, offersFulfillment, quoteRestaurantOrder } from "@kadao/core";
+import { canCloseOrder, CheckoutInputError, customerCanCancelOrder, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -46,6 +46,8 @@ async function present(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
   return {
     _id: o._id, _creationTime: o._creationTime, code: o.code, status: o.status, date: o.date, time: o.time, pax: o.pax, note: o.note,
     fulfillment: o.fulfillment ?? "dine_in", deliveryAddress: o.deliveryAddress ?? null,
+    phases: orderPhases(o.fulfillment ?? "dine_in"), phaseAt: o.phaseAt ?? {},
+    canCancel: customerCanCancelOrder(o.status), next: nextOrderPhase(o.status, o.fulfillment ?? "dine_in"),
     items: o.items.map((i) => ({ name: i.name, price: i.price, qty: i.qty })), quote: { ...o.quote, deliveryFee: o.quote.deliveryFee ?? 0 }, respondBy: o.respondBy ?? null,
     declineReason: o.declineReason ?? null,
     restaurant: { _id: o.restaurantId, name: r?.name ?? "Restaurant", address: r?.address ?? "", phone: r?.phone ?? null },
@@ -145,7 +147,7 @@ export const pay = mutation({
   },
 });
 
-/** TC-P2-13-02/03: cancel with a full refund until the restaurant starts preparing. */
+/** TC-P2-13-02/03: cancel with a full refund until the kitchen starts cooking. */
 export const cancel = mutation({
   args: { orderId: v.id("restaurantOrders") },
   handler: async (ctx, args) => {
@@ -154,7 +156,7 @@ export const cancel = mutation({
       await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
       return { refunded: null };
     }
-    if (o.status !== "requested" && o.status !== "confirmed") throw new ConvexError({ code: "cannot_cancel", status: o.status });
+    if (!customerCanCancelOrder(o.status)) throw new ConvexError({ code: "cannot_cancel", status: o.status });
     const refund = await refundInFull(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
     const r = await ctx.db.get("restaurants", o.restaurantId);
@@ -211,7 +213,7 @@ export const inbox = query({
     const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
     if (!r) return [];
     const rows = [];
-    for (const status of ["requested", "confirmed", "preparing", "served", "no_show", "declined", "expired", "cancelled"] as const) {
+    for (const status of ["requested", "confirmed", "preparing", "cooking", "ready", "out_for_delivery", "served", "no_show", "declined", "expired", "cancelled"] as const) {
       const docs = await ctx.db.query("restaurantOrders").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", status)).order("desc").take(50);
       for (const o of docs) {
         const guest = await ctx.db.get("profiles", o.touristId);
@@ -228,7 +230,7 @@ export const respond = mutation({
     const { o, r } = await ownerOrder(ctx, args.orderId);
     if (o.status !== "requested") throw new ConvexError({ code: "already_answered" });
     if (args.accept) {
-      await ctx.db.patch("restaurantOrders", o._id, { status: "confirmed" });
+      await ctx.db.patch("restaurantOrders", o._id, { status: "confirmed", phaseAt: { confirmed: Date.now() } });
       await notify(ctx, o, o.touristId, "Pre-order confirmed", `${r.name} confirmed your order ${o.code} for ${o.date} at ${o.time}.`);
       return null;
     }
@@ -241,26 +243,40 @@ export const respond = mutation({
   },
 });
 
-/** The kitchen starts: from now on the customer can no longer cancel. */
-export const markPreparing = mutation({
+const PHASE_NOTICE: Partial<Record<string, (o: Doc<"restaurantOrders">, name: string) => [string, string]>> = {
+  preparing: (o, name) => ["Order being prepared", `${name} is preparing order ${o.code}. You can still cancel for a full refund until cooking starts.`],
+  cooking: (o, name) => ["Order cooking", `${name} started cooking order ${o.code}. It can no longer be cancelled.`],
+  ready: (o, name) => o.fulfillment === "pickup"
+    ? ["Order ready for pickup", `Order ${o.code} is ready at ${name}. Come any time to pick it up.`]
+    : o.fulfillment === "delivery"
+      ? ["Order ready", `Order ${o.code} is ready and will go out for delivery soon.`]
+      : ["Your table is ready", `Order ${o.code} is ready at ${name}. Come any time; show code ${o.code}.`],
+  out_for_delivery: (o, name) => ["Order on the way", `${name}'s rider is bringing order ${o.code} to ${o.deliveryAddress ?? "your address"}.`],
+};
+
+/** The kitchen moves the order to its next phase (preparing → cooking → ready → out for delivery). The customer is told each time. */
+export const advance = mutation({
   args: { orderId: v.id("restaurantOrders") },
+  returns: v.null(),
   handler: async (ctx, args) => {
-    const { o } = await ownerOrder(ctx, args.orderId);
-    if (o.status !== "confirmed") throw new ConvexError({ code: "invalid_order_step" });
-    await ctx.db.patch("restaurantOrders", o._id, { status: "preparing" });
+    const { o, r } = await ownerOrder(ctx, args.orderId);
+    const next = nextOrderPhase(o.status, o.fulfillment ?? "dine_in");
+    if (!next) throw new ConvexError({ code: "invalid_order_step" });
+    await ctx.db.patch("restaurantOrders", o._id, { status: next, phaseAt: { ...o.phaseAt, [next]: Date.now() } });
+    const notice = PHASE_NOTICE[next]?.(o, r.name);
+    if (notice) await notify(ctx, o, o.touristId, notice[0], notice[1]);
     return null;
   },
 });
 
-/** Served, or no-show after preparing (TC-P2-13-04): either way the meal is released to the restaurant. */
+/** Served (picked up / delivered) once ready, or no-show once cooking (TC-P2-13-04): either way the meal is released to the restaurant. */
 export const complete = mutation({
   args: { orderId: v.id("restaurantOrders"), outcome: v.union(v.literal("served"), v.literal("no_show")) },
   handler: async (ctx, args) => {
     const { o } = await ownerOrder(ctx, args.orderId);
-    const allowed = args.outcome === "served" ? o.status === "confirmed" || o.status === "preparing" : o.status === "preparing";
-    if (!allowed) throw new ConvexError({ code: "invalid_order_step" });
+    if (!canCloseOrder(o.status, args.outcome)) throw new ConvexError({ code: "invalid_order_step" });
     await releaseToBusiness(ctx, o.chargeId!);
-    await ctx.db.patch("restaurantOrders", o._id, { status: args.outcome });
+    await ctx.db.patch("restaurantOrders", o._id, { status: args.outcome, ...(args.outcome === "served" ? { phaseAt: { ...o.phaseAt, served: Date.now() } } : {}) });
     return null;
   },
 });
