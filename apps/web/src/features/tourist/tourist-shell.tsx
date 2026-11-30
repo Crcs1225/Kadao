@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { BedDouble, Bell, Car, Compass, Heart, KeyRound, LayoutDashboard, LifeBuoy, ListChecks, LogOut, Map as MapIcon, Radio, UserCheck, UtensilsCrossed, Wallet } from "lucide-react";
+import { BedDouble, Bell, Car, Compass, Heart, KeyRound, LayoutDashboard, LifeBuoy, ListChecks, LogOut, Map as MapIcon, Radio, UtensilsCrossed, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -21,7 +21,6 @@ const NAV = [
   { href: "/dashboard/stays", label: "Stays", icon: BedDouble },
   { href: "/dashboard/live", label: "Live map", icon: Radio },
   { href: "/dashboard/bookings", label: "My bookings", icon: ListChecks },
-  { href: "/dashboard/guides", label: "Guide tours", icon: UserCheck },
   { href: "/discover", label: "Explore Bolinao", icon: Compass },
   { href: "/dashboard/wallet", label: "Wallet", icon: Wallet },
   { href: "/dashboard/favorites", label: "Favorites", icon: Heart },
@@ -36,7 +35,8 @@ const NAV = [
 export function TouristShell({ children }: { children: React.ReactNode }) {
   const profile = useQuery(api.me.profile, {});
   const pathname = usePathname();
-  const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
+  // Tours covers both tabs: tricycle packages and local guides.
+  const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`) || (href === "/dashboard/tours" && pathname.startsWith("/dashboard/guides")));
 
   const nav = (
     <>

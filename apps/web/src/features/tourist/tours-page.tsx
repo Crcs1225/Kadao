@@ -15,6 +15,7 @@ import { HeartButton } from "@/features/favorites/heart-button";
 import { PickupSchedule, usePickupSchedule } from "./pickup-schedule";
 import { RidePlacePicker } from "./ride-place-picker";
 import { TourItinerary } from "./tour-itinerary";
+import { ToursTabs } from "./tours-tabs";
 import { button, card, ErrorNote, FareBreakdown, input, PageTitle } from "./tourist-ui";
 
 function fitsBeforeCutoff(date: string, cutoff: string, durationHours: number, pickupAt: number | null, now = Date.now()) {
@@ -64,7 +65,8 @@ export function ToursPage() {
 
   return (
     <div className="min-w-0">
-      <PageTitle title="Tours & arkila">Choose a package, preview its stops, and pick when your TODA driver should meet you.</PageTitle>
+      <PageTitle title="Tours">Hire a TODA tricycle for a tour package, or book an LGU-certified local guide.</PageTitle>
+      <ToursTabs />
 
       <div className="grid items-start gap-6 xl:grid-cols-5">
         <section aria-labelledby="tour-packages" className="min-w-0 space-y-4 xl:col-span-3">
