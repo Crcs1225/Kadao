@@ -34,7 +34,8 @@ describe("restaurant pre-orders (P2-13)", () => {
     const tourist = await signInAs(t, "tourist");
     const k = await kubo(t);
     const orderId = await tourist.mutation(api.restaurantOrders.create, {
-      restaurantId: k.restaurantId, ...visit(4), pax: 3, note: "Window table please",
+      // Two hours ahead: inside the window when the kitchen may start cooking.
+      restaurantId: k.restaurantId, ...visit(2), pax: 3, note: "Window table please",
       items: [{ menuItemId: k.bangus._id, qty: 2 }, { menuItemId: k.rice._id, qty: 3 }],
     });
     return { tourist, k, orderId };
@@ -96,6 +97,9 @@ describe("restaurant pre-orders (P2-13)", () => {
     await expect(owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "no_show" })).rejects.toThrow(/invalid_order_step/);
     await owner.mutation(api.restaurantOrders.advance, { orderId }); // cooking
     await expect(owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" })).rejects.toThrow(/invalid_order_step/);
+    // Not before the visit time (+30 min): the customer may still come.
+    await expect(owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "no_show" })).rejects.toThrow(/too_early_for_no_show/);
+    vi.useFakeTimers({ now: Date.now() + 3 * HOUR, toFake: ["Date"] });
     await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "no_show" });
     expect(await charge(t, orderId)).toMatchObject({ status: "released", refunded: 0 });
     expect((await owner.query(api.restaurantOrders.inbox, {})).find((o) => o._id === orderId)).toMatchObject({ status: "no_show", guestFirstName: "Marc" });
@@ -143,7 +147,8 @@ describe("restaurant pre-orders (P2-13)", () => {
 });
 
 describe("stay deposits (P2-04)", () => {
-  it("fixes the deposit at request, takes it only after the resort confirms, and releases it to the resort", async () => {
+  afterEach(() => vi.useRealTimers());
+  it("fixes the deposit at request, takes it only after the resort confirms, holds it until the stay is completed", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const { resortId, roomId } = await t.run(async (ctx) => {
@@ -170,7 +175,39 @@ describe("stay deposits (P2-04)", () => {
     expect(after).toMatchObject({ depositPaid: true, depositDue: false, payment: { method: "card" } });
     await expect(tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: stayId, method: "gcash" })).rejects.toThrow(/already_paid/);
     const c = await t.run(async (ctx) => (await ctx.db.query("gatewayCharges").collect()).find((g) => g.subject.id === stayId)!);
-    expect(c).toMatchObject({ status: "released", businessShare: stay.stayQuote!.deposit, kadaoFee: 1000 });
+    // Q22: held until the stay is completed, so an approved refund can still go back to the guest.
+    expect(c).toMatchObject({ status: "held", businessShare: stay.stayQuote!.deposit, kadaoFee: 1000 });
+    await expect(owner.mutation(api.resorts.completeStay, { resortBookingId: stayId })).rejects.toThrow(/stay_completion_unavailable/);
+    vi.useFakeTimers({ now: Date.now() + 6 * 24 * HOUR, toFake: ["Date"] });
+    await owner.mutation(api.resorts.completeStay, { resortBookingId: stayId });
+    const released = await t.run(async (ctx) => (await ctx.db.get("gatewayCharges", c._id))!);
+    expect(released.status).toBe("released");
+  });
+
+  it("releases a deposit the place never marked completed, and refuses a deposit once the owner is suspended", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const owner = await signInAs(t, "resort");
+    const { resortId, roomId, ownerId } = await t.run(async (ctx) => {
+      const p = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "resort")).unique())!;
+      const resort = (await ctx.db.query("resorts").filter((q) => q.eq(q.field("ownerId"), p._id)).first())!;
+      const room = (await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).first())!;
+      return { resortId: resort._id, roomId: room._id, ownerId: p._id };
+    });
+    const book = async (from: number) => {
+      const id = await tourist.mutation(api.resorts.request, { resortId, roomId, checkIn: localDate(Date.now() + from * 24 * HOUR), checkOut: localDate(Date.now() + (from + 1) * 24 * HOUR) });
+      await owner.mutation(api.resorts.respond, { resortBookingId: id, confirm: true });
+      return id;
+    };
+    const first = await book(2);
+    await tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: first, method: "gcash" });
+    await t.mutation(internal.resorts.settleStayDeposit, { resortBookingId: first });
+    const settled = await t.run(async (ctx) => (await ctx.db.get("gatewayCharges", (await ctx.db.get("resortBookings", first))!.chargeId!))!);
+    expect(settled.status).toBe("released");
+
+    const second = await book(4);
+    await t.run(async (ctx) => ctx.db.patch("profiles", ownerId, { suspended: true }));
+    await expect(tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: second, method: "gcash" })).rejects.toThrow(/resort_not_on_kadao/);
   });
 });
 

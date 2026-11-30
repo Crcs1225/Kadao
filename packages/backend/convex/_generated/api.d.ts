@@ -14,6 +14,7 @@ import type * as adminAnalytics from "../adminAnalytics.js";
 import type * as adminUsers from "../adminUsers.js";
 import type * as auth from "../auth.js";
 import type * as bookings from "../bookings.js";
+import type * as businessDashboard from "../businessDashboard.js";
 import type * as catalog from "../catalog.js";
 import type * as crons from "../crons.js";
 import type * as data from "../data.js";
@@ -65,6 +66,7 @@ declare const fullApi: ApiFromModules<{
   adminUsers: typeof adminUsers;
   auth: typeof auth;
   bookings: typeof bookings;
+  businessDashboard: typeof businessDashboard;
   catalog: typeof catalog;
   crons: typeof crons;
   data: typeof data;

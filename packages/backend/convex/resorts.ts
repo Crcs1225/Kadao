@@ -28,6 +28,9 @@ export function assertStay(checkIn: string, checkOut: string) {
   if (checkIn < today || n < 1 || n > MAX_STAY_NIGHTS) throw new ConvexError({ code: "invalid_dates" });
 }
 
+/** A deposit still held this long after check-out (noon) is released to the place. */
+const SETTLE_STAY_AFTER_MS = 2 * DAY_MS;
+
 /** A tourist may have at most this many unanswered requests and inquiries open at one resort (owner inbox flood). */
 const MAX_OPEN_PER_RESORT = 3;
 
@@ -179,15 +182,19 @@ export const payStayDeposit = idempotentMutation("resorts.payStayDeposit", {
     // Past check-in (or completed), the guest pays the place directly.
     if (b.completedAt !== undefined || b.checkIn < localDate(Date.now())) throw new ConvexError({ code: "deposit_window_closed" });
     const resort = (await ctx.db.get("resorts", b.resortId))!;
+    // The place must still be on Kadao (owner active) to take the guest's money.
+    if (!(await availableResortOwner(ctx, resort))) throw new ConvexError({ code: "resort_not_on_kadao" });
     const result = await chargeWithSplit(ctx, {
       tenantId: b.tenantId, profileId: me._id, subject: { kind: "stay", id: b._id }, business: { kind: "resort", id: resort._id },
       method: args.method, businessShare: b.stayQuote.deposit, kadaoFee: b.stayQuote.bookingFee, code: b._id.slice(-6).toUpperCase(),
       simulateFailure: args.simulateFailure,
     });
     if (result.status === "failed") return { status: "failed" as const };
-    // The resort already confirmed: its deposit is released to it (cancellation terms are the resort's, Q15).
-    await releaseToBusiness(ctx, result.chargeId);
+    // Q22: the deposit is held until the stay is completed, so a refund the admin approves can still
+    // go back to the guest. It is released when the place marks the stay completed, or automatically
+    // a few days after check-out.
     await ctx.db.patch("resortBookings", b._id, { chargeId: result.chargeId });
+    await ctx.scheduler.runAt(Date.parse(`${b.checkOut}T12:00:00+08:00`) + SETTLE_STAY_AFTER_MS, internal.resorts.settleStayDeposit, { resortBookingId: b._id });
     if (resort.ownerId) await notifyProfile(ctx, resort.ownerId, resort.tenantId, "Deposit paid", `The guest paid the deposit for ${b.checkIn} to ${b.checkOut}. The rest is paid at check-in.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
   },
@@ -357,6 +364,20 @@ export const completeStay = mutation({
       throw new ConvexError({ code: "stay_completion_unavailable" });
     }
     if (stay.completedAt === undefined) await ctx.db.patch("resortBookings", stay._id, { completedAt: now });
+    // The stay happened: the held deposit goes to the place.
+    if (stay.chargeId) await releaseToBusiness(ctx, stay.chargeId);
+    return null;
+  },
+});
+
+/** Releases a deposit still held after check-out when the place never marked the stay completed. */
+export const settleStayDeposit = internalMutation({
+  args: { resortBookingId: v.id("resortBookings") },
+  returns: v.null(),
+  handler: async (ctx, { resortBookingId }) => {
+    const stay = await ctx.db.get("resortBookings", resortBookingId);
+    if (!stay?.chargeId || stay.status !== "confirmed") return null;
+    await releaseToBusiness(ctx, stay.chargeId);
     return null;
   },
 });

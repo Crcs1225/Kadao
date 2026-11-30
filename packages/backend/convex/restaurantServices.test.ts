@@ -33,7 +33,7 @@ describe("restaurant services: pickup, delivery and events", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const k = await find(t, "Kubo sa Dagat");
-    const base = { restaurantId: k.restaurantId, ...visit(4), pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] };
+    const base = { restaurantId: k.restaurantId, ...visit(2), pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] };
     await expect(tourist.mutation(api.restaurantOrders.create, { ...base, fulfillment: "delivery", deliveryAddress: "" })).rejects.toThrow(/invalid_delivery_address/);
     const orderId = await tourist.mutation(api.restaurantOrders.create, { ...base, fulfillment: "delivery", deliveryAddress: "Room 4, Puerto del Sol, Patar" });
     const o = await tourist.query(api.restaurantOrders.get, { orderId });
@@ -48,8 +48,8 @@ describe("restaurant services: pickup, delivery and events", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const p = await find(t, "Bolinao Bay Pavilion");
-    await expect(tourist.mutation(api.restaurantOrders.create, { restaurantId: p.restaurantId, ...visit(4), pax: 2, note: "", items: [{ menuItemId: p.item._id, qty: 1 }] })).rejects.toThrow(/fulfillment_unavailable/);
-    const id = await tourist.mutation(api.restaurantOrders.create, { restaurantId: p.restaurantId, ...visit(4), pax: 1, note: "", fulfillment: "pickup", items: [{ menuItemId: p.item._id, qty: 1 }] });
+    await expect(tourist.mutation(api.restaurantOrders.create, { restaurantId: p.restaurantId, ...visit(2), pax: 2, note: "", items: [{ menuItemId: p.item._id, qty: 1 }] })).rejects.toThrow(/fulfillment_unavailable/);
+    const id = await tourist.mutation(api.restaurantOrders.create, { restaurantId: p.restaurantId, ...visit(2), pax: 1, note: "", fulfillment: "pickup", items: [{ menuItemId: p.item._id, qty: 1 }] });
     expect((await tourist.query(api.restaurantOrders.get, { orderId: id })).quote.deliveryFee).toBe(0);
   });
 
@@ -90,7 +90,7 @@ describe("order phases the customer follows", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const k = await find(t, "Kubo sa Dagat");
-    const orderId = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(4), pax: 1, note: "", fulfillment: "delivery", deliveryAddress: "Puerto del Sol, Patar", items: [{ menuItemId: k.item._id, qty: 1 }] });
+    const orderId = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(2), pax: 1, note: "", fulfillment: "delivery", deliveryAddress: "Puerto del Sol, Patar", items: [{ menuItemId: k.item._id, qty: 1 }] });
     await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
     const owner = await signInAs(t, "restaurant");
     await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
@@ -149,7 +149,7 @@ describe("bug sweep: nothing is held or blocked forever", () => {
     const owner = await signInAs(t, "restaurant");
     const k = await find(t, "Kubo sa Dagat");
     const place = async () => {
-      const orderId = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(4), pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] });
+      const orderId = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(2), pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] });
       await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
       await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
       return orderId;
@@ -174,12 +174,12 @@ describe("bug sweep: nothing is held or blocked forever", () => {
     const k = await find(t, "Kubo sa Dagat");
     const base = { restaurantId: k.restaurantId, pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] };
     const ids: Id<"restaurantOrders">[] = [];
-    for (let i = 0; i < 3; i++) ids.push(await tourist.mutation(api.restaurantOrders.create, { ...base, ...visit(4) }));
-    await expect(tourist.mutation(api.restaurantOrders.create, { ...base, ...visit(4) })).rejects.toThrow(/too_many_unpaid/);
+    for (let i = 0; i < 3; i++) ids.push(await tourist.mutation(api.restaurantOrders.create, { ...base, ...visit(2) }));
+    await expect(tourist.mutation(api.restaurantOrders.create, { ...base, ...visit(2) })).rejects.toThrow(/too_many_unpaid/);
     // Move one visit into the past few minutes: it can no longer be paid.
     const soon = visit(0.1);
     await t.run((ctx) => ctx.db.patch("restaurantOrders", ids[0]!, soon));
-    await tourist.mutation(api.restaurantOrders.create, { ...base, ...visit(4) });
+    await tourist.mutation(api.restaurantOrders.create, { ...base, ...visit(2) });
     expect((await t.run((ctx) => ctx.db.get("restaurantOrders", ids[0]!)))!.status).toBe("cancelled");
   });
 
@@ -205,7 +205,7 @@ describe("code review fixes", () => {
     const tourist = await signInAs(t, "tourist");
     const owner = await signInAs(t, "restaurant");
     const k = await find(t, "Kubo sa Dagat");
-    const orderId = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(4), pax: 1, note: "", fulfillment: "delivery", deliveryAddress: "Puerto del Sol, Patar", items: [{ menuItemId: k.item._id, qty: 1 }] });
+    const orderId = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(2), pax: 1, note: "", fulfillment: "delivery", deliveryAddress: "Puerto del Sol, Patar", items: [{ menuItemId: k.item._id, qty: 1 }] });
     await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
     await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
     for (let i = 0; i < 3; i++) await owner.mutation(api.restaurantOrders.advance, { orderId }); // ready
@@ -217,7 +217,7 @@ describe("code review fixes", () => {
     const titles = await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).map((n) => n.title));
     expect(titles).toContain("Delivered: " + (await tourist.query(api.restaurantOrders.get, { orderId })).code);
 
-    const unpaid = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(4), pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] });
+    const unpaid = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(2), pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] });
     await t.run(async (ctx) => {
       const p = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "restaurant")).unique())!;
       await ctx.db.patch("profiles", p._id, { suspended: true });

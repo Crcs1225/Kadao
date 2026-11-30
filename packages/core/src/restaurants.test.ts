@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { pesos } from "./money";
-import { canCloseOrder, customerCanCancelOrder, inServiceArea, priceStay, DEFAULT_FULFILLMENT, menuItemOrderable, menuItemProblems, nextOrderPhase, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "./restaurants";
+import { canCloseOrder, canRecordNoShow, canStartCooking, customerCanCancelOrder, inServiceArea, priceStay, DEFAULT_FULFILLMENT, menuItemOrderable, menuItemProblems, nextOrderPhase, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "./restaurants";
 
 const item = { name: "Grilled bangus", description: "Milkfish with garlic rice", category: "Mains", price: pesos(280), serves: 1 };
 
@@ -76,5 +76,20 @@ describe("order phases", () => {
     expect(priceStay({ nightlyRate: 150000, checkIn: "2026-12-03", checkOut: "2026-12-06", promos }).promoName).toBe("Rainy");
     expect(inServiceArea(16.39, 119.89)).toBe(true);
     expect(inServiceArea(40.7, -74)).toBe(false);
+  });
+});
+
+describe("kitchen timing (fair to the customer)", () => {
+  const visit = Date.parse("2026-12-01T18:00:00+08:00");
+  const H = 60 * 60 * 1000;
+  it("lets cooking start only in the last 3 hours before the visit", () => {
+    expect(canStartCooking(visit, visit - 4 * H)).toBe(false);
+    expect(canStartCooking(visit, visit - 3 * H)).toBe(true);
+    expect(canStartCooking(visit, visit + H)).toBe(true);
+  });
+  it("lets a no-show be recorded only 30 minutes after the visit time", () => {
+    expect(canRecordNoShow(visit, visit)).toBe(false);
+    expect(canRecordNoShow(visit, visit + 29 * 60 * 1000)).toBe(false);
+    expect(canRecordNoShow(visit, visit + 30 * 60 * 1000)).toBe(true);
   });
 });

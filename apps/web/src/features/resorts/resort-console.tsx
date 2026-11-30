@@ -2,21 +2,21 @@
 
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
-import { BedDouble, CalendarDays, CarFront, ShieldCheck } from "lucide-react";
+import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
-import { DashboardColumns, DashboardMetric } from "@/components/ui/dashboard";
-
-import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { DashboardColumns } from "@/components/ui/dashboard";
+import { Alert, btn, field, PageHeader, Pill, Section } from "@/components/ui/console-ui";
+import { Loading, PageLoading } from "@/components/ui/loading";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
+import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaAt, manilaDate, manilaToday, peso } from "@/lib/format";
 
-import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { ResortLocationForm } from "./resort-location-form";
-
 import { StayOwnerTools } from "./stay-owner-tools";
-import { Loading, PageLoading } from "@/components/ui/loading";
+
+export type ResortSection = "bookings" | "rooms" | "listing";
 
 const PICKUP_STATUS: Record<string, string> = {
   offering: "Finding a TODA driver",
@@ -26,17 +26,61 @@ const PICKUP_STATUS: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-/** D-08: resort owner console — listing, rooms, requests, and TODA pick-ups for confirmed guests. */
-export function ResortConsole() {
+const HEADERS: Record<ResortSection, { title: string; summary: string }> = {
+  bookings: { title: "Bookings", summary: "Answer guest requests and inquiries, follow confirmed stays and TODA pick-ups." },
+  rooms: { title: "Rooms & offers", summary: "Room types, rates, how many of each, and stay promotions." },
+  listing: { title: "Listing", summary: "What guests see, your map location, deposit and permit status." },
+};
+
+/** D-08: one page of the resort owner's dashboard (the overview lives in resort-overview.tsx). */
+export function ResortConsole({ section }: { section: ResortSection }) {
   const d = useQuery(api.resorts.dashboard, { onDate: manilaToday() });
+  if (d === undefined) return <PageLoading />;
+  return (
+    <div className="mx-auto max-w-[88rem] space-y-5">
+      <PageHeader {...HEADERS[section]} />
+      {section === "bookings" ? <BookingsPage d={d} /> : null}
+      {section === "rooms" ? <StayOwnerTools resort={d.resort} rooms={d.rooms} part="rooms" /> : null}
+      {section === "listing" ? <ListingPage d={d} /> : null}
+    </div>
+  );
+}
+
+type Dashboard = FunctionReturnType<typeof api.resorts.dashboard>;
+
+function ListingPage({ d }: { d: Dashboard }) {
+  const tier = TIER_PILL[d.resort.tier];
+  return (
+    <>
+      <Section title="Verification">
+        <div className="space-y-2 text-sm">
+          <p className="flex items-center gap-2">
+            <Pill tone={tier.tone}>{tier.label}</Pill> <span className="text-muted">{d.resort.rating} ★</span>
+          </p>
+          <p className="text-muted">
+            {d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "?"}.` : d.resort.permit ? "Business permit in process: guests can only send inquiries." : "No business permit on file: guests can only send inquiries."} Permit changes are recorded by the Kadao admin.
+          </p>
+        </div>
+      </Section>
+      <StayOwnerTools resort={d.resort} rooms={d.rooms} part="listing" />
+      <Section title="Location and deposit">
+        <ResortLocationForm location={d.resort.location} />
+        <DepositForm current={d.resort.depositPercent} />
+      </Section>
+    </>
+  );
+}
+
+function BookingsPage({ d }: { d: Dashboard }) {
   const respond = useMutation(api.resorts.respond);
   const completeStay = useMutation(api.resorts.completeStay);
   const confirmedPage = usePaginatedQuery(api.resorts.confirmedStayPage, {}, { initialNumItems: 15 });
   const requestPickup = useMutation(api.resorts.requestPickup);
+  const replyInquiry = useMutation(api.resorts.replyInquiry);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
-  const replyInquiry = useMutation(api.resorts.replyInquiry);
   const [replies, setReplies] = useState<Record<string, string>>({});
+  const today = manilaToday();
 
   const act = (id: string, fn: () => Promise<unknown>) => {
     setError(null);
@@ -46,8 +90,6 @@ export function ResortConsole() {
       .finally(() => setPending(null));
   };
 
-  if (d === undefined) return <PageLoading />;
-  const tier = TIER_PILL[d.resort.tier];
   const open = d.requests.filter((r) => r.status === "requested" || (r.status === "inquiry" && !r.reply));
   const confirmed = d.requests.filter((r) => r.status === "confirmed");
   const declined = d.requests.filter((r) => r.status === "declined");
@@ -56,84 +98,20 @@ export function ResortConsole() {
     const date = manilaDate(manilaAt(offset, 12));
     return { date, arrivals: confirmed.filter((stay) => stay.checkIn === date).length };
   });
-  const metrics = [
-    { title: "Room types", value: d.rooms.length, icon: BedDouble, tone: "bg-primary-soft text-primary" },
-    { title: "Awaiting response", value: open.length, icon: CalendarDays, tone: "bg-accent/25 text-ink" },
-    { title: "Active pickups", value: activePickups.length, icon: CarFront, tone: "bg-danger-soft text-danger" },
-    { title: "Verification", value: tier.label, icon: ShieldCheck, tone: "bg-success-soft text-success" },
-  ];
 
   return (
-    <div className="mx-auto max-w-[88rem] space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{d.resort.name}</h1>
-          <p className="mt-1 text-sm text-muted">Manage guest requests and coordinate TODA pickups.</p>
-        </div>
-        <a href="#guest-requests" className={btn.primary}>Review guest requests</a>
-      </header>
+    <>
       {error ? <Alert>{error}</Alert> : null}
-
-      <section aria-label="Resort overview" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map(({ title, value, icon: Icon, tone }) => (
-          <DashboardMetric key={title} label={title} value={value} icon={<span className={`grid size-9 place-items-center rounded-xl ${tone}`}><Icon size={18} aria-hidden="true" /></span>} />
-        ))}
-      </section>
-
       <DashboardColumns>
         <div className="min-w-0 space-y-5 lg:col-span-2">
-          <Section title="Upcoming arrivals">
-            <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
-              {week.map(({ date, arrivals }) => (
-                <li key={date} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                  <time dateTime={date} className="block font-semibold text-ink">
-                    {new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(date))}
-                  </time>
-                  <span className="text-muted">{arrivals} {arrivals === 1 ? "arrival" : "arrivals"}</span>
-                </li>
-              ))}
-            </ol>
-          </Section>
-
-          <div className="grid gap-5 md:grid-cols-2">
-            <Section title="Listing">
-              <div className="space-y-2 text-sm">
-                <p className="flex items-center gap-2">
-                  <Pill tone={tier.tone}>{tier.label}</Pill> <span className="text-muted">{d.resort.rating} ★</span>
-                </p>
-                <p className="text-muted">{d.resort.description}</p>
-                <p className="text-xs text-muted">
-                  {d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "?"}.` : d.resort.permit ? "Business permit in process: guests can only send inquiries." : "No business permit on file: guests can only send inquiries."} Permit changes are recorded by the admin.
-                </p>
-              </div>
-              <ResortLocationForm location={d.resort.location} />
-              <DepositForm current={d.resort.depositPercent} />
-            </Section>
-            <Section title="Rooms" count={d.rooms.length}>
-              <ul className="divide-y divide-line text-sm">
-                {d.rooms.map((r) => (
-                  <li key={r._id} className="flex justify-between py-2">
-                    <span>
-                      {r.name} <span className="text-xs text-muted">· up to {r.capacity}</span>
-                    </span>
-                    <b>{peso(r.nightlyRate)} / night</b>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          </div>
-
-          <StayOwnerTools resort={d.resort} rooms={d.rooms} />
-
-          <div id="guest-requests" className="scroll-mt-20">
           <Section title="New requests and inquiries" count={open.length}>
             {open.length === 0 ? <p className="text-sm text-muted">Nothing new.</p> : null}
             <ul className="divide-y divide-line">
               {open.map((r) => (
                 <li key={r._id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                  <span className="min-w-56 flex-1">
+                  <span className="min-w-0 flex-1 sm:min-w-56">
                     <b>{r.guestFirstName}</b> · {r.status === "inquiry" ? <Pill tone="primary">inquiry</Pill> : <>{r.roomName} · {r.checkIn} → {r.checkOut} ({r.nights} night{r.nights === 1 ? "" : "s"})</>}
-                    {r.stayPrice && <span className="block text-muted">{r.guests} guests ? {peso(r.stayPrice.total)} total</span>}
+                    {r.stayPrice ? <span className="block text-muted">{r.guests} guests · {peso(r.stayPrice.total)} total</span> : null}
                     {r.message ? <span className="block text-muted">“{r.message}”</span> : null}
                   </span>
                   {r.status === "requested" ? (
@@ -141,15 +119,15 @@ export function ResortConsole() {
                       <button disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => respond({ resortBookingId: r._id, confirm: false }))}>
                         Decline
                       </button>
-                      <button disabled={pending !== null || r.checkIn < manilaToday()} className={btn.primary} onClick={() => act(r._id, () => respond({ resortBookingId: r._id, confirm: true }))}>
+                      <button disabled={pending !== null || r.checkIn < today} className={btn.primary} onClick={() => act(r._id, () => respond({ resortBookingId: r._id, confirm: true }))}>
                         Confirm
                       </button>
                     </span>
                   ) : (
-                    <span className="flex w-full gap-2 md:w-auto">
+                    <span className="flex w-full flex-wrap gap-2 md:w-auto">
                       <input
                         aria-label={`Reply to ${r.guestFirstName}`}
-                        className={`${field} h-9 min-w-64 flex-1`}
+                        className={`${field} h-9 min-w-0 flex-1 sm:min-w-64`}
                         maxLength={1000}
                         placeholder="Reply to the guest"
                         value={replies[r._id] ?? ""}
@@ -168,25 +146,25 @@ export function ResortConsole() {
               ))}
             </ul>
           </Section>
-          </div>
 
           <Section title="Confirmed stays">
             {confirmedPage.status === "LoadingFirstPage" ? <Loading label="Loading confirmed stays…" /> : confirmedPage.results.length === 0 ? <p className="text-sm text-muted">No confirmed stays yet.</p> : null}
             <ul className="divide-y divide-line">
               {confirmedPage.results.map((r) => (
                 <li key={r._id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                  <span className="min-w-56 flex-1">
+                  <span className="min-w-0 flex-1 sm:min-w-56">
                     <b>{r.guestFirstName}</b> · {r.roomName} · {r.checkIn} → {r.checkOut}
+                    {r.depositPaid ? <span className="block text-xs text-success">Deposit paid online</span> : null}
                   </span>
                   {r.completedAt !== null ? (
                     <Pill tone="success">Completed</Pill>
-                  ) : r.checkOut <= manilaToday() ? (
+                  ) : r.checkOut <= today ? (
                     <button disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>
                       Mark completed
                     </button>
                   ) : r.pickupBookingId ? (
                     <Pill tone="success">Pick-up: {PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill>
-                  ) : r.checkIn === manilaToday() ? (
+                  ) : r.checkIn === today ? (
                     <button disabled={pending !== null} className={btn.soft} onClick={() => act(r._id, () => requestPickup({ resortBookingId: r._id }))}>
                       Request TODA pick-up
                     </button>
@@ -212,9 +190,21 @@ export function ResortConsole() {
             </Section>
           ) : null}
         </div>
-        <aside className="space-y-5">
-          {activePickups.length > 0 ? (
-            <Section title="Active TODA pickups" count={activePickups.length}>
+        <aside className="min-w-0 space-y-5">
+          <Section title="Arrivals this week">
+            <ol className="grid grid-cols-2 gap-2">
+              {week.map(({ date, arrivals }) => (
+                <li key={date} className="rounded-xl border border-line bg-cream px-3 py-2 text-sm">
+                  <time dateTime={date} className="block font-semibold text-ink">
+                    {new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(date))}
+                  </time>
+                  <span className="text-muted">{arrivals} {arrivals === 1 ? "arrival" : "arrivals"}</span>
+                </li>
+              ))}
+            </ol>
+          </Section>
+          <Section title="Active TODA pick-ups" count={activePickups.length}>
+            {activePickups.length === 0 ? <p className="text-sm text-muted">No pick-ups are under way.</p> : (
               <ul className="divide-y divide-line">
                 {activePickups.map((r) => (
                   <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -223,11 +213,11 @@ export function ResortConsole() {
                   </li>
                 ))}
               </ul>
-            </Section>
-          ) : <Section title="Active TODA pickups"><p className="text-sm text-muted">No pickups are under way.</p></Section>}
+            )}
+          </Section>
         </aside>
       </DashboardColumns>
-    </div>
+    </>
   );
 }
 
@@ -242,7 +232,7 @@ function DepositForm({ current }: { current: number | null }) {
     <div className="mt-4 rounded-input border border-line p-3 text-sm">
       <label className="block font-semibold text-ink" htmlFor="deposit-percent">Deposit for online bookings (%)</label>
       <p className="mb-2 text-xs text-muted">Guests pay this share of the stay online after you confirm, plus Kadao&apos;s booking fee; the rest at check-in. {current === null ? "Not set: the town default (30%) applies." : ""}</p>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <input id="deposit-percent" inputMode="numeric" className="h-10 w-24 rounded-input border border-line px-3" value={value} onChange={(e) => { setValue(e.target.value); setState("idle"); }} />
         <button type="button" className="min-h-10 rounded-input bg-primary px-3 font-bold text-white disabled:opacity-50" disabled={!valid || state === "saving"}
           onClick={() => { setState("saving"); save({ depositPercent: n }).then(() => setState("saved"), () => setState("error")); }}>
@@ -254,4 +244,3 @@ function DepositForm({ current }: { current: number | null }) {
     </div>
   );
 }
-

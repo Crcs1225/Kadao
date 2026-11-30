@@ -6,6 +6,8 @@ export interface ConsoleInfo {
   title: string;
   summary: string;
   features: string[];
+  /** Pages inside this console, shown under it in the menu (the first is the overview). */
+  sections?: { href: string; title: string }[];
 }
 
 /** One web app, one section per web role. Access will be gated by the signed-in user's role. */
@@ -15,6 +17,13 @@ export const CONSOLES: ConsoleInfo[] = [
     href: "/resort",
     title: "Resort dashboard",
     summary: "Listings, rooms, calendar and bookings for resort owners.",
+    sections: [
+      { href: "/resort", title: "Overview" },
+      { href: "/resort/bookings", title: "Bookings" },
+      { href: "/resort/rooms", title: "Rooms & offers" },
+      { href: "/resort/listing", title: "Listing" },
+      { href: "/resort/updates", title: "Updates" },
+    ],
     features: [
       "Listing with photos, room types, rates and house rules",
       "Business permit upload with expiry reminders",
@@ -27,11 +36,21 @@ export const CONSOLES: ConsoleInfo[] = [
     role: "restaurant",
     href: "/restaurant",
     title: "Restaurant dashboard",
-    summary: "Restaurant profile and menu (pre-orders and refund claims come next).",
+    summary: "Pre-orders, event inquiries, menu, riders and online takings for restaurant owners.",
     features: [
-      "Profile, opening hours and photo",
-      "Menu with prices, photos and sold-out switch",
+      "Overview: orders to answer, today's kitchen and online takings",
+      "Pre-orders through the kitchen phases; event inquiries",
+      "Menu with prices, photos and sold-out switch; own delivery riders",
       "Listed for tourists once the Kadao admin approves it",
+    ],
+    sections: [
+      { href: "/restaurant", title: "Overview" },
+      { href: "/restaurant/orders", title: "Orders" },
+      { href: "/restaurant/events", title: "Events" },
+      { href: "/restaurant/menu", title: "Menu" },
+      { href: "/restaurant/riders", title: "Riders" },
+      { href: "/restaurant/settings", title: "Settings" },
+      { href: "/restaurant/updates", title: "Updates" },
     ],
   },
   {

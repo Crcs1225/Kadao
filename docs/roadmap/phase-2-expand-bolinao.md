@@ -74,6 +74,8 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 **TC**
 - TC-P2-04-01 [auto] Given one room left, when two tourists book at once, then exactly one succeeds.
 - TC-P2-04-02 [auto] Given a resort's permit lapses, then new online bookings are blocked; existing ones remain.
+- TC-P2-04-03 [auto] Given a paid deposit, then it is held until the place marks the stay completed (or 2 days after check-out), so an admin-approved refund (Q22) can still go back to the guest; it is never released before check-out.
+- TC-P2-04-04 [auto] Given the place's owner account is suspended, then the guest cannot pay the deposit.
 
 ## P2-05 Cancellation fallback
 
@@ -239,6 +241,8 @@ Questions for PayMongo and Xendit (record answers under Q18):
 - TC-P2-13-05 [auto] Given a declined or expired request, then a full refund to the original payment method is requested.
 - TC-P2-13-06 [auto] Given a restaurant without a payout sub-account, when a tourist tries to pre-order, then it is refused.
 - TC-P2-13-07 [auto] Given Kadao credit, when paying a pre-order, then credit covers at most the booking fee.
+- TC-P2-13-08 [auto] Given an order, then the kitchen can mark it "cooking" only from 3 hours before the visit (until then the customer can still cancel for a full refund), and "no-show" only from 30 minutes after the visit time.
+- TC-P2-13-09 [auto] Given a restaurant that is pending or hidden, then no pre-order can be created there.
 
 ## P2-14 Restaurant refund claims with photo proof and escalation
 

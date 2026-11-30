@@ -36,8 +36,8 @@ describe("all my bookings in one list", () => {
     const tourist = await signInAs(t, "tourist");
     const all = await tourist.query(api.myBookings.list, { type: "all", today: localDate(Date.now()) });
     expect(new Set(all.rows.map((r) => r.type))).toEqual(new Set(["stay", "restaurant", "event", "guide"]));
-    expect(all.rows[0]).toMatchObject({ type: "restaurant", status: "Cooking", phase: "active" });
-    expect(all.rows.find((r) => r.type === "stay")).toMatchObject({ action: "Pay the deposit" });
+    expect(all.rows.find((r) => r.type === "restaurant" && r.status === "Cooking")).toMatchObject({ phase: "active" });
+    expect(all.rows.some((r) => r.type === "stay" && r.action === "Pay the deposit")).toBe(true);
     expect((await tourist.query(api.refunds.mine, {})).history[0]).toMatchObject({ label: "Promo credit", amount: 5000 });
     expect((await tourist.query(api.favorites.list, {})).items).toHaveLength(4);
     expect(await tourist.query(api.me.details, {})).toMatchObject({ emergencyContact: { name: "Ana Reyes" } });

@@ -50,7 +50,8 @@ function OwnerForm({ children, label, save, reset = false }: {
 
 const value = (data: FormData, name: string) => String(data.get(name) ?? "");
 
-export function StayOwnerTools({ resort, rooms }: Pick<Dashboard, "resort" | "rooms">) {
+/** `listing`: name, type, description and gallery. `rooms`: room offers and promotions. */
+export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort" | "rooms"> & { part: "listing" | "rooms" }) {
   const saveListing = useMutation(api.resorts.saveListing);
   const replaceGallery = useConvexAction(api.resorts.replaceGallery);
   const addPromo = useMutation(api.resorts.addPromo);
@@ -60,7 +61,7 @@ export function StayOwnerTools({ resort, rooms }: Pick<Dashboard, "resort" | "ro
 
   return (
     <div className="grid items-start gap-5 md:grid-cols-2">
-      <Section title="Property profile">
+      {part === "listing" ? <Section title="Property profile">
         <OwnerForm label="Save listing" save={(data) => saveListing({
           stayType: value(data, "type") as keyof typeof stayTypes, name: value(data, "name"), description: value(data, "description"),
         })}>
@@ -81,8 +82,8 @@ export function StayOwnerTools({ resort, rooms }: Pick<Dashboard, "resort" | "ro
             </label>
           </OwnerForm>
         </div>
-      </Section>
-      <Section title="Room offers & inventory">
+      </Section> : null}
+      {part === "rooms" ? <Section title="Room offers & inventory">
         <div className="space-y-3">
           {rooms.map((room) => <details key={room._id} className="rounded-xl border border-line p-3">
             <summary className="cursor-pointer font-bold">{room.name} · {room.units} rooms · {pesoExact(room.nightlyRate)} per night</summary>
@@ -93,8 +94,8 @@ export function StayOwnerTools({ resort, rooms }: Pick<Dashboard, "resort" | "ro
             <div className="mt-3"><RoomEditor /></div>
           </details>
         </div>
-      </Section>
-      <Section title="Stay promotions">
+      </Section> : null}
+      {part === "rooms" ? <Section title="Stay promotions">
         <p className="mb-3 text-sm text-muted">The largest eligible percentage discount applies when all nights are within the promotion dates.</p>
         <ul className="mb-4 divide-y divide-line">
           {resort.promos.map((promo) => <li key={promo.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -116,7 +117,7 @@ export function StayOwnerTools({ resort, rooms }: Pick<Dashboard, "resort" | "ro
             <label className="block text-sm font-bold">Last night<input name="through" type="date" className={field} min={manilaToday()} required /></label>
           </div>
         </OwnerForm>
-      </Section>
+      </Section> : null}
     </div>
   );
 }
