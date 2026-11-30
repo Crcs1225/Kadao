@@ -23,6 +23,10 @@ const LEAD_MS = 60 * 60 * 1000; // order at least an hour ahead
 const MAX_DAYS_AHEAD = 14;
 const RESPOND_MS = 2 * 60 * 60 * 1000;
 const MAX_UNPAID_ORDERS = 3;
+/** Pay at least this long before the visit. */
+const PAY_CUTOFF_MS = 15 * 60 * 1000;
+/** Orders still open this long after the visit are settled automatically. */
+const SETTLE_AFTER_MS = 12 * 60 * 60 * 1000;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -102,8 +106,14 @@ export const create = idempotentMutation("restaurantOrders.create", {
     if (fulfillment === "delivery" && (deliveryAddress.length < 5 || deliveryAddress.length > 200)) throw new ConvexError({ code: "invalid_delivery_address" });
     const note = args.note.trim();
     if (note.length > 300) throw new ConvexError({ code: "invalid_note" });
-    const unpaid = await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(20);
-    if (unpaid.filter((o) => o.status === "pending_payment").length >= MAX_UNPAID_ORDERS) throw new ConvexError({ code: "too_many_unpaid" });
+    const recent = await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(20);
+    let unpaid = 0;
+    for (const old of recent.filter((o) => o.status === "pending_payment")) {
+      // An unpaid order whose visit time is too close to pay is dead: close it so it stops counting.
+      if (visitAt(old.date, old.time) < now + PAY_CUTOFF_MS) await ctx.db.patch("restaurantOrders", old._id, { status: "cancelled" });
+      else unpaid++;
+    }
+    if (unpaid >= MAX_UNPAID_ORDERS) throw new ConvexError({ code: "too_many_unpaid" });
 
     const items: Doc<"restaurantOrders">["items"] = [];
     for (const line of args.items) {
@@ -146,7 +156,7 @@ export const pay = idempotentMutation("restaurantOrders.pay", {
     if (!r || !r.acceptsPreorders || r.status !== "approved") throw new ConvexError({ code: "restaurant_not_taking_orders" });
     const now = Date.now();
     const at = visitAt(o.date, o.time);
-    if (at < now + 15 * 60 * 1000) throw new ConvexError({ code: "order_too_late" });
+    if (at < now + PAY_CUTOFF_MS) throw new ConvexError({ code: "order_too_late" });
     const result = await chargeWithSplit(ctx, {
       tenantId: o.tenantId, profileId: me._id, subject: { kind: "restaurantOrder", id: o._id }, business: { kind: "restaurant", id: r._id },
       // The delivery fee is the restaurant's own; it travels with the meal in the business share.
@@ -156,6 +166,8 @@ export const pay = idempotentMutation("restaurantOrders.pay", {
     const respondBy = Math.min(now + RESPOND_MS, at);
     await ctx.db.patch("restaurantOrders", o._id, { status: "requested", chargeId: result.chargeId, respondBy });
     await ctx.scheduler.runAt(respondBy, internal.restaurantOrders.expireUnanswered, { orderId: o._id });
+    // Safety net: an order the restaurant never closes is settled the day after the visit.
+    await ctx.scheduler.runAt(at + SETTLE_AFTER_MS, internal.restaurantOrders.settleAbandoned, { orderId: o._id });
     const how = { dine_in: `${o.pax} pax, dine-in`, pickup: "pickup", delivery: "delivery" }[o.fulfillment ?? "dine_in"];
     await notify(ctx, o, r.ownerId, "New pre-order", `${how} on ${o.date} at ${o.time}, ${o.items.reduce((n, i) => n + i.qty, 0)} dishes. Accept or decline in your restaurant dashboard.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
@@ -206,6 +218,28 @@ export const expireUnanswered = internalMutation({
     await refundInFull(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, { status: "expired" });
     await notify(ctx, o, o.touristId, "Pre-order not answered", `The restaurant did not answer order ${o.code} in time. Your payment is refunded in full.`);
+    return null;
+  },
+});
+
+/**
+ * Settles an order the restaurant left open after the visit, so money is never held forever:
+ * never cooked (confirmed or preparing) → full refund to the customer; cooked (cooking, ready,
+ * out for delivery) → released to the restaurant as served.
+ */
+export const settleAbandoned = internalMutation({
+  args: { orderId: v.id("restaurantOrders") },
+  handler: async (ctx, args) => {
+    const o = await ctx.db.get("restaurantOrders", args.orderId);
+    if (!o || !o.chargeId) return null;
+    if (o.status === "confirmed" || o.status === "preparing") {
+      await refundInFull(ctx, o.chargeId);
+      await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", declineReason: "The restaurant did not prepare this order. You were refunded in full." });
+      await notify(ctx, o, o.touristId, "Pre-order refunded", `${o.code} was never prepared, so your payment is refunded in full.`);
+    } else if (o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") {
+      await releaseToBusiness(ctx, o.chargeId);
+      await ctx.db.patch("restaurantOrders", o._id, { status: "served", riderToken: undefined, riderLocation: undefined, phaseAt: { ...o.phaseAt, served: Date.now() } });
+    }
     return null;
   },
 });

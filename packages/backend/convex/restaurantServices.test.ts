@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { localDate } from "./lib/time";
 
 const HOUR = 60 * 60 * 1000;
@@ -140,3 +141,60 @@ describe("restaurant riders", () => {
   });
 });
 
+
+describe("bug sweep: nothing is held or blocked forever", () => {
+  it("settles orders left open after the visit: never cooked → refunded, cooked → released", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const owner = await signInAs(t, "restaurant");
+    const k = await find(t, "Kubo sa Dagat");
+    const place = async () => {
+      const orderId = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(4), pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] });
+      await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
+      await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
+      return orderId;
+    };
+    const neverCooked = await place();
+    const cooked = await place();
+    await owner.mutation(api.restaurantOrders.advance, { orderId: cooked });
+    await owner.mutation(api.restaurantOrders.advance, { orderId: cooked });
+    await t.mutation(internal.restaurantOrders.settleAbandoned, { orderId: neverCooked });
+    await t.mutation(internal.restaurantOrders.settleAbandoned, { orderId: cooked });
+    const status = async (id: typeof cooked) => t.run(async (ctx) => {
+      const o = (await ctx.db.get("restaurantOrders", id))!;
+      return [o.status, (await ctx.db.get("gatewayCharges", o.chargeId!))!.status];
+    });
+    expect(await status(neverCooked)).toEqual(["cancelled", "refunded"]);
+    expect(await status(cooked)).toEqual(["served", "released"]);
+  });
+
+  it("an unpaid order too close to its visit stops counting against the unpaid limit", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const k = await find(t, "Kubo sa Dagat");
+    const base = { restaurantId: k.restaurantId, pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] };
+    const ids: Id<"restaurantOrders">[] = [];
+    for (let i = 0; i < 3; i++) ids.push(await tourist.mutation(api.restaurantOrders.create, { ...base, ...visit(4) }));
+    await expect(tourist.mutation(api.restaurantOrders.create, { ...base, ...visit(4) })).rejects.toThrow(/too_many_unpaid/);
+    // Move one visit into the past few minutes: it can no longer be paid.
+    const soon = visit(0.1);
+    await t.run((ctx) => ctx.db.patch("restaurantOrders", ids[0]!, soon));
+    await tourist.mutation(api.restaurantOrders.create, { ...base, ...visit(4) });
+    expect((await t.run((ctx) => ctx.db.get("restaurantOrders", ids[0]!)))!.status).toBe("cancelled");
+  });
+
+  it("event inquiries past their date show as expired and can't be answered; sales count gateway fees", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const venue = await signInAs(t, "venue");
+    const seeded = (await tourist.query(api.restaurantEvents.mine, {}))[0]!;
+    await t.run((ctx) => ctx.db.patch("restaurantEvents", seeded._id, { date: localDate(Date.now() - 2 * 24 * HOUR) }));
+    expect((await tourist.query(api.restaurantEvents.mine, {}))[0]!.status).toBe("expired");
+    await expect(venue.mutation(api.restaurantEvents.answer, { eventId: seeded._id, accept: true, reply: "Yes we can" })).rejects.toThrow(/request_expired/);
+
+    const admin = await signInAs(t, "admin");
+    const s = await admin.query(api.sales.summary, { days: 30, onDate: localDate(Date.now()) });
+    // The seeded served pickup order: ₱10 Kadao fee, ₱680 to the restaurant.
+    expect(s.marketplace).toMatchObject({ orders: 1, kadaoFees: 1000, businessShare: 68000 });
+  });
+});
