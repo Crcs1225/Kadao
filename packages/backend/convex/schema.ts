@@ -684,6 +684,26 @@ export default defineSchema({
    * P1-15: cash-out of in-app credit to the customer's own GCash, Maya or bank account. The transfer
    * is made by hand (MVP); the staff member records its reference, which writes `debit_cash_refund`.
    */
+  /**
+   * Q22: a guest asks for a paid stay deposit back (deposit and Kadao's fee, while the gateway still
+   * holds it). The Kadao admin checks with the place and approves (full refund to the original
+   * method, the stay is cancelled) or rejects with a reason. One open request per stay.
+   */
+  stayRefundRequests: defineTable({
+    tenantId: v.id("tenants"),
+    stayId: v.id("resortBookings"),
+    resortId: v.id("resorts"),
+    touristId: v.id("profiles"),
+    reason: v.string(),
+    status: v.union(v.literal("requested"), v.literal("approved"), v.literal("rejected")),
+    decidedBy: v.optional(v.id("profiles")),
+    decidedAt: v.optional(v.number()),
+    /** The admin's note: why it was rejected, or what was agreed with the place. Shown to the guest. */
+    note: v.optional(v.string()),
+  })
+    .index("by_stayId", ["stayId"])
+    .index("by_tenantId_and_status", ["tenantId", "status"]),
+
   refundRequests: defineTable({
     tenantId: v.id("tenants"),
     profileId: v.id("profiles"),

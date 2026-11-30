@@ -1,0 +1,128 @@
+import { ConvexError, v } from "convex/values";
+
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { audit } from "./lib/audit";
+import { requirePermission } from "./lib/auth";
+import { METHOD_LABEL, refundInFull } from "./lib/gateway";
+import { idempotentMutation } from "./lib/idempotency";
+
+/**
+ * Q22 (decided 2026-11-30): a paid stay deposit goes back to the guest only when the guest asks
+ * and the Kadao admin approves, after checking with the place. The deposit is held by the gateway
+ * until the stay is completed (resorts.payStayDeposit), so an approved refund is the whole charge
+ * (deposit and Kadao's fee) back to the guest's original method; any credit used comes back as credit.
+ * While a request is open, the place cannot complete the stay and the deposit is not released.
+ */
+
+const peso = (centavos: number) => `₱${(centavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function cleanText(text: string, code: string, min: number, max: number) {
+  const t = text.trim();
+  if (t.length < min || t.length > max) throw new ConvexError({ code });
+  return t;
+}
+
+/** The open (undecided) refund request of a stay, if any. */
+export async function openStayRefund(ctx: QueryCtx, stayId: Id<"resortBookings">) {
+  const rows = await ctx.db.query("stayRefundRequests").withIndex("by_stayId", (q) => q.eq("stayId", stayId)).order("desc").take(10);
+  return rows.find((r) => r.status === "requested") ?? null;
+}
+
+/** The latest refund request of a stay, for the guest's stay page. */
+export async function latestStayRefund(ctx: QueryCtx, stayId: Id<"resortBookings">) {
+  const r = await ctx.db.query("stayRefundRequests").withIndex("by_stayId", (q) => q.eq("stayId", stayId)).order("desc").first();
+  return r ? { status: r.status, reason: r.reason, note: r.note ?? null, at: r._creationTime } : null;
+}
+
+async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"profiles"> | undefined | null, title: string, body: string) {
+  if (profileId) await ctx.db.insert("notifications", { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+}
+
+/** The guest asks for the paid deposit back, with a reason. One open request per stay. */
+export const request = idempotentMutation("stayRefunds.request", {
+  args: { resortBookingId: v.id("resortBookings"), reason: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "booking:create");
+    const stay = await ctx.db.get("resortBookings", args.resortBookingId);
+    if (!stay || stay.touristId !== me._id) throw new ConvexError({ code: "stay_not_found" });
+    const charge = stay.chargeId ? await ctx.db.get("gatewayCharges", stay.chargeId) : null;
+    // Only a deposit the gateway still holds can go back (not once the stay is completed and released).
+    if (stay.status !== "confirmed" || stay.completedAt !== undefined || !charge || charge.status !== "held") throw new ConvexError({ code: "stay_refund_unavailable" });
+    if (await openStayRefund(ctx, stay._id)) throw new ConvexError({ code: "stay_refund_open" });
+    const reason = cleanText(args.reason, "invalid_refund_reason", 10, 500);
+    const id = await ctx.db.insert("stayRefundRequests", { tenantId: stay.tenantId, stayId: stay._id, resortId: stay.resortId, touristId: me._id, reason, status: "requested" });
+    const resort = await ctx.db.get("resorts", stay.resortId);
+    await notify(ctx, stay.tenantId, resort?.ownerId, "Guest asked for a refund", `The guest for ${stay.checkIn} to ${stay.checkOut} asked for the deposit back. Kadao will contact you before deciding.`);
+    await audit(ctx, { tenantId: stay.tenantId, actorId: me._id, action: "stay_refund.requested", entity: "stayRefundRequests", entityId: id, detail: reason });
+    return id;
+  },
+});
+
+async function presentRequest(ctx: QueryCtx, r: Doc<"stayRefundRequests">) {
+  const [stay, resort, guest] = await Promise.all([ctx.db.get("resortBookings", r.stayId), ctx.db.get("resorts", r.resortId), ctx.db.get("profiles", r.touristId)]);
+  const charge = stay?.chargeId ? await ctx.db.get("gatewayCharges", stay.chargeId) : null;
+  const owner = resort?.ownerId ? await ctx.db.get("profiles", resort.ownerId) : null;
+  return {
+    _id: r._id, _creationTime: r._creationTime, status: r.status, reason: r.reason, note: r.note ?? null, decidedAt: r.decidedAt ?? null,
+    guest: { name: guest?.name ?? "Deleted account", phone: guest?.phone ?? null, email: guest && guest.username.includes("@") ? guest.username : null },
+    place: { name: resort?.name ?? "Stay", phone: owner?.phone ?? null },
+    stay: stay ? { checkIn: stay.checkIn, checkOut: stay.checkOut, guests: stay.guests ?? null, stayTotal: stay.stayQuote?.stayTotal ?? null } : null,
+    payment: charge ? { method: charge.method, reference: charge.reference, charged: charge.charged, creditApplied: charge.creditApplied, deposit: charge.businessShare, fee: charge.kadaoFee, status: charge.status } : null,
+  };
+}
+
+/** Admin queue: open requests first (oldest first), or decided ones (newest first). */
+export const queue = query({
+  args: { status: v.union(v.literal("requested"), v.literal("approved"), v.literal("rejected")) },
+  handler: async (ctx, { status }) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const rows = await ctx.db.query("stayRefundRequests").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status))
+      .order(status === "requested" ? "asc" : "desc").take(100);
+    return await Promise.all(rows.map((r) => presentRequest(ctx, r)));
+  },
+});
+
+async function openRequest(ctx: MutationCtx, requestId: Id<"stayRefundRequests">) {
+  const me = await requirePermission(ctx, "dispute:resolve");
+  const r = await ctx.db.get("stayRefundRequests", requestId);
+  if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "request_not_found" });
+  if (r.status !== "requested") throw new ConvexError({ code: "refund_not_open" });
+  const stay = (await ctx.db.get("resortBookings", r.stayId))!;
+  return { me, r, stay };
+}
+
+/** Approve: the whole charge goes back to the guest and the stay is cancelled. */
+export const approve = idempotentMutation("stayRefunds.approve", {
+  args: { requestId: v.id("stayRefundRequests"), note: v.string() },
+  handler: async (ctx, args) => {
+    const { me, r, stay } = await openRequest(ctx, args.requestId);
+    const note = cleanText(args.note, "invalid_decision_note", 3, 500);
+    if (!stay.chargeId) throw new ConvexError({ code: "payment_not_found" });
+    const refund = await refundInFull(ctx, stay.chargeId);
+    await ctx.db.patch("stayRefundRequests", r._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), note });
+    await ctx.db.patch("resortBookings", stay._id, { status: "cancelled" });
+    const back = `${peso(refund.toMethod)} back to your ${METHOD_LABEL[refund.method]}${refund.toCredit ? ` and ${peso(refund.toCredit)} as Kadao credit` : ""}`;
+    await notify(ctx, r.tenantId, r.touristId, "Refund approved", `Your stay ${stay.checkIn} to ${stay.checkOut} is cancelled: ${back}. ${note}`);
+    const resort = await ctx.db.get("resorts", r.resortId);
+    await notify(ctx, r.tenantId, resort?.ownerId, "Stay refunded and cancelled", `Kadao refunded the guest's deposit for ${stay.checkIn} to ${stay.checkOut}; the room is free again. ${note}`);
+    await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "stay_refund.approved", entity: "stayRefundRequests", entityId: r._id, detail: `${refund.toMethod} to ${refund.method}, ${refund.toCredit} to credit. ${note}` });
+    return null;
+  },
+});
+
+/** Reject with a reason shown to the guest. The deposit stays held for the place; the stay goes ahead. */
+export const reject = mutation({
+  args: { requestId: v.id("stayRefundRequests"), note: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { me, r, stay } = await openRequest(ctx, args.requestId);
+    const note = cleanText(args.note, "invalid_reason", 3, 500);
+    await ctx.db.patch("stayRefundRequests", r._id, { status: "rejected", decidedBy: me._id, decidedAt: Date.now(), note });
+    await notify(ctx, r.tenantId, r.touristId, "Refund not approved", `Your stay ${stay.checkIn} to ${stay.checkOut} stays booked: ${note}`);
+    const resort = await ctx.db.get("resorts", r.resortId);
+    await notify(ctx, r.tenantId, resort?.ownerId, "Refund request closed", `The guest's refund request for ${stay.checkIn} to ${stay.checkOut} was not approved. The stay goes ahead.`);
+    await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "stay_refund.rejected", entity: "stayRefundRequests", entityId: r._id, detail: note });
+    return null;
+  },
+});

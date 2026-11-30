@@ -8,7 +8,7 @@ import { useState, type FormEvent } from "react";
 
 import { button, card, ErrorNote, input, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
-import { pesoExact } from "@/lib/format";
+import { manilaToday, pesoExact } from "@/lib/format";
 
 import { selectedPhotos } from "./stay-photos";
 import { Loading } from "@/components/ui/loading";
@@ -28,13 +28,51 @@ export function StayRequestsPage() {
             {stay.reply && <p className="text-sm">{stay.reply}</p>}
             {stay.reviewStatus && <p className="text-sm text-muted">Review {stay.reviewStatus === "pending" ? "awaiting moderation" : stay.reviewStatus}.</p>}
             {stay.depositDue && stay.stayQuote ? <Link href={`/dashboard/checkout/stay/${stay._id}`} className={button.primary}>Pay deposit {pesoExact(stay.stayQuote.dueNow)}</Link> : null}
-            {stay.depositPaid ? <p className="text-sm text-success">Deposit paid. Pay the rest ({stay.stayQuote ? pesoExact(stay.stayQuote.dueAtCheckIn) : ""}) at check-in.</p> : null}
+            {stay.depositPaid && stay.status === "confirmed" && stay.completedAt === null ? <p className="text-sm text-success">Deposit paid. Pay the rest ({stay.stayQuote ? pesoExact(stay.stayQuote.dueAtCheckIn) : ""}) at check-in.</p> : null}
+            {stay.depositPaid ? <StayRefund stayId={stay._id} refund={stay.refund} canAsk={stay.status === "confirmed" && stay.completedAt === null && stay.checkOut >= manilaToday()} /> : null}
             {stay.canCancel && <CancelStay stayId={stay._id} confirmed={stay.status === "confirmed"} />}
             {stay.canReview && <StayReviewForm stayId={stay._id} />}
           </li>)}
         </ul>
       )}
       <LoadOlder status={status} onLoad={() => loadMore(15)} label="Show older stays" />
+    </div>
+  );
+}
+
+type Refund = { status: "requested" | "approved" | "rejected"; reason: string; note: string | null; at: number } | null;
+
+/** Q22: a paid deposit comes back only if the Kadao admin approves the guest's request. */
+function StayRefund({ stayId, refund, canAsk }: { stayId: Id<"resortBookings">; refund: Refund; canAsk: boolean }) {
+  const request = useMutation(api.stayRefunds.request);
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (refund?.status === "requested") return <p role="status" className="rounded-input bg-warning-soft p-3 text-sm text-ink">Refund requested. Kadao is checking with the place and will tell you the decision.</p>;
+  if (refund?.status === "approved") return <p className="rounded-input bg-success-soft p-3 text-sm text-ink">Refund approved: your deposit and the booking fee went back to how you paid. {refund.note}</p>;
+  return (
+    <div className="space-y-2">
+      {refund?.status === "rejected" ? <p className="rounded-input bg-cream p-3 text-sm text-ink">Refund not approved: {refund.note} The stay is still booked.</p> : null}
+      {canAsk && refund?.status !== "rejected" ? (
+        open ? (
+          <form className="space-y-2 border-t border-line pt-3" onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true); setError("");
+            try { await request({ resortBookingId: stayId, reason }); setOpen(false); } catch (failure) { setError(errorText(failure)); } finally { setBusy(false); }
+          }}>
+            <label className="block text-sm font-bold">Why do you need to cancel?
+              <textarea className={`${input} py-2`} rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} required />
+            </label>
+            <p className="text-xs text-muted">Kadao checks with the place before deciding. If approved, the stay is cancelled and the deposit and booking fee go back to how you paid.</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className={button.primary} disabled={busy || reason.trim().length < 10}>{busy ? "Sending…" : "Ask for a refund"}</button>
+              <button type="button" className={button.outline} disabled={busy} onClick={() => setOpen(false)}>Back</button>
+            </div>
+            {error && <ErrorNote>{error}</ErrorNote>}
+          </form>
+        ) : <button type="button" className={button.outline} onClick={() => setOpen(true)}>Cancel and ask for a refund</button>
+      ) : null}
     </div>
   );
 }

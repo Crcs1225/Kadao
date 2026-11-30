@@ -15,14 +15,16 @@ import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
+import { StayRefunds } from "./stay-refunds";
 import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { fareCentavos } from "./money-input";
 import { useAction } from "./use-action";
 
-type Tab = "requests" | "balances" | "cancelled" | "history";
+type Tab = "requests" | "stays" | "balances" | "cancelled" | "history";
 const TABS: { id: Tab; label: string }[] = [
   { id: "requests", label: "Cash-out requests" },
+  { id: "stays", label: "Stay deposits" },
   { id: "balances", label: "Credit balances" },
   { id: "cancelled", label: "Cancelled bookings" },
   { id: "history", label: "History" },
@@ -87,6 +89,7 @@ export function RefundsPanel() {
           </div>
         </div>
         {tab === "requests" ? <Requests /> : null}
+        {tab === "stays" ? <StayRefunds /> : null}
         {tab === "balances" ? <Balances onCashout={(b) => setCashout({ customer: b, balance: b.balance })} /> : null}
         {tab === "cancelled" ? <Cancelled onCashout={(customer, balance) => setCashout({ customer, balance })} /> : null}
         {tab === "history" ? <History /> : null}
