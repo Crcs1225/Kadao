@@ -8,6 +8,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Alert, btn, field, Section } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 import { manilaToday, pesoExact } from "@/lib/format";
+import { parsePesos } from "@/lib/money-input";
 
 import { stayTypes } from "./stay-directory";
 import { selectedPhotos } from "./stay-photos";
@@ -125,7 +126,7 @@ function RoomEditor({ room }: { room?: Room }) {
   return (
     <OwnerForm label={room ? "Save room" : "Add room"} reset={!room} save={(data) => saveRoom({
       roomId: room?._id, name: value(data, "name"), description: value(data, "description"),
-      nightlyRate: Math.round(Number(data.get("rate")) * 100), capacity: Number(data.get("capacity")), units: Number(data.get("units")),
+      nightlyRate: parsePesos(String(data.get("rate") ?? "")) ?? -1, capacity: Number(data.get("capacity")), units: Number(data.get("units")),
     })}>
       <label className="block text-sm font-bold">Room name<input name="name" className={field} defaultValue={room?.name} maxLength={100} required /></label>
       <label className="block text-sm font-bold">Room description<textarea name="description" className={`${field} min-h-16`} defaultValue={room?.description} maxLength={1_000} /></label>

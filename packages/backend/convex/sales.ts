@@ -46,9 +46,9 @@ export const summary = query({
     const { tenantId } = await requirePermission(ctx, "sales:view");
     const { start, end, dates } = window(onDate, days);
     const [payments, unpaid] = await Promise.all([
-      ctx.db.query("payments").withIndex("by_tenantId", (q) =>
-        q.eq("tenantId", tenantId).gte("_creationTime", start).lt("_creationTime", end))
-        .filter((q) => q.eq(q.field("status"), "paid")).order("desc").take(LIMIT + 1),
+      ctx.db.query("payments").withIndex("by_tenantId_and_status", (q) =>
+        q.eq("tenantId", tenantId).eq("status", "paid").gte("_creationTime", start).lt("_creationTime", end))
+        .order("desc").take(LIMIT + 1),
       ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) =>
         q.eq("tenantId", tenantId).eq("status", "pending_payment").gte("_creationTime", start).lt("_creationTime", end))
         .order("desc").take(LIMIT + 1),

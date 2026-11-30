@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { pesos } from "./money";
-import { canCloseOrder, customerCanCancelOrder, DEFAULT_FULFILLMENT, menuItemOrderable, menuItemProblems, nextOrderPhase, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "./restaurants";
+import { canCloseOrder, customerCanCancelOrder, inServiceArea, priceStay, DEFAULT_FULFILLMENT, menuItemOrderable, menuItemProblems, nextOrderPhase, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "./restaurants";
 
 const item = { name: "Grilled bangus", description: "Milkfish with garlic rice", category: "Mains", price: pesos(280), serves: 1 };
 
@@ -60,9 +60,21 @@ describe("order phases", () => {
   it("lets the customer cancel until cooking; no-show only once the food is cooking", () => {
     expect(customerCanCancelOrder("preparing")).toBe(true);
     expect(customerCanCancelOrder("cooking")).toBe(false);
-    expect(canCloseOrder("preparing", "no_show")).toBe(false);
-    expect(canCloseOrder("cooking", "no_show")).toBe(true);
-    expect(canCloseOrder("cooking", "served")).toBe(false);
-    expect(canCloseOrder("ready", "served")).toBe(true);
+    expect(canCloseOrder("preparing", "no_show", "pickup")).toBe(false);
+    expect(canCloseOrder("cooking", "no_show", "dine_in")).toBe(true);
+    expect(canCloseOrder("cooking", "served", "pickup")).toBe(false);
+    expect(canCloseOrder("ready", "served", "pickup")).toBe(true);
+    // Delivery: only after it went out with a rider.
+    expect(canCloseOrder("ready", "served", "delivery")).toBe(false);
+    expect(canCloseOrder("cooking", "no_show", "delivery")).toBe(false);
+    expect(canCloseOrder("out_for_delivery", "served", "delivery")).toBe(true);
+    expect(canCloseOrder("out_for_delivery", "no_show", "delivery")).toBe(true);
+  });
+  it("prices a stay with the best promo covering it, and checks positions are in the service area", () => {
+    const promos = [{ id: "a", name: "Rainy", percent: 10, from: "2026-12-01", through: "2026-12-31" }, { id: "b", name: "Big", percent: 20, from: "2026-12-01", through: "2026-12-03" }];
+    expect(priceStay({ nightlyRate: 150000, checkIn: "2026-12-02", checkOut: "2026-12-04", promos })).toEqual({ nightlyRate: 150000, discount: 60000, total: 240000, promoName: "Big" });
+    expect(priceStay({ nightlyRate: 150000, checkIn: "2026-12-03", checkOut: "2026-12-06", promos }).promoName).toBe("Rainy");
+    expect(inServiceArea(16.39, 119.89)).toBe(true);
+    expect(inServiceArea(40.7, -74)).toBe(false);
   });
 });

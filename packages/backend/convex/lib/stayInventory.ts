@@ -1,4 +1,5 @@
-﻿import { ConvexError } from "convex/values";
+﻿import { priceStay } from "@kadao/core";
+import { ConvexError } from "convex/values";
 
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
@@ -65,12 +66,9 @@ export async function assertRoomCommitments(
   }
 }
 
+/** The stay price for a room and dates (rule: priceStay in @kadao/core). */
 export function stayQuote(resort: Doc<"resorts">, room: Doc<"rooms">, from: string, until: string) {
-  const subtotal = room.nightlyRate * Math.round((Date.parse(until) - Date.parse(from)) / DAY_MS);
-  const promo = (resort.promos ?? []).filter((rule) => rule.from <= from && rule.through >= from && nextStayDate(rule.through) >= until)
-    .sort((a, b) => b.percent - a.percent || a.id.localeCompare(b.id))[0];
-  const discount = promo ? Math.round(subtotal * promo.percent / 100) : 0;
-  return { nightlyRate: room.nightlyRate, discount, total: subtotal - discount, promoName: promo?.name ?? null };
+  return priceStay({ nightlyRate: room.nightlyRate, checkIn: from, checkOut: until, promos: resort.promos ?? [] });
 }
 
 export const stayToday = () => localDate(Date.now());

@@ -85,7 +85,7 @@ export function PayMethods({ value, onChange, disabled, allowCard = true, label 
 /** One line of the "what you pay" box. */
 export type PayLine = { label: string; amount: number; hint?: string; tone?: "credit" | "later" };
 
-export function PayPanel({ title = "Payment", methods, lines, dueNow, later, error, paying, payLabel, onPay, onFail, backHref, backLabel, note }: {
+export function PayPanel({ title = "Payment", methods, lines, dueNow, later, error, paying, payLabel, onPay, onFail, backHref, backLabel, note, accept }: {
   title?: string;
   methods: ReactNode;
   lines: PayLine[];
@@ -100,6 +100,8 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
   backHref: string;
   backLabel: string;
   note?: ReactNode;
+  /** Rules the customer must accept before paying (shown as a checkbox). */
+  accept?: { label: ReactNode; checked: boolean; onChange: (checked: boolean) => void };
 }) {
   return (
     <section className="min-w-0 space-y-6 rounded-[2.5rem] border border-line bg-white p-5 shadow-soft sm:p-8">
@@ -130,12 +132,18 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
           </div>
         ) : null}
       </div>
+      {accept ? (
+        <label className="flex items-start gap-3 rounded-2xl border border-line p-4 text-sm text-ink">
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={accept.checked} onChange={(e) => accept.onChange(e.target.checked)} />
+          <span>{accept.label}</span>
+        </label>
+      ) : null}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       <div className="flex flex-col items-center gap-3">
-        <button type="button" disabled={paying} onClick={onPay} className={`${button.primary} w-full`}>
+        <button type="button" disabled={paying || (accept !== undefined && !accept.checked)} onClick={onPay} className={`${button.primary} w-full`}>
           <Lock size={16} aria-hidden /> {paying ? "Paying…" : payLabel}
         </button>
-        {onFail ? <button type="button" disabled={paying} onClick={onFail} className="min-h-9 text-xs text-faint hover:text-muted">Demo: simulate a failed payment</button> : null}
+        {onFail ? <button type="button" disabled={paying || (accept !== undefined && !accept.checked)} onClick={onFail} className="min-h-9 text-xs text-faint hover:text-muted">Demo: simulate a failed payment</button> : null}
         <Link href={backHref} className="py-2 text-sm font-bold text-danger">{backLabel}</Link>
       </div>
     </section>

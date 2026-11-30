@@ -399,7 +399,8 @@ export default defineSchema({
     status: v.union(v.literal("paid"), v.literal("failed")),
   })
     .index("by_bookingId", ["bookingId"])
-    .index("by_tenantId", ["tenantId"]),
+    .index("by_tenantId", ["tenantId"])
+    .index("by_tenantId_and_status", ["tenantId", "status"]),
 
   /** P2-01: local tour guide certified by the LGU tourism office. Hidden until the admin verifies the certificate. */
   guides: defineTable({
@@ -565,6 +566,7 @@ export default defineSchema({
     reply: v.optional(v.string()),
   })
     .index("by_touristId", ["touristId"])
+    .index("by_touristId_and_restaurantId_and_status", ["touristId", "restaurantId", "status"])
     .index("by_restaurantId_and_status", ["restaurantId", "status"]),
 
   /** A tourist's saved stays, restaurants, dishes, tours and guides (favorite drivers stay on the profile). */

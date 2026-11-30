@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Pill } from "@/components/ui/console-ui";
-import { manilaDateTime, pesoExact } from "@/lib/format";
+import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { button, card, PageTitle } from "./tourist-ui";
 
@@ -44,7 +44,7 @@ const pill = (on: boolean) =>
 export function BookingsPage() {
   const [type, setType] = useState<TypeFilter>("all");
   const [when, setWhen] = useState<When>("current");
-  const data = useQuery(api.myBookings.list, { type });
+  const data = useQuery(api.myBookings.list, { type, today: manilaToday() });
   const phases = WHEN.find((w) => w.id === when)!.phases as readonly string[];
   const rows = data?.rows.filter((r) => phases.includes(r.phase)) ?? [];
   const toDo = data?.rows.filter((r) => r.action) ?? [];

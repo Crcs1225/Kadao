@@ -48,6 +48,7 @@ export function RestaurantCheckoutPage() {
   const payOrder = useKeyedMutation(api.restaurantOrders.pay);
   const [method, setMethod] = useState<PayMethod>("gcash");
   const detail = `/dashboard/restaurants/orders/${orderId}`;
+  const [accepted, setAccepted] = useState(false);
   const { error, paying, submit } = usePay((simulateFailure) => payOrder({ orderId, method, simulateFailure }), () => router.replace(detail));
 
   useEffect(() => {
@@ -60,7 +61,7 @@ export function RestaurantCheckoutPage() {
   return (
     <div className="min-w-0">
       <CheckoutSteps first="Menu and visit" />
-      <PageTitle title="Checkout">You pay the whole order and Kadao&apos;s booking fee now. The meal is held for the restaurant until you are served; cancel before the kitchen starts for a full refund.</PageTitle>
+      <PageTitle title="Checkout">You pay the whole order and Kadao&apos;s booking fee now. The meal is held for the restaurant until you are served.</PageTitle>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <SummaryCard title={o.restaurant.name} type={{ kind: "restaurant" }}>
           <p className="mb-4 flex items-center gap-2 text-sm text-muted"><CalendarDays size={16} aria-hidden />{{ dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" }[o.fulfillment]} · {o.date} at {o.time}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""}</p>
@@ -84,6 +85,10 @@ export function RestaurantCheckoutPage() {
           backHref="/dashboard/restaurants"
           backLabel="Back to restaurants"
           note="Demo checkout: no real money moves. Kadao credit can pay the booking fee only, never the meal."
+          accept={{
+            checked: accepted, onChange: setAccepted,
+            label: <>I understand: I can cancel for a full refund until the kitchen starts <strong>cooking</strong>. After that the order can&apos;t be cancelled, and if I don&apos;t {o.fulfillment === "delivery" ? "receive the delivery" : "come"}, the meal stays paid (no-show). <a href="/refunds" className="font-semibold text-primary underline">Refund rules</a></>,
+          }}
         />
       </div>
     </div>

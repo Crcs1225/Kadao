@@ -77,11 +77,11 @@ describe("restaurant services: pickup, delivery and events", () => {
     const venue = await signInAs(t, "venue");
     const other = await signInAs(t, "restaurant");
     await expect(other.mutation(api.restaurantEvents.answer, { eventId, accept: true, reply: "Yes" })).rejects.toThrow(/request_not_found/);
-    expect((await venue.query(api.restaurantEvents.inbox, {})).find((e) => e._id === eventId)).toMatchObject({ guestFirstName: "Marc", guests: 80 });
+    expect((await venue.query(api.restaurantEvents.inbox, { today: localDate(Date.now()) })).find((e) => e._id === eventId)).toMatchObject({ guestFirstName: "Marc", guests: 80 });
     await venue.mutation(api.restaurantEvents.answer, { eventId, accept: true, reply: "Available. ₱450 per head; 30% deposit by GCash." });
-    expect((await tourist.query(api.restaurantEvents.mine, {})).find((e) => e._id === eventId)).toMatchObject({ status: "accepted", reply: "Available. ₱450 per head; 30% deposit by GCash." });
+    expect((await tourist.query(api.restaurantEvents.mine, { today: localDate(Date.now()) })).find((e) => e._id === eventId)).toMatchObject({ status: "accepted", reply: "Available. ₱450 per head; 30% deposit by GCash." });
     await tourist.mutation(api.restaurantEvents.cancel, { eventId });
-    expect((await tourist.query(api.restaurantEvents.mine, {})).find((e) => e._id === eventId)?.status).toBe("cancelled");
+    expect((await tourist.query(api.restaurantEvents.mine, { today: localDate(Date.now()) })).find((e) => e._id === eventId)?.status).toBe("cancelled");
   });
 });
 
@@ -187,14 +187,41 @@ describe("bug sweep: nothing is held or blocked forever", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const venue = await signInAs(t, "venue");
-    const seeded = (await tourist.query(api.restaurantEvents.mine, {}))[0]!;
+    const seeded = (await tourist.query(api.restaurantEvents.mine, { today: localDate(Date.now()) }))[0]!;
     await t.run((ctx) => ctx.db.patch("restaurantEvents", seeded._id, { date: localDate(Date.now() - 2 * 24 * HOUR) }));
-    expect((await tourist.query(api.restaurantEvents.mine, {}))[0]!.status).toBe("expired");
+    expect((await tourist.query(api.restaurantEvents.mine, { today: localDate(Date.now()) }))[0]!.status).toBe("expired");
     await expect(venue.mutation(api.restaurantEvents.answer, { eventId: seeded._id, accept: true, reply: "Yes we can" })).rejects.toThrow(/request_expired/);
 
     const admin = await signInAs(t, "admin");
     const s = await admin.query(api.sales.summary, { days: 30, onDate: localDate(Date.now()) });
     // The seeded served pickup order: ₱10 Kadao fee, ₱680 to the restaurant.
     expect(s.marketplace).toMatchObject({ orders: 1, kadaoFees: 1000, businessShare: 68000 });
+  });
+});
+
+describe("code review fixes", () => {
+  it("a delivery is closed only after it went out with a rider; the customer is told; a suspended owner's orders can't be paid", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const owner = await signInAs(t, "restaurant");
+    const k = await find(t, "Kubo sa Dagat");
+    const orderId = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(4), pax: 1, note: "", fulfillment: "delivery", deliveryAddress: "Puerto del Sol, Patar", items: [{ menuItemId: k.item._id, qty: 1 }] });
+    await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
+    await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
+    for (let i = 0; i < 3; i++) await owner.mutation(api.restaurantOrders.advance, { orderId }); // ready
+    await expect(owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" })).rejects.toThrow(/invalid_order_step/);
+    await expect(owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "no_show" })).rejects.toThrow(/invalid_order_step/);
+    const rider = (await owner.query(api.restaurants.mine, {}))!.riders[0]!;
+    await owner.mutation(api.restaurantOrders.advance, { orderId, riderId: rider._id });
+    await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" });
+    const titles = await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).map((n) => n.title));
+    expect(titles).toContain("Delivered: " + (await tourist.query(api.restaurantOrders.get, { orderId })).code);
+
+    const unpaid = await tourist.mutation(api.restaurantOrders.create, { restaurantId: k.restaurantId, ...visit(4), pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] });
+    await t.run(async (ctx) => {
+      const p = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "restaurant")).unique())!;
+      await ctx.db.patch("profiles", p._id, { suspended: true });
+    });
+    await expect(tourist.mutation(api.restaurantOrders.pay, { orderId: unpaid, method: "gcash" })).rejects.toThrow(/restaurant_not_taking_orders/);
   });
 });

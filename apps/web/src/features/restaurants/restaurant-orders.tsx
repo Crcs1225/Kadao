@@ -8,7 +8,7 @@ import { useState } from "react";
 
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
 import { useAction } from "@/features/admin/use-action";
-import { manilaDateTime, pesoExact } from "@/lib/format";
+import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.inbox>[number];
 type EventRow = FunctionReturnType<typeof api.restaurantEvents.inbox>[number];
@@ -115,7 +115,7 @@ const EVENT_LABEL = { requested: "Waiting for you", accepted: "Accepted", declin
 
 /** P2-16: event-space inquiries. Answer with your terms (package, deposit, how to pay) or a reason. */
 export function RestaurantEvents() {
-  const rows = useQuery(api.restaurantEvents.inbox, {});
+  const rows = useQuery(api.restaurantEvents.inbox, { today: manilaToday() });
   const [open, setOpen] = useState(true);
   const shown = (rows ?? []).filter((e) => (open ? e.status === "requested" : e.status !== "requested"));
   const waiting = (rows ?? []).filter((e) => e.status === "requested").length;

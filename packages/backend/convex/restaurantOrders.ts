@@ -1,4 +1,4 @@
-import { canCloseOrder, CheckoutInputError, customerCanCancelOrder, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
+import { canCloseOrder, CheckoutInputError, inServiceArea, customerCanCancelOrder, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -46,15 +46,13 @@ async function notify(ctx: MutationCtx, o: Doc<"restaurantOrders">, profileId: I
   if (profileId) await ctx.db.insert("notifications", { tenantId: o.tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
-/** Rider GPS older than this is shown as stale and no longer drawn on the map. */
-const RIDER_FRESH_MS = 3 * 60 * 1000;
 
 async function riderView(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
   if (!o.riderId) return null;
   const rider = await ctx.db.get("restaurantRiders", o.riderId);
   if (!rider) return null;
-  // The location is shared only while the order is on its way.
-  const live = o.status === "out_for_delivery" && o.riderLocation && Date.now() - o.riderLocation.at < RIDER_FRESH_MS ? o.riderLocation : null;
+  // The location is shared only while the order is on its way; the app decides whether it is fresh.
+  const live = o.status === "out_for_delivery" && o.riderLocation ? o.riderLocation : null;
   return { ...(await presentRider(ctx, rider)), location: live };
 }
 
@@ -153,7 +151,9 @@ export const pay = idempotentMutation("restaurantOrders.pay", {
     const { me, o } = await ownOrder(ctx, args.orderId);
     if (o.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
     const r = await ctx.db.get("restaurants", o.restaurantId);
-    if (!r || !r.acceptsPreorders || r.status !== "approved") throw new ConvexError({ code: "restaurant_not_taking_orders" });
+    const ownerProfile = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
+    // Checked again at payment: the restaurant may have been hidden or its owner suspended since the order was made.
+    if (!r || !r.acceptsPreorders || r.status !== "approved" || !ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
     const now = Date.now();
     const at = visitAt(o.date, o.time);
     if (at < now + PAY_CUTOFF_MS) throw new ConvexError({ code: "order_too_late" });
@@ -330,14 +330,17 @@ export const advance = mutation({
 export const complete = mutation({
   args: { orderId: v.id("restaurantOrders"), outcome: v.union(v.literal("served"), v.literal("no_show")) },
   handler: async (ctx, args) => {
-    const { o } = await ownerOrder(ctx, args.orderId);
-    if (!canCloseOrder(o.status, args.outcome)) throw new ConvexError({ code: "invalid_order_step" });
+    const { o, r } = await ownerOrder(ctx, args.orderId);
+    if (!canCloseOrder(o.status, args.outcome, o.fulfillment ?? "dine_in")) throw new ConvexError({ code: "invalid_order_step" });
     await releaseToBusiness(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, {
       status: args.outcome, ...(args.outcome === "served" ? { phaseAt: { ...o.phaseAt, served: Date.now() } } : {}),
       // The delivery is over: the rider's link stops working and the last position is dropped.
       riderToken: undefined, riderLocation: undefined,
     });
+    const done = { dine_in: "Enjoy your meal", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment ?? "dine_in"];
+    await notify(ctx, o, o.touristId, args.outcome === "served" ? `${done}: ${o.code}` : `Order ${o.code} marked no-show`,
+      args.outcome === "served" ? `Thank you for ordering from ${r.name} on Kadao.` : `${r.name} marked order ${o.code} as not collected. The meal stays paid; ask the restaurant if this is a mistake.`);
     return null;
   },
 });
@@ -381,7 +384,7 @@ export const riderPing = mutation({
     const o = await orderByRiderToken(ctx, token);
     if (!o) return { ok: false };
     // Pangasinan and the provinces around it: anything else is a bad reading or a spoofed call.
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 14.5 || lat > 18.5 || lng < 119 || lng > 122) throw new ConvexError({ code: "invalid_location" });
+    if (!inServiceArea(lat, lng)) throw new ConvexError({ code: "invalid_location" });
     const now = Date.now();
     if (o.riderLocation && now - o.riderLocation.at < 5000) return { ok: true };
     await ctx.db.patch("restaurantOrders", o._id, { riderLocation: { lat, lng, at: now } });

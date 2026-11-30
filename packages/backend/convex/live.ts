@@ -1,6 +1,7 @@
+import { v } from "convex/values";
+
 import { query } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
-import { localDate } from "./lib/time";
 
 /**
  * The tourist's live view: everything happening now, with the points to draw on one map.
@@ -9,15 +10,11 @@ import { localDate } from "./lib/time";
  * or ready, a stay checked in, a guide tour today) are listed without a moving pin.
  */
 
-const RIDE_FRESH_MS = 3 * 60_000;
-const RIDER_FRESH_MS = 3 * 60_000;
-
 export const mine = query({
-  args: {},
-  handler: async (ctx) => {
+  // The app passes its Manila date: queries never read the clock (they would not refresh when time passes).
+  args: { today: v.string() },
+  handler: async (ctx, { today }) => {
     const me = await requirePermission(ctx, "booking:create");
-    const now = Date.now();
-    const today = localDate(now);
 
     const rides = [];
     for (const status of ["offering", "accepted", "in_progress"] as const) {
@@ -32,7 +29,7 @@ export const mine = query({
           headline: status === "offering" ? "Finding your driver" : status === "accepted" ? "Your driver is on the way" : `On the way to ${b.dropoffName ?? "your destination"}`,
           pickupName: b.pickup, dropoffName: b.dropoffName ?? null, tripCode: status === "accepted" ? b.tripCode : null,
           pickup: b.pickupLocation ?? null, dropoff: b.dropoffLocation ?? null,
-          driver: live && live.driverId === b.driverId && now - live.updatedAt < RIDE_FRESH_MS ? { lat: live.lat, lng: live.lng, updatedAt: live.updatedAt } : null,
+          driver: live && live.driverId === b.driverId ? { lat: live.lat, lng: live.lng, at: live.updatedAt } : null,
           driverName: driverProfile ? driverProfile.name.split(/\s+/)[0] : null, plate: driver?.plate ?? null, vehicle: driver?.vehicleDescription ?? null,
         });
       }
@@ -49,7 +46,7 @@ export const mine = query({
         deliveries.push({
           orderId: o._id, code: o.code, restaurant: r?.name ?? "Restaurant", address: o.deliveryAddress ?? "",
           riderName: rider?.name ?? null, plate: rider?.plate ?? null, riderPhone: rider?.phone ?? null,
-          rider: o.riderLocation && now - o.riderLocation.at < RIDER_FRESH_MS ? { lat: o.riderLocation.lat, lng: o.riderLocation.lng, updatedAt: o.riderLocation.at } : null,
+          rider: o.riderLocation ?? null,
         });
       } else if (o.date === today || o.status === "cooking" || o.status === "ready") {
         kitchen.push({ orderId: o._id, code: o.code, restaurant: r?.name ?? "Restaurant", status: o.status, fulfillment: o.fulfillment ?? "dine_in", time: o.time });

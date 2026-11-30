@@ -88,7 +88,7 @@ function DetailsForm({ d }: { d: Details }) {
         <PhotoPicker photoUrl={d.photoUrl} name={d.name} />
         <div className="min-w-0 flex-1">
           <h2 id="profile-title" className="text-xl font-extrabold text-ink">{d.name}</h2>
-          <p className="text-sm break-all text-muted">Sign-in: {d.username}</p>
+          <p className="text-sm break-all text-muted">{d.username.includes("@") ? <>Email: {d.username} <span className="text-xs">(your sign-in; change it in Settings)</span></> : <>Sign-in: {d.username}</>}</p>
           <div className="mt-2 h-2 w-full max-w-xs overflow-hidden rounded-full bg-cream" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Profile complete">
             <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
           </div>
