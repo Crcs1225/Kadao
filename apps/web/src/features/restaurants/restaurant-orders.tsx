@@ -14,6 +14,7 @@ import { Loading } from "@/components/ui/loading";
 import { canRecordNoShow, canStartCooking, COOK_WINDOW_MS, NO_SHOW_GRACE_MS } from "@kadao/core";
 import { useNow } from "@/lib/use-now";
 import { pinMapsUrl } from "@/lib/maps";
+import { RestaurantClaims } from "./restaurant-claims";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.inbox>[number];
 type EventRow = FunctionReturnType<typeof api.restaurantEvents.inbox>[number];
@@ -41,6 +42,8 @@ export function RestaurantOrders() {
   const shown = (orders ?? []).filter((o) => (GROUPS.find((g) => g.id === group)!.statuses as readonly string[]).includes(o.status));
   const count = (id: string) => (orders ?? []).filter((o) => (GROUPS.find((g) => g.id === id)!.statuses as readonly string[]).includes(o.status)).length;
   return (
+    <>
+    <RestaurantClaims />
     <Section title="Pre-orders">
       <p className="mb-3 text-sm text-muted">Customers pay the whole order online; the money is held for you and released when you mark the order served (or no-show once cooking started). Move each order through preparing, cooking and ready: the customer sees every step and can cancel only until you start cooking. Declining or not answering in time refunds the customer in full.</p>
       <div role="group" aria-label="Order status" className="mb-4 flex flex-wrap gap-2">
@@ -52,6 +55,7 @@ export function RestaurantOrders() {
         <ul className="space-y-3">{shown.map((o) => <OrderCard key={o._id} o={o} />)}</ul>
       )}
     </Section>
+    </>
   );
 }
 

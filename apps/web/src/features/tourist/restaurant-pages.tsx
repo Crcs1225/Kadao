@@ -22,6 +22,7 @@ import { manilaDate, manilaDateTime, manilaToday, pesoExact } from "@/lib/format
 import { useNow } from "@/lib/use-now";
 
 import { TypeBadge } from "./checkout-parts";
+import { OrderClaim } from "./order-claim";
 import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
 
@@ -386,6 +387,7 @@ export function RestaurantOrderDetailPage() {
           ) : <button type="button" className={button.outline} onClick={() => setConfirming(true)}>Cancel order</button>
         ) : o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery" ? <p className="text-sm text-muted">The food is cooked for you, so this order can no longer be cancelled; it stays paid even if you do not come.</p> : null}
       </section>
+      {o.status === "served" ? <div className="mt-6"><OrderClaim orderId={o._id} /></div> : null}
     </div>
   );
 }

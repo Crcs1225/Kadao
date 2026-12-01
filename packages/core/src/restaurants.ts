@@ -132,6 +132,23 @@ export const NO_SHOW_GRACE_MS = 30 * 60 * 1000;
 export const canStartCooking = (visitAt: number, now: number, windowMs: number = COOK_WINDOW_MS) => now >= visitAt - windowMs;
 export const canRecordNoShow = (visitAt: number, now: number, graceMs: number = NO_SHOW_GRACE_MS) => now >= visitAt + graceMs;
 
+// ───────────────────────── refund claims (P2-14) ─────────────────────────
+
+export const CLAIM_REASONS = ["missing_item", "wrong_item", "quality", "other"] as const;
+export type ClaimReason = (typeof CLAIM_REASONS)[number];
+export const CLAIM_REASON_LABEL: Record<ClaimReason, string> = { missing_item: "Missing item", wrong_item: "Wrong item", quality: "Quality", other: "Other" };
+export const MAX_CLAIM_PHOTOS = 4;
+
+/** Problems with a claim before it is filed (TC-P2-14-01: never more than the items total). */
+export function claimProblems(c: { amount: number; itemsTotal: number; details: string; photos: number }): ("amount" | "details" | "photos")[] {
+  const out: ("amount" | "details" | "photos")[] = [];
+  if (!Number.isInteger(c.amount) || c.amount < 1 || c.amount > c.itemsTotal) out.push("amount");
+  const d = c.details.trim();
+  if (d.length < 5 || d.length > 1000) out.push("details");
+  if (c.photos > MAX_CLAIM_PHOTOS) out.push("photos");
+  return out;
+}
+
 /** The customer can cancel for a full refund until cooking starts (TC-P2-13-02/03). */
 export const customerCanCancelOrder = (status: OrderStatus) => status === "requested" || status === "confirmed" || status === "preparing";
 

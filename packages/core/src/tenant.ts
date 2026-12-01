@@ -71,6 +71,12 @@ export interface TenantConfig {
     eventMaxDaysAhead: number;
     /** A paid event deposit still held this many days after the event is released to the place. */
     eventSettleDays: number;
+    /** P2-14: a claim can be filed this long after the order is served. */
+    claimWindowHours: number;
+    /** P2-14: the restaurant answers a claim within this time; after it the customer may escalate. */
+    claimAnswerHours: number;
+    /** P2-14: an "refunded in person" answer closes on its own after this time unless the customer disputes it. */
+    inPersonConfirmHours: number;
   };
   stays: {
     /** A paid stay deposit still held this many days after check-out is released to the place. */
@@ -95,6 +101,7 @@ export const OPS_DEFAULTS = {
   restaurants: {
     orderLeadMinutes: 60, orderMaxDaysAhead: 14, respondMinutes: 120, payCutoffMinutes: 15, settleAfterHours: 12,
     cookWindowMinutes: 180, noShowGraceMinutes: 30, eventMaxDaysAhead: 180, eventSettleDays: 2,
+    claimWindowHours: 48, claimAnswerHours: 48, inPersonConfirmHours: 72,
   },
   stays: { settleDays: 2 },
   guides: { bookAheadDays: 60, maxGroup: 20 },

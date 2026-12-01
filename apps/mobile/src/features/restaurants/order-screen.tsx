@@ -9,6 +9,7 @@ import { Badge, Button, Card, Chip, Header, Label, Screen, Text } from '@/compon
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 
+import { OrderClaim } from './order-claim';
 import { METHOD_LABEL } from './restaurants-screen';
 
 const STATUS: Record<string, string> = {
@@ -96,6 +97,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
         {o.canCancel || o.status === 'pending_payment' ? (
           <Button title={o.status === 'pending_payment' ? 'Cancel order' : 'Cancel for a full refund'} variant="outline" disabled={busy} onPress={() => void run(() => cancel({ orderId }))} />
         ) : null}
+        {o.status === 'served' ? <OrderClaim orderId={orderId} /> : null}
         {o.restaurant.phone ? <Button title="Call the restaurant" variant="ghost" onPress={() => void Linking.openURL(`tel:${o.restaurant.phone!.replace(/\s/g, '')}`)} /> : null}
       </View>
     </Screen>

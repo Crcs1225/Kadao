@@ -1,4 +1,5 @@
 import { AdminPanelPage } from "@/features/admin/admin-panel-page";
+import { ClaimDisputes } from "@/features/admin/claim-disputes";
 import { ReportsPanel } from "@/features/admin/reports-panel";
 
 export const metadata = { title: "Disputes | Kadao" };
@@ -6,7 +7,10 @@ export const metadata = { title: "Disputes | Kadao" };
 export default function Page() {
   return (
     <AdminPanelPage section="Disputes">
-      <ReportsPanel kind="dispute" />
+      <div className="space-y-6">
+        <ClaimDisputes />
+        <ReportsPanel kind="dispute" />
+      </div>
     </AdminPanelPage>
   );
 }

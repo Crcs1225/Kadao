@@ -71,6 +71,9 @@ export const tenantSettings = v.object({
     noShowGraceMinutes: v.optional(v.number()),
     eventMaxDaysAhead: v.optional(v.number()),
     eventSettleDays: v.optional(v.number()),
+    claimWindowHours: v.optional(v.number()),
+    claimAnswerHours: v.optional(v.number()),
+    inPersonConfirmHours: v.optional(v.number()),
   })),
   stays: v.optional(v.object({ settleDays: v.optional(v.number()) })),
   guides: v.optional(v.object({ bookAheadDays: v.optional(v.number()), maxGroup: v.optional(v.number()) })),
@@ -581,6 +584,65 @@ export default defineSchema({
    * Demo: a mock gateway. The business share is held by the gateway, then released to the business
    * or refunded to the customer; Kadao only keeps its fee. Kadao never holds the business share.
    */
+  /**
+   * P2-14: a customer's refund claim on a served restaurant order, with photo proof. The restaurant
+   * refunds (through the gateway), says it refunded in person, or declines; a declined, unanswered or
+   * disputed claim can be escalated to the Kadao admin, whose decision is final.
+   */
+  restaurantClaims: defineTable({
+    tenantId: v.id("tenants"),
+    orderId: v.id("restaurantOrders"),
+    restaurantId: v.id("restaurants"),
+    touristId: v.id("profiles"),
+    chargeId: v.id("gatewayCharges"),
+    reason: v.union(v.literal("missing_item"), v.literal("wrong_item"), v.literal("quality"), v.literal("other")),
+    details: v.string(),
+    /** Asked back, centavos, at most the order's items total. */
+    amount: v.number(),
+    photos: v.array(v.id("_storage")),
+    status: v.union(
+      v.literal("open"), v.literal("in_person"), v.literal("declined"), v.literal("escalated"),
+      v.literal("refunded"), v.literal("closed"),
+    ),
+    /** The restaurant answers before this; after it the customer may escalate. */
+    answerBy: v.number(),
+    answer: v.optional(v.object({
+      kind: v.union(v.literal("refund"), v.literal("in_person"), v.literal("decline")),
+      note: v.string(),
+      photos: v.array(v.id("_storage")),
+      amount: v.optional(v.number()),
+      at: v.number(),
+    })),
+    /** "Refunded in person" closes at this time unless the customer disputes it. */
+    confirmBy: v.optional(v.number()),
+    escalatedAt: v.optional(v.number()),
+    escalationNote: v.optional(v.string()),
+    decision: v.optional(v.object({ by: v.id("profiles"), at: v.number(), outcome: v.union(v.literal("refund"), v.literal("close")), amount: v.optional(v.number()), note: v.string() })),
+    /** What went back to the customer's method, and who decided it. */
+    refunded: v.optional(v.object({ amount: v.number(), by: v.union(v.literal("restaurant"), v.literal("kadao")) })),
+    closedHow: v.optional(v.union(v.literal("customer_confirmed"), v.literal("time_passed"), v.literal("admin"))),
+  })
+    .index("by_orderId", ["orderId"])
+    .index("by_touristId", ["touristId"])
+    .index("by_restaurantId_and_status", ["restaurantId", "status"])
+    .index("by_tenantId_and_status", ["tenantId", "status"]),
+
+  /**
+   * Money owed back by a business after its share was released (P2-14 claim refunds). Taken out of
+   * its next payout (P2-15); until then it is "pending".
+   */
+  businessDeductions: defineTable({
+    tenantId: v.id("tenants"),
+    business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") })),
+    chargeId: v.id("gatewayCharges"),
+    claimId: v.optional(v.id("restaurantClaims")),
+    amount: v.number(),
+    reason: v.string(),
+    status: v.union(v.literal("pending"), v.literal("deducted")),
+  })
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_chargeId", ["chargeId"]),
+
   gatewayCharges: defineTable({
     tenantId: v.id("tenants"),
     profileId: v.id("profiles"),
