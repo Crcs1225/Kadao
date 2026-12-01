@@ -360,12 +360,13 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
   const startTrip = useMutation(api.dispatch.startTrip);
   const endTrip = useMutation(api.dispatch.endTrip);
   const markNoShow = useMutation(api.dispatch.markNoShow);
+  const cancelTrip = useMutation(api.dispatch.cancelTrip);
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState<"start" | "end" | "no_show" | null>(null);
+  const [busy, setBusy] = useState<"start" | "end" | "no_show" | "cancel" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cash = cashToCollect(trip);
 
-  async function act(label: "start" | "end" | "no_show", fn: () => Promise<unknown>) {
+  async function act(label: "start" | "end" | "no_show" | "cancel", fn: () => Promise<unknown>) {
     setBusy(label);
     setError(null);
     try {
@@ -434,6 +435,10 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
               await markNoShow({ bookingId: trip.bookingId as Id<"bookings">, lat: coords.latitude, lng: coords.longitude });
             });
           }}>{busy === "no_show" ? "Saving..." : "Mark no-show"}</button>
+          <button type="button" disabled={busy !== null} className={button.outline} onClick={() => {
+            if (!window.confirm("Give this trip back? It goes to the next driver in line and counts as a cancel on your record.")) return;
+            void act("cancel", () => cancelTrip({ bookingId: trip.bookingId as Id<"bookings"> }));
+          }}>{busy === "cancel" ? "Giving back..." : "I can't make this pickup"}</button>
         </form>
       ) : (
         <button

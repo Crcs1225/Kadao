@@ -223,6 +223,11 @@ export default defineSchema({
     tripCodeLockedUntil: v.optional(v.number()),
     /** Two-way ride: the return leg points at its outbound ride (two linked rides, each with its own fee). */
     returnOf: v.optional(v.id("bookings")),
+    /**
+     * A trip given back to the rotation (its driver was taken off duty) starts its offer rounds
+     * again: only offers in rounds after this one count. Missing = 0.
+     */
+    reofferAfterRound: v.optional(v.number()),
   })
     .index("by_returnOf", ["returnOf"])
     .index("by_tenantId_and_status", ["tenantId", "status"])
@@ -262,6 +267,8 @@ export default defineSchema({
       v.literal("overtime_confirmed"),
       v.literal("trip_ended"),
       v.literal("sos_triggered"),
+      /** P1-10: the driver (or the dispatcher for them) gave an accepted trip back. */
+      v.literal("driver_cancelled"),
     ),
     occurredAt: v.number(),
     minutes: v.union(v.number(), v.null()),

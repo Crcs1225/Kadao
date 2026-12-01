@@ -1,4 +1,4 @@
-import { can, remainingSkips } from "@kadao/core";
+import { can, DRIVER_CANCEL_ALERT, driverCancelsNeedReview, remainingSkips } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -10,6 +10,7 @@ import {
   acceptOffer,
   activeBookingForDriver,
   dispatchWaiting,
+  giveTripBack,
   joinLines,
   leaveLines,
   offerNext,
@@ -286,6 +287,59 @@ export const markNoShowForDriver = mutation({
     const actor = await requirePermission(ctx, "offer:respond_for_driver");
     const { booking } = await requireAssistedTrip(ctx, bookingId);
     return await closeNoShow(ctx, booking, actor._id, lat, lng);
+  },
+});
+
+/**
+ * P1-10: the driver gives back an accepted trip before it starts. It goes to the next driver in
+ * rotation (fresh offer rounds, the tourist keeps their paid fee) and counts against the driver:
+ * reaching the threshold in the window alerts the admins (TC-P1-10-02/03). The driver can check in
+ * again at the back of the line.
+ */
+async function cancelAcceptedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, actorId: Id<"profiles">) {
+  if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_cancel_trip", status: booking.status });
+  const now = Date.now();
+  await giveTripBack(ctx, booking, "Your driver cancelled. We are offering your trip to the next TODA driver in line.");
+  await ctx.db.insert("tripEvents", {
+    tenantId: booking.tenantId, bookingId: booking._id, driverId: driver._id, clientEventId: `driver_cancelled:${booking._id}:${now}`,
+    type: "driver_cancelled", occurredAt: now, minutes: null,
+  });
+  await audit(ctx, { tenantId: booking.tenantId, actorId, action: "trip.driver_cancelled", entity: "bookings", entityId: booking._id });
+  const recent = await ctx.db.query("tripEvents").withIndex("by_tenantId_and_driverId_and_type_and_occurredAt", (q) =>
+    q.eq("tenantId", booking.tenantId).eq("driverId", driver._id).eq("type", "driver_cancelled").gte("occurredAt", now - DRIVER_CANCEL_ALERT.days * DAY_MS)).take(50);
+  if (driverCancelsNeedReview(recent.length)) await alertAdmins(ctx, booking.tenantId, driver, recent.length);
+  await offerNext(ctx, booking._id);
+  await dispatchWaiting(ctx, booking.terminalId);
+  return null;
+}
+
+async function alertAdmins(ctx: MutationCtx, tenantId: Id<"tenants">, driver: Doc<"drivers">, cancels: number) {
+  const profile = await ctx.db.get("profiles", driver.profileId);
+  const body = `${profile?.name ?? "A driver"} (${driver.plate}) cancelled ${cancels} accepted trips in the last ${DRIVER_CANCEL_ALERT.days} days. Review them in Drivers.`;
+  for await (const p of ctx.db.query("profiles").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId))) {
+    if (p.roles.includes("admin") && !p.suspended) {
+      await ctx.db.insert("notifications", { tenantId, profileId: p._id, type: "system", title: "Driver cancels to review", body, bookingId: null, read: false });
+    }
+  }
+}
+
+export const cancelTrip = mutation({
+  args: { bookingId: v.id("bookings") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    const { booking, driver } = await ownTrip(ctx, bookingId);
+    return await cancelAcceptedTrip(ctx, booking, driver, driver.profileId);
+  },
+});
+
+/** Assisted mode: the driver told the dispatcher they cannot make the pickup. */
+export const cancelTripForDriver = mutation({
+  args: { bookingId: v.id("bookings") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    const actor = await requirePermission(ctx, "offer:respond_for_driver");
+    const { booking, driver } = await requireAssistedTrip(ctx, bookingId);
+    return await cancelAcceptedTrip(ctx, booking, driver, actor._id);
   },
 });
 
