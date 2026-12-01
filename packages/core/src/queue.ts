@@ -53,13 +53,10 @@ export const remainingSkips = (q: QueueState, driverId: string, freeSkipsPerDay:
   Math.max(0, freeSkipsPerDay - (q.skipsUsed[driverId] ?? 0));
 
 /**
- * P1-10: a driver who cancels an accepted trip this many times within the window is flagged for
- * the admin (TC-P1-10-03). Pilot default; to confirm with TODA.
+ * P1-10: a driver who cancels or arrives too late this many times within the window is flagged for
+ * the admin (TC-P1-10-03). The threshold is a tenant setting (queue.driverAlertStrikes).
  */
-export const DRIVER_CANCEL_ALERT = { cancels: 3, days: 7 } as const;
-
-/** True when the driver's cancels in the window reach the alert threshold. */
-export const driverCancelsNeedReview = (cancelsInWindow: number): boolean => cancelsInWindow >= DRIVER_CANCEL_ALERT.cancels;
+export const driverCancelsNeedReview = (strikesInWindow: number, threshold: number): boolean => strikesInWindow >= threshold;
 
 /**
  * P1-10: when the tourist may give up on an assigned driver who has not arrived: the expected

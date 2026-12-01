@@ -12,6 +12,8 @@ const MESSAGES: Record<string, string> = {
   invalid_pickup: "Enter where the driver should pick you up.",
   already_paid: "This booking is already paid.",
   cannot_cancel: "This booking can no longer be cancelled.",
+  fee_change_pending: "A fee draft is already waiting for the LGU. Withdraw it or wait for the decision.",
+  fee_schedule_decided: "This fee draft was already decided.",
   driver_not_late_yet: "Your driver still has time to arrive. Try again after the time shown.",
   cannot_cancel_trip: "A trip already under way cannot be cancelled. End it with the passenger.",
   booking_not_found: "Booking not found.",
@@ -210,7 +212,10 @@ export function errorText(e: unknown): string {
     }
     if (data.code === "invalid_event_guests") return `Enter the number of guests (2 to ${(e.data as { max?: number }).max ?? 2}).`;
     if (data.code === "record_in_use") return `This record is still used by ${(e.data as { usedBy?: string }).usedBy ?? "other records"}, so it cannot be deleted.`;
-    if (data.code === "invalid_setting" && data.setting) return `“${data.setting}” is out of range${data.min !== undefined ? ` (${data.min}–${data.max})` : ""}.`;
+    if (data.code === "invalid_setting" && data.setting) {
+      const problem = (e.data as { problem?: string }).problem;
+      return `“${data.setting}”: ${problem ?? `out of range${data.min !== undefined ? ` (${data.min}–${data.max})` : ""}`}`;
+    }
     return MESSAGES[data.code] ?? data.code;
   }
   if (e instanceof UserFacingError) return e.message;

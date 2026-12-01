@@ -57,9 +57,14 @@ create offer(expires_at = now + window) ──► push + realtime to driver (and
 
 ## Settings (per tenant, versioned)
 
-| Setting | Pilot example | Agreed by |
+Decided 2026-12-01. Every number below is a setting, not code. Each change is a new version with an effective date; bookings keep the values they were made with. The full list, with limits, is `OPS_SETTINGS` and `FEE_SETTINGS` in `packages/core/src/settings.ts`.
+
+| Who | What | Where |
 | --- | --- | --- |
-| `acceptWindowSeconds` | 30 | TODA |
-| `freeSkipsPerDay` | 3 (placeholder) | TODA (Q4) |
-| `maxOfferRounds` | 2 full passes of the line | Admin |
-| Separate tour rotation | on | TODA |
+| Super admin drafts, LGU approves | Kadao fees per service: ride booking fee and the driver's share, tour, restaurant pre-order, event deposit, stay deposit | Admin › Kadao Fees → LGU console "Waiting for your approval" |
+| Admin drafts, LGU approves | TODA fare tables | Admin › Fare Management → LGU console |
+| Admin, with the TODA agreement reference | Accept window (30 s), free skips (3), passes through the line (2), driver travel + grace (15 + 10 min), tourist no-show wait (15 min), missed offers before check-out (3), tour cutoff and overtime | Admin › Settings (marked TODA) |
+| Admin | Time to find a driver (30 min), time to pay (30 min), unpaid bookings (3), gap before the way back (30 min), driver alert (3 in 7 days), restaurant and event windows, deposit release days, default stay deposit, guide booking range and group size, cash-out review threshold | Admin › Settings |
+| Each business | Its own prices, deposit % and delivery fee | Its own console, within Kadao's caps |
+
+Security and technical limits stay in code: trip-code lockout, page sizes, upload sizes, password rules, and caps on what a business may enter.

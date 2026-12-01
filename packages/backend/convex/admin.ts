@@ -1,9 +1,9 @@
-import { certificateValid, QUEUE_DEFAULTS, verificationTier } from "@kadao/core";
+import { certificateValid, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
 import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import { components } from "./_generated/api";
-import { env, mutation, query, type QueryCtx } from "./_generated/server";
+import { env, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
@@ -35,7 +35,10 @@ function assertRange(name: string, value: number, min: number, max: number) {
 // ───────────────────────── settings (versioned) ─────────────────────────
 
 const settingsRow = (s: Doc<"settingsVersions">) => ({ version: s.version, effectiveFrom: s.effectiveFrom, approvalRef: s.approvalRef, settings: s.settings });
-const fareRow = (d: Doc<"fareTables">) => ({ version: d.version, effectiveFrom: d.effectiveFrom, approvalRef: d.lguApprovalRef, entries: d.entries, routes: d.routes ?? [] });
+const fareRow = (d: Doc<"fareTables">) => ({
+  version: d.version, effectiveFrom: d.effectiveFrom, approvalRef: d.lguApprovalRef, entries: d.entries, routes: d.routes ?? [],
+  approvedInApp: d.approvedBy !== undefined, lguNote: d.lguNote ?? null,
+});
 
 /** Recent settings versions, newest first, with the one in force today. */
 export const settings = query({
@@ -60,60 +63,47 @@ export const settingsPage = query({
 });
 
 /**
- * D-10: change settings by adding a new approved version. Versions are never edited, so every
- * booking keeps pointing at the settings it was quoted with.
+ * D-10: change the operations settings by adding a new version (Kadao fees are not here: the super
+ * admin drafts them and the LGU approves, see fees.ts). `values` holds only the settings changed, by
+ * "group.key" as listed in OPS_SETTINGS (pesos in centavos); everything else is copied from the
+ * version in force. Versions are never edited, so every booking keeps the settings it was made with.
+ * `approvalRef` is the TODA agreement (for TODA-agreed values) or the admin's own reference.
  */
 export const createSettingsVersion = mutation({
   args: {
     effectiveFrom: v.string(),
     approvalRef: v.string(),
-    acceptWindowSeconds: v.number(),
-    freeSkipsPerDay: v.number(),
-    bookingFee: v.number(),
-    driverShareOfBookingFee: v.number(),
-    tourServiceFee: v.number(),
-    depositPercent: v.number(),
-    cutoffTime: v.string(),
-    overtimePerHour: v.number(),
-    /** Optional so older admin screens keep working: missing = the value in force today. */
-    pickupTravelMinutes: v.optional(v.number()),
-    pickupGraceMinutes: v.optional(v.number()),
-    missedOffersBeforeCheckout: v.optional(v.number()),
+    values: v.record(v.string(), v.union(v.number(), v.string())),
   },
   handler: async (ctx, a) => {
     const me = await requirePermission(ctx, "queue_rules:edit");
     const tenant = await ctx.db.get("tenants", me.tenantId);
-    const current = tenant ? (await settingsInForce(ctx, tenant, localDate(Date.now())).catch(() => null))?.config.queue : null;
-    const pickupTravelMinutes = a.pickupTravelMinutes ?? current?.pickupTravelMinutes ?? QUEUE_DEFAULTS.pickupTravelMinutes;
-    const pickupGraceMinutes = a.pickupGraceMinutes ?? current?.pickupGraceMinutes ?? QUEUE_DEFAULTS.pickupGraceMinutes;
-    const missedOffersBeforeCheckout = a.missedOffersBeforeCheckout ?? current?.missedOffersBeforeCheckout ?? QUEUE_DEFAULTS.missedOffersBeforeCheckout;
-    assertRange("pickupTravelMinutes", pickupTravelMinutes, 5, 120);
-    assertRange("pickupGraceMinutes", pickupGraceMinutes, 0, 60);
-    assertRange("missedOffersBeforeCheckout", missedOffersBeforeCheckout, 1, 10);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
     assertDate(a.effectiveFrom);
     if (a.effectiveFrom < localDate(Date.now())) throw new ConvexError({ code: "effective_date_in_past" });
-    assertRange("acceptWindowSeconds", a.acceptWindowSeconds, 10, 120);
-    assertRange("freeSkipsPerDay", a.freeSkipsPerDay, 0, 10);
-    assertRange("bookingFee", a.bookingFee, 0, 100 * PESO);
-    assertRange("driverShareOfBookingFee", a.driverShareOfBookingFee, 0, a.bookingFee);
-    assertRange("tourServiceFee", a.tourServiceFee, 0, 1000 * PESO);
-    assertRange("depositPercent", a.depositPercent, 0, 100);
-    assertRange("overtimePerHour", a.overtimePerHour, 0, 1000 * PESO);
-    if (!TIME.test(a.cutoffTime)) throw new ConvexError({ code: "invalid_setting", setting: "cutoffTime" });
+    const ref = cleanRef(a.approvalRef);
+    const c = (await settingsInForce(ctx, tenant, localDate(Date.now()))).config;
+    const next = {
+      queue: { ...c.queue }, tours: { ...c.tours }, restaurants: { ...c.restaurants }, stays: { ...c.stays }, guides: { ...c.guides }, refunds: { ...c.refunds },
+      fees: { ...c.fees },
+    };
+    const changed: string[] = [];
+    for (const [key, value] of Object.entries(a.values)) {
+      const setting = OPS_SETTINGS.find((s) => `${s.group}.${s.key}` === key);
+      if (!setting) throw new ConvexError({ code: "invalid_setting", setting: key });
+      const problem = opsSettingProblem(setting, value);
+      if (problem) throw new ConvexError({ code: "invalid_setting", setting: key, problem });
+      const group = next[setting.group] as Record<string, number | string>;
+      if (group[setting.key] !== value) changed.push(`${setting.label}: ${String(group[setting.key])} → ${String(value)}`);
+      group[setting.key] = value;
+    }
     const latest = await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").first();
     const version = (latest?.version ?? 0) + 1;
-    await ctx.db.insert("settingsVersions", {
-      tenantId: me.tenantId,
-      version,
-      effectiveFrom: a.effectiveFrom,
-      approvalRef: cleanRef(a.approvalRef),
-      settings: {
-        queue: { acceptWindowSeconds: a.acceptWindowSeconds, freeSkipsPerDay: a.freeSkipsPerDay, pickupTravelMinutes, pickupGraceMinutes, missedOffersBeforeCheckout },
-        fees: { bookingFee: a.bookingFee, driverShareOfBookingFee: a.driverShareOfBookingFee, tourServiceFee: a.tourServiceFee, depositPercent: a.depositPercent },
-        tours: { cutoffTime: a.cutoffTime, overtimePerHour: a.overtimePerHour },
-      },
+    await ctx.db.insert("settingsVersions", { tenantId: me.tenantId, version, effectiveFrom: a.effectiveFrom, approvalRef: ref, settings: next });
+    await audit(ctx, {
+      tenantId: me.tenantId, actorId: me._id, action: "settings.create_version", entity: "settingsVersions", entityId: String(version),
+      detail: `from ${a.effectiveFrom}, ref ${ref}${changed.length ? `. ${changed.join("; ")}` : ""}`.slice(0, 4000),
     });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "settings.create_version", entity: "settingsVersions", entityId: String(version), detail: `from ${a.effectiveFrom}, ref ${a.approvalRef.trim()}` });
     return { version };
   },
 });
@@ -255,42 +245,59 @@ export const updateFareDraft = mutation({
     const entries = await resolveEntries(ctx, me.tenantId, args.entries);
     await assertCoversCurrentTable(ctx, me.tenantId, entries);
     const routes = args.routes === undefined ? t.routes : await resolveRoutes(ctx, me.tenantId, args.routes, entries);
-    await ctx.db.patch("fareTables", t._id, { effectiveFrom: args.effectiveFrom, entries, routes });
+    await ctx.db.patch("fareTables", t._id, { effectiveFrom: args.effectiveFrom, entries, routes, lguNote: undefined });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.update_draft", entity: "fareTables", entityId: String(t.version) });
     return null;
   },
 });
 
-/** D-10: mark a draft approved with the LGU reference. From its effective date it is in force. */
+/**
+ * D-10 (decided 2026-12-01): an LGU account approves a fare draft in the app, optionally with the
+ * ordinance or resolution number. From its effective date (never earlier than today) it is in force.
+ */
 export const approveFareTable = mutation({
-  args: {
-    version: v.number(),
-    approvalRef: v.string(),
-    /** The fares and date on the approver's screen: saved and approved in one step, so no other edit slips in between. */
-    effectiveFrom: v.optional(v.string()),
-    entries: v.optional(fareEntries),
-    routes: v.optional(routeEntries),
-  },
+  args: { version: v.number(), approvalRef: v.optional(v.string()) },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "fares:edit");
+    const me = await requirePermission(ctx, "fares:approve");
     const t = await fareTableByVersion(ctx, me.tenantId, args.version);
     if (t.lguApprovalRef !== null) throw new ConvexError({ code: "fare_table_approved" });
-    if ((args.effectiveFrom === undefined) !== (args.entries === undefined)) throw new ConvexError({ code: "invalid_fare_table" });
-    let { effectiveFrom, entries } = t;
-    if (args.effectiveFrom !== undefined && args.entries !== undefined) {
-      assertDate(args.effectiveFrom);
-      effectiveFrom = args.effectiveFrom;
-      entries = await resolveEntries(ctx, me.tenantId, args.entries);
-    }
-    await assertCoversCurrentTable(ctx, me.tenantId, entries);
-    const ref = cleanRef(args.approvalRef);
-    const routes = args.routes === undefined ? t.routes : await resolveRoutes(ctx, me.tenantId, args.routes, entries);
-    await ctx.db.patch("fareTables", t._id, { effectiveFrom, entries, routes, lguApprovalRef: ref });
+    await assertCoversCurrentTable(ctx, me.tenantId, t.entries);
+    const typed = args.approvalRef?.trim() ?? "";
+    const ref = typed ? cleanRef(typed) : `Approved in Kadao by ${me.name}`;
+    const today = localDate(Date.now());
+    const effectiveFrom = t.effectiveFrom < today ? today : t.effectiveFrom;
+    await ctx.db.patch("fareTables", t._id, { lguApprovalRef: ref, approvedBy: me._id, approvedAt: Date.now(), lguNote: undefined, effectiveFrom });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.approve", entity: "fareTables", entityId: String(t.version), detail: `from ${effectiveFrom}, ref ${ref}` });
+    await notifyAdmins(ctx, me.tenantId, "Fare table approved", `The LGU approved fare table v${t.version}, in force from ${effectiveFrom}.`);
     return null;
   },
 });
+
+/** LGU: send a fare draft back with a note. Kadao edits it (which clears the note) and it comes back. */
+export const rejectFareTable = mutation({
+  args: { version: v.number(), note: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "fares:approve");
+    const t = await fareTableByVersion(ctx, me.tenantId, args.version);
+    if (t.lguApprovalRef !== null) throw new ConvexError({ code: "fare_table_approved" });
+    const note = args.note.trim();
+    if (note.length < 3 || note.length > 500) throw new ConvexError({ code: "invalid_reason" });
+    await ctx.db.patch("fareTables", t._id, { lguNote: note });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.reject", entity: "fareTables", entityId: String(t.version), detail: note });
+    await notifyAdmins(ctx, me.tenantId, "Fare draft sent back", `The LGU sent fare draft v${t.version} back: ${note}`);
+    return null;
+  },
+});
+
+async function notifyAdmins(ctx: MutationCtx, tenantId: Id<"tenants">, title: string, body: string) {
+  for await (const p of ctx.db.query("profiles").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId))) {
+    if ((p.roles.includes("admin") || p.roles.includes("super_admin")) && !p.suspended) {
+      await ctx.db.insert("notifications", { tenantId, profileId: p._id, type: "system", title, body, bookingId: null, read: false });
+    }
+  }
+}
 
 // ───────────────────────── verification ─────────────────────────
 

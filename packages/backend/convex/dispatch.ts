@@ -22,7 +22,7 @@ import {
   recordDriverStrike,
   requireOpenOfferWindow,
 } from "./lib/dispatch";
-import { settingsInForce, tourCutoffFor } from "./lib/tenant";
+import { configToday, settingsInForce, tourCutoffFor } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 
 // ───────────────────────── helpers ─────────────────────────
@@ -272,7 +272,6 @@ export const startTrip = mutation({
   },
 });
 
-const NO_SHOW_WAIT_MS = 15 * 60 * 1000;
 const noShowArgs = { bookingId: v.id("bookings"), lat: v.number(), lng: v.number() };
 
 async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: Id<"profiles">, lat: number, lng: number) {
@@ -283,7 +282,9 @@ async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: 
         q.eq("bookingId", booking._id).eq("response", "accepted")).order("desc").first()
     : null;
   const readyAt = Math.max(booking.pickupAt ?? 0, booking.assignedAt ?? accepted?._creationTime ?? booking._creationTime);
-  if (Date.now() < readyAt + NO_SHOW_WAIT_MS) throw new ConvexError({ code: "no_show_wait" });
+  // TODA's waiting time at the pickup (Q15), a tenant setting.
+  const { queue } = await configToday(ctx, booking.tenantId);
+  if (Date.now() < readyAt + queue.noShowWaitMinutes * 60_000) throw new ConvexError({ code: "no_show_wait" });
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
     throw new ConvexError({ code: "invalid_trip_location" });
   }

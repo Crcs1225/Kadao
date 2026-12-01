@@ -1,0 +1,130 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import { FEE_SETTINGS, feeProblems, type FeeValues } from "@kadao/core";
+import { useMutation, useQuery } from "convex/react";
+import { useState } from "react";
+
+import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { PageLoading } from "@/components/ui/loading";
+import { manilaToday, peso } from "@/lib/format";
+
+import { toCentavos } from "./money-input";
+import { useAction } from "./use-action";
+
+const STATUS = { pending: { label: "Waiting for the LGU", tone: "warning" }, approved: { label: "Approved", tone: "success" }, rejected: { label: "Not approved", tone: "neutral" } } as const;
+
+/**
+ * Kadao's own fees per service (decided 2026-12-01). The super admin drafts new fees with a reason;
+ * an LGU account approves them in its console. The admin can read them here.
+ */
+export function FeesPanel() {
+  const data = useQuery(api.fees.page, {});
+  if (data === undefined) return <PageLoading />;
+  const pending = data.versions.find((v) => v.status === "pending");
+
+  return (
+    <div className="space-y-6">
+      <Section variant="admin" title="Kadao fees in force">
+        <p className="mb-4 text-sm text-muted">
+          {data.inForce.version !== null ? `Fee schedule v${data.inForce.version}, approved by the LGU.` : "The fees saved with the first settings (no LGU-approved schedule yet)."}
+          {" "}New bookings use these; bookings already made keep the fee they were quoted.
+        </p>
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {FEE_SETTINGS.map((f) => (
+            <div key={f.key} className="rounded-card border border-line p-4">
+              <dt className="text-xs font-bold uppercase tracking-widest text-muted">{f.label}</dt>
+              <dd className="mt-1 text-2xl font-extrabold text-ink">{peso(data.inForce.fees[f.key])}</dd>
+              <dd className="text-xs text-muted">{f.hint}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+
+      {data.canPropose ? (pending ? <PendingDraft version={pending.version} /> : <DraftForm current={data.inForce.fees} />) : (
+        <p className="text-sm text-muted">Only the super admin drafts new Kadao fees; the LGU approves them.</p>
+      )}
+
+      <Section variant="admin" title="Fee history" count={data.versions.length}>
+        {data.versions.length === 0 ? <p className="text-sm text-muted">No fee changes yet.</p> : (
+          <ul className="space-y-3">
+            {data.versions.map((v) => (
+              <li key={v.version} className="rounded-card border border-line p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold">v{v.version}</span>
+                  <Pill tone={STATUS[v.status].tone}>{STATUS[v.status].label}</Pill>
+                  <span className="text-sm text-muted">From {v.effectiveFrom} · drafted by {v.proposedBy}{v.decidedBy ? ` · decided by ${v.decidedBy}` : ""}</span>
+                </div>
+                <p className="mt-2 text-sm">{FEE_SETTINGS.map((f) => `${f.label} ${peso(v.fees[f.key])}`).join(" · ")}</p>
+                <p className="mt-1 text-sm text-muted">Reason: {v.reason}</p>
+                {v.note ? <p className="mt-1 text-sm text-muted">{v.status === "approved" ? "LGU reference" : "LGU note"}: {v.note}</p> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </div>
+  );
+}
+
+function PendingDraft({ version }: { version: number }) {
+  const withdraw = useMutation(api.fees.withdraw);
+  const { error, pending, run } = useAction();
+  return (
+    <Section variant="admin" title={`Draft v${version} is waiting for the LGU`}>
+      <p className="text-sm text-muted">The LGU sees it in its console and approves it or sends it back. You can draft again after it is decided or withdrawn.</p>
+      {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
+      <button type="button" className={`${btn.outline} mt-4`} disabled={pending} onClick={() => {
+        if (window.confirm("Withdraw this fee draft?")) void run(() => withdraw({ version }));
+      }}>{pending ? "Withdrawing…" : "Withdraw draft"}</button>
+    </Section>
+  );
+}
+
+function DraftForm({ current }: { current: FeeValues }) {
+  const propose = useMutation(api.fees.propose);
+  const { error, pending, run } = useAction();
+  const [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, String(current[f.key] / 100)])));
+  const [effectiveFrom, setEffectiveFrom] = useState(manilaToday());
+  const [reason, setReason] = useState("");
+  const fees = Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, toCentavos(form[f.key] ?? "")])) as FeeValues;
+  const problems = feeProblems(fees);
+  const changed = FEE_SETTINGS.some((f) => fees[f.key] !== current[f.key]);
+
+  return (
+    <Section variant="admin" title="Draft new Kadao fees">
+      <form className="space-y-4" onSubmit={(e) => {
+        e.preventDefault();
+        void run(async () => {
+          await propose({ effectiveFrom, fees, reason });
+          setReason("");
+        });
+      }}>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {FEE_SETTINGS.map((f) => (
+            <label key={f.key} className="grid gap-1 text-sm font-semibold text-ink">
+              {f.label} (₱)
+              <input className={field} type="number" min="0" max={f.max} step="0.01" value={form[f.key] ?? ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
+              <span className={`text-xs font-normal ${problems[f.key] ? "text-danger" : "text-muted"}`}>{problems[f.key] ?? `${f.hint} Now ${peso(current[f.key])}.`}</span>
+            </label>
+          ))}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm font-semibold text-ink">
+            Effective from
+            <input className={field} type="date" min={manilaToday()} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
+            <span className="text-xs font-normal text-muted">If the LGU approves later, it applies from the day of approval.</span>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold text-ink">
+            Reason for the LGU
+            <input className={field} placeholder="e.g. Separate fees per service after the pilot review" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+          </label>
+        </div>
+        {error ? <Alert>{error}</Alert> : null}
+        <button type="submit" className={btn.primary} disabled={pending || !changed || Object.keys(problems).length > 0 || reason.trim().length < 5}>
+          {pending ? "Sending…" : "Send to the LGU for approval"}
+        </button>
+      </form>
+    </Section>
+  );
+}

@@ -15,7 +15,7 @@ describe("P1-10 queue rules", () => {
   });
 
   it("the 3rd strike in the window needs a review", () => {
-    expect(driverCancelsNeedReview(2)).toBe(false);
-    expect(driverCancelsNeedReview(3)).toBe(true);
+    expect(driverCancelsNeedReview(2, 3)).toBe(false);
+    expect(driverCancelsNeedReview(3, 3)).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { certificateValid, GUIDE_MAX_GROUP, guideListable, GuideOptionUnavailableError, quoteGuide, validRates } from "@kadao/core";
+import { certificateValid, guideListable, GuideOptionUnavailableError, quoteGuide, validRates } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
-import { tenantBySlug } from "./lib/tenant";
+import { configToday, tenantBySlug } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 
 /**
@@ -18,7 +18,6 @@ import { DAY_MS, localDate } from "./lib/time";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** How far ahead tourists can request a guide, and guides can open days. */
-export const GUIDE_BOOK_AHEAD_DAYS = 60;
 /** Unanswered requests one tourist may have open with one guide (inbox flood). */
 const MAX_OPEN_PER_GUIDE = 3;
 const GUIDE_BATCH_SIZE = 50;
@@ -32,10 +31,11 @@ function isCalendarDate(d: string) {
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 const startInstant = (date: string, time: string) => Date.parse(`${date}T${time}:00+08:00`);
 
-/** A date guides and tourists may plan for: from today to 60 days ahead (tenant-local). */
-function assertPlanningDate(date: string) {
+/** A date guides and tourists may plan for: from today to `guides.bookAheadDays` ahead (tenant setting). */
+async function assertPlanningDate(ctx: QueryCtx, tenantId: Id<"tenants">, date: string) {
   const today = localDate(Date.now());
-  if (!isCalendarDate(date) || date < today || date > addDays(today, GUIDE_BOOK_AHEAD_DAYS)) throw new ConvexError({ code: "invalid_date" });
+  const { guides } = await configToday(ctx, tenantId);
+  if (!isCalendarDate(date) || date < today || date > addDays(today, guides.bookAheadDays)) throw new ConvexError({ code: "invalid_date" });
 }
 
 async function notifyProfile(ctx: MutationCtx, profileId: Id<"profiles">, tenantId: Id<"tenants">, title: string, body: string) {
@@ -132,8 +132,9 @@ export const get = query({
     if (!g || !g.visible || !guideListable(g, today) || !isCalendarDate(args.onDate)) return null;
     const guide = await card(ctx, g);
     if (!guide) return null;
-    const end = addDays(today, GUIDE_BOOK_AHEAD_DAYS);
-    const days = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", g._id).gte("date", today).lte("date", end)).take(GUIDE_BOOK_AHEAD_DAYS + 1);
+    const { guides: rules } = await configToday(ctx, g.tenantId);
+    const end = addDays(today, rules.bookAheadDays);
+    const days = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", g._id).gte("date", today).lte("date", end)).take(rules.bookAheadDays + 1);
     const bookedDates = await bookingDates(ctx, g._id, days.map((d) => d.date));
     const reviews = await ctx.db.query("guideReviews").withIndex("by_guideId", (q) => q.eq("guideId", g._id)).order("desc").take(5);
     return {
@@ -158,12 +159,13 @@ export const request = mutation({
     const g = await ctx.db.get("guides", args.guideId);
     if (!g || g.tenantId !== me.tenantId) throw new ConvexError({ code: "guide_not_found" });
     if (!(await availableGuideProfile(ctx, g))) throw new ConvexError({ code: "guide_not_available" });
-    assertPlanningDate(args.date);
+    await assertPlanningDate(ctx, g.tenantId, args.date);
     const today = localDate(Date.now());
     if (!g.visible || !guideListable(g, today) || !certificateValid(g.certificate, args.date)) throw new ConvexError({ code: "guide_not_available" });
     if (!TIME.test(args.startTime)) throw new ConvexError({ code: "invalid_time" });
     if (startInstant(args.date, args.startTime) <= Date.now()) throw new ConvexError({ code: "request_expired" });
-    if (!Number.isInteger(args.groupSize) || args.groupSize < 1 || args.groupSize > GUIDE_MAX_GROUP) throw new ConvexError({ code: "invalid_group_size" });
+    const { guides: rules } = await configToday(ctx, g.tenantId);
+    if (!Number.isInteger(args.groupSize) || args.groupSize < 1 || args.groupSize > rules.maxGroup) throw new ConvexError({ code: "invalid_group_size", max: rules.maxGroup });
     const note = args.note.trim();
     if (note.length > 300) throw new ConvexError({ code: "invalid_message" });
 
@@ -379,7 +381,7 @@ export const setDay = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { guide } = await ownGuide(ctx);
-    assertPlanningDate(args.date);
+    await assertPlanningDate(ctx, guide.tenantId, args.date);
     const row = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", guide._id).eq("date", args.date)).first();
     if (args.available && !row) await ctx.db.insert("guideDays", { tenantId: guide.tenantId, guideId: guide._id, date: args.date });
     if (!args.available && row) {

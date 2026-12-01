@@ -285,32 +285,68 @@ describe("D-09 safety", () => {
 // ───────────────────────── D-10 admin ─────────────────────────
 
 describe("D-10 admin", () => {
-  const settingsArgs = (overrides: Partial<Record<string, number | string>> = {}) => ({
-    effectiveFrom: today(), approvalRef: "SB-ORD-2026-12", acceptWindowSeconds: 30, freeSkipsPerDay: 3, bookingFee: pesos(15),
-    driverShareOfBookingFee: pesos(5), tourServiceFee: pesos(100), depositPercent: 30, cutoffTime: "17:00", overtimePerHour: pesos(100), ...overrides,
+  const settingsArgs = (values: Record<string, number | string> = {}, overrides: { effectiveFrom?: string; approvalRef?: string } = {}) => ({
+    effectiveFrom: today(), approvalRef: "TODA-AGR-2026-12", values, ...overrides,
   });
+  const fees = { bookingFee: pesos(15), driverShareOfBookingFee: pesos(5), tourServiceFee: pesos(100), restaurantOrderFee: pesos(10), eventFee: pesos(10), stayFee: pesos(25) };
 
-  it("TC-D-10-02 a ₱15 booking fee applies to new quotes; old bookings keep ₱10", async () => {
+  it("TC-D-10-02 a ₱15 ride fee the LGU approves applies to new quotes; old bookings keep ₱10", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const admin = await signInAs(t, "admin");
+    const superAdmin = await signInAs(t, "superadmin");
+    const lgu = await signInAs(t, "lgu");
+    const rideFee = async () => (await tourist.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate: today(), destinationSlug: "patar" })).bookingFee;
     const old = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
-    expect(await admin.mutation(api.admin.createSettingsVersion, settingsArgs())).toEqual({ version: 2 });
-    expect((await tourist.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate: today(), destinationSlug: "patar" })).bookingFee).toBe(pesos(15));
+    const { version } = await superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Pilot review with the LGU" });
+    // A draft is not used until the LGU approves it.
+    expect(await rideFee()).toBe(pesos(10));
+    await lgu.mutation(api.fees.approve, { version, resolutionRef: "SB Res. 2026-50" });
+    expect(await rideFee()).toBe(pesos(15));
     const fresh = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     expect((await tourist.query(api.bookings.get, { bookingId: old })).quote.bookingFee).toBe(pesos(10));
-    expect((await tourist.query(api.bookings.get, { bookingId: fresh })).quote).toMatchObject({ bookingFee: pesos(15), settingsVersion: 2 });
+    expect((await tourist.query(api.bookings.get, { bookingId: fresh })).quote.bookingFee).toBe(pesos(15));
   });
 
-  it("settings are validated and need admin rights", async () => {
+  it("only the super admin drafts Kadao fees and only the LGU decides them", async () => {
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");
-    await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({ driverShareOfBookingFee: pesos(20) }))).rejects.toThrow(/invalid_setting/);
-    await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({ cutoffTime: "25:00" }))).rejects.toThrow(/invalid_setting/);
-    await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({ effectiveFrom: "2020-01-01" }))).rejects.toThrow(/effective_date_in_past/);
-    await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({ approvalRef: "  " }))).rejects.toThrow(/invalid_approval_ref/);
+    const superAdmin = await signInAs(t, "superadmin");
+    const lgu = await signInAs(t, "lgu");
+    await expect(admin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Not allowed" })).rejects.toThrow(/forbidden/);
+    await expect(superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees: { ...fees, driverShareOfBookingFee: pesos(20) }, reason: "Too high" })).rejects.toThrow(/invalid_setting/);
+    const { version } = await superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Per-service fees" });
+    await expect(superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Second draft" })).rejects.toThrow(/fee_change_pending/);
+    await expect(superAdmin.mutation(api.fees.approve, { version })).rejects.toThrow(/forbidden/);
+    await expect(admin.mutation(api.fees.approve, { version })).rejects.toThrow(/forbidden/);
+    await lgu.mutation(api.fees.reject, { version, note: "Discuss the stay fee first" });
+    expect((await admin.query(api.fees.page, {})).versions[0]).toMatchObject({ status: "rejected", note: "Discuss the stay fee first", decidedBy: "Demo LGU Viewer" });
+    const inbox = await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).map((n) => n.title));
+    expect(inbox).toEqual(expect.arrayContaining(["Kadao fees to approve", "Kadao fees sent back"]));
+  });
+
+  it("each service uses its own Kadao fee", async () => {
+    const t = await seededBackend();
+    const superAdmin = await signInAs(t, "superadmin");
+    const lgu = await signInAs(t, "lgu");
+    const { version } = await superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Per-service fees" });
+    await lgu.mutation(api.fees.approve, { version });
+    const page = await superAdmin.query(api.fees.page, {});
+    expect(page.inForce).toMatchObject({ version, fees: { bookingFee: pesos(15), stayFee: pesos(25), restaurantOrderFee: pesos(10) } });
+  });
+
+  it("settings are validated and need admin rights; fees are not part of them", async () => {
+    const t = await seededBackend();
+    const admin = await signInAs(t, "admin");
+    await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({ "tours.cutoffTime": "25:00" }))).rejects.toThrow(/invalid_setting/);
+    await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({ "queue.maxOfferRounds": 0 }))).rejects.toThrow(/invalid_setting/);
+    await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({ "fees.bookingFee": pesos(50) }))).rejects.toThrow(/invalid_setting/);
+    await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({}, { effectiveFrom: "2020-01-01" }))).rejects.toThrow(/effective_date_in_past/);
+    await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({}, { approvalRef: "  " }))).rejects.toThrow(/invalid_approval_ref/);
     const lgu = await signInAs(t, "lgu");
     await expect(lgu.mutation(api.admin.createSettingsVersion, settingsArgs())).rejects.toThrow(/forbidden/);
+    expect(await admin.mutation(api.admin.createSettingsVersion, settingsArgs({ "queue.maxOfferRounds": 3, "restaurants.respondMinutes": 90 }))).toEqual({ version: 2 });
+    const s = await admin.query(api.admin.settings, { onDate: today() });
+    expect(s.inForceSettings).toMatchObject({ queue: { maxOfferRounds: 3, acceptWindowSeconds: 30 }, restaurants: { respondMinutes: 90, orderLeadMinutes: 60 } });
   });
 
   it("TC-D-10-01 a draft fare table is not used for quotes until it is approved", async () => {
@@ -325,8 +361,13 @@ describe("D-10 admin", () => {
     expect((await quote()).fare).toBe(before);
     expect((await admin.query(api.admin.fareTables, { onDate: today() })).inForceVersion).toBe(1);
     await admin.mutation(api.admin.updateFareDraft, { version, effectiveFrom: today(), entries: withPatar(pesos(75)) });
-    await admin.mutation(api.admin.approveFareTable, { version, approvalRef: "SB-ORD-2026-31" });
+    // Only the LGU approves fares.
+    await expect(admin.mutation(api.admin.approveFareTable, { version })).rejects.toThrow(/forbidden/);
+    const lgu = await signInAs(t, "lgu");
+    expect((await lgu.query(api.lgu.approvals, {})).fares.map((f) => f.version)).toEqual([version]);
+    await lgu.mutation(api.admin.approveFareTable, { version, approvalRef: "SB-ORD-2026-31" });
     expect((await quote()).fare).toBe(pesos(75));
+    expect((await lgu.query(api.lgu.approvals, {})).fares).toEqual([]);
     await expect(admin.mutation(api.admin.updateFareDraft, { version, effectiveFrom: today(), entries: withPatar(pesos(1)) })).rejects.toThrow(/fare_table_approved/);
     await expect(admin.mutation(api.admin.createFareDraft, { effectiveFrom: today(), entries: [{ destinationSlug: "nowhere", fare: pesos(5) }] })).rejects.toThrow(/unknown_destination/);
   });
@@ -520,8 +561,7 @@ describe("week-3 review fixes", () => {
     const { t, tourist, driver, bookingId } = await tourUnderWay();
     const admin = await signInAs(t, "admin");
     await admin.mutation(api.admin.createSettingsVersion, {
-      effectiveFrom: today(), approvalRef: "SB-2026-40", acceptWindowSeconds: 30, freeSkipsPerDay: 3, bookingFee: pesos(10),
-      driverShareOfBookingFee: pesos(5), tourServiceFee: pesos(100), depositPercent: 30, cutoffTime: "18:00", overtimePerHour: pesos(300),
+      effectiveFrom: today(), approvalRef: "TODA-AGR-2026-40", values: { "tours.cutoffTime": "18:00", "tours.overtimePerHour": pesos(300) },
     });
     await driver.mutation(api.tours.proposeOvertime, { bookingId, minutesPastCutoff: 61, extraStop: null });
     const b = await tourist.query(api.bookings.get, { bookingId });
@@ -656,15 +696,20 @@ describe("week-3 second review fixes", () => {
     await expect(tourist.mutation(api.resorts.request, { resortId: inn._id, roomId: detail.rooms[0]!._id, checkIn: plusDays(1), checkOut: plusDays(2) })).rejects.toThrow(/resort_not_on_kadao/);
   });
 
-  it("approving saves the fares shown and approves them in one step", async () => {
+  it("the LGU can send a fare draft back; editing it clears the note", async () => {
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");
-    const tourist = await signInAs(t, "tourist");
+    const lgu = await signInAs(t, "lgu");
     const current = (await admin.query(api.admin.fareTables, { onDate: today() })).tables[0]!.entries;
     const withPatar = (fare: number) => current.map((e) => ({ destinationSlug: e.destinationSlug, fare: e.destinationSlug === "patar" ? fare : e.fare }));
-    const { version } = await admin.mutation(api.admin.createFareDraft, { effectiveFrom: today(), entries: withPatar(pesos(70)) });
-    await admin.mutation(api.admin.approveFareTable, { version, approvalRef: "SB-ORD-2026-32", effectiveFrom: today(), entries: withPatar(pesos(75)) });
-    expect((await tourist.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate: today(), destinationSlug: "patar" })).fare).toBe(pesos(75));
+    const { version } = await admin.mutation(api.admin.createFareDraft, { effectiveFrom: today(), entries: withPatar(pesos(90)) });
+    await lgu.mutation(api.admin.rejectFareTable, { version, note: "Too high for Patar" });
+    expect((await lgu.query(api.lgu.approvals, {})).fares[0]).toMatchObject({ version, note: "Too high for Patar" });
+    await admin.mutation(api.admin.updateFareDraft, { version, effectiveFrom: today(), entries: withPatar(pesos(70)) });
+    expect((await lgu.query(api.lgu.approvals, {})).fares[0]).toMatchObject({ version, note: null });
+    await lgu.mutation(api.admin.approveFareTable, { version });
+    const row = (await admin.query(api.admin.fareTables, { onDate: today() })).tables.find((x) => x.version === version)!;
+    expect(row.approvalRef).toBe("Approved in Kadao by Demo LGU Viewer");
   });
 
   it("ending a trip with a cash amount that changed meanwhile is refused", async () => {

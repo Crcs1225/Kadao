@@ -1,8 +1,9 @@
-import { fareTableInForce, QUEUE_DEFAULTS, type FareTableVersion, type TenantConfig } from "@kadao/core";
+import { fareTableInForce, OPS_DEFAULTS, type FareTableVersion, type TenantConfig } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { localDate } from "./time";
 
 export async function tenantBySlug(ctx: QueryCtx, slug: string): Promise<Doc<"tenants">> {
   const tenant = await ctx.db
@@ -24,7 +25,25 @@ export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onD
     }
   }
   if (!doc) throw new ConvexError({ code: "no_settings_in_force", onDate });
-  return { version: doc.version, config: toConfig(tenant, doc) };
+  const config = toConfig(tenant, doc);
+  const schedule = await feeScheduleInForce(ctx, tenant._id, onDate);
+  if (schedule) config.fees = { ...config.fees, ...schedule.fees };
+  return { version: doc.version, config, feeVersion: schedule?.version ?? null };
+}
+
+/** Latest LGU-approved Kadao fee schedule effective on `onDate`, if any. */
+export async function feeScheduleInForce(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string) {
+  for await (const s of ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId)).order("desc")) {
+    if (s.status === "approved" && s.effectiveFrom <= onDate) return s;
+  }
+  return null;
+}
+
+/** The settings in force today for a tenant (operations rules: windows, limits, thresholds). */
+export async function configToday(ctx: QueryCtx, tenantId: Id<"tenants">) {
+  const tenant = await ctx.db.get("tenants", tenantId);
+  if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+  return (await settingsInForce(ctx, tenant, localDate(Date.now()))).config;
 }
 
 /** The settings a booking was quoted with (versions are never edited). */
@@ -37,10 +56,21 @@ export async function settingsVersionOf(ctx: QueryCtx, tenant: Doc<"tenants">, v
   return toConfig(tenant, doc);
 }
 
-/** Stored settings as a full config: queue settings added later fall back to their defaults. */
+/** Stored settings as a full config: settings added later fall back to their defaults. */
 function toConfig(tenant: Doc<"tenants">, doc: Doc<"settingsVersions">): TenantConfig {
-  const { queue, ...rest } = doc.settings;
-  return { id: tenant.slug, name: tenant.name, timezone: tenant.timezone, ...rest, queue: { ...QUEUE_DEFAULTS, ...stripUndefined(queue) } };
+  const s = doc.settings;
+  const fees = stripUndefined(s.fees);
+  return {
+    id: tenant.slug, name: tenant.name, timezone: tenant.timezone,
+    queue: { ...OPS_DEFAULTS.queue, ...stripUndefined(s.queue) },
+    // Before per-service fees, one booking fee applied to every service.
+    fees: { restaurantOrderFee: fees.bookingFee, eventFee: fees.bookingFee, stayFee: fees.bookingFee, ...fees },
+    tours: s.tours,
+    restaurants: { ...OPS_DEFAULTS.restaurants, ...stripUndefined(s.restaurants ?? {}) },
+    stays: { ...OPS_DEFAULTS.stays, ...stripUndefined(s.stays ?? {}) },
+    guides: { ...OPS_DEFAULTS.guides, ...stripUndefined(s.guides ?? {}) },
+    refunds: { ...OPS_DEFAULTS.refunds, ...stripUndefined(s.refunds ?? {}) },
+  };
 }
 
 function stripUndefined<T extends object>(o: T): { [K in keyof T]: Exclude<T[K], undefined> } {

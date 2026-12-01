@@ -6,7 +6,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { eventDepositValid, unansweredAfter } from "@kadao/core";
 import { requirePermission } from "./lib/auth";
 import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness } from "./lib/gateway";
-import { settingsInForce } from "./lib/tenant";
+import { configToday, settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 
@@ -22,9 +22,7 @@ import { idempotentMutation } from "./lib/idempotency";
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** A paid deposit still held this long after the event is released to the place. */
-const SETTLE_EVENT_AFTER_MS = 2 * DAY_MS;
-const MAX_DAYS_AHEAD = 180;
+// How far ahead and when a held deposit is released are tenant settings (restaurants.eventMaxDaysAhead, eventSettleDays).
 const MAX_OPEN_PER_RESTAURANT = 2;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -69,7 +67,8 @@ export const request = idempotentMutation("restaurantEvents.request", {
     if (!r.acceptsEvents || !owner || owner.suspended) throw new ConvexError({ code: "events_unavailable" });
     const at = eventAt(args.date, args.time);
     const now = Date.now();
-    if (at < now + DAY_MS || at > now + MAX_DAYS_AHEAD * DAY_MS) throw new ConvexError({ code: "invalid_event_time" });
+    const { restaurants } = await configToday(ctx, r.tenantId);
+    if (at < now + DAY_MS || at > now + restaurants.eventMaxDaysAhead * DAY_MS) throw new ConvexError({ code: "invalid_event_time" });
     const capacity = r.eventCapacity ?? 0;
     if (!Number.isInteger(args.guests) || args.guests < 2 || args.guests > capacity) throw new ConvexError({ code: "invalid_event_guests", max: capacity });
     const occasion = args.occasion.trim();
@@ -164,7 +163,7 @@ export const answer = mutation({
     const deposit = args.accept ? args.deposit ?? 0 : 0;
     if (!eventDepositValid(deposit)) throw new ConvexError({ code: "invalid_event_deposit" });
     const tenant = (await ctx.db.get("tenants", r.tenantId))!;
-    const bookingFee = deposit > 0 ? (await settingsInForce(ctx, tenant, e.date)).config.fees.bookingFee : 0;
+    const bookingFee = deposit > 0 ? (await settingsInForce(ctx, tenant, e.date)).config.fees.eventFee : 0;
     await ctx.db.patch("restaurantEvents", e._id, { status: args.accept ? "accepted" : "declined", reply, ...(deposit > 0 ? { deposit, bookingFee } : {}) });
     const pay = deposit > 0 ? ` Pay the ₱${(deposit / 100).toFixed(2)} deposit in Kadao to hold the date.` : "";
     await notify(ctx, e, e.touristId, args.accept ? "Event accepted" : "Event declined", `${r.name}: ${reply}${pay}`);
@@ -192,7 +191,8 @@ export const payDeposit = idempotentMutation("restaurantEvents.payDeposit", {
     });
     if (result.status === "failed") return { status: "failed" as const };
     await ctx.db.patch("restaurantEvents", e._id, { chargeId: result.chargeId });
-    await ctx.scheduler.runAt(Date.parse(`${e.date}T23:59:00+08:00`) + SETTLE_EVENT_AFTER_MS, internal.restaurantEvents.settleDeposit, { eventId: e._id });
+    const { restaurants } = await configToday(ctx, e.tenantId);
+    await ctx.scheduler.runAt(Date.parse(`${e.date}T23:59:00+08:00`) + restaurants.eventSettleDays * DAY_MS, internal.restaurantEvents.settleDeposit, { eventId: e._id });
     await notify(ctx, e, r.ownerId, "Event deposit paid", `${e.occasion} on ${e.date} at ${e.time}: the deposit is paid. It is released to you once the event is done.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
   },

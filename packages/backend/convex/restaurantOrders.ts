@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, COOK_WINDOW_MS, inServiceArea, customerCanCancelOrder, openAt, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, inServiceArea, customerCanCancelOrder, openAt, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -6,7 +6,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
 import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness } from "./lib/gateway";
-import { settingsInForce } from "./lib/tenant";
+import { configToday, settingsInForce } from "./lib/tenant";
 import { presentRider } from "./restaurants";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
@@ -19,14 +19,10 @@ import { idempotentMutation } from "./lib/idempotency";
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const LEAD_MS = 60 * 60 * 1000; // order at least an hour ahead
-const MAX_DAYS_AHEAD = 14;
-const RESPOND_MS = 2 * 60 * 60 * 1000;
+const MIN_MS = 60_000;
 const MAX_UNPAID_ORDERS = 3;
-/** Pay at least this long before the visit. */
-const PAY_CUTOFF_MS = 15 * 60 * 1000;
-/** Orders still open this long after the visit are settled automatically. */
-const SETTLE_AFTER_MS = 12 * 60 * 60 * 1000;
+// Lead time, how far ahead, answer and pay windows, cooking window, no-show grace and settling are
+// tenant settings (restaurants.*, Admin > Settings).
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -99,7 +95,8 @@ export const create = idempotentMutation("restaurantOrders.create", {
     if (!ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
     const now = Date.now();
     const at = visitAt(args.date, args.time);
-    if (at < now + LEAD_MS || at > now + MAX_DAYS_AHEAD * DAY_MS) throw new ConvexError({ code: "invalid_visit_time" });
+    const rules = (await configToday(ctx, r.tenantId)).restaurants;
+    if (at < now + rules.orderLeadMinutes * MIN_MS || at > now + rules.orderMaxDaysAhead * DAY_MS) throw new ConvexError({ code: "invalid_visit_time" });
     // Only for times the restaurant is open (when it has set its weekly hours).
     if (r.hours && !openAt(r.hours, args.date, args.time)) throw new ConvexError({ code: "restaurant_closed_then", hours: r.openingHours });
     if (!Number.isInteger(args.pax) || args.pax < 1 || args.pax > 30) throw new ConvexError({ code: "invalid_pax" });
@@ -115,7 +112,7 @@ export const create = idempotentMutation("restaurantOrders.create", {
     let unpaid = 0;
     for (const old of recent.filter((o) => o.status === "pending_payment")) {
       // An unpaid order whose visit time is too close to pay is dead: close it so it stops counting.
-      if (visitAt(old.date, old.time) < now + PAY_CUTOFF_MS) await ctx.db.patch("restaurantOrders", old._id, { status: "cancelled" });
+      if (visitAt(old.date, old.time) < now + rules.payCutoffMinutes * MIN_MS) await ctx.db.patch("restaurantOrders", old._id, { status: "cancelled" });
       else unpaid++;
     }
     if (unpaid >= MAX_UNPAID_ORDERS) throw new ConvexError({ code: "too_many_unpaid" });
@@ -132,7 +129,7 @@ export const create = idempotentMutation("restaurantOrders.create", {
     const { config } = await settingsInForce(ctx, tenant, args.date);
     let quote;
     try {
-      quote = quoteRestaurantOrder(items, config.fees.bookingFee, fulfillment === "delivery" ? r.deliveryFee ?? 0 : 0);
+      quote = quoteRestaurantOrder(items, config.fees.restaurantOrderFee, fulfillment === "delivery" ? r.deliveryFee ?? 0 : 0);
     } catch (e) {
       if (e instanceof CheckoutInputError) throw new ConvexError({ code: "invalid_order", field: e.field });
       throw e;
@@ -163,18 +160,19 @@ export const pay = idempotentMutation("restaurantOrders.pay", {
     if (!r || !r.acceptsPreorders || r.status !== "approved" || !ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
     const now = Date.now();
     const at = visitAt(o.date, o.time);
-    if (at < now + PAY_CUTOFF_MS) throw new ConvexError({ code: "order_too_late" });
+    const rules = (await configToday(ctx, o.tenantId)).restaurants;
+    if (at < now + rules.payCutoffMinutes * MIN_MS) throw new ConvexError({ code: "order_too_late" });
     const result = await chargeWithSplit(ctx, {
       tenantId: o.tenantId, profileId: me._id, subject: { kind: "restaurantOrder", id: o._id }, business: { kind: "restaurant", id: r._id },
       // The delivery fee is the restaurant's own; it travels with the meal in the business share.
       method: args.method, businessShare: o.quote.itemsTotal + (o.quote.deliveryFee ?? 0), kadaoFee: o.quote.bookingFee, code: o.code, simulateFailure: args.simulateFailure,
     });
     if (result.status === "failed") return { status: "failed" as const };
-    const respondBy = Math.min(now + RESPOND_MS, at);
+    const respondBy = Math.min(now + rules.respondMinutes * MIN_MS, at);
     await ctx.db.patch("restaurantOrders", o._id, { status: "requested", chargeId: result.chargeId, respondBy });
     await ctx.scheduler.runAt(respondBy, internal.restaurantOrders.expireUnanswered, { orderId: o._id });
     // Safety net: an order the restaurant never closes is settled the day after the visit.
-    await ctx.scheduler.runAt(at + SETTLE_AFTER_MS, internal.restaurantOrders.settleAbandoned, { orderId: o._id });
+    await ctx.scheduler.runAt(at + rules.settleAfterHours * 60 * MIN_MS, internal.restaurantOrders.settleAbandoned, { orderId: o._id });
     const how = { dine_in: `${o.pax} pax, dine-in`, pickup: "pickup", delivery: "delivery" }[o.fulfillment ?? "dine_in"];
     await notify(ctx, o, r.ownerId, "New pre-order", `${how} on ${o.date} at ${o.time}, ${o.items.reduce((n, i) => n + i.qty, 0)} dishes. Accept or decline in your restaurant dashboard.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
@@ -262,6 +260,16 @@ async function ownerOrder(ctx: QueryCtx, orderId: Id<"restaurantOrders">) {
 }
 
 /** The restaurant's pre-orders by status. Customers appear by first name only. */
+/** The kitchen's timing rules in force (tenant settings), so the console shows the same limits the server applies. */
+export const kitchenRules = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "restaurant:manage_listing");
+    const { restaurants } = await configToday(ctx, me.tenantId);
+    return { cookWindowMinutes: restaurants.cookWindowMinutes, noShowGraceMinutes: restaurants.noShowGraceMinutes };
+  },
+});
+
 export const inbox = query({
   args: {},
   handler: async (ctx) => {
@@ -321,7 +329,8 @@ export const advance = mutation({
     if (!next) throw new ConvexError({ code: "invalid_order_step" });
     // Cooking ends the customer's right to cancel, so it can start only shortly before the visit.
     const visit = visitAt(o.date, o.time);
-    if (next === "cooking" && !canStartCooking(visit, Date.now())) throw new ConvexError({ code: "too_early_to_cook", from: visit - COOK_WINDOW_MS });
+    const cookWindowMs = (await configToday(ctx, o.tenantId)).restaurants.cookWindowMinutes * MIN_MS;
+    if (next === "cooking" && !canStartCooking(visit, Date.now(), cookWindowMs)) throw new ConvexError({ code: "too_early_to_cook", from: visit - cookWindowMs });
     let rider: Partial<Doc<"restaurantOrders">> = {};
     if (next === "out_for_delivery") {
       // Delivery always goes with one of the restaurant's own active riders.
@@ -343,7 +352,8 @@ export const complete = mutation({
     const { o, r } = await ownerOrder(ctx, args.orderId);
     if (!canCloseOrder(o.status, args.outcome, o.fulfillment ?? "dine_in")) throw new ConvexError({ code: "invalid_order_step" });
     // A no-show keeps the customer's money, so it can be recorded only after the visit time has passed.
-    if (args.outcome === "no_show" && !canRecordNoShow(visitAt(o.date, o.time), Date.now())) throw new ConvexError({ code: "too_early_for_no_show" });
+    const graceMs = (await configToday(ctx, o.tenantId)).restaurants.noShowGraceMinutes * MIN_MS;
+    if (args.outcome === "no_show" && !canRecordNoShow(visitAt(o.date, o.time), Date.now(), graceMs)) throw new ConvexError({ code: "too_early_for_no_show" });
     await releaseToBusiness(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, {
       status: args.outcome, ...(args.outcome === "served" ? { phaseAt: { ...o.phaseAt, served: Date.now() } } : {}),

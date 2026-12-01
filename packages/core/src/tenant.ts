@@ -17,15 +17,36 @@ export interface TenantConfig {
     pickupGraceMinutes: number;
     /** Offers in a row left unanswered (no accept, no decline) before the driver is checked out. */
     missedOffersBeforeCheckout: number;
+    /** Full passes through the line before a ride nobody takes is cancelled. */
+    maxOfferRounds: number;
+    /** Minutes a paid ride may look for a driver before it is cancelled and refunded. */
+    dispatchWaitMinutes: number;
+    /** Minutes after the pickup before the driver may mark the tourist a no-show (TODA, Q15). */
+    noShowWaitMinutes: number;
+    /** Minutes after the pickup time (or booking) an unpaid ride can still be paid. */
+    payWithinMinutes: number;
+    /** Unpaid ride and tour bookings a tourist may hold at once. */
+    maxUnpaidBookings: number;
+    /** Minimum minutes between the way there and the way back of a two-way ride. */
+    returnGapMinutes: number;
+    /** Driver cancels and late arrivals in the window that alert the admins. */
+    driverAlertStrikes: number;
+    driverAlertDays: number;
   };
   fees: {
-    /** Flat booking fee added to the TODA fare, paid online. */
+    /** Kadao's booking fee on a ride, paid online on top of the TODA fare. */
     bookingFee: Centavos;
-    /** Part of the booking fee paid out to the driver. */
+    /** Part of the ride booking fee paid out to the driver. */
     driverShareOfBookingFee: Centavos;
-    /** Platform fee on tour / arkila bookings. */
+    /** Kadao's fee on tour / arkila bookings. */
     tourServiceFee: Centavos;
-    /** Deposit on advance bookings, 0-100. */
+    /** Kadao's fee on a restaurant pre-order. */
+    restaurantOrderFee: Centavos;
+    /** Kadao's fee on an event-place deposit. */
+    eventFee: Centavos;
+    /** Kadao's fee on a stay deposit. */
+    stayFee: Centavos;
+    /** Default stay deposit, 0-100, for a place that has not set its own. */
     depositPercent: number;
   };
   tours: {
@@ -33,22 +54,74 @@ export interface TenantConfig {
     cutoffTime: string;
     overtimePerHour: Centavos;
   };
+  restaurants: {
+    /** A pre-order is made at least this long before the visit. */
+    orderLeadMinutes: number;
+    orderMaxDaysAhead: number;
+    /** The restaurant answers a paid order within this time (or at the visit, if sooner). */
+    respondMinutes: number;
+    /** The customer pays at least this long before the visit. */
+    payCutoffMinutes: number;
+    /** An order the restaurant leaves open is settled this long after the visit. */
+    settleAfterHours: number;
+    /** Cooking (which ends free cancellation) starts at most this long before the visit. */
+    cookWindowMinutes: number;
+    /** A no-show can be recorded this long after the visit time. */
+    noShowGraceMinutes: number;
+    eventMaxDaysAhead: number;
+    /** A paid event deposit still held this many days after the event is released to the place. */
+    eventSettleDays: number;
+  };
+  stays: {
+    /** A paid stay deposit still held this many days after check-out is released to the place. */
+    settleDays: number;
+  };
+  guides: {
+    bookAheadDays: number;
+    maxGroup: number;
+  };
+  refunds: {
+    /** Cash-out requests in 30 days before the next one is flagged for review. */
+    cashOutsBeforeFlag: number;
+  };
 }
 
-/** Queue settings added after the first versions were saved: stored versions without them use these. */
-export const QUEUE_DEFAULTS = { pickupTravelMinutes: 15, pickupGraceMinutes: 10, missedOffersBeforeCheckout: 3 } as const;
+/** Settings groups added after the first versions were saved: stored versions without them use these. */
+export const OPS_DEFAULTS = {
+  queue: {
+    pickupTravelMinutes: 15, pickupGraceMinutes: 10, missedOffersBeforeCheckout: 3, maxOfferRounds: 2, dispatchWaitMinutes: 30,
+    noShowWaitMinutes: 15, payWithinMinutes: 30, maxUnpaidBookings: 3, returnGapMinutes: 30, driverAlertStrikes: 3, driverAlertDays: 7,
+  },
+  restaurants: {
+    orderLeadMinutes: 60, orderMaxDaysAhead: 14, respondMinutes: 120, payCutoffMinutes: 15, settleAfterHours: 12,
+    cookWindowMinutes: 180, noShowGraceMinutes: 30, eventMaxDaysAhead: 180, eventSettleDays: 2,
+  },
+  stays: { settleDays: 2 },
+  guides: { bookAheadDays: 60, maxGroup: 20 },
+  refunds: { cashOutsBeforeFlag: 2 },
+} as const satisfies { [G in "queue" | "restaurants" | "stays" | "guides" | "refunds"]: Partial<TenantConfig[G]> };
+
+/** @deprecated use OPS_DEFAULTS.queue */
+export const QUEUE_DEFAULTS = OPS_DEFAULTS.queue;
 
 /** Example values from the business plan. Real values come from TODA and LGU approval. */
 export const BOLINAO_PILOT: TenantConfig = {
   id: "bolinao",
   name: "Bolinao, Pangasinan",
   timezone: "Asia/Manila",
-  queue: { acceptWindowSeconds: 30, freeSkipsPerDay: 3, pickupTravelMinutes: 15, pickupGraceMinutes: 10, missedOffersBeforeCheckout: 3 },
+  queue: { acceptWindowSeconds: 30, freeSkipsPerDay: 3, ...OPS_DEFAULTS.queue },
   fees: {
     bookingFee: pesos(10),
     driverShareOfBookingFee: pesos(5),
     tourServiceFee: pesos(100),
+    restaurantOrderFee: pesos(10),
+    eventFee: pesos(10),
+    stayFee: pesos(10),
     depositPercent: 30,
   },
   tours: { cutoffTime: "17:00", overtimePerHour: pesos(100) },
+  restaurants: { ...OPS_DEFAULTS.restaurants },
+  stays: { ...OPS_DEFAULTS.stays },
+  guides: { ...OPS_DEFAULTS.guides },
+  refunds: { ...OPS_DEFAULTS.refunds },
 };

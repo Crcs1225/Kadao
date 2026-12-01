@@ -9,6 +9,8 @@ import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { manilaToday, peso } from "@/lib/format";
 import { PageLoading } from "@/components/ui/loading";
 
+import { LguApprovals } from "./lgu-approvals";
+
 /** D-11: read-only LGU view. No tourist names or contact details reach this page. */
 export function LguDashboard() {
   const d = useQuery(api.lgu.dashboard, { onDate: manilaToday() });
@@ -19,7 +21,9 @@ export function LguDashboard() {
 
   return (
     <div className="max-w-5xl space-y-5">
-      <PageHeader title={`LGU view · ${d.tenantName}`} summary="Read-only. Approved fares, resort permits, incidents and pilot metrics. Tourist names and contacts are never shown." />
+      <PageHeader title={`LGU view · ${d.tenantName}`} summary="Approve fare tables and Kadao fees. Everything else is read-only: resort permits, incidents and pilot metrics. Tourist names and contacts are never shown." />
+
+      <LguApprovals />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="Offers accepted in window" value={pct(m.acceptedInWindowPct)} hint={`${m.offersAnswered} offers answered`} />
@@ -66,7 +70,7 @@ export function LguDashboard() {
               </table>
               {d.settings ? (
                 <p className="mt-3 text-xs text-muted">
-                  Settings v{d.settings.version}: booking fee {peso(d.settings.bookingFee)} ({peso(d.settings.driverShare)} to the driver) · tour service fee {peso(d.settings.tourServiceFee)}
+                  Kadao fees: ride {peso(d.settings.bookingFee)} ({peso(d.settings.driverShare)} to the driver) · tour {peso(d.settings.tourServiceFee)} · restaurant pre-order {peso(d.settings.restaurantOrderFee)} · event deposit {peso(d.settings.eventFee)} · stay deposit {peso(d.settings.stayFee)}
                 </p>
               ) : null}
             </>

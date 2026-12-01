@@ -6,6 +6,7 @@ import { requirePermission } from "./lib/auth";
 import { notify } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
 import { fareTableFor, settingsInForce, settingsVersionOf } from "./lib/tenant";
+import { localDate } from "./lib/time";
 
 /**
  * D-07: book a tour package. The package price is cash to the driver; the tour service fee is paid
@@ -21,10 +22,9 @@ export const book = mutation({
     const pickupAt = args.pickupAt ?? now;
     const pickupDay = pickupDayFor(pickupAt, now);
     const pickup = cleanPickup(args.pickup);
-    await assertUnpaidLimit(ctx, me._id);
-
     const tenant = await ctx.db.get("tenants", me.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    await assertUnpaidLimit(ctx, me._id, (await settingsInForce(ctx, tenant, localDate(now))).config.queue);
     const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, pickupDay);
     const table = await fareTableFor(ctx, tenant._id, pickupDay);
     const fee = config.fees.tourServiceFee;

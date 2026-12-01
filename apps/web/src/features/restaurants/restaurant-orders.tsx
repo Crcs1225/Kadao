@@ -65,10 +65,13 @@ function OrderCard({ o }: { o: Order }) {
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState("");
   const now = useNow(30_000);
-  // Same rules as the server (packages/core): cooking from 3 hours before the visit, no-show 30 minutes after it.
+  // Same rules as the server: tenant settings (Admin > Settings), defaults 3 hours before and 30 minutes after the visit.
+  const rules = useQuery(api.restaurantOrders.kitchenRules, {});
+  const cookWindowMs = (rules?.cookWindowMinutes ?? COOK_WINDOW_MS / 60_000) * 60_000;
+  const graceMs = (rules?.noShowGraceMinutes ?? NO_SHOW_GRACE_MS / 60_000) * 60_000;
   const visit = Date.parse(`${o.date}T${o.time}:00+08:00`);
-  const cookFrom = visit - COOK_WINDOW_MS;
-  const noShowFrom = visit + NO_SHOW_GRACE_MS;
+  const cookFrom = visit - cookWindowMs;
+  const noShowFrom = visit + graceMs;
   return (
     <li className="rounded-card border border-line bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -111,13 +114,13 @@ function OrderCard({ o }: { o: Order }) {
             </select>
             <button type="button" className={btn.primary} disabled={pending || !riderId} onClick={() => void run(() => advance({ orderId: o._id, riderId: riderId as Id<"restaurantRiders"> }))}>Send out for delivery</button>
           </span>
-        ) : o.next === "cooking" && !canStartCooking(visit, now) ? (
+        ) : o.next === "cooking" && !canStartCooking(visit, now, cookWindowMs) ? (
           <span className="text-sm text-muted">Cooking can start from {manilaDateTime(cookFrom)}. Until then the customer can still cancel.</span>
         ) : o.next ? <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => advance({ orderId: o._id }))}>{NEXT_LABEL[o.next] ?? "Next step"}</button> : null}
         {o.status === "out_for_delivery" && o.riderToken ? <RiderLink o={o} token={o.riderToken} /> : null}
         {o.status === "ready" || o.status === "out_for_delivery" ? <button type="button" className={btn.soft} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "served" }))}>{{ dine_in: "Served", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment]}</button> : null}
-        {(o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") && canRecordNoShow(visit, now) ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</button> : null}
-        {(o.status === "cooking" || o.status === "ready") && !canRecordNoShow(visit, now) ? <span className="text-xs text-muted">&ldquo;Customer did not come&rdquo; is available from {manilaDateTime(noShowFrom)}.</span> : null}
+        {(o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") && canRecordNoShow(visit, now, graceMs) ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</button> : null}
+        {(o.status === "cooking" || o.status === "ready") && !canRecordNoShow(visit, now, graceMs) ? <span className="text-xs text-muted">&ldquo;Customer did not come&rdquo; is available from {manilaDateTime(noShowFrom)}.</span> : null}
       </div>
     </li>
   );

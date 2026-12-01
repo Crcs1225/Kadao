@@ -37,18 +37,54 @@ export const tenantSettings = v.object({
   queue: v.object({
     acceptWindowSeconds: v.number(),
     freeSkipsPerDay: v.number(),
-    // Added 2026-12-01; older versions use QUEUE_DEFAULTS (packages/core tenant.ts).
+    // Added 2026-12-01; older versions use OPS_DEFAULTS (packages/core tenant.ts).
     pickupTravelMinutes: v.optional(v.number()),
     pickupGraceMinutes: v.optional(v.number()),
     missedOffersBeforeCheckout: v.optional(v.number()),
+    maxOfferRounds: v.optional(v.number()),
+    dispatchWaitMinutes: v.optional(v.number()),
+    noShowWaitMinutes: v.optional(v.number()),
+    payWithinMinutes: v.optional(v.number()),
+    maxUnpaidBookings: v.optional(v.number()),
+    returnGapMinutes: v.optional(v.number()),
+    driverAlertStrikes: v.optional(v.number()),
+    driverAlertDays: v.optional(v.number()),
   }),
+  /** Kadao fees as first saved with the settings; approved fee schedules (feeSchedules) take precedence. */
   fees: v.object({
     bookingFee: v.number(),
     driverShareOfBookingFee: v.number(),
     tourServiceFee: v.number(),
     depositPercent: v.number(),
+    restaurantOrderFee: v.optional(v.number()),
+    eventFee: v.optional(v.number()),
+    stayFee: v.optional(v.number()),
   }),
   tours: v.object({ cutoffTime: v.string(), overtimePerHour: v.number() }),
+  restaurants: v.optional(v.object({
+    orderLeadMinutes: v.optional(v.number()),
+    orderMaxDaysAhead: v.optional(v.number()),
+    respondMinutes: v.optional(v.number()),
+    payCutoffMinutes: v.optional(v.number()),
+    settleAfterHours: v.optional(v.number()),
+    cookWindowMinutes: v.optional(v.number()),
+    noShowGraceMinutes: v.optional(v.number()),
+    eventMaxDaysAhead: v.optional(v.number()),
+    eventSettleDays: v.optional(v.number()),
+  })),
+  stays: v.optional(v.object({ settleDays: v.optional(v.number()) })),
+  guides: v.optional(v.object({ bookAheadDays: v.optional(v.number()), maxGroup: v.optional(v.number()) })),
+  refunds: v.optional(v.object({ cashOutsBeforeFlag: v.optional(v.number()) })),
+});
+
+/** Kadao's own fees, per service (centavos). */
+export const feeValues = v.object({
+  bookingFee: v.number(),
+  driverShareOfBookingFee: v.number(),
+  tourServiceFee: v.number(),
+  restaurantOrderFee: v.number(),
+  eventFee: v.number(),
+  stayFee: v.number(),
 });
 
 export default defineSchema({
@@ -121,7 +157,31 @@ export default defineSchema({
     lguApprovalRef: v.union(v.string(), v.null()),
     entries: v.array(v.object({ destinationSlug: v.string(), destinationName: v.string(), fare: v.number() })),
     routes: v.optional(v.array(v.object({ from: v.string(), to: v.string(), fare: v.number() }))),
+    /** The LGU account that approved it in the app (older tables: a reference typed by an admin). */
+    approvedBy: v.optional(v.id("profiles")),
+    approvedAt: v.optional(v.number()),
+    /** The LGU sent the draft back with this note; editing the draft clears it. */
+    lguNote: v.optional(v.string()),
   }).index("by_tenantId_and_version", ["tenantId", "version"]),
+
+  /**
+   * Kadao's fees per service (decided 2026-12-01): the super admin drafts a version, an LGU account
+   * approves it, and from its effective date it replaces the fees saved with the settings.
+   */
+  feeSchedules: defineTable({
+    tenantId: v.id("tenants"),
+    version: v.number(),
+    effectiveFrom: v.string(),
+    fees: feeValues,
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    reason: v.string(),
+    proposedBy: v.id("profiles"),
+    decidedBy: v.optional(v.id("profiles")),
+    decidedAt: v.optional(v.number()),
+    /** LGU resolution number given when approving, or the reason when sending it back. */
+    note: v.optional(v.string()),
+  }).index("by_tenantId_and_version", ["tenantId", "version"])
+    .index("by_tenantId_and_status", ["tenantId", "status"]),
 
   /** App user profile. `username` links it to a Convex Auth account on first sign-in (me.ensureProfile). */
   profiles: defineTable({

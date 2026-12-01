@@ -54,7 +54,12 @@ export type Permission =
   /** Data console: browse any tenant table (sensitive fields masked; reveals are logged). */
   | "data:browse"
   /** Data console: create, edit and delete reference data (destinations, terminals, tours, resorts, rooms, notifications). */
-  | "data:edit";
+  | "data:edit"
+  /** Draft Kadao's own fees (per service, driver share). Takes effect only once an LGU account approves. */
+  | "fees:edit"
+  /** LGU: approve or send back drafted Kadao fees and fare tables. */
+  | "fees:approve"
+  | "fares:approve";
 
 const ADMIN_PERMISSIONS: readonly Permission[] = [
   "queue:view",
@@ -80,8 +85,8 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
   restaurant: ["restaurant:manage_listing"],
   toda_dispatcher: ["queue:view", "queue:check_in", "offer:respond_for_driver"],
   admin: ADMIN_PERMISSIONS,
-  super_admin: [...ADMIN_PERMISSIONS, "data:browse", "data:edit"],
-  lgu_viewer: ["report:view_lgu"],
+  super_admin: [...ADMIN_PERMISSIONS, "data:browse", "data:edit", "fees:edit"],
+  lgu_viewer: ["report:view_lgu", "fees:approve", "fares:approve"],
   accountant: ["refund:process"],
 };
 

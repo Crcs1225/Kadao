@@ -20,6 +20,7 @@ import type * as crons from "../crons.js";
 import type * as data from "../data.js";
 import type * as dispatch from "../dispatch.js";
 import type * as favorites from "../favorites.js";
+import type * as fees from "../fees.js";
 import type * as guides from "../guides.js";
 import type * as lgu from "../lgu.js";
 import type * as lib_audit from "../lib/audit.js";
@@ -76,6 +77,7 @@ declare const fullApi: ApiFromModules<{
   data: typeof data;
   dispatch: typeof dispatch;
   favorites: typeof favorites;
+  fees: typeof fees;
   guides: typeof guides;
   lgu: typeof lgu;
   "lib/audit": typeof lib_audit;

@@ -7,6 +7,7 @@ import { audit } from "./lib/audit";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { appendCredit, availableCredit } from "./lib/ledger";
 import { idempotentMutation } from "./lib/idempotency";
+import { configToday } from "./lib/tenant";
 
 /**
  * P1-15: refunds and cash-outs of in-app credit (docs/architecture/payments.md).
@@ -18,8 +19,7 @@ import { idempotentMutation } from "./lib/idempotency";
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** More than this many requests in 30 days flags the next one for admin review. */
-const REQUESTS_BEFORE_FLAG = 2;
+// Requests in 30 days before the next one is flagged for review: tenant setting refunds.cashOutsBeforeFlag.
 const MAX_LIST = 500;
 
 const payout = v.object({
@@ -94,7 +94,7 @@ export const request = idempotentMutation("refunds.request", {
     if (recent.some((r) => r.status === "requested")) throw new ConvexError({ code: "refund_already_open" });
     return await ctx.db.insert("refundRequests", {
       tenantId: me.tenantId, profileId: me._id, amount: args.amount, reason, payout: cleanPayout(args.payout),
-      status: "requested", source: "customer", flagged: recent.length >= REQUESTS_BEFORE_FLAG,
+      status: "requested", source: "customer", flagged: recent.length >= (await configToday(ctx, me.tenantId)).refunds.cashOutsBeforeFlag,
     });
   },
 });
@@ -275,7 +275,7 @@ export const recordCashout = idempotentMutation("refunds.recordCashout", {
     const recent = await recentRequests(ctx, customer._id, Date.now());
     const requestId = await ctx.db.insert("refundRequests", {
       tenantId: me.tenantId, profileId: customer._id, amount: args.amount, reason: note, payout: cleanPayout(args.payout),
-      status: "requested", source: "staff", flagged: recent.length >= REQUESTS_BEFORE_FLAG,
+      status: "requested", source: "staff", flagged: recent.length >= (await configToday(ctx, me.tenantId)).refunds.cashOutsBeforeFlag,
     });
     await markSent(ctx, me, (await ctx.db.get("refundRequests", requestId))!, paymentRef);
     return requestId;
