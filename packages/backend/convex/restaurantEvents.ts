@@ -97,6 +97,17 @@ export const mine = query({
   },
 });
 
+/** One of the customer's own event inquiries (its own page, linked from My bookings). */
+export const get = query({
+  args: { eventId: v.id("restaurantEvents"), today: v.string() },
+  handler: async (ctx, { eventId, today }) => {
+    const me = await requirePermission(ctx, "booking:create");
+    const e = await ctx.db.get("restaurantEvents", eventId);
+    if (!e || e.touristId !== me._id) throw new ConvexError({ code: "request_not_found" });
+    return await present(ctx, e, today);
+  },
+});
+
 /** The customer withdraws an inquiry, or cancels an accepted event (the restaurant is told). */
 export const cancel = mutation({
   args: { eventId: v.id("restaurantEvents") },

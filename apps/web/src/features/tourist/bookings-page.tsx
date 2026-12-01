@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowRight, BedDouble, Car, Compass, Map as MapIcon, PartyPopper, UserCheck, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { Pill } from "@/components/ui/console-ui";
@@ -43,7 +44,13 @@ const pill = (on: boolean) =>
 
 /** Every booking and order in one place: rides, tours, stays, restaurant orders, events and guide tours. */
 export function BookingsPage() {
-  const [type, setType] = useState<TypeFilter>("all");
+  // The type filter lives in the URL (?type=restaurant), so other pages can link here already filtered.
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const asked = params.get("type");
+  const type: TypeFilter = TYPES.some((t) => t.id === asked) ? (asked as TypeFilter) : "all";
+  const setType = (t: TypeFilter) => router.replace(t === "all" ? pathname : `${pathname}?type=${t}`, { scroll: false });
   const [when, setWhen] = useState<When>("current");
   const data = useQuery(api.myBookings.list, { type, today: manilaToday() });
   const phases = WHEN.find((w) => w.id === when)!.phases as readonly string[];

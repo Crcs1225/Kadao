@@ -150,9 +150,12 @@ async function events(ctx: QueryCtx, touristId: Id<"profiles">, today: string): 
       e.status === "requested" ? (unansweredAfter(e.date, today) ? { label: "Not answered", phase: "closed", tone: "neutral" } : { label: "Waiting for the place", phase: "upcoming", tone: "warning" })
         : e.status === "accepted" ? (past ? { label: "Done", phase: "past", tone: "success" } : { label: "Accepted", phase: "upcoming", tone: "success" })
           : { label: e.status === "declined" ? "Declined" : "Cancelled", phase: "closed", tone: "neutral" };
+    const deposit = e.deposit ?? 0;
+    const depositDue = e.status === "accepted" && deposit > 0 && !e.chargeId && e.date > today;
     out.push({
       key: `e:${e._id}`, type: "event", title: `${e.occasion} · ${r?.name ?? "Restaurant"}`, detail: `${e.guests} guests`,
-      at: manilaAt(e.date, e.time), phase: s.phase, status: s.label, tone: s.tone, amount: null, action: null, href: "/dashboard/restaurants",
+      at: manilaAt(e.date, e.time), phase: s.phase, status: s.label, tone: s.tone,
+      amount: deposit > 0 ? deposit + (e.bookingFee ?? 0) : null, action: depositDue ? "Pay the deposit" : null, href: `/dashboard/restaurants/events/${e._id}`,
     });
   }
   return out;
