@@ -11,6 +11,12 @@ export interface TenantConfig {
     acceptWindowSeconds: number;
     /** Declines per day that keep the driver's place in line. Agreed with TODA. */
     freeSkipsPerDay: number;
+    /** Minutes an assigned driver is expected to need to reach the pickup. */
+    pickupTravelMinutes: number;
+    /** Extra minutes the tourist waits before they may rebook or cancel. */
+    pickupGraceMinutes: number;
+    /** Offers in a row left unanswered (no accept, no decline) before the driver is checked out. */
+    missedOffersBeforeCheckout: number;
   };
   fees: {
     /** Flat booking fee added to the TODA fare, paid online. */
@@ -29,12 +35,15 @@ export interface TenantConfig {
   };
 }
 
+/** Queue settings added after the first versions were saved: stored versions without them use these. */
+export const QUEUE_DEFAULTS = { pickupTravelMinutes: 15, pickupGraceMinutes: 10, missedOffersBeforeCheckout: 3 } as const;
+
 /** Example values from the business plan. Real values come from TODA and LGU approval. */
 export const BOLINAO_PILOT: TenantConfig = {
   id: "bolinao",
   name: "Bolinao, Pangasinan",
   timezone: "Asia/Manila",
-  queue: { acceptWindowSeconds: 30, freeSkipsPerDay: 3 },
+  queue: { acceptWindowSeconds: 30, freeSkipsPerDay: 3, pickupTravelMinutes: 15, pickupGraceMinutes: 10, missedOffersBeforeCheckout: 3 },
   fees: {
     bookingFee: pesos(10),
     driverShareOfBookingFee: pesos(5),

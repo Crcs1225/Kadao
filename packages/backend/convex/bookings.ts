@@ -1,4 +1,4 @@
-import { inServiceArea, quoteRide } from "@kadao/core";
+import { driverLateAt, inServiceArea, quoteRide } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -8,12 +8,13 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { cancelReturnLeg, notify, refundToCredit, withdrawOffers } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
-import { dispatchWaiting } from "./lib/dispatch";
+import { dispatchWaiting, giveTripBack, notifyDriver, offerNext, recordDriverStrike } from "./lib/dispatch";
 import { appendCredit, spendableCredit } from "./lib/ledger";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 import { idempotentMutation } from "./lib/idempotency";
+import { localDate } from "./lib/time";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
   const me = await requireProfile(ctx);
@@ -280,6 +281,48 @@ export const cancel = mutation({
   },
 });
 
+/** When the tourist may give up on the assigned driver (null when no driver is on the way). */
+async function lateAtFor(ctx: QueryCtx, b: Doc<"bookings">) {
+  if (b.status !== "accepted" || b.assignedAt === undefined) return null;
+  const tenant = await ctx.db.get("tenants", b.tenantId);
+  if (!tenant) return null;
+  const { config } = await settingsInForce(ctx, tenant, localDate(b.assignedAt));
+  return driverLateAt({ assignedAt: b.assignedAt, pickupAt: b.pickupAt }, config.queue);
+}
+
+/**
+ * P1-10: the assigned driver has not arrived by the expected time plus grace. The tourist either
+ * finds another driver (the trip goes back to the line with fresh rounds, the fee stays paid) or
+ * cancels (the fee comes back as credit). Either way the driver's trip is cancelled in their app
+ * and counted against them.
+ */
+export const giveUpOnDriver = mutation({
+  args: { bookingId: v.id("bookings"), action: v.union(v.literal("rebook"), v.literal("cancel")) },
+  handler: async (ctx, { bookingId, action }) => {
+    const { me, booking } = await ownBooking(ctx, bookingId);
+    const lateAt = await lateAtFor(ctx, booking);
+    if (booking.status !== "accepted" || !booking.driverId || lateAt === null) throw new ConvexError({ code: "cannot_cancel", status: booking.status });
+    if (Date.now() < lateAt) throw new ConvexError({ code: "driver_not_late_yet", at: lateAt });
+    const driver = await ctx.db.get("drivers", booking.driverId);
+    if (!driver) throw new ConvexError({ code: "booking_not_found" });
+    let credited = 0;
+    if (action === "rebook") {
+      await giveTripBack(ctx, booking, "We are offering your trip to the next TODA driver in line. Your booking fee stays paid.");
+    } else {
+      await ctx.db.patch("bookings", booking._id, { status: "cancelled", driverId: null });
+      const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
+      if (location) await ctx.db.delete("liveTripLocations", location._id);
+      credited = await refundToCredit(ctx, booking);
+      credited += await cancelReturnLeg(ctx, booking);
+    }
+    await recordDriverStrike(ctx, booking, driver, "driver_late", me._id);
+    await notifyDriver(ctx, driver, "Trip cancelled", `You did not reach ${booking.pickup} in time, so the passenger ${action === "rebook" ? "asked for another driver" : "cancelled"}. Check in again for your next trip.`, booking._id);
+    if (action === "rebook") await offerNext(ctx, booking._id);
+    await dispatchWaiting(ctx, booking.terminalId);
+    return { credited };
+  },
+});
+
 async function present(ctx: QueryCtx, b: Doc<"bookings">) {
   const destination = b.destinationSlug
     ? await ctx.db
@@ -318,6 +361,7 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     overtime: b.overtime ?? null,
     requestedByResort: b.requestedByResortId !== undefined,
     returnOf: b.returnOf ?? null,
+    driverLateAt: await lateAtFor(ctx, b),
   };
 }
 

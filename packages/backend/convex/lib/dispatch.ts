@@ -7,15 +7,16 @@
  *   - nobody is offered the same booking twice in a round; after MAX_OFFER_ROUNDS the
  *     booking is cancelled and the fee becomes credit
  */
-import { checkIn, decline, leave, resetSkips, type QueueState, type Rotation } from "@kadao/core";
+import { checkIn, decline, DRIVER_CANCEL_ALERT, driverCancelsNeedReview, leave, resetSkips, type QueueState, type Rotation } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { audit } from "./audit";
 import { cancelReturnLeg, notify, refundToCredit } from "./booking";
 import { settingsInForce } from "./tenant";
-import { localDate } from "./time";
+import { DAY_MS, localDate } from "./time";
 
 export const MAX_OFFER_ROUNDS = 2;
 const DISPATCH_WAIT_MS = 30 * 60 * 1000;
@@ -185,6 +186,7 @@ export async function dispatchWaiting(ctx: MutationCtx, terminalId: Id<"terminal
 export async function passOffer(ctx: MutationCtx, offer: Doc<"offers">, response: "declined" | "expired") {
   const booking = await ctx.db.get("bookings", offer.bookingId);
   await ctx.db.patch("offers", offer._id, { response });
+  if (response === "declined") await answered(ctx, offer.driverId);
   if (!booking) return;
   const today = localDate(Date.now());
   const tenant = await ctx.db.get("tenants", booking.tenantId);
@@ -206,6 +208,7 @@ export async function acceptOffer(ctx: MutationCtx, offer: Doc<"offers">, dispat
   if (!booking || booking.status !== "offering") throw new ConvexError({ code: "offer_expired" });
   if (!(await canReceiveOffers(ctx, offer.driverId, booking.tenantId))) throw new ConvexError({ code: "driver_not_approved" });
   await ctx.db.patch("offers", offer._id, { response: "accepted", acceptedByDispatcherId: dispatcherId });
+  await answered(ctx, offer.driverId);
   await ctx.db.patch("bookings", booking._id, { status: "accepted", driverId: offer.driverId, assignedAt: Date.now() });
   await leaveLines(ctx, booking.terminalId, offer.driverId, localDate(Date.now()));
   const driver = await ctx.db.get("drivers", offer.driverId);
@@ -217,6 +220,44 @@ export async function acceptOffer(ctx: MutationCtx, offer: Doc<"offers">, dispat
     `${profile?.name ?? "Your driver"} (${driver?.vehicleDescription ?? "tricycle"}, ${driver?.plate ?? ""}) is on the way. Show trip code ${booking.tripCode}.`,
   );
   await dispatchWaiting(ctx, booking.terminalId);
+}
+
+/** The driver answered an offer (or checked in): their run of unanswered offers starts again. */
+export async function answered(ctx: MutationCtx, driverId: Id<"drivers">) {
+  const driver = await ctx.db.get("drivers", driverId);
+  if (driver?.missedOffers) await ctx.db.patch("drivers", driverId, { missedOffers: 0 });
+}
+
+/**
+ * P1-10: a trip the driver let down (gave back, or never arrived for) is recorded against them.
+ * Reaching the threshold within the window alerts the admins, who decide on a suspension.
+ */
+export async function recordDriverStrike(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, type: "driver_cancelled" | "driver_late", actorId: Id<"profiles">) {
+  const now = Date.now();
+  await ctx.db.insert("tripEvents", {
+    tenantId: booking.tenantId, bookingId: booking._id, driverId: driver._id, clientEventId: `${type}:${booking._id}:${now}`,
+    type, occurredAt: now, minutes: null,
+  });
+  await audit(ctx, { tenantId: booking.tenantId, actorId, action: `trip.${type}`, entity: "bookings", entityId: booking._id });
+  const since = now - DRIVER_CANCEL_ALERT.days * DAY_MS;
+  let strikes = 0;
+  for (const t of ["driver_cancelled", "driver_late"] as const) {
+    strikes += (await ctx.db.query("tripEvents").withIndex("by_tenantId_and_driverId_and_type_and_occurredAt", (q) =>
+      q.eq("tenantId", booking.tenantId).eq("driverId", driver._id).eq("type", t).gte("occurredAt", since)).take(50)).length;
+  }
+  if (!driverCancelsNeedReview(strikes)) return;
+  const profile = await ctx.db.get("profiles", driver.profileId);
+  const body = `${profile?.name ?? "A driver"} (${driver.plate}) cancelled or missed ${strikes} accepted trips in the last ${DRIVER_CANCEL_ALERT.days} days. Review them in Drivers.`;
+  for await (const p of ctx.db.query("profiles").withIndex("by_tenantId", (q) => q.eq("tenantId", booking.tenantId))) {
+    if (p.roles.includes("admin") && !p.suspended) {
+      await ctx.db.insert("notifications", { tenantId: booking.tenantId, profileId: p._id, type: "system", title: "Driver cancels to review", body, bookingId: null, read: false });
+    }
+  }
+}
+
+/** Tell a driver something about their own trip or place in line. */
+export async function notifyDriver(ctx: MutationCtx, driver: Doc<"drivers">, title: string, body: string, bookingId: Id<"bookings"> | null = null) {
+  await ctx.db.insert("notifications", { tenantId: driver.tenantId, profileId: driver.profileId, type: "booking", title, body, bookingId, read: false });
 }
 
 /**

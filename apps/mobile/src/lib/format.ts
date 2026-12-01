@@ -31,6 +31,7 @@ const MESSAGES: Record<string, string> = {
   invalid_pickup: 'Please enter where we should pick you up.',
   already_paid: 'This booking is already paid.',
   cannot_cancel: 'This booking can no longer be cancelled in the app.',
+  driver_not_late_yet: 'Your driver still has time to arrive. Try again after the time shown.',
   cannot_cancel_trip: 'A trip already under way cannot be cancelled. End it with the passenger.',
   booking_not_found: 'Booking not found.',
   not_signed_in: 'Please sign in again.',

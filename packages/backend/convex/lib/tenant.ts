@@ -1,4 +1,4 @@
-import { fareTableInForce, type FareTableVersion, type TenantConfig } from "@kadao/core";
+import { fareTableInForce, QUEUE_DEFAULTS, type FareTableVersion, type TenantConfig } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
@@ -24,8 +24,7 @@ export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onD
     }
   }
   if (!doc) throw new ConvexError({ code: "no_settings_in_force", onDate });
-  const config: TenantConfig = { id: tenant.slug, name: tenant.name, timezone: tenant.timezone, ...doc.settings };
-  return { version: doc.version, config };
+  return { version: doc.version, config: toConfig(tenant, doc) };
 }
 
 /** The settings a booking was quoted with (versions are never edited). */
@@ -35,8 +34,17 @@ export async function settingsVersionOf(ctx: QueryCtx, tenant: Doc<"tenants">, v
     .withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id).eq("version", version))
     .unique();
   if (!doc) throw new ConvexError({ code: "settings_version_not_found", version });
-  const config: TenantConfig = { id: tenant.slug, name: tenant.name, timezone: tenant.timezone, ...doc.settings };
-  return config;
+  return toConfig(tenant, doc);
+}
+
+/** Stored settings as a full config: queue settings added later fall back to their defaults. */
+function toConfig(tenant: Doc<"tenants">, doc: Doc<"settingsVersions">): TenantConfig {
+  const { queue, ...rest } = doc.settings;
+  return { id: tenant.slug, name: tenant.name, timezone: tenant.timezone, ...rest, queue: { ...QUEUE_DEFAULTS, ...stripUndefined(queue) } };
+}
+
+function stripUndefined<T extends object>(o: T): { [K in keyof T]: Exclude<T[K], undefined> } {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as { [K in keyof T]: Exclude<T[K], undefined> };
 }
 
 /** Tour cutoff for a booking: the one in the settings it was quoted with (the admin can change it). */

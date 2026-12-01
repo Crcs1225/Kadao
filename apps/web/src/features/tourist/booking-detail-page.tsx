@@ -12,6 +12,7 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { DriverPhoto } from "./driver-photo";
+import { LateDriverCard } from "./late-driver-card";
 import { TripTrackingCard } from "./trip-tracking-card";
 import { shareSos } from "./sos";
 import { button, card, ErrorNote, FareBreakdown, input, StatusPill, statusKey } from "./tourist-ui";
@@ -114,6 +115,8 @@ export function BookingDetailPage() {
               ) : null}
             </section>
           ) : null}
+
+          {booking.status === "accepted" && booking.driverLateAt !== null ? <LateDriverCard bookingId={bookingId} lateAt={booking.driverLateAt} /> : null}
 
           <section className={`${card} text-center`}>
             <p className="text-xs font-bold uppercase tracking-widest text-muted">Trip code · show this to your driver</p>

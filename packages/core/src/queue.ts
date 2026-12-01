@@ -40,6 +40,8 @@ export function accept(q: QueueState, driverId: string): QueueState {
  * otherwise they go to the back of the line.
  */
 export function decline(q: QueueState, driverId: string, freeSkipsPerDay: number): QueueState {
+  // A driver who already left the line (checked out meanwhile) is not put back in it.
+  if (!q.line.includes(driverId)) return q;
   const used = q.skipsUsed[driverId] ?? 0;
   if (used < freeSkipsPerDay) {
     return { ...q, skipsUsed: { ...q.skipsUsed, [driverId]: used + 1 } };
@@ -58,6 +60,15 @@ export const DRIVER_CANCEL_ALERT = { cancels: 3, days: 7 } as const;
 
 /** True when the driver's cancels in the window reach the alert threshold. */
 export const driverCancelsNeedReview = (cancelsInWindow: number): boolean => cancelsInWindow >= DRIVER_CANCEL_ALERT.cancels;
+
+/**
+ * P1-10: when the tourist may give up on an assigned driver who has not arrived: the expected
+ * travel time plus a grace period, counted from the assignment (or the scheduled pickup, if later).
+ */
+export function driverLateAt(input: { assignedAt: number; pickupAt?: number }, queue: { pickupTravelMinutes: number; pickupGraceMinutes: number }): number {
+  const from = Math.max(input.assignedAt, input.pickupAt ?? 0);
+  return from + (queue.pickupTravelMinutes + queue.pickupGraceMinutes) * 60_000;
+}
 
 /** Daily reset of free skips. */
 export const resetSkips = (q: QueueState): QueueState => ({ ...q, skipsUsed: {} });

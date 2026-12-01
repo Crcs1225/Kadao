@@ -15,7 +15,10 @@ Code: rules `packages/core/src/queue.ts` · engine `packages/backend/convex/lib/
 8. **Cancellation (Phase 1):** a driver-cancelled booking goes to the next driver in rotation and counts against the canceller.
    Built 2026-12-01: the driver (or the dispatcher for an assisted driver) gives back an accepted trip before it starts. The trip gets fresh offer rounds and a new dispatch window, the tourist keeps the paid fee, and a `driver_cancelled` trip event is recorded. A 3rd cancel within 7 days (`DRIVER_CANCEL_ALERT`, to confirm with TODA) notifies the admins. A trip taken back from a suspended driver also gets fresh offer rounds.
    **Phase 2:** reopen to same-destination drivers, tourist picks; near pick-up time, nearest driver along route.
-9. On paid arkila/full-service trips the driver takes no other passengers unless the tourist agrees.
+9. **Late driver (decided 2026-12-01):** once the assigned driver is late by the expected travel time plus a grace period (tenant settings `pickupTravelMinutes` 15 and `pickupGraceMinutes` 10, counted from the assignment or the scheduled pickup, whichever is later), the tourist may ask for another driver (the trip goes back to the line with fresh offer rounds and the fee stays paid) or cancel (the fee comes back as credit). Nothing happens on its own. The driver's trip is cancelled in their app and counted against them like a driver cancel.
+10. **Unanswered offers (decided 2026-12-01):** a driver who leaves `missedOffersBeforeCheckout` (3) offers in a row unanswered is checked out and told so. Any answer or check-in resets the count. There is no other penalty and no hidden down-ranking: repeat cancels and late arrivals go to the admin, who decides on a suspension.
+11. **No-show on a two-way ride (decided 2026-12-01):** the fee of the way there is kept; the paid way back is cancelled and its fee returned as credit.
+12. On paid arkila/full-service trips the driver takes no other passengers unless the tourist agrees.
 
 ## Offer lifecycle
 

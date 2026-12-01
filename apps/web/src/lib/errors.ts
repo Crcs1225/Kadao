@@ -12,6 +12,7 @@ const MESSAGES: Record<string, string> = {
   invalid_pickup: "Enter where the driver should pick you up.",
   already_paid: "This booking is already paid.",
   cannot_cancel: "This booking can no longer be cancelled.",
+  driver_not_late_yet: "Your driver still has time to arrive. Try again after the time shown.",
   cannot_cancel_trip: "A trip already under way cannot be cancelled. End it with the passenger.",
   booking_not_found: "Booking not found.",
   too_many_unpaid: "You have unpaid bookings. Pay or cancel them in My bookings before booking again.",

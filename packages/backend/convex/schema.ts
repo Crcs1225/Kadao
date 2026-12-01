@@ -34,7 +34,14 @@ export const bookingStatus = v.union(
 );
 
 export const tenantSettings = v.object({
-  queue: v.object({ acceptWindowSeconds: v.number(), freeSkipsPerDay: v.number() }),
+  queue: v.object({
+    acceptWindowSeconds: v.number(),
+    freeSkipsPerDay: v.number(),
+    // Added 2026-12-01; older versions use QUEUE_DEFAULTS (packages/core tenant.ts).
+    pickupTravelMinutes: v.optional(v.number()),
+    pickupGraceMinutes: v.optional(v.number()),
+    missedOffersBeforeCheckout: v.optional(v.number()),
+  }),
   fees: v.object({
     bookingFee: v.number(),
     driverShareOfBookingFee: v.number(),
@@ -151,6 +158,8 @@ export default defineSchema({
     hasSmartphone: v.boolean(),
     photoId: v.optional(v.id("_storage")),
     demoPortrait: v.optional(v.boolean()),
+    /** Offers in a row the driver left unanswered; reset by any answer or a check-in. Missing = 0. */
+    missedOffers: v.optional(v.number()),
     /** Number of tourist ratings behind `rating` (D-12). Missing = only the seeded sample value. */
     ratingCount: v.optional(v.number()),
   })
@@ -269,6 +278,8 @@ export default defineSchema({
       v.literal("sos_triggered"),
       /** P1-10: the driver (or the dispatcher for them) gave an accepted trip back. */
       v.literal("driver_cancelled"),
+      /** P1-10: the driver did not reach the pickup in time and the tourist gave up on them. */
+      v.literal("driver_late"),
     ),
     occurredAt: v.number(),
     minutes: v.union(v.number(), v.null()),
