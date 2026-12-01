@@ -36,6 +36,28 @@ const reviewsOf = (ctx: QueryCtx, tenantId: Id<"tenants">) => ctx.db.query("revi
 const sosOf = (ctx: QueryCtx, tenantId: Id<"tenants">) => ctx.db.query("sosEvents").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).order("desc").take(LIMIT);
 
 /** D-11: read-only LGU view. No tourist names or contact details. */
+/** LGU: fare drafts and Kadao fee drafts waiting for approval, next to what is in force today. */
+export const approvals = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "fares:approve");
+    const tenant = await ctx.db.get("tenants", me.tenantId);
+    if (!tenant) return { fares: [], fees: [], faresInForce: null, feesInForce: null };
+    const today = localDate(Date.now());
+    const drafts = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").take(20);
+    const faresInForce = await fareTableFor(ctx, tenant._id, today).catch(() => null);
+    const pendingFees = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "pending")).take(5);
+    const config = (await settingsInForce(ctx, tenant, today)).config;
+    const feeKeys = ["bookingFee", "driverShareOfBookingFee", "tourServiceFee", "restaurantOrderFee", "eventFee", "stayFee"] as const;
+    return {
+      fares: drafts.filter((d) => d.lguApprovalRef === null).map((d) => ({ version: d.version, effectiveFrom: d.effectiveFrom, entries: d.entries, routes: d.routes ?? [], note: d.lguNote ?? null })),
+      faresInForce: faresInForce ? { version: faresInForce.version, entries: faresInForce.entries.map((e) => ({ destinationSlug: e.destinationId, fare: e.fare })) } : null,
+      fees: await Promise.all(pendingFees.map(async (s) => ({ version: s.version, effectiveFrom: s.effectiveFrom, fees: s.fees, reason: s.reason, proposedBy: (await ctx.db.get("profiles", s.proposedBy))?.name ?? "Kadao" }))),
+      feesInForce: Object.fromEntries(feeKeys.map((k) => [k, config.fees[k]])) as Record<(typeof feeKeys)[number], number>,
+    };
+  },
+});
+
 export const dashboard = query({
   args: { onDate: v.string() },
   handler: async (ctx, args) => {
@@ -89,7 +111,10 @@ export const dashboard = query({
     return {
       tenantName: tenant.name,
       fareTable: inForce ? { version: inForce.version, approvalRef: inForce.lguApprovalRef, effectiveFrom: inForce.effectiveFrom, entries: inForce.entries } : null,
-      settings: settings ? { version: settings.version, bookingFee: settings.config.fees.bookingFee, driverShare: settings.config.fees.driverShareOfBookingFee, tourServiceFee: settings.config.fees.tourServiceFee } : null,
+      settings: settings ? {
+        version: settings.version, bookingFee: settings.config.fees.bookingFee, driverShare: settings.config.fees.driverShareOfBookingFee, tourServiceFee: settings.config.fees.tourServiceFee,
+        restaurantOrderFee: settings.config.fees.restaurantOrderFee, eventFee: settings.config.fees.eventFee, stayFee: settings.config.fees.stayFee,
+      } : null,
       resorts: {
         verified: resorts.filter((r) => r.tier === "verified"),
         pending: resorts.filter((r) => r.tier === "pending"),

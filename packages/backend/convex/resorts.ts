@@ -9,7 +9,7 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { chargeWithSplit, releaseToBusiness } from "./lib/gateway";
 import { startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
-import { fareTableFor, settingsInForce } from "./lib/tenant";
+import { configToday, fareTableFor, settingsInForce } from "./lib/tenant";
 import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, stayAvailability, stayQuote } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
@@ -29,8 +29,7 @@ export function assertStay(checkIn: string, checkOut: string) {
   if (checkIn < today || n < 1 || n > MAX_STAY_NIGHTS) throw new ConvexError({ code: "invalid_dates" });
 }
 
-/** A deposit still held this long after check-out (noon) is released to the place. */
-const SETTLE_STAY_AFTER_MS = 2 * DAY_MS;
+// A deposit still held stays.settleDays after check-out (noon) is released to the place (tenant setting).
 
 /** A tourist may have at most this many unanswered requests and inquiries open at one resort (owner inbox flood). */
 const MAX_OPEN_PER_RESORT = 3;
@@ -107,7 +106,7 @@ export const request = idempotentMutation("resorts.request", {
     const tenant = (await ctx.db.get("tenants", resort.tenantId))!;
     const { config } = await settingsInForce(ctx, tenant, args.checkIn);
     // The place sets its own deposit; Kadao only adds its flat booking fee.
-    const deposit = quoteStayTotal({ stayTotal: stayPrice.total, nights: nights(args.checkIn, args.checkOut), depositPercent: resort.depositPercent ?? config.fees.depositPercent, bookingFee: config.fees.bookingFee });
+    const deposit = quoteStayTotal({ stayTotal: stayPrice.total, nights: nights(args.checkIn, args.checkOut), depositPercent: resort.depositPercent ?? config.fees.depositPercent, bookingFee: config.fees.stayFee });
     const id = await ctx.db.insert("resortBookings", {
       tenantId: resort.tenantId, resortId: resort._id, roomId: room._id, touristId: me._id,
       checkIn: args.checkIn, checkOut: args.checkOut, guests, stayPrice, status: "requested", pickupBookingId: null, stayQuote: deposit,
@@ -197,7 +196,8 @@ export const payStayDeposit = idempotentMutation("resorts.payStayDeposit", {
     // go back to the guest. It is released when the place marks the stay completed, or automatically
     // a few days after check-out.
     await ctx.db.patch("resortBookings", b._id, { chargeId: result.chargeId });
-    await ctx.scheduler.runAt(Date.parse(`${b.checkOut}T12:00:00+08:00`) + SETTLE_STAY_AFTER_MS, internal.resorts.settleStayDeposit, { resortBookingId: b._id });
+    const { stays } = await configToday(ctx, b.tenantId);
+    await ctx.scheduler.runAt(Date.parse(`${b.checkOut}T12:00:00+08:00`) + stays.settleDays * DAY_MS, internal.resorts.settleStayDeposit, { resortBookingId: b._id });
     if (resort.ownerId) await notifyProfile(ctx, resort.ownerId, resort.tenantId, "Deposit paid", `The guest paid the deposit for ${b.checkIn} to ${b.checkOut}. The rest is paid at check-in.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
   },

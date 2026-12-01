@@ -4,10 +4,10 @@
  * eligibility, offer timers and fairness invariants:
  *   - one open offer per booking, one open offer per driver
  *   - offers expire exactly after the accept window (scheduler), never decided by a phone
- *   - nobody is offered the same booking twice in a round; after MAX_OFFER_ROUNDS the
+ *   - nobody is offered the same booking twice in a round; after queue.maxOfferRounds the
  *     booking is cancelled and the fee becomes credit
  */
-import { checkIn, decline, DRIVER_CANCEL_ALERT, driverCancelsNeedReview, leave, resetSkips, type QueueState, type Rotation } from "@kadao/core";
+import { checkIn, decline, driverCancelsNeedReview, leave, resetSkips, type QueueState, type Rotation } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import { internal } from "../_generated/api";
@@ -15,14 +15,15 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { audit } from "./audit";
 import { cancelReturnLeg, notify, refundToCredit } from "./booking";
-import { settingsInForce } from "./tenant";
+import { configToday, settingsInForce } from "./tenant";
 import { DAY_MS, localDate } from "./time";
 
-export const MAX_OFFER_ROUNDS = 2;
-const DISPATCH_WAIT_MS = 30 * 60 * 1000;
-
+/** Offer rounds and the dispatch window are tenant settings (queue.maxOfferRounds, dispatchWaitMinutes). */
 export async function scheduleDispatchDeadline(ctx: MutationCtx, bookingId: Id<"bookings">) {
-  const deadline = Date.now() + DISPATCH_WAIT_MS;
+  const booking = await ctx.db.get("bookings", bookingId);
+  if (!booking) return;
+  const { queue } = await configToday(ctx, booking.tenantId);
+  const deadline = Date.now() + queue.dispatchWaitMinutes * 60_000;
   await ctx.db.patch("bookings", bookingId, { dispatchDeadline: deadline });
   await ctx.scheduler.runAt(deadline, internal.bookings.expireUnassigned, { bookingId });
 }
@@ -116,7 +117,7 @@ export async function offerNext(
   const base = booking.reofferAfterRound ?? 0;
   const live = offers.filter((o) => o.round > base);
   let round = live.reduce((m, o) => Math.max(m, o.round), base + 1);
-  for (; round <= base + MAX_OFFER_ROUNDS; round++) {
+  for (; round <= base + config.queue.maxOfferRounds; round++) {
     const offeredThisRound = new Set<string>(live.filter((o) => o.round === round).map((o) => o.driverId));
     let waitingForDriver = false;
     let eligibleInLine = 0;
@@ -239,15 +240,16 @@ export async function recordDriverStrike(ctx: MutationCtx, booking: Doc<"booking
     type, occurredAt: now, minutes: null,
   });
   await audit(ctx, { tenantId: booking.tenantId, actorId, action: `trip.${type}`, entity: "bookings", entityId: booking._id });
-  const since = now - DRIVER_CANCEL_ALERT.days * DAY_MS;
+  const { queue } = await configToday(ctx, booking.tenantId);
+  const since = now - queue.driverAlertDays * DAY_MS;
   let strikes = 0;
   for (const t of ["driver_cancelled", "driver_late"] as const) {
     strikes += (await ctx.db.query("tripEvents").withIndex("by_tenantId_and_driverId_and_type_and_occurredAt", (q) =>
       q.eq("tenantId", booking.tenantId).eq("driverId", driver._id).eq("type", t).gte("occurredAt", since)).take(50)).length;
   }
-  if (!driverCancelsNeedReview(strikes)) return;
+  if (!driverCancelsNeedReview(strikes, queue.driverAlertStrikes)) return;
   const profile = await ctx.db.get("profiles", driver.profileId);
-  const body = `${profile?.name ?? "A driver"} (${driver.plate}) cancelled or missed ${strikes} accepted trips in the last ${DRIVER_CANCEL_ALERT.days} days. Review them in Drivers.`;
+  const body = `${profile?.name ?? "A driver"} (${driver.plate}) cancelled or missed ${strikes} accepted trips in the last ${queue.driverAlertDays} days. Review them in Drivers.`;
   for await (const p of ctx.db.query("profiles").withIndex("by_tenantId", (q) => q.eq("tenantId", booking.tenantId))) {
     if (p.roles.includes("admin") && !p.suspended) {
       await ctx.db.insert("notifications", { tenantId: booking.tenantId, profileId: p._id, type: "system", title: "Driver cancels to review", body, bookingId: null, read: false });

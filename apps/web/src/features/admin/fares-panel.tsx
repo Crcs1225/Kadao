@@ -42,7 +42,7 @@ export function FaresPanel() {
         </button>
       )
     }>
-      <p className="mb-4 text-sm text-muted">Quotes use the approved fare table in force on the trip date.</p>
+      <p className="mb-4 text-sm text-muted">Quotes use the approved fare table in force on the trip date. Kadao drafts the TODA fares; an LGU account approves them in its console.</p>
       <RideCatalogForm />
       <div className="space-y-4">
         {rows.map((table) => {
@@ -51,8 +51,9 @@ export function FaresPanel() {
             <div key={table.version} className="rounded-card border border-line p-4">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="font-bold">v{table.version}</span>
-                {table.version === data.inForceVersion ? <Pill tone="success">In force today</Pill> : isDraft ? <Pill tone="warning">Draft</Pill> : <Pill>Approved</Pill>}
+                {table.version === data.inForceVersion ? <Pill tone="success">In force today</Pill> : isDraft ? <Pill tone="warning">{table.lguNote ? "Sent back by the LGU" : "Waiting for the LGU"}</Pill> : <Pill>Approved</Pill>}
                 <span className="text-sm text-muted">From {table.effectiveFrom}{table.approvalRef ? ` · ${table.approvalRef}` : ""}</span>
+                {table.lguNote ? <span className="w-full text-sm text-danger">LGU note: {table.lguNote}. Edit the draft to send it back for approval.</span> : null}
                 {isDraft ? (
                   <button type="button" aria-haspopup="dialog" className={`${btn.outline} ml-auto`}
                     onClick={() => setEditor({ mode: "edit", table })}>Edit draft</button>
@@ -90,18 +91,15 @@ export function FaresPanel() {
 function FareDraftDialog({ editor: { mode, table }, places, onClose }: { editor: Editor; places: Place[]; onClose: () => void }) {
   const create = useMutation(api.admin.createFareDraft);
   const update = useMutation(api.admin.updateFareDraft);
-  const approve = useMutation(api.admin.approveFareTable);
   const { error, pending, run } = useAction();
   const [effectiveFrom, setEffectiveFrom] = useState(mode === "create" ? manilaToday() : table.effectiveFrom);
   const [fares, setFares] = useState(() => Object.fromEntries(table.entries.map((entry) => [entry.destinationSlug, String(entry.fare / 100)])));
   const [routes, setRoutes] = useState(() => table.routes.map((route, index) => ({ ...route, fare: String(route.fare / 100), key: index })));
   const [nextKey, setNextKey] = useState(routes.length);
-  const [approvalRef, setApprovalRef] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const shouldApprove = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "approve";
     const saved = await run(async () => {
       const entries = table.entries.map(({ destinationSlug }) => {
         const fare = fareCentavos(fares[destinationSlug]);
@@ -114,7 +112,6 @@ function FareDraftDialog({ editor: { mode, table }, places, onClose }: { editor:
         return { from, to, fare: amount };
       });
       if (mode === "create") await create({ effectiveFrom, entries, routes: routeFares });
-      else if (shouldApprove) await approve({ version: table.version, effectiveFrom, entries, routes: routeFares, approvalRef });
       else await update({ version: table.version, effectiveFrom, entries, routes: routeFares });
     });
     if (saved) onClose();
@@ -123,7 +120,7 @@ function FareDraftDialog({ editor: { mode, table }, places, onClose }: { editor:
   return (
     <AdminDialog title={mode === "create" ? "New fare draft" : `Manage fare draft v${table.version}`} pending={pending} onClose={onClose}>
       <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-        <p className="text-sm text-muted">{mode === "create" ? `Starting with the fares from v${table.version}. The draft is created when you save.` : "Save changes as a draft or enter the LGU reference to approve this version."}</p>
+        <p className="text-sm text-muted">{mode === "create" ? `Starting with the fares from v${table.version}. The draft goes to the LGU for approval when you save.` : "Saving sends the edited draft back to the LGU for approval."}</p>
         <fieldset disabled={pending} className="space-y-4">
           <label className="grid gap-1 text-sm font-semibold">
             Effective from
@@ -167,20 +164,11 @@ function FareDraftDialog({ editor: { mode, table }, places, onClose }: { editor:
               setNextKey(nextKey + 1);
             }}>Add route fare</button>
           </div>
-          {mode === "edit" ? (
-            <label className="grid gap-1 text-sm font-semibold">
-              LGU approval reference
-              <input className={field} placeholder="e.g. SB Ord. 2026-31" value={approvalRef} onChange={(event) => setApprovalRef(event.target.value)} />
-            </label>
-          ) : null}
         </fieldset>
         {error ? <Alert>{error}</Alert> : null}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
-          <button type="submit" className={mode === "create" ? btn.primary : btn.outline} disabled={pending}>{pending ? "Saving…" : "Save draft"}</button>
-          {mode === "edit" ? (
-            <button type="submit" value="approve" className={btn.primary} disabled={pending || !approvalRef.trim()}>Save and mark approved</button>
-          ) : null}
+          <button type="submit" className={btn.primary} disabled={pending}>{pending ? "Saving…" : "Save draft for the LGU"}</button>
         </div>
       </form>
     </AdminDialog>

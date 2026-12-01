@@ -6,6 +6,7 @@ export * from "./queue";
 export * from "./resort";
 export * from "./roles";
 export * from "./tenant";
+export * from "./settings";
 export * from "./password";
 export * from "./guides";
 export * from "./sales";

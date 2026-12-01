@@ -12,7 +12,7 @@ import { dispatchWaiting, giveTripBack, notifyDriver, offerNext, recordDriverStr
 import { appendCredit, spendableCredit } from "./lib/ledger";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
-import { fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
+import { configToday, fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 import { idempotentMutation } from "./lib/idempotency";
 import { localDate } from "./lib/time";
 
@@ -45,10 +45,10 @@ export const createRide = idempotentMutation("bookings.createRide", {
     const pickupAt = args.pickupAt ?? now;
     const pickupDay = pickupDayFor(pickupAt, now);
 
-    await assertUnpaidLimit(ctx, me._id);
-
     const tenant = await ctx.db.get("tenants", me.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    const { queue } = (await settingsInForce(ctx, tenant, localDate(now))).config;
+    await assertUnpaidLimit(ctx, me._id, queue);
     const table = await fareTableFor(ctx, tenant._id, pickupDay);
     const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, pickupDay);
     const places = args.pickupPlace === undefined ? null : await ridePlaces(ctx, tenant._id);
@@ -100,9 +100,9 @@ export const createRide = idempotentMutation("bookings.createRide", {
 
     // Two-way: the way back is its own ride (official fare + booking fee), dispatched at its time.
     const returnAt = args.returnAt;
-    if (returnAt < pickupAt + RETURN_GAP_MS) throw new ConvexError({ code: "invalid_return_time" });
+    if (returnAt < pickupAt + queue.returnGapMinutes * 60_000) throw new ConvexError({ code: "invalid_return_time" });
     const returnDay = pickupDayFor(returnAt, now);
-    await assertUnpaidLimit(ctx, me._id);
+    await assertUnpaidLimit(ctx, me._id, queue);
     const returnTable = await fareTableFor(ctx, tenant._id, returnDay);
     const returnSettings = await settingsInForce(ctx, tenant, returnDay);
     const back = origin && destination
@@ -143,16 +143,10 @@ export const createRide = idempotentMutation("bookings.createRide", {
   },
 });
 
-/** The way back must be at least this long after the pickup. */
-const RETURN_GAP_MS = 30 * 60 * 1000;
-
 /** The unpaid return leg of a two-way ride, if any. */
 async function returnLegOf(ctx: QueryCtx, bookingId: Id<"bookings">) {
   return await ctx.db.query("bookings").withIndex("by_returnOf", (q) => q.eq("returnOf", bookingId)).first();
 }
-
-/** An unpaid booking can be paid until this long after its pickup time ("now" rides: after booking). */
-export { UNPAID_EXPIRY_MS } from "./lib/bookingRules";
 
 /**
  * Demo checkout: pays the booking fee (never the fare — that is cash to the driver).
@@ -171,7 +165,8 @@ export const payBookingFee = idempotentMutation("bookings.payBookingFee", {
     const { me, booking } = await ownBooking(ctx, args.bookingId);
     if (booking.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
     // Paying hours later would send a driver to a pickup time that is long past (and an old quote).
-    if (Date.now() >= unpaidExpiresAt(booking)) throw new ConvexError({ code: "booking_expired" });
+    const { queue } = await configToday(ctx, booking.tenantId);
+    if (Date.now() >= unpaidExpiresAt(booking, queue.payWithinMinutes)) throw new ConvexError({ code: "booking_expired" });
 
     const returnLeg = await returnLegOf(ctx, booking._id);
     const legs = returnLeg?.status === "pending_payment" ? [booking, returnLeg] : [booking];

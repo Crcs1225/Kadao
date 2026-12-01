@@ -1,0 +1,144 @@
+import { feeProblems, FEE_SETTINGS, type Permission } from "@kadao/core";
+import { ConvexError, v } from "convex/values";
+
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { audit } from "./lib/audit";
+import { requirePermission, requireProfile } from "./lib/auth";
+import { settingsInForce } from "./lib/tenant";
+import { localDate } from "./lib/time";
+import { feeValues } from "./schema";
+
+/**
+ * Kadao's own fees per service (decided 2026-12-01). The super admin drafts a new schedule with a
+ * reason; an LGU account approves it in the app (or sends it back with a note). From its effective
+ * date it applies to new bookings; bookings already made keep the fee they were quoted.
+ */
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** The super admin (drafts), the LGU (approves) and the admin (reads) see the fee schedules. */
+async function requireFeeViewer(ctx: QueryCtx) {
+  const me = await requireProfile(ctx);
+  const allowed: Permission[] = ["fees:edit", "fees:approve", "queue_rules:edit"];
+  for (const p of allowed) {
+    const ok = await requirePermission(ctx, p).then(() => true, () => false);
+    if (ok) return me;
+  }
+  throw new ConvexError({ code: "forbidden" });
+}
+
+async function notifyRole(ctx: MutationCtx, tenantId: Id<"tenants">, role: Doc<"profiles">["activeRole"], title: string, body: string) {
+  for await (const p of ctx.db.query("profiles").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId))) {
+    if (p.roles.includes(role) && !p.suspended) {
+      await ctx.db.insert("notifications", { tenantId, profileId: p._id, type: "system", title, body, bookingId: null, read: false });
+    }
+  }
+}
+
+const summary = (fees: Doc<"feeSchedules">["fees"]) => FEE_SETTINGS.map((f) => `${f.label} ${peso(fees[f.key])}`).join(", ");
+
+async function row(ctx: QueryCtx, s: Doc<"feeSchedules">) {
+  const [by, decider] = await Promise.all([ctx.db.get("profiles", s.proposedBy), s.decidedBy ? ctx.db.get("profiles", s.decidedBy) : null]);
+  return {
+    version: s.version, effectiveFrom: s.effectiveFrom, fees: s.fees, status: s.status, reason: s.reason, note: s.note ?? null,
+    proposedBy: by?.name ?? "Unknown", proposedAt: s._creationTime, decidedBy: decider?.name ?? null, decidedAt: s.decidedAt ?? null,
+  };
+}
+
+/** The fees in force today, the pending draft (if any) and the history. */
+export const page = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireFeeViewer(ctx);
+    const tenant = await ctx.db.get("tenants", me.tenantId);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    const today = localDate(Date.now());
+    const inForce = await settingsInForce(ctx, tenant, today);
+    const fees = Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, inForce.config.fees[f.key]])) as Doc<"feeSchedules">["fees"];
+    const docs = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").take(30);
+    return {
+      inForce: { fees, version: inForce.feeVersion },
+      versions: await Promise.all(docs.map((d) => row(ctx, d))),
+      canPropose: await requirePermission(ctx, "fees:edit").then(() => true, () => false),
+      canApprove: await requirePermission(ctx, "fees:approve").then(() => true, () => false),
+    };
+  },
+});
+
+/** Super admin: draft new fees with a reason. One draft waits for the LGU at a time. */
+export const propose = mutation({
+  args: { effectiveFrom: v.string(), fees: feeValues, reason: v.string() },
+  returns: v.object({ version: v.number() }),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "fees:edit");
+    if (!DATE.test(args.effectiveFrom) || Number.isNaN(Date.parse(args.effectiveFrom))) throw new ConvexError({ code: "invalid_date" });
+    if (args.effectiveFrom < localDate(Date.now())) throw new ConvexError({ code: "effective_date_in_past" });
+    const problems = feeProblems(args.fees);
+    const first = Object.keys(problems)[0];
+    if (first) throw new ConvexError({ code: "invalid_setting", setting: first, problem: problems[first as keyof typeof problems] });
+    const reason = args.reason.trim();
+    if (reason.length < 5 || reason.length > 500) throw new ConvexError({ code: "invalid_reason" });
+    const pending = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "pending")).first();
+    if (pending) throw new ConvexError({ code: "fee_change_pending", version: pending.version });
+    const latest = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").first();
+    const version = (latest?.version ?? 0) + 1;
+    await ctx.db.insert("feeSchedules", { tenantId: me.tenantId, version, effectiveFrom: args.effectiveFrom, fees: args.fees, status: "pending", reason, proposedBy: me._id });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fees.propose", entity: "feeSchedules", entityId: String(version), detail: `from ${args.effectiveFrom}: ${summary(args.fees)}. ${reason}` });
+    await notifyRole(ctx, me.tenantId, "lgu_viewer", "Kadao fees to approve", `New Kadao fees from ${args.effectiveFrom} wait for your approval: ${summary(args.fees)}.`);
+    return { version };
+  },
+});
+
+async function pendingSchedule(ctx: MutationCtx, permission: Permission, version: number) {
+  const me = await requirePermission(ctx, permission);
+  const s = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId).eq("version", version)).unique();
+  if (!s) throw new ConvexError({ code: "fee_schedule_not_found" });
+  if (s.status !== "pending") throw new ConvexError({ code: "fee_schedule_decided" });
+  return { me, s };
+}
+
+/** LGU: approve the drafted fees, optionally with the resolution number. Never retroactive. */
+export const approve = mutation({
+  args: { version: v.number(), resolutionRef: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { me, s } = await pendingSchedule(ctx, "fees:approve", args.version);
+    const ref = args.resolutionRef?.trim() ?? "";
+    if (ref.length > 80) throw new ConvexError({ code: "invalid_approval_ref" });
+    const today = localDate(Date.now());
+    const effectiveFrom = s.effectiveFrom < today ? today : s.effectiveFrom;
+    await ctx.db.patch("feeSchedules", s._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), effectiveFrom, ...(ref ? { note: ref } : {}) });
+    await audit(ctx, { tenantId: s.tenantId, actorId: me._id, action: "fees.approve", entity: "feeSchedules", entityId: String(s.version), detail: `from ${effectiveFrom}${ref ? `, ref ${ref}` : ""}` });
+    await ctx.db.insert("notifications", { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fees approved", body: `The LGU approved the fees from ${effectiveFrom}: ${summary(s.fees)}.`, bookingId: null, read: false });
+    return null;
+  },
+});
+
+/** LGU: send the draft back with a reason. The super admin can draft again. */
+export const reject = mutation({
+  args: { version: v.number(), note: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { me, s } = await pendingSchedule(ctx, "fees:approve", args.version);
+    const note = args.note.trim();
+    if (note.length < 3 || note.length > 500) throw new ConvexError({ code: "invalid_reason" });
+    await ctx.db.patch("feeSchedules", s._id, { status: "rejected", decidedBy: me._id, decidedAt: Date.now(), note });
+    await audit(ctx, { tenantId: s.tenantId, actorId: me._id, action: "fees.reject", entity: "feeSchedules", entityId: String(s.version), detail: note });
+    await ctx.db.insert("notifications", { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fees sent back", body: `The LGU did not approve the fees from ${s.effectiveFrom}: ${note}`, bookingId: null, read: false });
+    return null;
+  },
+});
+
+/** Super admin: withdraw a draft the LGU has not decided yet. */
+export const withdraw = mutation({
+  args: { version: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { me, s } = await pendingSchedule(ctx, "fees:edit", args.version);
+    await ctx.db.patch("feeSchedules", s._id, { status: "rejected", decidedBy: me._id, decidedAt: Date.now(), note: "Withdrawn by Kadao" });
+    await audit(ctx, { tenantId: s.tenantId, actorId: me._id, action: "fees.withdraw", entity: "feeSchedules", entityId: String(s.version) });
+    return null;
+  },
+});

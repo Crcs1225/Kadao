@@ -22,21 +22,22 @@ export async function uniqueTripCode(ctx: QueryCtx): Promise<string> {
   return randomCode() + "-" + Date.now().toString(36).slice(-3).toUpperCase();
 }
 
-/** Unpaid bookings a tourist may hold at once (anti-spam; they never reach drivers). */
-export const MAX_UNPAID = 3;
-export const UNPAID_EXPIRY_MS = 30 * 60 * 1000;
-
-export function unpaidExpiresAt(booking: Doc<"bookings">) {
-  return (booking.pickupAt ?? booking._creationTime) + UNPAID_EXPIRY_MS;
+/**
+ * An unpaid booking can be paid until `payWithinMinutes` after its pickup time ("now" rides: after
+ * booking). Unpaid bookings per tourist are capped (anti-spam; they never reach drivers). Both are
+ * tenant settings (queue.payWithinMinutes, maxUnpaidBookings).
+ */
+export function unpaidExpiresAt(booking: Doc<"bookings">, payWithinMinutes: number) {
+  return (booking.pickupAt ?? booking._creationTime) + payWithinMinutes * 60_000;
 }
 
-export async function assertUnpaidLimit(ctx: MutationCtx, touristId: Id<"profiles">) {
+export async function assertUnpaidLimit(ctx: MutationCtx, touristId: Id<"profiles">, queue: { payWithinMinutes: number; maxUnpaidBookings: number }) {
   const unpaid = await ctx.db.query("bookings")
     .withIndex("by_touristId_and_status", (q) => q.eq("touristId", touristId).eq("status", "pending_payment"))
-    .take(MAX_UNPAID);
+    .take(queue.maxUnpaidBookings + 20);
   const now = Date.now();
-  const expired = unpaid.filter((booking) => unpaidExpiresAt(booking) <= now);
-  if (unpaid.length - expired.length >= MAX_UNPAID) throw new ConvexError({ code: "too_many_unpaid" });
+  const expired = unpaid.filter((booking) => unpaidExpiresAt(booking, queue.payWithinMinutes) <= now);
+  if (unpaid.length - expired.length >= queue.maxUnpaidBookings) throw new ConvexError({ code: "too_many_unpaid" });
   for (const booking of expired) await ctx.db.patch("bookings", booking._id, { status: "cancelled" });
 }
 

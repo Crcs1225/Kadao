@@ -636,13 +636,13 @@ export async function seedDemo(ctx: MutationCtx) {
       ],
     });
 
-    const { queue, fees, tours } = BOLINAO_PILOT;
+    const { id: _id, name: _name, timezone: _tz, ...pilotSettings } = BOLINAO_PILOT;
     await ctx.db.insert("settingsVersions", {
       tenantId,
       version: 1,
       effectiveFrom: "2026-01-01",
       approvalRef: "DEMO-EXAMPLE",
-      settings: { queue, fees, tours },
+      settings: pilotSettings,
     });
 
     // Coordinates are approximate (demo). Ratings and review counts are sample values.
@@ -724,7 +724,7 @@ export async function seedDemo(ctx: MutationCtx) {
       ["Town & Heritage", null, 3, ["poblacion", "st-james"], 500],
     ];
     for (const [name, tag, durationHours, stops, price] of tourRows) {
-      await ctx.db.insert("tours", { tenantId, name, tag, durationHours, stops, price: pesos(price), cutoffTime: tours.cutoffTime, returnFee: pesos(50) });
+      await ctx.db.insert("tours", { tenantId, name, tag, durationHours, stops, price: pesos(price), cutoffTime: pilotSettings.tours.cutoffTime, returnFee: pesos(50) });
     }
 
     await ctx.db.insert("notifications", { tenantId, profileId: touristId, type: "system", title: "Welcome to Kadao", body: "Book TODA rides at official rates. Pay the booking fee online and the fare in cash to your driver.", bookingId: null, read: false });
