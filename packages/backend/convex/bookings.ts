@@ -9,7 +9,7 @@ import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { notify, refundToCredit, withdrawOffers } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
 import { dispatchWaiting } from "./lib/dispatch";
-import { appendCredit, availableCredit } from "./lib/ledger";
+import { appendCredit, spendableCredit } from "./lib/ledger";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
@@ -175,7 +175,7 @@ export const payBookingFee = idempotentMutation("bookings.payBookingFee", {
     const returnLeg = await returnLegOf(ctx, booking._id);
     const legs = returnLeg?.status === "pending_payment" ? [booking, returnLeg] : [booking];
     const totalFee = legs.reduce((sum, b) => sum + b.quote.bookingFee + b.quote.deposit, 0);
-    let credit = await availableCredit(ctx, me._id);
+    let credit = await spendableCredit(ctx, me._id);
     // The credit was spent elsewhere since the app checked: nothing is written, the tourist chooses again.
     if (args.creditOnly && credit < totalFee) throw new ConvexError({ code: "credit_insufficient" });
     if (credit < totalFee && !demoPaymentsEnabled()) {
@@ -195,7 +195,7 @@ export const payBookingFee = idempotentMutation("bookings.payBookingFee", {
       const creditApplied = Math.min(credit, fee);
       const toCharge = fee - creditApplied;
       if (creditApplied > 0) {
-        await appendCredit(ctx, { tenantId: leg.tenantId, profileId: me._id, kind: "debit_checkout", amount: creditApplied, ref: leg._id }, credit);
+        await appendCredit(ctx, { tenantId: leg.tenantId, profileId: me._id, kind: "debit_checkout", amount: creditApplied, ref: leg._id });
         credit -= creditApplied;
       }
       await ctx.db.insert("payments", {
@@ -507,6 +507,7 @@ export const creditBalance = query({
   handler: async (ctx) => {
     const me = await optionalProfile(ctx);
     if (!me) return 0;
-    return availableCredit(ctx, me._id);
+    // What a checkout can use: a pending cash-out is held back.
+    return spendableCredit(ctx, me._id);
   },
 });

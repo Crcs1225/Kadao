@@ -113,3 +113,21 @@ it("lists credit balances with contact details and paid bookings that were cance
   const cancelled = await admin.query(api.refunds.cancellations, { paginationOpts: { numItems: 20, cursor: null } });
   expect(cancelled.page.map((r) => [r.method, r.credited])).toEqual([["resort", 0], ["gcash", 1000]]);
 });
+
+it("a pending cash-out holds its amount: checkout cannot spend it, so staff can still record the transfer", async () => {
+  const t = await seededBackend();
+  await giveCredit(t, 1500);
+  const tourist = await signInAs(t, "tourist");
+  const admin = await signInAs(t, "admin");
+  const requestId = await tourist.mutation(api.refunds.request, { amount: 1000, reason: "Going home early", payout: gcash });
+
+  // Only the ₱5 not asked for in cash can pay a booking fee.
+  expect(await tourist.query(api.bookings.creditBalance, {})).toBe(500);
+  const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+  await expect(tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash", creditOnly: true })).rejects.toThrow(/credit_insufficient/);
+  expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" })).toMatchObject({ creditApplied: 500, charged: 500 });
+
+  // The staff member sent the money by hand: recording it still works.
+  await admin.mutation(api.refunds.send, { requestId, paymentRef: "GC-445566" });
+  expect((await tourist.query(api.refunds.mine, {})).balance).toBe(0);
+});
