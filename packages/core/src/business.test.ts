@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { datesEnding, earnedByDay, partialRefundValid, summarizeBusinessCharges } from "./business";
+import { businessStatement, datesEnding, earnedByDay, partialRefundValid, summarizeBusinessCharges } from "./business";
 
 describe("business takings", () => {
   it("lists the days ending today, oldest first, across a month end", () => {
@@ -32,5 +32,19 @@ describe("business takings", () => {
       { date: "2026-11-30", amount: 20_000 },
       { date: "2026-11-01", amount: 10_000 },
     ], ["2026-11-29", "2026-11-30"])).toEqual([{ date: "2026-11-29", count: 0, amount: 0 }, { date: "2026-11-30", count: 2, amount: 70_000 }]);
+  });
+});
+
+describe("P2-15 business statement", () => {
+  const charge = (id: string, status: "held" | "released" | "refunded", share: number, refunded = 0, payoutId: string | null = null) => ({ id, status, businessShare: share, refunded, payoutId });
+
+  it("earned minus deductions always equals paid out plus pending, even when a refund comes after a payout", () => {
+    const charges = [charge("a", "released", 10000, 0, "p1"), charge("b", "released", 20000, 3000), charge("c", "held", 5000), charge("d", "refunded", 7000, 7000)];
+    const deductions = [{ chargeId: "b", amount: 3000, status: "pending" as const }];
+    const s = businessStatement(charges, deductions, [{ amount: 10000 }]);
+    expect(s).toEqual({ earned: 30000, deductions: 3000, paidOut: 10000, pending: 17000, held: 5000, reconciles: true });
+    // A refund on an order already paid out leaves the business owing until its next earnings.
+    const owing = businessStatement([charge("a", "released", 10000, 4000, "p1")], [{ chargeId: "a", amount: 4000, status: "pending" }], [{ amount: 10000 }]);
+    expect(owing).toMatchObject({ earned: 10000, pending: -4000, reconciles: true });
   });
 });

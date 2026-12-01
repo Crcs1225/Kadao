@@ -17,6 +17,7 @@ import { pesoExact } from "@/lib/format";
 import { HoursSection } from "./restaurant-hours";
 import { RestaurantEvents, RestaurantOrders } from "./restaurant-orders";
 import { PageLoading } from "@/components/ui/loading";
+import { RestaurantPayouts } from "./restaurant-payouts";
 
 type Mine = NonNullable<FunctionReturnType<typeof api.restaurants.mine>>;
 type Item = Mine["menu"][number];
@@ -36,7 +37,7 @@ async function upload(getUrl: () => Promise<string>, file: File): Promise<Id<"_s
   return ((await res.json()) as { storageId: Id<"_storage"> }).storageId;
 }
 
-export type RestaurantSection = "orders" | "events" | "menu" | "riders" | "settings";
+export type RestaurantSection = "orders" | "events" | "menu" | "riders" | "settings" | "payouts";
 
 const HEADERS: Record<RestaurantSection, { title: string; summary: string }> = {
   orders: { title: "Orders", summary: "Answer pre-orders and move each one through the kitchen." },
@@ -44,6 +45,7 @@ const HEADERS: Record<RestaurantSection, { title: string; summary: string }> = {
   menu: { title: "Menu", summary: "Dishes, prices, photos and what is available today." },
   riders: { title: "Delivery riders", summary: "Your own riders: customers see the name, photo, vehicle and plate during delivery." },
   settings: { title: "Settings", summary: "Your profile, photo and the services you offer." },
+  payouts: { title: "Payouts", summary: "What you earned, refunds taken from your payouts, what is waiting and what Kadao sent to your account." },
 };
 
 /** P2-12 / P2-13: one page of the restaurant owner's dashboard (the overview is restaurant-overview.tsx). */
@@ -67,6 +69,7 @@ export function RestaurantConsole({ section }: { section: RestaurantSection }) {
       {section === "events" && live ? (mine.restaurant.acceptsEvents ? <RestaurantEvents /> : <Section title="Event inquiries"><p className="text-sm text-muted">Event inquiries are off. Turn them on in <Link href="/restaurant/settings" className="font-semibold text-primary underline">Settings</Link>.</p></Section>) : null}
       {section === "menu" ? <MenuSection menu={mine.menu} /> : null}
       {section === "riders" ? <RidersSection mine={mine} /> : null}
+      {section === "payouts" ? <RestaurantPayouts /> : null}
       {section === "settings" ? (
         <>
           <StatusBanner mine={mine} />

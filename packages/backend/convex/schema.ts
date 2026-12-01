@@ -535,6 +535,10 @@ export default defineSchema({
   /** P2-12: a restaurant tourists can browse (and, from P2-13, pre-order from). Listed only when approved. */
   restaurants: defineTable({
     tenantId: v.id("tenants"),
+    /** P2-15: where payouts go (the owner's own GCash, Maya or bank account). */
+    payoutAccount: v.optional(v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() })),
+    /** P2-15: payouts paused by the admin (for example during a dispute). */
+    payoutsPaused: v.optional(v.object({ reason: v.string(), at: v.number(), by: v.id("profiles") })),
     ownerId: v.union(v.id("profiles"), v.null()),
     name: v.string(),
     description: v.string(),
@@ -639,9 +643,31 @@ export default defineSchema({
     amount: v.number(),
     reason: v.string(),
     status: v.union(v.literal("pending"), v.literal("deducted")),
+    /** The payout it was taken from. */
+    payoutId: v.optional(v.id("businessPayouts")),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
-    .index("by_chargeId", ["chargeId"]),
+    .index("by_chargeId", ["chargeId"])
+    .index("by_businessId", ["business.id"]),
+
+  /**
+   * P2-15: money paid out to a business's own account (demo gateway: recorded, not sent). Each payout
+   * covers the released shares not paid before, minus the deductions owed; both are linked to it.
+   */
+  businessPayouts: defineTable({
+    tenantId: v.id("tenants"),
+    business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") })),
+    amount: v.number(),
+    /** Released shares included, before deductions. */
+    gross: v.number(),
+    deductions: v.number(),
+    charges: v.number(),
+    account: v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() }),
+    reference: v.string(),
+    sentBy: v.id("profiles"),
+  })
+    .index("by_businessId", ["business.id"])
+    .index("by_tenantId", ["tenantId"]),
 
   gatewayCharges: defineTable({
     tenantId: v.id("tenants"),
@@ -663,6 +689,8 @@ export default defineSchema({
     /** Refunded to the customer's method so far. */
     refunded: v.number(),
     reference: v.string(),
+    /** P2-15: the payout that paid the released share out. */
+    payoutId: v.optional(v.id("businessPayouts")),
   })
     .index("by_tenantId", ["tenantId"])
     .index("by_profileId", ["profileId"])

@@ -1,0 +1,146 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useState } from "react";
+
+import { Alert, btn, field, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { PageLoading } from "@/components/ui/loading";
+import { useAction } from "@/features/admin/use-action";
+import { manilaDateTime, pesoExact } from "@/lib/format";
+
+export type Statement = FunctionReturnType<typeof api.payouts.mine>;
+const ACCOUNT = { gcash: "GCash", maya: "Maya", bank: "Bank" } as const;
+
+/** P2-15: the restaurant's money on Kadao: what it earned, owes back, has waiting and was paid. */
+export function RestaurantPayouts() {
+  const s = useQuery(api.payouts.mine, {});
+  if (s === undefined) return <PageLoading />;
+  return (
+    <div className="space-y-6">
+      {s.paused ? <Alert>Kadao paused your payouts: {s.paused.reason}. Contact the Kadao admin.</Alert> : null}
+      <StatementTotals s={s} />
+      <PayoutAccount current={s.account} />
+      <StatementLines s={s} />
+    </div>
+  );
+}
+
+/** The five totals and the check that they balance (shared with the admin's view). */
+export function StatementTotals({ s }: { s: Statement }) {
+  const t = s.totals;
+  const tiles = [
+    { label: "Earned", value: t.earned, hint: "Served and no-show orders, event deposits" },
+    { label: "Refunds owed", value: t.deductions, hint: "Claim refunds taken from payouts" },
+    { label: "Paid out", value: t.paidOut, hint: `${s.payouts.length} payout${s.payouts.length === 1 ? "" : "s"}` },
+    { label: "Waiting to be paid", value: t.pending, hint: t.pending < 0 ? "You owe this; it comes off your next earnings" : "Goes out with the next payout" },
+    { label: "Held", value: t.held, hint: "Paid orders not served yet (not earned)" },
+  ];
+  return (
+    <Section title="Your money on Kadao">
+      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {tiles.map((x) => (
+          <div key={x.label} className="rounded-card border border-line p-4">
+            <dt className="text-xs font-bold uppercase tracking-widest text-muted">{x.label}</dt>
+            <dd className={`mt-1 text-xl font-extrabold tabular-nums ${x.value < 0 ? "text-danger" : "text-ink"}`}>{pesoExact(x.value)}</dd>
+            <dd className="text-xs text-muted">{x.hint}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className={`mt-3 text-xs ${t.reconciles ? "text-muted" : "text-danger"}`}>
+        {t.reconciles ? `Earned ${pesoExact(t.earned)} − refunds ${pesoExact(t.deductions)} = paid out ${pesoExact(t.paidOut)} + waiting ${pesoExact(t.pending)}.` : "These totals do not balance. Kadao has been told to check them."}
+        {" "}Withholding tax is not applied yet; Kadao will tell you before it is.
+      </p>
+    </Section>
+  );
+}
+
+function PayoutAccount({ current }: { current: Statement["account"] }) {
+  const save = useMutation(api.payouts.setAccount);
+  const { error, pending, run } = useAction();
+  const [editing, setEditing] = useState(current === null);
+  const [method, setMethod] = useState<"gcash" | "maya" | "bank">(current?.method ?? "gcash");
+  const [accountName, setName] = useState(current?.accountName ?? "");
+  const [accountNumber, setNumber] = useState("");
+  return (
+    <Section title="Payout account">
+      {!editing && current ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm">{ACCOUNT[current.method]} · {current.accountName} · {current.accountNumber}</p>
+          <button type="button" className={btn.outline} onClick={() => setEditing(true)}>Change</button>
+        </div>
+      ) : (
+        <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => {
+          e.preventDefault();
+          void run(async () => {
+            await save({ account: { method, accountName, accountNumber } });
+            setEditing(false);
+            setNumber("");
+          });
+        }}>
+          <label className="grid gap-1 text-sm font-semibold">
+            Send to
+            <select className={field} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+              <option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank account</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            Account name
+            <input className={field} value={accountName} onChange={(e) => setName(e.target.value)} maxLength={80} />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            {method === "bank" ? "Account number" : "Mobile number"}
+            <input className={field} inputMode="numeric" value={accountNumber} onChange={(e) => setNumber(e.target.value)} maxLength={40} />
+          </label>
+          {error ? <div className="sm:col-span-3"><Alert>{error}</Alert></div> : null}
+          <div className="flex gap-2 sm:col-span-3">
+            <button type="submit" className={btn.primary} disabled={pending || accountName.trim().length < 2 || accountNumber.trim().length < 4}>{pending ? "Saving…" : "Save payout account"}</button>
+            {current ? <button type="button" className={btn.outline} onClick={() => setEditing(false)}>Cancel</button> : null}
+          </div>
+          <p className="text-xs text-muted sm:col-span-3">Payouts go only to this account. Use an account in the restaurant&apos;s or owner&apos;s name.</p>
+        </form>
+      )}
+    </Section>
+  );
+}
+
+/** Per-order lines and payouts (shared with the admin's view). */
+export function StatementLines({ s }: { s: Statement }) {
+  return (
+    <>
+      <Section title="Orders and deposits" count={s.lines.length}>
+        {s.lines.length === 0 ? <p className="text-sm text-muted">No paid orders yet.</p> : (
+          <TableScroll label="Orders and deposits">
+            <table className="w-full min-w-[36rem] text-left text-sm">
+              <thead className="text-xs uppercase text-muted"><tr><th className="py-2">What</th><th>Status</th><th className="text-right">Earned</th><th className="text-right">Refund owed</th><th>Payout</th></tr></thead>
+              <tbody className="divide-y divide-line">
+                {s.lines.map((l) => (
+                  <tr key={l.chargeId}>
+                    <td className="py-2">{l.label}</td>
+                    <td>{l.status === "held" ? <Pill tone="warning">Held</Pill> : <Pill tone="success">Earned</Pill>}</td>
+                    <td className="text-right tabular-nums">{l.status === "held" ? <span className="text-muted">{pesoExact(l.share)}</span> : pesoExact(l.earned)}</td>
+                    <td className="text-right tabular-nums">{l.deducted ? `−${pesoExact(l.deducted)}` : ""}</td>
+                    <td className="font-mono text-xs">{l.status === "held" ? "" : l.payout ?? "Waiting"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
+        )}
+      </Section>
+      <Section title="Payouts" count={s.payouts.length}>
+        {s.payouts.length === 0 ? <p className="text-sm text-muted">No payouts yet.</p> : (
+          <ul className="space-y-2">
+            {s.payouts.map((p) => (
+              <li key={p._id} className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-line p-3 text-sm">
+                <span><b className="tabular-nums">{pesoExact(p.amount)}</b> to {ACCOUNT[p.account.method]} {p.account.accountNumber} · {manilaDateTime(p.at)}</span>
+                <span className="text-muted">{pesoExact(p.gross)} earned{p.deductions ? ` − ${pesoExact(p.deductions)} refunds` : ""} · {p.charges} item{p.charges === 1 ? "" : "s"} · <span className="font-mono">{p.reference}</span></span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </>
+  );
+}
