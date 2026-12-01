@@ -102,8 +102,8 @@ export function CheckoutPage() {
         </section>
 
         <section className="min-w-0 space-y-6 rounded-[2.5rem] border border-line bg-white p-5 shadow-soft sm:p-8">
-          <h2 className="text-2xl font-extrabold text-ink">Payment method</h2>
-          <fieldset disabled={paying || toPay === 0} className="min-w-0">
+          <h2 className="text-2xl font-extrabold text-ink">{toPay > 0 ? "Payment method" : "Paid with Kadao credit"}</h2>
+          {toPay > 0 ? (<fieldset disabled={paying} className="min-w-0">
             <legend className="sr-only">Pay with</legend>
             <p className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">Pay the {feeName} fee with</p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -128,7 +128,7 @@ export function CheckoutPage() {
                 </label>
               ))}
             </div>
-          </fieldset>
+          </fieldset>) : null}
 
           <div className="rounded-3xl bg-cream p-5">
             <p className="flex items-center gap-2 font-bold text-ink"><Wallet size={18} aria-hidden /> {credit > 0 ? "Kadao credit" : "Demo checkout"}</p>
@@ -145,9 +145,11 @@ export function CheckoutPage() {
             <button type="button" disabled={paying} onClick={() => void submit(false, toPay === 0)} className={`${button.primary} w-full`}>
               <Lock size={16} aria-hidden /> {paying ? "Paying…" : toPay === 0 ? "Confirm with credit" : `Pay ${pesoExact(toPay)} ${feeName} ${feeWord}`}
             </button>
-            <button type="button" disabled={paying || toPay === 0} onClick={() => void submit(true)} className="min-h-9 text-xs text-faint hover:text-muted">
-              Demo: simulate a failed payment
-            </button>
+            {toPay > 0 ? (
+              <button type="button" disabled={paying} onClick={() => void submit(true)} className="min-h-9 text-xs text-faint hover:text-muted">
+                Demo: simulate a failed payment
+              </button>
+            ) : null}
             <Link href={`/dashboard/bookings/${bookingId}`} className="py-2 text-sm font-bold text-danger">Back to booking</Link>
           </div>
         </section>
