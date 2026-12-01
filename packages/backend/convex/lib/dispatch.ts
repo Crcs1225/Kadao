@@ -111,9 +111,12 @@ export async function offerNext(
   const { config } = await settingsInForce(ctx, tenant, today);
   const rotation = rotationFor(booking);
   const { line } = await queueDoc(ctx, booking.terminalId, rotation);
-  let round = offers.reduce((m, o) => Math.max(m, o.round), 1);
-  for (; round <= MAX_OFFER_ROUNDS; round++) {
-    const offeredThisRound = new Set<string>(offers.filter((o) => o.round === round).map((o) => o.driverId));
+  // Rounds restart for a trip given back to the rotation; earlier passes do not count against it.
+  const base = booking.reofferAfterRound ?? 0;
+  const live = offers.filter((o) => o.round > base);
+  let round = live.reduce((m, o) => Math.max(m, o.round), base + 1);
+  for (; round <= base + MAX_OFFER_ROUNDS; round++) {
+    const offeredThisRound = new Set<string>(live.filter((o) => o.round === round).map((o) => o.driverId));
     let waitingForDriver = false;
     let eligibleInLine = 0;
     for (const driverId of line) {
@@ -230,7 +233,11 @@ export async function takeDriverOffDuty(ctx: MutationCtx, driver: Doc<"drivers">
     .withIndex("by_driverId_and_status", (q) => q.eq("driverId", driver._id).eq("status", "accepted"))
     .take(10);
   for (const b of notStarted) {
-    await ctx.db.patch("bookings", b._id, { status: "offering", driverId: null, assignedAt: undefined });
+    // The tourist did nothing wrong: the trip gets fresh offer rounds, so drivers who passed earlier
+    // are asked again instead of the trip being cancelled at once.
+    const past = await ctx.db.query("offers").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).take(500);
+    const reofferAfterRound = past.reduce((m, o) => Math.max(m, o.round), b.reofferAfterRound ?? 0);
+    await ctx.db.patch("bookings", b._id, { status: "offering", driverId: null, assignedAt: undefined, reofferAfterRound });
     await scheduleDispatchDeadline(ctx, b._id);
     await notify(ctx, b, "Finding you another driver", "Your driver can no longer take this trip. We are offering it to the next TODA driver in line.");
   }

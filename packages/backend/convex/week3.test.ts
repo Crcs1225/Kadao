@@ -548,6 +548,25 @@ describe("week-3 review fixes", () => {
     expect(log).toEqual(expect.arrayContaining([expect.objectContaining({ action: "driver.set_status", entityId: d1._id })]));
   });
 
+  it("a trip taken back from a suspended driver gets fresh offer rounds instead of being cancelled", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const d = [await driverOnDuty(t, "driver01"), await driverOnDuty(t, "driver02"), await driverOnDuty(t, "driver03")];
+    const bookingId = await payRide(tourist);
+    // Round 1: all three pass. Round 2: driver01 and driver02 pass, driver03 accepts.
+    for (const i of [0, 1, 2, 0, 1]) await d[i]!.mutation(api.dispatch.respond, { offerId: (await home(d[i]!)).offer!.offerId, accept: false });
+    await d[2]!.mutation(api.dispatch.respond, { offerId: (await home(d[2]!)).offer!.offerId, accept: true });
+    const admin = await signInAs(t, "admin");
+    const d3 = (await admin.query(api.admin.drivers, {})).find((x) => x.username === "driver03")!;
+    await admin.mutation(api.admin.setDriverStatus, { driverId: d3._id, status: "suspended" });
+
+    expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ status: "offering" });
+    expect((await home(d[0]!)).offer?.bookingId).toBe(bookingId);
+    // The fresh rounds still end: two more full passes cancel it and return the fee.
+    for (const i of [0, 1, 0, 1]) await d[i]!.mutation(api.dispatch.respond, { offerId: (await home(d[i]!)).offer!.offerId, accept: false });
+    expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("cancelled");
+  });
+
   it("a trip under way when the driver is suspended can still be finished (driver or dispatcher)", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");

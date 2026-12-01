@@ -223,6 +223,11 @@ export default defineSchema({
     tripCodeLockedUntil: v.optional(v.number()),
     /** Two-way ride: the return leg points at its outbound ride (two linked rides, each with its own fee). */
     returnOf: v.optional(v.id("bookings")),
+    /**
+     * A trip given back to the rotation (its driver was taken off duty) starts its offer rounds
+     * again: only offers in rounds after this one count. Missing = 0.
+     */
+    reofferAfterRound: v.optional(v.number()),
   })
     .index("by_returnOf", ["returnOf"])
     .index("by_tenantId_and_status", ["tenantId", "status"])
