@@ -79,12 +79,16 @@ export const summary = query({
     // Restaurant pre-orders and stay deposits go through the gateway split: the business share is the
     // business's money; Kadao earns only its fee, and only on charges that were not refunded.
     const charges = await ctx.db.query("gatewayCharges").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", start).lt("_creationTime", end)).take(LIMIT + 1);
-    const marketplace = { orders: 0, stays: 0, kadaoFees: 0, businessShare: 0, refunded: 0 };
+    const marketplace = { orders: 0, stays: 0, events: 0, kadaoFees: 0, businessShare: 0, refunded: 0 };
     for (const c of charges.slice(0, LIMIT)) {
-      if (c.subject.kind === "stay") marketplace.stays++; else marketplace.orders++;
+      if (c.subject.kind === "stay") marketplace.stays++;
+      else if (c.subject.kind === "event") marketplace.events++;
+      else marketplace.orders++;
       if (c.status === "refunded") { marketplace.refunded += c.refunded; continue; }
       marketplace.kadaoFees += c.kadaoFee;
-      marketplace.businessShare += c.businessShare;
+      // A partial refund came out of the business share (Q22).
+      marketplace.businessShare += c.businessShare - c.refunded;
+      marketplace.refunded += c.refunded;
     }
 
     // Guides are paid in cash at the tour; shown for context, never counted as Kadao revenue.

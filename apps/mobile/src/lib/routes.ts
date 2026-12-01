@@ -1,0 +1,19 @@
+import type { Href } from 'expo-router';
+
+/**
+ * The backend links rows (bookings, favorites) to web pages. This maps them to the app's screens;
+ * null when the app has no screen for it yet (the row is still shown, just not tappable).
+ */
+export function mobileRoute(webHref: string): Href | null {
+  const m = (re: RegExp) => webHref.match(re)?.[1] ?? null;
+  let id: string | null;
+  if ((id = m(/^\/dashboard\/(?:checkout\/restaurant|restaurants\/orders)\/([^/?#]+)$/))) return { pathname: '/tourist/restaurants/order/[orderId]', params: { orderId: id } };
+  if ((id = m(/^\/dashboard\/restaurants\/([^/?#]+)$/))) return { pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: id } };
+  if (webHref === '/dashboard/restaurants') return '/tourist/restaurants';
+  if ((id = m(/^\/dashboard\/stays\/([^/?#]+)$/))) return { pathname: '/tourist/resorts/[resortId]', params: { resortId: id } };
+  if (webHref.startsWith('/dashboard/stays') || webHref.startsWith('/dashboard/checkout/stay')) return '/tourist/resorts';
+  if ((id = m(/^\/dashboard\/checkout\/([^/?#]+)$/))) return { pathname: '/tourist/checkout/[bookingId]', params: { bookingId: id } };
+  if ((id = m(/^\/dashboard\/bookings\/([^/?#]+)$/))) return { pathname: '/tourist/booking/[bookingId]', params: { bookingId: id } };
+  if ((id = m(/^\/dashboard\/tours\/([^/?#]+)$/))) return { pathname: '/tourist/tours/[tourId]', params: { tourId: id } };
+  return null;
+}

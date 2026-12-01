@@ -366,6 +366,8 @@ function manilaClock(at: number) {
  */
 async function seedBusinessShowcase(ctx: MutationCtx, s: { tenantId: Id<"tenants">; touristId: Id<"profiles">; kubo: Id<"restaurants">; patar: Doc<"resorts">; patarRoom: Doc<"rooms"> }) {
   const { tenantId, touristId, kubo, patar, patarRoom } = s;
+  // Demo: Kubo sa Dagat has set weekly hours, so pre-orders outside them are refused.
+  await ctx.db.patch("restaurants", kubo, { hours: { open: "10:00", close: "21:00", closedDays: [] }, openingHours: "10:00 AM - 9:00 PM daily" });
   const bookingFee = pesos(10);
   const dishes = (await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", kubo)).take(20)).filter((d) => d.available);
   const now = Date.now();
@@ -803,7 +805,7 @@ export async function seedDemo(ctx: MutationCtx) {
     const venueOwner = await profile("venue", "Demo Event Venue Owner", ["restaurant"]);
     type Dish = [name: string, category: string, pesos: number, serves: number | null, description: string];
     type Services = { preorders: boolean; dineIn: boolean; pickup: boolean; delivery: boolean; deliveryFee?: number; deliveryArea?: string; eventCapacity?: number; eventDetails?: string };
-    const restaurants: { owner: typeof restaurantOwner | null; status: "approved" | "pending"; name: string; cuisine: string; address: string; openingHours: string; description: string; services: Services; dishes: Dish[] }[] = [
+    const restaurants: { owner: typeof restaurantOwner | null; status: "approved" | "pending"; name: string; cuisine: string; address: string; openingHours: string; hours?: { open: string; close: string; closedDays: number[] }; description: string; services: Services; dishes: Dish[] }[] = [
       {
         owner: restaurantOwner, status: "approved", name: "Kubo sa Dagat", cuisine: "Filipino seafood", address: "Patar Road, near Patar Beach",
         openingHours: "10:00 AM - 9:00 PM daily", description: "Bamboo huts by the beach serving grilled seafood and Pangasinan favourites. Sample demo listing.",
@@ -821,7 +823,7 @@ export async function seedDemo(ctx: MutationCtx) {
       },
       {
         owner: null, status: "approved", name: "Lighthouse Grill", cuisine: "Grill and pancit", address: "Cape Bolinao road, Barangay Patar",
-        openingHours: "11:00 AM - 8:00 PM, closed Mondays", description: "Grilled meats and noodles on the way to the lighthouse. Sample demo listing.",
+        openingHours: "11:00 AM - 8:00 PM, closed Mondays", hours: { open: "11:00", close: "20:00", closedDays: [1] }, description: "Grilled meats and noodles on the way to the lighthouse. Sample demo listing.",
         services: { preorders: true, dineIn: true, pickup: true, delivery: false },
         dishes: [
           ["Pork barbecue (3 sticks)", "Mains", 150, 1, ""],
@@ -853,7 +855,7 @@ export async function seedDemo(ctx: MutationCtx) {
       const sv = r.services;
       const restaurantId = await ctx.db.insert("restaurants", {
         tenantId, ownerId: r.owner, name: r.name, description: r.description, cuisine: r.cuisine, address: r.address,
-        openingHours: r.openingHours, phone: null, status: r.status, acceptsPreorders: r.status === "approved" && sv.preorders,
+        openingHours: r.openingHours, ...(r.hours ? { hours: r.hours } : {}), phone: null, status: r.status, acceptsPreorders: r.status === "approved" && sv.preorders,
         fulfillment: { dineIn: sv.dineIn, pickup: sv.pickup, delivery: sv.delivery },
         deliveryFee: pesos(sv.deliveryFee ?? 0), deliveryArea: sv.deliveryArea ?? "",
         acceptsEvents: sv.eventCapacity !== undefined, eventCapacity: sv.eventCapacity ?? 0, eventDetails: sv.eventDetails ?? "",
@@ -908,7 +910,7 @@ export async function seedDemo(ctx: MutationCtx) {
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "rideCatalogPlaces", "liveTripLocations", "reviews", "reports",
-  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites", "stayRefundRequests",
+  "ledgerEntries", "auditLog", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites", "stayRefundRequests", "roomClosures",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {

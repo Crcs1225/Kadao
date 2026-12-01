@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { isFreshPoint } from "@kadao/core";
+import { isFreshPoint, openAt, weekdayOf } from "@kadao/core";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -12,6 +12,7 @@ import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 
 import { useCart } from "@/features/restaurants/cart";
+import { EventDeposit } from "@/features/restaurants/event-deposit";
 import { METHOD_ICON, METHOD_LABEL, RestaurantDirectory } from "@/features/restaurants/restaurant-directory";
 import { cartLines, RestaurantMenu, type RestaurantDetail } from "@/features/restaurants/restaurant-menu";
 import { TENANT } from "@/features/site/site-parts";
@@ -118,7 +119,8 @@ function MyEvents({ events }: { events: FunctionReturnType<typeof api.restaurant
                 <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${st.className}`}>{st.label}</span>
               </div>
               {e.reply ? <p className="rounded-2xl bg-cream p-3 text-sm text-ink">{e.restaurant.name}: {e.reply}</p> : null}
-              {e.status === "requested" || e.status === "accepted" ? (
+              {e.status === "accepted" || e.payment ? <EventDeposit eventId={e._id} deposit={e.deposit} bookingFee={e.bookingFee} depositDue={e.depositDue} payment={e.payment} placeName={e.restaurant.name} /> : null}
+              {(e.status === "requested" || e.status === "accepted") && !e.payment && !e.completedAt ? (
                 <button type="button" className="text-sm font-semibold text-danger underline" onClick={() => {
                   if (!window.confirm(e.status === "accepted" ? "Cancel this event with the place?" : "Withdraw this inquiry?")) return;
                   setError(null);
@@ -187,6 +189,7 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
   const [time, setTime] = useState("18:00");
   const [pax, setPax] = useState(2);
   const [address, setAddress] = useState("");
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -195,7 +198,9 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
   const lines = cartLines(r, qty);
   const itemsTotal = lines.reduce((sum, l) => sum + l.dish.price * l.qty, 0);
   const deliveryFee = method === "delivery" ? r.deliveryFee : 0;
-  const ready = lines.length > 0 && (method !== "delivery" || address.trim().length >= 5);
+  // The server refuses times outside the restaurant's weekly hours; say so before the customer tries.
+  const closedThen = r.hours !== null && !openAt(r.hours, date, time);
+  const ready = lines.length > 0 && !closedThen && (method !== "delivery" || address.trim().length >= 5);
   const timeLabel = { dine_in: "Arrival time", pickup: "Pickup time", delivery: "Delivery time" }[method];
 
   async function order() {
@@ -207,7 +212,7 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
       const orderId = await create({
         restaurantId: r._id as Id<"restaurants">, date, time, note, fulfillment: method,
         pax: method === "dine_in" ? pax : 1,
-        ...(method === "delivery" ? { deliveryAddress: address } : {}),
+        ...(method === "delivery" ? { deliveryAddress: address, ...(pin ? { deliveryPin: pin } : {}) } : {}),
         items: lines.map((l) => ({ menuItemId: l.dish._id as Id<"menuItems">, qty: l.qty })),
       });
       clear();
@@ -235,7 +240,7 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date
-          <select className={input} value={date} onChange={(e) => setDate(e.target.value)}>{days.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+          <select className={input} value={date} onChange={(e) => setDate(e.target.value)}>{days.map((d) => <option key={d} value={d}>{d}{r.hours?.closedDays.includes(weekdayOf(d)) ? " (closed)" : ""}</option>)}</select>
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">{timeLabel}<input type="time" className={input} value={time} onChange={(e) => setTime(e.target.value)} /></label>
         {method === "dine_in" ? <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">People (pax)<input type="number" min={1} max={30} className={input} value={pax} onChange={(e) => setPax(Number(e.target.value))} /></label> : null}
@@ -246,6 +251,7 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
           {r.deliveryArea ? <span className="text-xs font-normal text-muted">Delivers to: {r.deliveryArea}</span> : null}
         </label>
       ) : null}
+      {method === "delivery" ? <DeliveryPinMap pin={pin} onChange={setPin} /> : null}
       <label className="grid gap-1 text-sm font-bold text-ink">Note for the restaurant<input className={input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Optional, e.g. no chili" /></label>
       <div className="rounded-2xl bg-cream p-4 text-sm">
         {lines.length === 0 ? <p className="text-muted">Add dishes from the menu.</p> : (
@@ -257,6 +263,7 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
         )}
         <p className="mt-2 text-xs text-muted">Kadao&apos;s booking fee is added at checkout. Cancel for a full refund until the restaurant starts cooking; after that the meal stays paid.</p>
       </div>
+      {closedThen ? <ErrorNote>{r.name} is closed then. Open {r.openingHours}.</ErrorNote> : null}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       <button type="button" className={`${button.primary} w-full`} disabled={!ready || saving} onClick={() => void order()}>
         {saving ? "Creating order…" : "Continue to checkout"} <ArrowRight size={16} aria-hidden />
@@ -332,7 +339,7 @@ export function RestaurantOrderDetailPage() {
           {o.restaurant.phone ? <a href={`tel:${o.restaurant.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-primary underline"><Phone size={14} aria-hidden />{o.restaurant.phone}</a> : null}
         </p>
         {o.phases.includes(o.status) ? <OrderTracker o={o} /> : null}
-        {o.rider && o.status === "out_for_delivery" ? <RiderCard rider={o.rider} /> : null}
+        {o.rider && o.status === "out_for_delivery" ? <RiderCard rider={o.rider} pin={o.deliveryPin} /> : null}
         <OrderLines o={o} />
         {o.declineReason ? <p className="rounded-2xl bg-cream p-3 text-sm text-ink">Restaurant&apos;s reason: {o.declineReason}</p> : null}
         {o.payment ? (
@@ -414,10 +421,11 @@ function OrderTracker({ o }: { o: Order }) {
   );
 }
 
+const DeliveryPinMap = dynamic(() => import("@/features/restaurants/delivery-pin-map").then((m) => m.DeliveryPinMap), { ssr: false, loading: () => <p className="text-sm text-muted">Loading map…</p> });
 const LiveTripMap = dynamic(() => import("./live-trip-map").then((m) => m.LiveTripMap), { ssr: false, loading: () => <p className="text-sm text-muted">Loading map…</p> });
 
 /** Who is bringing the order, and where they are (the rider's phone shares GPS while on the way). */
-function RiderCard({ rider }: { rider: NonNullable<Order["rider"]> }) {
+function RiderCard({ rider, pin }: { rider: NonNullable<Order["rider"]>; pin: Order["deliveryPin"] }) {
   const now = useNow();
   return (
     <div className="space-y-3 rounded-2xl border border-line bg-white p-4">
@@ -432,7 +440,7 @@ function RiderCard({ rider }: { rider: NonNullable<Order["rider"]> }) {
         </div>
         <a href={`tel:${rider.phone}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line px-4 text-sm font-bold text-primary"><Phone size={16} aria-hidden /> Call</a>
       </div>
-      {isFreshPoint(rider.location, now) ? <LiveTripMap pickup={null} dropoff={null} driver={rider.location} driverLabel="Rider" /> : <p className="text-sm text-muted">The rider&apos;s location shows here once they share it.</p>}
+      {isFreshPoint(rider.location, now) ? <LiveTripMap pickup={null} dropoff={pin} driver={rider.location} driverLabel="Rider" /> : <p className="text-sm text-muted">The rider&apos;s location shows here once they share it.</p>}
     </div>
   );
 }

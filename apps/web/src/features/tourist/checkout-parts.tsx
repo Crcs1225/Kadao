@@ -82,6 +82,17 @@ export function PayMethods({ value, onChange, disabled, allowCard = true, label 
   );
 }
 
+/**
+ * Kadao credit is always used first, before the chosen method. Say so, with the amounts, so the
+ * customer is never surprised that their wallet went down. `what` names what credit can pay
+ * when it cannot pay everything (e.g. "Kadao's booking fee").
+ */
+export function creditNote(balance: number, applied: number, what?: string): string | null {
+  if (balance <= 0) return null;
+  const left = balance - applied;
+  return `Your Kadao credit is used first: ${pesoExact(applied)} of your ${pesoExact(balance)} goes to ${what ?? "this payment"}${left > 0 ? `, ${pesoExact(left)} stays in your wallet` : ", so your wallet goes to ₱0.00"}.`;
+}
+
 /** One line of the "what you pay" box. */
 export type PayLine = { label: string; amount: number; hint?: string; tone?: "credit" | "later" };
 

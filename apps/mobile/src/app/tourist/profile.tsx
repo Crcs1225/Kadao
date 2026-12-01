@@ -3,7 +3,7 @@ import { colors } from '@kadao/ui';
 import { useAuthActions } from '@convex-dev/auth/react';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Bell, ChevronRight, Heart, HelpCircle, History, KeyRound, LogOut, Users, Wallet, type LucideIcon } from 'lucide-react-native';
+import { Bell, CalendarCheck, ChevronRight, Heart, HelpCircle, KeyRound, LogOut, UserRound, Wallet, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { Avatar, Badge, Card, Header, Label, Screen, Text } from '@/components/ui';
@@ -43,9 +43,10 @@ export default function Profile() {
 
       <View className="mt-6 gap-2 px-6">
         <Label className="mb-1">Account</Label>
-        <Row Icon={History} label="Travel History" onPress={() => router.push('/tourist/trips')} />
-        <Row Icon={Users} label="Emergency contacts" hint="Week 3" />
-        <Row Icon={Heart} label="Favorites" hint="Soon" />
+        <Row Icon={CalendarCheck} label="My bookings" onPress={() => router.push('/tourist/bookings')} />
+        <Row Icon={UserRound} label="Account details and emergency contact" onPress={() => router.push('/tourist/account')} />
+        <Row Icon={Wallet} label="Wallet and cash-out" onPress={() => router.push('/tourist/wallet')} />
+        <Row Icon={Heart} label="Favorites" onPress={() => router.push('/tourist/favorites')} />
         <Row Icon={Bell} label="Notifications" onPress={() => router.push('/tourist/updates')} />
         <Row Icon={KeyRound} label="Change password" onPress={() => router.push('/change-password')} />
         <Row Icon={HelpCircle} label="Help & Support" hint="Soon" />

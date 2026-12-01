@@ -77,6 +77,8 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 - TC-P2-04-03 [auto] Given a paid deposit, then it is held until the place marks the stay completed (or 2 days after check-out), so an admin-approved refund (Q22) can still go back to the guest; it is never released before check-out.
 - TC-P2-04-04 [auto] Given the place's owner account is suspended, then the guest cannot pay the deposit.
 - TC-P2-04-05 [auto] Given a paid deposit, when the guest asks for a refund with a reason, then only the admin can approve (whole charge back to the original method, credit back as credit, stay cancelled) or reject (deposit stays held, stay goes ahead); while the request is open the stay cannot be completed and the deposit is not released.
+- TC-P2-04-06 [auto] Given an open stay refund request, when the admin approves part of the deposit, then that part goes back to the guest's method, the rest is released to the place, Kadao keeps its fee and the stay is cancelled; none or all of the deposit is refused as a partial amount.
+- TC-P2-04-07 [auto] Given a room with 2 units and 1 booked night, when the owner closes 2 units that night, then it is refused; closed nights cannot be booked until reopened.
 
 ## P2-05 Cancellation fallback
 
@@ -244,6 +246,9 @@ Questions for PayMongo and Xendit (record answers under Q18):
 - TC-P2-13-07 [auto] Given Kadao credit, when paying a pre-order, then credit covers at most the booking fee.
 - TC-P2-13-08 [auto] Given an order, then the kitchen can mark it "cooking" only from 3 hours before the visit (until then the customer can still cancel for a full refund), and "no-show" only from 30 minutes after the visit time.
 - TC-P2-13-09 [auto] Given a restaurant that is pending or hidden, then no pre-order can be created there.
+- TC-P2-13-10 [auto] Given weekly opening hours, when a pre-order is for a closed day or a time outside the hours, then it is refused.
+- TC-P2-13-11 [auto] Given a delivery order, when the customer drops a map pin, then the pin must be in the Philippines and the restaurant and rider can open it in Maps.
+- TC-P2-13-12 [auto] Given an accepted event with a deposit, when the customer pays it, then the deposit plus Kadao's fee is charged and held; it is released when the place marks the event done, and refunded in full if the place cancels.
 
 ## P2-14 Restaurant refund claims with photo proof and escalation
 

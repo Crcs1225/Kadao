@@ -481,7 +481,7 @@ export const availability = query({
       throw new ConvexError({ code: "invalid_dates" });
     }
     return (await stayAvailability(ctx, room, args.checkIn, args.checkOut))
-      .map((day) => ({ ...day, available: day.date < localDate(Date.now()) ? 0 : day.available }));
+      .map((day) => ({ date: day.date, available: day.date < localDate(Date.now()) ? 0 : day.available }));
   },
 });
 
@@ -654,10 +654,10 @@ export const submitStayReview = action({
   },
 });
 
-async function presentStayReview(ctx: QueryCtx, review: Doc<"stayReviews">) {
+export async function presentStayReview(ctx: QueryCtx, review: Doc<"stayReviews">) {
   const photos = await Promise.all(review.photos.map((id) => ctx.storage.getUrl(id)));
   return { id: review._id, rating: review.rating, comment: review.comment, createdAt: review._creationTime,
-    photos: photos.filter((url): url is string => url !== null) };
+    photos: photos.filter((url): url is string => url !== null), reply: review.reply ?? null, repliedAt: review.repliedAt ?? null };
 }
 
 export const approvedReviews = query({

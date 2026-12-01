@@ -192,3 +192,50 @@ export function inServiceArea(lat: number, lng: number) {
  * without an answer, it is closed as "Not answered".
  */
 export const unansweredAfter = (date: string, today: string) => date < today;
+
+// ───────────────────────── opening hours ─────────────────────────
+
+/**
+ * A restaurant's weekly opening hours: one daily window ("HH:MM", Manila time) and the weekdays it
+ * is closed (0 = Sunday … 6 = Saturday). Pre-orders are accepted only for times inside the window
+ * on an open day. A window that ends at or before it opens is not allowed (no past-midnight hours).
+ */
+export interface OpeningHours { open: string; close: string; closedDays: number[] }
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+
+export function openingHoursValid(h: OpeningHours) {
+  const days = new Set(h.closedDays);
+  return HHMM.test(h.open) && HHMM.test(h.close) && h.open < h.close
+    && h.closedDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6) && days.size === h.closedDays.length && days.size < 7;
+}
+
+/** Weekday (0 = Sunday) of a calendar date "YYYY-MM-DD". */
+export const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+
+/** Whether the restaurant is open at a tenant-local date and time (the close time itself is closed). */
+export const openAt = (h: OpeningHours, date: string, time: string) =>
+  !h.closedDays.includes(weekdayOf(date)) && time >= h.open && time < h.close;
+
+const clock = (hhmm: string) => {
+  const [hh, mm] = hhmm.split(":").map(Number) as [number, number];
+  return `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "AM" : "PM"}`;
+};
+
+/** "10:00 AM - 9:00 PM daily" / "11:00 AM - 8:00 PM, closed Mondays and Tuesdays". */
+export function formatOpeningHours(h: OpeningHours) {
+  const window = `${clock(h.open)} - ${clock(h.close)}`;
+  if (!h.closedDays.length) return `${window} daily`;
+  const names = [...h.closedDays].sort((a, b) => a - b).map((d) => `${WEEKDAYS[d]}s`);
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${window}, closed ${list}`;
+}
+
+// ───────────────────────── event deposits (Q24) ─────────────────────────
+
+/** Highest event deposit a place can ask online (₱100,000). */
+export const MAX_EVENT_DEPOSIT: Centavos = 10_000_000;
+
+/** An accepted event's deposit: 0 (nothing paid online) or whole centavos up to the maximum. */
+export const eventDepositValid = (amount: number) => Number.isInteger(amount) && amount >= 0 && amount <= MAX_EVENT_DEPOSIT;

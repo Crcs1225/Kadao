@@ -10,6 +10,9 @@ crons.daily("purge old SOS locations", { hourUTC: 18, minuteUTC: 30 }, internal.
 // Update certificate visibility and start sending expiry notices at midnight in Manila.
 crons.daily("notify expired guide certificates", { hourUTC: 16, minuteUTC: 0 }, internal.guides.notifyExpiredCertificates, {});
 
+// P1-13: resort permit reminders 30, 7 and 1 days before expiry, at 8:00 AM in Manila.
+crons.daily("remind expiring resort permits", { hourUTC: 0, minuteUTC: 0 }, internal.resortPermits.remindExpiring, {});
+
 crons.interval("purge stale live trips", { minutes: 15 }, internal.bookings.purgeOldLiveLocations, {});
 
 // Idempotency keys only need to outlive a client's retries.

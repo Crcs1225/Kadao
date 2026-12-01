@@ -11,8 +11,10 @@ import { useRef, useState } from "react";
 import { Alert, btn, field, PageHeader, Pill, Section } from "@/components/ui/console-ui";
 import { fareCentavos } from "@/features/admin/money-input";
 import { useAction } from "@/features/admin/use-action";
+import { UserFacingError } from "@/lib/errors";
 import { pesoExact } from "@/lib/format";
 
+import { HoursSection } from "./restaurant-hours";
 import { RestaurantEvents, RestaurantOrders } from "./restaurant-orders";
 import { PageLoading } from "@/components/ui/loading";
 
@@ -28,9 +30,9 @@ const STATUS = {
 
 /** Upload one image to Convex storage and return its id. */
 async function upload(getUrl: () => Promise<string>, file: File): Promise<Id<"_storage">> {
-  if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) throw new Error("Choose a photo (JPG or PNG) under 5 MB.");
+  if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) throw new UserFacingError("Choose a photo (JPG or PNG) under 5 MB.");
   const res = await fetch(await getUrl(), { method: "POST", headers: { "Content-Type": file.type }, body: file });
-  if (!res.ok) throw new Error("The photo could not be uploaded. Try again.");
+  if (!res.ok) throw new UserFacingError("The photo could not be uploaded. Try again.");
   return ((await res.json()) as { storageId: Id<"_storage"> }).storageId;
 }
 
@@ -69,6 +71,7 @@ export function RestaurantConsole({ section }: { section: RestaurantSection }) {
         <>
           <StatusBanner mine={mine} />
           <ProfileSection mine={mine} />
+          <HoursSection hours={mine.restaurant.hours} />
           <ServicesSection mine={mine} />
         </>
       ) : null}
@@ -88,13 +91,18 @@ function StatusBanner({ mine }: { mine: Mine }) {
   );
 }
 
-function ProfileFields({ form, set }: { form: ProfileForm; set: (f: ProfileForm) => void }) {
-  const input = (key: keyof ProfileForm, label: string, placeholder?: string) => (
-    <label className="block text-sm font-semibold text-ink">
-      {label}
-      <input className={`${field} mt-1`} value={form[key]} placeholder={placeholder} onChange={(e) => set({ ...form, [key]: e.target.value })} />
-    </label>
-  );
+function ProfileFields({ form, set, hoursSet = false }: { form: ProfileForm; set: (f: ProfileForm) => void; hoursSet?: boolean }) {
+  const input = (key: keyof ProfileForm, label: string, placeholder?: string) => {
+    // Once weekly hours are set, the text follows them (edited under Opening hours).
+    const locked = key === "openingHours" && hoursSet;
+    return (
+      <label className="block text-sm font-semibold text-ink">
+        {label}
+        <input className={`${field} mt-1`} value={form[key]} placeholder={placeholder} readOnly={locked} aria-describedby={locked ? "hours-locked" : undefined} onChange={(e) => set({ ...form, [key]: e.target.value })} />
+        {locked ? <span id="hours-locked" className="mt-1 block text-xs font-normal text-muted">Change these under Opening hours.</span> : null}
+      </label>
+    );
+  };
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {input("name", "Restaurant name")}
@@ -158,7 +166,7 @@ function ProfileSection({ mine }: { mine: Mine }) {
         </button>
         {r.photoUrl ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => setPhoto({ photoId: null }))}>Remove photo</button> : null}
       </div>
-      <ProfileFields form={form} set={(f) => { setForm(f); setSaved(false); }} />
+      <ProfileFields form={form} hoursSet={!!r.hours} set={(f) => { setForm(f); setSaved(false); }} />
       <div className="mt-4 flex items-center gap-3">
         <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(async () => { await update(toArgs(form)); setSaved(true); })}>
           {pending ? "Saving…" : "Save profile"}

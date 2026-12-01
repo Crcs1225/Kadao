@@ -75,4 +75,17 @@ export async function refundInFull(ctx: MutationCtx, chargeId: Id<"gatewayCharge
   return { toMethod: charge.charged, toCredit: charge.creditApplied, method: charge.method };
 }
 
+/**
+ * Partial refund of a held charge (Q22 stay deposits): `amount` of the business share goes back to the
+ * customer's original method, the rest is released to the business, and Kadao keeps its fee.
+ */
+export async function refundPart(ctx: MutationCtx, chargeId: Id<"gatewayCharges">, amount: number) {
+  const charge = await heldCharge(ctx, chargeId);
+  if (charge.status !== "held") throw new ConvexError({ code: "payment_not_refundable" });
+  // Credit only ever pays Kadao's fee, so the business share was all paid by the method.
+  if (!Number.isInteger(amount) || amount <= 0 || amount >= charge.businessShare) throw new ConvexError({ code: "invalid_refund_amount" });
+  await ctx.db.patch("gatewayCharges", charge._id, { status: "released", refunded: amount });
+  return { toMethod: amount, toBusiness: charge.businessShare - amount, method: charge.method };
+}
+
 export const METHOD_LABEL: Record<GatewayMethod, string> = { gcash: "GCash", maya: "Maya", card: "card" };

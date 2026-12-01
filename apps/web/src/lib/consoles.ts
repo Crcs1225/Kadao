@@ -20,7 +20,9 @@ export const CONSOLES: ConsoleInfo[] = [
     sections: [
       { href: "/resort", title: "Overview" },
       { href: "/resort/bookings", title: "Bookings" },
+      { href: "/resort/calendar", title: "Calendar" },
       { href: "/resort/rooms", title: "Rooms & offers" },
+      { href: "/resort/reviews", title: "Reviews" },
       { href: "/resort/listing", title: "Listing" },
       { href: "/resort/updates", title: "Updates" },
     ],

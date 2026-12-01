@@ -1,4 +1,4 @@
-﻿import { priceStay } from "@kadao/core";
+﻿import { freeUnits, priceStay } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import type { Doc } from "../_generated/dataModel";
@@ -29,12 +29,20 @@ export async function stayAvailability(ctx: QueryCtx, room: Doc<"rooms">, from: 
     .take(maxRows + 1);
   if (bookings.length > maxRows) throw new ConvexError({ code: "stay_inventory_unavailable" });
   const overlaps = bookings.filter((booking) => booking.checkIn < until);
+  const closures = await roomClosuresBetween(ctx, room, from, until);
   const days = [];
   for (let date = from; date < until; date = nextStayDate(date)) {
-    const occupied = overlaps.filter((stay) => stay.checkIn <= date && date < stay.checkOut).length;
-    days.push({ date, available: Math.max(0, (room.units ?? 1) - occupied) });
+    const booked = overlaps.filter((stay) => stay.checkIn <= date && date < stay.checkOut).length;
+    const closed = closures.filter((c) => c.from <= date && date < c.until).reduce((sum, c) => sum + c.units, 0);
+    days.push({ date, available: freeUnits(room.units ?? 1, booked, closed), booked, closed });
   }
   return days;
+}
+
+/** Nights the owner closed (some units of) the room that overlap `from`..`until`. */
+export async function roomClosuresBetween(ctx: QueryCtx, room: Doc<"rooms">, from: string, until: string) {
+  const rows = await ctx.db.query("roomClosures").withIndex("by_roomId_and_until", (q) => q.eq("roomId", room._id).gt("until", from)).take(500);
+  return rows.filter((c) => c.from < until);
 }
 
 export async function assertRoomCommitments(

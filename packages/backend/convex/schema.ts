@@ -302,7 +302,31 @@ export default defineSchema({
       v.object({ status: v.union(v.literal("on_file"), v.literal("in_process")), expiresOn: v.union(v.string(), v.null()) }),
       v.null(),
     ),
+    /** The permit file the admin accepted (P1-13 AC1). */
+    permitFileId: v.optional(v.id("_storage")),
+    /** A permit the owner uploaded, waiting for the admin (or rejected, with the admin's note). */
+    permitUpload: v.optional(v.object({
+      fileId: v.id("_storage"),
+      expiresOn: v.string(),
+      submittedAt: v.number(),
+      status: v.union(v.literal("submitted"), v.literal("rejected")),
+      note: v.optional(v.string()),
+    })),
+    /** The last permit notice sent ("<expiresOn>:<30|7|1|expired>"), so each is sent once. */
+    permitNotice: v.optional(v.string()),
   }).index("by_tenantId", ["tenantId"]).index("by_tenantId_and_ownerId", ["tenantId", "ownerId"]),
+
+  /** Nights the owner closed some units of a room (maintenance, private use): not bookable. */
+  roomClosures: defineTable({
+    tenantId: v.id("tenants"),
+    resortId: v.id("resorts"),
+    roomId: v.id("rooms"),
+    /** First closed night and the day after the last one (like check-in and check-out). */
+    from: v.string(),
+    until: v.string(),
+    units: v.number(),
+    note: v.string(),
+  }).index("by_roomId_and_until", ["roomId", "until"]),
 
   rooms: defineTable({
     tenantId: v.id("tenants"),
@@ -354,6 +378,9 @@ export default defineSchema({
     photos: v.array(v.id("_storage")),
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
     moderationReason: v.optional(v.string()),
+    /** The place's public answer to the review. */
+    reply: v.optional(v.string()),
+    repliedAt: v.optional(v.number()),
   }).index("by_stayId", ["stayId"])
     .index("by_resortId_and_status", ["resortId", "status"])
     .index("by_tenantId_and_status", ["tenantId", "status"]),
@@ -433,6 +460,8 @@ export default defineSchema({
     cuisine: v.string(),
     address: v.string(),
     openingHours: v.string(),
+    /** Weekly hours pre-orders must fall in (Manila time). Missing = not set yet: any time is accepted. */
+    hours: v.optional(v.object({ open: v.string(), close: v.string(), closedDays: v.array(v.number()) })),
     phone: v.union(v.string(), v.null()),
     photoId: v.optional(v.id("_storage")),
     /** Demo seed only: a bundled sample photo (public path), used until the owner uploads one. */
@@ -480,6 +509,7 @@ export default defineSchema({
     subject: v.union(
       v.object({ kind: v.literal("stay"), id: v.id("resortBookings") }),
       v.object({ kind: v.literal("restaurantOrder"), id: v.id("restaurantOrders") }),
+      v.object({ kind: v.literal("event"), id: v.id("restaurantEvents") }),
     ),
     business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") })),
     method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("card")),
@@ -514,6 +544,8 @@ export default defineSchema({
     /** Missing = dine-in (orders placed before pickup and delivery existed). */
     fulfillment: v.optional(v.union(v.literal("dine_in"), v.literal("pickup"), v.literal("delivery"))),
     deliveryAddress: v.optional(v.string()),
+    /** Where the customer dropped the map pin for delivery (optional, helps the rider find the place). */
+    deliveryPin: v.optional(v.object({ lat: v.number(), lng: v.number() })),
     status: v.union(
       v.literal("pending_payment"), v.literal("requested"), v.literal("confirmed"), v.literal("preparing"),
       v.literal("cooking"), v.literal("ready"), v.literal("out_for_delivery"),
@@ -565,6 +597,14 @@ export default defineSchema({
     message: v.string(),
     status: v.union(v.literal("requested"), v.literal("accepted"), v.literal("declined"), v.literal("cancelled")),
     reply: v.optional(v.string()),
+    /** Q24: the deposit the place asked when accepting (centavos, business share) and Kadao's fee on top. */
+    deposit: v.optional(v.number()),
+    bookingFee: v.optional(v.number()),
+    /** The paid deposit (gateway charge, held until the event is done). */
+    chargeId: v.optional(v.id("gatewayCharges")),
+    /** When the place marked the event done (the deposit is then released to it). */
+    completedAt: v.optional(v.number()),
+    cancelledBy: v.optional(v.union(v.literal("customer"), v.literal("restaurant"))),
   })
     .index("by_touristId", ["touristId"])
     .index("by_touristId_and_restaurantId_and_status", ["touristId", "restaurantId", "status"])
@@ -697,6 +737,8 @@ export default defineSchema({
     reason: v.string(),
     status: v.union(v.literal("requested"), v.literal("approved"), v.literal("rejected")),
     decidedBy: v.optional(v.id("profiles")),
+    /** Approved: what went back to the guest (centavos). Less than the payment = a partial refund. */
+    amount: v.optional(v.number()),
     decidedAt: v.optional(v.number()),
     /** The admin's note: why it was rejected, or what was agreed with the place. Shown to the guest. */
     note: v.optional(v.string()),

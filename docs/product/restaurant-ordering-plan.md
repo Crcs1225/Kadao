@@ -1,6 +1,6 @@
 ﻿# Restaurant directory and ordering plan
 
-**Status (2026-11-30):** phases 1 and 2 are built. Services settings (pre-orders with dine-in, pickup or delivery; event place with capacity), directory search and filters, the one-restaurant cart (kept through sign-in), fulfillment at checkout (delivery fee to the restaurant), event inquiries and the seed are done. Still open from phase 1: per-restaurant lead time, hours and capacity limits; event space photos. Phase 3 (live gateway, webhooks) waits for Q18. See Q22 to Q24.
+**Status (2026-11-30):** phases 1 and 2 are built. Services settings (pre-orders with dine-in, pickup or delivery; event place with capacity), directory search and filters, the one-restaurant cart (kept through sign-in), fulfillment at checkout (delivery fee to the restaurant), event inquiries and the seed are done. Weekly opening hours (2026-12-01) and event deposits (Q24) are built. Still open from phase 1: per-restaurant lead time and capacity limits; event space photos. Phase 3 (live gateway, webhooks) waits for Q18. See Q22 to Q24.
 
 Use the existing restaurant listing, menu, owner console, and admin approval work on `feat/restaurants` as the baseline. Keep the public directory and customer dashboard on the same query and components.
 

@@ -44,7 +44,7 @@ export const mine = query({
       if (o.status === "out_for_delivery") {
         const rider = o.riderId ? await ctx.db.get("restaurantRiders", o.riderId) : null;
         deliveries.push({
-          orderId: o._id, code: o.code, restaurant: r?.name ?? "Restaurant", address: o.deliveryAddress ?? "",
+          orderId: o._id, code: o.code, restaurant: r?.name ?? "Restaurant", address: o.deliveryAddress ?? "", pin: o.deliveryPin ?? null,
           riderName: rider?.name ?? null, plate: rider?.plate ?? null, riderPhone: rider?.phone ?? null,
           rider: o.riderLocation ?? null,
         });
