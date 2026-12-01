@@ -164,7 +164,7 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
 /** Left-hand summary card shared by every checkout. */
 export function SummaryCard({ title, type, children }: { title: string; type: CheckoutType; children: ReactNode }) {
   return (
-    <section className="rounded-[2rem] border border-white/60 bg-white/80 p-6 shadow-soft backdrop-blur-md">
+    <section className="rounded-[2rem] border border-white/60 bg-white/80 p-6 shadow-soft">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-extrabold text-ink">{title}</h2>
         <TypeBadge type={type} />

@@ -2,7 +2,7 @@ import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Clock, MapPin } from 'lucide-react-native';
+import { ChevronRight, Clock, MapPin, UserCheck } from 'lucide-react-native';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Badge, Card, Header, Screen, Text } from '@/components/ui';
@@ -17,6 +17,14 @@ export function ToursScreen() {
   return (
     <Screen header={<Header title="Tour Packages" />}>
       <View className="gap-4 px-6">
+        <Card onPress={() => router.push('/tourist/guides')} className="flex-row items-center gap-4">
+          <UserCheck size={22} color={colors.primary} />
+          <View className="flex-1">
+            <Text weight="bold">Local guides</Text>
+            <Text className="text-xs text-muted">LGU-certified guides, photographer add-on. Cash on the day.</Text>
+          </View>
+          <ChevronRight size={18} color={colors.faint} />
+        </Card>
         <Text className="text-sm text-muted">Fixed routes agreed with TODA. The package price is paid in cash to your driver; only the service fee is paid online.</Text>
         {tours === undefined ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
         {(tours ?? []).map((t) => (

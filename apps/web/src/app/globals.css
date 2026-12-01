@@ -22,8 +22,9 @@ body {
   font-family: var(--font-jakarta), system-ui, sans-serif;
 }
 
-/* Phone navigation drawer (components/ui/mobile-drawer.tsx): the page behind it does not scroll. */
-html:has(dialog[data-drawer][open]) {
+/* Phone navigation drawer (components/ui/mobile-drawer.tsx): the page behind it does not scroll.
+   Set from script (not html:has(...)), so opening it does not re-check the whole page's styles. */
+html[data-drawer-open] {
   overflow: hidden;
 }
 
