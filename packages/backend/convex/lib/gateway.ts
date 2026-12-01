@@ -88,4 +88,18 @@ export async function refundPart(ctx: MutationCtx, chargeId: Id<"gatewayCharges"
   return { toMethod: amount, toBusiness: charge.businessShare - amount, method: charge.method };
 }
 
+/**
+ * P2-14: refund part of a business share that was already released (a served order). The amount
+ * goes back to the customer's original method; the business owes it back, recorded as a deduction
+ * from its next payout. Never more than the share minus what was refunded before.
+ */
+export async function refundAfterRelease(ctx: MutationCtx, chargeId: Id<"gatewayCharges">, amount: number, deduction: { claimId?: Id<"restaurantClaims">; reason: string }) {
+  const charge = await heldCharge(ctx, chargeId);
+  if (charge.status !== "released") throw new ConvexError({ code: "payment_not_refundable" });
+  if (!Number.isInteger(amount) || amount < 1 || amount > charge.businessShare - charge.refunded) throw new ConvexError({ code: "invalid_refund_amount" });
+  await ctx.db.patch("gatewayCharges", charge._id, { refunded: charge.refunded + amount });
+  await ctx.db.insert("businessDeductions", { tenantId: charge.tenantId, business: charge.business, chargeId: charge._id, ...(deduction.claimId ? { claimId: deduction.claimId } : {}), amount, reason: deduction.reason, status: "pending" });
+  return { toMethod: amount, method: charge.method };
+}
+
 export const METHOD_LABEL: Record<GatewayMethod, string> = { gcash: "GCash", maya: "Maya", card: "card" };

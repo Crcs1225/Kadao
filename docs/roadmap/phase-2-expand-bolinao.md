@@ -20,7 +20,7 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 | P2-11 | Resort commission and reporting | P2-04 | Todo |
 | P2-12 | Restaurants: listing, menus and the restaurant account | Gate 1 | **Done early (web, demo)**: owner console `/restaurant`, public `/restaurants`, admin Restaurants tab. Mobile (tourist, 2026-12-01): restaurants, pre-orders, event inquiries with deposit. Owner screens stay on the web |
 | P2-13 | Restaurant pre-orders: pax, dishes, full payment (gateway split), no-shows | P2-12, Q18 | **Done early (web, demo, mock gateway)**: tourist pre-order and checkout, restaurant inbox, refunds before cooking, no-show. Real gateway waits for Q18 |
-| P2-14 | Restaurant refund claims with photo proof and escalation | P2-13, P1-15 | Todo |
+| P2-14 | Restaurant refund claims with photo proof and escalation | P2-13, P1-15 | Built 2026-12-01 (demo gateway; deductions are taken from payouts with P2-15) |
 | P2-15 | Restaurant payouts and statements | P2-13, P1-16 | Todo |
 | P2-16 | Kadao Business subscriptions and billing (trial, invoices, pause tools when unpaid) | Q19, Q21 | Todo |
 | P2-17 | Kadao Business CRM: customers, history, tags, opt-in promos, reports | P2-16, Q20 | Todo |

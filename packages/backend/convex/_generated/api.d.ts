@@ -46,6 +46,7 @@ import type * as resortCalendar from "../resortCalendar.js";
 import type * as resortPermits from "../resortPermits.js";
 import type * as resortReviews from "../resortReviews.js";
 import type * as resorts from "../resorts.js";
+import type * as restaurantClaims from "../restaurantClaims.js";
 import type * as restaurantEvents from "../restaurantEvents.js";
 import type * as restaurantOrders from "../restaurantOrders.js";
 import type * as restaurants from "../restaurants.js";
@@ -103,6 +104,7 @@ declare const fullApi: ApiFromModules<{
   resortPermits: typeof resortPermits;
   resortReviews: typeof resortReviews;
   resorts: typeof resorts;
+  restaurantClaims: typeof restaurantClaims;
   restaurantEvents: typeof restaurantEvents;
   restaurantOrders: typeof restaurantOrders;
   restaurants: typeof restaurants;
