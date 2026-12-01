@@ -15,6 +15,7 @@ import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { useTenant } from '@/lib/session';
 import { manilaToday } from '@/lib/time';
 
+import { EventInquiryForm } from './event-screen';
 import { METHOD_LABEL } from './restaurants-screen';
 
 type Method = keyof typeof METHOD_LABEL;
@@ -36,6 +37,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'order' | 'event'>('order');
 
   if (r === undefined) return <Screen header={<Header title="Restaurant" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
   if (r === null) return <Screen header={<Header title="Restaurant" />}><EmptyState title="This restaurant is not available." /></Screen>;
@@ -67,7 +69,9 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
     }
   }
 
-  const footer = r.methods.length > 0 && lines.length > 0 ? (
+  // Event place only, or the customer picked the event tab.
+  const showEvent = r.acceptsEvents && (tab === 'event' || r.methods.length === 0);
+  const footer = !showEvent && r.methods.length > 0 && lines.length > 0 ? (
     <View className="gap-2">
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
       {closedThen ? <Text className="text-sm text-danger">Closed then. Open {r.openingHours}.</Text> : null}
@@ -80,10 +84,17 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
       <View className="gap-4 px-6">
         {r.photoUrl ? <Image source={{ uri: r.photoUrl }} style={{ width: '100%', height: 180, borderRadius: 24 }} contentFit="cover" /> : null}
         <Text className="text-sm text-muted">{r.cuisine} · {r.address} · {r.openingHours}</Text>
-        {r.methods.length === 0 ? <Card><Text className="text-sm text-muted">Not taking pre-orders right now. You can still see the menu.</Text></Card> : null}
+        {r.acceptsEvents && r.methods.length > 0 ? (
+          <View className="flex-row gap-2">
+            <Chip label="Meal pre-order" selected={!showEvent} onPress={() => setTab('order')} />
+            <Chip label="Event place" selected={showEvent} onPress={() => setTab('event')} />
+          </View>
+        ) : null}
+        {showEvent ? <EventInquiryForm restaurantId={r._id as Id<'restaurants'>} name={r.name} capacity={r.eventCapacity} /> : null}
+        {!showEvent && r.methods.length === 0 ? <Card><Text className="text-sm text-muted">Not taking pre-orders right now. You can still see the menu.</Text></Card> : null}
 
-        <Label>Menu</Label>
-        {r.menu.map((d) => (
+        {showEvent ? null : <Label>Menu</Label>}
+        {(showEvent ? [] : r.menu).map((d) => (
           <Card key={d._id} className="flex-row items-center gap-3">
             {d.photoUrl ? <Image source={{ uri: d.photoUrl }} style={{ width: 56, height: 56, borderRadius: 12 }} contentFit="cover" /> : null}
             <View className="flex-1">
@@ -101,7 +112,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
           </Card>
         ))}
 
-        {r.methods.length > 0 && lines.length > 0 ? (
+        {!showEvent && r.methods.length > 0 && lines.length > 0 ? (
           <View className="gap-3">
             <Label>How and when</Label>
             <View className="flex-row flex-wrap gap-2">{r.methods.map((m) => <Chip key={m} label={METHOD_LABEL[m]} selected={how === m} onPress={() => setMethod(m)} />)}</View>

@@ -19,7 +19,7 @@ export function ResortsScreen() {
   const { results: mine, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
 
   return (
-    <Screen header={<Header title="Resorts" />}>
+    <Screen header={<Header title="Resorts" right={<Button title="My stays" variant="ghost" onPress={() => router.push('/tourist/resorts/stays')} />} />}>
       <View className="gap-4 px-6">
         <Text className="text-sm text-muted">Verified resorts have a valid business permit on file with the LGU. Others take inquiries only.</Text>
         {resorts === undefined ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}

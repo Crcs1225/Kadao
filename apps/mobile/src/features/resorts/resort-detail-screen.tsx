@@ -68,7 +68,7 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
   }
 
   const footer = sent ? (
-    <Button title="Back to resorts" variant="secondary" onPress={() => router.replace('/tourist/resorts')} />
+    <Button title="See my stays" variant="secondary" onPress={() => router.replace('/tourist/resorts/stays')} />
   ) : r.canBookOnline ? (
     <View className="gap-2">
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
@@ -107,7 +107,7 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
               {sent === 'request' ? 'Request sent' : 'Inquiry sent'}
             </Text>
             <Text className="text-center text-sm text-muted">
-              {sent === 'request' ? 'The resort will confirm or decline. You will get a notification.' : 'The resort will reply to you. You can see it under Your requests.'}
+              {sent === 'request' ? 'The resort will confirm or decline. Once confirmed, pay the deposit from My stays.' : 'The resort will reply to you. You can see it in My stays.'}
             </Text>
           </Card>
         ) : r.canBookOnline ? (
