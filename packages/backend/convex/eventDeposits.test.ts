@@ -38,7 +38,14 @@ describe("event deposits (Q24): deposit plus Kadao's fee, held until the event i
     expect(ev).toMatchObject({ status: "accepted", deposit: 500_000, depositDue: true, payment: null });
     expect(ev.bookingFee).toBeGreaterThan(0);
 
+    // Its own page and My bookings row: the deposit is the next step; only the customer can open it.
+    expect(await tourist.query(api.restaurantEvents.get, { eventId, today: today() })).toMatchObject({ _id: eventId, depositDue: true });
+    await expect(venue.query(api.restaurantEvents.get, { eventId, today: today() })).rejects.toThrow();
+    const row = (await tourist.query(api.myBookings.list, { type: "event", today: today() })).rows.find((r) => r.key === `e:${eventId}`)!;
+    expect(row).toMatchObject({ href: `/dashboard/restaurants/events/${eventId}`, action: "Pay the deposit", amount: 500_000 + ev.bookingFee });
+
     await tourist.mutation(api.restaurantEvents.payDeposit, { eventId, method: "gcash" });
+    expect((await tourist.query(api.myBookings.list, { type: "event", today: today() })).rows.find((r) => r.key === `e:${eventId}`)!.action).toBeNull();
     await expect(tourist.mutation(api.restaurantEvents.payDeposit, { eventId, method: "gcash" })).rejects.toThrow(/already_paid/);
     expect(await chargeOf(t, eventId)).toMatchObject({ status: "held", businessShare: 500_000, kadaoFee: ev.bookingFee });
     // Paid: the customer can no longer cancel alone (no cancellation rules yet).

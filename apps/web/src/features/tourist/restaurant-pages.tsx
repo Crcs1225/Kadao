@@ -56,35 +56,54 @@ const EVENT_STATUS: Record<string, { label: string; className: string }> = {
   expired: { label: "Not answered", className: "bg-cream text-muted" },
 };
 
-/** Tourist area: the customer's pre-orders and event inquiries, then restaurants to order from. */
+/** Orders that are over: nothing left to do or follow. */
+const FINISHED_ORDER = new Set(["served", "no_show", "declined", "expired", "cancelled"]);
+
+/**
+ * Tourist area: restaurants first. The customer's own pre-orders and event inquiries are a short
+ * overview that links to My bookings, already filtered; only what needs them (pay) is spelled out.
+ */
 export function RestaurantsBrowsePage() {
-  const orders = useQuery(api.restaurantOrders.mine, {});
-  const events = useQuery(api.restaurantEvents.mine, { today: manilaToday() });
   return (
     <div className="min-w-0">
       <PageTitle title="Restaurants">Pre-order your meal for dine-in, pickup or delivery, or ask about an event place. You pay the order and a small booking fee online.</PageTitle>
       <CartNotice />
-      {orders && orders.length > 0 ? (
-        <section className={`${card} mb-6`} aria-labelledby="my-orders">
-          <h2 id="my-orders" className="mb-3 text-xl font-extrabold text-ink">Your pre-orders</h2>
-          <ul className="divide-y divide-line">
-            {orders.map((o) => (
-              <li key={o._id}>
-                <Link href={o.status === "pending_payment" ? `/dashboard/checkout/restaurant/${o._id}` : `/dashboard/restaurants/orders/${o._id}`} className="flex flex-wrap items-center justify-between gap-3 py-3 hover:text-primary">
-                  <span className="min-w-0">
-                    <span className="block font-bold text-ink">{o.restaurant.name}</span>
-                    <span className="text-sm text-muted">{METHOD_LABEL[o.fulfillment]} · {o.date} at {o.time}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""} · {pesoExact(o.quote.total)}</span>
-                  </span>
-                  <OrderStatus status={o.status} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {events && events.length > 0 ? <MyEvents events={events} /> : null}
+      <MyRestaurantBookings />
       <RestaurantDirectory basePath="/dashboard/restaurants" />
     </div>
+  );
+}
+
+function MyRestaurantBookings() {
+  const orders = useQuery(api.restaurantOrders.mine, {});
+  const events = useQuery(api.restaurantEvents.mine, { today: manilaToday() });
+  if (!orders || !events || orders.length + events.length === 0) return null;
+  const openOrders = orders.filter((o) => !FINISHED_ORDER.has(o.status));
+  const openEvents = events.filter((e) => (e.status === "requested" || e.status === "accepted") && !e.completedAt);
+  // What waits for the customer: unpaid orders and deposits to pay. At most two, the rest is in My bookings.
+  const toDo = [
+    ...orders.filter((o) => o.status === "pending_payment").map((o) => ({ key: o._id, label: `Finish paying your order at ${o.restaurant.name}`, href: `/dashboard/checkout/restaurant/${o._id}` })),
+    ...events.filter((e) => e.depositDue).map((e) => ({ key: e._id, label: `Pay the deposit for ${e.occasion} at ${e.restaurant.name}`, href: `/dashboard/restaurants/events/${e._id}` })),
+  ];
+  const link = "inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink hover:border-primary/40 hover:text-primary";
+  return (
+    <section aria-label="Your restaurant bookings" className="mb-6 space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/dashboard/bookings?type=restaurant" className={link}>
+          <ShoppingBag size={16} className="text-primary" aria-hidden />Your pre-orders{openOrders.length ? ` · ${openOrders.length} open` : ""}<ArrowRight size={14} aria-hidden />
+        </Link>
+        {events.length ? (
+          <Link href="/dashboard/bookings?type=event" className={link}>
+            <PartyPopper size={16} className="text-primary" aria-hidden />Your event inquiries{openEvents.length ? ` · ${openEvents.length} open` : ""}<ArrowRight size={14} aria-hidden />
+          </Link>
+        ) : null}
+      </div>
+      {toDo.slice(0, 2).map((t) => (
+        <Link key={t.key} href={t.href} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm font-semibold text-ink hover:text-primary">
+          {t.label}<ArrowRight size={15} aria-hidden />
+        </Link>
+      ))}
+    </section>
   );
 }
 
@@ -99,39 +118,43 @@ function CartNotice() {
   );
 }
 
-function MyEvents({ events }: { events: FunctionReturnType<typeof api.restaurantEvents.mine> }) {
+/** One event inquiry: the place's answer, the deposit to pay, cancel while allowed. Linked from My bookings. */
+export function RestaurantEventPage() {
+  const { eventId } = useParams<{ eventId: Id<"restaurantEvents"> }>();
+  const e = useQuery(api.restaurantEvents.get, { eventId, today: manilaToday() });
   const cancel = useMutation(api.restaurantEvents.cancel);
   const [error, setError] = useState<string | null>(null);
+  if (e === undefined) return <PageLoading />;
+  const st = EVENT_STATUS[e.status] ?? EVENT_STATUS.requested!;
+  const canCancel = (e.status === "requested" || e.status === "accepted") && !e.payment && !e.completedAt;
   return (
-    <section className={`${card} mb-6`} aria-labelledby="my-events">
-      <h2 id="my-events" className="mb-3 text-xl font-extrabold text-ink">Your event inquiries</h2>
-      {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <ul className="divide-y divide-line">
-        {events.map((e) => {
-          const st = EVENT_STATUS[e.status] ?? EVENT_STATUS.requested!;
-          return (
-            <li key={e._id} className="space-y-1 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="min-w-0">
-                  <span className="block font-bold text-ink">{e.occasion} · {e.restaurant.name}</span>
-                  <span className="text-sm text-muted">{e.date} at {e.time} · {e.guests} guests</span>
-                </span>
-                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${st.className}`}>{st.label}</span>
-              </div>
-              {e.reply ? <p className="rounded-2xl bg-cream p-3 text-sm text-ink">{e.restaurant.name}: {e.reply}</p> : null}
-              {e.status === "accepted" || e.payment ? <EventDeposit eventId={e._id} deposit={e.deposit} bookingFee={e.bookingFee} depositDue={e.depositDue} payment={e.payment} placeName={e.restaurant.name} /> : null}
-              {(e.status === "requested" || e.status === "accepted") && !e.payment && !e.completedAt ? (
-                <button type="button" className="text-sm font-semibold text-danger underline" onClick={() => {
-                  if (!window.confirm(e.status === "accepted" ? "Cancel this event with the place?" : "Withdraw this inquiry?")) return;
-                  setError(null);
-                  cancel({ eventId: e._id }).catch((err: unknown) => setError(errorText(err)));
-                }}>{e.status === "accepted" ? "Cancel event" : "Withdraw inquiry"}</button>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <div className="mx-auto max-w-3xl">
+      <Link href="/dashboard/bookings?type=event" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-primary"><ArrowLeft size={16} aria-hidden /> Your event inquiries</Link>
+      <PageTitle title={e.occasion}>{e.restaurant.name}</PageTitle>
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <span className="inline-flex items-center gap-2 rounded-full bg-primary-soft px-3 py-1 text-sm font-bold text-primary"><PartyPopper size={16} aria-hidden /> Event place</span>
+        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${st.className}`}>{st.label}</span>
+      </div>
+      <section className={`${card} space-y-4`}>
+        <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+          <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden />{e.date} at {e.time} · {e.guests} guests</span>
+          {e.restaurant.address ? <span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden />{e.restaurant.address}</span> : null}
+          {e.restaurant.phone ? <a href={`tel:${e.restaurant.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-primary underline"><Phone size={14} aria-hidden />{e.restaurant.phone}</a> : null}
+        </p>
+        {e.message ? <p className="text-sm text-ink"><span className="font-semibold">Your message:</span> {e.message}</p> : null}
+        {e.reply ? <p className="rounded-2xl bg-cream p-3 text-sm text-ink">{e.restaurant.name}: {e.reply}</p> : null}
+        {e.status === "requested" ? <p className="text-sm text-muted">Waiting for {e.restaurant.name} to answer. You are told as soon as they do.</p> : null}
+        {e.status === "accepted" || e.payment ? <EventDeposit eventId={e._id} deposit={e.deposit} bookingFee={e.bookingFee} depositDue={e.depositDue} payment={e.payment} placeName={e.restaurant.name} /> : null}
+        {error ? <ErrorNote>{error}</ErrorNote> : null}
+        {canCancel ? (
+          <button type="button" className={button.outline} onClick={() => {
+            if (!window.confirm(e.status === "accepted" ? "Cancel this event with the place?" : "Withdraw this inquiry?")) return;
+            setError(null);
+            cancel({ eventId: e._id }).catch((err: unknown) => setError(errorText(err)));
+          }}>{e.status === "accepted" ? "Cancel event" : "Withdraw inquiry"}</button>
+        ) : null}
+      </section>
+    </div>
   );
 }
 
