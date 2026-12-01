@@ -5,7 +5,7 @@ import { pesoExact } from "@/lib/format";
 
 /** Shared look of the tourist area: glass cards on cream, pill buttons, booking status labels. */
 
-export const card = "rounded-[2rem] border border-white/60 bg-white/80 p-6 shadow-soft backdrop-blur-md";
+export const card = "rounded-[2rem] border border-white/60 bg-white/80 p-6 shadow-soft";
 
 export const button = {
   primary:

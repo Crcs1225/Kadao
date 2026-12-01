@@ -34,6 +34,17 @@ export function NavDrawer({ brand, label, hideAt, footer, children }: {
     dialog.current?.close();
   }, [pathname]);
 
+  // However it closes (link, Escape, backdrop, button), the page scrolls again.
+  useEffect(() => {
+    const d = dialog.current;
+    const unlock = () => document.documentElement.removeAttribute("data-drawer-open");
+    d?.addEventListener("close", unlock);
+    return () => {
+      d?.removeEventListener("close", unlock);
+      unlock();
+    };
+  }, []);
+
   return (
     <>
       <button
@@ -42,6 +53,7 @@ export function NavDrawer({ brand, label, hideAt, footer, children }: {
         aria-controls={id}
         aria-label="Open menu"
         onClick={() => {
+          document.documentElement.setAttribute("data-drawer-open", "");
           dialog.current?.showModal();
           // Start on the close button rather than the brand link at the top of the drawer.
           closeButton.current?.focus();
@@ -60,7 +72,7 @@ export function NavDrawer({ brand, label, hideAt, footer, children }: {
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
-        className={`fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[min(20rem,85vw)] max-w-none -translate-x-full bg-white p-0 text-ink shadow-xl transition-[translate,overlay,display] transition-discrete duration-200 ease-out backdrop:bg-ink/0 backdrop:transition-[background-color,overlay,display] backdrop:transition-discrete backdrop:duration-200 open:translate-x-0 open:backdrop:bg-ink/45 starting:open:-translate-x-full starting:open:backdrop:bg-ink/0 motion-reduce:transition-none ${HIDE_AT[hideAt]}`}
+        className={`fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[min(20rem,85vw)] max-w-none -translate-x-full bg-white p-0 text-ink shadow-xl will-change-transform transition-[translate,overlay,display] transition-discrete duration-200 ease-out backdrop:bg-ink/0 backdrop:transition-[background-color,overlay,display] backdrop:transition-discrete backdrop:duration-200 open:translate-x-0 open:backdrop:bg-ink/45 starting:open:-translate-x-full starting:open:backdrop:bg-ink/0 motion-reduce:transition-none ${HIDE_AT[hideAt]}`}
       >
         <div className="flex h-full flex-col">
           <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line px-4">

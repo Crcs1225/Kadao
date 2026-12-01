@@ -69,7 +69,7 @@ export function DashboardPage() {
                 View all
               </Link>
             </CardHeader>
-            <Card className="rounded-[2.5rem] border-white bg-white/75 p-5 backdrop-blur-md sm:p-8">
+            <Card className="rounded-[2.5rem] border-white bg-white/75 p-5 sm:p-8">
               {bookings === undefined ? (
                 <Loading />
               ) : active ? (
