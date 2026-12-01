@@ -7,7 +7,7 @@ import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
 import { Banknote, Clock, Hash, KeyRound, LogOut, MapPin, Power, ShieldCheck } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
 import { Avatar, Badge, Button, Card, Chip, Input, Label, RatingPill, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -128,6 +128,7 @@ function DriverHome() {
   const respond = useMutation(api.dispatch.respond);
   const startTrip = useMutation(api.dispatch.startTrip);
   const endTrip = useMutation(api.dispatch.endTrip);
+  const cancelTrip = useMutation(api.dispatch.cancelTrip);
   const { signOut } = useAuthActions();
 
   const [terminalCode, setTerminalCode] = useState('');
@@ -239,6 +240,17 @@ function DriverHome() {
                       if (r) throw new ConvexError({ code: r.wrongTripCode.attemptsLeft > 0 ? 'wrong_trip_code' : 'trip_code_locked' });
                       setTripCode('');
                     })
+                  }
+                />
+                <Button
+                  title="I can't make this pickup"
+                  variant="ghost"
+                  loading={busy === 'cancel'}
+                  onPress={() =>
+                    Alert.alert('Give this trip back?', 'It goes to the next driver in line and counts as a cancel on your record. Check in again for your next trip.', [
+                      { text: 'Keep the trip', style: 'cancel' },
+                      { text: 'Give it back', style: 'destructive', onPress: () => void run('cancel', () => cancelTrip({ bookingId: trip.bookingId })) },
+                    ])
                   }
                 />
               </>

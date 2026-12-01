@@ -13,6 +13,7 @@ Code: rules `packages/core/src/queue.ts` · engine `packages/backend/convex/lib/
 6. Check-in by **terminal QR code**. An app booking takes the next affiliated driver in the physical line.
 7. **Assisted mode:** a TODA dispatcher can accept for a driver by call or SMS. For a driver without a smartphone, the dispatcher can also start an assisted trip using the tourist's trip code and complete it after confirming the driver received the cash fare.
 8. **Cancellation (Phase 1):** a driver-cancelled booking goes to the next driver in rotation and counts against the canceller.
+   Built 2026-12-01: the driver (or the dispatcher for an assisted driver) gives back an accepted trip before it starts. The trip gets fresh offer rounds and a new dispatch window, the tourist keeps the paid fee, and a `driver_cancelled` trip event is recorded. A 3rd cancel within 7 days (`DRIVER_CANCEL_ALERT`, to confirm with TODA) notifies the admins. A trip taken back from a suspended driver also gets fresh offer rounds.
    **Phase 2:** reopen to same-destination drivers, tourist picks; near pick-up time, nearest driver along route.
 9. On paid arkila/full-service trips the driver takes no other passengers unless the tourist agrees.
 

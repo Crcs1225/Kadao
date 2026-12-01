@@ -267,6 +267,8 @@ export default defineSchema({
       v.literal("overtime_confirmed"),
       v.literal("trip_ended"),
       v.literal("sos_triggered"),
+      /** P1-10: the driver (or the dispatcher for them) gave an accepted trip back. */
+      v.literal("driver_cancelled"),
     ),
     occurredAt: v.number(),
     minutes: v.union(v.number(), v.null()),

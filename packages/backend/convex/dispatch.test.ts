@@ -244,6 +244,56 @@ describe("D-04 rotation queue and offers", () => {
   });
 });
 
+describe("P1-10 driver cancels an accepted trip", () => {
+  it("TC-P1-10-02 the trip goes to the next driver in rotation and counts against the canceller", async () => {
+    const { t, tourist, d } = await setup(["driver01", "driver02"]);
+    const bookingId = await bookAndPay(tourist);
+    await d.driver01!.mutation(api.dispatch.respond, { offerId: (await home(d.driver01!)).offer!.offerId, accept: true });
+    await d.driver01!.mutation(api.dispatch.cancelTrip, { bookingId });
+
+    expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ status: "offering", driver: null });
+    expect((await home(d.driver02!)).offer?.bookingId).toBe(bookingId);
+    expect((await home(d.driver01!)).trip).toBeNull();
+    const events = await t.run((ctx) => ctx.db.query("tripEvents").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).collect());
+    expect(events.map((e) => e.type)).toEqual(["driver_cancelled"]);
+    const inbox = await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).map((n) => n.title));
+    expect(inbox).toContain("Finding you another driver");
+    // The tourist keeps their paid fee: nothing was credited back.
+    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
+
+    // The canceller can check in again, at the back of the line.
+    await d.driver01!.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    expect(await rideLine(t)).toEqual(["driver02", "driver01"]);
+  });
+
+  it("a trip under way cannot be cancelled, and nobody else can cancel the driver's trip", async () => {
+    const { tourist, d } = await setup(["driver01", "driver02"]);
+    const bookingId = await bookAndPay(tourist);
+    await d.driver01!.mutation(api.dispatch.respond, { offerId: (await home(d.driver01!)).offer!.offerId, accept: true });
+    await expect(d.driver02!.mutation(api.dispatch.cancelTrip, { bookingId })).rejects.toThrow(/booking_not_found/);
+    const { tripCode } = await tourist.query(api.bookings.get, { bookingId });
+    await d.driver01!.mutation(api.dispatch.startTrip, { bookingId, tripCode, clientEventId: "c-start" });
+    await expect(d.driver01!.mutation(api.dispatch.cancelTrip, { bookingId })).rejects.toThrow(/cannot_cancel_trip/);
+  });
+
+  it("TC-P1-10-03 a third cancel within 7 days alerts the admins", async () => {
+    const { t, tourist, d } = await setup(["driver01"]);
+    const adminInbox = () => t.run(async (ctx) => {
+      const admin = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "admin")).unique())!;
+      return (await ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", admin._id)).collect()).map((n) => n.title);
+    });
+    for (let i = 0; i < 3; i++) {
+      expect(await adminInbox()).not.toContain("Driver cancels to review");
+      const bookingId = await bookAndPay(tourist);
+      await d.driver01!.mutation(api.dispatch.respond, { offerId: (await home(d.driver01!)).offer!.offerId, accept: true });
+      await d.driver01!.mutation(api.dispatch.cancelTrip, { bookingId });
+      await tourist.mutation(api.bookings.cancel, { bookingId });
+      await d.driver01!.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    }
+    expect(await adminInbox()).toContain("Driver cancels to review");
+  });
+});
+
 describe("D-04 security", () => {
   it("a driver cannot answer someone else's offer", async () => {
     const { tourist, d } = await setup(["driver01", "driver02"]);

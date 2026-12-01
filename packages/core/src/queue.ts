@@ -50,5 +50,14 @@ export function decline(q: QueueState, driverId: string, freeSkipsPerDay: number
 export const remainingSkips = (q: QueueState, driverId: string, freeSkipsPerDay: number): number =>
   Math.max(0, freeSkipsPerDay - (q.skipsUsed[driverId] ?? 0));
 
+/**
+ * P1-10: a driver who cancels an accepted trip this many times within the window is flagged for
+ * the admin (TC-P1-10-03). Pilot default; to confirm with TODA.
+ */
+export const DRIVER_CANCEL_ALERT = { cancels: 3, days: 7 } as const;
+
+/** True when the driver's cancels in the window reach the alert threshold. */
+export const driverCancelsNeedReview = (cancelsInWindow: number): boolean => cancelsInWindow >= DRIVER_CANCEL_ALERT.cancels;
+
 /** Daily reset of free skips. */
 export const resetSkips = (q: QueueState): QueueState => ({ ...q, skipsUsed: {} });

@@ -27,6 +27,7 @@ type ActiveTrip = Board["onTrip"][number]["trip"];
 function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: (fn: () => Promise<unknown>) => void }) {
   const startTrip = useMutation(api.dispatch.startTripForDriver);
   const endTrip = useMutation(api.dispatch.endTripForDriver);
+  const cancelTrip = useMutation(api.dispatch.cancelTripForDriver);
   const [tripCode, setTripCode] = useState("");
   const [cashReceived, setCashReceived] = useState(false);
   const [pending, setPending] = useState(false);
@@ -79,6 +80,20 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
       <button type="submit" disabled={pending || !canSubmit} className="rounded-input bg-primary px-3 py-1 font-bold text-white disabled:opacity-50">
         {starting ? "Start trip" : "Complete trip"}
       </button>
+      {starting ? (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            if (!window.confirm("The driver can't make this pickup? The trip goes to the next driver in line and counts as a cancel for this driver.")) return;
+            setPending(true);
+            onAction(() => cancelTrip({ bookingId: trip.bookingId }).finally(() => setPending(false)));
+          }}
+          className="rounded-input border border-line px-3 py-1 font-bold text-ink disabled:opacity-50"
+        >
+          Driver cancels
+        </button>
+      ) : null}
     </form>
   );
 }

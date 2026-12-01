@@ -220,6 +220,22 @@ export async function acceptOffer(ctx: MutationCtx, offer: Doc<"offers">, dispat
 }
 
 /**
+ * An accepted trip that has not started goes back to the rotation (its driver was suspended or
+ * cancelled). The tourist did nothing wrong: the trip gets fresh offer rounds, so drivers who passed
+ * earlier are asked again instead of the trip being cancelled at once, and a new dispatch window.
+ * The caller offers it (offerNext) once the driver has left the lines.
+ */
+export async function giveTripBack(ctx: MutationCtx, b: Doc<"bookings">, body: string) {
+  const past = await ctx.db.query("offers").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).take(500);
+  const reofferAfterRound = past.reduce((m, o) => Math.max(m, o.round), b.reofferAfterRound ?? 0);
+  await ctx.db.patch("bookings", b._id, { status: "offering", driverId: null, assignedAt: undefined, reofferAfterRound });
+  const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).unique();
+  if (location) await ctx.db.delete("liveTripLocations", location._id);
+  await scheduleDispatchDeadline(ctx, b._id);
+  await notify(ctx, b, "Finding you another driver", body);
+}
+
+/**
  * Take a driver off duty right away (suspension): an open offer goes to the next driver without
  * using a skip, and the driver leaves both lines. An accepted trip that has not started goes back
  * to the rotation for another driver. A trip already under way is not interrupted: the dispatcher
@@ -233,13 +249,7 @@ export async function takeDriverOffDuty(ctx: MutationCtx, driver: Doc<"drivers">
     .withIndex("by_driverId_and_status", (q) => q.eq("driverId", driver._id).eq("status", "accepted"))
     .take(10);
   for (const b of notStarted) {
-    // The tourist did nothing wrong: the trip gets fresh offer rounds, so drivers who passed earlier
-    // are asked again instead of the trip being cancelled at once.
-    const past = await ctx.db.query("offers").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).take(500);
-    const reofferAfterRound = past.reduce((m, o) => Math.max(m, o.round), b.reofferAfterRound ?? 0);
-    await ctx.db.patch("bookings", b._id, { status: "offering", driverId: null, assignedAt: undefined, reofferAfterRound });
-    await scheduleDispatchDeadline(ctx, b._id);
-    await notify(ctx, b, "Finding you another driver", "Your driver can no longer take this trip. We are offering it to the next TODA driver in line.");
+    await giveTripBack(ctx, b, "Your driver can no longer take this trip. We are offering it to the next TODA driver in line.");
   }
   const today = localDate(Date.now());
   for await (const terminal of ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", driver.tenantId))) {
