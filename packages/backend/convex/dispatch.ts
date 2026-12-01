@@ -1,22 +1,25 @@
-import { can, DRIVER_CANCEL_ALERT, driverCancelsNeedReview, remainingSkips } from "@kadao/core";
+import { can, remainingSkips } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
-import { notify } from "./lib/booking";
+import { cancelReturnLeg, notify } from "./lib/booking";
 import {
   acceptOffer,
   activeBookingForDriver,
+  answered,
   dispatchWaiting,
   giveTripBack,
   joinLines,
   leaveLines,
+  notifyDriver,
   offerNext,
   openOfferForDriver,
   passOffer,
   queueDoc,
+  recordDriverStrike,
   requireOpenOfferWindow,
 } from "./lib/dispatch";
 import { settingsInForce, tourCutoffFor } from "./lib/tenant";
@@ -91,6 +94,7 @@ async function driverCard(ctx: QueryCtx, driverId: Id<"drivers">) {
 async function checkInDriver(ctx: MutationCtx, driver: Doc<"drivers">, today: string) {
   if (await activeBookingForDriver(ctx, driver._id)) throw new ConvexError({ code: "on_a_trip" });
   const terminal = await terminalFor(ctx, driver.tenantId);
+  await answered(ctx, driver._id);
   await joinLines(ctx, terminal._id, driver._id, today);
   await dispatchWaiting(ctx, terminal._id);
 }
@@ -161,10 +165,32 @@ export const expireOffer = internalMutation({
   handler: async (ctx, args) => {
     const offer = await ctx.db.get("offers", args.offerId);
     if (!offer || offer.response !== null) return null;
+    await checkOutIfAway(ctx, offer);
     await passOffer(ctx, offer, "expired");
     return null;
   },
 });
+
+/**
+ * A driver who leaves several offers in a row unanswered (phone off, away from the terminal) is
+ * checked out, so tourists stop waiting on them. No penalty: they check in again when ready.
+ */
+async function checkOutIfAway(ctx: MutationCtx, offer: Doc<"offers">) {
+  const driver = await ctx.db.get("drivers", offer.driverId);
+  if (!driver) return;
+  const tenant = await ctx.db.get("tenants", driver.tenantId);
+  if (!tenant) return;
+  const { config } = await settingsInForce(ctx, tenant, localDate(Date.now()));
+  const missed = (driver.missedOffers ?? 0) + 1;
+  if (missed < config.queue.missedOffersBeforeCheckout) {
+    await ctx.db.patch("drivers", driver._id, { missedOffers: missed });
+    return;
+  }
+  await ctx.db.patch("drivers", driver._id, { missedOffers: 0 });
+  const terminal = await terminalFor(ctx, driver.tenantId);
+  await leaveLines(ctx, terminal._id, driver._id, localDate(Date.now()));
+  await notifyDriver(ctx, driver, "You were checked out", `You did not answer ${missed} offers in a row, so we took you out of the line. Check in again when you are ready for trips.`);
+}
 
 async function ownTrip(ctx: QueryCtx, bookingId: Id<"bookings">, finishing = false) {
   const { driver } = finishing ? await requireDriverFinishingTrip(ctx) : await requireDriver(ctx);
@@ -265,7 +291,11 @@ async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: 
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
   await audit(ctx, { tenantId: booking.tenantId, actorId, action: "trip.no_show", entity: "bookings", entityId: booking._id });
-  await notify(ctx, booking, "Trip marked as a no-show", "Contact Kadao support if you were at the pickup point.");
+  // The way back of a two-way ride is not used either: it is cancelled and its fee returned as credit.
+  const backCredited = await cancelReturnLeg(ctx, booking);
+  await notify(ctx, booking, "Trip marked as a no-show", backCredited > 0
+    ? "Your ride back is cancelled too and its booking fee was returned as credit. Contact Kadao support if you were at the pickup point."
+    : "Contact Kadao support if you were at the pickup point.");
   await dispatchWaiting(ctx, booking.terminalId);
   return null;
 }
@@ -298,29 +328,11 @@ export const markNoShowForDriver = mutation({
  */
 async function cancelAcceptedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, actorId: Id<"profiles">) {
   if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_cancel_trip", status: booking.status });
-  const now = Date.now();
   await giveTripBack(ctx, booking, "Your driver cancelled. We are offering your trip to the next TODA driver in line.");
-  await ctx.db.insert("tripEvents", {
-    tenantId: booking.tenantId, bookingId: booking._id, driverId: driver._id, clientEventId: `driver_cancelled:${booking._id}:${now}`,
-    type: "driver_cancelled", occurredAt: now, minutes: null,
-  });
-  await audit(ctx, { tenantId: booking.tenantId, actorId, action: "trip.driver_cancelled", entity: "bookings", entityId: booking._id });
-  const recent = await ctx.db.query("tripEvents").withIndex("by_tenantId_and_driverId_and_type_and_occurredAt", (q) =>
-    q.eq("tenantId", booking.tenantId).eq("driverId", driver._id).eq("type", "driver_cancelled").gte("occurredAt", now - DRIVER_CANCEL_ALERT.days * DAY_MS)).take(50);
-  if (driverCancelsNeedReview(recent.length)) await alertAdmins(ctx, booking.tenantId, driver, recent.length);
+  await recordDriverStrike(ctx, booking, driver, "driver_cancelled", actorId);
   await offerNext(ctx, booking._id);
   await dispatchWaiting(ctx, booking.terminalId);
   return null;
-}
-
-async function alertAdmins(ctx: MutationCtx, tenantId: Id<"tenants">, driver: Doc<"drivers">, cancels: number) {
-  const profile = await ctx.db.get("profiles", driver.profileId);
-  const body = `${profile?.name ?? "A driver"} (${driver.plate}) cancelled ${cancels} accepted trips in the last ${DRIVER_CANCEL_ALERT.days} days. Review them in Drivers.`;
-  for await (const p of ctx.db.query("profiles").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId))) {
-    if (p.roles.includes("admin") && !p.suspended) {
-      await ctx.db.insert("notifications", { tenantId, profileId: p._id, type: "system", title: "Driver cancels to review", body, bookingId: null, read: false });
-    }
-  }
 }
 
 export const cancelTrip = mutation({

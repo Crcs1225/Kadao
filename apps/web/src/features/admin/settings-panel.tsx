@@ -30,6 +30,9 @@ export function SettingsPanel() {
       ? {
           acceptWindowSeconds: String(s.queue.acceptWindowSeconds),
           freeSkipsPerDay: String(s.queue.freeSkipsPerDay),
+          pickupTravelMinutes: String(s.queue.pickupTravelMinutes ?? 15),
+          pickupGraceMinutes: String(s.queue.pickupGraceMinutes ?? 10),
+          missedOffersBeforeCheckout: String(s.queue.missedOffersBeforeCheckout ?? 3),
           bookingFee: String(s.fees.bookingFee / 100),
           driverShareOfBookingFee: String(s.fees.driverShareOfBookingFee / 100),
           tourServiceFee: String(s.fees.tourServiceFee / 100),
@@ -67,6 +70,9 @@ export function SettingsPanel() {
                 approvalRef: values.approvalRef!,
                 acceptWindowSeconds: Number(values.acceptWindowSeconds),
                 freeSkipsPerDay: Number(values.freeSkipsPerDay),
+                pickupTravelMinutes: Number(values.pickupTravelMinutes),
+                pickupGraceMinutes: Number(values.pickupGraceMinutes),
+                missedOffersBeforeCheckout: Number(values.missedOffersBeforeCheckout),
                 bookingFee: toCentavos(values.bookingFee!),
                 driverShareOfBookingFee: toCentavos(values.driverShareOfBookingFee!),
                 tourServiceFee: toCentavos(values.tourServiceFee!),
@@ -88,6 +94,9 @@ export function SettingsPanel() {
           <SettingsGroup title="Driver queue">
             {input("acceptWindowSeconds", "Accept window (seconds)", "10–120 seconds under the TODA agreement.")}
             {input("freeSkipsPerDay", "Free skips per day", "0–10 declines that keep the driver's place.")}
+            {input("pickupTravelMinutes", "Driver travel time (minutes)", "5–120. Expected time for an assigned driver to reach the pickup.")}
+            {input("pickupGraceMinutes", "Grace time (minutes)", "0–60. After travel + grace, the tourist can ask for another driver or cancel.")}
+            {input("missedOffersBeforeCheckout", "Missed offers before check-out", "1–10 offers in a row with no answer take the driver out of the line.")}
           </SettingsGroup>
           <SettingsGroup title="Tour rules">
             {input("cutoffTime", "Tour cutoff", "Local time, HH:mm.", "text")}

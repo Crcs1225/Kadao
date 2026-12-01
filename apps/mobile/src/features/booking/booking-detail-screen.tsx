@@ -15,6 +15,7 @@ import { errorMessage, pesoExact } from '@/lib/format';
 import { pickupTimeLabel } from '@/lib/time';
 
 import { FareBreakdown } from './fare-breakdown';
+import { LateDriverCard } from './late-driver-card';
 
 const demoPortrait = require('../../../assets/images/demo-driver.jpg');
 
@@ -101,6 +102,8 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
           {booking.pickupAt != null ? <Detail label="Pickup Time" value={pickupTimeLabel(booking.pickupAt)} /> : null}
           <Detail label="Destination" value={booking.destinationName} />
         </Card>
+
+        {booking.status === 'accepted' && booking.driverLateAt !== null ? <LateDriverCard bookingId={bookingId} lateAt={booking.driverLateAt} /> : null}
 
         {booking.overtime?.status === 'proposed' && booking.status === 'in_progress' ? <OvertimeCard key={booking.overtime.proposedAt} bookingId={bookingId} overtime={booking.overtime} cutoff={booking.tour?.cutoffTime ?? ''} /> : null}
 

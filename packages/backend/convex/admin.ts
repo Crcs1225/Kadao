@@ -1,4 +1,4 @@
-import { certificateValid, verificationTier } from "@kadao/core";
+import { certificateValid, QUEUE_DEFAULTS, verificationTier } from "@kadao/core";
 import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -75,9 +75,21 @@ export const createSettingsVersion = mutation({
     depositPercent: v.number(),
     cutoffTime: v.string(),
     overtimePerHour: v.number(),
+    /** Optional so older admin screens keep working: missing = the value in force today. */
+    pickupTravelMinutes: v.optional(v.number()),
+    pickupGraceMinutes: v.optional(v.number()),
+    missedOffersBeforeCheckout: v.optional(v.number()),
   },
   handler: async (ctx, a) => {
     const me = await requirePermission(ctx, "queue_rules:edit");
+    const tenant = await ctx.db.get("tenants", me.tenantId);
+    const current = tenant ? (await settingsInForce(ctx, tenant, localDate(Date.now())).catch(() => null))?.config.queue : null;
+    const pickupTravelMinutes = a.pickupTravelMinutes ?? current?.pickupTravelMinutes ?? QUEUE_DEFAULTS.pickupTravelMinutes;
+    const pickupGraceMinutes = a.pickupGraceMinutes ?? current?.pickupGraceMinutes ?? QUEUE_DEFAULTS.pickupGraceMinutes;
+    const missedOffersBeforeCheckout = a.missedOffersBeforeCheckout ?? current?.missedOffersBeforeCheckout ?? QUEUE_DEFAULTS.missedOffersBeforeCheckout;
+    assertRange("pickupTravelMinutes", pickupTravelMinutes, 5, 120);
+    assertRange("pickupGraceMinutes", pickupGraceMinutes, 0, 60);
+    assertRange("missedOffersBeforeCheckout", missedOffersBeforeCheckout, 1, 10);
     assertDate(a.effectiveFrom);
     if (a.effectiveFrom < localDate(Date.now())) throw new ConvexError({ code: "effective_date_in_past" });
     assertRange("acceptWindowSeconds", a.acceptWindowSeconds, 10, 120);
@@ -96,7 +108,7 @@ export const createSettingsVersion = mutation({
       effectiveFrom: a.effectiveFrom,
       approvalRef: cleanRef(a.approvalRef),
       settings: {
-        queue: { acceptWindowSeconds: a.acceptWindowSeconds, freeSkipsPerDay: a.freeSkipsPerDay },
+        queue: { acceptWindowSeconds: a.acceptWindowSeconds, freeSkipsPerDay: a.freeSkipsPerDay, pickupTravelMinutes, pickupGraceMinutes, missedOffersBeforeCheckout },
         fees: { bookingFee: a.bookingFee, driverShareOfBookingFee: a.driverShareOfBookingFee, tourServiceFee: a.tourServiceFee, depositPercent: a.depositPercent },
         tours: { cutoffTime: a.cutoffTime, overtimePerHour: a.overtimePerHour },
       },
