@@ -6,10 +6,10 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
-import { notify, refundToCredit, withdrawOffers } from "./lib/booking";
+import { cancelReturnLeg, notify, refundToCredit, withdrawOffers } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
 import { dispatchWaiting } from "./lib/dispatch";
-import { appendCredit, availableCredit } from "./lib/ledger";
+import { appendCredit, spendableCredit } from "./lib/ledger";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
@@ -175,7 +175,7 @@ export const payBookingFee = idempotentMutation("bookings.payBookingFee", {
     const returnLeg = await returnLegOf(ctx, booking._id);
     const legs = returnLeg?.status === "pending_payment" ? [booking, returnLeg] : [booking];
     const totalFee = legs.reduce((sum, b) => sum + b.quote.bookingFee + b.quote.deposit, 0);
-    let credit = await availableCredit(ctx, me._id);
+    let credit = await spendableCredit(ctx, me._id);
     // The credit was spent elsewhere since the app checked: nothing is written, the tourist chooses again.
     if (args.creditOnly && credit < totalFee) throw new ConvexError({ code: "credit_insufficient" });
     if (credit < totalFee && !demoPaymentsEnabled()) {
@@ -195,7 +195,7 @@ export const payBookingFee = idempotentMutation("bookings.payBookingFee", {
       const creditApplied = Math.min(credit, fee);
       const toCharge = fee - creditApplied;
       if (creditApplied > 0) {
-        await appendCredit(ctx, { tenantId: leg.tenantId, profileId: me._id, kind: "debit_checkout", amount: creditApplied, ref: leg._id }, credit);
+        await appendCredit(ctx, { tenantId: leg.tenantId, profileId: me._id, kind: "debit_checkout", amount: creditApplied, ref: leg._id });
         credit -= creditApplied;
       }
       await ctx.db.insert("payments", {
@@ -250,9 +250,10 @@ export const expireUnassigned = internalMutation({
         booking.dispatchDeadline === undefined || Date.now() < booking.dispatchDeadline) return null;
     await ctx.db.patch("bookings", bookingId, { status: "cancelled" });
     const credited = await refundToCredit(ctx, booking);
+    const backCredited = await cancelReturnLeg(ctx, booking);
     await withdrawOffers(ctx, booking);
-    await notify(ctx, booking, "No driver available", credited > 0
-      ? "The dispatch window ended. Your booking fee was returned as credit."
+    await notify(ctx, booking, "No driver available", credited + backCredited > 0
+      ? `The dispatch window ended. Your booking fee${backCredited > 0 ? "s for both ways were" : " was"} returned as credit.`
       : "The dispatch window ended without a driver.");
     await dispatchWaiting(ctx, booking.terminalId);
     return null;
@@ -274,11 +275,7 @@ export const cancel = mutation({
       // The driver who held the offer is free again: give them the next waiting booking.
       await dispatchWaiting(ctx, booking.terminalId);
     }
-    const returnLeg = await returnLegOf(ctx, booking._id);
-    if (returnLeg && (returnLeg.status === "pending_payment" || (returnLeg.status === "offering" && returnLeg.dispatchScheduled))) {
-      await ctx.db.patch("bookings", returnLeg._id, { status: "cancelled" });
-      if (returnLeg.status === "offering") credited += await refundToCredit(ctx, returnLeg);
-    }
+    credited += await cancelReturnLeg(ctx, booking);
     return { credited };
   },
 });
@@ -507,6 +504,7 @@ export const creditBalance = query({
   handler: async (ctx) => {
     const me = await optionalProfile(ctx);
     if (!me) return 0;
-    return availableCredit(ctx, me._id);
+    // What a checkout can use: a pending cash-out is held back.
+    return spendableCredit(ctx, me._id);
   },
 });

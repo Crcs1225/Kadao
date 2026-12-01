@@ -13,7 +13,7 @@ import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { notify, refundToCredit } from "./booking";
+import { cancelReturnLeg, notify, refundToCredit } from "./booking";
 import { settingsInForce } from "./tenant";
 import { localDate } from "./time";
 
@@ -152,11 +152,15 @@ export async function offerNext(
   // Every driver passed in every round: give up, return the fee as credit.
   await ctx.db.patch("bookings", bookingId, { status: "cancelled" });
   const credited = await refundToCredit(ctx, booking);
+  // No way there means no way back: the return ride is cancelled and refunded too.
+  const backCredited = await cancelReturnLeg(ctx, booking);
   await notify(
     ctx,
     booking,
     "No driver available",
-    credited > 0 ? "Sorry, no TODA driver could take your ride. Your booking fee was returned as credit." : "Sorry, no TODA driver could take your ride.",
+    backCredited > 0
+      ? "Sorry, no TODA driver could take your ride. Your ride back is cancelled too, and both booking fees were returned as credit."
+      : credited > 0 ? "Sorry, no TODA driver could take your ride. Your booking fee was returned as credit." : "Sorry, no TODA driver could take your ride.",
   );
 }
 

@@ -15,6 +15,17 @@ export async function availableCredit(ctx: QueryCtx, profileId: Id<"profiles">):
   return delta;
 }
 
+/**
+ * Credit a checkout may use: the balance minus a cash-out the customer asked for and staff have not
+ * decided yet. Staff send that money by hand and then record it, so it must still be there.
+ */
+export async function spendableCredit(ctx: QueryCtx, profileId: Id<"profiles">): Promise<number> {
+  const open = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", profileId))
+    .filter((q) => q.eq(q.field("status"), "requested")).take(5);
+  const held = open.reduce((sum, r) => sum + r.amount, 0);
+  return Math.max(0, (await availableCredit(ctx, profileId)) - held);
+}
+
 /** Store the new balance alongside each immutable entry, retaining compatibility with legacy entries. */
 export async function appendCredit(
   ctx: MutationCtx,

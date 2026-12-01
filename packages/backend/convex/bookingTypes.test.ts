@@ -263,4 +263,24 @@ describe("two-way rides", () => {
     expect(r.credited).toBe(outbound.quote.bookingFee + outbound.returnLeg!.quote.bookingFee);
     expect((await tourist.query(api.bookings.get, { bookingId: outboundId })).returnLeg!.status).toBe("cancelled");
   });
+
+  it("cancels and refunds the way back when no driver takes the way there", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const outboundId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt: null, returnAt: Date.now() + 3 * HOUR });
+    const before = await tourist.query(api.bookings.creditBalance, {});
+    const payment = await tourist.mutation(api.bookings.payBookingFee, { bookingId: outboundId, method: "gcash" });
+    expect(payment).toMatchObject({ status: "paid", legs: 2 });
+    const paid = await tourist.query(api.bookings.get, { bookingId: outboundId });
+    expect([paid.status, paid.returnLeg!.status]).toEqual(["offering", "offering"]);
+
+    // The dispatch window of the way there runs out.
+    await t.run((ctx) => ctx.db.patch("bookings", outboundId, { dispatchScheduled: false, dispatchDeadline: Date.now() - 1000 }));
+    await t.mutation(internal.bookings.expireUnassigned, { bookingId: outboundId });
+
+    const after = await tourist.query(api.bookings.get, { bookingId: outboundId });
+    expect([after.status, after.returnLeg!.status]).toEqual(["cancelled", "cancelled"]);
+    // Both fees come back as credit: the credit used is restored and what was charged is added.
+    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(before + (payment.status === "paid" ? payment.charged : 0));
+  });
 });
