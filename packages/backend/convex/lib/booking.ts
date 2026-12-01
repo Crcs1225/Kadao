@@ -35,6 +35,18 @@ export async function refundToCredit(ctx: MutationCtx, booking: Doc<"bookings">)
   return credited;
 }
 
+/**
+ * The way back of a two-way ride goes with the way there: when the outbound is cancelled (by the
+ * tourist, or because no driver took it), a way back that has not started is cancelled too and its
+ * paid fee returned as credit. Returns the credit given back.
+ */
+export async function cancelReturnLeg(ctx: MutationCtx, outbound: Doc<"bookings">): Promise<number> {
+  const leg = await ctx.db.query("bookings").withIndex("by_returnOf", (q) => q.eq("returnOf", outbound._id)).first();
+  if (!leg || !(leg.status === "pending_payment" || (leg.status === "offering" && leg.dispatchScheduled))) return 0;
+  await ctx.db.patch("bookings", leg._id, { status: "cancelled" });
+  return leg.status === "offering" ? await refundToCredit(ctx, leg) : 0;
+}
+
 /** Withdraw any open offer for a booking (e.g. it was cancelled). */
 export async function withdrawOffers(ctx: MutationCtx, booking: Doc<"bookings">) {
   for await (const offer of ctx.db.query("offers").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id))) {
