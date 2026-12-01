@@ -51,6 +51,7 @@ export const CONSOLES: ConsoleInfo[] = [
       { href: "/restaurant/events", title: "Events" },
       { href: "/restaurant/menu", title: "Menu" },
       { href: "/restaurant/riders", title: "Riders" },
+      { href: "/restaurant/payouts", title: "Payouts" },
       { href: "/restaurant/settings", title: "Settings" },
       { href: "/restaurant/updates", title: "Updates" },
     ],

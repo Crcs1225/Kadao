@@ -41,6 +41,7 @@ import type * as maintenance from "../maintenance.js";
 import type * as me from "../me.js";
 import type * as myBookings from "../myBookings.js";
 import type * as notifications from "../notifications.js";
+import type * as payouts from "../payouts.js";
 import type * as refunds from "../refunds.js";
 import type * as resortCalendar from "../resortCalendar.js";
 import type * as resortPermits from "../resortPermits.js";
@@ -99,6 +100,7 @@ declare const fullApi: ApiFromModules<{
   me: typeof me;
   myBookings: typeof myBookings;
   notifications: typeof notifications;
+  payouts: typeof payouts;
   refunds: typeof refunds;
   resortCalendar: typeof resortCalendar;
   resortPermits: typeof resortPermits;

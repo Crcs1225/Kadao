@@ -65,3 +65,47 @@ export function earnedByDay(earned: readonly { date: string; amount: Centavos }[
  */
 export const partialRefundValid = (businessShare: Centavos, amount: Centavos) =>
   Number.isInteger(amount) && amount > 0 && amount < businessShare;
+
+// ───────────────────────── statements and payouts (P2-15) ─────────────────────────
+
+export interface StatementCharge {
+  id: string;
+  status: "held" | "released" | "refunded";
+  businessShare: Centavos;
+  /** Refunded to the customer's method so far (before and after release). */
+  refunded: Centavos;
+  /** The payout that paid this charge out, if any. */
+  payoutId?: string | null;
+}
+export interface StatementDeduction { chargeId: string; amount: Centavos; status: "pending" | "deducted" }
+
+/**
+ * What a business earned from one charge once it was released: its share minus what was refunded
+ * before release. Refunds after release (P2-14 claims) are deductions, counted separately.
+ */
+export function chargeEarned(c: StatementCharge, deductedOnCharge: Centavos): Centavos {
+  return c.status === "released" ? c.businessShare - (c.refunded - deductedOnCharge) : 0;
+}
+
+/**
+ * P2-15 statement of a business. Earned = released shares; deductions = claim refunds it owes
+ * back; paid out = payouts sent; pending = earned not paid out yet − deductions not taken yet;
+ * held = shares of orders not served yet (not earned). Always: earned − deductions = paid out + pending
+ * (TC-P2-15-01). Pending can be negative: the business owes Kadao until its next earnings.
+ */
+export function businessStatement(charges: readonly StatementCharge[], deductions: readonly StatementDeduction[], payouts: readonly { amount: Centavos }[]) {
+  const byCharge = new Map<string, number>();
+  for (const d of deductions) byCharge.set(d.chargeId, (byCharge.get(d.chargeId) ?? 0) + d.amount);
+  let earned = 0, held = 0, unpaid = 0;
+  for (const c of charges) {
+    if (c.status === "held") held += c.businessShare;
+    const e = chargeEarned(c, byCharge.get(c.id) ?? 0);
+    earned += e;
+    if (!c.payoutId) unpaid += e;
+  }
+  const deducted = deductions.reduce((s, d) => s + d.amount, 0);
+  const pendingDeductions = deductions.filter((d) => d.status === "pending").reduce((s, d) => s + d.amount, 0);
+  const paidOut = payouts.reduce((s, p) => s + p.amount, 0);
+  const pending = unpaid - pendingDeductions;
+  return { earned, deductions: deducted, paidOut, pending, held, reconciles: earned - deducted === paidOut + pending };
+}
