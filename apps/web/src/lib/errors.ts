@@ -110,6 +110,19 @@ const MESSAGES: Record<string, string> = {
   dish_unavailable: "A dish in your order is no longer available. Update your order.",
   invalid_order: "Check your order: add at least one dish.",
   order_not_found: "This order no longer exists.",
+  invalid_event_deposit: "Enter the deposit in pesos (₱0 to ₱100,000).",
+  event_paid_ask_place: "The deposit is paid, so ask the place to cancel. If they cancel, you get everything back.",
+  too_early_to_complete: "You can mark the event done from its date.",
+  event_deposit_closed: "The event is today or has passed, so pay the place directly.",
+  units_booked: "Some of those units are already booked on one of the nights. Close fewer units or other nights.",
+  unknown_room: "That room is not part of your place.",
+  invalid_permit_file: "Upload a photo or PDF of the permit, up to 10 MB.",
+  invalid_permit_expiry: "Enter the permit's expiry date (today or later).",
+  permit_not_waiting: "This permit was already decided.",
+  invalid_reply: "Keep the reply between 2 and 600 characters.",
+  invalid_refund_amount: "Enter part of the deposit: more than ₱0 and less than the whole deposit. For all of it, choose a full refund.",
+  restaurant_closed_then: "The restaurant is closed at that time. Pick a time within its opening hours.",
+  invalid_opening_hours: "Closing time must be after opening time, and the restaurant must be open at least one day a week.",
   fulfillment_unavailable: "This restaurant does not offer that option. Choose dine-in, pickup or delivery from the ones shown.",
   invalid_delivery_address: "Enter the delivery address (building, street or resort name, and barangay).",
   invalid_services: "Check the settings: choose at least one way to serve pre-orders; delivery needs a delivery area and at least one active rider; events need a capacity.",
@@ -176,6 +189,9 @@ const MESSAGES: Record<string, string> = {
   own_cashout: "You cannot record a cash-out for your own account.",
 };
 
+/** A message written for the user (client-side checks such as file type or size), shown as is. */
+export class UserFacingError extends Error {}
+
 export function errorText(e: unknown): string {
   if (e instanceof ConvexError && typeof e.data === "object" && e.data && "code" in e.data) {
     const data = e.data as { code: string; setting?: string; min?: number; max?: number };
@@ -195,6 +211,7 @@ export function errorText(e: unknown): string {
     if (data.code === "invalid_setting" && data.setting) return `“${data.setting}” is out of range${data.min !== undefined ? ` (${data.min}–${data.max})` : ""}.`;
     return MESSAGES[data.code] ?? data.code;
   }
+  if (e instanceof UserFacingError) return e.message;
   if (e instanceof Error && !(e instanceof ConvexError) && e.message.startsWith("Enter ")) return e.message;
   return "Something went wrong. Try again.";
 }

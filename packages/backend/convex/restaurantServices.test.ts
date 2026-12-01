@@ -23,7 +23,7 @@ async function find(t: TestBackend, name: string) {
 describe("restaurant services: pickup, delivery and events", () => {
   it("lists each restaurant's services and ways to get the meal", async () => {
     const t = await seededBackend();
-    const list = await t.query(api.restaurants.list, { tenantSlug: "bolinao" });
+    const list = (await t.query(api.restaurants.list, { tenantSlug: "bolinao", paginationOpts: { numItems: 24, cursor: null } })).page;
     expect(list.find((r) => r.name === "Kubo sa Dagat")).toMatchObject({ methods: ["dine_in", "pickup", "delivery"], deliveryFee: 5000, acceptsEvents: true });
     expect(list.find((r) => r.name === "Lighthouse Grill")).toMatchObject({ methods: ["dine_in", "pickup"], acceptsEvents: false });
     expect(list.find((r) => r.name === "Bolinao Bay Pavilion")).toMatchObject({ methods: ["pickup"], acceptsEvents: true, eventCapacity: 120 });
@@ -35,13 +35,37 @@ describe("restaurant services: pickup, delivery and events", () => {
     const k = await find(t, "Kubo sa Dagat");
     const base = { restaurantId: k.restaurantId, ...visit(2), pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] };
     await expect(tourist.mutation(api.restaurantOrders.create, { ...base, fulfillment: "delivery", deliveryAddress: "" })).rejects.toThrow(/invalid_delivery_address/);
-    const orderId = await tourist.mutation(api.restaurantOrders.create, { ...base, fulfillment: "delivery", deliveryAddress: "Room 4, Puerto del Sol, Patar" });
+    // An optional map pin must be in the Philippines.
+    await expect(tourist.mutation(api.restaurantOrders.create, { ...base, fulfillment: "delivery", deliveryAddress: "Room 4, Puerto del Sol, Patar", deliveryPin: { lat: 51.5, lng: -0.12 } })).rejects.toThrow(/invalid_location/);
+    const pin = { lat: 16.3631, lng: 119.8164 };
+    const orderId = await tourist.mutation(api.restaurantOrders.create, { ...base, fulfillment: "delivery", deliveryAddress: "Room 4, Puerto del Sol, Patar", deliveryPin: pin });
     const o = await tourist.query(api.restaurantOrders.get, { orderId });
-    expect(o).toMatchObject({ fulfillment: "delivery", deliveryAddress: "Room 4, Puerto del Sol, Patar" });
+    expect(o).toMatchObject({ fulfillment: "delivery", deliveryAddress: "Room 4, Puerto del Sol, Patar", deliveryPin: pin });
     expect(o.quote.total).toBe(k.item.price + 5000 + 1000);
     await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
     const charge = await t.run(async (ctx) => (await ctx.db.get("gatewayCharges", (await ctx.db.get("restaurantOrders", orderId))!.chargeId!))!);
     expect(charge).toMatchObject({ businessShare: k.item.price + 5000, kadaoFee: 1000 });
+  });
+
+  it("takes pre-orders only while the restaurant is open, once the owner set weekly hours", async () => {
+    const t = await seededBackend();
+    const owner = await signInAs(t, "restaurant");
+    const tourist = await signInAs(t, "tourist");
+    const k = await find(t, "Kubo sa Dagat");
+    await expect(owner.mutation(api.restaurants.updateHours, { hours: { open: "21:00", close: "10:00", closedDays: [] } })).rejects.toThrow(/invalid_opening_hours/);
+    // Open every day except the visit's weekday: the order is refused.
+    const v = visit(26);
+    const weekday = new Date(`${v.date}T00:00:00Z`).getUTCDay();
+    await owner.mutation(api.restaurants.updateHours, { hours: { open: "00:00", close: "23:59", closedDays: [weekday] } });
+    expect((await t.query(api.restaurants.get, { tenantSlug: "bolinao", restaurantId: k.restaurantId }))?.hours).toMatchObject({ closedDays: [weekday] });
+    const base = { restaurantId: k.restaurantId, ...v, pax: 1, note: "", items: [{ menuItemId: k.item._id, qty: 1 }] };
+    await expect(tourist.mutation(api.restaurantOrders.create, base)).rejects.toThrow(/restaurant_closed_then/);
+    // Open that day for the whole visit window: accepted.
+    const [hh] = v.time.split(":").map(Number) as [number];
+    await owner.mutation(api.restaurants.updateHours, { hours: { open: `${String(hh).padStart(2, "0")}:00`, close: hh === 23 ? "23:59" : `${String(hh + 1).padStart(2, "0")}:00`, closedDays: [] } });
+    await expect(tourist.mutation(api.restaurantOrders.create, base)).resolves.toBeTruthy();
+    const mine = await owner.query(api.restaurants.mine, {});
+    expect(mine?.restaurant.openingHours).toMatch(/daily$/);
   });
 
   it("refuses a way of serving the restaurant does not offer", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { datesEnding, earnedByDay, summarizeBusinessCharges } from "./business";
+import { datesEnding, earnedByDay, partialRefundValid, summarizeBusinessCharges } from "./business";
 
 describe("business takings", () => {
   it("lists the days ending today, oldest first, across a month end", () => {
@@ -15,6 +15,15 @@ describe("business takings", () => {
       { status: "refunded", businessShare: 99_900 },
       { status: "released", businessShare: 10_000 },
     ])).toEqual({ held: 20_000, released: 60_000, refunds: 1 });
+    // A partial refund comes out of the released share and counts as a refund.
+    expect(summarizeBusinessCharges([{ status: "released", businessShare: 50_000, refunded: 20_000 }])).toEqual({ held: 0, released: 30_000, refunds: 1 });
+  });
+
+  it("a partial refund is some of the deposit, never none or all of it", () => {
+    expect(partialRefundValid(100_000, 40_000)).toBe(true);
+    expect(partialRefundValid(100_000, 0)).toBe(false);
+    expect(partialRefundValid(100_000, 100_000)).toBe(false);
+    expect(partialRefundValid(100_000, 10.5)).toBe(false);
   });
 
   it("groups what was earned by day and ignores other days", () => {

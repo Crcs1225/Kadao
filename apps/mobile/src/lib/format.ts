@@ -6,6 +6,13 @@ import { manilaHour } from './time';
 export const peso = (centavos: number) => formatPeso(centavos);
 
 /** Always two decimals, as in the designs (₱60.00). */
+/** Kadao credit is always used first; say so with the amounts. `what` names what credit can pay. */
+export function creditNote(balance: number, applied: number, what?: string): string | null {
+  if (balance <= 0) return null;
+  const left = balance - applied;
+  return `Your Kadao credit is used first: ${pesoExact(applied)} of your ${pesoExact(balance)} goes to ${what ?? 'this payment'}${left > 0 ? `, ${pesoExact(left)} stays in your wallet` : ', so your wallet goes to ₱0.00'}.`;
+}
+
 export const pesoExact = (centavos: number) =>
   `₱${(centavos / 100).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -51,6 +58,22 @@ const MESSAGES: Record<string, string> = {
   overtime_changed: 'Your driver changed the request. Check the new amount and answer again.',
   no_overtime_to_confirm: 'There is no extra time to answer any more.',
   resort_not_on_kadao: 'This resort is not on Kadao yet, so it cannot receive messages. Contact it directly.',
+  restaurant_not_found: 'This restaurant is not available.',
+  restaurant_not_taking_orders: 'This restaurant is not taking orders right now.',
+  restaurant_closed_then: 'The restaurant is closed at that time. Pick a time within its opening hours.',
+  invalid_visit_time: 'Pick a time at least an hour from now and within the next 14 days (24h, e.g. 18:30).',
+  invalid_pax: 'Enter 1 to 30 people.',
+  fulfillment_unavailable: 'This restaurant does not offer that option.',
+  invalid_delivery_address: 'Enter the delivery address (5 to 200 characters).',
+  dish_unavailable: 'A dish in your order is no longer available. Remove it and try again.',
+  invalid_order: 'Check the dishes in your order.',
+  order_too_late: 'It is too close to the visit time to pay. Order for a later time.',
+  invalid_location: 'The location looks wrong. Check the GPS and try again.',
+  invalid_amount: 'Enter an amount above ₱0.',
+  invalid_payout: 'Enter the account name and the GCash, Maya or bank account number.',
+  invalid_reason: 'Write a short reason (at least 3 characters).',
+  refund_already_open: 'There is already an open cash-out request. It has to be answered first.',
+  invalid_details: 'Check your details.',
 };
 
 /** User-facing message for a Convex error thrown with `{ code }`. */

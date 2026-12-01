@@ -1,18 +1,18 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useQuery } from "convex/react";
+import { usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Bike, Clock3, MapPin, PartyPopper, Search, ShoppingBag, UtensilsCrossed, Utensils } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { TENANT } from "@/features/site/site-parts";
 import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 import { Loading } from "@/components/ui/loading";
 
-type Restaurant = FunctionReturnType<typeof api.restaurants.list>[number];
+type Restaurant = FunctionReturnType<typeof api.restaurants.list>["page"][number];
 type Method = Restaurant["methods"][number];
 
 export const METHOD_LABEL: Record<Method, string> = { dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" };
@@ -25,28 +25,33 @@ const SERVICES = [
 ] as const;
 type Service = (typeof SERVICES)[number]["id"];
 
+const PAGE = 12;
+
 const range = (r: Restaurant["priceRange"]) => (r ? (r.min === r.max ? pesoExact(r.min) : `${pesoExact(r.min)} – ${pesoExact(r.max)}`) : "Menu coming soon");
 
 const pill = (on: boolean) =>
   `inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors ${on ? "border-primary bg-primary text-white" : "border-line bg-white text-ink hover:border-primary"}`;
 
-function matches(r: Restaurant, q: string, service: Service, method: Method | "any") {
-  if (service === "preorder" && r.methods.length === 0) return false;
-  if (service === "event" && !r.acceptsEvents) return false;
-  if (method !== "any" && !r.methods.includes(method)) return false;
-  const needle = q.trim().toLowerCase();
-  if (!needle) return true;
-  return [r.name, r.cuisine, r.description, r.address, ...r.categories].some((s) => s.toLowerCase().includes(needle));
-}
-
 /** Restaurants of the town with search and filters. Shared by the public site and the tourist dashboard. */
 export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "/dashboard/restaurants" }) {
-  const restaurants = useQuery(api.restaurants.list, { tenantSlug: TENANT });
   const [q, setQ] = useState("");
+  const [search, setSearch] = useState("");
   const [service, setService] = useState<Service>("all");
   const [method, setMethod] = useState<Method | "any">("any");
-  const shown = useMemo(() => (restaurants ?? []).filter((r) => matches(r, q, service, method))
-    .sort((a, b) => Number(b.methods.length > 0) - Number(a.methods.length > 0) || a.name.localeCompare(b.name)), [restaurants, q, service, method]);
+  // Search on the server a moment after the customer stops typing.
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(q.trim()), 300);
+    return () => clearTimeout(id);
+  }, [q]);
+  const { results, status, loadMore } = usePaginatedQuery(api.restaurants.list,
+    { tenantSlug: TENANT, q: search, service, method: service === "event" ? "any" : method }, { initialNumItems: PAGE });
+  // Filters apply after paging, so a page can come back short: keep loading until a screenful shows.
+  useEffect(() => {
+    if (status === "CanLoadMore" && results.length < PAGE) loadMore(PAGE);
+  }, [status, results.length, loadMore]);
+  const shown = useMemo(() => [...results]
+    .sort((a, b) => Number(b.methods.length > 0) - Number(a.methods.length > 0) || a.name.localeCompare(b.name)), [results]);
+  const restaurants = status === "LoadingFirstPage" ? undefined : results;
 
   return (
     <div className="min-w-0 space-y-5">
@@ -78,8 +83,8 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
 
       {restaurants === undefined ? <Loading label="Loading restaurants…" /> : (
         <>
-          <p className="text-sm text-muted" aria-live="polite">{shown.length} of {restaurants.length} restaurants</p>
-          {shown.length === 0 ? (
+          <p className="text-sm text-muted" aria-live="polite">{shown.length} {shown.length === 1 ? "restaurant" : "restaurants"}{status === "Exhausted" ? "" : " so far"}</p>
+          {shown.length === 0 && status === "Exhausted" ? (
             <div className="rounded-[2rem] border border-dashed border-line bg-white p-8 text-center">
               <p className="font-bold text-ink">No restaurant matches.</p>
               <button type="button" className="mt-3 text-sm font-semibold text-primary underline" onClick={() => { setQ(""); setService("all"); setMethod("any"); }}>Clear search and filters</button>
@@ -115,6 +120,12 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
               ))}
             </ul>
           )}
+          {status === "CanLoadMore" || status === "LoadingMore" ? (
+            <div className="text-center">
+              <button type="button" className="min-h-11 rounded-full border border-line bg-white px-5 text-sm font-semibold text-ink hover:border-primary disabled:opacity-60"
+                disabled={status === "LoadingMore"} onClick={() => loadMore(PAGE)}>{status === "LoadingMore" ? "Loading…" : "Show more restaurants"}</button>
+            </div>
+          ) : null}
         </>
       )}
     </div>

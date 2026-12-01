@@ -11,6 +11,7 @@ import { manilaToday } from "@/lib/format";
 import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
 
+import { PermitQueue } from "./permit-queue";
 import { StayReviewQueue } from "./stay-review-queue";
 import { PageLoading } from "@/components/ui/loading";
 
@@ -22,6 +23,7 @@ export function ResortsPanel() {
   if (status === "LoadingFirstPage") return <PageLoading />;
   return (
     <div className="space-y-5">
+    <PermitQueue />
     <Section variant="admin" title="Stay listings">
       <p className="mb-3 text-sm text-muted">The tier follows the permit: a valid permit on file is Verified (online booking); in process or expired is Permit pending; none is Unverified (inquiry only).</p>
       {error ? <Alert>{error}</Alert> : null}
@@ -34,7 +36,7 @@ export function ResortsPanel() {
                 <b>{r.name}</b> <Pill tone={TIER_PILL[r.tier].tone}>{TIER_PILL[r.tier].label}</Pill>
                 <span className="block text-xs capitalize text-muted">{r.stayType}</span>
                 {!!r.promos.length && <ul className="mt-1 space-y-1 text-xs text-muted">
-                  {r.promos.map((promo) => <li key={promo.id}>{promo.name} ? {promo.percent}% off ? {promo.from} to {promo.through}</li>)}
+                  {r.promos.map((promo) => <li key={promo.id}>{promo.name} · {promo.percent}% off · {promo.from} to {promo.through}</li>)}
                 </ul>}
                 <span className="block text-xs text-muted">{r.permit ? `Permit ${r.permit.status === "on_file" ? "on file" : "in process"}${r.permit.expiresOn ? `, expires ${r.permit.expiresOn}` : ""}` : "No permit information"}</span>
               </span>

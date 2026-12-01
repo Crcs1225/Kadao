@@ -45,6 +45,7 @@ export const restaurant = query({
     const served = await byStatus("served", 100);
     const servedToday = served.filter((o) => o.date === today).length;
     const events = await ctx.db.query("restaurantEvents").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", "requested")).take(50);
+    const doneEvents = await ctx.db.query("restaurantEvents").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", "accepted")).order("desc").take(50);
     const menu = await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id)).take(200);
     const riders = await ctx.db.query("restaurantRiders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id)).take(30);
     const services = restaurantServices(r);
@@ -68,9 +69,11 @@ export const restaurant = query({
       },
       needsReply,
       upNext,
-      takings: await takings(ctx, r._id, today, served.filter((o) => o.chargeId && o.phaseAt?.served).map((o) => ({
-        date: localDate(o.phaseAt!.served!), amount: o.quote.itemsTotal + (o.quote.deliveryFee ?? 0),
-      }))),
+      takings: await takings(ctx, r._id, today, [
+        ...served.filter((o) => o.chargeId && o.phaseAt?.served).map((o) => ({ date: localDate(o.phaseAt!.served!), amount: o.quote.itemsTotal + (o.quote.deliveryFee ?? 0) })),
+        // Q24: paid event deposits count on the day the event was marked done.
+        ...doneEvents.filter((e) => e.chargeId && e.completedAt !== undefined).map((e) => ({ date: localDate(e.completedAt!), amount: e.deposit ?? 0 })),
+      ]),
       setup: [
         { key: "approved", label: "Listing approved by Kadao", done: r.status === "approved" },
         { key: "photo", label: "Restaurant photo", done: !!(r.photoId || r.demoPhoto) },

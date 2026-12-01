@@ -1,19 +1,29 @@
 import { ConvexError, v } from "convex/values";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { unansweredAfter } from "@kadao/core";
+import { eventDepositValid, unansweredAfter } from "@kadao/core";
 import { requirePermission } from "./lib/auth";
+import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness } from "./lib/gateway";
+import { settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 
 /**
- * P2-16: event-space inquiries (birthdays, reunions, team dinners). No money moves here: the
- * customer sends the date, time, group size and occasion; the restaurant accepts with its terms
- * or declines with a reason. A deposit for events would go through the gateway like pre-orders.
+ * P2-16: event-space inquiries (birthdays, reunions, team dinners). The customer sends the date,
+ * time, group size and occasion; the restaurant accepts with its terms or declines with a reason.
+ *
+ * Q24 (decided 2026-11-30): when accepting, the place can ask a deposit that the customer pays
+ * online through the gateway split, with Kadao's booking fee on top. The deposit is held until the
+ * place marks the event done (or automatically two days after it), then released to the place.
+ * Cancellation rules are not set yet, so for now: before paying, either side can cancel; after
+ * paying, only the place can cancel, and the customer then gets everything back.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** A paid deposit still held this long after the event is released to the place. */
+const SETTLE_EVENT_AFTER_MS = 2 * DAY_MS;
 const MAX_DAYS_AHEAD = 180;
 const MAX_OPEN_PER_RESTAURANT = 2;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -29,6 +39,11 @@ async function notify(ctx: MutationCtx, e: Doc<"restaurantEvents">, profileId: I
   if (profileId) await ctx.db.insert("notifications", { tenantId: e.tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
+async function paymentOf(ctx: QueryCtx, e: Doc<"restaurantEvents">) {
+  const c = e.chargeId ? await ctx.db.get("gatewayCharges", e.chargeId) : null;
+  return c ? { method: c.method, reference: c.reference, charged: c.charged, creditApplied: c.creditApplied, status: c.status } : null;
+}
+
 async function present(ctx: QueryCtx, e: Doc<"restaurantEvents">, today: string) {
   const r = await ctx.db.get("restaurants", e.restaurantId);
   return {
@@ -36,6 +51,10 @@ async function present(ctx: QueryCtx, e: Doc<"restaurantEvents">, today: string)
     // A request nobody answered before the date is shown as expired (nothing to do anymore).
     status: e.status === "requested" && unansweredAfter(e.date, today) ? ("expired" as const) : e.status, reply: e.reply ?? null,
     restaurant: { _id: e.restaurantId, name: r?.name ?? "Restaurant", address: r?.address ?? "", phone: r?.phone ?? null },
+    deposit: e.deposit ?? 0, bookingFee: e.bookingFee ?? 0, completedAt: e.completedAt ?? null, cancelledBy: e.cancelledBy ?? null,
+    // The deposit can be paid until the day before the event.
+    depositDue: e.status === "accepted" && (e.deposit ?? 0) > 0 && !e.chargeId && e.date > today,
+    payment: await paymentOf(ctx, e),
   };
 }
 
@@ -88,7 +107,9 @@ export const cancel = mutation({
     if (!e || e.touristId !== me._id) throw new ConvexError({ code: "request_not_found" });
     if (e.status === "cancelled") return null;
     if (e.status !== "requested" && e.status !== "accepted") throw new ConvexError({ code: "cannot_cancel" });
-    await ctx.db.patch("restaurantEvents", e._id, { status: "cancelled" });
+    // Q24: no cancellation rules yet for paid deposits; the customer asks the place to cancel.
+    if (e.chargeId) throw new ConvexError({ code: "event_paid_ask_place" });
+    await ctx.db.patch("restaurantEvents", e._id, { status: "cancelled", cancelledBy: "customer" });
     const r = await ctx.db.get("restaurants", e.restaurantId);
     await notify(ctx, e, r?.ownerId ?? null, "Event cancelled", `${e.occasion} on ${e.date} at ${e.time} was cancelled by the customer.`);
     return null;
@@ -116,9 +137,9 @@ export const inbox = query({
   },
 });
 
-/** Accept with the terms (set menu, deposit, how to pay) or decline with a reason. */
+/** Accept with the terms (set menu, deposit) or decline with a reason. `deposit` (centavos) is paid online. */
 export const answer = mutation({
-  args: { eventId: v.id("restaurantEvents"), accept: v.boolean(), reply: v.string() },
+  args: { eventId: v.id("restaurantEvents"), accept: v.boolean(), reply: v.string(), deposit: v.optional(v.number()) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "restaurant:manage_listing");
@@ -129,8 +150,94 @@ export const answer = mutation({
     if (e.date < localDate(Date.now())) throw new ConvexError({ code: "request_expired" });
     const reply = args.reply.trim();
     if (reply.length < 3 || reply.length > 1000) throw new ConvexError({ code: "invalid_reason" });
-    await ctx.db.patch("restaurantEvents", e._id, { status: args.accept ? "accepted" : "declined", reply });
-    await notify(ctx, e, e.touristId, args.accept ? "Event accepted" : "Event declined", `${r.name}: ${reply}`);
+    const deposit = args.accept ? args.deposit ?? 0 : 0;
+    if (!eventDepositValid(deposit)) throw new ConvexError({ code: "invalid_event_deposit" });
+    const tenant = (await ctx.db.get("tenants", r.tenantId))!;
+    const bookingFee = deposit > 0 ? (await settingsInForce(ctx, tenant, e.date)).config.fees.bookingFee : 0;
+    await ctx.db.patch("restaurantEvents", e._id, { status: args.accept ? "accepted" : "declined", reply, ...(deposit > 0 ? { deposit, bookingFee } : {}) });
+    const pay = deposit > 0 ? ` Pay the ₱${(deposit / 100).toFixed(2)} deposit in Kadao to hold the date.` : "";
+    await notify(ctx, e, e.touristId, args.accept ? "Event accepted" : "Event declined", `${r.name}: ${reply}${pay}`);
+    return null;
+  },
+});
+
+/** The customer pays the deposit (and Kadao's fee) the place asked. Held until the event is done. */
+export const payDeposit = idempotentMutation("restaurantEvents.payDeposit", {
+  args: { eventId: v.id("restaurantEvents"), method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("card")), simulateFailure: v.optional(v.boolean()) },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "booking:create");
+    const e = await ctx.db.get("restaurantEvents", args.eventId);
+    if (!e || e.touristId !== me._id) throw new ConvexError({ code: "request_not_found" });
+    if (e.chargeId) throw new ConvexError({ code: "already_paid" });
+    if (e.status !== "accepted" || !e.deposit) throw new ConvexError({ code: "deposit_not_due" });
+    if (e.date <= localDate(Date.now())) throw new ConvexError({ code: "event_deposit_closed" });
+    const r = await ctx.db.get("restaurants", e.restaurantId);
+    const owner = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
+    // The place must still be on Kadao to take the customer's money.
+    if (!r || r.status !== "approved" || !owner || owner.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+    const result = await chargeWithSplit(ctx, {
+      tenantId: e.tenantId, profileId: me._id, subject: { kind: "event", id: e._id }, business: { kind: "restaurant", id: r._id },
+      method: args.method, businessShare: e.deposit, kadaoFee: e.bookingFee ?? 0, code: `E${e._id.slice(-6).toUpperCase()}`, simulateFailure: args.simulateFailure,
+    });
+    if (result.status === "failed") return { status: "failed" as const };
+    await ctx.db.patch("restaurantEvents", e._id, { chargeId: result.chargeId });
+    await ctx.scheduler.runAt(Date.parse(`${e.date}T23:59:00+08:00`) + SETTLE_EVENT_AFTER_MS, internal.restaurantEvents.settleDeposit, { eventId: e._id });
+    await notify(ctx, e, r.ownerId, "Event deposit paid", `${e.occasion} on ${e.date} at ${e.time}: the deposit is paid. It is released to you once the event is done.`);
+    return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
+  },
+});
+
+async function ownEvent(ctx: QueryCtx, eventId: Id<"restaurantEvents">) {
+  const me = await requirePermission(ctx, "restaurant:manage_listing");
+  const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+  const e = await ctx.db.get("restaurantEvents", eventId);
+  if (!r || !e || e.restaurantId !== r._id) throw new ConvexError({ code: "request_not_found" });
+  return { r, e };
+}
+
+/** The place marks an accepted event done (from its date on): a paid deposit is released to it. */
+export const complete = mutation({
+  args: { eventId: v.id("restaurantEvents") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { e } = await ownEvent(ctx, args.eventId);
+    if (e.status !== "accepted" || e.completedAt !== undefined) throw new ConvexError({ code: "cannot_complete" });
+    if (e.date > localDate(Date.now())) throw new ConvexError({ code: "too_early_to_complete" });
+    if (e.chargeId) await releaseToBusiness(ctx, e.chargeId);
+    await ctx.db.patch("restaurantEvents", e._id, { completedAt: Date.now() });
+    return null;
+  },
+});
+
+/** The place cancels an accepted event; a paid deposit and Kadao's fee go back to the customer in full. */
+export const cancelByPlace = mutation({
+  args: { eventId: v.id("restaurantEvents"), reason: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { r, e } = await ownEvent(ctx, args.eventId);
+    if (e.status !== "accepted" || e.completedAt !== undefined) throw new ConvexError({ code: "cannot_cancel" });
+    const reason = args.reason.trim();
+    if (reason.length < 3 || reason.length > 500) throw new ConvexError({ code: "invalid_reason" });
+    let back = "";
+    if (e.chargeId) {
+      const refund = await refundInFull(ctx, e.chargeId);
+      back = ` Your deposit and fee go back: ₱${(refund.toMethod / 100).toFixed(2)} to your ${METHOD_LABEL[refund.method]}${refund.toCredit ? ` and ₱${(refund.toCredit / 100).toFixed(2)} as Kadao credit` : ""}.`;
+    }
+    await ctx.db.patch("restaurantEvents", e._id, { status: "cancelled", cancelledBy: "restaurant", reply: reason });
+    await notify(ctx, e, e.touristId, "Event cancelled by the place", `${r.name} cancelled ${e.occasion} on ${e.date}: ${reason}${back}`);
+    return null;
+  },
+});
+
+/** Safety net: a paid deposit still held two days after the event is released to the place. */
+export const settleDeposit = internalMutation({
+  args: { eventId: v.id("restaurantEvents") },
+  returns: v.null(),
+  handler: async (ctx, { eventId }) => {
+    const e = await ctx.db.get("restaurantEvents", eventId);
+    if (!e || e.status !== "accepted" || !e.chargeId || e.completedAt !== undefined) return null;
+    await releaseToBusiness(ctx, e.chargeId);
+    await ctx.db.patch("restaurantEvents", e._id, { completedAt: Date.now() });
     return null;
   },
 });

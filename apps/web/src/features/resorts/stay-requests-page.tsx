@@ -40,7 +40,7 @@ export function StayRequestsPage() {
   );
 }
 
-type Refund = { status: "requested" | "approved" | "rejected"; reason: string; note: string | null; at: number } | null;
+type Refund = { status: "requested" | "approved" | "rejected"; reason: string; note: string | null; amount: number | null; at: number } | null;
 
 /** Q22: a paid deposit comes back only if the Kadao admin approves the guest's request. */
 function StayRefund({ stayId, refund, canAsk }: { stayId: Id<"resortBookings">; refund: Refund; canAsk: boolean }) {
@@ -50,7 +50,7 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<"resortBookings">; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (refund?.status === "requested") return <p role="status" className="rounded-input bg-warning-soft p-3 text-sm text-ink">Refund requested. Kadao is checking with the place and will tell you the decision.</p>;
-  if (refund?.status === "approved") return <p className="rounded-input bg-success-soft p-3 text-sm text-ink">Refund approved: your deposit and the booking fee went back to how you paid. {refund.note}</p>;
+  if (refund?.status === "approved") return <p className="rounded-input bg-success-soft p-3 text-sm text-ink">Refund approved: {refund.amount !== null ? `${pesoExact(refund.amount)} went back to how you paid` : "your payment went back to how you paid"} and the stay is cancelled. {refund.note}</p>;
   return (
     <div className="space-y-2">
       {refund?.status === "rejected" ? <p className="rounded-input bg-cream p-3 text-sm text-ink">Refund not approved: {refund.note} The stay is still booked.</p> : null}
@@ -64,7 +64,7 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<"resortBookings">; 
             <label className="block text-sm font-bold">Why do you need to cancel?
               <textarea className={`${input} py-2`} rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} required />
             </label>
-            <p className="text-xs text-muted">Kadao checks with the place before deciding. If approved, the stay is cancelled and the deposit and booking fee go back to how you paid.</p>
+            <p className="text-xs text-muted">Kadao checks with the place before deciding. If approved, the stay is cancelled and all or part of what you paid goes back to how you paid, depending on what the place&apos;s policy allows.</p>
             <div className="flex flex-wrap gap-2">
               <button type="submit" className={button.primary} disabled={busy || reason.trim().length < 10}>{busy ? "Sending…" : "Ask for a refund"}</button>
               <button type="button" className={button.outline} disabled={busy} onClick={() => setOpen(false)}>Back</button>

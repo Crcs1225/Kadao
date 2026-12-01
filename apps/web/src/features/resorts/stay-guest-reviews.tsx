@@ -41,6 +41,12 @@ export function StayGuestReviews({ resortId }: { resortId: Id<"resorts"> }) {
                   </time>
                 </div>
                 <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{review.comment}</p>
+                {review.reply ? (
+                  <div className="rounded-xl bg-cream p-3 text-sm">
+                    <p className="text-xs font-bold text-muted">Reply from the place</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-ink">{review.reply}</p>
+                  </div>
+                ) : null}
                 {review.photos.length > 0 && (
                   <ul aria-label="Guest photos" className="flex flex-wrap gap-2">
                     {review.photos.map((url, index) => {

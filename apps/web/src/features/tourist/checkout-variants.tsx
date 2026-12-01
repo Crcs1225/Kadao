@@ -11,7 +11,7 @@ import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { pesoExact } from "@/lib/format";
 
-import { CheckoutSteps, PayMethods, PayPanel, SummaryCard, type PayMethod } from "./checkout-parts";
+import { CheckoutSteps, creditNote, PayMethods, PayPanel, SummaryCard, type PayMethod } from "./checkout-parts";
 import { OrderLines } from "./restaurant-pages";
 import { PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
@@ -59,6 +59,7 @@ export function RestaurantCheckoutPage() {
 
   const creditApplied = Math.min(credit, o.quote.bookingFee);
   const dueNow = o.quote.total - creditApplied;
+  const usesCredit = creditNote(credit, creditApplied, "Kadao's booking fee (credit never pays the meal)");
   return (
     <div className="min-w-0">
       <CheckoutSteps first="Menu and visit" />
@@ -85,7 +86,7 @@ export function RestaurantCheckoutPage() {
           onFail={() => void submit(true)}
           backHref="/dashboard/restaurants"
           backLabel="Back to restaurants"
-          note="Demo checkout: no real money moves. Kadao credit can pay the booking fee only, never the meal."
+          note={<span>{usesCredit ? <><strong className="text-ink">{usesCredit}</strong> </> : null}Demo checkout: no real money moves.</span>}
           accept={{
             checked: accepted, onChange: setAccepted,
             label: <>I understand: I can cancel for a full refund until the kitchen starts <strong>cooking</strong>. After that the order can&apos;t be cancelled, and if I don&apos;t {o.fulfillment === "delivery" ? "receive the delivery" : "come"}, the meal stays paid (no-show). <a href="/refunds" className="font-semibold text-primary underline">Refund rules</a></>,
@@ -116,6 +117,7 @@ export function StayCheckoutPage() {
   const q = stay.stayQuote;
   const creditApplied = Math.min(credit, q.bookingFee);
   const dueNow = q.dueNow - creditApplied;
+  const usesCredit = creditNote(credit, creditApplied, "Kadao's booking fee (credit never pays the deposit)");
   return (
     <div className="min-w-0">
       <CheckoutSteps first="Request confirmed" />
@@ -146,7 +148,7 @@ export function StayCheckoutPage() {
           onFail={() => void submit(true)}
           backHref="/dashboard/stays"
           backLabel="Back to stays"
-          note="Demo checkout: no real money moves. Cancelling after paying follows the place's own terms; contact them first."
+          note={<span>{usesCredit ? <><strong className="text-ink">{usesCredit}</strong> </> : null}Demo checkout: no real money moves. Cancelling after paying follows the place&apos;s own terms; contact them first.</span>}
         />
       </div>
     </div>

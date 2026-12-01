@@ -91,3 +91,24 @@ describe("roles", () => {
     expect(can("toda_dispatcher", "offer:respond_for_driver")).toBe(true);
   });
 });
+
+describe("permit notices and room calendar", () => {
+  it("TC-P1-13-05 reminds 30, 7 and 1 days before expiry, then says it expired", async () => {
+    const { permitNoticeDue } = await import("./resort");
+    expect(permitNoticeDue("2027-06-01", "2027-05-02")).toBe(30);
+    expect(permitNoticeDue("2027-06-01", "2027-05-25")).toBe(7);
+    expect(permitNoticeDue("2027-06-01", "2027-05-31")).toBe(1);
+    expect(permitNoticeDue("2027-06-01", "2027-06-01")).toBeNull();
+    expect(permitNoticeDue("2027-06-01", "2027-06-02")).toBe("expired");
+    expect(permitNoticeDue("2027-06-01", "2027-05-20")).toBeNull();
+  });
+
+  it("closes only units that are not booked", async () => {
+    const { canCloseUnits, freeUnits } = await import("./resort");
+    expect(freeUnits(3, 1, 1)).toBe(1);
+    expect(freeUnits(2, 2, 1)).toBe(0);
+    expect(canCloseUnits([{ units: 3, booked: 1, closed: 0 }, { units: 3, booked: 2, closed: 0 }], 1)).toBe(true);
+    expect(canCloseUnits([{ units: 3, booked: 1, closed: 0 }, { units: 3, booked: 2, closed: 0 }], 2)).toBe(false);
+    expect(canCloseUnits([{ units: 3, booked: 0, closed: 0 }], 0)).toBe(false);
+  });
+});

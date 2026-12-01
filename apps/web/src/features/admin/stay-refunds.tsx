@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
 import { useKeyedMutation } from "@/lib/keyed-mutation";
+import { fareCentavos } from "./money-input";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
@@ -76,7 +77,7 @@ export function StayRefunds() {
                   </span>
                 ) : (
                   <span className="block max-w-xs text-left text-sm">
-                    <Pill tone={status === "approved" ? "success" : "neutral"}>{status === "approved" ? "Refunded" : "Rejected"}</Pill>
+                    <Pill tone={status === "approved" ? "success" : "neutral"}>{status === "approved" ? (r.amount !== null ? `Refunded ${pesoExact(r.amount)}` : "Refunded") : "Rejected"}</Pill>
                     <span className="mt-1 block text-muted">{r.note}</span>
                   </span>
                 )}
@@ -98,19 +99,42 @@ function DecideDialog({ r, approve, onClose }: { r: Row; approve: boolean; onClo
   const reject = useMutation(api.stayRefunds.reject);
   const { error, pending, run } = useAction();
   const [note, setNote] = useState("");
+  const [part, setPart] = useState(false);
+  const [amountText, setAmountText] = useState("");
   const total = r.payment ? r.payment.charged + r.payment.creditApplied : 0;
+  const deposit = r.payment?.deposit ?? 0;
+  const amount = part ? fareCentavos(amountText) : null;
+  // Part of the deposit: more than nothing, less than all of it (all of it is a full refund).
+  const amountOk = !part || (amount !== null && amount > 0 && amount < deposit);
   const submit = async () => {
-    const ok = await run(() => (approve ? approveRefund({ requestId: r._id, note }) : reject({ requestId: r._id, note })));
+    const ok = await run(() => (approve
+      ? approveRefund({ requestId: r._id, note, ...(part && amount !== null ? { amount } : {}) })
+      : reject({ requestId: r._id, note })));
     if (ok) onClose();
   };
   return (
-    <AdminDialog title={approve ? `Refund ${pesoExact(total)} to ${r.guest.name}` : "Reject the refund request"} pending={pending} onClose={onClose}>
+    <AdminDialog title={approve ? `Refund ${r.guest.name}` : "Reject the refund request"} pending={pending} onClose={onClose}>
       <div className="space-y-4">
-        <p className="text-sm text-muted">
-          {approve
-            ? `The whole payment goes back to the guest's ${r.payment ? METHOD[r.payment.method] : "payment method"}${r.payment?.creditApplied ? " (credit used comes back as credit)" : ""}, the stay at ${r.place.name} is cancelled and the room is free again. Both sides are told.`
-            : `The deposit stays with ${r.place.name} and the stay goes ahead. The guest sees your reason.`}
-        </p>
+        {approve ? (
+          <fieldset className="space-y-2">
+            <legend className="sr-only">How much goes back</legend>
+            <label className="flex items-start gap-3 text-sm text-ink">
+              <input type="radio" name="refund-kind" className="mt-1 accent-primary" checked={!part} onChange={() => setPart(false)} />
+              <span><span className="font-semibold">Full refund: {pesoExact(total)}</span><span className="block text-muted">Deposit and Kadao&apos;s fee back to the guest&apos;s {r.payment ? METHOD[r.payment.method] : "payment method"}{r.payment?.creditApplied ? " (credit used comes back as credit)" : ""}.</span></span>
+            </label>
+            <label className="flex items-start gap-3 text-sm text-ink">
+              <input type="radio" name="refund-kind" className="mt-1 accent-primary" checked={part} onChange={() => setPart(true)} />
+              <span><span className="font-semibold">Part of the deposit</span><span className="block text-muted">When the place&apos;s policy keeps some of it. The rest of the {pesoExact(deposit)} deposit goes to the place; Kadao keeps its fee.</span></span>
+            </label>
+            {part ? (
+              <label className="ml-7 block text-sm font-semibold">Amount back to the guest (₱)
+                <input className={`${field} mt-1 max-w-40`} inputMode="decimal" value={amountText} onChange={(e) => setAmountText(e.target.value)} placeholder={String(Math.round(deposit / 200))} />
+                {!amountOk && amountText ? <span className="mt-1 block text-xs font-normal text-danger">Enter more than ₱0 and less than {pesoExact(deposit)}.</span> : null}
+              </label>
+            ) : null}
+            <p className="text-sm text-muted">Either way the stay at {r.place.name} is cancelled, the room is free again and both sides are told.</p>
+          </fieldset>
+        ) : <p className="text-sm text-muted">The deposit stays with {r.place.name} and the stay goes ahead. The guest sees your reason.</p>}
         {error ? <Alert>{error}</Alert> : null}
         <label className="block text-sm font-semibold">
           {approve ? "Note for the guest and the place" : "Reason shown to the guest"}
@@ -119,8 +143,8 @@ function DecideDialog({ r, approve, onClose }: { r: Row; approve: boolean; onClo
         </label>
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Back</button>
-          <button type="button" className={approve ? btn.primary : btn.danger} disabled={pending || note.trim().length < 3} onClick={() => void submit()}>
-            {pending ? "Saving…" : approve ? "Approve refund" : "Reject"}
+          <button type="button" className={approve ? btn.primary : btn.danger} disabled={pending || note.trim().length < 3 || !amountOk || (part && !amountText)} onClick={() => void submit()}>
+            {pending ? "Saving…" : approve ? (part && amount ? `Refund ${pesoExact(amount)}` : "Approve refund") : "Reject"}
           </button>
         </div>
       </div>

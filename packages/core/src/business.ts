@@ -11,6 +11,8 @@ import type { Centavos } from "./money";
 export interface BusinessCharge {
   status: "held" | "released" | "refunded";
   businessShare: Centavos;
+  /** Returned to the guest. On a released charge, a partial refund taken out of the business share. */
+  refunded?: Centavos;
 }
 
 export interface BusinessTakings {
@@ -31,7 +33,10 @@ export function summarizeBusinessCharges(charges: readonly BusinessCharge[]): Bu
   for (const c of charges) {
     if (c.status === "refunded") refunds++;
     else if (c.status === "held") held += c.businessShare;
-    else released += c.businessShare;
+    else {
+      released += c.businessShare - (c.refunded ?? 0);
+      if (c.refunded) refunds++;
+    }
   }
   return { held, released, refunds };
 }
@@ -52,3 +57,11 @@ export function earnedByDay(earned: readonly { date: string; amount: Centavos }[
   }
   return byDay;
 }
+
+/**
+ * Q22 partial stay refunds: the admin can send back only part of a held deposit (for example when the
+ * place's cancellation policy keeps some of it). The part goes back to the guest's original method,
+ * the rest is released to the place, and Kadao keeps its fee. A full refund is a separate action.
+ */
+export const partialRefundValid = (businessShare: Centavos, amount: Centavos) =>
+  Number.isInteger(amount) && amount > 0 && amount < businessShare;

@@ -4,14 +4,15 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
-import { METHOD_LABEL, refundInFull } from "./lib/gateway";
+import { METHOD_LABEL, refundInFull, refundPart } from "./lib/gateway";
 import { idempotentMutation } from "./lib/idempotency";
 
 /**
  * Q22 (decided 2026-11-30): a paid stay deposit goes back to the guest only when the guest asks
  * and the Kadao admin approves, after checking with the place. The deposit is held by the gateway
- * until the stay is completed (resorts.payStayDeposit), so an approved refund is the whole charge
- * (deposit and Kadao's fee) back to the guest's original method; any credit used comes back as credit.
+ * until the stay is completed (resorts.payStayDeposit), so an approved refund is either the whole
+ * charge (deposit and Kadao's fee) back to the guest's original method, with any credit used back as
+ * credit, or part of the deposit (the rest goes to the place, Kadao keeps its fee).
  * While a request is open, the place cannot complete the stay and the deposit is not released.
  */
 
@@ -32,7 +33,7 @@ export async function openStayRefund(ctx: QueryCtx, stayId: Id<"resortBookings">
 /** The latest refund request of a stay, for the guest's stay page. */
 export async function latestStayRefund(ctx: QueryCtx, stayId: Id<"resortBookings">) {
   const r = await ctx.db.query("stayRefundRequests").withIndex("by_stayId", (q) => q.eq("stayId", stayId)).order("desc").first();
-  return r ? { status: r.status, reason: r.reason, note: r.note ?? null, at: r._creationTime } : null;
+  return r ? { status: r.status, reason: r.reason, note: r.note ?? null, amount: r.amount ?? null, at: r._creationTime } : null;
 }
 
 async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"profiles"> | undefined | null, title: string, body: string) {
@@ -64,7 +65,7 @@ async function presentRequest(ctx: QueryCtx, r: Doc<"stayRefundRequests">) {
   const charge = stay?.chargeId ? await ctx.db.get("gatewayCharges", stay.chargeId) : null;
   const owner = resort?.ownerId ? await ctx.db.get("profiles", resort.ownerId) : null;
   return {
-    _id: r._id, _creationTime: r._creationTime, status: r.status, reason: r.reason, note: r.note ?? null, decidedAt: r.decidedAt ?? null,
+    _id: r._id, _creationTime: r._creationTime, status: r.status, reason: r.reason, note: r.note ?? null, decidedAt: r.decidedAt ?? null, amount: r.amount ?? null,
     guest: { name: guest?.name ?? "Deleted account", phone: guest?.phone ?? null, email: guest && guest.username.includes("@") ? guest.username : null },
     place: { name: resort?.name ?? "Stay", phone: owner?.phone ?? null },
     stay: stay ? { checkIn: stay.checkIn, checkOut: stay.checkOut, guests: stay.guests ?? null, stayTotal: stay.stayQuote?.stayTotal ?? null } : null,
@@ -92,21 +93,36 @@ async function openRequest(ctx: MutationCtx, requestId: Id<"stayRefundRequests">
   return { me, r, stay };
 }
 
-/** Approve: the whole charge goes back to the guest and the stay is cancelled. */
+/**
+ * Approve: the stay is cancelled and the room freed. Without `amount`, the whole charge goes back
+ * (deposit and Kadao's fee). With `amount` (part of the deposit, in centavos), only that goes back
+ * to the guest's method, the rest of the deposit goes to the place and Kadao keeps its fee.
+ */
 export const approve = idempotentMutation("stayRefunds.approve", {
-  args: { requestId: v.id("stayRefundRequests"), note: v.string() },
+  args: { requestId: v.id("stayRefundRequests"), note: v.string(), amount: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const { me, r, stay } = await openRequest(ctx, args.requestId);
     const note = cleanText(args.note, "invalid_decision_note", 3, 500);
     if (!stay.chargeId) throw new ConvexError({ code: "payment_not_found" });
-    const refund = await refundInFull(ctx, stay.chargeId);
-    await ctx.db.patch("stayRefundRequests", r._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), note });
-    await ctx.db.patch("resortBookings", stay._id, { status: "cancelled" });
-    const back = `${peso(refund.toMethod)} back to your ${METHOD_LABEL[refund.method]}${refund.toCredit ? ` and ${peso(refund.toCredit)} as Kadao credit` : ""}`;
-    await notify(ctx, r.tenantId, r.touristId, "Refund approved", `Your stay ${stay.checkIn} to ${stay.checkOut} is cancelled: ${back}. ${note}`);
     const resort = await ctx.db.get("resorts", r.resortId);
-    await notify(ctx, r.tenantId, resort?.ownerId, "Stay refunded and cancelled", `Kadao refunded the guest's deposit for ${stay.checkIn} to ${stay.checkOut}; the room is free again. ${note}`);
-    await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "stay_refund.approved", entity: "stayRefundRequests", entityId: r._id, detail: `${refund.toMethod} to ${refund.method}, ${refund.toCredit} to credit. ${note}` });
+    const when = `${stay.checkIn} to ${stay.checkOut}`;
+    let total: number;
+    if (args.amount === undefined) {
+      const refund = await refundInFull(ctx, stay.chargeId);
+      total = refund.toMethod + refund.toCredit;
+      const back = `${peso(refund.toMethod)} back to your ${METHOD_LABEL[refund.method]}${refund.toCredit ? ` and ${peso(refund.toCredit)} as Kadao credit` : ""}`;
+      await notify(ctx, r.tenantId, r.touristId, "Refund approved", `Your stay ${when} is cancelled: ${back}. ${note}`);
+      await notify(ctx, r.tenantId, resort?.ownerId, "Stay refunded and cancelled", `Kadao refunded the guest's deposit for ${when}; the room is free again. ${note}`);
+      await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "stay_refund.approved", entity: "stayRefundRequests", entityId: r._id, detail: `${refund.toMethod} to ${refund.method}, ${refund.toCredit} to credit. ${note}` });
+    } else {
+      const refund = await refundPart(ctx, stay.chargeId, args.amount);
+      total = refund.toMethod;
+      await notify(ctx, r.tenantId, r.touristId, "Part of your deposit refunded", `Your stay ${when} is cancelled: ${peso(refund.toMethod)} back to your ${METHOD_LABEL[refund.method]}. ${note}`);
+      await notify(ctx, r.tenantId, resort?.ownerId, "Stay cancelled, part of the deposit kept", `The stay ${when} is cancelled; the room is free again. ${peso(refund.toBusiness)} of the deposit is yours and ${peso(refund.toMethod)} went back to the guest. ${note}`);
+      await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "stay_refund.approved_partial", entity: "stayRefundRequests", entityId: r._id, detail: `${refund.toMethod} to ${refund.method}, ${refund.toBusiness} to the place. ${note}` });
+    }
+    await ctx.db.patch("stayRefundRequests", r._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), note, amount: total });
+    await ctx.db.patch("resortBookings", stay._id, { status: "cancelled" });
     return null;
   },
 });

@@ -4,7 +4,7 @@ import { useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { ChevronRight, Hotel, MapPin, Route, ShieldCheck, User } from 'lucide-react-native';
+import { ChevronRight, Hotel, MapPin, Radar, Route, ShieldCheck, User, UtensilsCrossed } from 'lucide-react-native';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Card, GradientCard, IconBox, RatingPill, Screen, SectionHeader, Text } from '@/components/ui';
@@ -71,6 +71,26 @@ export default function Home() {
           <View className="flex-1">
             <Text weight="bold">Tour packages</Text>
             <Text className="text-xs text-muted">Fixed TODA routes · cash to your driver</Text>
+          </View>
+          <ChevronRight size={18} color={colors.faint} />
+        </Card>
+        <Card onPress={() => router.push('/tourist/restaurants')} className="mt-3 flex-row items-center gap-4">
+          <IconBox>
+            <UtensilsCrossed size={22} color={colors.primary} />
+          </IconBox>
+          <View className="flex-1">
+            <Text weight="bold">Restaurants</Text>
+            <Text className="text-xs text-muted">Pre-order for dine-in, pickup or delivery</Text>
+          </View>
+          <ChevronRight size={18} color={colors.faint} />
+        </Card>
+        <Card onPress={() => router.push('/tourist/live')} className="mt-3 flex-row items-center gap-4">
+          <IconBox>
+            <Radar size={22} color={colors.primary} />
+          </IconBox>
+          <View className="flex-1">
+            <Text weight="bold">Live map</Text>
+            <Text className="text-xs text-muted">Your driver or rider, right now</Text>
           </View>
           <ChevronRight size={18} color={colors.faint} />
         </Card>

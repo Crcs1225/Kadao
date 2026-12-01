@@ -12,7 +12,7 @@ import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
-import { TypeBadge } from "./checkout-parts";
+import { creditNote, TypeBadge } from "./checkout-parts";
 import { button, card, ErrorNote, FareBreakdown, PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
 
@@ -30,13 +30,11 @@ export function CheckoutPage() {
   const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
   const inFlight = useRef(false);
-  const autoConfirmed = useRef(false);
 
   // Two-way ride: the way back is a linked ride paid in the same checkout.
   const returnLeg = booking?.returnLeg?.status === "pending_payment" ? booking.returnLeg : null;
   const fee = booking ? booking.quote.bookingFee + booking.quote.deposit + (returnLeg ? returnLeg.quote.bookingFee + returnLeg.quote.deposit : 0) : 0;
   const pending = booking?.status === "pending_payment";
-  const coveredByCredit = !!booking && credit !== undefined && pending && credit >= fee;
 
   async function submit(simulateFailure = false, creditOnly = false) {
     if (inFlight.current) return;
@@ -55,14 +53,6 @@ export function CheckoutPage() {
     }
   }
 
-  // Credit that covers the whole fee needs no checkout: confirm once, with credit only (never charges a wallet).
-  useEffect(() => {
-    if (coveredByCredit && !autoConfirmed.current) {
-      autoConfirmed.current = true;
-      void submit(false, true);
-    }
-  });
-
   // Already paid or cancelled (e.g. opened again later): show the booking instead.
   useEffect(() => {
     if (booking && !pending) router.replace(`/dashboard/bookings/${bookingId}`);
@@ -74,8 +64,6 @@ export function CheckoutPage() {
   const toPay = fee - creditApplied;
   const feeName = booking.kind === "tour" ? "service" : "booking";
   const feeWord = returnLeg ? "fees" : "fee";
-
-  if (toPay === 0 && !error) return <p className="text-muted">Your credit covers the fee. Confirming your booking…</p>;
 
   return (
     <div className="min-w-0">
@@ -143,8 +131,9 @@ export function CheckoutPage() {
           </fieldset>
 
           <div className="rounded-3xl bg-cream p-5">
-            <p className="flex items-center gap-2 font-bold text-ink"><Wallet size={18} aria-hidden /> Demo checkout</p>
-            <p className="mt-2 text-sm text-muted">Kadao applies available credits first. The demo wallet does not charge real money.</p>
+            <p className="flex items-center gap-2 font-bold text-ink"><Wallet size={18} aria-hidden /> {credit > 0 ? "Kadao credit" : "Demo checkout"}</p>
+            {credit > 0 ? <p className="mt-2 text-sm text-ink">{creditNote(credit, creditApplied, `the ${feeName} ${feeWord}`)}{toPay === 0 ? " Nothing is charged to GCash or Maya." : ""}</p> : null}
+            <p className="mt-2 text-sm text-muted">The demo wallet does not charge real money.</p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-5">
             <span className="font-medium text-muted">Total payable online</span>
@@ -154,7 +143,7 @@ export function CheckoutPage() {
           {error ? <ErrorNote>{error}</ErrorNote> : null}
           <div className="flex flex-col items-center gap-3">
             <button type="button" disabled={paying} onClick={() => void submit(false, toPay === 0)} className={`${button.primary} w-full`}>
-              <Lock size={16} aria-hidden /> {paying ? "Paying…" : `Pay ${pesoExact(toPay)} ${feeName} ${feeWord}`}
+              <Lock size={16} aria-hidden /> {paying ? "Paying…" : toPay === 0 ? "Confirm with credit" : `Pay ${pesoExact(toPay)} ${feeName} ${feeWord}`}
             </button>
             <button type="button" disabled={paying || toPay === 0} onClick={() => void submit(true)} className="min-h-9 text-xs text-faint hover:text-muted">
               Demo: simulate a failed payment

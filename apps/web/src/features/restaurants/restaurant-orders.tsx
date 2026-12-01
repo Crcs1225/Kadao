@@ -7,11 +7,13 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { fareCentavos } from "@/features/admin/money-input";
 import { useAction } from "@/features/admin/use-action";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { Loading } from "@/components/ui/loading";
 import { canRecordNoShow, canStartCooking, COOK_WINDOW_MS, NO_SHOW_GRACE_MS } from "@kadao/core";
 import { useNow } from "@/lib/use-now";
+import { pinMapsUrl } from "@/lib/maps";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.inbox>[number];
 type EventRow = FunctionReturnType<typeof api.restaurantEvents.inbox>[number];
@@ -72,7 +74,7 @@ function OrderCard({ o }: { o: Order }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-bold text-ink">{o.guestFirstName} · {HOW[o.fulfillment]}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""} · {o.date} at {o.time}</p>
-          {o.deliveryAddress ? <p className="text-sm text-ink">Deliver to: {o.deliveryAddress}</p> : null}
+          {o.deliveryAddress ? <p className="text-sm text-ink">Deliver to: {o.deliveryAddress}{o.deliveryPin ? <> · <a href={pinMapsUrl(o.deliveryPin)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Map pin</a></> : null}</p> : null}
           <p className="text-xs text-muted">Order {o.code}{o.respondBy && o.status === "requested" ? ` · answer by ${manilaDateTime(o.respondBy)}` : ""}</p>
         </div>
         <Pill tone={TONE[o.status] ?? "neutral"}>{LABEL[o.status] ?? o.status}</Pill>
@@ -122,9 +124,9 @@ function OrderCard({ o }: { o: Order }) {
 }
 
 const EVENT_TONE = { requested: "warning", accepted: "success", declined: "neutral", cancelled: "neutral", expired: "neutral" } as const;
-const EVENT_LABEL = { requested: "Waiting for you", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled by customer", expired: "Date passed (not answered)" } as const;
+const EVENT_LABEL = { requested: "Waiting for you", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled", expired: "Date passed (not answered)" } as const;
 
-/** P2-16: event-space inquiries. Answer with your terms (package, deposit, how to pay) or a reason. */
+/** P2-16: event-space inquiries. Answer with your terms and an optional online deposit (Q24), or a reason. */
 export function RestaurantEvents() {
   const rows = useQuery(api.restaurantEvents.inbox, { today: manilaToday() });
   const [open, setOpen] = useState(true);
@@ -145,8 +147,15 @@ export function RestaurantEvents() {
 
 function EventCard({ e }: { e: EventRow }) {
   const answer = useMutation(api.restaurantEvents.answer);
+  const complete = useMutation(api.restaurantEvents.complete);
+  const cancelByPlace = useMutation(api.restaurantEvents.cancelByPlace);
   const { error, pending, run } = useAction();
   const [reply, setReply] = useState("");
+  const [depositText, setDepositText] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState("");
+  const deposit = depositText.trim() === "" ? 0 : fareCentavos(depositText);
+  const today = manilaToday();
   return (
     <li className="rounded-card border border-line bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -157,17 +166,49 @@ function EventCard({ e }: { e: EventRow }) {
         <Pill tone={EVENT_TONE[e.status]}>{EVENT_LABEL[e.status]}</Pill>
       </div>
       {e.message ? <p className="mt-2 rounded-input bg-cream p-2 text-sm">{e.message}</p> : null}
-      {e.reply ? <p className="mt-2 text-sm text-muted">Your answer: {e.reply}</p> : null}
+      {e.reply ? <p className="mt-2 text-sm text-muted">{e.cancelledBy === "restaurant" ? "Why you cancelled" : "Your answer"}: {e.reply}</p> : null}
+      {e.status === "cancelled" ? <p className="mt-1 text-xs text-muted">Cancelled by {e.cancelledBy === "restaurant" ? "you" : "the customer"}{e.payment?.status === "refunded" ? "; the deposit went back to the customer" : ""}.</p> : null}
+      {e.deposit > 0 && e.status === "accepted" ? (
+        <p className="mt-2 text-sm text-ink">
+          Deposit {pesoExact(e.deposit)}: {e.payment ? (e.payment.status === "released" ? "paid to you" : "paid by the customer, released to you once the event is done") : e.depositDue ? "waiting for the customer to pay" : "not paid in Kadao"}
+        </p>
+      ) : null}
       {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
       {e.status === "requested" ? (
         <div className="mt-3 space-y-2">
-          <textarea className={`${field} h-20 py-2`} value={reply} maxLength={1000} onChange={(ev) => setReply(ev.target.value)} placeholder="Your terms (package, price per head, deposit and how to pay) or why you cannot host it" />
+          <textarea className={`${field} h-20 py-2`} value={reply} maxLength={1000} onChange={(ev) => setReply(ev.target.value)} placeholder="Your terms (package, price per head) or why you cannot host it" />
+          <label className="block text-sm font-semibold text-ink">Deposit paid in Kadao (₱, optional)
+            <input className={`${field} mt-1 max-w-40`} inputMode="decimal" value={depositText} placeholder="0" onChange={(ev) => setDepositText(ev.target.value)} />
+            <span className="mt-1 block text-xs font-normal text-muted">The customer pays it online with Kadao&apos;s booking fee on top. It is released to you once the event is done.</span>
+          </label>
+          {deposit === null ? <p className="text-sm text-danger">Enter the deposit in pesos, e.g. 5000.</p> : null}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={btn.primary} disabled={pending || reply.trim().length < 3} onClick={() => void run(() => answer({ eventId: e._id, accept: true, reply }))}>Accept</button>
+            <button type="button" className={btn.primary} disabled={pending || reply.trim().length < 3 || deposit === null} onClick={() => void run(() => answer({ eventId: e._id, accept: true, reply, deposit: deposit ?? 0 }))}>Accept{deposit ? ` with ${pesoExact(deposit)} deposit` : ""}</button>
             <button type="button" className={btn.outline} disabled={pending || reply.trim().length < 3} onClick={() => void run(() => answer({ eventId: e._id, accept: false, reply }))}>Decline</button>
           </div>
         </div>
       ) : null}
+      {e.status === "accepted" && !e.completedAt ? (
+        <div className="mt-3 space-y-2">
+          <div className="flex flex-wrap gap-2">
+            {e.date <= today ? <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => complete({ eventId: e._id }))}>Mark event done</button> : null}
+            {!cancelling ? <button type="button" className={btn.outline} disabled={pending} onClick={() => setCancelling(true)}>Cancel event</button> : null}
+          </div>
+          {cancelling ? (
+            <div className="space-y-2">
+              <label className="block text-sm font-semibold text-ink">Why you cancel (the customer sees this)
+                <input className={`${field} mt-1`} maxLength={500} value={reason} onChange={(ev) => setReason(ev.target.value)} />
+              </label>
+              {e.payment ? <p className="text-xs text-muted">The customer gets the deposit and Kadao&apos;s fee back in full.</p> : null}
+              <div className="flex gap-2">
+                <button type="button" className={btn.danger} disabled={pending || reason.trim().length < 3} onClick={() => void run(async () => { await cancelByPlace({ eventId: e._id, reason }); setCancelling(false); })}>Cancel the event</button>
+                <button type="button" className={btn.outline} onClick={() => setCancelling(false)}>Back</button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {e.completedAt ? <p className="mt-2 text-xs text-muted">Event done.</p> : null}
     </li>
   );
 }

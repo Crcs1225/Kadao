@@ -78,6 +78,27 @@ describe("stay deposit refunds (Q22: the guest asks, the admin decides)", () => 
     await expect(tourist.mutation(api.stayRefunds.request, { resortBookingId: stayId, reason: "Asking once more after the stay." })).rejects.toThrow(/stay_refund_unavailable/);
   });
 
+  it("partial: part of the deposit goes back, the rest to the place, Kadao keeps its fee; the stay is cancelled", async () => {
+    const t = await seededBackend();
+    const { tourist, owner, stayId } = await paidStay(t);
+    const admin = await signInAs(t, "admin");
+    await tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: stayId, method: "gcash" });
+    const requestId = await tourist.mutation(api.stayRefunds.request, { resortBookingId: stayId, reason: "We have to cut the trip short." });
+    const before = await chargeOf(t, stayId);
+    // Some of the deposit, never none or all of it (that is a full refund).
+    for (const amount of [0, before.businessShare, 10.5]) {
+      await expect(admin.mutation(api.stayRefunds.approve, { requestId, note: "Half back.", amount })).rejects.toThrow(/invalid_refund_amount/);
+    }
+    const half = Math.round(before.businessShare / 2);
+    await admin.mutation(api.stayRefunds.approve, { requestId, note: "The place keeps half under its policy.", amount: half });
+    expect(await chargeOf(t, stayId)).toMatchObject({ status: "released", refunded: half });
+    expect(await tourist.query(api.resorts.getStay, { resortBookingId: stayId })).toMatchObject({ status: "cancelled", refund: { status: "approved", amount: half } });
+    const dash = await owner.query(api.businessDashboard.resort, { today: localDate(Date.now()) });
+    expect(dash!.takings.released).toBeGreaterThanOrEqual(before.businessShare - half);
+    const titles = await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).map((n) => n.title));
+    expect(titles).toEqual(expect.arrayContaining(["Part of your deposit refunded", "Stay cancelled, part of the deposit kept"]));
+  });
+
   it("only the guest asks and only the admin decides", async () => {
     const t = await seededBackend();
     const { tourist, owner, stayId } = await paidStay(t);

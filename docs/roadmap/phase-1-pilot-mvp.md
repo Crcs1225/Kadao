@@ -220,6 +220,8 @@ Goal: find what breaks before building more.
 - TC-P1-13-02 [auto] Given an unverified resort, when the tourist tries to book online, then only "Send inquiry" is available.
 - TC-P1-13-03 [auto] Given a resort owner, when trying to set their own tier, then it is denied.
 - TC-P1-13-04 [auto] Given a confirmed booking, when the resort requests pick-up, then a ride booking is created and enters rotation at the scheduled time.
+- TC-P1-13-05 [auto] Given a permit on file expiring 2027-06-01, then the owner is reminded on 2027-05-02, 2027-05-25 and 2027-05-31 and told on 2027-06-02 that it expired, each once. *(core: `permitNoticeDue`; backend: `resortPermits.remindExpiring`)*
+- TC-P1-13-06 [auto] Given a permit the owner uploaded, when the admin accepts it, then it is on file until its expiry date; when rejected, the owner sees the reason.
 
 ## P1-14 Safety: SOS, trip share, reports, incidents, suspension
 

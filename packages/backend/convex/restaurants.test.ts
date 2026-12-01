@@ -8,7 +8,7 @@ const dish = { name: "Kinilaw", description: "Fresh fish in vinegar", category: 
 
 it("TC-P2-12-01 lists only approved restaurants, with their menus and price range", async () => {
   const t = await seededBackend();
-  const list = await t.query(api.restaurants.list, TENANT);
+  const list = (await t.query(api.restaurants.list, { ...TENANT, paginationOpts: { numItems: 24, cursor: null } })).page;
   expect(list.map((r) => r.name).sort()).toEqual(["Bolinao Bay Pavilion", "Kubo sa Dagat", "Lighthouse Grill"]);
   const kubo = list.find((r) => r.name === "Kubo sa Dagat")!;
   expect(kubo).toMatchObject({ dishes: 8, priceRange: { min: 6000, max: 165000 }, acceptsPreorders: true });
@@ -30,7 +30,7 @@ it("TC-P2-12-02 an unavailable dish is shown but not orderable", async () => {
   await owner.mutation(api.restaurants.saveMenuItem, { itemId: item._id, name: item.name, description: item.description, category: item.category, price: item.price, serves: item.serves, available: false });
   const menu = await t.query(api.restaurants.get, { ...TENANT, restaurantId: mine.restaurant._id });
   expect(menu?.menu.find((i) => i.name === "Halo-halo")).toMatchObject({ available: false, orderable: false });
-  const list = await t.query(api.restaurants.list, TENANT);
+  const list = (await t.query(api.restaurants.list, { ...TENANT, paginationOpts: { numItems: 24, cursor: null } })).page;
   expect(list.find((r) => r.name === "Kubo sa Dagat")?.dishes).toBe(7);
 });
 
@@ -78,13 +78,27 @@ it("a new owner creates a listing that stays hidden until the admin approves it"
   await expect(owner.mutation(api.restaurants.create, { name: "X", description: "", cuisine: "Cafe", address: "Poblacion", openingHours: "7 AM - 5 PM", phone: null })).rejects.toThrow(/invalid_restaurant/);
   const id = await owner.mutation(api.restaurants.create, { name: "Bolinao Bean Cafe", description: "Coffee", cuisine: "Cafe", address: "Poblacion", openingHours: "7 AM - 5 PM", phone: "0917 123 4567" });
   expect((await owner.query(api.restaurants.mine, {}))!.restaurant).toMatchObject({ status: "pending", acceptsPreorders: false });
-  expect((await t.query(api.restaurants.list, TENANT)).some((r) => r._id === id)).toBe(false);
+  expect(((await t.query(api.restaurants.list, { ...TENANT, paginationOpts: { numItems: 24, cursor: null } })).page).some((r) => r._id === id)).toBe(false);
 
   const admin = await signInAs(t, "admin");
   await expect(owner.mutation(api.restaurants.setStatus, { restaurantId: id, status: "approved" })).rejects.toThrow(/forbidden/);
   await admin.mutation(api.restaurants.setStatus, { restaurantId: id, status: "approved" });
-  expect((await t.query(api.restaurants.list, TENANT)).some((r) => r._id === id)).toBe(true);
+  expect(((await t.query(api.restaurants.list, { ...TENANT, paginationOpts: { numItems: 24, cursor: null } })).page).some((r) => r._id === id)).toBe(true);
   const log = await admin.query(api.activity.page, { paginationOpts: { numItems: 5, cursor: null }, entity: "restaurants" });
   expect(log.page[0]).toMatchObject({ action: "restaurant.set_status", detail: "pending -> approved" });
   expect((await admin.query(api.restaurants.adminList, {})).find((r) => r._id === id)).toMatchObject({ status: "approved", owner: { name: "Demo Restaurant Owner" } });
+});
+
+it("pages the restaurant list and filters it on the server", async () => {
+  const t = await seededBackend();
+  const page = (extra: object, numItems = 24, cursor: string | null = null) => t.query(api.restaurants.list, { ...TENANT, paginationOpts: { numItems, cursor }, ...extra });
+  const first = await page({}, 2);
+  expect(first.page).toHaveLength(2);
+  expect(first.isDone).toBe(false);
+  const rest = await page({}, 2, first.continueCursor);
+  expect([...first.page, ...rest.page].map((r) => r.name).sort()).toEqual(["Bolinao Bay Pavilion", "Kubo sa Dagat", "Lighthouse Grill"]);
+  expect((await page({ method: "delivery" })).page.map((r) => r.name)).toEqual(["Kubo sa Dagat"]);
+  expect((await page({ service: "event" })).page.map((r) => r.name).sort()).toEqual(["Bolinao Bay Pavilion", "Kubo sa Dagat"]);
+  expect((await page({ q: "desserts" })).page.map((r) => r.name).sort()).toEqual(["Bolinao Bay Pavilion", "Kubo sa Dagat"]);
+  expect((await page({ q: "lighthouse" })).page.map((r) => r.name)).toEqual(["Lighthouse Grill"]);
 });

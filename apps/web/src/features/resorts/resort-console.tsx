@@ -13,10 +13,13 @@ import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaAt, manilaDate, manilaToday, peso } from "@/lib/format";
 
+import { PermitUpload } from "./permit-upload";
+import { ResortCalendar } from "./resort-calendar";
 import { ResortLocationForm } from "./resort-location-form";
+import { ResortReviews } from "./resort-reviews";
 import { StayOwnerTools } from "./stay-owner-tools";
 
-export type ResortSection = "bookings" | "rooms" | "listing";
+export type ResortSection = "bookings" | "calendar" | "rooms" | "reviews" | "listing";
 
 const PICKUP_STATUS: Record<string, string> = {
   offering: "Finding a TODA driver",
@@ -28,8 +31,10 @@ const PICKUP_STATUS: Record<string, string> = {
 
 const HEADERS: Record<ResortSection, { title: string; summary: string }> = {
   bookings: { title: "Bookings", summary: "Answer guest requests and inquiries, follow confirmed stays and TODA pick-ups." },
+  calendar: { title: "Calendar", summary: "Booked, closed and free units per room and night. Close nights for repairs or private use." },
   rooms: { title: "Rooms & offers", summary: "Room types, rates, how many of each, and stay promotions." },
-  listing: { title: "Listing", summary: "What guests see, your map location, deposit and permit status." },
+  reviews: { title: "Reviews", summary: "What guests wrote about their stay, and your public replies." },
+  listing: { title: "Listing", summary: "What guests see, your map location, deposit and business permit." },
 };
 
 /** D-08: one page of the resort owner's dashboard (the overview lives in resort-overview.tsx). */
@@ -40,6 +45,8 @@ export function ResortConsole({ section }: { section: ResortSection }) {
     <div className="mx-auto max-w-[88rem] space-y-5">
       <PageHeader {...HEADERS[section]} />
       {section === "bookings" ? <BookingsPage d={d} /> : null}
+      {section === "calendar" ? <ResortCalendar /> : null}
+      {section === "reviews" ? <ResortReviews /> : null}
       {section === "rooms" ? <StayOwnerTools resort={d.resort} rooms={d.rooms} part="rooms" /> : null}
       {section === "listing" ? <ListingPage d={d} /> : null}
     </div>
@@ -58,9 +65,10 @@ function ListingPage({ d }: { d: Dashboard }) {
             <Pill tone={tier.tone}>{tier.label}</Pill> <span className="text-muted">{d.resort.rating} ★</span>
           </p>
           <p className="text-muted">
-            {d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "?"}.` : d.resort.permit ? "Business permit in process: guests can only send inquiries." : "No business permit on file: guests can only send inquiries."} Permit changes are recorded by the Kadao admin.
+            {d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "?"}.` : d.resort.permit ? "Business permit in process: guests can only send inquiries." : "No business permit on file: guests can only send inquiries."}
           </p>
         </div>
+        <PermitUpload />
       </Section>
       <StayOwnerTools resort={d.resort} rooms={d.rooms} part="listing" />
       <Section title="Location and deposit">

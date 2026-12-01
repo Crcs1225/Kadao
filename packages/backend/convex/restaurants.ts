@@ -1,4 +1,5 @@
-import { DEFAULT_FULFILLMENT, MENU_CATEGORIES, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "@kadao/core";
+import { DEFAULT_FULFILLMENT, formatOpeningHours, MENU_CATEGORIES, openingHoursValid, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "@kadao/core";
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -77,6 +78,7 @@ export function restaurantServices(r: Doc<"restaurants">) {
   const fulfillment = r.fulfillment ?? DEFAULT_FULFILLMENT;
   return {
     acceptsPreorders: r.acceptsPreorders,
+    hours: r.hours ?? null,
     fulfillment,
     methods: r.acceptsPreorders ? offeredFulfillment(fulfillment) : [],
     deliveryFee: r.deliveryFee ?? 0,
@@ -89,21 +91,39 @@ export function restaurantServices(r: Doc<"restaurants">) {
 
 // ───────────────────────── public ─────────────────────────
 
-/** Approved restaurants of a town, for tourists. */
+/** Approved restaurants of a town, for tourists, a page at a time, with search and service filters. */
 export const list = query({
-  args: { tenantSlug: v.string() },
+  args: {
+    tenantSlug: v.string(),
+    paginationOpts: paginationOptsValidator,
+    /** Matches name, cuisine, description, address or a menu category. */
+    q: v.optional(v.string()),
+    service: v.optional(v.union(v.literal("all"), v.literal("preorder"), v.literal("event"))),
+    method: v.optional(v.union(v.literal("any"), v.literal("dine_in"), v.literal("pickup"), v.literal("delivery"))),
+  },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
-    const rows = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(100);
-    return await Promise.all(rows.map(async (r) => {
+    const result = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved"))
+      .paginate({ ...args.paginationOpts, numItems: Math.min(24, args.paginationOpts.numItems) });
+    const needle = (args.q ?? "").trim().toLowerCase().slice(0, 80);
+    const service = args.service ?? "all";
+    const method = args.method ?? "any";
+    const cards = await Promise.all(result.page.map(async (r) => {
       const items = await itemsOf(ctx, r._id);
+      const services = restaurantServices(r);
+      const categories = [...new Set(items.filter((i) => i.available).map((i) => i.category))];
+      if (service === "preorder" && services.methods.length === 0) return null;
+      if (service === "event" && !services.acceptsEvents) return null;
+      if (method !== "any" && !services.methods.includes(method)) return null;
+      if (needle && ![r.name, r.cuisine, r.description, r.address, ...categories].some((s) => s.toLowerCase().includes(needle))) return null;
       return {
         _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
-        photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
-        dishes: items.filter((i) => i.available).length, priceRange: priceRange(items),
-        categories: [...new Set(items.filter((i) => i.available).map((i) => i.category))],
+        photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...services,
+        dishes: items.filter((i) => i.available).length, priceRange: priceRange(items), categories,
       };
     }));
+    // Filtered after paging, so a page can hold fewer rows than asked; the client keeps loading.
+    return { ...result, page: cards.filter((c) => c !== null) };
   },
 });
 
@@ -223,7 +243,24 @@ export const updateProfile = mutation({
   args: profileFields,
   handler: async (ctx, args) => {
     const { restaurant } = await ownRestaurant(ctx);
-    await ctx.db.patch("restaurants", restaurant._id, cleanProfile(args));
+    const profile = cleanProfile(args);
+    // Once weekly hours are set, the shown text always follows them.
+    await ctx.db.patch("restaurants", restaurant._id, restaurant.hours ? { ...profile, openingHours: formatOpeningHours(restaurant.hours) } : profile);
+    return null;
+  },
+});
+
+const hoursArg = v.object({ open: v.string(), close: v.string(), closedDays: v.array(v.number()) });
+
+/** Weekly opening hours. Pre-orders are then accepted only for times inside them. */
+export const updateHours = mutation({
+  args: { hours: hoursArg },
+  returns: v.null(),
+  handler: async (ctx, { hours }) => {
+    const { restaurant } = await ownRestaurant(ctx);
+    if (!openingHoursValid(hours)) throw new ConvexError({ code: "invalid_opening_hours" });
+    const clean = { ...hours, closedDays: [...hours.closedDays].sort((a, b) => a - b) };
+    await ctx.db.patch("restaurants", restaurant._id, { hours: clean, openingHours: formatOpeningHours(clean) });
     return null;
   },
 });

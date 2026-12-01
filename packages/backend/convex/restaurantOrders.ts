@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, COOK_WINDOW_MS, inServiceArea, customerCanCancelOrder, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, COOK_WINDOW_MS, inServiceArea, customerCanCancelOrder, openAt, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -61,7 +61,7 @@ async function present(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
   const charge = o.chargeId ? await ctx.db.get("gatewayCharges", o.chargeId) : null;
   return {
     _id: o._id, _creationTime: o._creationTime, code: o.code, status: o.status, date: o.date, time: o.time, pax: o.pax, note: o.note,
-    fulfillment: o.fulfillment ?? "dine_in", deliveryAddress: o.deliveryAddress ?? null,
+    fulfillment: o.fulfillment ?? "dine_in", deliveryAddress: o.deliveryAddress ?? null, deliveryPin: o.deliveryPin ?? null,
     phases: orderPhases(o.fulfillment ?? "dine_in"), phaseAt: o.phaseAt ?? {},
     canCancel: customerCanCancelOrder(o.status), next: nextOrderPhase(o.status, o.fulfillment ?? "dine_in"),
     rider: await riderView(ctx, o),
@@ -86,6 +86,8 @@ export const create = idempotentMutation("restaurantOrders.create", {
     /** Missing = dine-in. Only the methods the restaurant offers are accepted. */
     fulfillment: v.optional(v.union(v.literal("dine_in"), v.literal("pickup"), v.literal("delivery"))),
     deliveryAddress: v.optional(v.string()),
+    /** Optional map pin for delivery. */
+    deliveryPin: v.optional(v.object({ lat: v.number(), lng: v.number() })),
   },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
@@ -98,11 +100,15 @@ export const create = idempotentMutation("restaurantOrders.create", {
     const now = Date.now();
     const at = visitAt(args.date, args.time);
     if (at < now + LEAD_MS || at > now + MAX_DAYS_AHEAD * DAY_MS) throw new ConvexError({ code: "invalid_visit_time" });
+    // Only for times the restaurant is open (when it has set its weekly hours).
+    if (r.hours && !openAt(r.hours, args.date, args.time)) throw new ConvexError({ code: "restaurant_closed_then", hours: r.openingHours });
     if (!Number.isInteger(args.pax) || args.pax < 1 || args.pax > 30) throw new ConvexError({ code: "invalid_pax" });
     const fulfillment = args.fulfillment ?? "dine_in";
     if (!r.acceptsPreorders || !offersFulfillment(r.fulfillment ?? DEFAULT_FULFILLMENT, fulfillment)) throw new ConvexError({ code: "fulfillment_unavailable" });
     const deliveryAddress = fulfillment === "delivery" ? (args.deliveryAddress ?? "").trim() : "";
     if (fulfillment === "delivery" && (deliveryAddress.length < 5 || deliveryAddress.length > 200)) throw new ConvexError({ code: "invalid_delivery_address" });
+    const deliveryPin = fulfillment === "delivery" ? args.deliveryPin : undefined;
+    if (deliveryPin && !inServiceArea(deliveryPin.lat, deliveryPin.lng)) throw new ConvexError({ code: "invalid_location" });
     const note = args.note.trim();
     if (note.length > 300) throw new ConvexError({ code: "invalid_note" });
     const recent = await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(20);
@@ -133,7 +139,7 @@ export const create = idempotentMutation("restaurantOrders.create", {
     }
     return await ctx.db.insert("restaurantOrders", {
       tenantId: r.tenantId, restaurantId: r._id, touristId: me._id, date: args.date, time: args.time, pax: args.pax, note,
-      items, quote, fulfillment, ...(deliveryAddress ? { deliveryAddress } : {}), status: "pending_payment", code: orderCode(),
+      items, quote, fulfillment, ...(deliveryAddress ? { deliveryAddress } : {}), ...(deliveryPin ? { deliveryPin: { lat: deliveryPin.lat, lng: deliveryPin.lng } } : {}), status: "pending_payment", code: orderCode(),
     });
   },
 });
@@ -375,7 +381,7 @@ export const riderJob = query({
     const guest = await ctx.db.get("profiles", o.touristId);
     const rider = o.riderId ? await ctx.db.get("restaurantRiders", o.riderId) : null;
     return {
-      code: o.code, restaurant: r?.name ?? "Restaurant", address: o.deliveryAddress ?? "", customer: guest?.name.split(" ")[0] ?? "Guest",
+      code: o.code, restaurant: r?.name ?? "Restaurant", address: o.deliveryAddress ?? "", pin: o.deliveryPin ?? null, customer: guest?.name.split(" ")[0] ?? "Guest",
       items: o.items.map((i) => ({ name: i.name, qty: i.qty })), note: o.note, rider: rider ? rider.name : null,
       lastPing: o.riderLocation?.at ?? null,
     };

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { AppIcon } from "@/components/ui/app-icon";
 import { Loading } from "@/components/ui/loading";
+import { pinMapsUrl } from "@/lib/maps";
 
 type Share = "off" | "starting" | "on" | "denied" | "error";
 
@@ -70,6 +71,7 @@ export function RiderPage() {
             <section className="space-y-3 rounded-3xl border border-line bg-white p-5">
               <p className="text-xs font-bold tracking-wider text-muted uppercase">Order {job.code} · {job.restaurant}</p>
               <p className="flex items-start gap-2 text-lg font-bold text-ink"><MapPin size={20} className="mt-1 shrink-0 text-primary" aria-hidden />{job.address}</p>
+              {job.pin ? <a href={pinMapsUrl(job.pin)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white">Open the customer&apos;s pin in Maps</a> : null}
               <p className="text-sm text-muted">For {job.customer}{job.rider ? ` · rider ${job.rider}` : ""}</p>
               <ul className="space-y-1 rounded-2xl bg-cream p-3 text-sm">
                 {job.items.map((i) => <li key={i.name} className="flex gap-2"><Package size={14} className="mt-0.5 text-muted" aria-hidden />{i.qty} × {i.name}</li>)}

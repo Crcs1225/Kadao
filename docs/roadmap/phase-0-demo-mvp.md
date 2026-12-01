@@ -188,7 +188,7 @@ Uses Convex ([ADR 0006](../architecture/decisions/0006-backend-convex.md)) in `p
 
 **TC**
 - TC-D-12-01 [auto] Given a cancelled booking, when rating, then rejected.
-- TC-D-12-02 [auto] Given ₱10 credit, when booking with a ₱10 fee, then no checkout and balance becomes ₱0.
+- TC-D-12-02 [auto] Given ₱10 credit, when booking with a ₱10 fee, then the checkout shows the credit used first (₱0 left to pay, "your wallet goes to ₱0.00"), one tap confirms with credit only and the balance becomes ₱0. *(Changed 2026-12-01: the checkout no longer confirms by itself, so the customer always sees their credit being used.)*
 
 ### D-13 Deploy and demo kit
 
