@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -14,7 +14,9 @@ import { Logo, SITE_NAV } from "./site-nav";
 /** Public site header: page links, staff sign-in and the app call-to-action. Phones get a slide-in drawer. */
 export function SiteHeader() {
   const pathname = usePathname();
-  const profile = useQuery(api.me.profile, {});
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const signedInProfile = useQuery(api.me.profile, isAuthenticated ? {} : "skip");
+  const profile = isLoading ? undefined : isAuthenticated ? signedInProfile : null;
   const tourist = profile?.activeRole === "tourist" && !profile.suspended ? profile : null;
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
