@@ -245,6 +245,7 @@ export const exportHistory = query({
 
 /** Mark a customer's request as paid: the money was transferred by hand with this reference. */
 export const send = idempotentMutation("refunds.send", {
+  permission: "refund:process",
   args: { requestId: v.id("refundRequests"), paymentRef: v.string() },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "refund:process");
@@ -277,6 +278,7 @@ export const reject = mutation({
  * hand. Same rules as a customer request: amount within the balance, transfer reference required.
  */
 export const recordCashout = idempotentMutation("refunds.recordCashout", {
+  permission: "refund:process",
   args: { profileId: v.id("profiles"), amount: v.number(), payout, paymentRef: v.string(), note: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "refund:process");

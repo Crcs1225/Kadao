@@ -99,6 +99,7 @@ function bookingContact(phoneInput?: string, facebookInput?: string) {
 
 /** D-08: request a booking at a verified resort. The resort confirms or declines. */
 export const request = idempotentMutation("resorts.request", {
+  permission: "booking:create",
   args: { resortId: v.id("resorts"), roomId: v.id("rooms"), checkIn: v.string(), checkOut: v.string(), guests: v.optional(v.number()), expectedTotal: v.optional(v.number()), contactPhone: v.optional(v.string()), contactFacebook: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
@@ -210,6 +211,7 @@ export const getStay = query({
  * paid through the gateway split (deposit to the resort, fee to Kadao); the rest is paid at check-in.
  */
 export const payStayDeposit = idempotentMutation("resorts.payStayDeposit", {
+  permission: "booking:create",
   args: { resortBookingId: v.id("resortBookings"), method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("card")), simulateFailure: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");

@@ -59,6 +59,7 @@ async function present(ctx: QueryCtx, e: Doc<"restaurantEvents">, today: string)
 
 /** Ask a restaurant to host an event in its space. */
 export const request = idempotentMutation("restaurantEvents.request", {
+  permission: "booking:create",
   args: { restaurantId: v.id("restaurants"), date: v.string(), time: v.string(), guests: v.number(), occasion: v.string(), message: v.string() },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
@@ -205,6 +206,7 @@ export const answer = mutation({
 
 /** The customer pays the deposit (and Kadao's fee) the place asked. Held until the event is done. */
 export const payDeposit = idempotentMutation("restaurantEvents.payDeposit", {
+  permission: "booking:create",
   args: { eventId: v.id("restaurantEvents"), method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("card")), simulateFailure: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");

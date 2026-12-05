@@ -38,7 +38,7 @@ describe("demo accounts", () => {
   it("BUG-02 seeded role usernames cannot be claimed by a stranger's sign-up", async () => {
     const t = await seededBackend();
     await t.action(internal.seed.demoAccounts, { usernames: ["admin"] });
-    const r = await t.mutation(api.auth.signUpWithUsernamePassword, { username: "admin", password: "attacker-password-123" });
+    const r = await t.mutation(internal.auth.provisionUsernameAccount, { username: "admin", password: "attacker-password-123" });
     expect(r.status === "error" && r.userError.error).toBe("USERNAME_TAKEN");
   });
 
@@ -51,7 +51,7 @@ describe("demo accounts", () => {
 
   it("BUG-02b even before demo accounts exist, signing up as a seeded username never links its profile", async () => {
     const t = await seededBackend();
-    const r = await t.mutation(api.auth.signUpWithUsernamePassword, { username: "admin", password: "attacker-password-123" });
+    const r = await t.mutation(internal.auth.provisionUsernameAccount, { username: "admin", password: "attacker-password-123" });
     if (r.status !== "complete") throw new Error("sign-up failed");
     const { sessionIdentity } = await import("@convex-dev/auth/test");
     const attacker = t.withIdentity(sessionIdentity(r.tokens));
@@ -61,7 +61,7 @@ describe("demo accounts", () => {
 
   it("BUG-02c demoAccounts never links an account someone else created with their own password", async () => {
     const t = await seededBackend();
-    await t.mutation(api.auth.signUpWithUsernamePassword, { username: "driver03", password: "stranger-password-123" });
+    await t.mutation(internal.auth.provisionUsernameAccount, { username: "driver03", password: "stranger-password-123" });
     await expect(t.action(internal.seed.demoAccounts, { usernames: ["driver03"] })).resolves.toMatchObject({ conflicts: ["driver03"] });
     const p = await t.run((ctx) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "driver03")).unique());
     expect(p!.userId).toBeNull();

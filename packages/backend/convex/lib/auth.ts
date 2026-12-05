@@ -1,3 +1,4 @@
+import { clerkIssuer } from "./authEnvironment";
 import { can, type Permission, type Role } from "@kadao/core";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
@@ -10,12 +11,9 @@ import type { QueryCtx } from "../_generated/server";
  * The caller is always derived from the session — never from an argument.
  */
 export async function requireProfile(ctx: QueryCtx): Promise<Doc<"profiles">> {
-  const userId = await getAuthUserId(ctx);
-  if (userId === null) throw new ConvexError({ code: "not_signed_in" });
-  const profile = await ctx.db
-    .query("profiles")
-    .withIndex("by_userId", (q) => q.eq("userId", userId))
-    .unique();
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) throw new ConvexError({ code: "not_signed_in" });
+  const profile = await signedInProfile(ctx);
   if (profile === null) throw new ConvexError({ code: "profile_missing" });
   if (profile.suspended) throw new ConvexError({ code: "suspended" });
   return profile;
@@ -39,10 +37,13 @@ export async function optionalProfile(ctx: QueryCtx): Promise<Doc<"profiles"> | 
 
 /** The signed-in profile even when suspended: only for showing the account its own status. */
 export async function signedInProfile(ctx: QueryCtx): Promise<Doc<"profiles"> | null> {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) return null;
+  const clerkProfile = await ctx.db.query("profiles")
+    .withIndex("by_clerkTokenIdentifier", (q) => q.eq("clerkTokenIdentifier", identity.tokenIdentifier)).unique();
+  if (clerkProfile) return clerkProfile;
+  if (identity.issuer === clerkIssuer()) return null;
   const userId = await getAuthUserId(ctx);
   if (userId === null) return null;
-  return await ctx.db
-    .query("profiles")
-    .withIndex("by_userId", (q) => q.eq("userId", userId))
-    .unique();
+  return await ctx.db.query("profiles").withIndex("by_userId", (q) => q.eq("userId", userId)).unique();
 }

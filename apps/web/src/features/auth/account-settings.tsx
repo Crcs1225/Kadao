@@ -4,7 +4,9 @@ import { api } from "@kadao/backend/api";
 import { checkPassword, type PasswordCheck } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
 import { Check, CheckCircle2, Circle, Eye, EyeOff } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { useClerk } from "@clerk/nextjs";
+import { ClerkSessionContext } from "./clerk-convex-provider";
 
 const MESSAGES: Record<string, string> = {
   INVALID_CREDENTIALS: "The current password is wrong.",
@@ -18,6 +20,22 @@ const MESSAGES: Record<string, string> = {
 
 /** Change password for the signed-in staff account. Other sessions are signed out. */
 export function AccountSettings() {
+  return useContext(ClerkSessionContext) ? <ClerkSettings /> : <LegacyAccountSettings />;
+}
+
+function ClerkSettings() {
+  const { openUserProfile } = useClerk();
+  return (
+    <div className="max-w-md space-y-4">
+      <h1 className="text-2xl font-extrabold tracking-tight text-ink">Sign-in and security</h1>
+      <button type="button" className="rounded-input bg-primary px-4 py-2 font-semibold text-white" onClick={() => openUserProfile()}>
+        Manage sign-in and security
+      </button>
+    </div>
+  );
+}
+
+function LegacyAccountSettings() {
   const changePassword = useMutation(api.auth.changePassword);
   const profile = useQuery(api.me.profile, {});
   const [current, setCurrent] = useState("");

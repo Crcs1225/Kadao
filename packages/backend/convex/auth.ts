@@ -3,7 +3,10 @@ import { setupEmailPassword } from "@convex-dev/auth/methods/email-password/serv
 import { setupUsernamePassword } from "@convex-dev/auth/methods/username-password/server";
 
 import { components, internal } from "./_generated/api";
-import { env } from "./_generated/server";
+import type { DefaultFunctionArgs, RegisteredMutation } from "convex/server";
+import { ConvexError, v } from "convex/values";
+import { env, internalMutation, mutation, type MutationCtx } from "./_generated/server";
+import { legacyEmailDisabled } from "./lib/authEnvironment";
 import { emailSettingsProblems } from "./lib/emailSettings";
 
 /**
@@ -14,10 +17,17 @@ import { emailSettingsProblems } from "./lib/emailSettings";
 const auth = setupConvexAuth({ component: components.auth });
 export const { signOut, refreshSession, isAuthenticated } = auth;
 
-export const { signUpWithUsernamePassword, signInWithUsernamePassword, changePassword } = setupUsernamePassword(auth, {
+const { signUpWithUsernamePassword: usernameSignup, signInWithUsernamePassword, changePassword } = setupUsernamePassword(auth, {
   component: components.authPassword,
   usernameComponent: components.authUsername,
 }).attachUserCallbacks({ createUser: internal.users.createUser });
+
+export { signInWithUsernamePassword, changePassword };
+
+export const provisionUsernameAccount = internalMutation({
+  args: { username: v.string(), password: v.string() },
+  handler: authHandler(usernameSignup),
+});
 
 /**
  * Fail fast on cloud deployments: without these settings, emailed links would point at localhost
@@ -26,9 +36,9 @@ export const { signUpWithUsernamePassword, signInWithUsernamePassword, changePas
  */
 const emailProblems = emailSettingsProblems(env);
 /** False on a hosted demo without a verified sender: the apps hide email sign-up and reset. */
-export const EMAIL_SIGN_IN_AVAILABLE = emailProblems.length === 0;
+export const EMAIL_SIGN_IN_AVAILABLE = emailProblems.length === 0 && !legacyEmailDisabled();
 // A hosted demo (DEMO_MODE=true) may start without a domain; everything else must be configured.
-if (emailProblems.length > 0 && env.DEMO_MODE !== "true") {
+if (emailProblems.length > 0 && env.DEMO_MODE !== "true" && !legacyEmailDisabled()) {
   throw new Error(
     `Email sign-in is not configured for this deployment. Set: ${emailProblems.join("; ")}. Example: npx convex env set SITE_URL https://kadao.ph --prod`,
   );
@@ -37,11 +47,11 @@ if (emailProblems.length > 0 && env.DEMO_MODE !== "true") {
 /** The web app hosts the landing pages; they finish in the browser or hand off to the mobile app. */
 const SITE_URL = (env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
-export const {
-  signUpWithEmailPassword,
+const {
+  signUpWithEmailPassword: emailSignup,
   completeSignUpWithEmailPassword,
   signInWithEmailPassword,
-  startPasswordRecovery,
+  startPasswordRecovery: emailRecovery,
   checkPasswordRecovery,
   completePasswordRecovery,
 } = setupEmailPassword(auth, {
@@ -60,3 +70,26 @@ export const {
     recovery: `${SITE_URL}/reset-password`,
   },
 }).attachUserCallbacks({ createUser: internal.users.createUser });
+
+// Re-register SDK implementations with Kadao's visibility and availability checks.
+function authHandler<A extends DefaultFunctionArgs, R>(fn: RegisteredMutation<"public", A, R>) {
+  return (fn as typeof fn & { _handler: (ctx: MutationCtx, args: A) => R })._handler;
+}
+
+export { completeSignUpWithEmailPassword, signInWithEmailPassword, checkPasswordRecovery, completePasswordRecovery };
+
+export const signUpWithEmailPassword = mutation({
+  args: { email: v.string(), password: v.string() },
+  handler: (ctx, args) => {
+    if (!EMAIL_SIGN_IN_AVAILABLE) throw new ConvexError({ code: "legacy_email_unavailable" });
+    return authHandler(emailSignup)(ctx, args);
+  },
+});
+
+export const startPasswordRecovery = mutation({
+  args: { email: v.string() },
+  handler: (ctx, args) => {
+    if (!EMAIL_SIGN_IN_AVAILABLE) throw new ConvexError({ code: "legacy_email_unavailable" });
+    return authHandler(emailRecovery)(ctx, args);
+  },
+});

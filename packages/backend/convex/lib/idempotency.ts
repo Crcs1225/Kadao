@@ -1,4 +1,5 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
+import type { Permission } from "@kadao/core";
+import { requirePermission, requireProfile } from "./auth";
 import { ConvexError, v, type ObjectType, type PropertyValidators, type Value } from "convex/values";
 
 import { mutation, type MutationCtx } from "../_generated/server";
@@ -17,10 +18,8 @@ import { mutation, type MutationCtx } from "../_generated/server";
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
 export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 
-async function once<R>(ctx: MutationCtx, name: string, key: string | undefined, run: () => Promise<R>): Promise<R> {
-  if (key === undefined) return await run();
+async function once<R>(ctx: MutationCtx, name: string, key: string, owner: string, run: () => Promise<R>): Promise<R> {
   if (!KEY.test(key)) throw new ConvexError({ code: "invalid_idempotency_key" });
-  const owner = (await getAuthUserId(ctx)) ?? "anonymous";
   const seen = await ctx.db.query("idempotencyKeys").withIndex("by_key", (q) => q.eq("key", key)).unique();
   if (seen) {
     // Same key reused for another call or by another user: refuse rather than leak or mix results.
@@ -38,13 +37,19 @@ async function once<R>(ctx: MutationCtx, name: string, key: string | undefined, 
  */
 export function idempotentMutation<A extends PropertyValidators, R>(
   name: string,
-  def: { args: A; handler: (ctx: MutationCtx, args: ObjectType<A>) => Promise<R> },
+  def: { args: A; permission?: Permission; handler: (ctx: MutationCtx, args: ObjectType<A>) => Promise<R> },
 ) {
   return mutation({
     args: { ...def.args, idempotencyKey: v.optional(v.string()) },
     handler: async (ctx, all) => {
       const { idempotencyKey, ...args } = all as ObjectType<A> & { idempotencyKey?: string };
-      return await once(ctx, name, idempotencyKey, () => def.handler(ctx, args as unknown as ObjectType<A>));
+      const run = () => def.handler(ctx, args as unknown as ObjectType<A>);
+      if (idempotencyKey === undefined) return await run();
+      const profile = def.permission ? await requirePermission(ctx, def.permission) : await requireProfile(ctx);
+      // A migrated profile keeps its original retry scope across both providers.
+      const owner = profile.userId ?? profile.clerkTokenIdentifier;
+      if (!owner) throw new ConvexError({ code: "profile_missing" });
+      return await once(ctx, name, idempotencyKey, owner, run);
     },
   });
 }

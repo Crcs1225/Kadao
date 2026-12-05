@@ -1,3 +1,6 @@
+import { ClerkProvider } from "@clerk/nextjs";
+import { auth } from "@clerk/nextjs/server";
+import { ClerkConvexProvider } from "@/features/auth/clerk-convex-provider";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
@@ -29,9 +32,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${jakarta.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <Suspense>
-          <ConvexAuthNextjsServerProvider>{children}</ConvexAuthNextjsServerProvider>
+          <WebAuthProvider>{children}</WebAuthProvider>
         </Suspense>
       </body>
     </html>
+  );
+}
+
+async function WebAuthProvider({ children }: { children: React.ReactNode }) {
+  const legacy = <ConvexAuthNextjsServerProvider>{children}</ConvexAuthNextjsServerProvider>;
+  if (process.env.KADAO_WEB_CLERK !== "true") return legacy;
+  const { userId } = await auth();
+  return (
+    <ClerkProvider signInUrl="/sign-in/clerk" signUpUrl="/sign-up/clerk">
+      {userId ? <ClerkConvexProvider>{children}</ClerkConvexProvider> : legacy}
+    </ClerkProvider>
   );
 }

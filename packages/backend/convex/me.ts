@@ -1,10 +1,11 @@
+import { clerkIssuer } from "./lib/authEnvironment";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 
 import { components } from "./_generated/api";
-import { env, mutation, query } from "./_generated/server";
-import { emailSettingsProblems } from "./lib/emailSettings";
-import { role } from "./schema";
+import { internalMutation, mutation, query } from "./_generated/server";
+import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
+import { role, tenantSettings } from "./schema";
 import { requireProfile, signedInProfile } from "./lib/auth";
 import { localDate } from "./lib/time";
 
@@ -25,6 +26,34 @@ export const ensureProfile = mutation({
   /** `name`: the first name typed at sign-up; used only when the profile is created. */
   args: { name: v.optional(v.string()) },
   handler: async (ctx, args) => {
+    // A trusted migration can link a Clerk identity to an existing profile.
+    // Never infer a role or account link from an email or username.
+    const existing = await signedInProfile(ctx);
+    if (existing) return existing._id;
+    const identity = await ctx.auth.getUserIdentity();
+    if (identity && identity.issuer === clerkIssuer()) {
+      if (!identity.email || identity.emailVerified !== true) {
+        throw new ConvexError({ code: "verified_email_required" });
+      }
+      const username = identity.email.trim().toLowerCase();
+      const reserved = await ctx.db.query("profiles")
+        .withIndex("by_username", (q) => q.eq("username", username)).unique();
+      if (reserved) throw new ConvexError({ code: "profile_reserved" });
+      const tenant = await ctx.db.query("tenants")
+        .withIndex("by_slug", (q) => q.eq("slug", DEFAULT_TENANT)).unique();
+      if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+      return await ctx.db.insert("profiles", {
+        tenantId: tenant._id,
+        clerkTokenIdentifier: identity.tokenIdentifier,
+        userId: null,
+        username,
+        name: displayName(identity.givenName ?? identity.name),
+        phone: null,
+        roles: ["tourist"],
+        activeRole: "tourist",
+        suspended: false,
+      });
+    }
     const userId = await getAuthUserId(ctx);
     if (userId === null) throw new ConvexError({ code: "not_signed_in" });
 
@@ -105,7 +134,7 @@ export const switchRole = mutation({
 export const signInOptions = query({
   args: {},
   returns: v.object({ email: v.boolean() }),
-  handler: async () => ({ email: emailSettingsProblems(env).length === 0 }),
+  handler: async () => ({ email: EMAIL_SIGN_IN_AVAILABLE }),
 });
 
 // ───────────────────────── personal details ─────────────────────────
@@ -196,3 +225,70 @@ export const setPhoto = mutation({
     return null;
   },
 });
+
+/** Run from the Convex dashboard or CLI after verifying the subject in the configured Clerk instance. */
+export const linkClerkAccount = internalMutation({
+  args: { profileId: v.id("profiles"), subject: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { profileId, subject }) => {
+    const tokenIdentifier = clerkTokenIdentifier(subject);
+    const profile = await ctx.db.get("profiles", profileId);
+    if (!profile) throw new ConvexError({ code: "profile_missing" });
+    const linked = await ctx.db.query("profiles")
+      .withIndex("by_clerkTokenIdentifier", (q) => q.eq("clerkTokenIdentifier", tokenIdentifier)).unique();
+    if ((linked && linked._id !== profileId) ||
+        (profile.clerkTokenIdentifier && profile.clerkTokenIdentifier !== tokenIdentifier)) {
+      throw new ConvexError({ code: "identity_already_linked" });
+    }
+    await ctx.db.patch("profiles", profileId, { clerkTokenIdentifier: tokenIdentifier });
+    return null;
+  },
+});
+
+/** Initialize a clean deployment without sample accounts, prices or emergency numbers. */
+export const bootstrapBolinao = internalMutation({
+  args: { adminSubject: v.string(), adminName: v.string(), approvalRef: v.string(), settings: tenantSettings },
+  returns: v.id("profiles"),
+  handler: async (ctx, { adminSubject, adminName, approvalRef, settings }) => {
+    const tokenIdentifier = clerkTokenIdentifier(adminSubject);
+    const owner = await ctx.db.query("profiles")
+      .withIndex("by_clerkTokenIdentifier", (q) => q.eq("clerkTokenIdentifier", tokenIdentifier)).unique();
+    const tenant = await ctx.db.query("tenants")
+      .withIndex("by_slug", (q) => q.eq("slug", DEFAULT_TENANT)).unique();
+    if (tenant) {
+      if (owner?.tenantId === tenant._id && owner.roles.includes("super_admin") && !owner.suspended) return owner._id;
+      throw new ConvexError({ code: "tenant_already_initialized" });
+    }
+    if (owner || await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "kadao_owner")).first()) {
+      throw new ConvexError({ code: "profile_reserved" });
+    }
+    const tenantId = await ctx.db.insert("tenants", {
+      slug: DEFAULT_TENANT,
+      name: "Bolinao",
+      timezone: "Asia/Manila",
+      emergencyNumbers: [],
+    });
+    const reference = approvalRef.trim();
+    if (reference.length < 3 || reference.length > 200) throw new ConvexError({ code: "invalid_approval_ref" });
+    await ctx.db.insert("settingsVersions", {
+      tenantId, version: 1, effectiveFrom: localDate(Date.now()), approvalRef: reference, settings,
+    });
+    return await ctx.db.insert("profiles", {
+      tenantId,
+      clerkTokenIdentifier: tokenIdentifier,
+      userId: null,
+      username: "kadao_owner",
+      name: displayName(adminName),
+      phone: null,
+      roles: ["super_admin"],
+      activeRole: "super_admin",
+      suspended: false,
+    });
+  },
+});
+
+function clerkTokenIdentifier(subject: string) {
+  const issuer = clerkIssuer();
+  if (!issuer || !/^user_[A-Za-z0-9]+$/.test(subject)) throw new ConvexError({ code: "invalid_clerk_identity" });
+  return `${issuer}|${subject}`;
+}

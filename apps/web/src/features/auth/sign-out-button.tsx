@@ -1,19 +1,40 @@
 "use client";
 
+import { useClerk } from "@clerk/nextjs";
+import { ClerkSessionContext } from "./clerk-convex-provider";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useContext, useId, useRef, useState, type ReactNode } from "react";
 
 import { Alert, btn } from "@/components/ui/console-ui";
 import { leaveTo } from "@/lib/leave-to";
 
-export function SignOutButton({ children, className, label, beforeSignOut, goesOffDuty }: {
+type SignOutProps = {
   children: ReactNode;
   className?: string;
   label?: string;
   beforeSignOut?: () => Promise<unknown>;
   goesOffDuty?: boolean;
-}) {
+};
+
+export function SignOutButton(props: SignOutProps) {
+  return useContext(ClerkSessionContext) ? <ClerkSignOut {...props} /> : <LegacySignOut {...props} />;
+}
+
+function ClerkSignOut(props: SignOutProps) {
+  const { signOut } = useClerk();
+  return <SignOutDialog {...props} signOut={async () => {
+    const response = await fetch("/auth/signout", { method: "POST" });
+    if (!response.ok) throw new Error("Could not clear the previous session");
+    await signOut();
+  }} />;
+}
+
+function LegacySignOut(props: SignOutProps) {
   const { signOut } = useAuthActions();
+  return <SignOutDialog {...props} signOut={signOut} />;
+}
+
+function SignOutDialog({ children, className, label, beforeSignOut, goesOffDuty, signOut }: SignOutProps & { signOut: () => Promise<unknown> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();

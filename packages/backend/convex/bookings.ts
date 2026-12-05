@@ -30,6 +30,7 @@ async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ m
  * the client sends only where and when. Pilot: same-day or next-day only (advance booking is Phase 2).
  */
 export const createRide = idempotentMutation("bookings.createRide", {
+  permission: "booking:create",
   args: {
     destinationSlug: v.string(),
     pickup: v.string(),

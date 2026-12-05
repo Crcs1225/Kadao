@@ -13,14 +13,19 @@ const modules = import.meta.glob(["../convex/**/*.ts", "!../convex/**/*.test.ts"
 
 export const DEMO_PASSWORD = "Bolinao-Demo-2026";
 
-/** A seeded test backend with the Convex Auth components registered. */
-export async function seededBackend() {
+/** Test backend with the Convex Auth components registered. */
+export function emptyBackend() {
   const t = convexTest(schema, modules);
   registerCore(t);
   registerPassword(t);
   registerUsername(t);
   registerEmail(t);
   registerResendStub(t);
+  return t;
+}
+
+export async function seededBackend() {
+  const t = emptyBackend();
   await t.mutation(internal.seed.run, {});
   return t;
 }
@@ -34,7 +39,7 @@ export async function signInAs(t: TestBackend, username: string, password = DEMO
   const signedIn = await t.mutation(api.auth.signInWithUsernamePassword, { username, password });
   const result =
     signedIn.status === "error" && signedIn.userError.error === "USER_NOT_FOUND"
-      ? await t.mutation(api.auth.signUpWithUsernamePassword, { username, password })
+      ? await t.mutation(internal.auth.provisionUsernameAccount, { username, password })
       : signedIn;
   if (result.status !== "complete") throw new Error(`sign-in failed: ${JSON.stringify(result.userError)}`);
   const as = t.withIdentity(sessionIdentity(result.tokens));

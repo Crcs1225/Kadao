@@ -143,7 +143,9 @@ export function roleForPath(path: string): Role | undefined {
 
 /** Public guide and stay detail pages can resume after tourist sign-in. */
 export function touristReturnPath(path: string | null): string | null {
-  return path !== null && /^\/(?:guides|resorts|dashboard\/restaurants)\/[a-z0-9]{1,128}$/.test(path) ? path : null;
+  if (path === "/dashboard/book" || path === "/dashboard/tours") return path;
+  const touristDetail = /^\/(?:guides|resorts|dashboard\/(?:bookings|restaurants|stays|checkout(?:\/(?:restaurant|stay))?))\/[a-z0-9]{1,128}$/;
+  return path !== null && touristDetail.test(path) ? path : null;
 }
 
 export function allowedConsoles(role: Role) {

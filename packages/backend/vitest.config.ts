@@ -27,6 +27,7 @@ export default defineConfig({
     // A fully configured cloud deployment (auth.ts refuses to load on cloud without the email settings).
     env: {
       DEMO_MODE: "true",
+      CLERK_JWT_ISSUER_DOMAIN: "https://clerk.example.test",
       CONVEX_CLOUD_URL: "https://test.convex.cloud",
       CONVEX_SITE_URL: "https://test.convex.site",
       SITE_URL: "https://kadao.test",

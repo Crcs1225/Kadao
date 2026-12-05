@@ -956,7 +956,7 @@ export const seededUsernames = internalMutation({
   handler: async (ctx) => {
     const rows = await ctx.db.query("profiles").take(500);
     // Sample guests (sales examples) never get a sign-in.
-    return rows.filter((p) => p.userId === null && !p.username.startsWith(SAMPLE_GUEST_PREFIX)).map((p) => p.username);
+    return rows.filter((p) => p.userId === null && !p.clerkTokenIdentifier && !p.username.startsWith(SAMPLE_GUEST_PREFIX)).map((p) => p.username);
   },
 });
 
@@ -969,7 +969,7 @@ export const linkProfile = internalMutation({
       .query("profiles")
       .withIndex("by_username", (q) => q.eq("username", args.username))
       .unique();
-    if (p && p.userId === null) await ctx.db.patch("profiles", p._id, { userId });
+    if (p && p.userId === null && !p.clerkTokenIdentifier) await ctx.db.patch("profiles", p._id, { userId });
     return null;
   },
 });
@@ -982,14 +982,18 @@ export const linkProfile = internalMutation({
 export const demoAccounts = internalAction({
   args: { usernames: v.optional(v.array(v.string())) },
   handler: async (ctx, args): Promise<{ created: number; existing: number; conflicts: string[]; rateLimited: string[] }> => {
-    const usernames: string[] = args.usernames ?? (await ctx.runMutation(internal.seed.seededUsernames, {}));
+    if (!/^http:\/\/(?:localhost|127\.0\.0\.1)(?::|\/|$)/.test(env.CONVEX_CLOUD_URL) && env.DEMO_MODE !== "true") {
+      throw new Error("Demo accounts are disabled on this deployment.");
+    }
+    const eligible = await ctx.runMutation(internal.seed.seededUsernames, {});
+    const usernames = args.usernames?.filter((username) => eligible.includes(username)) ?? eligible;
     let created = 0;
     let existing = 0;
     const conflicts: string[] = [];
     // Sign-in attempts are rate-limited per account; those names are not conflicts, just "try again shortly".
     const rateLimited: string[] = [];
     for (const username of usernames) {
-      const r = await ctx.runMutation(api.auth.signUpWithUsernamePassword, { username, password: DEMO_PASSWORD });
+      const r = await ctx.runMutation(internal.auth.provisionUsernameAccount, { username, password: DEMO_PASSWORD });
       if (r.status === "complete") {
         created++;
       } else if (r.userError.error === "USERNAME_TAKEN") {

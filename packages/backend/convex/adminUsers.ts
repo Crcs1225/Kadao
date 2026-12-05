@@ -12,7 +12,7 @@ import { localDate } from "./lib/time";
 function accountRow(profile: Doc<"profiles">) {
   return {
     id: profile._id, name: profile.name, username: profile.username, roles: profile.roles,
-    activeRole: profile.activeRole, suspended: profile.suspended, linked: profile.userId !== null,
+    activeRole: profile.activeRole, suspended: profile.suspended, linked: profile.userId !== null || Boolean(profile.clerkTokenIdentifier),
   };
 }
 

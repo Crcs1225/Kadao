@@ -504,9 +504,10 @@ describe("Local admin examples", () => {
 
 describe("D-13 demo reset", () => {
   it("is refused on a deployment without DEMO_MODE", async () => {
-    vi.stubEnv("DEMO_MODE", undefined);
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");
+    vi.stubEnv("DEMO_MODE", undefined);
+    await expect(t.action(internal.seed.demoAccounts, { usernames: ["superadmin"] })).rejects.toThrow(/disabled/);
     expect(await admin.query(api.admin.demoStatus, {})).toEqual({ resetAllowed: false });
     await expect(admin.mutation(api.admin.resetDemo, {})).rejects.toThrow(/demo_reset_disabled/);
   });

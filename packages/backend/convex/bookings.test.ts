@@ -16,7 +16,7 @@ describe("D-02 sign-in and profiles", () => {
 
   it("a self-made username account gets no profile: tourists sign up by email", async () => {
     const t = await seededBackend();
-    const r = await t.mutation(api.auth.signUpWithUsernamePassword, { username: "newvisitor", password: "Sunset-at-Patar-42" });
+    const r = await t.mutation(internal.auth.provisionUsernameAccount, { username: "newvisitor", password: "Sunset-at-Patar-42" });
     if (r.status !== "complete") throw new Error(JSON.stringify(r.userError));
     const guest = t.withIdentity(sessionIdentity(r.tokens));
     await expect(guest.mutation(api.me.ensureProfile, {})).rejects.toThrow(/username_signup_closed/);

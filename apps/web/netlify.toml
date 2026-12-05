@@ -1,7 +1,7 @@
 # Netlify installs workspace dependencies and runs this command from the repository root.
 # In Netlify, leave the base directory empty and set the package directory to apps/web.
 [build]
-  command = "npm run build -w @kadao/web"
+  command = "npm run build -w @kadao/web -- --webpack"
   publish = "apps/web/.next"
 
 [build.environment]

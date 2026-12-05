@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { seededBackend, signInAs } from "../test/helpers";
+import { seededBackend, signInAs, signUpTourist } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import { localDate } from "./lib/time";
 
@@ -29,6 +29,9 @@ describe("idempotency keys", () => {
     // Without the key a second call is refused (already paid); with it, the first result comes back.
     expect(await tourist.mutation(api.restaurantOrders.pay, pay)).toEqual(paid);
     await expect(tourist.mutation(api.restaurantOrders.pay, { orderId: first, method: "gcash" })).rejects.toThrow(/already_paid/);
+    const profile = await tourist.query(api.me.profile, {});
+    await t.run(async (ctx) => ctx.db.patch("profiles", profile!._id, { suspended: true }));
+    await expect(tourist.mutation(api.restaurantOrders.pay, pay)).rejects.toThrow(/suspended/);
     const charges = await t.run(async (ctx) => (await ctx.db.query("gatewayCharges").collect()).filter((c) => c.subject.id === first));
     expect(charges).toHaveLength(1);
   });
@@ -37,10 +40,20 @@ describe("idempotency keys", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     await tourist.mutation(api.bookings.createRide, { pickup: "Terminal", destinationSlug: "patar", pickupAt: null, idempotencyKey: "ride-key-00000000001" });
-    const other = await signInAs(t, "superadmin");
+    const other = await signUpTourist(t, "retry-test@example.test");
     await expect(other.mutation(api.bookings.createRide, { pickup: "Terminal", destinationSlug: "patar", pickupAt: null, idempotencyKey: "ride-key-00000000001" })).rejects.toThrow(/invalid_idempotency_key/);
     await expect(tourist.mutation(api.refunds.request, { amount: 100, reason: "Going home", payout: { method: "gcash", accountName: "Marc", accountNumber: "09171234567" }, idempotencyKey: "ride-key-00000000001" })).rejects.toThrow(/invalid_idempotency_key/);
     await expect(tourist.mutation(api.bookings.createRide, { pickup: "Terminal", destinationSlug: "patar", pickupAt: null, idempotencyKey: "short" })).rejects.toThrow(/invalid_idempotency_key/);
+  });
+
+  it("keeps external identities separate when checking retry keys", async () => {
+    const t = await seededBackend();
+    const issuer = "https://clerk.example.test";
+    const key = "external-key-00000001";
+    await t.run((ctx) => ctx.db.insert("idempotencyKeys", { key, owner: `${issuer}|user_first`, fn: "bookings.createRide", result: null, createdAt: Date.now() }));
+    const other = t.withIdentity({ issuer, subject: "user_second", tokenIdentifier: `${issuer}|user_second`, email: "second@example.test", emailVerified: true });
+    await other.mutation(api.me.ensureProfile, {});
+    await expect(other.mutation(api.bookings.createRide, { pickup: "Terminal", destinationSlug: "patar", pickupAt: null, idempotencyKey: key })).rejects.toThrow(/invalid_idempotency_key/);
   });
 
   it("old keys are purged", async () => {

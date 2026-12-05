@@ -5,7 +5,7 @@ The web app is an npm workspace in this repository. Netlify's maintained Next.js
 ## Connect the repository
 
 1. In Netlify, import the Kadao Git repository and choose the `main` branch.
-2. Set **Package directory** to `apps/web`. Leave **Base directory** empty so dependencies are installed from the repository root. Netlify reads `apps/web/netlify.toml` and runs `npm run build -w @kadao/web`; its publish directory is `apps/web/.next` relative to the root.
+2. Set **Package directory** to `apps/web`. Leave **Base directory** empty so dependencies are installed from the repository root. Netlify reads `apps/web/netlify.toml` and runs `npm run build -w @kadao/web -- --webpack`; its publish directory is `apps/web/.next` relative to the root.
 3. Set the environment variables below before building. Choose Node.js 22 (also configured in `netlify.toml`).
 
 ## Environment variables
@@ -25,3 +25,14 @@ Build and inspect a Netlify deploy preview before connecting the domain. Verify 
 When ready, add `kadao.app` in Netlify and follow its exact DNS verification instructions at the domain's current DNS provider. Do not change DNS until the preview and production Convex setup are verified. HTTPS is required for location and other browser APIs. Check the [public-site launch checklist](../roadmap/public-site-launch-checklist.md) for indexing and legal-review work.
 
 Netlify Free uses a shared monthly credit allowance; production deploys and traffic consume it, and the site can pause if the allowance is exhausted. Convex is separately metered.
+
+The Netlify build uses Webpack because the Turbopack-generated Node middleware failed in Netlify's Edge bundler. Confirm the adapter and protected routes in a deployment preview before promoting it.
+
+## Web Clerk rollout
+
+- Enable the Clerk Convex integration on the matching Clerk instance. Set its exact frontend API origin (without a trailing slash) as `CLERK_JWT_ISSUER_DOMAIN` on the matching Convex deployment, then deploy the backend.
+- On Netlify set `KADAO_WEB_CLERK=true`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, and `CLERK_SECRET_KEY` for that instance. Keep the secret server-side. Production uses its own Clerk instance and the production Convex URL. A development instance belongs on an isolated preview or local environment.
+- Keep a working Resend configuration if mobile needs legacy email sign-up or password recovery. To disable those two legacy flows deliberately, set `KADAO_LEGACY_EMAIL_DISABLED=true` on Convex. Existing verified email and staff username credentials can still sign in.
+- On a clean production database, verify the owner's Clerk user ID in the production Clerk Dashboard, then run the internal `me:bootstrapBolinao` mutation with `adminSubject`, `adminName`, and the approved initial `settings` and `approvalRef` against production. This creates the Bolinao tenant, its first settings version, and a Clerk-backed super admin. Enter approved fares and emergency contacts before opening bookings. Demo account creation is disabled on production.
+- To migrate an existing customer or staff member, verify the Clerk user ID and the target Kadao profile through the existing account or approved staff process. Run internal `me:linkClerkAccount` with that `profileId` and Clerk `subject`. Use the original profile so bookings and roles are preserved. The command rejects an existing link to another identity or profile.
+- Verify Clerk OTP, protected-route access, account linking, and logout with both session cookies present in a Netlify preview. Confirm that legacy mobile sign-in still works and that an ordinary tourist receives 403 on admin routes.

@@ -43,6 +43,7 @@ async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"
 
 /** The guest asks for the paid deposit back, with a reason. One open request per stay. */
 export const request = idempotentMutation("stayRefunds.request", {
+  permission: "booking:create",
   args: { resortBookingId: v.id("resortBookings"), reason: v.string() },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
@@ -111,6 +112,7 @@ async function openRequest(ctx: MutationCtx, requestId: Id<"stayRefundRequests">
  * to the guest's method, the rest of the deposit goes to the place and Kadao keeps its fee.
  */
 export const approve = idempotentMutation("stayRefunds.approve", {
+  permission: "dispute:resolve",
   args: { requestId: v.id("stayRefundRequests"), note: v.string(), amount: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const { me, r, stay } = await openRequest(ctx, args.requestId);

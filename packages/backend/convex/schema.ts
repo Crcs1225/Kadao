@@ -192,6 +192,8 @@ export default defineSchema({
   profiles: defineTable({
     tenantId: v.id("tenants"),
     userId: v.union(v.id("users"), v.null()),
+    /** Assigned only by a trusted migration, never from a client-supplied identity. */
+    clerkTokenIdentifier: v.optional(v.string()),
     username: v.string(),
     name: v.string(),
     phone: v.union(v.string(), v.null()),
@@ -206,6 +208,7 @@ export default defineSchema({
     emergencyContact: v.optional(v.object({ name: v.string(), relationship: v.string(), phone: v.string() })),
   })
     .index("by_userId", ["userId"])
+    .index("by_clerkTokenIdentifier", ["clerkTokenIdentifier"])
     .index("by_username", ["username"])
     .index("by_tenantId", ["tenantId"]),
 

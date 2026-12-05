@@ -1,3 +1,4 @@
+import { clerkMiddleware } from "@clerk/nextjs/server";
 import { api } from "@kadao/backend/api";
 import { fetchQuery } from "convex/nextjs";
 import { NextResponse } from "next/server";
@@ -11,7 +12,7 @@ const CONSOLE_HOME = "/console";
 /** Public site pages (plus each guide's profile, /guides/<id>). "/resorts" and "/restaurants" are public lists (plus /restaurants/<id>); the owner consoles are "/resort" and "/restaurant". */
 const PUBLIC_PAGES = new Set(["/", "/discover", "/resorts", "/restaurants", "/guides", "/about", "/terms", "/privacy", "/refunds", "/cookies", "/robots.txt", "/sitemap.xml"]);
 
-export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated }) => {
+async function authorize(request: import("next/server").NextRequest, { getToken, isAuthenticated }: { getToken: () => Promise<string | null | undefined>; isAuthenticated: () => Promise<boolean> }) {
   const pathname = request.nextUrl.pathname;
   // Landing pages of emailed links: opened from a tourist's inbox, before any sign-in.
   if (EMAIL_LINK_PAGES.has(pathname)) return;
@@ -31,7 +32,7 @@ export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated
   if (!section && !isSignIn && !isConsoleHome) return;
 
   const token = await getToken();
-  if (!token) return isSignIn ? undefined : nextjsProxyRedirect(request, "/sign-in");
+  if (!token) throw new Error("Missing Convex session token");
   const profile = await fetchQuery(api.me.profile, {}, { token });
   if (isSignIn || isConsoleHome) {
     if (profile && !profile.suspended) {
@@ -48,7 +49,30 @@ export default convexAuthNextjsProxy(async (request, { getToken, isAuthenticated
       headers: { "Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8" },
     });
   }
+}
+
+const legacyProxy = convexAuthNextjsProxy((request, session) =>
+  authorize(request, {
+    ...session,
+    isAuthenticated: async () => Boolean(await session.getToken()) && await session.isAuthenticated(),
+  }),
+);
+const clerkProxy = clerkMiddleware(async (auth, request) => {
+  if (/^\/(?:sign-in|sign-up)\/clerk(?:\/|$)/.test(request.nextUrl.pathname)) return;
+  const session = await auth();
+  if (!session.userId) return legacyProxy(request);
+  try {
+    return await authorize(request, {
+      isAuthenticated: async () => true,
+      getToken: () => session.getToken({ template: "convex" }),
+    });
+  } catch {
+    if (request.nextUrl.pathname === CONSOLE_HOME && request.nextUrl.searchParams.has("authError")) return;
+    return nextjsProxyRedirect(request, "/console?authError=1");
+  }
 });
+
+export default process.env.KADAO_WEB_CLERK === "true" ? clerkProxy : legacyProxy;
 
 export const config = {
   // Auth handlers set their own cookies. The image optimizer fetches public assets without a session.
