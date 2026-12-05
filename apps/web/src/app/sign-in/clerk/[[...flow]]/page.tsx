@@ -1,7 +1,7 @@
 import { SignIn } from "@clerk/nextjs";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ClerkLogin } from "@/features/auth/clerk-login";
+import { ClerkGoogleCallback, ClerkLogin } from "@/features/auth/clerk-login";
 import { ClerkRecovery } from "@/features/auth/clerk-recovery";
 import { touristReturnPath } from "@/lib/consoles";
 
@@ -26,6 +26,7 @@ async function ClerkForm({ params, searchParams }: RouteProps) {
     );
   }
   if (flow?.[0] === "recover" && flow.length === 1) return <ClerkRecovery query={query} />;
+  if (flow?.[0] === "google-callback" && flow.length === 1) return <ClerkGoogleCallback query={query} />;
   if (flow?.length) notFound();
   return <ClerkLogin query={query} />;
 }

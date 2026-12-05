@@ -2,18 +2,22 @@ import {
   AlertTriangle,
   Building2,
   Car,
-  CheckCircle2,
   ChevronRight,
   Hash,
   Map as MapIcon,
+  Navigation,
+  Route,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Star,
   Users,
+  Utensils,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { btn } from "@/components/ui/button-styles";
+import { cn } from "@/lib/cn";
 
 import { FareCheck } from "./fare-check";
 
@@ -25,6 +29,12 @@ export function LandingPage() {
   return (
     <>
       <Hero />
+      <section id="fares" className="bg-cream px-4 py-10 sm:px-6" aria-labelledby="fare-heading">
+        <div className="mx-auto max-w-4xl">
+          <h2 id="fare-heading" className="mb-4 text-2xl font-extrabold tracking-tight text-ink">Check your TODA fare</h2>
+          <FareCheck />
+        </div>
+      </section>
       <Services />
       <Safety />
       <HowItWorks />
@@ -33,68 +43,54 @@ export function LandingPage() {
   );
 }
 
+const HERO_SERVICES = [
+  { label: "Rides", href: "/dashboard/book", icon: Car, tone: "bg-primary/20" },
+  { label: "Stays", href: "/resorts", icon: Building2, tone: "bg-accent/70" },
+  { label: "Food preorder", href: "/restaurants", icon: Utensils, tone: "bg-pink" },
+  { label: "Local guides", href: "/guides", icon: MapIcon, tone: "bg-cream" },
+  { label: "Tours", href: "/discover#tours", icon: Route, tone: "bg-accent/50" },
+] as const;
+
 function Hero() {
   return (
-    <section className="px-4 pb-20 pt-12 sm:px-6 sm:pb-32 sm:pt-20">
-      <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-2 lg:gap-16">
-        <div className="space-y-7">
-          <p className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/20 px-4 py-2">
-            <Sparkles size={16} className="text-primary" aria-hidden />
-            <span className="text-xs font-bold uppercase tracking-wider text-primary sm:text-sm">Coming to Bolinao, Pangasinan</span>
-          </p>
-          <h1 className="text-5xl font-extrabold leading-[1.05] tracking-tight text-ink sm:text-6xl lg:text-7xl">
-            Explore Bolinao <br />
-            <span className="bg-gradient-to-br from-primary to-accent bg-clip-text text-transparent">your way.</span>
+    <section className="relative isolate overflow-hidden bg-cream text-ink" aria-labelledby="hero-title">
+      <Image
+        src="/landing/bolinao-coast.webp"
+        alt=""
+        fill
+        preload
+        sizes="100vw"
+        className="-z-20 object-cover object-[72%_center]"
+      />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#FFF4F4_0%,#FFF4F4_53%,#FFD6E0e8_65%,transparent_88%)] lg:bg-[linear-gradient(180deg,#FFF4F4e8,transparent_26%),linear-gradient(90deg,#FFF4F4_2%,#FFF4F4fa_30%,#FFD6E0dc_42%,#BDB2FF50_57%,transparent_72%)]" />
+      <div className="mx-auto max-w-7xl px-5 pb-[clamp(11rem,42vw,20rem)] pt-24 sm:px-8 sm:pt-32 lg:flex lg:min-h-[min(48rem,100svh)] lg:items-center lg:pb-24 lg:pt-36">
+        <div className="max-w-xl">
+          <Badge className="mb-4 gap-2 bg-pink/80 px-3 py-1.5 font-extrabold tracking-wide sm:text-sm">
+            <span className="size-2 rounded-full bg-primary" aria-hidden /> Starting in Bolinao, Pangasinan
+          </Badge>
+          <h1 id="hero-title" className="text-[clamp(2.6rem,5.25vw,5.35rem)] font-extrabold leading-[0.98] tracking-[-0.065em]">
+            Plan less.<br /><span className="text-primary">Travel more.</span>
           </h1>
-          <p className="max-w-lg text-lg leading-relaxed text-muted">
-            Book TODA tricycle rides and tours at the official fares, and find resorts with their permit status shown. Pay only a small booking fee online. The fare
-            goes to your driver in cash.
+          <p className="mt-5 max-w-md text-base font-medium leading-relaxed text-ink/80 sm:mt-6 sm:text-lg">
+            Book local rides, stays, meals and guided experiences in one place. Spend more of your trip exploring.
           </p>
-
-          <FareCheck />
-
-          <ul className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-sm text-muted">
-            <li className="flex items-center gap-2">
-              <CheckCircle2 size={16} className="text-success" aria-hidden /> Official TODA fares
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 size={16} className="text-success" aria-hidden /> Fair rotation for drivers
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 size={16} className="text-success" aria-hidden /> SOS on every trip
-            </li>
-          </ul>
-        </div>
-
-        <div className="relative">
-          <div className="group relative z-10 aspect-[4/5] overflow-hidden rounded-[3rem] shadow-2xl">
-            <Image
-              src="/landing/hero-beach.jpg"
-              alt="Sandy beach at sunset"
-              fill
-              priority
-              sizes="(min-width: 1024px) 40vw, 100vw"
-              className="object-cover transition-transform duration-700 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-primary/40 to-transparent" />
-            <div className="absolute inset-x-4 bottom-4 flex items-center justify-between gap-3 rounded-3xl border border-white/40 bg-white/75 p-4 backdrop-blur-md sm:inset-x-8 sm:bottom-8 sm:p-6">
-              <div className="flex items-center gap-3 sm:gap-4">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white">
-                  <ShieldCheck size={24} className="text-success" aria-hidden />
-                </span>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-widest text-muted">Verified driver</p>
-                  <p className="font-bold text-ink">Approved by the TODA</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-xs font-bold uppercase text-muted">Fare</p>
-                <p className="font-bold text-primary">Shown first</p>
-              </div>
-            </div>
-          </div>
-          <div aria-hidden className="absolute -right-10 -top-10 size-32 rounded-full bg-pink opacity-70 mix-blend-multiply blur-xl" />
-          <div aria-hidden className="absolute -bottom-10 -left-10 size-32 rounded-full bg-accent opacity-70 mix-blend-multiply blur-xl" />
+          <nav aria-label="Explore Kadao services" className="mt-6">
+            <ul className="grid max-w-[27rem] grid-cols-5 gap-2 sm:gap-3">
+              {HERO_SERVICES.map(({ label, href, icon: Icon, tone }) => (
+                <li key={href}>
+                  <Link href={href} className="group flex h-full flex-col items-center gap-2 rounded-input text-center text-[11px] font-bold leading-tight sm:text-xs">
+                    <span className={`grid size-11 place-items-center rounded-input transition group-hover:brightness-95 sm:size-13 ${tone}`}>
+                      <Icon size={22} aria-hidden />
+                    </span>
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <Link href="/discover" className={cn(btn.primary, "mt-7 inline-flex min-h-12 items-center gap-2 px-5 py-3 shadow-cta transition-colors sm:px-6 sm:text-base md:min-h-12")}>
+            <Navigation size={18} aria-hidden /> Explore with Kadao <ChevronRight size={18} aria-hidden />
+          </Link>
         </div>
       </div>
     </section>
@@ -289,7 +285,7 @@ function AppCta() {
                 <span className="block text-lg font-bold leading-tight">Coming soon</span>
               </span>
             </span>
-            <Link href="/sign-in" className="flex items-center gap-2 rounded-2xl border-2 border-white/70 px-7 py-4 font-bold text-white transition-colors hover:bg-white/10">
+            <Link href="/sign-in" className="flex items-center gap-2 rounded-input border-2 border-white/70 px-7 py-4 font-bold text-white transition-colors hover:bg-white/10">
               Sign in <ChevronRight size={18} aria-hidden />
             </Link>
           </div>

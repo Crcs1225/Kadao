@@ -4,16 +4,34 @@ import { api } from "@kadao/backend/api";
 import { useConvexAuth, useQuery } from "convex/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
 
 import { NavDrawer } from "@/components/ui/mobile-drawer";
+import { btn } from "@/components/ui/button-styles";
 import { TouristAccountMenu } from "@/features/tourist/tourist-account-menu";
 import { CartButton } from "@/features/restaurants/cart-button";
+import { cn } from "@/lib/cn";
 
 import { Logo, SITE_NAV } from "./site-nav";
+
+function subscribeToScroll(update: () => void) {
+  window.addEventListener("scroll", update, { passive: true });
+  return () => window.removeEventListener("scroll", update);
+}
+
+function isScrolled() {
+  return window.scrollY > 24;
+}
+
+function initialScroll() {
+  return false;
+}
 
 /** Public site header: page links, staff sign-in and the app call-to-action. Phones get a slide-in drawer. */
 export function SiteHeader() {
   const pathname = usePathname();
+  const scrolled = useSyncExternalStore(subscribeToScroll, isScrolled, initialScroll);
+  const home = pathname === "/";
   const { isAuthenticated, isLoading } = useConvexAuth();
   const signedInProfile = useQuery(api.me.profile, isAuthenticated ? {} : "skip");
   const profile = isLoading ? undefined : isAuthenticated ? signedInProfile : null;
@@ -21,10 +39,10 @@ export function SiteHeader() {
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-white">
-      <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:h-20 sm:px-6" aria-label="Main">
+    <header className={`sticky top-0 z-50 ${home ? "-mb-16 px-2 sm:-mb-20 sm:px-4" : "border-b border-line bg-white"}`}>
+      <nav className={`mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 border px-4 motion-safe:transition-[background-color,border-color,box-shadow] sm:h-20 sm:px-6 ${home && scrolled ? "rounded-2xl border-white/90 bg-white/95 shadow-lg shadow-sky-950/10 backdrop-blur-lg" : "border-transparent"}`} aria-label="Main">
         <Logo />
-        <div className="hidden items-center gap-5 md:flex lg:gap-10">
+        <div className="hidden items-center gap-6 lg:flex xl:gap-10">
           {SITE_NAV.map((n) => (
             <Link
               key={n.href}
@@ -39,10 +57,10 @@ export function SiteHeader() {
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           {tourist ? <TouristAccountMenu name={tourist.name} showDashboard /> : profile !== undefined && (
             <>
-              <Link href="/sign-in" className="hidden px-3 py-2 font-semibold text-ink transition-colors hover:text-primary md:block">
+              <Link href="/sign-in" className={cn(btn.outline, "hidden items-center whitespace-nowrap bg-white/80 transition-colors hover:bg-white md:inline-flex md:min-h-11")}>
                 Sign in
               </Link>
-              <Link href="/#app" className="hidden rounded-full bg-primary px-5 py-2.5 font-semibold text-white transition-all hover:shadow-lg hover:shadow-primary/30 sm:block">
+              <Link href="/#app" className={cn(btn.primary, "hidden items-center whitespace-nowrap px-5 transition-colors sm:inline-flex md:min-h-11")}>
                 Get the app
               </Link>
             </>
@@ -51,13 +69,13 @@ export function SiteHeader() {
           <NavDrawer
             brand={<Logo />}
             label="Main"
-            hideAt="md"
+            hideAt="lg"
             footer={profile !== undefined && !tourist ? (
               <div className="flex flex-col gap-3">
-                <Link href="/sign-in" className="flex min-h-12 items-center justify-center rounded-full border border-line font-semibold text-ink">
+                <Link href="/sign-in" className={cn(btn.outline, "flex min-h-12 items-center justify-center hover:bg-cream")}>
                   Sign in
                 </Link>
-                <Link href="/#app" className="flex min-h-12 items-center justify-center rounded-full bg-primary font-semibold text-white">
+                <Link href="/#app" className={cn(btn.primary, "flex min-h-12 items-center justify-center")}>
                   Get the app
                 </Link>
               </div>

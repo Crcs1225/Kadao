@@ -1,12 +1,26 @@
 ﻿"use client";
 
-import { useSignIn } from "@clerk/nextjs";
+import { HandleSSOCallback, useSignIn } from "@clerk/nextjs";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AuthButton, AuthField } from "@/components/ui/auth-controls";
 import { AuthError, useAuthAction, VerificationForm } from "./auth-flow-controls";
 import { AuthHeading, AuthShell } from "./auth-shell";
 import { leaveTo } from "@/lib/leave-to";
+
+export function ClerkGoogleCallback({ query }: { query: string }) {
+  return (
+    <AuthShell layout="login">
+      <AuthHeading title="Connecting your Google account">Please wait while Kadao finishes signing you in.</AuthHeading>
+      <HandleSSOCallback
+        navigateToApp={({ session, decorateUrl }) => leaveTo(decorateUrl(session?.currentTask ? `/sign-in/clerk/managed${query}` : `/console${query}`))}
+        navigateToSignIn={() => leaveTo(`/sign-in/clerk/managed${query}`)}
+        navigateToSignUp={() => leaveTo(`/sign-up/clerk/managed${query}`)}
+      />
+      <Link href={`/sign-in/clerk${query}`} className="text-sm font-bold text-blue-800 underline">Back to sign-in</Link>
+    </AuthShell>
+  );
+}
 
 export function ClerkLogin({ query }: { query: string }) {
   const { signIn, fetchStatus } = useSignIn();
@@ -76,7 +90,7 @@ export function ClerkLogin({ query }: { query: string }) {
           await advance();
         }, "That code didn't work. Check it and try again.")} />
       </> : <>
-        <AuthHeading title="Welcome back">Sign in to pick up where you left off in Bolinao.</AuthHeading>
+        <AuthHeading title="Welcome back">Sign in to your Kadao account to continue.</AuthHeading>
         <form onSubmit={submit} className="space-y-4">
           <AuthField label="Email address" type="email" autoComplete="username" autoCapitalize="none" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           <AuthField label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -84,6 +98,15 @@ export function ClerkLogin({ query }: { query: string }) {
           <AuthError>{action.error}</AuthError>
           <AuthButton type="submit" className="w-full" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</AuthButton>
         </form>
+        <button type="button" disabled={pending} className="min-h-12 w-full rounded-input border border-line bg-white px-4 text-sm font-bold text-ink hover:bg-cream disabled:opacity-50" onClick={() => void action.run(async () => {
+          const { error } = await signIn.sso({
+            strategy: "oauth_google",
+            redirectUrl: `/console${query}`,
+            redirectCallbackUrl: `/sign-in/clerk/google-callback${query}`,
+          });
+          if (error) throw error;
+          if (signIn.status === "needs_second_factor" || signIn.status === "needs_client_trust") await advance();
+        }, "Google sign-in couldn't start. Try again or sign in with email.")}>Continue with Google</button>
         <p className="text-center text-sm text-muted">New to Kadao? <Link href={`/sign-up/clerk${query}`} className="font-bold text-blue-800 underline">Create an account</Link></p>
       </>}
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-line pt-4 text-xs font-semibold text-muted">

@@ -9,5 +9,5 @@ export const metadata: Metadata = { alternates: { canonical: "/discover" },
 };
 
 export default function Page() {
-  return <PublicCatalogGate needsPricing><DiscoverPage /></PublicCatalogGate>;
+  return <PublicCatalogGate><DiscoverPage /></PublicCatalogGate>;
 }

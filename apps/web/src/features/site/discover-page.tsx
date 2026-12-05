@@ -22,19 +22,22 @@ const CATEGORY: Record<string, { icon: LucideIcon; label: string; tint: string }
 export function DiscoverPage() {
   const onDate = manilaToday();
   const spots = useQuery(api.catalog.spots, { tenantSlug: TENANT });
-  const fares = useQuery(api.catalog.destinations, { tenantSlug: TENANT, onDate });
-  const tours = useQuery(api.catalog.tours, { tenantSlug: TENANT, onDate });
+  const launch = useQuery(api.catalog.launchStatus, { tenantSlug: TENANT });
+  const fares = useQuery(api.catalog.destinations, launch?.faresReady ? { tenantSlug: TENANT, onDate } : "skip");
+  const tours = useQuery(api.catalog.tours, launch?.settingsReady ? { tenantSlug: TENANT, onDate } : "skip");
   const fareOf = new Map(fares?.destinations.map((d) => [d.slug, d.fare]));
 
   return (
     <>
       <PageHero eyebrow="Discover Bolinao" title="Beaches, falls and caves," accent="one ride away.">
-        Every spot below shows the official TODA fare from the Poblacion terminal. The fare is paid in cash to your driver; only a small booking fee is paid online.
+        Find places to visit around Bolinao and check the official TODA fare from the Poblacion terminal when available.
       </PageHero>
 
-      <Band title="Places to go" intro="Fares come from the LGU-approved fare table in force today.">
+      <Band title="Places to go" intro={launch?.faresReady ? "Fares come from the LGU-approved fare table in force today." : "Official fares will appear here after approval."}>
         {spots === undefined ? (
           <Loading label="Loading places…" />
+        ) : spots.length === 0 ? (
+          <p className="text-sm text-muted">Destination listings are being prepared.</p>
         ) : (
           <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {spots.map((s) => {
@@ -74,8 +77,12 @@ export function DiscoverPage() {
       </Band>
 
       <Band id="tours" tint="bg-transparent" title="Tour packages" intro="A TODA driver takes you around the stops in one trip. The package price is cash to the driver; the tour service fee is paid online.">
-        {tours === undefined ? (
+        {launch?.settingsReady === false ? (
+          <p className="text-sm text-muted">Tour prices and booking details are being prepared.</p>
+        ) : tours === undefined ? (
           <Loading label="Loading tours…" />
+        ) : tours.length === 0 ? (
+          <p className="text-sm text-muted">No tour packages are listed yet.</p>
         ) : (
           <ul className="grid gap-6 lg:grid-cols-3">
             {tours.map((t) => (

@@ -10,7 +10,7 @@ export const card = "rounded-[2rem] border border-white/60 bg-white/80 p-6 shado
 
 export const button = {
   primary:
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-5 font-bold text-white shadow-cta transition-colors hover:bg-[#2563eb] disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-5 font-bold text-white shadow-cta transition-colors hover:bg-primary/85 disabled:cursor-not-allowed disabled:opacity-50",
   outline: "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 font-semibold text-ink hover:bg-cream disabled:opacity-50",
   danger: "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-danger px-5 font-bold text-white disabled:opacity-50",
 };

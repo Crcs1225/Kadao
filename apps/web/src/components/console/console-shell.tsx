@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { Bell, BedDouble, Building2, CalendarDays, Car, ChartNoAxesColumn, ClipboardList, KeyRound, LayoutDashboard, LogOut, MessageSquare, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,6 +13,9 @@ import { SidebarGroup } from "@/components/ui/sidebar-group";
 import { manilaToday } from "@/lib/format";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { AppIcon } from "@/components/ui/app-icon";
+import { PageLoading } from "@/components/ui/loading";
+import { btn } from "@/components/ui/button-styles";
+import { cn } from "@/lib/cn";
 
 /**
  * Console layout. Desktop: a fixed left sidebar. Phone and small tablet: a top bar whose menu
@@ -21,6 +24,30 @@ import { AppIcon } from "@/components/ui/app-icon";
 export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isResortRoute = pathname === "/resort" || pathname.startsWith("/resort/");
+  const shell = <ConsoleLayout pathname={pathname} isResortRoute={isResortRoute}>{children}</ConsoleLayout>;
+  return isResortRoute ? <ResortSessionGate>{shell}</ResortSessionGate> : shell;
+}
+
+function ResortSessionGate({ children }: { children: React.ReactNode }) {
+  const { isLoading, isAuthenticated } = useConvexAuth();
+  if (isLoading) return <PageLoading fullScreen label="Checking your resort session…" />;
+  if (isAuthenticated) return children;
+
+  return (
+    <main className="grid min-h-dvh flex-1 place-items-center bg-cream p-4">
+      <div className="w-full max-w-md rounded-card bg-white p-6 shadow-soft sm:p-8">
+        <h1 className="text-xl font-bold text-ink">Sign in to your resort dashboard</h1>
+        <p className="mt-2 text-sm text-muted">Kadao couldn’t verify your session. Sign in to continue.</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Link href="/sign-in?staff=1" className={cn(btn.primary, "inline-flex items-center md:min-h-11")}>Sign in</Link>
+          <SignOutButton className="min-h-11 rounded-input border border-line px-4 text-sm font-semibold text-ink hover:bg-cream">Clear session</SignOutButton>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function ConsoleLayout({ children, pathname, isResortRoute }: { children: React.ReactNode; pathname: string; isResortRoute: boolean }) {
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const profile = useQuery(api.me.profile, isAdminRoute ? "skip" : {});
   const resort = useQuery(api.businessDashboard.resort, isResortRoute && profile?.activeRole === "resort" ? { today: manilaToday() } : "skip");

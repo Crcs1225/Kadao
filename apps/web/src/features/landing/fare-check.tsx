@@ -7,6 +7,8 @@ import { ArrowRight, MapPin, Navigation } from "lucide-react";
 import { useState } from "react";
 
 import { PublicCatalogGate } from "@/features/site/public-catalog-gate";
+import { btn } from "@/components/ui/button-styles";
+import { cn } from "@/lib/cn";
 import { manilaToday } from "@/lib/format";
 
 const TENANT = "bolinao";
@@ -65,7 +67,7 @@ function FareQuoteForm() {
         </label>
         <a
           href="#app"
-          className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-primary px-6 font-bold text-white shadow-cta transition-colors hover:bg-[#2563eb]"
+          className={cn(btn.primary, "flex min-h-14 items-center justify-center gap-2 px-6 shadow-cta transition-colors md:min-h-14")}
         >
           Book in the app <ArrowRight size={18} aria-hidden />
         </a>

@@ -4,9 +4,10 @@ import { OTPInput, REGEXP_ONLY_DIGITS } from "input-otp";
 import { Eye, EyeOff } from "lucide-react";
 import { useId, useState, type ComponentProps } from "react";
 import { cn } from "@/lib/cn";
+import { btn } from "./button-styles";
 
 export function AuthButton({ className, ...props }: ComponentProps<"button">) {
-  return <button data-slot="button" className={cn("min-h-12 rounded-input bg-primary px-5 py-3 font-bold text-ink shadow-cta hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50", className)} {...props} />;
+  return <button data-slot="button" className={cn(btn.primary, "min-h-12 px-5 py-3 shadow-cta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:min-h-12", className)} {...props} />;
 }
 
 export function AuthField({ label, className, type = "text", ...props }: ComponentProps<"input"> & { label: string }) {

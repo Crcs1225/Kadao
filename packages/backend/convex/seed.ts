@@ -642,6 +642,76 @@ export const run = internalMutation({
   },
 });
 
+// Coordinates are approximate (demo). Ratings and review counts are sample values.
+type Spot = {
+  slug: string; name: string; fare: number; tagline: string; description: string;
+  category: "beach" | "falls" | "landmark" | "cave" | "town"; rating: number; reviewCount: number;
+  entryFee: number | null; openHours: string; featured: boolean; lat: number; lng: number;
+};
+const BOLINAO_DEMO_SPOTS: Spot[] = [
+  { slug: "patar", name: "Patar Beach", fare: 50, tagline: "Golden sand and sunsets", category: "beach", rating: 4.8, reviewCount: 1200, entryFee: 20, openHours: "5:00 AM - 7:00 PM", featured: true, lat: 16.3352, lng: 119.7957,
+    description: "A long stretch of fine golden sand on Bolinao's west coast, known for calm mornings and wide sunsets over the South China Sea." },
+  { slug: "lighthouse", name: "Cape Bolinao Lighthouse", fare: 60, tagline: "Historic landmark view", category: "landmark", rating: 4.9, reviewCount: 860, entryFee: null, openHours: "6:00 AM - 6:00 PM", featured: true, lat: 16.3339, lng: 119.7836,
+    description: "One of the tallest lighthouses in the Philippines, built in 1905, with sweeping views of Patar and the coastline." },
+  { slug: "falls", name: "Bolinao Falls", fare: 80, tagline: "Turquoise fresh waters", category: "falls", rating: 4.7, reviewCount: 940, entryFee: 30, openHours: "7:00 AM - 5:00 PM", featured: true, lat: 16.3079, lng: 119.8573,
+    description: "A series of falls with clear turquoise pools inland from the coast, best visited in the morning." },
+  { slug: "enchanted-cave", name: "Enchanted Cave", fare: 50, tagline: "Swim in a cave pool", category: "cave", rating: 4.6, reviewCount: 710, entryFee: 150, openHours: "7:00 AM - 6:00 PM", featured: false, lat: 16.3432, lng: 119.7905,
+    description: "A limestone cave with a natural spring-fed pool you can swim in." },
+  { slug: "st-james", name: "St. James the Great Parish", fare: 30, tagline: "Centuries-old stone church", category: "landmark", rating: 4.7, reviewCount: 420, entryFee: null, openHours: "6:00 AM - 7:00 PM", featured: false, lat: 16.3881, lng: 119.8943,
+    description: "A Spanish-era stone church in the town proper, one of the oldest in Pangasinan." },
+  { slug: "poblacion", name: "Bolinao Town Proper", fare: 30, tagline: "Market, food and terminal", category: "town", rating: 4.4, reviewCount: 300, entryFee: null, openHours: "Open all day", featured: false, lat: 16.3885, lng: 119.8936,
+    description: "The town center with the public market, food stalls and the TODA terminal." },
+];
+
+/** Prepare an editable first fare table without activating demo fares or financial settings. */
+export const initialBolinaoFareDraft = internalMutation({
+  args: {},
+  returns: v.object({ created: v.boolean(), version: v.number(), destinationsAdded: v.number() }),
+  handler: async (ctx) => {
+    const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", BOLINAO_PILOT.id)).unique();
+    if (!tenant) throw new Error("Initialize the Bolinao catalog first.");
+    const existing = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
+    if (existing) return { created: false, version: existing.version, destinationsAdded: 0 };
+
+    let destinationsAdded = 0;
+    const entries = [];
+    for (const spot of BOLINAO_DEMO_SPOTS) {
+      const destination = await ctx.db.query("destinations")
+        .withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id).eq("slug", spot.slug)).unique();
+      if (!destination) {
+        await ctx.db.insert("destinations", {
+          tenantId: tenant._id,
+          slug: spot.slug,
+          name: spot.name,
+          tagline: spot.tagline,
+          description: spot.description,
+          category: spot.category,
+          photoKey: spot.slug,
+          rating: 0,
+          reviewCount: 0,
+          entryFee: null,
+          openHours: "Confirm hours locally",
+          featured: false,
+          lat: spot.lat,
+          lng: spot.lng,
+        });
+        destinationsAdded++;
+      }
+      entries.push({ destinationSlug: spot.slug, destinationName: destination?.name ?? spot.name, fare: pesos(spot.fare) });
+    }
+
+    await ctx.db.insert("fareTables", {
+      tenantId: tenant._id,
+      version: 1,
+      effectiveFrom: localDate(Date.now()),
+      lguApprovalRef: null,
+      lguNote: "Example amounts. Verify each fare and destination before submitting for approval.",
+      entries,
+    });
+    return { created: true, version: 1, destinationsAdded };
+  },
+});
+
 /** Insert the Bolinao demo tenant. Expects an empty database (see wipeAll). */
 export async function seedDemo(ctx: MutationCtx) {
     const tenantId = await ctx.db.insert("tenants", {
@@ -665,28 +735,8 @@ export async function seedDemo(ctx: MutationCtx) {
       settings: pilotSettings,
     });
 
-    // Coordinates are approximate (demo). Ratings and review counts are sample values.
-    type Spot = {
-      slug: string; name: string; fare: number; tagline: string; description: string;
-      category: "beach" | "falls" | "landmark" | "cave" | "town"; rating: number; reviewCount: number;
-      entryFee: number | null; openHours: string; featured: boolean; lat: number; lng: number;
-    };
-    const spots: Spot[] = [
-      { slug: "patar", name: "Patar Beach", fare: 50, tagline: "Golden sand and sunsets", category: "beach", rating: 4.8, reviewCount: 1200, entryFee: 20, openHours: "5:00 AM - 7:00 PM", featured: true, lat: 16.3352, lng: 119.7957,
-        description: "A long stretch of fine golden sand on Bolinao's west coast, known for calm mornings and wide sunsets over the South China Sea." },
-      { slug: "lighthouse", name: "Cape Bolinao Lighthouse", fare: 60, tagline: "Historic landmark view", category: "landmark", rating: 4.9, reviewCount: 860, entryFee: null, openHours: "6:00 AM - 6:00 PM", featured: true, lat: 16.3339, lng: 119.7836,
-        description: "One of the tallest lighthouses in the Philippines, built in 1905, with sweeping views of Patar and the coastline." },
-      { slug: "falls", name: "Bolinao Falls", fare: 80, tagline: "Turquoise fresh waters", category: "falls", rating: 4.7, reviewCount: 940, entryFee: 30, openHours: "7:00 AM - 5:00 PM", featured: true, lat: 16.3079, lng: 119.8573,
-        description: "A series of falls with clear turquoise pools inland from the coast, best visited in the morning." },
-      { slug: "enchanted-cave", name: "Enchanted Cave", fare: 50, tagline: "Swim in a cave pool", category: "cave", rating: 4.6, reviewCount: 710, entryFee: 150, openHours: "7:00 AM - 6:00 PM", featured: false, lat: 16.3432, lng: 119.7905,
-        description: "A limestone cave with a natural spring-fed pool you can swim in." },
-      { slug: "st-james", name: "St. James the Great Parish", fare: 30, tagline: "Centuries-old stone church", category: "landmark", rating: 4.7, reviewCount: 420, entryFee: null, openHours: "6:00 AM - 7:00 PM", featured: false, lat: 16.3881, lng: 119.8943,
-        description: "A Spanish-era stone church in the town proper, one of the oldest in Pangasinan." },
-      { slug: "poblacion", name: "Bolinao Town Proper", fare: 30, tagline: "Market, food and terminal", category: "town", rating: 4.4, reviewCount: 300, entryFee: null, openHours: "Open all day", featured: false, lat: 16.3885, lng: 119.8936,
-        description: "The town center with the public market, food stalls and the TODA terminal." },
-    ];
-    for (const { fare: _fare, ...spot } of spots) await ctx.db.insert("destinations", { tenantId, photoKey: spot.slug, ...spot });
-    const destinations = spots.map((s) => [s.slug, s.name, s.fare] as const);
+    for (const { fare: _fare, ...spot } of BOLINAO_DEMO_SPOTS) await ctx.db.insert("destinations", { tenantId, photoKey: spot.slug, ...spot });
+    const destinations = BOLINAO_DEMO_SPOTS.map((s) => [s.slug, s.name, s.fare] as const);
     await ctx.db.insert("fareTables", {
       tenantId,
       version: 1,
