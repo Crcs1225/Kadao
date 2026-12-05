@@ -1,3 +1,4 @@
+import { PublicCatalogGate } from "@/features/site/public-catalog-gate";
 import type { Metadata } from "next";
 
 import { DiscoverPage } from "@/features/site/discover-page";
@@ -8,5 +9,5 @@ export const metadata: Metadata = { alternates: { canonical: "/discover" },
 };
 
 export default function Page() {
-  return <DiscoverPage />;
+  return <PublicCatalogGate needsPricing><DiscoverPage /></PublicCatalogGate>;
 }

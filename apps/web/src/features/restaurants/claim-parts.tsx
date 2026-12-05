@@ -3,7 +3,7 @@
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { MAX_CLAIM_PHOTOS } from "@kadao/core";
-import { useMutation } from "convex/react";
+import { useAction as useConvexAction } from "convex/react";
 import { ImagePlus, X } from "lucide-react";
 import { useState } from "react";
 
@@ -21,12 +21,10 @@ export const CLAIM_STATUS: Record<string, { label: string; tone: "warning" | "su
 
 /** Upload chosen images to storage (claim photos are private: only the customer, the restaurant and Kadao see them). */
 export function usePhotoUpload() {
-  const getUrl = useMutation(api.restaurantClaims.generateUploadUrl);
+  const uploadMedia = useConvexAction(api.media.upload);
   return async (file: File): Promise<Id<"_storage">> => {
     if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) throw new UserFacingError("Choose a photo (JPG or PNG) under 5 MB.");
-    const res = await fetch(await getUrl({}), { method: "POST", headers: { "Content-Type": file.type }, body: file });
-    if (!res.ok) throw new UserFacingError("The photo could not be uploaded. Try again.");
-    return ((await res.json()) as { storageId: Id<"_storage"> }).storageId;
+    return await uploadMedia({ purpose: "restaurant_claim", bytes: await file.arrayBuffer(), mime: file.type });
   };
 }
 

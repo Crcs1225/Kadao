@@ -1,3 +1,4 @@
+import { attachOwnedUpload } from "./media";
 import { permitNoticeDue } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
@@ -27,15 +28,6 @@ async function deleteFile(ctx: MutationCtx, id: Id<"_storage"> | undefined) {
 
 // ───────────────────────── owner ─────────────────────────
 
-export const uploadUrl = mutation({
-  args: {},
-  returns: v.string(),
-  handler: async (ctx) => {
-    await ownResort(ctx);
-    return await ctx.storage.generateUploadUrl();
-  },
-});
-
 /** The owner's permit: what is on file, and an upload waiting for (or rejected by) the admin. */
 export const mine = query({
   args: {},
@@ -59,9 +51,9 @@ export const submit = mutation({
     const meta = await ctx.db.system.get("_storage", args.fileId);
     const type = meta?.contentType ?? "";
     if (!meta || meta.size > MAX_PERMIT_BYTES || !(type.startsWith("image/") || type === "application/pdf")) {
-      if (meta) await ctx.storage.delete(args.fileId);
       throw new ConvexError({ code: "invalid_permit_file" });
     }
+    if (resort.permitUpload?.fileId !== args.fileId) await attachOwnedUpload(ctx, args.fileId, me._id, "resort_permit");
     if (!isStayDate(args.expiresOn) || args.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "invalid_permit_expiry" });
     if (resort.permitUpload && resort.permitUpload.fileId !== args.fileId) await deleteFile(ctx, resort.permitUpload.fileId);
     await ctx.db.patch("resorts", resort._id, { permitUpload: { fileId: args.fileId, expiresOn: args.expiresOn, submittedAt: Date.now(), status: "submitted" } });

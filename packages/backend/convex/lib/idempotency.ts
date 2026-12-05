@@ -1,6 +1,6 @@
 import type { Permission } from "@kadao/core";
 import { requirePermission, requireProfile } from "./auth";
-import { ConvexError, v, type ObjectType, type PropertyValidators, type Value } from "convex/values";
+import { ConvexError, convexToJson, v, type ObjectType, type PropertyValidators, type Value } from "convex/values";
 
 import { mutation, type MutationCtx } from "../_generated/server";
 
@@ -18,16 +18,18 @@ import { mutation, type MutationCtx } from "../_generated/server";
 const KEY = /^[A-Za-z0-9_-]{16,64}$/;
 export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 
-async function once<R>(ctx: MutationCtx, name: string, key: string, owner: string, run: () => Promise<R>): Promise<R> {
+async function once<R>(ctx: MutationCtx, name: string, key: string, owner: string, args: Value, run: () => Promise<R>): Promise<R> {
   if (!KEY.test(key)) throw new ConvexError({ code: "invalid_idempotency_key" });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(convexToJson(args))));
+  const requestHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const seen = await ctx.db.query("idempotencyKeys").withIndex("by_key", (q) => q.eq("key", key)).unique();
   if (seen) {
     // Same key reused for another call or by another user: refuse rather than leak or mix results.
-    if (seen.owner !== owner || seen.fn !== name) throw new ConvexError({ code: "invalid_idempotency_key" });
+    if (seen.owner !== owner || seen.fn !== name || (seen.requestHash !== undefined && seen.requestHash !== requestHash)) throw new ConvexError({ code: "invalid_idempotency_key" });
     return seen.result as R;
   }
   const result = await run();
-  await ctx.db.insert("idempotencyKeys", { key, owner, fn: name, result: (result ?? null) as Value, createdAt: Date.now() });
+  await ctx.db.insert("idempotencyKeys", { key, owner, fn: name, requestHash, result: (result ?? null) as Value, createdAt: Date.now() });
   return result;
 }
 
@@ -49,7 +51,7 @@ export function idempotentMutation<A extends PropertyValidators, R>(
       // A migrated profile keeps its original retry scope across both providers.
       const owner = profile.userId ?? profile.clerkTokenIdentifier;
       if (!owner) throw new ConvexError({ code: "profile_missing" });
-      return await once(ctx, name, idempotencyKey, owner, run);
+      return await once(ctx, name, idempotencyKey, owner, args as Value, run);
     },
   });
 }

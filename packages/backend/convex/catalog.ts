@@ -5,9 +5,31 @@ import { ConvexError, v } from "convex/values";
 
 import { query, type QueryCtx } from "./_generated/server";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
+import { demoPaymentsEnabled } from "./lib/gateway";
+import { localDate } from "./lib/time";
 import { fareTableFor, settingsInForce, tenantBySlug } from "./lib/tenant";
 
 const tenantArgs = { tenantSlug: v.string(), onDate: v.string() };
+
+/** Public launch status used by the catalog and production readiness check. */
+export const launchStatus = query({
+  args: { tenantSlug: v.string() },
+  returns: v.object({ tenantReady: v.boolean(), settingsReady: v.boolean(), faresReady: v.boolean(), demoPaymentsAvailable: v.boolean() }),
+  handler: async (ctx, { tenantSlug }) => {
+    const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", tenantSlug)).unique();
+    const today = localDate(Date.now());
+    const [settingsReady, faresReady] = tenant ? await Promise.all([
+      settingsInForce(ctx, tenant, today).then(() => true, (error: unknown) => absentLaunchRecord(error, "no_settings_in_force")),
+      fareTableFor(ctx, tenant._id, today).then(() => true, (error: unknown) => absentLaunchRecord(error, "no_fare_table_in_force")),
+    ]) : [false, false];
+    return { tenantReady: tenant !== null, settingsReady, faresReady, demoPaymentsAvailable: demoPaymentsEnabled() };
+  },
+});
+
+function absentLaunchRecord(error: unknown, code: string): false {
+  if (error instanceof ConvexError && typeof error.data === "object" && error.data !== null && "code" in error.data && error.data.code === code) return false;
+  throw error;
+}
 
 /** Destinations with their TODA fare in force on `onDate`. Public: tourists browse before signing in. */
 export const destinations = query({

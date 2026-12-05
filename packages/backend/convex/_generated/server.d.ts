@@ -31,7 +31,9 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly AUTH_EMAIL_FROM: string | undefined;
+  readonly CLERK_JWT_ISSUER_DOMAIN: string | undefined;
   readonly DEMO_MODE: string | undefined;
+  readonly KADAO_LEGACY_EMAIL_DISABLED: string | undefined;
   readonly RESEND_API_KEY: string | undefined;
   readonly SITE_URL: string | undefined;
 };

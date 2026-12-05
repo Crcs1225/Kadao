@@ -1,3 +1,4 @@
+import { attachOwnedUpload } from "./media";
 import { DEFAULT_FULFILLMENT, formatOpeningHours, MENU_CATEGORIES, openingHoursValid, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
@@ -220,10 +221,10 @@ export const setRiderPhoto = mutation({
   args: { riderId: v.id("restaurantRiders"), photoId: v.union(v.id("_storage"), v.null()) },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { restaurant } = await ownRestaurant(ctx);
+    const { me, restaurant } = await ownRestaurant(ctx);
     const rider = await ctx.db.get("restaurantRiders", args.riderId);
     if (!rider || rider.restaurantId !== restaurant._id) throw new ConvexError({ code: "rider_not_found" });
-    await replacePhoto(ctx, rider.photoId, args.photoId);
+    await replacePhoto(ctx, me._id, rider.photoId, args.photoId);
     await ctx.db.patch("restaurantRiders", rider._id, { photoId: args.photoId ?? undefined });
     return null;
   },
@@ -290,36 +291,30 @@ export const updateServices = mutation({
   },
 });
 
-export const generateUploadUrl = mutation({
-  args: {},
-  returns: v.string(),
-  handler: async (ctx) => {
-    await ownRestaurant(ctx);
-    return await ctx.storage.generateUploadUrl();
-  },
-});
-
-async function replacePhoto(ctx: MutationCtx, oldId: Id<"_storage"> | undefined, newId: Id<"_storage"> | null) {
-  if (newId) await assertPhoto(ctx, newId);
+async function replacePhoto(ctx: MutationCtx, profileId: Id<"profiles">, oldId: Id<"_storage"> | undefined, newId: Id<"_storage"> | null) {
+  if (newId && newId !== oldId) {
+    await attachOwnedUpload(ctx, newId, profileId, "restaurant_photo");
+    await assertPhoto(ctx, newId);
+  }
   if (oldId && oldId !== newId) await ctx.storage.delete(oldId);
 }
 
 export const setPhoto = mutation({
   args: { photoId: v.union(v.id("_storage"), v.null()) },
   handler: async (ctx, args) => {
-    const { restaurant } = await ownRestaurant(ctx);
-    await replacePhoto(ctx, restaurant.photoId, args.photoId);
+    const { me, restaurant } = await ownRestaurant(ctx);
+    await replacePhoto(ctx, me._id, restaurant.photoId, args.photoId);
     await ctx.db.patch("restaurants", restaurant._id, { photoId: args.photoId ?? undefined });
     return null;
   },
 });
 
 async function ownItem(ctx: QueryCtx, itemId: Id<"menuItems">) {
-  const { restaurant } = await ownRestaurant(ctx);
+  const { me, restaurant } = await ownRestaurant(ctx);
   const item = await ctx.db.get("menuItems", itemId);
   // Another restaurant's item looks the same as a missing one (TC-P2-12-03).
   if (!item || item.restaurantId !== restaurant._id) throw new ConvexError({ code: "menu_item_not_found" });
-  return { restaurant, item };
+  return { me, restaurant, item };
 }
 
 const itemFields = { name: v.string(), description: v.string(), category: v.string(), price: v.number(), serves: v.union(v.number(), v.null()), available: v.boolean() };
@@ -346,8 +341,8 @@ export const saveMenuItem = mutation({
 export const setMenuItemPhoto = mutation({
   args: { itemId: v.id("menuItems"), photoId: v.union(v.id("_storage"), v.null()) },
   handler: async (ctx, args) => {
-    const { item } = await ownItem(ctx, args.itemId);
-    await replacePhoto(ctx, item.photoId, args.photoId);
+    const { me, item } = await ownItem(ctx, args.itemId);
+    await replacePhoto(ctx, me._id, item.photoId, args.photoId);
     await ctx.db.patch("menuItems", item._id, { photoId: args.photoId ?? undefined });
     return null;
   },

@@ -29,20 +29,8 @@ export const provisionUsernameAccount = internalMutation({
   handler: authHandler(usernameSignup),
 });
 
-/**
- * Fail fast on cloud deployments: without these settings, emailed links would point at localhost
- * or mail would not be delivered. Throwing here makes `npx convex deploy` stop with this message.
- * Local development (127.0.0.1 / localhost) keeps the defaults.
- */
-const emailProblems = emailSettingsProblems(env);
-/** False on a hosted demo without a verified sender: the apps hide email sign-up and reset. */
-export const EMAIL_SIGN_IN_AVAILABLE = emailProblems.length === 0 && !legacyEmailDisabled();
-// A hosted demo (DEMO_MODE=true) may start without a domain; everything else must be configured.
-if (emailProblems.length > 0 && env.DEMO_MODE !== "true" && !legacyEmailDisabled()) {
-  throw new Error(
-    `Email sign-in is not configured for this deployment. Set: ${emailProblems.join("; ")}. Example: npx convex env set SITE_URL https://kadao.ph --prod`,
-  );
-}
+/** Email delivery requires a configured sender. Other backend functions can run independently. */
+export const EMAIL_SIGN_IN_AVAILABLE = emailSettingsProblems(env).length === 0 && !legacyEmailDisabled();
 
 /** The web app hosts the landing pages; they finish in the browser or hand off to the mobile app. */
 const SITE_URL = (env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");

@@ -19,7 +19,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const photo = (t: TestBackend, type = "image/jpeg") => t.run((ctx) => ctx.storage.store(new Blob(["photo"], { type })));
+const photo = (actor: Awaited<ReturnType<typeof signInAs>>) =>
+  actor.action(api.media.upload, { purpose: "restaurant_claim", mime: "image/jpeg", bytes: Uint8Array.of(255, 216, 255).buffer });
 
 /** A paid, served dine-in order: 2 dishes. */
 async function servedOrder(t: TestBackend) {
@@ -39,7 +40,7 @@ async function servedOrder(t: TestBackend) {
 }
 
 async function fileClaim(t: TestBackend, tourist: Client, orderId: Id<"restaurantOrders">, amount: number) {
-  return await tourist.mutation(api.restaurantClaims.file, { orderId, reason: "missing_item", details: "One dish never came to the table.", amount, photos: [await photo(t)] });
+  return await tourist.mutation(api.restaurantClaims.file, { orderId, reason: "missing_item", details: "One dish never came to the table.", amount, photos: [await photo(tourist)] });
 }
 
 const deductions = (t: TestBackend) => t.run((ctx) => ctx.db.query("businessDeductions").collect());
@@ -50,7 +51,7 @@ describe("P2-14 restaurant refund claims", () => {
     const t = await seededBackend();
     const { tourist, orderId, itemsTotal } = await servedOrder(t);
     await expect(fileClaim(t, tourist, orderId, itemsTotal + 1)).rejects.toThrow(/invalid_claim/);
-    await expect(tourist.mutation(api.restaurantClaims.file, { orderId, reason: "other", details: "A text file", amount: 100, photos: [await photo(t, "text/plain")] })).rejects.toThrow(/invalid_photo/);
+    await expect(tourist.mutation(api.restaurantClaims.file, { orderId, reason: "other", details: "A text file", amount: 100, photos: [await t.run((ctx) => ctx.storage.store(new Blob(["text"], { type: "text/plain" })))] })).rejects.toThrow(/invalid_photo/);
     await fileClaim(t, tourist, orderId, itemsTotal);
     await expect(fileClaim(t, tourist, orderId, 100)).rejects.toThrow(/claim_already_filed/);
   });
@@ -91,7 +92,7 @@ describe("P2-14 restaurant refund claims", () => {
     vi.useFakeTimers();
     const { owner, tourist, orderId } = await servedOrder(t);
     const claimId = await fileClaim(t, tourist, orderId, 10000);
-    await owner.mutation(api.restaurantClaims.answer, { claimId, kind: "in_person", note: "Gave ₱100 back at the counter.", photos: [await photo(t)] });
+    await owner.mutation(api.restaurantClaims.answer, { claimId, kind: "in_person", note: "Gave ₱100 back at the counter.", photos: [await photo(owner)] });
     expect((await tourist.query(api.restaurantClaims.forOrder, { orderId })).claim).toMatchObject({ status: "in_person" });
     expect(await deductions(t)).toEqual([]);
     expect((await tourist.query(api.restaurantOrders.get, { orderId })).payment?.refunded).toBe(0);
@@ -118,7 +119,7 @@ describe("P2-14 restaurant refund claims", () => {
     const { owner, tourist, orderId } = await servedOrder(t);
     const claimId = await fileClaim(t, tourist, orderId, 20000);
     await expect(tourist.mutation(api.restaurantClaims.escalate, { claimId, note: "Too early to escalate" })).rejects.toThrow(/claim_cannot_escalate/);
-    await owner.mutation(api.restaurantClaims.answer, { claimId, kind: "decline", note: "All dishes were served.", photos: [await photo(t)] });
+    await owner.mutation(api.restaurantClaims.answer, { claimId, kind: "decline", note: "All dishes were served.", photos: [await photo(owner)] });
     await tourist.mutation(api.restaurantClaims.escalate, { claimId, note: "Here is my receipt showing one dish." });
 
     const admin = await signInAs(t, "admin");

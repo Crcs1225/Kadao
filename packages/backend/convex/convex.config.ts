@@ -8,6 +8,8 @@ import resend from "@convex-dev/resend/convex.config.js";
 
 const app = defineApp({
   env: {
+    CLERK_JWT_ISSUER_DOMAIN: v.optional(v.string()),
+    KADAO_LEGACY_EMAIL_DISABLED: v.optional(v.string()),
     /** Resend API key (`npx convex env set RESEND_API_KEY re_...`). Without it, emails are not delivered. */
     RESEND_API_KEY: v.optional(v.string()),
     /** From address on a domain verified in Resend, e.g. `Kadao <hello@kadao.ph>`. */

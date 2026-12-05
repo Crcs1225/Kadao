@@ -1,9 +1,10 @@
-declare const process: { env: { CLERK_JWT_ISSUER_DOMAIN?: string; KADAO_LEGACY_EMAIL_DISABLED?: string } };
+import { env } from "../_generated/server";
 
 export function clerkIssuer() {
-  return process.env.CLERK_JWT_ISSUER_DOMAIN;
+  const issuer = env.CLERK_JWT_ISSUER_DOMAIN;
+  return issuer === "disabled" ? undefined : issuer;
 }
 
 export function legacyEmailDisabled() {
-  return process.env.KADAO_LEGACY_EMAIL_DISABLED === "true";
+  return env.KADAO_LEGACY_EMAIL_DISABLED === "true";
 }

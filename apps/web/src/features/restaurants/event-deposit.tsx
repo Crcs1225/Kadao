@@ -5,7 +5,7 @@ import type { Id } from "@kadao/backend/dataModel";
 import { useQuery } from "convex/react";
 import { useState } from "react";
 
-import { creditNote } from "@/features/tourist/checkout-parts";
+import { creditNote, useDemoPaymentsAvailable } from "@/features/tourist/checkout-parts";
 import { ErrorNote } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@/lib/keyed-mutation";
@@ -21,6 +21,7 @@ type Payment = { method: Method; reference: string; charged: number; creditAppli
 export function EventDeposit({ eventId, deposit, bookingFee, depositDue, payment, placeName }: {
   eventId: Id<"restaurantEvents">; deposit: number; bookingFee: number; depositDue: boolean; payment: Payment; placeName: string;
 }) {
+  const demoPaymentsAvailable = useDemoPaymentsAvailable();
   const pay = useKeyedMutation(api.restaurantEvents.payDeposit);
   const credit = useQuery(api.bookings.creditBalance, {}) ?? 0;
   const [method, setMethod] = useState<Method>("gcash");
@@ -31,6 +32,7 @@ export function EventDeposit({ eventId, deposit, bookingFee, depositDue, payment
     const text = payment.status === "refunded" ? "Deposit refunded to you." : payment.status === "released" ? "Deposit paid to the place after the event." : `Deposit paid by ${METHOD_NAME[payment.method]} (${payment.reference}). Kept safe until the event is done.`;
     return <p className="rounded-2xl bg-success-soft p-3 text-sm text-ink">{text} Paid {pesoExact(payment.charged + payment.creditApplied)}.</p>;
   }
+  if (depositDue && !demoPaymentsAvailable) return <ErrorNote>Online deposit payments are currently unavailable.</ErrorNote>;
   if (!depositDue) return <p className="text-sm text-muted">Deposit of {pesoExact(deposit)} was not paid in Kadao.</p>;
   // Credit is used first, on Kadao's fee only (never on the place's deposit).
   const creditApplied = Math.min(credit, bookingFee);
@@ -43,6 +45,7 @@ export function EventDeposit({ eventId, deposit, bookingFee, depositDue, payment
       </p>
       {usesCredit ? <p className="text-xs font-semibold text-ink">{usesCredit} You pay {pesoExact(toPay)}.</p> : null}
       <p className="text-xs text-muted">Kept safe until the event is done, then given to the place. If the place cancels, everything comes back to you. After paying, ask the place if you need to cancel.</p>
+      <p className="text-xs text-muted">Demo checkout. No money is charged.</p>
       <div role="radiogroup" aria-label="Pay with" className="flex flex-wrap gap-2">
         {METHODS.map((m) => (
           <button key={m.id} type="button" role="radio" aria-checked={method === m.id} onClick={() => setMethod(m.id)}

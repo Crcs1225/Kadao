@@ -62,7 +62,7 @@ describe("resort permit upload and reminders (P1-13)", () => {
     const t = await seededBackend();
     const { owner, resortId } = await ownerSetup(t);
     const admin = await signInAs(t, "admin");
-    const fileId = await t.run(async (ctx) => ctx.storage.store(new Blob(["%PDF-1.4 permit"], { type: "application/pdf" })));
+    const fileId = await owner.action(api.media.upload, { purpose: "resort_permit", mime: "application/pdf", bytes: new TextEncoder().encode("%PDF-1.4 permit").buffer });
     await expect(owner.mutation(api.resortPermits.submit, { fileId, expiresOn: day(-1) })).rejects.toThrow(/invalid_permit_expiry/);
     const expiresOn = day(40);
     await owner.mutation(api.resortPermits.submit, { fileId, expiresOn });
@@ -97,7 +97,7 @@ describe("resort permit upload and reminders (P1-13)", () => {
     const t = await seededBackend();
     const { owner, resortId } = await ownerSetup(t);
     const admin = await signInAs(t, "admin");
-    const fileId = await t.run(async (ctx) => ctx.storage.store(new Blob(["photo"], { type: "image/jpeg" })));
+    const fileId = await owner.action(api.media.upload, { purpose: "resort_permit", mime: "image/jpeg", bytes: Uint8Array.of(255, 216, 255).buffer });
     await owner.mutation(api.resortPermits.submit, { fileId, expiresOn: day(200) });
     await expect(admin.mutation(api.resortPermits.decide, { resortId, accept: false })).rejects.toThrow(/invalid_reason/);
     await admin.mutation(api.resortPermits.decide, { resortId, accept: false, note: "The photo is blurry." });

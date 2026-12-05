@@ -12,7 +12,7 @@ import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
-import { creditNote, TypeBadge } from "./checkout-parts";
+import { creditNote, TypeBadge, useDemoPaymentsAvailable } from "./checkout-parts";
 import { button, card, ErrorNote, FareBreakdown, PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
 
@@ -25,6 +25,7 @@ export function CheckoutPage() {
   const booking = useQuery(api.bookings.get, { bookingId });
   const profile = useQuery(api.me.profile, {});
   const credit = useQuery(api.bookings.creditBalance, {});
+  const demoPaymentsAvailable = useDemoPaymentsAvailable();
   const pay = useKeyedMutation(api.bookings.payBookingFee);
   const [method, setMethod] = useState<Method>("gcash");
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +38,7 @@ export function CheckoutPage() {
   const pending = booking?.status === "pending_payment";
 
   async function submit(simulateFailure = false, creditOnly = false) {
-    if (inFlight.current) return;
+    if (inFlight.current || (!creditOnly && !demoPaymentsAvailable)) return;
     inFlight.current = true;
     setError(null);
     setPaying(true);
@@ -62,6 +63,7 @@ export function CheckoutPage() {
 
   const creditApplied = Math.min(credit, fee);
   const toPay = fee - creditApplied;
+  const paymentUnavailable = toPay > 0 && !demoPaymentsAvailable;
   const feeName = booking.kind === "tour" ? "service" : "booking";
   const feeWord = returnLeg ? "fees" : "fee";
 
@@ -103,7 +105,7 @@ export function CheckoutPage() {
 
         <section className="min-w-0 space-y-6 rounded-[2.5rem] border border-line bg-white p-5 shadow-soft sm:p-8">
           <h2 className="text-2xl font-extrabold text-ink">{toPay > 0 ? "Payment method" : "Paid with Kadao credit"}</h2>
-          {toPay > 0 ? (<fieldset disabled={paying} className="min-w-0">
+          {toPay > 0 && demoPaymentsAvailable ? (<fieldset disabled={paying} className="min-w-0">
             <legend className="sr-only">Pay with</legend>
             <p className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">Pay the {feeName} fee with</p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -131,21 +133,21 @@ export function CheckoutPage() {
           </fieldset>) : null}
 
           <div className="rounded-3xl bg-cream p-5">
-            <p className="flex items-center gap-2 font-bold text-ink"><Wallet size={18} aria-hidden /> {credit > 0 ? "Kadao credit" : "Demo checkout"}</p>
+            <p className="flex items-center gap-2 font-bold text-ink"><Wallet size={18} aria-hidden /> {credit > 0 ? "Kadao credit" : "Payment"}</p>
             {credit > 0 ? <p className="mt-2 text-sm text-ink">{creditNote(credit, creditApplied, `the ${feeName} ${feeWord}`)}{toPay === 0 ? " Nothing is charged to GCash or Maya." : ""}</p> : null}
-            <p className="mt-2 text-sm text-muted">The demo wallet does not charge real money.</p>
+            {demoPaymentsAvailable && <p className="mt-2 text-sm text-muted">Demo checkout. No money is charged.</p>}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-5">
             <span className="font-medium text-muted">Total payable online</span>
             <strong className="text-3xl text-ink">{pesoExact(toPay)}</strong>
           </div>
 
-          {error ? <ErrorNote>{error}</ErrorNote> : null}
+          {paymentUnavailable ? <ErrorNote>Online payments are currently unavailable.</ErrorNote> : error ? <ErrorNote>{error}</ErrorNote> : null}
           <div className="flex flex-col items-center gap-3">
-            <button type="button" disabled={paying} onClick={() => void submit(false, toPay === 0)} className={`${button.primary} w-full`}>
-              <Lock size={16} aria-hidden /> {paying ? "Paying…" : toPay === 0 ? "Confirm with credit" : `Pay ${pesoExact(toPay)} ${feeName} ${feeWord}`}
+            <button type="button" disabled={paymentUnavailable || paying} onClick={() => void submit(false, toPay === 0)} className={`${button.primary} w-full`}>
+              <Lock size={16} aria-hidden /> {paymentUnavailable ? "Payment unavailable" : paying ? "Paying…" : toPay === 0 ? "Confirm with credit" : `Pay ${pesoExact(toPay)} ${feeName} ${feeWord}`}
             </button>
-            {toPay > 0 ? (
+            {toPay > 0 && demoPaymentsAvailable ? (
               <button type="button" disabled={paying} onClick={() => void submit(true)} className="min-h-9 text-xs text-faint hover:text-muted">
                 Demo: simulate a failed payment
               </button>

@@ -1,3 +1,4 @@
+import { PublicCatalogGate } from "@/features/site/public-catalog-gate";
 import type { Metadata } from "next";
 
 import { ResortsPage } from "@/features/site/resorts-page";
@@ -8,5 +9,5 @@ export const metadata: Metadata = { alternates: { canonical: "/resorts" },
 };
 
 export default function Page() {
-  return <ResortsPage />;
+  return <PublicCatalogGate><ResortsPage /></PublicCatalogGate>;
 }

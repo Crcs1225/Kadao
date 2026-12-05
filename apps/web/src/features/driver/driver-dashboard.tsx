@@ -17,7 +17,7 @@ import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
 
-import { version as appVersion } from "../../../package.json";
+import appPackage from "../../../package.json";
 
 import { DriverLocationSharing } from "./driver-location-sharing";
 import { DriverTripMap } from "./driver-trip-map";
@@ -233,7 +233,7 @@ function DriverHome() {
       </DashboardColumns>
       <footer className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <span>App Version {appVersion} (Pilot)</span>
+          <span>App Version {appPackage.version} (Pilot)</span>
           <span role="status" className="inline-flex items-center gap-1"><Signal size={14} aria-hidden className={isWebSocketConnected ? "text-green-600" : ""} /> {isWebSocketConnected ? "Connected" : "Disconnected"}</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">

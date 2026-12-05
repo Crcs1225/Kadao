@@ -29,6 +29,11 @@ describe("external identity profile links", () => {
     const issuer = "https://clerk.example.test";
     const { queue, fees, tours } = BOLINAO_PILOT;
     const bootstrap = { adminSubject: "user_owner", adminName: "Kadao Owner", approvalRef: "test approval", settings: { queue, fees, tours } };
+    const tenantId = await t.mutation(internal.me.initializeBolinaoCatalog, {});
+    expect(await t.mutation(internal.me.initializeBolinaoCatalog, {})).toBe(tenantId);
+    expect(await t.query(api.catalog.launchStatus, { tenantSlug: "bolinao" })).toMatchObject({
+      tenantReady: true, settingsReady: false, faresReady: false,
+    });
     const id = await t.mutation(internal.me.bootstrapBolinao, bootstrap);
     expect(await t.mutation(internal.me.bootstrapBolinao, bootstrap)).toEqual(id);
     await expect(t.mutation(internal.me.bootstrapBolinao, { ...bootstrap, adminSubject: "user_other" }))

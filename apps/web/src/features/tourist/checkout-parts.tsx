@@ -2,6 +2,8 @@
 
 import { BedDouble, Car, Check, Lock, Map as MapIcon, Repeat2, UtensilsCrossed, Wallet } from "lucide-react";
 import Link from "next/link";
+import { api } from "@kadao/backend/api";
+import { useQuery } from "convex/react";
 import type { ReactNode } from "react";
 
 import { pesoExact } from "@/lib/format";
@@ -93,6 +95,10 @@ export function creditNote(balance: number, applied: number, what?: string): str
   return `Your Kadao credit is used first: ${pesoExact(applied)} of your ${pesoExact(balance)} goes to ${what ?? "this payment"}${left > 0 ? `, ${pesoExact(left)} stays in your wallet` : ", so your wallet goes to ₱0.00"}.`;
 }
 
+export function useDemoPaymentsAvailable() {
+  return useQuery(api.catalog.launchStatus, { tenantSlug: "bolinao" })?.demoPaymentsAvailable === true;
+}
+
 /** One line of the "what you pay" box. */
 export type PayLine = { label: string; amount: number; hint?: string; tone?: "credit" | "later" };
 
@@ -114,10 +120,12 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
   /** Rules the customer must accept before paying (shown as a checkbox). */
   accept?: { label: ReactNode; checked: boolean; onChange: (checked: boolean) => void };
 }) {
+  const demoPaymentsAvailable = useDemoPaymentsAvailable();
+  const paymentUnavailable = dueNow > 0 && !demoPaymentsAvailable;
   return (
     <section className="min-w-0 space-y-6 rounded-[2.5rem] border border-line bg-white p-5 shadow-soft sm:p-8">
       <h2 className="text-2xl font-extrabold text-ink">{title}</h2>
-      {methods}
+      {dueNow > 0 && demoPaymentsAvailable ? methods : null}
       <dl className="space-y-2 rounded-3xl bg-cream p-5 text-sm">
         {lines.map((l) => (
           <div key={l.label} className="flex items-start justify-between gap-4">
@@ -131,7 +139,7 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
           </div>
         ))}
       </dl>
-      {note ? <div className="flex items-start gap-2 text-sm text-muted"><Wallet size={18} className="mt-0.5 shrink-0" aria-hidden />{note}</div> : null}
+      {note && !paymentUnavailable ? <div className="flex items-start gap-2 text-sm text-muted"><Wallet size={18} className="mt-0.5 shrink-0" aria-hidden />{note}</div> : null}
       <div className="space-y-1 border-t border-line pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-medium text-muted">Pay online now</span>
@@ -149,12 +157,12 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
           <span>{accept.label}</span>
         </label>
       ) : null}
-      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      {paymentUnavailable ? <ErrorNote>Online payments are currently unavailable.</ErrorNote> : error ? <ErrorNote>{error}</ErrorNote> : null}
       <div className="flex flex-col items-center gap-3">
-        <button type="button" disabled={paying || (accept !== undefined && !accept.checked)} onClick={onPay} className={`${button.primary} w-full`}>
-          <Lock size={16} aria-hidden /> {paying ? "Paying…" : payLabel}
+        <button type="button" disabled={paymentUnavailable || paying || (accept !== undefined && !accept.checked)} onClick={onPay} className={`${button.primary} w-full`}>
+          <Lock size={16} aria-hidden /> {paymentUnavailable ? "Payment unavailable" : paying ? "Paying…" : dueNow === 0 ? "Confirm with credit" : payLabel}
         </button>
-        {onFail ? <button type="button" disabled={paying || (accept !== undefined && !accept.checked)} onClick={onFail} className="min-h-9 text-xs text-faint hover:text-muted">Demo: simulate a failed payment</button> : null}
+        {onFail && dueNow > 0 && demoPaymentsAvailable ? <button type="button" disabled={paying || (accept !== undefined && !accept.checked)} onClick={onFail} className="min-h-9 text-xs text-faint hover:text-muted">Demo: simulate a failed payment</button> : null}
         <Link href={backHref} className="py-2 text-sm font-bold text-danger">{backLabel}</Link>
       </div>
     </section>

@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Camera, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
@@ -129,7 +129,7 @@ function DetailsForm({ d }: { d: Details }) {
 }
 
 function PhotoPicker({ photoUrl, name }: { photoUrl: string | null; name: string }) {
-  const getUrl = useMutation(api.me.generatePhotoUploadUrl);
+  const uploadMedia = useConvexAction(api.media.upload);
   const setPhoto = useMutation(api.me.setPhoto);
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -139,10 +139,8 @@ function PhotoPicker({ photoUrl, name }: { photoUrl: string | null; name: string
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(await getUrl({}), { method: "POST", headers: { "Content-Type": file.type }, body: file });
-      if (!res.ok) throw new Error("upload");
-      const { storageId } = (await res.json()) as { storageId: string };
-      await setPhoto({ photoId: storageId as never });
+      const photoId = await uploadMedia({ purpose: "profile_photo", bytes: await file.arrayBuffer(), mime: file.type });
+      await setPhoto({ photoId });
     } catch (e) {
       setError(e instanceof Error && e.message === "upload" ? "The photo could not be uploaded. Try again." : errorText(e));
     } finally {

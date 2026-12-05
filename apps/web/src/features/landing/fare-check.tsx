@@ -6,6 +6,7 @@ import { useQuery } from "convex/react";
 import { ArrowRight, MapPin, Navigation } from "lucide-react";
 import { useState } from "react";
 
+import { PublicCatalogGate } from "@/features/site/public-catalog-gate";
 import { manilaToday } from "@/lib/format";
 
 const TENANT = "bolinao";
@@ -16,6 +17,18 @@ const PICKUP = "Poblacion TODA Terminal";
  * Booking itself happens in the Kadao app (pay the fee online, the fare in cash to the driver).
  */
 export function FareCheck() {
+  return (
+    <PublicCatalogGate needsPricing fallback={
+      <p className="rounded-2xl border border-line bg-white/90 p-4 text-sm font-medium text-ink">
+        Official fare quotes are currently unavailable.
+      </p>
+    }>
+      <FareQuoteForm />
+    </PublicCatalogGate>
+  );
+}
+
+function FareQuoteForm() {
   const onDate = manilaToday();
   const catalog = useQuery(api.catalog.destinations, { tenantSlug: TENANT, onDate });
   const [slug, setSlug] = useState("");

@@ -1,8 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import type { Id } from "@kadao/backend/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
 import { FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -16,7 +15,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 /** P1-13: upload the business permit (photo or PDF) with its expiry date for the admin to check. */
 export function PermitUpload() {
   const permit = useQuery(api.resortPermits.mine, {});
-  const uploadUrl = useMutation(api.resortPermits.uploadUrl);
+  const uploadMedia = useConvexAction(api.media.upload);
   const submit = useMutation(api.resortPermits.submit);
   const { error, pending, run } = useAction();
   const [expiresOn, setExpiresOn] = useState("");
@@ -28,10 +27,8 @@ export function PermitUpload() {
   async function send() {
     if (!file) return;
     if (!(file.type.startsWith("image/") || file.type === "application/pdf") || file.size > MAX_BYTES) throw new UserFacingError("Choose a photo or PDF of the permit under 10 MB.");
-    const res = await fetch(await uploadUrl({}), { method: "POST", headers: { "Content-Type": file.type }, body: file });
-    if (!res.ok) throw new UserFacingError("The file could not be uploaded. Try again.");
-    const { storageId } = (await res.json()) as { storageId: Id<"_storage"> };
-    await submit({ fileId: storageId, expiresOn });
+    const fileId = await uploadMedia({ purpose: "resort_permit", bytes: await file.arrayBuffer(), mime: file.type });
+    await submit({ fileId, expiresOn });
     setFile(null);
     setExpiresOn("");
   }

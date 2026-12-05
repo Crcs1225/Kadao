@@ -2,7 +2,7 @@ import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { CLAIM_REASON_LABEL, CLAIM_REASONS, MAX_CLAIM_PHOTOS, parsePesos, type ClaimReason } from '@kadao/core';
 import { colors } from '@kadao/ui';
-import { useMutation, useQuery } from 'convex/react';
+import { useAction, useMutation, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { ImagePlus, X } from 'lucide-react-native';
@@ -46,7 +46,7 @@ export function OrderClaim({ orderId }: { orderId: Id<'restaurantOrders'> }) {
 
 function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurantOrders'>; itemsTotal: number; fileUntil: number }) {
   const file = useMutation(api.restaurantClaims.file);
-  const uploadUrl = useMutation(api.restaurantClaims.generateUploadUrl);
+  const uploadMedia = useAction(api.media.upload);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ClaimReason>('missing_item');
   const [amount, setAmount] = useState('');
@@ -68,11 +68,9 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurant
     try {
       const ids: Id<'_storage'>[] = [];
       for (const p of photos) {
-        const blob = await (await fetch(p.uri)).blob();
-        if (blob.size > 5 * 1024 * 1024) throw new Error('Choose photos under 5 MB.');
-        const res = await fetch(await uploadUrl({}), { method: 'POST', headers: { 'Content-Type': p.mimeType }, body: blob });
-        if (!res.ok) throw new Error('A photo could not be uploaded. Try again.');
-        ids.push(((await res.json()) as { storageId: Id<'_storage'> }).storageId);
+        const bytes = await (await fetch(p.uri)).arrayBuffer();
+        if (bytes.byteLength > 5 * 1024 * 1024) throw new Error('Choose photos under 5 MB.');
+        ids.push(await uploadMedia({ purpose: 'restaurant_claim', bytes, mime: p.mimeType }));
       }
       await file({ orderId, reason, amount: centavos!, details, photos: ids });
     } catch (e) {

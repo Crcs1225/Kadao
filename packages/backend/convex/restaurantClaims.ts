@@ -1,3 +1,4 @@
+import { attachOwnedUpload } from "./media";
 import { CLAIM_REASON_LABEL, claimProblems, MAX_CLAIM_PHOTOS } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
@@ -36,12 +37,13 @@ async function notifyAdmins(ctx: MutationCtx, tenantId: Id<"tenants">, title: st
   }
 }
 
-/** Photos are uploaded first (generateUploadUrl); only images up to 5 MB, at most 4, each used once. */
-async function checkPhotos(ctx: MutationCtx, ids: Id<"_storage">[]) {
+/** Each claim can attach up to four of the caller's outstanding image uploads. */
+async function checkPhotos(ctx: MutationCtx, profileId: Id<"profiles">, ids: Id<"_storage">[]) {
   if (ids.length > MAX_CLAIM_PHOTOS || new Set(ids).size !== ids.length) throw new ConvexError({ code: "invalid_photo" });
   for (const id of ids) {
     const meta = await ctx.db.system.get(id);
     if (!meta || !meta.contentType?.startsWith("image/") || meta.size > MAX_PHOTO_BYTES) throw new ConvexError({ code: "invalid_photo" });
+    await attachOwnedUpload(ctx, id, profileId, "restaurant_claim");
   }
   return ids;
 }
@@ -67,14 +69,6 @@ async function present(ctx: QueryCtx, c: Doc<"restaurantClaims">) {
   };
 }
 
-/** Upload URL for claim photos (customer or restaurant). */
-export const generateUploadUrl = mutation({
-  args: {},
-  handler: async (ctx) => {
-    await requirePermission(ctx, "booking:create").catch(() => requirePermission(ctx, "restaurant:manage_listing"));
-    return await ctx.storage.generateUploadUrl();
-  },
-});
 
 // ───────────────────────── customer ─────────────────────────
 
@@ -122,7 +116,7 @@ export const file = mutation({
     if (Date.now() > servedAt + restaurants.claimWindowHours * HOUR_MS) throw new ConvexError({ code: "claim_window_closed" });
     const problems = claimProblems({ amount: args.amount, itemsTotal: o.quote.itemsTotal, details: args.details, photos: args.photos.length });
     if (problems.length) throw new ConvexError({ code: "invalid_claim", field: problems[0], max: o.quote.itemsTotal });
-    const photos = await checkPhotos(ctx, args.photos);
+    const photos = await checkPhotos(ctx, me._id, args.photos);
     const answerBy = Date.now() + restaurants.claimAnswerHours * HOUR_MS;
     const id = await ctx.db.insert("restaurantClaims", {
       tenantId: o.tenantId, orderId: o._id, restaurantId: o.restaurantId, touristId: me._id, chargeId: o.chargeId,
@@ -238,7 +232,7 @@ export const answer = mutation({
     if (c.status !== "open") throw new ConvexError({ code: "claim_not_open" });
     const note = args.note.trim();
     if (note.length > 1000 || (args.kind === "decline" && note.length < 3)) throw new ConvexError({ code: "invalid_reason" });
-    const photos = await checkPhotos(ctx, args.photos);
+    const photos = await checkPhotos(ctx, me._id, args.photos);
     const order = await ctx.db.get("restaurantOrders", c.orderId);
     const now = Date.now();
     if (args.kind === "refund") {

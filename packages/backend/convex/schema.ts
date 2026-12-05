@@ -805,12 +805,20 @@ export default defineSchema({
     .index("by_profileId_and_kind", ["profileId", "kind"])
     .index("by_profileId_and_kind_and_targetId", ["profileId", "kind", "targetId"]),
 
+  mediaUploads: defineTable({
+    storageId: v.id("_storage"),
+    profileId: v.id("profiles"),
+    purpose: v.union(v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim")),
+    expiresAt: v.number(),
+  }).index("by_storageId", ["storageId"]).index("by_profileId", ["profileId"]).index("by_expiresAt", ["expiresAt"]),
+
   /** Results of money and booking mutations by idempotency key, so a retried call is not applied twice (lib/idempotency.ts). */
   idempotencyKeys: defineTable({
     key: v.string(),
     /** The auth user who sent it ("anonymous" when signed out). */
     owner: v.string(),
     fn: v.string(),
+    requestHash: v.optional(v.string()),
     result: v.any(),
     createdAt: v.number(),
   }).index("by_key", ["key"]).index("by_createdAt", ["createdAt"]),

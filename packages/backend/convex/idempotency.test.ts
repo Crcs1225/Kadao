@@ -22,6 +22,7 @@ describe("idempotency keys", () => {
     const order = { restaurantId, ...visit(4), pax: 2, note: "", items: [{ menuItemId, qty: 1 }], idempotencyKey: "order-key-0000000001" };
     const first = await tourist.mutation(api.restaurantOrders.create, order);
     expect(await tourist.mutation(api.restaurantOrders.create, order)).toBe(first);
+    await expect(tourist.mutation(api.restaurantOrders.create, { ...order, pax: 3 })).rejects.toThrow(/invalid_idempotency_key/);
     expect((await tourist.query(api.restaurantOrders.mine, {})).filter((o) => o._id === first)).toHaveLength(1);
 
     const pay = { orderId: first, method: "gcash" as const, idempotencyKey: "pay-key-000000000001" };

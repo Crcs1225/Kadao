@@ -1,3 +1,4 @@
+import { attachOwnedUpload } from "./media";
 import { clerkIssuer } from "./lib/authEnvironment";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
@@ -201,22 +202,14 @@ export const updateDetails = mutation({
   },
 });
 
-export const generatePhotoUploadUrl = mutation({
-  args: {},
-  returns: v.string(),
-  handler: async (ctx) => {
-    await requireProfile(ctx);
-    return await ctx.storage.generateUploadUrl();
-  },
-});
-
 /** Set or remove the account photo (JPG/PNG/WebP under 5 MB). The old photo is deleted. */
 export const setPhoto = mutation({
   args: { photoId: v.union(v.id("_storage"), v.null()) },
   returns: v.null(),
   handler: async (ctx, { photoId }) => {
     const me = await requireProfile(ctx);
-    if (photoId) {
+    if (photoId && photoId !== me.photoId) {
+      await attachOwnedUpload(ctx, photoId, me._id, "profile_photo");
       const meta = await ctx.db.system.get("_storage", photoId);
       if (!meta || !/^image\/(jpeg|png|webp)$/.test(meta.contentType ?? "") || meta.size > 5 * 1024 * 1024) throw new ConvexError({ code: "invalid_photo" });
     }
@@ -245,6 +238,21 @@ export const linkClerkAccount = internalMutation({
   },
 });
 
+/** Provision public catalog identity without sample accounts, prices or contacts. */
+export const initializeBolinaoCatalog = internalMutation({
+  args: {},
+  returns: v.id("tenants"),
+  handler: async (ctx) => {
+    const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", DEFAULT_TENANT)).unique();
+    return tenant?._id ?? await ctx.db.insert("tenants", {
+      slug: DEFAULT_TENANT,
+      name: "Bolinao",
+      timezone: "Asia/Manila",
+      emergencyNumbers: [],
+    });
+  },
+});
+
 /** Initialize a clean deployment without sample accounts, prices or emergency numbers. */
 export const bootstrapBolinao = internalMutation({
   args: { adminSubject: v.string(), adminName: v.string(), approvalRef: v.string(), settings: tenantSettings },
@@ -255,14 +263,14 @@ export const bootstrapBolinao = internalMutation({
       .withIndex("by_clerkTokenIdentifier", (q) => q.eq("clerkTokenIdentifier", tokenIdentifier)).unique();
     const tenant = await ctx.db.query("tenants")
       .withIndex("by_slug", (q) => q.eq("slug", DEFAULT_TENANT)).unique();
-    if (tenant) {
-      if (owner?.tenantId === tenant._id && owner.roles.includes("super_admin") && !owner.suspended) return owner._id;
+    if (tenant && owner?.tenantId === tenant._id && owner.roles.includes("super_admin") && !owner.suspended) return owner._id;
+    if (tenant && await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).first()) {
       throw new ConvexError({ code: "tenant_already_initialized" });
     }
     if (owner || await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "kadao_owner")).first()) {
       throw new ConvexError({ code: "profile_reserved" });
     }
-    const tenantId = await ctx.db.insert("tenants", {
+    const tenantId = tenant?._id ?? await ctx.db.insert("tenants", {
       slug: DEFAULT_TENANT,
       name: "Bolinao",
       timezone: "Asia/Manila",

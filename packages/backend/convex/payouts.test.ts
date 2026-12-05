@@ -43,7 +43,7 @@ describe("P2-15 restaurant payouts and statements", () => {
     const held = await a.tourist.mutation(api.restaurantOrders.create, { restaurantId: mine.restaurant._id, ...visit(3), pax: 1, note: "", fulfillment: "dine_in", items: [{ menuItemId: mine.menu.find((i) => i.available)!._id, qty: 1 }] });
     await a.tourist.mutation(api.restaurantOrders.pay, { orderId: held, method: "maya" });
 
-    const photo = await t.run((ctx) => ctx.storage.store(new Blob(["x"], { type: "image/jpeg" })));
+    const photo = await b.tourist.action(api.media.upload, { purpose: "restaurant_claim", mime: "image/jpeg", bytes: Uint8Array.of(255, 216, 255).buffer });
     const claimId = await b.tourist.mutation(api.restaurantClaims.file, { orderId: b.orderId, reason: "missing_item", details: "One plate never came.", amount: 5000, photos: [photo] });
     await owner.mutation(api.restaurantClaims.answer, { claimId, kind: "refund", note: "", photos: [] });
 
@@ -80,7 +80,7 @@ describe("P2-15 restaurant payouts and statements", () => {
     await expect(a.tourist.query(api.payouts.linesPage, { restaurantId: a.restaurantId, paginationOpts: { numItems: 5, cursor: null } })).rejects.toThrow(/forbidden/);
 
     // A refund after the payout is owed back and comes out of the next payout.
-    const photo = await t.run((ctx) => ctx.storage.store(new Blob(["x"], { type: "image/jpeg" })));
+    const photo = await a.tourist.action(api.media.upload, { purpose: "restaurant_claim", mime: "image/jpeg", bytes: Uint8Array.of(255, 216, 255).buffer });
     const claimId = await a.tourist.mutation(api.restaurantClaims.file, { orderId: a.orderId, reason: "quality", details: "Cold when served.", amount: 3000, photos: [photo] });
     await a.owner.mutation(api.restaurantClaims.answer, { claimId, kind: "refund", note: "", photos: [] });
     expect((await a.owner.query(api.payouts.mine, {})).totals).toMatchObject({ pending: -3000, reconciles: true });

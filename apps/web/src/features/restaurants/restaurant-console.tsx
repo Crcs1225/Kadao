@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ImagePlus, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -30,11 +30,9 @@ const STATUS = {
 } as const;
 
 /** Upload one image to Convex storage and return its id. */
-async function upload(getUrl: () => Promise<string>, file: File): Promise<Id<"_storage">> {
+async function upload(store: (args: { purpose: "restaurant_photo"; bytes: ArrayBuffer; mime: string }) => Promise<Id<"_storage">>, file: File): Promise<Id<"_storage">> {
   if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) throw new UserFacingError("Choose a photo (JPG or PNG) under 5 MB.");
-  const res = await fetch(await getUrl(), { method: "POST", headers: { "Content-Type": file.type }, body: file });
-  if (!res.ok) throw new UserFacingError("The photo could not be uploaded. Try again.");
-  return ((await res.json()) as { storageId: Id<"_storage"> }).storageId;
+  return await store({ purpose: "restaurant_photo", bytes: await file.arrayBuffer(), mime: file.type });
 }
 
 export type RestaurantSection = "orders" | "events" | "menu" | "riders" | "settings" | "payouts";
@@ -143,7 +141,7 @@ function CreateListing() {
 function ProfileSection({ mine }: { mine: Mine }) {
   const r = mine.restaurant;
   const update = useMutation(api.restaurants.updateProfile);
-  const getUrl = useMutation(api.restaurants.generateUploadUrl);
+  const uploadMedia = useConvexAction(api.media.upload);
   const setPhoto = useMutation(api.restaurants.setPhoto);
   const { error, pending, run } = useAction();
   const [form, setForm] = useState<ProfileForm>({ name: r.name, description: r.description, cuisine: r.cuisine, address: r.address, openingHours: r.openingHours, phone: r.phone ?? "" });
@@ -162,7 +160,7 @@ function ProfileSection({ mine }: { mine: Mine }) {
         <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (file) void run(async () => setPhoto({ photoId: await upload(() => getUrl({}), file) }));
+          if (file) void run(async () => setPhoto({ photoId: await upload(uploadMedia, file) }));
         }} />
         <button type="button" className={`${btn.outline} inline-flex items-center gap-2`} disabled={pending} onClick={() => fileInput.current?.click()}>
           <ImagePlus size={16} aria-hidden /> {r.photoUrl ? "Change photo" : "Add photo"}
@@ -203,7 +201,7 @@ function MenuSection({ menu }: { menu: Item[] }) {
 function MenuRow({ item, onEdit }: { item: Item; onEdit: () => void }) {
   const save = useMutation(api.restaurants.saveMenuItem);
   const remove = useMutation(api.restaurants.removeMenuItem);
-  const getUrl = useMutation(api.restaurants.generateUploadUrl);
+  const uploadMedia = useConvexAction(api.media.upload);
   const setPhoto = useMutation(api.restaurants.setMenuItemPhoto);
   const { error, pending, run } = useAction();
   const [confirm, setConfirm] = useState(false);
@@ -229,7 +227,7 @@ function MenuRow({ item, onEdit }: { item: Item; onEdit: () => void }) {
       <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => {
         const file = e.target.files?.[0];
         e.target.value = "";
-        if (file) void run(async () => setPhoto({ itemId: item._id, photoId: await upload(() => getUrl({}), file) }));
+        if (file) void run(async () => setPhoto({ itemId: item._id, photoId: await upload(uploadMedia, file) }));
       }} />
       <div className="flex gap-1">
         <button type="button" aria-label={`Photo for ${item.name}`} className={btn.outline} disabled={pending} onClick={() => fileInput.current?.click()}><ImagePlus size={16} aria-hidden /></button>
@@ -390,7 +388,7 @@ export function RiderAvatar({ url, name }: { url: string | null; name: string })
 
 function RiderForm({ rider, onDone }: { rider: Rider | null; onDone: () => void }) {
   const save = useMutation(api.restaurants.saveRider);
-  const getUrl = useMutation(api.restaurants.generateUploadUrl);
+  const uploadMedia = useConvexAction(api.media.upload);
   const setPhoto = useMutation(api.restaurants.setRiderPhoto);
   const { error, pending, run } = useAction();
   const [form, setForm] = useState(rider ? { name: rider.name, phone: rider.phone, plate: rider.plate, vehicle: rider.vehicle, active: rider.active } : emptyRider);
@@ -414,7 +412,7 @@ function RiderForm({ rider, onDone }: { rider: Rider | null; onDone: () => void 
       <div className="flex flex-wrap gap-2">
         <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(async () => {
           const riderId = await save({ ...(rider ? { riderId: rider._id } : {}), ...form });
-          if (file) await setPhoto({ riderId, photoId: await upload(() => getUrl({}), file) });
+          if (file) await setPhoto({ riderId, photoId: await upload(uploadMedia, file) });
           onDone();
         })}>{pending ? "Saving…" : "Save rider"}</button>
         <button type="button" className={btn.outline} disabled={pending} onClick={onDone}>Cancel</button>
