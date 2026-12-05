@@ -1,7 +1,7 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { api } from "@kadao/backend/api";
 import { fetchQuery } from "convex/nextjs";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 
 import { canOpenConsole, touristReturnPath, homeForRole, roleForPath, SUPER_ADMIN_PATHS } from "@/lib/consoles";
 import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convex-auth";
@@ -12,7 +12,7 @@ const CONSOLE_HOME = "/console";
 /** Public site pages (plus each guide's profile, /guides/<id>). "/resorts" and "/restaurants" are public lists (plus /restaurants/<id>); the owner consoles are "/resort" and "/restaurant". */
 const PUBLIC_PAGES = new Set(["/", "/discover", "/resorts", "/restaurants", "/guides", "/about", "/terms", "/privacy", "/refunds", "/cookies", "/robots.txt", "/sitemap.xml"]);
 
-async function authorize(request: import("next/server").NextRequest, { getToken, isAuthenticated }: { getToken: () => Promise<string | null | undefined>; isAuthenticated: () => Promise<boolean> }) {
+async function authorize(request: NextRequest, { getToken, isAuthenticated }: { getToken: () => Promise<string | null | undefined>; isAuthenticated: () => Promise<boolean> }) {
   const pathname = request.nextUrl.pathname;
   // Landing pages of emailed links: opened from a tourist's inbox, before any sign-in.
   if (EMAIL_LINK_PAGES.has(pathname)) return;
@@ -72,7 +72,26 @@ const clerkProxy = clerkMiddleware(async (auth, request) => {
   }
 });
 
-export default process.env.KADAO_WEB_CLERK === "true" ? clerkProxy : legacyProxy;
+export default async function middleware(request: NextRequest, event: NextFetchEvent) {
+  if (process.env.KADAO_WEB_CLERK !== "true") return legacyProxy(request);
+  const response = await clerkProxy(request, event);
+  if (!response) return response;
+
+  // Clerk attaches its auth request headers via a rewrite back to the current URL.
+  // Continue the same request through Next instead of asking the host to fetch it again.
+  const rewriteHeader = response.headers.get("x-middleware-rewrite");
+  if (!rewriteHeader) return response;
+  const target = new URL(rewriteHeader, request.url);
+  const source = request.nextUrl;
+  const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
+  const sameOrigin = target.origin === source.origin ||
+    (loopback.has(target.hostname) && loopback.has(source.hostname) && target.port === source.port && target.protocol === source.protocol);
+  if (sameOrigin && target.pathname === source.pathname && target.search === source.search) {
+    response.headers.delete("x-middleware-rewrite");
+    response.headers.set("x-middleware-next", "1");
+  }
+  return response;
+}
 
 // Netlify packages this web-standard middleware directly as an Edge Function.
 export const config = {

@@ -11,15 +11,14 @@ import {
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@kadao/backend/api";
 import { useMutation } from "convex/react";
-import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { Card } from "@/components/ui/card";
-import { Alert, btn, field } from "@/components/ui/console-ui";
+import { AuthHeading, AuthShell } from "./auth-shell";
+import { Alert, btn } from "@/components/ui/console-ui";
+import { AuthButton, AuthField } from "@/components/ui/auth-controls";
 import { cn } from "@/lib/cn";
 import { touristReturnPath } from "@/lib/consoles";
-import { AppIcon } from "@/components/ui/app-icon";
 
 /**
  * Demo buttons sign in with the shared demo password. Shown in development; in a production build
@@ -59,7 +58,7 @@ function describe(e: Failure): string {
 }
 
 /** Tourists use their email. Staff and demo accounts use a username. */
-export function SignInForm() {
+export function SignInForm({ clerkHref }: { clerkHref?: string } = {}) {
   const { signIn: signInWithUsername } = useSignInWithUsernamePassword(api.auth);
   const { signIn: signInWithEmail } = useSignInWithEmailPassword(api.auth);
   const ensureProfile = useMutation(api.me.ensureProfile);
@@ -67,7 +66,6 @@ export function SignInForm() {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
-  const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(demo?: { username: string; password: string }) {
@@ -97,86 +95,42 @@ export function SignInForm() {
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-cream px-4 py-8 sm:p-10">
-      <div className="w-full max-w-md space-y-5">
-        <Link href="/" className="mx-auto flex w-fit items-center gap-2 text-xl font-extrabold tracking-tight text-ink">
-          <AppIcon size={36} />
-          Kadao
-        </Link>
-        <Card className="space-y-6 p-6 sm:p-8">
-          <header className="space-y-1.5 text-center">
-            <h1 className="text-2xl font-extrabold tracking-tight">Sign in</h1>
-            <p className="text-sm text-muted">Use your Kadao email or username and password.</p>
-          </header>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submit();
-            }}
-          >
-            <label className="grid gap-1.5 text-sm font-semibold">
-              Email or username
-              <input
-                className={cn(field, "h-11 border-slate-300 text-base")}
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                required
-                value={login}
-                onChange={(e) => setLogin(e.target.value)}
-              />
-            </label>
-            <div className="space-y-1.5">
-              <label htmlFor="sign-in-password" className="block text-sm font-semibold">Password</label>
-              <div className="relative">
-                <input
-                  id="sign-in-password"
-                  className={cn(field, "h-11 border-slate-300 pr-12 text-base")}
-                  type={passwordVisible ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <button type="button" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-controls="sign-in-password"
-                  className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-input text-muted hover:text-ink"
-                  onClick={() => setPasswordVisible(!passwordVisible)}>
-                  {passwordVisible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-                </button>
-              </div>
-            </div>
-            {error ? <Alert>{error}</Alert> : null}
-            <button
-              type="submit"
-              disabled={pending || !login.trim() || !password}
-              className={cn(btn.primary, "h-11 w-full rounded-input")}
-            >
-              {pending ? "Signing in…" : "Sign in"}
-            </button>
-          </form>
+    <AuthShell layout="login">
+      <AuthHeading title={clerkHref ? "Sign in to your existing account" : "Welcome back"}>Use your Kadao email or username and password.</AuthHeading>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <AuthField label="Email or username" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={login} onChange={(e) => setLogin(e.target.value)} />
+        <AuthField label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        {error ? <Alert>{error}</Alert> : null}
+        <AuthButton type="submit" className="w-full" disabled={pending || !login.trim() || !password}>
+          {pending ? "Signing in…" : "Sign in"}
+        </AuthButton>
+      </form>
 
-          {SHOW_DEMO_LOGINS ? (
-            <details className="border-t border-line pt-4">
-              <summary className="cursor-pointer text-center text-sm font-semibold text-muted">Demo accounts</summary>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {DEMO.map((d) => (
-                  <button
-                    key={d.username}
-                    type="button"
-                    disabled={pending}
-                    onClick={() => void submit({ username: d.username, password: DEMO_PASSWORD })}
-                    className={cn(btn.outline, "md:min-h-11 hover:bg-primary-soft")}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-            </details>
-          ) : null}
-        </Card>
-        <p className="text-center text-xs text-muted">By using Kadao you agree to the <Link href="/terms" className="font-semibold text-primary underline">Terms</Link> and <Link href="/privacy" className="font-semibold text-primary underline">Privacy policy</Link>.</p>
-      </div>
-    </main>
+      {SHOW_DEMO_LOGINS ? (
+        <details className="border-t border-line pt-4">
+          <summary className="cursor-pointer text-center text-sm font-semibold text-muted">Demo accounts</summary>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {DEMO.map((d) => (
+              <button
+                key={d.username}
+                type="button"
+                disabled={pending}
+                onClick={() => void submit({ username: d.username, password: DEMO_PASSWORD })}
+                className={cn(btn.outline, "md:min-h-11 hover:bg-primary-soft")}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+        </details>
+      ) : null}
+      {clerkHref && <p className="text-center text-sm"><Link href={clerkHref} className="font-bold text-blue-800 underline">Back to tourist sign-in</Link></p>}
+    </AuthShell>
   );
 }

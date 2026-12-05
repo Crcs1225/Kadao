@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
+import { useUser } from "@clerk/nextjs";
 import { Suspense, useContext, useState } from "react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 
@@ -42,6 +43,7 @@ function ConsoleAccount() {
 
 function ClerkSetup({ ready, returnTo }: { ready: boolean; returnTo?: string | null }) {
   const ensureProfile = useMutation(api.me.ensureProfile);
+  const { user } = useUser();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
 
@@ -49,7 +51,8 @@ function ClerkSetup({ ready, returnTo }: { ready: boolean; returnTo?: string | n
     setPending(true);
     setError(false);
     try {
-      await ensureProfile({});
+      const name = user?.unsafeMetadata.kadaoDisplayName;
+      await ensureProfile(typeof name === "string" ? { name } : {});
       leaveTo(returnTo ? `/console?returnTo=${encodeURIComponent(returnTo)}` : "/console");
     } catch {
       setError(true);

@@ -47,7 +47,7 @@ export const ensureProfile = mutation({
         clerkTokenIdentifier: identity.tokenIdentifier,
         userId: null,
         username,
-        name: displayName(identity.givenName ?? identity.name),
+        name: displayName(identity.givenName ?? identity.name ?? args.name),
         phone: null,
         roles: ["tourist"],
         activeRole: "tourist",

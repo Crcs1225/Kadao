@@ -36,3 +36,10 @@ The Netlify build uses Webpack because the Turbopack-generated Node middleware f
 - On a clean production database, verify the owner's Clerk user ID in the production Clerk Dashboard, then run the internal `me:bootstrapBolinao` mutation with `adminSubject`, `adminName`, and the approved initial `settings` and `approvalRef` against production. This creates the Bolinao tenant, its first settings version, and a Clerk-backed super admin. Enter approved fares and emergency contacts before opening bookings. Demo account creation is disabled on production.
 - To migrate an existing customer or staff member, verify the Clerk user ID and the target Kadao profile through the existing account or approved staff process. Run internal `me:linkClerkAccount` with that `profileId` and Clerk `subject`. Use the original profile so bookings and roles are preserved. The command rejects an existing link to another identity or profile.
 - Verify Clerk OTP, protected-route access, account linking, and logout with both session cookies present in a Netlify preview. Confirm that legacy mobile sign-in still works and that an ordinary tourist receives 403 on admin routes.
+
+
+## Netlify auth middleware
+
+The web app uses Next.js Edge middleware for request-time authentication and the existing role redirects. Netlify Runtime 5 packages it directly from the Next.js middleware manifest. The Node proxy packaging path on Runtime 5.16.10 failed while emulating Node's `createRequire`, even after a successful Webpack compile. Keep the Edge middleware until an adapter release has been verified with Node proxy packaging. On a deploy, check the Edge Functions bundling log and confirm a signed-out request to a protected page redirects to sign-in.
+
+With `KADAO_WEB_CLERK=true`, `/sign-in` opens the tourist form, `/sign-in?staff=1` opens the existing Kadao sign-in, and `/sign-in/clerk/recover` opens web password recovery. Keep the matching publishable key, secret key, and Convex issuer on that deployment.
