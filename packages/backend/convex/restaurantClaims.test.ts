@@ -138,6 +138,10 @@ describe("P2-14 restaurant refund claims", () => {
     expect((await tourist.query(api.restaurantClaims.forOrder, { orderId })).claim).toMatchObject({ status: "refunded", refunded: { amount: 12000, by: "kadao" } });
     expect(await deductions(t)).toEqual([expect.objectContaining({ amount: 12000, status: "pending" })]);
     await expect(admin.mutation(api.restaurantClaims.decide, { claimId, outcome: "close", note: "Second decision" })).rejects.toThrow(/claim_not_open/);
+    expect((await admin.query(api.restaurantClaims.disputes, {})).open).toHaveLength(0);
+    expect((await admin.query(api.restaurantClaims.decidedDisputesPage, { paginationOpts: { numItems: 10, cursor: null } })).page.map((c) => c._id)).toEqual([claimId]);
+    expect((await owner.query(api.restaurantClaims.decidedPage, { paginationOpts: { numItems: 10, cursor: null } })).page.map((c) => c._id)).toEqual([claimId]);
+    expect(await owner.query(api.restaurantClaims.inbox, {})).toEqual([]);
     expect(await actions(t)).toEqual(expect.arrayContaining(["claim.declined", "claim.escalated", "claim.decided_refund"]));
   });
 

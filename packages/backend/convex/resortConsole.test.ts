@@ -116,7 +116,7 @@ describe("replies to guest reviews", () => {
     const stayId = await guest.mutation(api.resorts.request, { resortId, roomId, checkIn: day(3), checkOut: day(4) });
     const reviewId = await t.run(async (ctx) => {
       const stay = (await ctx.db.get("resortBookings", stayId))!;
-      return await ctx.db.insert("stayReviews", { tenantId: stay.tenantId, resortId, stayId, authorId: stay.touristId, rating: 4, comment: "Lovely view, slow wifi.", photos: [], status: "approved" });
+      return await ctx.db.insert("stayReviews", { tenantId: stay.tenantId, resortId, stayId, authorId: stay.touristId!, rating: 4, comment: "Lovely view, slow wifi.", photos: [], status: "approved" });
     });
     const page = await owner.query(api.resortReviews.mine, { paginationOpts: { numItems: 10, cursor: null } });
     expect(page.page.find((r) => r.id === reviewId)).toMatchObject({ reply: null });
@@ -128,4 +128,32 @@ describe("replies to guest reviews", () => {
     // Another place's owner cannot answer it.
     await expect(guest.mutation(api.resortReviews.reply, { reviewId, reply: "Not mine" })).rejects.toThrow();
   });
+});
+
+it("keeps resort payout details owner-only and validates account numbers", async () => {
+  const t = await seededBackend();
+  const { owner } = await ownerSetup(t);
+  const tourist = await signInAs(t, "tourist");
+  await expect(tourist.mutation(api.resorts.setPayoutAccount, { method: "gcash", accountName: "Owner", accountNumber: "09171234567" })).rejects.toThrow();
+  await expect(owner.mutation(api.resorts.setPayoutAccount, { method: "gcash", accountName: "Owner", accountNumber: "bad" })).rejects.toThrow("invalid_payout_account");
+  await owner.mutation(api.resorts.setPayoutAccount, { method: "gcash", accountName: "Owner", accountNumber: "09171234567" });
+  const dashboard = await owner.query(api.resorts.dashboard, { onDate: day(0) });
+  expect(dashboard.resort.payoutAccount).toMatchObject({ method: "gcash", accountName: "Owner", accountNumber: "09171234567" });
+  const listing = await tourist.query(api.resorts.get, { resortId: dashboard.resort._id, onDate: day(0) });
+  expect(listing).not.toHaveProperty("payoutAccount");
+});
+
+it("reports completed stay value and guest arrivals only to the resort owner", async () => {
+  const t = await seededBackend();
+  const { owner, resortId, roomId } = await ownerSetup(t);
+  const tourist = await signInAs(t, "tourist");
+  const stayId = await tourist.mutation(api.resorts.request, { resortId, roomId, checkIn: day(0), checkOut: day(1), guests: 2 });
+  await owner.mutation(api.resorts.respond, { resortBookingId: stayId, confirm: true });
+  const before = await owner.query(api.businessDashboard.resortReports, { today: day(0) });
+  expect(before?.totals.monthGuests).toBe(2);
+  expect(before?.totals.monthValue).toBe(0);
+  await t.run((ctx) => ctx.db.patch("resortBookings", stayId, { completedAt: Date.now() }));
+  const after = await owner.query(api.businessDashboard.resortReports, { today: day(0) });
+  expect(after?.totals.monthValue).toBeGreaterThan(0);
+  await expect(tourist.query(api.businessDashboard.resortReports, { today: day(0) })).rejects.toThrow();
 });

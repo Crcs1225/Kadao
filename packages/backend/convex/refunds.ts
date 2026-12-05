@@ -124,6 +124,23 @@ export const mine = query({
   },
 });
 
+/** The customer's credit history, newest first (the wallet page loads more as it scrolls). */
+export const historyPage = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const me = await requireProfile(ctx);
+    const result = await ctx.db.query("ledgerEntries").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc")
+      .paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 50) });
+    return {
+      ...result,
+      page: result.page.map((e) => ({
+        _id: e._id, at: e._creationTime, label: LEDGER_LABEL[e.kind],
+        amount: e.kind.startsWith("debit") ? -e.amount : e.amount, balanceAfter: e.balanceAfter ?? null,
+      })),
+    };
+  },
+});
+
 // ───────────────────────── staff ─────────────────────────
 
 /** Headline numbers for the refunds page. */

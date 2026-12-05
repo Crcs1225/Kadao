@@ -395,28 +395,30 @@ async function locationDriver(ctx: QueryCtx, bookingId: Id<"bookings">) {
 }
 
 export const updateLiveLocation = mutation({
-  args: { ...liveLocationArgs, lat: v.number(), lng: v.number() },
+  args: { ...liveLocationArgs, sessionId: v.optional(v.string()), lat: v.number(), lng: v.number() },
   returns: v.null(),
-  handler: async (ctx, { bookingId, lat, lng }) => {
+  handler: async (ctx, { bookingId, lat, lng, sessionId }) => {
     const { driver, booking } = await locationDriver(ctx, bookingId);
     if (driver.status !== "approved" || !trackable(booking.status)) throw new ConvexError({ code: "trip_location_unavailable" });
     assertCoordinates(lat, lng);
+    if (sessionId !== undefined && !/^[a-z0-9-]{8,80}$/.test(sessionId)) throw new ConvexError({ code: "invalid_location_session" });
     const current = await livePointFor(ctx, bookingId);
     const updatedAt = Date.now();
-    if (current && updatedAt - current.updatedAt < 4_000) return null;
-    if (current) await ctx.db.patch("liveTripLocations", current._id, { driverId: driver._id, lat, lng, updatedAt });
-    else await ctx.db.insert("liveTripLocations", { bookingId, driverId: driver._id, lat, lng, updatedAt });
+    if (current && ((current.sessionId === sessionId && updatedAt - current.updatedAt < 4_000) ||
+        (sessionId === undefined && current.sessionId !== undefined && updatedAt - current.updatedAt < 45_000))) return null;
+    if (current) await ctx.db.patch("liveTripLocations", current._id, { driverId: driver._id, lat, lng, updatedAt, sessionId });
+    else await ctx.db.insert("liveTripLocations", { bookingId, driverId: driver._id, lat, lng, updatedAt, ...(sessionId === undefined ? {} : { sessionId }) });
     return null;
   },
 });
 
 export const stopLiveLocation = mutation({
-  args: liveLocationArgs,
+  args: { ...liveLocationArgs, sessionId: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { bookingId }) => {
+  handler: async (ctx, { bookingId, sessionId }) => {
     const { driver } = await locationDriver(ctx, bookingId);
     const current = await livePointFor(ctx, bookingId);
-    if (current?.driverId === driver._id) await ctx.db.delete("liveTripLocations", current._id);
+    if (current?.driverId === driver._id && current.sessionId === sessionId) await ctx.db.delete("liveTripLocations", current._id);
     return null;
   },
 });
@@ -444,28 +446,30 @@ const touristPointFor = (ctx: QueryCtx, bookingId: Id<"bookings">) =>
 
 /** The passenger shares their GPS while the driver is coming and during the trip, so the driver can find them. */
 export const shareMyLocation = mutation({
-  args: { ...liveLocationArgs, lat: v.number(), lng: v.number() },
+  args: { ...liveLocationArgs, sessionId: v.optional(v.string()), lat: v.number(), lng: v.number() },
   returns: v.null(),
-  handler: async (ctx, { bookingId, lat, lng }) => {
+  handler: async (ctx, { bookingId, lat, lng, sessionId }) => {
     const { me, booking } = await ownBooking(ctx, bookingId);
     if (!trackable(booking.status)) throw new ConvexError({ code: "trip_location_unavailable" });
     assertCoordinates(lat, lng);
+    if (sessionId !== undefined && !/^[a-z0-9-]{8,80}$/.test(sessionId)) throw new ConvexError({ code: "invalid_location_session" });
     const current = await touristPointFor(ctx, bookingId);
     const updatedAt = Date.now();
-    if (current && updatedAt - current.updatedAt < 4_000) return null;
-    if (current) await ctx.db.patch("liveTouristLocations", current._id, { lat, lng, updatedAt });
-    else await ctx.db.insert("liveTouristLocations", { bookingId, profileId: me._id, lat, lng, updatedAt });
+    if (current && ((current.sessionId === sessionId && updatedAt - current.updatedAt < 4_000) ||
+        (sessionId === undefined && current.sessionId !== undefined && updatedAt - current.updatedAt < 45_000))) return null;
+    if (current) await ctx.db.patch("liveTouristLocations", current._id, { lat, lng, updatedAt, sessionId });
+    else await ctx.db.insert("liveTouristLocations", { bookingId, profileId: me._id, lat, lng, updatedAt, ...(sessionId === undefined ? {} : { sessionId }) });
     return null;
   },
 });
 
 export const stopSharingMyLocation = mutation({
-  args: liveLocationArgs,
+  args: { ...liveLocationArgs, sessionId: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { bookingId }) => {
+  handler: async (ctx, { bookingId, sessionId }) => {
     await ownBooking(ctx, bookingId);
     const current = await touristPointFor(ctx, bookingId);
-    if (current) await ctx.db.delete("liveTouristLocations", current._id);
+    if (current && current.sessionId === sessionId) await ctx.db.delete("liveTouristLocations", current._id);
     return null;
   },
 });

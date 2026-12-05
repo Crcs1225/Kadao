@@ -17,7 +17,7 @@ type Stay = FunctionReturnType<typeof api.resorts.myStayPage>['page'][number];
 export function MyStaysScreen() {
   const { results, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
   return (
-    <Screen header={<Header title="My stays" />}>
+    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(15) : undefined} header={<Header title="My stays" />}>
       <View className="gap-4 px-6">
         {status === 'LoadingFirstPage' ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
         {status !== 'LoadingFirstPage' && results.length === 0 ? (

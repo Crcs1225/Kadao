@@ -1,3 +1,4 @@
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -144,6 +145,37 @@ export const inbox = query({
       }
     }
     return rows;
+  },
+});
+
+/** One page of the restaurant's event inquiries: new ones (waiting for an answer) or answered ones, newest first. */
+export const inboxPage = query({
+  args: { today: v.string(), open: v.boolean(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { today, open, paginationOpts }) => {
+    const me = await requirePermission(ctx, "restaurant:manage_listing");
+    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    if (!r) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("restaurantEvents").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id))
+      .filter((q) => open ? q.eq(q.field("status"), "requested") : q.neq(q.field("status"), "requested"))
+      .order("desc").paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 25), maximumRowsRead: 500 });
+    const page = [];
+    for (const e of result.page) {
+      const guest = await ctx.db.get("profiles", e.touristId);
+      page.push({ ...(await present(ctx, e, today)), guestFirstName: guest?.name.split(" ")[0] ?? "Guest" });
+    }
+    return { ...result, page };
+  },
+});
+
+/** New inquiries waiting for an answer (for the button count; capped at 99+). */
+export const waitingCount = query({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "restaurant:manage_listing");
+    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    if (!r) return 0;
+    return (await ctx.db.query("restaurantEvents").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", "requested")).take(100)).length;
   },
 });
 

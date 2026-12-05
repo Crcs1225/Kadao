@@ -55,9 +55,11 @@ async function availableResortOwner(ctx: QueryCtx, resort: Doc<"resorts">) {
 }
 
 export const get = query({
-  args: { resortId: v.id("resorts"), onDate: v.string() },
+  args: { resortId: v.string(), onDate: v.string() },
   handler: async (ctx, args) => {
-    const resort = await ctx.db.get("resorts", args.resortId);
+    const resortId = ctx.db.normalizeId("resorts", args.resortId);
+    if (!resortId) return null;
+    const resort = await ctx.db.get("resorts", resortId);
     if (!resort) return null;
     const rooms = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).take(50);
     const owner = await availableResortOwner(ctx, resort);
@@ -68,6 +70,7 @@ export const get = query({
       description: resort.description,
       stayType: resort.stayType ?? "resort",
       demoMedia: resort.demoMedia ?? null,
+      profilePhoto: resort.profilePhotoId ? await ctx.storage.getUrl(resort.profilePhotoId) : null,
       photos: (await Promise.all((resort.gallery ?? []).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null),
       promos: (resort.promos ?? []).filter((promo) => promo.through >= localDate(Date.now())),
       location: resort.location ?? null,
@@ -77,14 +80,26 @@ export const get = query({
       // Listings without an owner account on Kadao have nobody to confirm a request or read an inquiry.
       canBookOnline: canBookOnline(tier) && owner !== null,
       canInquire: owner !== null,
-      rooms: rooms.map((r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity, units: r.units ?? 1, description: r.description ?? "" })),
+      rooms: await Promise.all(rooms.map(async (r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity, units: r.units ?? 1, description: r.description ?? "", photos: (await Promise.all((r.photos ?? []).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null) }))),
     };
   },
 });
 
+function bookingContact(phoneInput?: string, facebookInput?: string) {
+  const phone = phoneInput?.trim();
+  const facebook = facebookInput?.trim();
+  if (phone && (phone.length > 40 || !/^[+0-9() .-]+$/.test(phone))) throw new ConvexError({ code: "invalid_guest_contact" });
+  if (facebook) {
+    let url: URL;
+    try { url = new URL(facebook); } catch { throw new ConvexError({ code: "invalid_guest_contact" }); }
+    if (url.protocol !== "https:" || !["facebook.com", "www.facebook.com", "m.facebook.com", "fb.me", "m.me"].includes(url.hostname.toLowerCase()) || url.username || url.password || url.port || facebook.length > 500) throw new ConvexError({ code: "invalid_guest_contact" });
+  }
+  return { ...(phone ? { phone } : {}), ...(facebook ? { facebook } : {}) };
+}
+
 /** D-08: request a booking at a verified resort. The resort confirms or declines. */
 export const request = idempotentMutation("resorts.request", {
-  args: { resortId: v.id("resorts"), roomId: v.id("rooms"), checkIn: v.string(), checkOut: v.string(), guests: v.optional(v.number()), expectedTotal: v.optional(v.number()) },
+  args: { resortId: v.id("resorts"), roomId: v.id("rooms"), checkIn: v.string(), checkOut: v.string(), guests: v.optional(v.number()), expectedTotal: v.optional(v.number()), contactPhone: v.optional(v.string()), contactFacebook: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
     const resort = await ctx.db.get("resorts", args.resortId);
@@ -99,6 +114,7 @@ export const request = idempotentMutation("resorts.request", {
     if ((await stayAvailability(ctx, room, args.checkIn, args.checkOut)).some((day) => day.available === 0)) {
       throw new ConvexError({ code: "stay_sold_out" });
     }
+    const contact = bookingContact(args.contactPhone ?? me.phone ?? undefined, args.contactFacebook);
     const stayPrice = stayQuote(resort, room, args.checkIn, args.checkOut);
     if (args.expectedTotal !== undefined && args.expectedTotal !== stayPrice.total) throw new ConvexError({ code: "stay_price_changed" });
     await assertFewOpenRequests(ctx, me._id, resort._id);
@@ -109,10 +125,30 @@ export const request = idempotentMutation("resorts.request", {
     const deposit = quoteStayTotal({ stayTotal: stayPrice.total, nights: nights(args.checkIn, args.checkOut), depositPercent: resort.depositPercent ?? config.fees.depositPercent, bookingFee: config.fees.stayFee });
     const id = await ctx.db.insert("resortBookings", {
       tenantId: resort.tenantId, resortId: resort._id, roomId: room._id, touristId: me._id,
-      checkIn: args.checkIn, checkOut: args.checkOut, guests, stayPrice, status: "requested", pickupBookingId: null, stayQuote: deposit,
+      checkIn: args.checkIn, checkOut: args.checkOut, guests, contact, stayPrice, status: "requested", pickupBookingId: null, stayQuote: deposit,
     });
     await notifyProfile(ctx, owner._id, resort.tenantId, "New booking request", `${room.name}, ${args.checkIn} to ${args.checkOut}. Confirm or decline in the resort console.`);
     return id;
+  },
+});
+
+/** A manual request recorded by the property owner. Confirmation reserves inventory. */
+export const manualRequest = mutation({
+  args: { roomId: v.id("rooms"), guestName: v.string(), phone: v.string(), facebook: v.optional(v.string()), checkIn: v.string(), checkOut: v.string(), guests: v.number(), note: v.optional(v.string()) },
+  returns: v.id("resortBookings"),
+  handler: async (ctx, args) => {
+    const { resort } = await ownResort(ctx);
+    const room = await ctx.db.get("rooms", args.roomId);
+    if (!room || room.resortId !== resort._id) throw new ConvexError({ code: "unknown_resort" });
+    const name = args.guestName.trim();
+    const phone = args.phone.trim();
+    const note = args.note?.trim();
+    const contact = bookingContact(phone, args.facebook);
+    if (!name || name.length > 120 || phone.length > 40 || (note?.length ?? 0) > 500) throw new ConvexError({ code: "invalid_manual_guest" });
+    assertStay(args.checkIn, args.checkOut);
+    if (!Number.isInteger(args.guests) || args.guests < 1 || args.guests > room.capacity) throw new ConvexError({ code: "stay_guest_capacity" });
+    if ((await stayAvailability(ctx, room, args.checkIn, args.checkOut)).some((day) => day.available === 0)) throw new ConvexError({ code: "stay_sold_out" });
+    return await ctx.db.insert("resortBookings", { tenantId: resort.tenantId, resortId: resort._id, roomId: room._id, manualGuest: { name, phone }, contact, checkIn: args.checkIn, checkOut: args.checkOut, guests: args.guests, ...(note ? { message: note } : {}), stayPrice: stayQuote(resort, room, args.checkIn, args.checkOut), status: "requested", pickupBookingId: null });
   },
 });
 
@@ -267,6 +303,20 @@ export const setDepositPercent = mutation({
   },
 });
 
+/** Payout details are private to the property owner. */
+export const setPayoutAccount = mutation({
+  args: { method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { resort } = await ownResort(ctx);
+    const accountName = args.accountName.trim();
+    const accountNumber = args.accountNumber.trim();
+    if (!accountName || accountName.length > 100 || !/^[0-9 +()-]{6,40}$/.test(accountNumber)) throw new ConvexError({ code: "invalid_payout_account" });
+    await ctx.db.patch("resorts", resort._id, { payoutAccount: { method: args.method, accountName, accountNumber } });
+    return null;
+  },
+});
+
 /** D-08: the owner's listing, rooms and guest requests. */
 export const dashboard = query({
   args: { onDate: v.string() },
@@ -282,17 +332,17 @@ export const dashboard = query({
     }
     const tier = verificationTier(resort.permit, args.onDate);
     return {
-      resort: { _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier, permit: resort.permit, location: resort.location ?? null, stayType: resort.stayType ?? "resort", promos: resort.promos ?? [], depositPercent: resort.depositPercent ?? null, photoCount: resort.gallery?.length ?? 0 },
-      rooms: rooms.map((r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity, units: r.units ?? 1, description: r.description ?? "" })),
+      resort: { _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier, permit: resort.permit, location: resort.location ?? null, stayType: resort.stayType ?? "resort", promos: resort.promos ?? [], depositPercent: resort.depositPercent ?? null, payoutAccount: resort.payoutAccount ?? null, photoCount: resort.gallery?.length ?? 0, demoMedia: resort.demoMedia ?? null, profilePhotoId: resort.profilePhotoId ?? null, gallery: (await Promise.all((resort.gallery ?? []).map(async (id) => ({ id, url: await ctx.storage.getUrl(id) })))).filter((photo): photo is { id: Id<"_storage">; url: string } => photo.url !== null) },
+      rooms: await Promise.all(rooms.map(async (r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity, units: r.units ?? 1, description: r.description ?? "", photos: (await Promise.all((r.photos ?? []).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null) }))),
       requests,
     };
   },
 });
 
 async function presentOwnerStay(ctx: QueryCtx, stay: Doc<"resortBookings">) {
-  const guest = await ctx.db.get("profiles", stay.touristId);
+  const guest = stay.touristId ? await ctx.db.get("profiles", stay.touristId) : null;
   const pickup = stay.pickupBookingId ? await ctx.db.get("bookings", stay.pickupBookingId) : null;
-  return { ...(await presentStay(ctx, stay)), guestFirstName: guest?.name.split(" ")[0] ?? "Guest", pickupStatus: pickup?.status ?? null };
+  return { ...(await presentStay(ctx, stay)), guestFirstName: stay.manualGuest?.name ?? guest?.name.split(" ")[0] ?? "Guest", guestName: stay.manualGuest?.name ?? guest?.name ?? "Guest", guestPhone: stay.contact?.phone ?? (stay.manualGuest?.phone || guest?.phone || null), guestFacebook: stay.contact?.facebook ?? null, isManual: !!stay.manualGuest, pickupStatus: pickup?.status ?? null };
 }
 
 export const confirmedStayPage = query({
@@ -317,7 +367,7 @@ export const respond = mutation({
     if (b.status !== "requested") throw new ConvexError({ code: "already_answered" });
     if (args.confirm) {
       assertStay(b.checkIn, b.checkOut);
-      if (!canBookOnline(verificationTier(resort.permit, b.checkOut))) throw new ConvexError({ code: "inquiry_only" });
+      if (!b.manualGuest && !canBookOnline(verificationTier(resort.permit, b.checkOut))) throw new ConvexError({ code: "inquiry_only" });
       const room = b.roomId ? await ctx.db.get("rooms", b.roomId) : null;
       if (!room || (b.guests ?? 1) > room.capacity) throw new ConvexError({ code: "stay_guest_capacity" });
       if ((await stayAvailability(ctx, room, b.checkIn, b.checkOut)).some((day) => day.available === 0)) {
@@ -325,7 +375,7 @@ export const respond = mutation({
       }
     }
     await ctx.db.patch("resortBookings", b._id, { status: args.confirm ? "confirmed" : "declined" });
-    await notifyProfile(ctx, b.touristId, b.tenantId, args.confirm ? `${resort.name} confirmed your stay` : `${resort.name} cannot take your booking`, `${b.checkIn} to ${b.checkOut}.`);
+    if (b.touristId) await notifyProfile(ctx, b.touristId, b.tenantId, args.confirm ? `${resort.name} confirmed your stay` : `${resort.name} cannot take your booking`, `${b.checkIn} to ${b.checkOut}.`);
     return null;
   },
 });
@@ -404,7 +454,7 @@ export const replyInquiry = mutation({
     const reply = args.reply.trim();
     if (reply.length === 0 || reply.length > 1000) throw new ConvexError({ code: "invalid_message" });
     await ctx.db.patch("resortBookings", b._id, { reply });
-    await notifyProfile(ctx, b.touristId, b.tenantId, `${resort.name} replied`, reply.slice(0, 160));
+    if (b.touristId) await notifyProfile(ctx, b.touristId, b.tenantId, `${resort.name} replied`, reply.slice(0, 160));
     return null;
   },
 });
@@ -421,6 +471,7 @@ export const requestPickup = mutation({
     const stay = await ctx.db.get("resortBookings", args.resortBookingId);
     if (!stay || stay.resortId !== resort._id) throw new ConvexError({ code: "request_not_found" });
     if (stay.status !== "confirmed") throw new ConvexError({ code: "pickup_needs_confirmed_booking" });
+    if (!stay.touristId) throw new ConvexError({ code: "pickup_requires_guest_account" });
     if (stay.pickupBookingId) throw new ConvexError({ code: "pickup_already_requested" });
     // The pick-up is dispatched at once, so it is only for a guest arriving today.
     if (stay.checkIn !== localDate(Date.now())) throw new ConvexError({ code: "pickup_only_on_check_in_day", checkIn: stay.checkIn });
@@ -511,7 +562,7 @@ export const saveListing = mutation({
 
 export const saveRoom = mutation({
   args: { roomId: v.optional(v.id("rooms")), name: v.string(), description: v.string(), nightlyRate: v.number(), capacity: v.number(), units: v.number() },
-  returns: v.null(),
+  returns: v.id("rooms"),
   handler: async (ctx, args) => {
     const { resort } = await ownResort(ctx);
     const name = args.name.trim();
@@ -526,25 +577,29 @@ export const saveRoom = mutation({
       if (!room || room.resortId !== resort._id) throw new ConvexError({ code: "unknown_resort" });
       await assertRoomCommitments(ctx, room, args.units, args.capacity, localDate(Date.now()));
       await ctx.db.patch("rooms", room._id, roomFields);
+      return room._id;
     } else {
       const existing = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).take(50);
       if (existing.length >= 50) throw new ConvexError({ code: "stay_room_limit" });
-      await ctx.db.insert("rooms", { tenantId: resort.tenantId, resortId: resort._id, ...roomFields });
+      return await ctx.db.insert("rooms", { tenantId: resort.tenantId, resortId: resort._id, ...roomFields });
     }
-    return null;
   },
 });
 
 export const addPromo = mutation({
-  args: { name: v.string(), percent: v.number(), from: v.string(), through: v.string() },
+  args: { name: v.string(), percent: v.number(), flatAmount: v.optional(v.number()), roomId: v.optional(v.id("rooms")), from: v.string(), through: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { resort } = await ownResort(ctx);
     const name = args.name.trim();
     const promos = resort.promos ?? [];
-    if (!name || name.length > 100 || !Number.isInteger(args.percent) || args.percent < 1 || args.percent > 100 ||
+    if (!name || name.length > 100 || !Number.isInteger(args.percent) || (args.flatAmount === undefined ? args.percent < 1 || args.percent > 100 : args.percent !== 0 || !Number.isSafeInteger(args.flatAmount) || args.flatAmount < 1 || args.flatAmount > 50000000) ||
         !isStayDate(args.from) || !isStayDate(args.through) || args.from < localDate(Date.now()) || args.through < args.from || promos.length >= 20) {
       throw new ConvexError({ code: "invalid_stay_promo" });
+    }
+    if (args.roomId) {
+      const room = await ctx.db.get("rooms", args.roomId);
+      if (!room || room.resortId !== resort._id) throw new ConvexError({ code: "invalid_stay_promo" });
     }
     const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     await ctx.db.patch("resorts", resort._id, { promos: [...promos, { ...args, name, id }] });
@@ -596,7 +651,7 @@ export const commitGallery = internalMutation({
   handler: async (ctx, { resortId, photos }) => {
     const { resort } = await ownResort(ctx);
     if (resortId !== resort._id) throw new ConvexError({ code: "unknown_resort" });
-    await ctx.db.patch("resorts", resort._id, { gallery: photos });
+    await ctx.db.patch("resorts", resort._id, { gallery: photos, profilePhotoId: undefined });
     for (const id of resort.gallery ?? []) await ctx.storage.delete(id);
     return null;
   },
@@ -608,6 +663,71 @@ export const replaceGallery = action({
   handler: async (ctx, { photos }): Promise<null> => {
     const resortId: Id<"resorts"> = await ctx.runQuery(internal.resorts.galleryAccess, {});
     return await withStayPhotos(ctx, photos, 4, (ids) => ctx.runMutation(internal.resorts.commitGallery, { resortId, photos: ids }));
+  },
+});
+
+export const roomPhotoAccess = internalQuery({
+  args: { roomId: v.id("rooms") },
+  handler: async (ctx, { roomId }) => {
+    const { resort } = await ownResort(ctx);
+    const room = await ctx.db.get("rooms", roomId);
+    if (!room || room.resortId !== resort._id) throw new ConvexError({ code: "unknown_resort" });
+    return room._id;
+  },
+});
+
+export const commitRoomPhotos = internalMutation({
+  args: { roomId: v.id("rooms"), photos: v.array(v.id("_storage")) },
+  returns: v.null(),
+  handler: async (ctx, { roomId, photos }) => {
+    const { resort } = await ownResort(ctx);
+    const room = await ctx.db.get("rooms", roomId);
+    if (!room || room.resortId !== resort._id) throw new ConvexError({ code: "unknown_resort" });
+    await ctx.db.patch("rooms", roomId, { photos });
+    for (const id of room.photos ?? []) await ctx.storage.delete(id);
+    return null;
+  },
+});
+
+export const replaceRoomPhotos = action({
+  args: { roomId: v.id("rooms"), photos: photoInput },
+  returns: v.null(),
+  handler: async (ctx, { roomId, photos }): Promise<null> => {
+    await ctx.runQuery(internal.resorts.roomPhotoAccess, { roomId });
+    return await withStayPhotos(ctx, photos, 4, (ids) => ctx.runMutation(internal.resorts.commitRoomPhotos, { roomId, photos: ids }));
+  },
+});
+
+export const appendGalleryPhotos = internalMutation({
+  args: { resortId: v.id("resorts"), photos: v.array(v.id("_storage")) },
+  returns: v.null(),
+  handler: async (ctx, { resortId, photos }) => {
+    const { resort } = await ownResort(ctx);
+    if (resort._id !== resortId) throw new ConvexError({ code: "unknown_resort" });
+    const gallery = resort.gallery ?? [];
+    if (gallery.length + photos.length > 20) throw new ConvexError({ code: "stay_gallery_limit" });
+    await ctx.db.patch("resorts", resort._id, { gallery: [...gallery, ...photos] });
+    return null;
+  },
+});
+
+export const addGalleryPhotos = action({
+  args: { photos: photoInput },
+  returns: v.null(),
+  handler: async (ctx, { photos }): Promise<null> => {
+    const resortId: Id<"resorts"> = await ctx.runQuery(internal.resorts.galleryAccess, {});
+    return await withStayPhotos(ctx, photos, 4, (ids) => ctx.runMutation(internal.resorts.appendGalleryPhotos, { resortId, photos: ids }));
+  },
+});
+
+export const setProfilePhoto = mutation({
+  args: { photoId: v.id("_storage") },
+  returns: v.null(),
+  handler: async (ctx, { photoId }) => {
+    const { resort } = await ownResort(ctx);
+    if (!(resort.gallery ?? []).includes(photoId)) throw new ConvexError({ code: "invalid_stay_photo" });
+    await ctx.db.patch("resorts", resort._id, { profilePhotoId: photoId });
+    return null;
   },
 });
 

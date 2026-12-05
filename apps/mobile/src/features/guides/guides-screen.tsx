@@ -14,7 +14,7 @@ export function GuidesScreen() {
   const { tenantSlug } = useTenant();
   const { results, status, loadMore } = usePaginatedQuery(api.guides.directory, { tenantSlug }, { initialNumItems: 12 });
   return (
-    <Screen header={<Header title="Local guides" />}>
+    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(12) : undefined} header={<Header title="Local guides" />}>
       <View className="gap-4 px-6">
         <Text className="text-sm text-muted">LGU-certified guides, some with a photographer add-on. Nothing is paid in the app: you pay your guide in cash on the day.</Text>
         <Button title="Your guide tours" variant="outline" onPress={() => router.push('/tourist/guides/mine')} />

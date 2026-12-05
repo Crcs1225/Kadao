@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
@@ -10,6 +10,7 @@ import { CLAIM_STATUS, PhotoStrip } from "@/features/restaurants/claim-parts";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
 
+import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
 
 type Claim = FunctionReturnType<typeof api.restaurantClaims.disputes>["open"][number];
@@ -20,22 +21,24 @@ type Claim = FunctionReturnType<typeof api.restaurantClaims.disputes>["open"][nu
  */
 export function ClaimDisputes() {
   const data = useQuery(api.restaurantClaims.disputes, {});
+  const decided = usePaginatedQuery(api.restaurantClaims.decidedDisputesPage, {}, { initialNumItems: 10 });
   if (!data) return null;
   return (
     <Section variant="admin" title="Restaurant refund claims" count={data.open.length}>
       {data.open.length === 0 ? <p className="text-sm text-muted">No claims waiting for a decision.</p> : (
         <ul className="space-y-4">{data.open.map((c) => <OpenClaim key={c._id} c={c} />)}</ul>
       )}
-      {data.decided.length ? (
+      {decided.results.length ? (
         <details className="mt-5">
-          <summary className="cursor-pointer text-sm font-semibold">Decided recently ({data.decided.length})</summary>
+          <summary className="cursor-pointer text-sm font-semibold">Decided claims</summary>
           <ul className="mt-3 space-y-2 text-sm">
-            {data.decided.map((c) => (
+            {decided.results.map((c) => (
               <li key={c._id} className="rounded-xl border border-line p-3">
                 <span className="font-semibold">Order {c.order?.code} · {c.restaurant.name}</span> · {c.decision?.outcome === "refund" ? `refunded ${pesoExact(c.decision.amount ?? c.amount)}` : "closed, no refund"} · {c.decision?.note}
               </li>
             ))}
           </ul>
+          <AdminLoadMore status={decided.status} loadMore={decided.loadMore} label="decided claims" />
         </details>
       ) : null}
     </Section>

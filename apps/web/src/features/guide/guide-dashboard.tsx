@@ -6,7 +6,7 @@ import { useMutation, useQuery } from "convex/react";
 import { BadgeCheck, CalendarDays, Clock3, MessageSquareReply, Star, Users } from "lucide-react";
 import { useState } from "react";
 
-import { DashboardColumns, DashboardMetric } from "@/components/ui/dashboard";
+import { DashboardColumns } from "@/components/ui/dashboard";
 
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
@@ -45,56 +45,69 @@ export function GuideDashboard() {
 
   return (
     <div className="mx-auto max-w-[88rem] space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-ink">{d.name}</h1>
-          <p className="mt-1 text-sm text-muted">{d.specialties.join(" · ") || "Local guide"}</p>
+      <header className="grid min-w-0 overflow-hidden rounded-[2rem] border border-line bg-white shadow-soft lg:grid-cols-[1.25fr_1fr]">
+        <div className="flex min-w-0 gap-4 p-5 sm:p-7">
+          <div className="grid size-16 shrink-0 place-items-center rounded-3xl bg-primary-soft text-2xl font-extrabold text-primary" aria-hidden>{d.name.trim()[0]}</div>
+          <div className="min-w-0">
+            <h1 className="break-words text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{d.name}</h1>
+            <p className="mt-1 text-sm font-semibold text-primary">{d.specialties.join(" / ") || "Local guide"}</p>
+            {d.certificate && <p className="mt-2 text-xs text-muted">LGU certificate {d.certificate.number} · expires {dayLabel(d.certificate.expiresOn)}</p>}
+            {d.bio && <p className="mt-3 text-sm leading-relaxed text-muted">{d.bio}</p>}
+            <a href="#profile" className={`${button.outline} mt-4`}>Edit profile</a>
+          </div>
         </div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full bg-white px-4 shadow-soft">
-          <span className={`size-2.5 rounded-full ${d.listed ? "bg-success" : "bg-faint"}`} />
-          <span className="text-sm font-bold text-ink">{d.listed ? "Listed for tourists" : "Not listed"}</span>
-          <input
-            type="checkbox"
-            role="switch"
-            aria-label="Show me to tourists"
-            checked={d.visible}
-            disabled={d.status !== "approved"}
-            onChange={(e) => {
-              setError(null);
-              updateProfile({ bio: d.bio, specialties: d.specialties, rates: d.rates, visible: e.target.checked }).catch((err: unknown) => setError(errorText(err)));
-            }}
-            className="size-5 accent-primary"
-          />
-        </label>
+        <div className="bg-ink p-5 text-white sm:p-7">
+          <p className="text-sm font-semibold text-white/75">Monthly earnings · cash</p>
+          <p className="mt-2 text-4xl font-extrabold tabular-nums">{pesoExact(d.monthEarnings)}</p>
+          <div className="mt-5 grid grid-cols-2 gap-4 border-t border-white/20 pt-4">
+            <div><p className="text-xs text-white/75">Tours served</p><p className="text-xl font-bold">{d.toursServed}</p></div>
+            <div><p className="text-xs text-white/75">Average rating</p><p className="text-xl font-bold">{d.ratingCount ? d.rating.toFixed(1) : "?"}</p></div>
+          </div>
+        </div>
       </header>
-      <p className={`rounded-2xl p-4 text-sm ${d.listed ? "bg-success-soft text-success" : "bg-warning-soft text-ink"}`}>{statusNote}</p>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <section className={`${card} space-y-2`}>
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            <span><span className="block text-xs font-semibold text-muted">Current visibility</span><span className="font-bold text-ink">{d.listed ? "Publicly online" : "Hidden from tourists"}</span></span>
+            <input type="checkbox" role="switch" aria-label="Show me to tourists" checked={d.visible} disabled={d.status !== "approved"}
+              onChange={(event) => {
+                setError(null);
+                void updateProfile({ bio: d.bio, specialties: d.specialties, rates: d.rates, visible: event.target.checked }).catch((err: unknown) => setError(errorText(err)));
+              }} className="size-5 accent-primary" />
+          </label>
+        </section>
+        <a href="#cert" className={`${card} flex items-center gap-3 hover:border-primary`}>
+          <BadgeCheck className="text-primary" size={22} aria-hidden />
+          <span><span className="block text-xs font-semibold text-muted">LGU status</span><span className="font-bold text-ink">{d.certificateValid && d.status === "approved" ? "Verified" : "Check certificate"}</span></span>
+        </a>
+      </div>
+      <p className={`rounded-2xl px-4 py-3 text-sm ${d.listed ? "bg-success-soft text-success" : "bg-warning-soft text-ink"}`}>{statusNote}</p>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
 
       <DashboardColumns>
-        <div className="space-y-6 lg:col-span-2">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Stat label="This month · cash" value={pesoExact(d.monthEarnings)} />
-            <Stat label="Tours served" value={String(d.toursServed)} />
-            <Stat label="Avg rating" value={d.ratingCount > 0 ? `${d.rating.toFixed(1)} ★` : "—"} hint={`${d.ratingCount} ratings`} />
-          </div>
-
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           <Calendar calendar={d.calendar} />
           <Requests requests={d.requests} />
           <Upcoming upcoming={d.upcoming} today={today} />
-          <Reviews reviews={d.reviews} />
         </div>
-
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
+          <section className={card} aria-labelledby="service-rates">
+            <h2 id="service-rates" className="text-lg font-bold text-ink">Service rates</h2>
+            <dl className="mt-3 divide-y divide-line text-sm">
+              {([["Basic guiding / hour", d.rates.hourly], ["Photography add-on", d.rates.photoAddOn], ["Full-day package", d.rates.fullDayPackage]] as const).map(([label, rate]) => (
+                <div className="flex items-center justify-between gap-2 py-2" key={label}><dt className="text-muted">{label}</dt><dd className="font-bold text-ink">{rate === null ? "Not offered" : pesoExact(rate)}</dd></div>
+              ))}
+            </dl>
+            <a className={`${button.outline} mt-3 w-full`} href="#profile">Manage rates</a>
+          </section>
+          <Reviews reviews={d.reviews} />
           <Certificate certificate={d.certificate} valid={d.certificateValid} status={d.status} />
           <ProfileEditor key={`${d.bio}|${d.specialties.join()}|${JSON.stringify(d.rates)}`} bio={d.bio} specialties={d.specialties} rates={d.rates} visible={d.visible} />
         </div>
       </DashboardColumns>
     </div>
   );
-}
-
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return <DashboardMetric label={label} value={value} hint={hint} />;
 }
 
 function Requests({ requests }: { requests: Booking[] }) {
@@ -377,7 +390,7 @@ function ProfileEditor({ bio, specialties, rates, visible }: Pick<Dashboard, "bi
   };
   return (
     <section className={card} aria-labelledby="profile">
-      <h2 id="profile" className="text-lg font-bold text-ink">Profile and rates</h2>
+      <h2 id="profile" className="scroll-mt-24 text-lg font-bold text-ink">Profile and rates</h2>
       <form
         className="mt-4 space-y-3"
         onSubmit={(e) => {

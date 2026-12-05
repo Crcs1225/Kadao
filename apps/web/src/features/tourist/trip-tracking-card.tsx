@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { freshRidePoint, tripTrackingLeg } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
@@ -20,43 +21,53 @@ export function TripTrackingCard({ bookingId }: { bookingId: Id<"bookings"> }) {
   const data = useQuery(api.bookings.tripMap, { bookingId });
   const share = useMutation(api.bookings.shareMyLocation);
   const stopShare = useMutation(api.bookings.stopSharingMyLocation);
-  const onFix = useCallback((p: MyLocation) => { void share({ bookingId, lat: p.lat, lng: p.lng }).catch(() => undefined); }, [bookingId, share]);
-  const me = useMyLocation(onFix);
+  const [shareError, setShareError] = useState(false);
+  const onFix = useCallback((p: MyLocation, sessionId: string) => {
+    void share({ bookingId, sessionId, lat: p.lat, lng: p.lng }).then(() => setShareError(false), () => setShareError(true));
+  }, [bookingId, share]);
+  const me = useMyLocation(onFix, (sessionId) => {
+    void stopShare({ bookingId, sessionId }).catch(() => undefined);
+  });
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 5000);
     return () => window.clearInterval(timer);
   }, []);
 
+  const passenger = freshRidePoint(me.position, me.position?.at, now);
+  const recent = freshRidePoint(data?.driver, data?.driver?.updatedAt, now);
   const pins = useMemo(() => {
     const out: MapPin[] = [];
-    if (me.position) out.push({ id: "me", label: "You", color: PIN.me, lat: me.position.lat, lng: me.position.lng, live: true });
-    if (data?.driver) out.push({ id: "driver", label: "Driver", color: PIN.driver, lat: data.driver.lat, lng: data.driver.lng, live: true });
+    if (passenger) out.push({ id: "me", label: "You", color: PIN.me, ...passenger, live: true });
+    if (recent && data?.driver) out.push({ id: "driver", label: "Driver", color: PIN.driver, lat: data.driver.lat, lng: data.driver.lng, live: true });
     if (data?.pickup && data.status !== "in_progress") out.push({ id: "pickup", label: "Pickup", color: PIN.pickup, ...data.pickup });
-    if (data?.dropoff) out.push({ id: "dropoff", label: "Destination", color: PIN.dropoff, ...data.dropoff });
+    if (data?.dropoff && data.status === "in_progress") out.push({ id: "dropoff", label: "Destination", color: PIN.dropoff, ...data.dropoff });
     return out;
-  }, [data, me.position]);
+  }, [data, passenger, recent]);
 
+  const leg = tripTrackingLeg(data?.status, data?.pickup, data?.dropoff, recent, passenger);
   if (data === null) return null;
-  const recent = data?.driver && now - data.driver.updatedAt < 45_000;
   return (
     <section className={`${card} space-y-3`} aria-labelledby="trip-tracking">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="trip-tracking" className="text-xl font-extrabold text-ink">{data?.status === "in_progress" ? "On the way to your destination" : "Your driver is on the way"}</h2>
-        {me.state === "on" ? (
-          <button type="button" className={button.outline} onClick={() => { me.stop(); void stopShare({ bookingId }).catch(() => undefined); }}><LocateOff size={16} aria-hidden /> Stop sharing</button>
+        <h2 id="trip-tracking" className="text-xl font-extrabold text-ink">{leg.title}</h2>
+        {me.state === "on" || me.state === "starting" ? (
+          <button type="button" className={button.outline} onClick={() => { me.stop(); setShareError(false); }}><LocateOff size={16} aria-hidden /> {me.state === "starting" ? "Cancel GPS request" : "Stop sharing"}</button>
         ) : (
-          <button type="button" className={button.primary} disabled={me.state === "starting"} onClick={me.start}><LocateFixed size={16} aria-hidden /> Share my location with the driver</button>
+          <button type="button" className={button.primary} onClick={me.start}><LocateFixed size={16} aria-hidden /> Share my location with the driver</button>
         )}
       </div>
       <p className="text-sm text-muted">
-        {data === undefined ? "Loading trip location..." : recent
+        {data === undefined ? "Loading trip location..." : data.status === "in_progress" && passenger
+          ? "Following your device location." : recent
           ? `Driver location updated ${manilaDateTime(data.driver!.updatedAt)}.`
           : data.driver ? `Waiting for a fresh driver location. Last update ${manilaDateTime(data.driver.updatedAt)}.`
             : "Waiting for your driver to share their location."}
       </p>
       {LOCATION_MESSAGE[me.state] ? <p role="status" className="text-sm text-danger">{LOCATION_MESSAGE[me.state]}</p> : null}
-      {data && <LiveMap pins={pins} label="Live trip map" />}
+      {shareError && <p role="status" className="text-sm text-danger">Could not share your position. Kadao will retry on the next GPS update.</p>}
+      {data && <LiveMap key={leg.targetLabel} pins={pins} label="Live trip map" direction={leg.direction} follow={leg.position} />}
+      {leg.direction && <p className="text-xs text-muted">Dashed line shows the direction to {leg.targetLabel}.</p>}
       {data && (!data.pickup || !data.dropoff) && <p className="text-sm text-muted">Some trip stops have no saved map pin.</p>}
     </section>
   );

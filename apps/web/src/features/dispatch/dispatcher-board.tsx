@@ -1,5 +1,7 @@
 "use client";
 
+import { TerminalCheckInQr } from "./terminal-check-in-qr";
+
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { formatPeso } from "@kadao/core";
@@ -185,6 +187,7 @@ export function DispatcherBoard() {
         <p className="text-sm text-muted">
           Live queue. Offers last {board.acceptWindowSeconds} s; {board.freeSkipsPerDay} free skips per driver per day. Terminal code: <b>{board.terminal.code}</b>
         </p>
+        <TerminalCheckInQr code={board.terminal.code} />
       </header>
       {error ? <p role="alert" className="rounded-input bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
 

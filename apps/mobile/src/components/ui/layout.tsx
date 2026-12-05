@@ -1,8 +1,8 @@
 import { colors } from '@kadao/ui';
 import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cn } from '@/lib/cn';
@@ -16,19 +16,36 @@ export function Screen({
   header,
   scroll = true,
   className,
+  onEndReached,
 }: {
   children: ReactNode;
   footer?: ReactNode;
   header?: ReactNode;
   scroll?: boolean;
   className?: string;
+  /** Lazy loading: called when the user scrolls near the end (load the next page of a list). */
+  onEndReached?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  // Fire once per content height, so one scroll near the end loads one page.
+  const firedAt = useRef(-1);
+  const canLoadMore = Boolean(onEndReached);
+  useEffect(() => {
+    if (!canLoadMore) firedAt.current = -1;
+  }, [canLoadMore]);
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (!onEndReached) return;
+    const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+    if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 600 && firedAt.current !== contentSize.height) {
+      firedAt.current = contentSize.height;
+      onEndReached();
+    }
+  };
   return (
     <View className="flex-1 bg-cream" style={{ paddingTop: insets.top }}>
       {header}
       {scroll ? (
-        <ScrollView className="flex-1" contentContainerClassName={cn('pb-8', className)} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerClassName={cn('pb-8', className)} showsVerticalScrollIndicator={false} onScroll={onEndReached ? onScroll : undefined} scrollEventThrottle={onEndReached ? 200 : undefined}>
           {children}
         </ScrollView>
       ) : (

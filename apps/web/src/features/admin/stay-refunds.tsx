@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
@@ -12,6 +12,7 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
 import { AdminTable, adminFilterPill, adminTableHeader, adminTableRows } from "./admin-table";
+import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
 
 type Status = "requested" | "approved" | "rejected";
@@ -24,7 +25,9 @@ const METHOD = { gcash: "GCash", maya: "Maya", card: "Card" } as const;
  */
 export function StayRefunds() {
   const [status, setStatus] = useState<Status>("requested");
-  const rows = useQuery(api.stayRefunds.queue, { status });
+  const waiting = useQuery(api.stayRefunds.queue, status === "requested" ? { status } : "skip");
+  const decided = usePaginatedQuery(api.stayRefunds.decidedPage, status === "requested" ? "skip" : { status }, { initialNumItems: 20 });
+  const rows = status === "requested" ? waiting : decided.status === "LoadingFirstPage" ? undefined : decided.results;
   const [answer, setAnswer] = useState<{ r: Row; approve: boolean } | null>(null);
   return (
     <>
@@ -89,6 +92,7 @@ export function StayRefunds() {
           ) : null}
         </tbody>
       </AdminTable>
+      {status !== "requested" ? <AdminLoadMore status={decided.status} loadMore={decided.loadMore} label="decided requests" /> : null}
       {answer ? <DecideDialog r={answer.r} approve={answer.approve} onClose={() => setAnswer(null)} /> : null}
     </>
   );

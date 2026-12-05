@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
@@ -10,6 +10,8 @@ import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
 import { useAction } from "@/features/admin/use-action";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
+
+import { LoadOlder } from "@/features/tourist/tourist-ui";
 
 import { CLAIM_STATUS, PhotoPicker, PhotoStrip, usePhotoUpload } from "./claim-parts";
 
@@ -22,12 +24,20 @@ type Claim = FunctionReturnType<typeof api.restaurantClaims.inbox>[number];
  */
 export function RestaurantClaims() {
   const claims = useQuery(api.restaurantClaims.inbox, {});
-  if (!claims || claims.length === 0) return null;
+  const decided = usePaginatedQuery(api.restaurantClaims.decidedPage, {}, { initialNumItems: 5 });
+  if (!claims || (claims.length === 0 && decided.results.length === 0)) return null;
   const open = claims.filter((c) => c.status === "open").length;
   return (
     <Section title="Refund claims" count={open}>
       <p className="mb-3 text-sm text-muted">Answer before the time shown. A refund goes back to the customer&apos;s payment method and is taken from your next payout. If you decline or do not answer, the customer can ask Kadao to decide.</p>
       <ul className="space-y-3">{claims.map((c) => <ClaimCard key={c._id} c={c} />)}</ul>
+      {decided.results.length ? (
+        <details className="mt-4">
+          <summary className="cursor-pointer text-sm font-semibold">Decided claims</summary>
+          <ul className="mt-3 space-y-3">{decided.results.map((c) => <ClaimCard key={c._id} c={c} />)}</ul>
+          <LoadOlder status={decided.status} onLoad={() => decided.loadMore(10)} label="Show older claims" />
+        </details>
+      ) : null}
     </Section>
   );
 }

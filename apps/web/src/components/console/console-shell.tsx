@@ -2,13 +2,16 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { KeyRound, LogOut } from "lucide-react";
+import { Bell, BedDouble, Building2, CalendarDays, Car, ChartNoAxesColumn, ClipboardList, KeyRound, LayoutDashboard, LogOut, MessageSquare, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { MobileDrawer } from "@/components/ui/mobile-drawer";
+import { MobileDrawer, NavDrawer } from "@/components/ui/mobile-drawer";
 import { allowedConsoles } from "@/lib/consoles";
 import { SignOutButton } from "@/features/auth/sign-out-button";
+import { SidebarGroup } from "@/components/ui/sidebar-group";
+import { manilaToday } from "@/lib/format";
+import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { AppIcon } from "@/components/ui/app-icon";
 
 /**
@@ -17,8 +20,10 @@ import { AppIcon } from "@/components/ui/app-icon";
  */
 export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const isResortRoute = pathname === "/resort" || pathname.startsWith("/resort/");
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const profile = useQuery(api.me.profile, isAdminRoute ? "skip" : {});
+  const resort = useQuery(api.businessDashboard.resort, isResortRoute && profile?.activeRole === "resort" ? { today: manilaToday() } : "skip");
   const items = profile && !profile.suspended ? allowedConsoles(profile.activeRole) : [];
   const hasUpdates = items.some((c) => c.sections?.some((s) => s.href.endsWith("/updates")));
   const unread = useQuery(api.notifications.unreadCount, hasUpdates ? {} : "skip");
@@ -72,6 +77,51 @@ export function ConsoleShell({ children }: { children: React.ReactNode }) {
       Kadao
     </Link>
   );
+
+  if (isResortRoute) {
+    const links = [
+      { label: "Dashboard", href: "/resort", icon: LayoutDashboard },
+      { label: "My Listing", href: "/resort/listing", icon: Building2 },
+      { label: "Rooms & Rates", href: "/resort/rooms", icon: BedDouble },
+      { label: "Bookings", href: "/resort/bookings", icon: ClipboardList },
+      { label: "Calendar", href: "/resort/calendar", icon: CalendarDays },
+    ];
+    const resortLinks = <div className="flex min-h-full flex-col gap-5">
+      <SidebarGroup label="Menu">{links.map(({label, href, icon: Icon}) => <li key={href}><Link href={href} aria-current={pathname === href ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-semibold ${pathname === href ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}><Icon size={18} aria-hidden />{label}</Link></li>)}</SidebarGroup>
+      <SidebarGroup label="Operations"><li><Link href="/resort/reviews" aria-current={pathname === "/resort/reviews" ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-semibold ${pathname === "/resort/reviews" ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}><MessageSquare size={18} aria-hidden />Guests & Reviews</Link></li>
+        <li><Link href="/resort/driver-requests" aria-current={pathname === "/resort/driver-requests" ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-semibold ${pathname === "/resort/driver-requests" ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}><Car size={18} aria-hidden />Driver Requests</Link></li>
+      </SidebarGroup>
+      <SidebarGroup label="System">
+        <li><Link href="/resort/reports" aria-current={pathname === "/resort/reports" ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-semibold ${pathname === "/resort/reports" ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}><ChartNoAxesColumn size={18} aria-hidden />Reports</Link></li>
+        <li><Link href="/resort/settings" className="flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-primary-soft hover:text-primary"><Settings size={18} aria-hidden />Settings</Link></li>
+      </SidebarGroup>
+      <div className="mt-auto rounded-2xl bg-cream p-4 text-sm"><p className="font-bold text-ink">Need Help?</p><p className="mt-1 text-xs text-muted">Find Kadao information and support.</p><Link href="/about" className="mt-3 block rounded-xl bg-white px-3 py-2 text-center text-xs font-bold text-primary">Support Center</Link></div>
+    </div>;
+    const resortBrand = <Link href="/resort" className="flex items-center gap-2 text-xl font-bold text-primary"><AppIcon size={32} />Kadao</Link>;
+    return <div className="min-h-screen bg-white">
+      <aside className="fixed inset-y-0 z-50 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
+        <div className="mb-4 p-6">{resortBrand}</div>
+        <nav aria-label="Resort sections" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{resortLinks}</nav>
+      </aside>
+      <div className="flex min-h-dvh min-w-0 flex-col lg:ml-64">
+        <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-line bg-white px-3 sm:px-6 lg:min-h-20 lg:gap-3 lg:px-8">
+          <NavDrawer brand={resortBrand} label="Resort sections" hideAt="lg">{resortLinks}</NavDrawer>
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3"><span className="truncate text-sm font-bold text-ink sm:text-lg">{resort?.resort.name ?? "Resort dashboard"}</span>{resort?.resort.tier && <span className={`hidden shrink-0 rounded-full px-3 py-1 text-xs font-bold sm:inline-flex ${resort.resort.tier === "verified" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{TIER_PILL[resort.resort.tier].label}</span>}</div>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-4"><Link href="/resort/updates" aria-label={unread ? `Updates, ${unread} unread` : "Updates"} className="relative grid size-10 place-items-center rounded-full bg-slate-50 text-muted"><Bell size={19} />{Boolean(unread) && <span className="absolute right-1 top-1 rounded-full bg-danger px-1 text-[10px] text-white">{unread}</span>}</Link><details className="relative border-l border-line pl-1 sm:pl-4">
+            <summary aria-label="Open account menu" className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl [&::-webkit-details-marker]:hidden">
+              <span className="hidden text-right text-sm font-bold sm:block">{profile?.name}<span className="block text-xs font-normal text-muted">Owner</span></span>
+              <span className="grid size-10 place-items-center rounded-full bg-primary-soft font-bold text-primary">{profile?.name?.charAt(0)}</span>
+            </summary>
+            <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl border border-line bg-white p-2 shadow-lg">
+              <Link href="/resort/settings" className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-ink hover:bg-primary-soft"><Settings size={16} aria-hidden /> Settings</Link>
+              <SignOutButton className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-danger hover:bg-danger-soft"><LogOut size={16} aria-hidden /> Sign out</SignOutButton>
+            </div>
+          </details></div>
+        </header>
+        <main className="min-w-0 flex-1 bg-cream p-4 sm:p-8">{children}</main>
+      </div>
+    </div>;
+  }
 
   return (
     <div className="flex min-w-0 flex-1 flex-col md:flex-row">

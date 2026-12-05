@@ -36,7 +36,7 @@ export function ResortsPanel() {
                 <b>{r.name}</b> <Pill tone={TIER_PILL[r.tier].tone}>{TIER_PILL[r.tier].label}</Pill>
                 <span className="block text-xs capitalize text-muted">{r.stayType}</span>
                 {!!r.promos.length && <ul className="mt-1 space-y-1 text-xs text-muted">
-                  {r.promos.map((promo) => <li key={promo.id}>{promo.name} · {promo.percent}% off · {promo.from} to {promo.through}</li>)}
+                  {r.promos.map((promo) => <li key={promo.id}>{promo.name} · {promo.flatAmount !== undefined ? `\u20b1${(promo.flatAmount / 100).toLocaleString("en-PH")}` : `${promo.percent}%`} off · {promo.from} to {promo.through}</li>)}
                 </ul>}
                 <span className="block text-xs text-muted">{r.permit ? `Permit ${r.permit.status === "on_file" ? "on file" : "in process"}${r.permit.expiresOn ? `, expires ${r.permit.expiresOn}` : ""}` : "No permit information"}</span>
               </span>

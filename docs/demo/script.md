@@ -86,3 +86,10 @@ Ask TODA for: joining, the fare table, the booking fee and split, free skips per
 | Dispatcher tab says "Syncing timer…" | Wait a second; it samples the server clock |
 | A screen looks stale | Pull back to Home, or reload the browser tab |
 | Demo data messy | Admin → Demo data → Reset (keeps all demo logins) |
+
+
+## Optional GPS walkthrough
+
+On a local or hosted demo deployment, run `npx convex run seed:touristDashboardExamples '{}'` from the backend workspace after creating the demo accounts. This adds an accepted terminal-to-Patar ride with pickup and destination pins when the demo tourist has no open trip. If that sample ride is already active, the seed fills missing pins.
+
+Open the ride as `tourist` and check the assigned driver's name. Use that driver's demo account on the other device. In a fresh seed the first available driver is usually Ricardo (`driver01`). Choose **Share my location** on web or **Share my GPS** on mobile and grant device permission. The other device displays the position once it receives a fresh fix. Either side can stop sharing from the same map.

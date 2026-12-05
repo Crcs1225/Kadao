@@ -3,10 +3,13 @@
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { BedDouble, Camera, MapPin, Plus, ShieldCheck, X } from "lucide-react";
 
-import { DashboardColumns } from "@/components/ui/dashboard";
-import { Alert, btn, field, PageHeader, Pill, Section } from "@/components/ui/console-ui";
+import { DashboardColumns, DashboardMetric } from "@/components/ui/dashboard";
+import { Alert, btn, field, PageHeader, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Badge } from "@/components/ui/badge";
 import { Loading, PageLoading } from "@/components/ui/loading";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
@@ -32,9 +35,9 @@ const PICKUP_STATUS: Record<string, string> = {
 const HEADERS: Record<ResortSection, { title: string; summary: string }> = {
   bookings: { title: "Bookings", summary: "Answer guest requests and inquiries, follow confirmed stays and TODA pick-ups." },
   calendar: { title: "Calendar", summary: "Booked, closed and free units per room and night. Close nights for repairs or private use." },
-  rooms: { title: "Rooms & offers", summary: "Room types, rates, how many of each, and stay promotions." },
-  reviews: { title: "Reviews", summary: "What guests wrote about their stay, and your public replies." },
-  listing: { title: "Listing", summary: "What guests see, your map location, deposit and business permit." },
+  rooms: { title: "Rooms & Rates", summary: "Room types, rates, how many of each, and stay promotions." },
+  reviews: { title: "Guests & Reviews", summary: "What guests wrote about their stay, and your public replies." },
+  listing: { title: "My Listing", summary: "What guests see, your map location, deposit and business permit." },
 };
 
 /** D-08: one page of the resort owner's dashboard (the overview lives in resort-overview.tsx). */
@@ -42,7 +45,7 @@ export function ResortConsole({ section }: { section: ResortSection }) {
   const d = useQuery(api.resorts.dashboard, { onDate: manilaToday() });
   if (d === undefined) return <PageLoading />;
   return (
-    <div className="mx-auto max-w-[88rem] space-y-5">
+    <div className="mx-auto max-w-[88rem] space-y-6 sm:space-y-8">
       <PageHeader {...HEADERS[section]} />
       {section === "bookings" ? <BookingsPage d={d} /> : null}
       {section === "calendar" ? <ResortCalendar /> : null}
@@ -57,24 +60,29 @@ type Dashboard = FunctionReturnType<typeof api.resorts.dashboard>;
 
 function ListingPage({ d }: { d: Dashboard }) {
   const tier = TIER_PILL[d.resort.tier];
+  const permitDialog = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <Section title="Verification">
-        <div className="space-y-2 text-sm">
-          <p className="flex items-center gap-2">
-            <Pill tone={tier.tone}>{tier.label}</Pill> <span className="text-muted">{d.resort.rating} ★</span>
-          </p>
-          <p className="text-muted">
-            {d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "?"}.` : d.resort.permit ? "Business permit in process: guests can only send inquiries." : "No business permit on file: guests can only send inquiries."}
-          </p>
-        </div>
-        <PermitUpload />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <DashboardMetric label="Verification" value={<Pill tone={tier.tone}>{tier.label}</Pill>} hint={d.resort.permit?.expiresOn ? `Expires ${d.resort.permit.expiresOn}` : "Permit details"} icon={<ShieldCheck size={20} className="text-primary" aria-hidden />} />
+        <DashboardMetric label="Room types" value={d.rooms.length} hint={`${d.rooms.reduce((total, room) => total + room.units, 0)} rooms total`} icon={<BedDouble size={20} className="text-primary" aria-hidden />} />
+        <DashboardMetric label="Property photos" value={d.resort.photoCount} hint="In your gallery" icon={<Camera size={20} className="text-primary" aria-hidden />} />
+        <DashboardMetric label="Pickup location" value={d.resort.location ? "Set" : "Not set"} hint="Resort entrance" icon={<MapPin size={20} className="text-primary" aria-hidden />} />
+      </div>
+      <Section variant="admin" title="Verification" action={<button type="button" className={btn.outline} onClick={() => permitDialog.current?.showModal()}>Manage permit</button>}>
+        <div className="flex flex-wrap items-center gap-3"><Pill tone={tier.tone}>{tier.label}</Pill><p className="text-sm text-muted">{d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "not specified"}.` : d.resort.permit ? "Business permit in process." : "Add a business permit to enable online bookings."}</p></div>
+        <dialog ref={permitDialog} aria-labelledby="permit-dialog-title" className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-[2rem] border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+          <div className="flex items-center justify-between"><h2 id="permit-dialog-title" className="text-xl font-bold">Business permit</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => permitDialog.current?.close()}><X size={20} aria-hidden /></button></div>
+          <PermitUpload />
+        </dialog>
       </Section>
       <StayOwnerTools resort={d.resort} rooms={d.rooms} part="listing" />
-      <Section title="Location and deposit">
-        <ResortLocationForm location={d.resort.location} />
+      <div className="rounded-[2rem] border border-primary/20 bg-primary-soft p-6 sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-xl font-bold text-ink">Online booking deposit</h2><p className="mt-1 max-w-2xl text-sm text-muted">Choose how much guests pay online after you confirm their stay. The remainder is due at check-in.</p></div><Pill tone="primary">{d.resort.depositPercent === null ? "Town default" : `${d.resort.depositPercent}% deposit`}</Pill></div>
         <DepositForm current={d.resort.depositPercent} />
-      </Section>
+      </div>
+      <Section variant="admin" title="Resort pickup location"><ResortLocationForm location={d.resort.location} /></Section>
+      <Link href={`/resorts/${d.resort._id}`} className="inline-flex min-h-11 items-center font-bold text-primary hover:underline">View public listing</Link>
     </>
   );
 }
@@ -87,6 +95,10 @@ function BookingsPage({ d }: { d: Dashboard }) {
   const replyInquiry = useMutation(api.resorts.replyInquiry);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  const [stayStatus, setStayStatus] = useState("all");
+  const [staySort, setStaySort] = useState("newest");
+  const [stayFrom, setStayFrom] = useState("");
+  const [stayUntil, setStayUntil] = useState("");
   const [replies, setReplies] = useState<Record<string, string>>({});
   const today = manilaToday();
 
@@ -98,6 +110,10 @@ function BookingsPage({ d }: { d: Dashboard }) {
       .finally(() => setPending(null));
   };
 
+  const visibleStays = confirmedPage.results.filter((stay) => {
+    const status = stay.completedAt !== null ? "completed" : stay.checkOut <= today ? "ready" : "upcoming";
+    return (stayStatus === "all" || status === stayStatus) && (!stayFrom || stay.checkIn >= stayFrom) && (!stayUntil || stay.checkIn <= stayUntil);
+  }).slice().sort((a, b) => staySort === "oldest" ? a.checkIn.localeCompare(b.checkIn) : b.checkIn.localeCompare(a.checkIn));
   const open = d.requests.filter((r) => r.status === "requested" || (r.status === "inquiry" && !r.reply));
   const confirmed = d.requests.filter((r) => r.status === "confirmed");
   const declined = d.requests.filter((r) => r.status === "declined");
@@ -112,18 +128,24 @@ function BookingsPage({ d }: { d: Dashboard }) {
       {error ? <Alert>{error}</Alert> : null}
       <DashboardColumns>
         <div className="min-w-0 space-y-5 lg:col-span-2">
-          <Section title="New requests and inquiries" count={open.length}>
+          <Section variant="admin" title="New requests and inquiries" count={open.length} action={<ManualRequest rooms={d.rooms} />}>
             {open.length === 0 ? <p className="text-sm text-muted">Nothing new.</p> : null}
             <ul className="divide-y divide-line">
               {open.map((r) => (
-                <li key={r._id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                  <span className="min-w-0 flex-1 sm:min-w-56">
-                    <b>{r.guestFirstName}</b> · {r.status === "inquiry" ? <Pill tone="primary">inquiry</Pill> : <>{r.roomName} · {r.checkIn} → {r.checkOut} ({r.nights} night{r.nights === 1 ? "" : "s"})</>}
-                    {r.stayPrice ? <span className="block text-muted">{r.guests} guests · {peso(r.stayPrice.total)} total</span> : null}
-                    {r.message ? <span className="block text-muted">“{r.message}”</span> : null}
-                  </span>
+                <li id={`booking-${r._id}`} key={r._id} className="grid scroll-mt-24 gap-4 py-5 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <div className="min-w-0 flex-1 space-y-2 sm:min-w-56">
+                    <p className="font-bold text-ink">{r.guestName ?? r.guestFirstName}{r.guestPhone && <span className="ml-2 font-normal text-muted">{r.guestPhone}</span>}</p>
+                    {r.guestFacebook && <a href={r.guestFacebook} target="_blank" rel="noopener noreferrer" className="inline-flex text-sm font-semibold text-primary underline">Facebook or Messenger</a>}
+                    <div className="flex flex-wrap gap-2">
+                      <Badge className="bg-primary-soft text-primary">{r.status === "inquiry" ? "Inquiry" : r.roomName ?? "Room"}</Badge>
+                      <Badge className="bg-[#BDB2FF]/25 text-[#554398]">{r.checkIn} to {r.checkOut}{r.nights ? ` - ${r.nights} ${r.nights === 1 ? "night" : "nights"}` : ""}</Badge>
+                      {r.guests && <Badge className="bg-[#FFD6E0]/60 text-[#9b3658]">{r.guests} {r.guests === 1 ? "guest" : "guests"}</Badge>}
+                      {r.stayPrice && <Badge className="bg-slate-100 text-ink">{peso(r.stayPrice.total)} total</Badge>}
+                    </div>
+                    {r.message && !/^DEMO-(OWNER|STAY)-/.test(r.message) && <p className="text-muted">{r.message}</p>}
+                  </div>
                   {r.status === "requested" ? (
-                    <span className="flex gap-2">
+                    <span className="flex flex-wrap gap-2 sm:justify-end">
                       <button disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => respond({ resortBookingId: r._id, confirm: false }))}>
                         Decline
                       </button>
@@ -132,7 +154,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
                       </button>
                     </span>
                   ) : (
-                    <span className="flex w-full flex-wrap gap-2 md:w-auto">
+                    <span className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
                       <input
                         aria-label={`Reply to ${r.guestFirstName}`}
                         className={`${field} h-9 min-w-0 flex-1 sm:min-w-64`}
@@ -155,39 +177,33 @@ function BookingsPage({ d }: { d: Dashboard }) {
             </ul>
           </Section>
 
-          <Section title="Confirmed stays">
-            {confirmedPage.status === "LoadingFirstPage" ? <Loading label="Loading confirmed stays…" /> : confirmedPage.results.length === 0 ? <p className="text-sm text-muted">No confirmed stays yet.</p> : null}
-            <ul className="divide-y divide-line">
-              {confirmedPage.results.map((r) => (
-                <li key={r._id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                  <span className="min-w-0 flex-1 sm:min-w-56">
-                    <b>{r.guestFirstName}</b> · {r.roomName} · {r.checkIn} → {r.checkOut}
-                    {r.depositPaid ? <span className="block text-xs text-success">Deposit paid online</span> : null}
-                  </span>
-                  {r.completedAt !== null ? (
-                    <Pill tone="success">Completed</Pill>
-                  ) : r.checkOut <= today ? (
-                    <button disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>
-                      Mark completed
-                    </button>
-                  ) : r.pickupBookingId ? (
-                    <Pill tone="success">Pick-up: {PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill>
-                  ) : r.checkIn === today ? (
-                    <button disabled={pending !== null} className={btn.soft} onClick={() => act(r._id, () => requestPickup({ resortBookingId: r._id }))}>
-                      Request TODA pick-up
-                    </button>
-                  ) : (
-                    <span className="text-xs text-muted">Pick-up can be requested on the check-in day ({r.checkIn}).</span>
-                  )}
-                </li>
-              ))}
-            </ul>
+          <Section variant="admin" title="Confirmed stays">
+            <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <label className="text-xs font-semibold text-muted">Status<select className={`${field} mt-1`} value={stayStatus} onChange={(event) => setStayStatus(event.target.value)}><option value="all">All stays</option><option value="upcoming">Upcoming or current</option><option value="ready">Ready to complete</option><option value="completed">Completed</option></select></label>
+              <label className="text-xs font-semibold text-muted">Check-in from<input type="date" className={`${field} mt-1`} value={stayFrom} max={stayUntil || undefined} onChange={(event) => setStayFrom(event.target.value)} /></label>
+              <label className="text-xs font-semibold text-muted">Check-in through<input type="date" className={`${field} mt-1`} value={stayUntil} min={stayFrom || undefined} onChange={(event) => setStayUntil(event.target.value)} /></label>
+              <label className="text-xs font-semibold text-muted">Sort loaded stays<select className={`${field} mt-1`} value={staySort} onChange={(event) => setStaySort(event.target.value)}><option value="newest">Latest check-in</option><option value="oldest">Earliest check-in</option></select></label>
+            </div>
+            <p className="mb-3 text-xs text-muted">Filters and sorting apply to the stays loaded below. Load older stays to include them.</p>
+            {confirmedPage.status === "LoadingFirstPage" ? <Loading label="Loading confirmed stays..." /> : visibleStays.length === 0 ? <p className="py-3 text-sm text-muted">No loaded stays match these filters.</p> : (
+              <TableScroll label="Confirmed stays">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted"><tr><th className="px-3 py-3">Guest</th><th className="px-3 py-3">Room</th><th className="px-3 py-3">Check-in</th><th className="px-3 py-3">Check-out</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Action</th></tr></thead>
+                  <tbody className="divide-y divide-line">{visibleStays.map((r) => <tr id={`booking-${r._id}`} key={r._id} className="scroll-mt-24">
+                    <td className="px-3 py-4 font-bold text-ink">{r.guestName ?? r.guestFirstName}{r.depositPaid && <span className="block text-xs font-normal text-success">Deposit paid</span>}{r.guestPhone && <a href={`tel:${r.guestPhone.replace(/[^+0-9]/g, "")}`} className="block text-xs font-normal text-primary">{r.guestPhone}</a>}{r.guestFacebook && <a href={r.guestFacebook} target="_blank" rel="noopener noreferrer" className="block text-xs font-normal text-primary underline">Facebook or Messenger</a>}</td>
+                    <td className="px-3 py-4">{r.roomName ?? "Room"}</td><td className="whitespace-nowrap px-3 py-4">{r.checkIn}</td><td className="whitespace-nowrap px-3 py-4">{r.checkOut}</td>
+                    <td className="px-3 py-4"><Pill tone={r.completedAt !== null ? "success" : r.checkOut <= today ? "warning" : "primary"}>{r.completedAt !== null ? "Completed" : r.checkOut <= today ? "Ready to complete" : "Confirmed"}</Pill></td>
+                    <td className="px-3 py-4">{r.completedAt !== null ? <span className="text-muted">?</span> : r.checkOut <= today ? <button type="button" disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <button type="button" disabled={pending !== null} className={btn.soft} onClick={() => act(r._id, () => requestPickup({ resortBookingId: r._id }))}>Request TODA pick-up</button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}</td>
+                  </tr>)}</tbody>
+                </table>
+              </TableScroll>
+            )}
             <LoadOlder status={confirmedPage.status} onLoad={() => confirmedPage.loadMore(15)} label="Show older stays" />
             <p className="mt-3 text-xs text-muted">A pick-up goes to the next TODA driver in line, from the terminal to your resort. The booking fee is charged to your resort.</p>
           </Section>
 
           {declined.length > 0 ? (
-            <Section title="Declined" count={declined.length}>
+            <Section variant="admin" title="Declined" count={declined.length}>
               <ul className="text-sm text-muted">
                 {declined.map((r) => (
                   <li key={r._id}>
@@ -199,7 +215,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
           ) : null}
         </div>
         <aside className="min-w-0 space-y-5">
-          <Section title="Arrivals this week">
+          <Section variant="admin" title="Arrivals this week">
             <ol className="grid grid-cols-2 gap-2">
               {week.map(({ date, arrivals }) => (
                 <li key={date} className="rounded-xl border border-line bg-cream px-3 py-2 text-sm">
@@ -211,7 +227,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
               ))}
             </ol>
           </Section>
-          <Section title="Active TODA pick-ups" count={activePickups.length}>
+          <Section variant="admin" title="Active TODA pick-ups" count={activePickups.length}>
             {activePickups.length === 0 ? <p className="text-sm text-muted">No pick-ups are under way.</p> : (
               <ul className="divide-y divide-line">
                 {activePickups.map((r) => (
@@ -229,6 +245,44 @@ function BookingsPage({ d }: { d: Dashboard }) {
   );
 }
 
+function ManualRequest({ rooms }: { rooms: Dashboard["rooms"] }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const submitting = useRef(false);
+  const create = useMutation(api.resorts.manualRequest);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [checkIn, setCheckIn] = useState(manilaToday());
+  useEffect(() => { if (window.location.hash === "#manual-request") dialog.current?.showModal(); }, []);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setPending(true); setError("");
+    try {
+      await create({ roomId: String(data.get("room")) as Dashboard["rooms"][number]["_id"], guestName: String(data.get("name") ?? ""), phone: String(data.get("phone") ?? ""), facebook: String(data.get("facebook") ?? ""), checkIn: String(data.get("checkIn") ?? ""), checkOut: String(data.get("checkOut") ?? ""), guests: Number(data.get("guests")), note: String(data.get("note") ?? "") });
+      form.reset(); setCheckIn(manilaToday()); dialog.current?.close();
+    } catch (failure) { setError(errorText(failure)); } finally { submitting.current = false; setPending(false); }
+  }
+  return <>
+    <button type="button" id="manual-request" className={btn.primary} disabled={!rooms.length} onClick={() => { setError(""); dialog.current?.showModal(); }}><Plus size={16} className="inline" aria-hidden /> Add booking request</button>
+    <dialog ref={dialog} aria-labelledby="manual-request-title" onCancel={(event) => { if (pending) event.preventDefault(); }} className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-[2rem] border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+      <div className="mb-5 flex items-center justify-between"><h2 id="manual-request-title" className="text-xl font-bold">Add booking request</h2><button type="button" aria-label="Close" disabled={pending} className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button></div>
+      <p className="mb-4 text-sm text-muted">Record a walk-in or a request received outside Kadao. Confirm it to reserve the room. Payment is arranged with the guest.</p>
+      <form className="space-y-4" onSubmit={(event) => void submit(event)}><fieldset disabled={pending} className="space-y-4">
+        <label className="block text-sm font-bold">Guest name<input name="name" className={`${field} mt-1`} maxLength={120} required /></label>
+        <label className="block text-sm font-bold">Phone number (optional)<input name="phone" type="tel" className={`${field} mt-1`} maxLength={40} /></label>
+        <label className="block text-sm font-bold">Facebook or Messenger link (optional)<input name="facebook" type="url" placeholder="https://facebook.com/..." className={`${field} mt-1`} maxLength={500} /></label>
+        <label className="block text-sm font-bold">Room type<select name="room" className={`${field} mt-1`} required>{rooms.map((room) => <option key={room._id} value={room._id}>{room.name} - up to {room.capacity} guests</option>)}</select></label>
+        <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">Check-in<input name="checkIn" type="date" className={`${field} mt-1`} min={manilaToday()} value={checkIn} onChange={(event) => setCheckIn(event.target.value)} required /></label><label className="block text-sm font-bold">Check-out<input name="checkOut" type="date" className={`${field} mt-1`} min={checkIn} required /></label></div>
+        <label className="block text-sm font-bold">Guests<input name="guests" type="number" className={`${field} mt-1`} min={1} max={50} defaultValue={1} required /></label>
+        <label className="block text-sm font-bold">Notes<textarea name="note" className={`${field} mt-1 min-h-20 py-2`} maxLength={500} /></label>
+      </fieldset>{error && <Alert>{error}</Alert>}<div className="flex justify-end gap-2"><button type="button" className={btn.outline} disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button><button type="submit" className={btn.primary} disabled={pending}>{pending ? "Saving..." : "Save request"}</button></div></form>
+    </dialog>
+  </>;
+}
+
 /** The place's own deposit for online bookings; Kadao adds only its flat booking fee. */
 function DepositForm({ current }: { current: number | null }) {
   const save = useMutation(api.resorts.setDepositPercent);
@@ -237,9 +291,9 @@ function DepositForm({ current }: { current: number | null }) {
   const n = Number(value);
   const valid = value.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 100;
   return (
-    <div className="mt-4 rounded-input border border-line p-3 text-sm">
+    <div className="mt-5 rounded-2xl border border-white bg-white p-5 text-sm">
       <label className="block font-semibold text-ink" htmlFor="deposit-percent">Deposit for online bookings (%)</label>
-      <p className="mb-2 text-xs text-muted">Guests pay this share of the stay online after you confirm, plus Kadao&apos;s booking fee; the rest at check-in. {current === null ? "Not set: the town default (30%) applies." : ""}</p>
+      <p className="mb-2 text-xs text-muted">Guests pay this share of the stay online after you confirm, plus Kadao&apos;s booking fee; the rest at check-in. {current === null ? "Not set: the town default applies." : ""}</p>
       <div className="flex flex-wrap items-center gap-2">
         <input id="deposit-percent" inputMode="numeric" className="h-10 w-24 rounded-input border border-line px-3" value={value} onChange={(e) => { setValue(e.target.value); setState("idle"); }} />
         <button type="button" className="min-h-10 rounded-input bg-primary px-3 font-bold text-white disabled:opacity-50" disabled={!valid || state === "saving"}

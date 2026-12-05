@@ -38,7 +38,7 @@ export function RestaurantsScreen() {
   }, [status, results.length, loadMore]);
 
   return (
-    <Screen header={<Header title="Restaurants" />}>
+    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(PAGE) : undefined} header={<Header title="Restaurants" />}>
       <View className="gap-4 px-6">
         <Input icon={<Search size={18} color={colors.muted} />} placeholder="Name, cuisine or dish" value={q} onChangeText={setQ} accessibilityLabel="Search restaurants" />
         <View className="flex-row flex-wrap gap-2">

@@ -123,7 +123,7 @@ function RestaurantPayout({ restaurantId, row }: { restaurantId: Id<"restaurants
         </div>
       </Section>
       <StatementTotals s={s} />
-      <StatementLines s={s} />
+      <StatementLines restaurantId={restaurantId} />
     </div>
   );
 }

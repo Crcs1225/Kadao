@@ -11,6 +11,7 @@ import { TENANT } from "@/features/site/site-parts";
 import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 import { Loading } from "@/components/ui/loading";
+import { LoadOlder } from "@/features/tourist/tourist-ui";
 
 type Restaurant = FunctionReturnType<typeof api.restaurants.list>["page"][number];
 type Method = Restaurant["methods"][number];
@@ -120,12 +121,7 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
               ))}
             </ul>
           )}
-          {status === "CanLoadMore" || status === "LoadingMore" ? (
-            <div className="text-center">
-              <button type="button" className="min-h-11 rounded-full border border-line bg-white px-5 text-sm font-semibold text-ink hover:border-primary disabled:opacity-60"
-                disabled={status === "LoadingMore"} onClick={() => loadMore(PAGE)}>{status === "LoadingMore" ? "Loading…" : "Show more restaurants"}</button>
-            </div>
-          ) : null}
+          <LoadOlder status={status} onLoad={() => loadMore(PAGE)} label="Show more restaurants" />
         </>
       )}
     </div>

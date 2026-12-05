@@ -1,7 +1,7 @@
 import { api } from '@kadao/backend/api';
 import { parsePesos } from '@kadao/core';
 import { colors } from '@kadao/ui';
-import { useQuery } from 'convex/react';
+import { usePaginatedQuery, useQuery } from 'convex/react';
 import { Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -19,6 +19,7 @@ const REQUEST_STATUS: Record<string, { label: string; tone: 'primary' | 'success
 /** Kadao credit (from cancellations and promos), its history, and cash-out requests to GCash, Maya or a bank. */
 export function WalletScreen() {
   const w = useQuery(api.refunds.mine, {});
+  const history = usePaginatedQuery(api.refunds.historyPage, {}, { initialNumItems: 20 });
   const request = useKeyedMutation(api.refunds.request);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
@@ -97,8 +98,8 @@ export function WalletScreen() {
 
         <View className="gap-2">
           <Label>Credit history</Label>
-          {w.history.length === 0 ? <Text className="text-sm text-muted">No credit yet.</Text> : null}
-          {w.history.map((h) => (
+          {history.status !== 'LoadingFirstPage' && history.results.length === 0 ? <Text className="text-sm text-muted">No credit yet.</Text> : null}
+          {history.results.map((h) => (
             <View key={h._id} className="flex-row items-center justify-between border-b border-line py-2">
               <View className="flex-1">
                 <Text className="text-sm">{h.label}</Text>
@@ -107,6 +108,7 @@ export function WalletScreen() {
               <Text weight="bold" className={h.amount < 0 ? 'text-ink' : 'text-success'}>{h.amount < 0 ? '−' : '+'}{pesoExact(Math.abs(h.amount))}</Text>
             </View>
           ))}
+          {history.status === 'CanLoadMore' ? <Button title="Show older" variant="ghost" onPress={() => history.loadMore(20)} /> : null}
         </View>
       </View>
     </Screen>

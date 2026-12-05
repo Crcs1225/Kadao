@@ -7,3 +7,6 @@ coverage/
 .env*.local
 .DS_Store
 *.pem
+
+# Local alternate Next.js development build
+apps/web/.next-local/

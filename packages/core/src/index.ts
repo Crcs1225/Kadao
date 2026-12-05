@@ -13,3 +13,6 @@ export * from "./sales";
 export * from "./restaurants";
 export * from "./checkout";
 export * from "./business";
+
+export * from "./tripTracking";
+export * from "./terminalQr";

@@ -57,9 +57,11 @@ export function PasswordStrength({ check, confirm }: { check: PasswordCheck; con
 
 function Rule({ ok, label, optional }: { ok: boolean; label: string; optional?: boolean }) {
   return (
-    <View className="flex-row items-center gap-2">
-      {ok ? <Check size={14} color={colors.success} /> : <Circle size={14} color={optional ? colors.faint : colors.muted} />}
-      <Text className={cn('text-xs', ok ? 'text-success' : optional ? 'text-faint' : 'text-muted')}>{label}</Text>
+    <View className="flex-row items-start gap-2">
+      <View className="h-5 w-4 items-center justify-center">
+        {ok ? <Check size={14} color={colors.success} /> : <Circle size={14} color={optional ? colors.faint : colors.muted} />}
+      </View>
+      <Text className={cn('flex-1 text-xs leading-5', ok ? 'text-success' : optional ? 'text-faint' : 'text-muted')}>{label}</Text>
     </View>
   );
 }

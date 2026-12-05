@@ -2,10 +2,12 @@
 
 import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
-import { KeyRound, LayoutDashboard, LogOut } from "lucide-react";
+import { Bell, ChevronDown, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { AppIcon } from "@/components/ui/app-icon";
+import { manilaToday } from "@/lib/format";
 import { MobileDrawer } from "@/components/ui/mobile-drawer";
 import { Logo } from "@/features/site/site-nav";
 import { SignOutButton } from "@/features/auth/sign-out-button";
@@ -17,6 +19,8 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
   const isDriver = profile?.activeRole === "driver";
   const account = useQuery(api.dispatch.driverAccount, isDriver ? {} : "skip");
   const checkOut = useMutation(api.dispatch.checkOut);
+  const home = useQuery(api.dispatch.driverHome, account?.status === "approved" ? { onDate: manilaToday() } : "skip");
+  const unread = useQuery(api.notifications.unreadCount, isDriver ? {} : "skip");
   const pathname = usePathname();
   const link = (href: string) =>
     `inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-semibold ${pathname === href ? "bg-primary-soft text-primary" : "text-muted hover:bg-primary-soft hover:text-primary"}`;
@@ -25,6 +29,9 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
     <>
       <Link href="/driver" aria-current={pathname === "/driver" ? "page" : undefined} className={link("/driver")}>
         <LayoutDashboard size={16} aria-hidden /> Dashboard
+      </Link>
+      <Link href="/driver/updates" aria-current={pathname === "/driver/updates" ? "page" : undefined} className={link("/driver/updates")}>
+        <Bell size={16} aria-hidden /> Updates
       </Link>
       <Link href="/driver/account" aria-current={pathname === "/driver/account" ? "page" : undefined} className={link("/driver/account")}>
         <KeyRound size={16} aria-hidden /> Account
@@ -45,13 +52,33 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
         </div>
       </MobileDrawer>
       <header className="sticky top-0 z-30 hidden border-b border-line bg-white sm:block">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-8 py-3">
-          <div className="flex items-center gap-3">
-            <Logo />
-            <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary">Driver</span>
+        <div className="mx-auto flex min-h-16 max-w-[1440px] items-center justify-between gap-4 px-6">
+          <div className="flex items-center gap-5">
+            <Link href="/driver" className="inline-flex items-center gap-2 text-lg font-extrabold tracking-tight text-primary">
+              <AppIcon size={30} /> Kadao Driver
+            </Link>
+            {home && <div className="border-l border-line pl-5">
+              <Link href={home.trip ? "/driver#active-trip" : "/driver#queue"} className="flex items-center gap-2 rounded-full border border-line bg-slate-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+                <span aria-hidden className={`size-2 rounded-full ${home.checkedIn || home.trip ? "bg-green-500" : "bg-slate-300"}`} />
+                {home.trip ? "On a trip" : home.checkedIn ? "Online" : "Offline"}
+              </Link>
+            </div>}
           </div>
-          <nav aria-label="Driver" className="flex flex-wrap items-center gap-1">
-            {items}
+          <nav aria-label="Driver" className="flex items-center gap-4">
+            <Link href="/driver/updates" aria-label={unread ? `Updates, ${unread} unread` : "Updates"} className="relative grid size-10 place-items-center rounded-full text-muted hover:bg-primary-soft hover:text-primary">
+              <Bell size={20} aria-hidden />
+              {Boolean(unread) && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full border border-white bg-danger" />}
+            </Link>
+            {account && <details className="relative border-l border-line pl-4">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+                <div className="text-right"><p className="text-sm font-bold text-ink">{account.name}</p><p className="text-[10px] font-bold uppercase tracking-wider text-muted">{account.plate}</p></div>
+                <span aria-hidden className="grid size-9 place-items-center rounded-full bg-primary-soft font-extrabold text-primary">{account.name.trim()[0]}</span>
+                <ChevronDown size={14} className="text-muted" aria-hidden />
+              </summary>
+              <div className="absolute right-0 top-full mt-2 flex w-48 flex-col rounded-2xl border border-line bg-white p-2 shadow-lg">
+                {items}
+              </div>
+            </details>}
           </nav>
         </div>
       </header>

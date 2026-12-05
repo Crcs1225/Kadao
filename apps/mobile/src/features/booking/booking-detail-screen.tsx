@@ -16,6 +16,7 @@ import { pickupTimeLabel } from '@/lib/time';
 
 import { FareBreakdown } from './fare-breakdown';
 import { LateDriverCard } from './late-driver-card';
+import { TripMap } from './trip-map';
 
 const demoPortrait = require('../../../assets/images/demo-driver.jpg');
 
@@ -89,6 +90,8 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
             <RatingPill value={booking.driver.rating} count={booking.driver.tripCount} />
           </Card>
         ) : null}
+
+        {booking.status === 'accepted' || booking.status === 'in_progress' ? <TripMap key={bookingId} bookingId={bookingId} role="passenger" /> : null}
 
         <Card className="items-center gap-1">
           <Label>Trip code — show this to your driver</Label>

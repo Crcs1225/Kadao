@@ -10,9 +10,11 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
 import { Avatar, Badge, Button, Card, Chip, Input, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { TripMap } from '@/features/booking/trip-map';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 
+import { TerminalQrScanner } from './terminal-qr-scanner';
 import { OfferSheet } from './offer-sheet';
 
 type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
@@ -132,6 +134,7 @@ function DriverHome() {
   const { signOut } = useAuthActions();
 
   const [terminalCode, setTerminalCode] = useState('');
+  const [scanOpen, setScanOpen] = useState(false);
   const [tripCode, setTripCode] = useState('');
   const [error, setError] = useState<{ message: string; offerId?: Id<'offers'> } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -219,6 +222,7 @@ function DriverHome() {
                 Collect {pesoExact(cashToCollect(trip))} cash at the end
               </Text>
             </View>
+            <TripMap key={trip.bookingId} bookingId={trip.bookingId} role="driver" />
             {trip.kind === 'tour' && trip.status === 'in_progress' ? <OvertimeControls bookingId={trip.bookingId} overtime={trip.overtime} cutoff={trip.tour?.cutoffTime ?? ''} /> : null}
             {trip.status === 'accepted' ? (
               <>
@@ -284,6 +288,12 @@ function DriverHome() {
             ) : (
               <>
                 <Text className="text-sm text-muted">Check in at {home.terminal.name} with the code on the terminal sign to join the line.</Text>
+                <Button title="Scan check-in QR" variant="outline" disabled={busy !== null} onPress={() => setScanOpen(true)} />
+                {scanOpen && <TerminalQrScanner onClose={() => setScanOpen(false)} onCode={(code) => {
+                  setScanOpen(false);
+                  setTerminalCode(code);
+                  void run('in', () => checkIn({ terminalCode: code }));
+                }} />}
                 <Input placeholder="Terminal code (e.g. BLN-T1)" autoCapitalize="characters" autoCorrect={false} value={terminalCode} onChangeText={setTerminalCode} />
                 <Button title="Check in" loading={busy === 'in'} disabled={!terminalCode.trim()} onPress={() => void run('in', () => checkIn({ terminalCode }))} />
               </>

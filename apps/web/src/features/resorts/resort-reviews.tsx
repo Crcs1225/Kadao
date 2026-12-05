@@ -10,6 +10,7 @@ import { Alert, btn, field, Section } from "@/components/ui/console-ui";
 import { Loading } from "@/components/ui/loading";
 import { useAction } from "@/features/admin/use-action";
 import { manilaDate } from "@/lib/format";
+import { LoadOlder } from "@/features/tourist/tourist-ui";
 
 type Review = FunctionReturnType<typeof api.resortReviews.mine>["page"][number];
 
@@ -17,14 +18,14 @@ type Review = FunctionReturnType<typeof api.resortReviews.mine>["page"][number];
 export function ResortReviews() {
   const { results, status, loadMore } = usePaginatedQuery(api.resortReviews.mine, {}, { initialNumItems: 10 });
   return (
-    <Section title="Guest reviews">
+    <Section variant="admin" title="Guest reviews">
       <p className="mb-4 text-sm text-muted">Reviews appear here once the Kadao admin publishes them. Your reply shows under the review on your public page.</p>
       {status === "LoadingFirstPage" ? <Loading label="Loading reviews…" /> : results.length === 0 ? <p className="text-sm text-muted">No published reviews yet.</p> : (
         <ul className="space-y-4">
           {results.map((r) => <ReviewRow key={r.id} review={r} />)}
         </ul>
       )}
-      {status === "CanLoadMore" ? <button type="button" className={`${btn.outline} mt-4`} onClick={() => loadMore(10)}>Show older reviews</button> : null}
+      <LoadOlder status={status} onLoad={() => loadMore(10)} label="Show older reviews" />
     </Section>
   );
 }

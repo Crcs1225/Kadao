@@ -22,7 +22,7 @@ import {
   recordDriverStrike,
   requireOpenOfferWindow,
 } from "./lib/dispatch";
-import { configToday, settingsInForce, tourCutoffFor } from "./lib/tenant";
+import { configToday, fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 
 // ───────────────────────── helpers ─────────────────────────
@@ -94,6 +94,10 @@ async function driverCard(ctx: QueryCtx, driverId: Id<"drivers">) {
 async function checkInDriver(ctx: MutationCtx, driver: Doc<"drivers">, today: string) {
   if (await activeBookingForDriver(ctx, driver._id)) throw new ConvexError({ code: "on_a_trip" });
   const terminal = await terminalFor(ctx, driver.tenantId);
+  const ride = await queueDoc(ctx, terminal._id, "ride");
+  if (!ride.line.includes(driver._id) || driver.dutyStartedAt === undefined) {
+    await ctx.db.patch("drivers", driver._id, { dutyStartedAt: Date.now() });
+  }
   await answered(ctx, driver._id);
   await joinLines(ctx, terminal._id, driver._id, today);
   await dispatchWaiting(ctx, terminal._id);
@@ -422,7 +426,7 @@ export const driverActivity = query({
     const reviews = await ctx.db.query("reviews").withIndex("by_driverId", (q) => q.eq("driverId", driver._id)).order("desc").take(5);
     return {
       recentOffers,
-      recentReviews: reviews.map((r) => ({ at: r._creationTime, rating: r.rating, comment: r.comment })),
+      recentReviews: reviews.map((r) => ({ id: r._id, at: r._creationTime, rating: r.rating, comment: r.comment })),
     };
   },
 });
@@ -448,12 +452,21 @@ export const driverHome = query({
     const offerBooking = offerDoc ? await ctx.db.get("bookings", offerDoc.bookingId) : null;
     const active = await activeBookingForDriver(ctx, driver._id);
 
-    const todays = await completedOnDate(ctx, driver, args.onDate);
+    const [todays, fareTableVersion] = await Promise.all([
+      completedOnDate(ctx, driver, args.onDate),
+      fareTableFor(ctx, tenant._id, args.onDate).then((table) => table.version).catch((error: unknown) => {
+        if (error instanceof ConvexError && (error.data as { code?: string })?.code === "no_fare_table_in_force") return null;
+        throw error;
+      }),
+    ]);
 
     return {
-      driver: { name: profile.name, plate: driver.plate, vehicleDescription: driver.vehicleDescription, rating: driver.rating, tripCount: driver.tripCount },
+      fareTableVersion,
+      driver: { name: profile.name, todaMemberNo: driver.todaMemberNo, plate: driver.plate, vehicleDescription: driver.vehicleDescription, rating: driver.rating, tripCount: driver.tripCount },
       terminal: { name: terminal.name },
       checkedIn: ride.line.includes(driver._id),
+      dutyStartedAt: active || ride.line.includes(driver._id) ? driver.dutyStartedAt ?? null : null,
+      freeSkipsPerDay: config.queue.freeSkipsPerDay,
       position: { ride: position(ride.line), tour: position(tour.line) },
       lineLength: ride.line.length,
       skipsLeft: remainingSkips({ rotation: "ride", line: ride.line, skipsUsed: skipsUsedToday }, driver._id, config.queue.freeSkipsPerDay),

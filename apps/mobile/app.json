@@ -35,6 +35,14 @@
       ],
       "expo-secure-store",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Kadao uses your camera to scan the TODA terminal check-in QR code.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
         "expo-audio",
         {
           "microphonePermission": false,
@@ -52,7 +60,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Kadao attaches a photo to a report only if you choose one.",
-          "cameraPermission": false
+          "cameraPermission": "Kadao uses your camera to scan the TODA terminal check-in QR code."
         }
       ]
     ],

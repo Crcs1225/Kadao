@@ -2,15 +2,20 @@
 
 import { api } from "@kadao/backend/api";
 import { useMutation } from "convex/react";
+import dynamic from "next/dynamic";
 import { useState, type FormEvent } from "react";
 
 import { Alert, btn, field } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 
+const LiveMap = dynamic(() => import("@/features/maps/live-map").then((module) => module.LiveMap), { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-primary-soft" /> });
+
 type Location = { lat: number; lng: number };
 
 export function ResortLocationForm({ location }: { location: Location | null }) {
   const save = useMutation(api.resorts.setLocation);
+  const [latitude, setLatitude] = useState(location ? String(location.lat) : "");
+  const [longitude, setLongitude] = useState(location ? String(location.lng) : "");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -42,14 +47,16 @@ export function ResortLocationForm({ location }: { location: Location | null }) 
     <form className="mt-5 space-y-3 border-t border-line pt-4" onSubmit={(event) => void submit(event)}>
       <h3 className="font-bold text-ink">Public pickup pin</h3>
       <p className="text-sm text-muted">Enter the latitude and longitude of the resort entrance where guests meet their driver. Leave both blank to remove the pin.</p>
+      <p className="text-xs font-semibold text-muted">Select a point on the map or enter coordinates below.</p>
+      <LiveMap label="Choose the resort pickup location" className="h-72 rounded-2xl sm:h-96" pins={latitude && longitude && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude)) && Math.abs(Number(latitude)) <= 90 && Math.abs(Number(longitude)) <= 180 ? [{ id: "resort", label: "Resort pickup", color: "#3A86FF", lat: Number(latitude), lng: Number(longitude) }] : []} onSelect={({ lat, lng }) => { setLatitude(lat.toFixed(6)); setLongitude(lng.toFixed(6)); }} />
       <fieldset disabled={pending} className="grid min-w-0 gap-3 sm:grid-cols-2">
         <label className="grid min-w-0 gap-1 text-sm font-semibold">
           Latitude
-          <input className={field} name="lat" type="number" min="-90" max="90" step="any" defaultValue={location?.lat ?? ""} />
+          <input className={field} name="lat" type="number" min="-90" max="90" step="any" value={latitude} onChange={(event) => setLatitude(event.target.value)} />
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">
           Longitude
-          <input className={field} name="lng" type="number" min="-180" max="180" step="any" defaultValue={location?.lng ?? ""} />
+          <input className={field} name="lng" type="number" min="-180" max="180" step="any" value={longitude} onChange={(event) => setLongitude(event.target.value)} />
         </label>
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">

@@ -47,7 +47,7 @@ it("quotes a stay promotion, prevents double confirmation, and publishes a low r
     for (let index = 0; index < 6; index++) {
       const stayId = await ctx.db.insert("resortBookings", stay);
       await ctx.db.insert("stayReviews", {
-        tenantId: stay.tenantId, resortId: stay.resortId, stayId, authorId: stay.touristId,
+        tenantId: stay.tenantId, resortId: stay.resortId, stayId, authorId: stay.touristId!,
         rating: 3, comment: `Sample review ${index}`, photos: [], status: index < 5 ? "approved" : "pending",
       });
     }
@@ -104,4 +104,36 @@ it("ignores expired stay requests and preserves room commitments at high occupan
   const second = await tourist.query(api.resorts.myStayPage, { paginationOpts: { numItems: 15, cursor: first.continueCursor } });
   expect(second.page).toHaveLength(15);
   expect(second.page.some((stay) => first.page.some((item) => item._id === stay._id))).toBe(false);
+});
+
+it("records phone requests without a guest account and reserves inventory on confirmation", async () => {
+  const t = await seededBackend();
+  const owner = await signInAs(t, "resort");
+  const tourist = await signInAs(t, "tourist");
+  const today = localDate(Date.now());
+  const tomorrow = localDate(Date.now() + DAY_MS);
+  const { resort, rooms } = await owner.query(api.resorts.dashboard, { onDate: today });
+  const room = rooms[0]!;
+  const args = { roomId: room._id, guestName: "Walk-in Guest", phone: "", checkIn: today, checkOut: tomorrow, guests: 1 };
+  await expect(tourist.mutation(api.resorts.manualRequest, args)).rejects.toThrow();
+  const id = await owner.mutation(api.resorts.manualRequest, args);
+  const dashboard = await owner.query(api.resorts.dashboard, { onDate: today });
+  expect(dashboard.requests.find((stay) => stay._id === id)).toMatchObject({ guestFirstName: "Walk-in Guest", guestPhone: null, isManual: true, status: "requested" });
+  await owner.mutation(api.resorts.respond, { resortBookingId: id, confirm: true });
+  expect(await tourist.query(api.resorts.availability, { resortId: resort._id, roomId: room._id, checkIn: today, checkOut: tomorrow })).toEqual([{ date: today, available: 0 }]);
+  await expect(owner.mutation(api.resorts.manualRequest, args)).rejects.toThrow("stay_sold_out");
+});
+
+it("shares booking contact with the resort owner and validates social links", async () => {
+  const t = await seededBackend();
+  const owner = await signInAs(t, "resort");
+  const tourist = await signInAs(t, "tourist");
+  const today = localDate(Date.now());
+  const tomorrow = localDate(Date.now() + DAY_MS);
+  const { resort, rooms } = await owner.query(api.resorts.dashboard, { onDate: today });
+  const request = { resortId: resort._id, roomId: rooms[0]!._id, checkIn: today, checkOut: tomorrow };
+  await expect(tourist.mutation(api.resorts.request, { ...request, contactFacebook: "https://facebook.com.evil.test/profile" })).rejects.toThrow("invalid_guest_contact");
+  const id = await tourist.mutation(api.resorts.request, { ...request, contactPhone: "+63 917 123 4567", contactFacebook: "https://facebook.com/guest" });
+  const dashboard = await owner.query(api.resorts.dashboard, { onDate: today });
+  expect(dashboard.requests.find((stay) => stay._id === id)).toMatchObject({ guestPhone: "+63 917 123 4567", guestFacebook: "https://facebook.com/guest" });
 });

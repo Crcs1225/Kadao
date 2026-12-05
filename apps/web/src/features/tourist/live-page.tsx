@@ -7,7 +7,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Bike, Car, ChefHat, LocateFixed, LocateOff, Phone, Radio } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
 import { PIN, type MapPin } from "@/features/maps/live-map";
 import { LOCATION_MESSAGE, useMyLocation, type MyLocation } from "@/features/maps/use-my-location";
@@ -34,10 +34,17 @@ export function LivePage() {
   const share = useMutation(api.bookings.shareMyLocation);
   const stopShare = useMutation(api.bookings.stopSharingMyLocation);
   const sharedRides = useMemo(() => (live?.rides ?? []).filter((r) => r.status !== "offering").map((r) => r.bookingId), [live]);
-  const onFix = useCallback((p: MyLocation) => {
-    for (const bookingId of sharedRides) void share({ bookingId, lat: p.lat, lng: p.lng }).catch(() => undefined);
+  const published = useRef(new Set<Live["rides"][number]["bookingId"]>());
+  const onFix = useCallback((p: MyLocation, sessionId: string) => {
+    for (const bookingId of sharedRides) {
+      published.current.add(bookingId);
+      void share({ bookingId, sessionId, lat: p.lat, lng: p.lng }).catch(() => undefined);
+    }
   }, [sharedRides, share]);
-  const me = useMyLocation(onFix);
+  const me = useMyLocation(onFix, (sessionId) => {
+    for (const bookingId of published.current) void stopShare({ bookingId, sessionId }).catch(() => undefined);
+    published.current.clear();
+  });
 
   const pins = useMemo(() => buildPins(live, me.position, now), [live, me.position, now]);
   const nothing = live && !live.rides.length && !live.deliveries.length && !live.kitchen.length;
@@ -51,13 +58,13 @@ export function LivePage() {
       <section className={`${card} mb-5 space-y-3`} aria-label="Live map">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="inline-flex items-center gap-2 text-sm font-bold text-ink"><Radio size={16} className="text-danger" aria-hidden /> Live</p>
-          {me.state === "on" ? (
-            <button type="button" className={button.outline} onClick={() => { me.stop(); for (const bookingId of sharedRides) void stopShare({ bookingId }).catch(() => undefined); }}>
-              <LocateOff size={16} aria-hidden /> Stop sharing my location
+          {me.state === "on" || me.state === "starting" ? (
+            <button type="button" className={button.outline} onClick={me.stop}>
+              <LocateOff size={16} aria-hidden /> {me.state === "starting" ? "Cancel GPS request" : "Stop sharing my location"}
             </button>
           ) : (
-            <button type="button" className={button.primary} onClick={me.start} disabled={me.state === "starting"}>
-              <LocateFixed size={16} aria-hidden /> {me.state === "starting" ? "Finding you…" : sharedRides.length ? "Show me and share with my driver" : "Show my location"}
+            <button type="button" className={button.primary} onClick={me.start}>
+              <LocateFixed size={16} aria-hidden /> {sharedRides.length ? "Show me and share with my driver" : "Show my location"}
             </button>
           )}
         </div>

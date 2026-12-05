@@ -1,4 +1,5 @@
 import { CLAIM_REASON_LABEL, claimProblems, MAX_CLAIM_PHOTOS } from "@kadao/core";
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -190,14 +191,34 @@ export const inbox = query({
     const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
     if (!r) return [];
     const rows = [];
-    for (const status of ["open", "escalated", "in_person", "declined", "refunded", "closed"] as const) {
-      const docs = await ctx.db.query("restaurantClaims").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", status)).order("desc").take(status === "open" || status === "escalated" ? 50 : 10);
+    // Claims still moving. Decided ones (refunded, closed) are in decidedPage.
+    for (const status of ["open", "escalated", "in_person", "declined"] as const) {
+      const docs = await ctx.db.query("restaurantClaims").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", status)).order("desc").take(50);
       for (const c of docs) {
         const guest = await ctx.db.get("profiles", c.touristId);
         rows.push({ ...(await present(ctx, c)), customerFirstName: guest?.name.split(" ")[0] ?? "Customer" });
       }
     }
     return rows;
+  },
+});
+
+/** The restaurant's decided claims (refunded or closed), newest first. */
+export const decidedPage = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const me = await requirePermission(ctx, "restaurant:manage_listing");
+    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    if (!r) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("restaurantClaims").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id))
+      .filter((q) => q.or(q.eq(q.field("status"), "refunded"), q.eq(q.field("status"), "closed")))
+      .order("desc").paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 25), maximumRowsRead: 500 });
+    const page = [];
+    for (const c of result.page) {
+      const guest = await ctx.db.get("profiles", c.touristId);
+      page.push({ ...(await present(ctx, c)), customerFirstName: guest?.name.split(" ")[0] ?? "Customer" });
+    }
+    return { ...result, page };
   },
 });
 
@@ -266,18 +287,24 @@ export const disputes = query({
   handler: async (ctx) => {
     const me = await requirePermission(ctx, "dispute:resolve");
     const open = await ctx.db.query("restaurantClaims").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "escalated")).order("asc").take(50);
-    const decided = [];
-    for (const status of ["refunded", "closed"] as const) {
-      decided.push(...(await ctx.db.query("restaurantClaims").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status)).order("desc").take(20)));
-    }
-    const withNames = async (c: Doc<"restaurantClaims">) => {
-      const guest = await ctx.db.get("profiles", c.touristId);
-      return { ...(await present(ctx, c)), customer: { name: guest?.name ?? "Deleted account", phone: guest?.phone ?? null } };
-    };
-    return {
-      open: await Promise.all(open.map(withNames)),
-      decided: await Promise.all(decided.filter((c) => c.decision).sort((a, b) => (b.decision?.at ?? 0) - (a.decision?.at ?? 0)).slice(0, 20).map(withNames)),
-    };
+    return { open: await Promise.all(open.map((c) => withCustomer(ctx, c))) };
+  },
+});
+
+async function withCustomer(ctx: QueryCtx, c: Doc<"restaurantClaims">) {
+  const guest = await ctx.db.get("profiles", c.touristId);
+  return { ...(await present(ctx, c)), customer: { name: guest?.name ?? "Deleted account", phone: guest?.phone ?? null } };
+}
+
+/** Claims the admin decided, newest first. */
+export const decidedDisputesPage = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const result = await ctx.db.query("restaurantClaims").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId))
+      .filter((q) => q.neq(q.field("decision"), undefined))
+      .order("desc").paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 25), maximumRowsRead: 500 });
+    return { ...result, page: await Promise.all(result.page.map((c) => withCustomer(ctx, c))) };
   },
 });
 

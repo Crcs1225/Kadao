@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useQuery } from "convex/react";
+import { usePaginatedQuery, useQuery } from "convex/react";
 import { CheckCircle2, Wallet } from "lucide-react";
 import { useState } from "react";
 
@@ -10,7 +10,7 @@ import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
 
-import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
+import { button, card, ErrorNote, input, LoadOlder, PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
 
 const METHODS = [
@@ -34,6 +34,7 @@ const STATE: Record<string, { label: string; className: string }> = {
  */
 export function WalletPage() {
   const data = useQuery(api.refunds.mine, {});
+  const history = usePaginatedQuery(api.refunds.historyPage, {}, { initialNumItems: 20 });
   const request = useKeyedMutation(api.refunds.request);
   const [amount, setAmount] = useState<string | null>(null);
   const [method, setMethod] = useState<Method>("gcash");
@@ -85,9 +86,9 @@ export function WalletPage() {
 
       <section className={`${card} mb-6`} aria-labelledby="credit-history">
         <h2 id="credit-history" className="mb-3 text-lg font-bold text-ink">Credit history</h2>
-        {data.history.length === 0 ? <p className="text-sm text-muted">No credit yet.</p> : (
+        {history.status !== "LoadingFirstPage" && history.results.length === 0 ? <p className="text-sm text-muted">No credit yet.</p> : (
           <ul className="divide-y divide-line">
-            {data.history.map((h) => (
+            {history.results.map((h) => (
               <li key={h._id} className="flex items-start justify-between gap-3 py-3 text-sm">
                 <div className="min-w-0">
                   <p className="font-semibold text-ink">{h.label}</p>
@@ -98,6 +99,7 @@ export function WalletPage() {
             ))}
           </ul>
         )}
+        <LoadOlder status={history.status} onLoad={() => history.loadMore(20)} label="Show older" />
       </section>
 
       <h2 id="cash-out" className="mb-3 scroll-mt-24 text-xl font-extrabold text-ink">Cash out</h2>

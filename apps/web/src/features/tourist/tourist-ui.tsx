@@ -2,6 +2,7 @@ import { Info } from "lucide-react";
 
 import { Pill, type Tone } from "@/components/ui/console-ui";
 import { pesoExact } from "@/lib/format";
+import { useAutoLoad } from "@/components/ui/auto-load";
 
 /** Shared look of the tourist area: glass cards on cream, pill buttons, booking status labels. */
 
@@ -48,6 +49,7 @@ export function PageTitle({ title, children, actions }: { title: string; childre
   );
 }
 
+/** "Load more" for paginated lists: loads on its own as the list scrolls near its end; the button stays as a fallback. */
 export function LoadOlder({
   status, onLoad, label,
 }: {
@@ -55,11 +57,12 @@ export function LoadOlder({
   onLoad: () => void;
   label: string;
 }) {
+  const ref = useAutoLoad(status, onLoad);
   if (status !== "CanLoadMore" && status !== "LoadingMore") return null;
   return (
-    <div className="mt-4 flex justify-center">
+    <div ref={ref} className="mt-4 flex justify-center">
       <button type="button" className={button.outline} disabled={status === "LoadingMore"} onClick={onLoad}>
-        {status === "LoadingMore" ? "Loading?" : label}
+        {status === "LoadingMore" ? "Loading…" : label}
       </button>
     </div>
   );

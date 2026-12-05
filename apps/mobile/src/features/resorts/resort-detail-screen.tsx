@@ -29,6 +29,8 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
   const [startIn, setStartIn] = useState<0 | 1>(1);
   const [nights, setNights] = useState(1);
   const [message, setMessage] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactFacebook, setContactFacebook] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<'request' | 'inquiry' | null>(null);
   const [pending, setPending] = useState(false);
@@ -76,7 +78,7 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
         title={room ? `Request booking · ${pesoExact(room.nightlyRate * nights)}` : 'Choose a room'}
         disabled={!room}
         loading={pending}
-        onPress={() => void run('request', () => request({ resortId: r._id, roomId: room!._id, checkIn: manilaDay(startIn), checkOut: manilaDay(startIn + nights) }))}
+        onPress={() => void run('request', () => request({ resortId: r._id, roomId: room!._id, checkIn: manilaDay(startIn), checkOut: manilaDay(startIn + nights), ...(contactPhone.trim() ? { contactPhone: contactPhone.trim() } : {}), ...(contactFacebook.trim() ? { contactFacebook: contactFacebook.trim() } : {}) }))}
       />
     </View>
   ) : !r.canInquire ? undefined : (
@@ -100,6 +102,12 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
           <Text className="text-sm text-muted">{r.description}</Text>
         </View>
 
+        {r.canBookOnline && !sent && <Card className="gap-3">
+          <Text weight="bold">Contact for this booking</Text>
+          <Text className="text-xs text-muted">The property can use these details to contact you about your stay.</Text>
+          <TextInput accessibilityLabel="Phone number (optional)" placeholder="Phone number (optional)" keyboardType="phone-pad" maxLength={40} value={contactPhone} onChangeText={setContactPhone} className="rounded-xl border border-line bg-white px-4 py-3 text-ink" />
+          <TextInput accessibilityLabel="Facebook or Messenger link (optional)" placeholder="https://facebook.com/..." autoCapitalize="none" keyboardType="url" maxLength={500} value={contactFacebook} onChangeText={setContactFacebook} className="rounded-xl border border-line bg-white px-4 py-3 text-ink" />
+        </Card>}
         {sent ? (
           <Card className="items-center gap-2">
             <CheckCircle2 size={36} color={colors.success} />

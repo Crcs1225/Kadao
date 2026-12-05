@@ -2,7 +2,8 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { useQuery } from "convex/react";
+import { useQueries } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
@@ -21,11 +22,18 @@ import { TIER_PILL } from "./tier-pill";
 import { PageLoading } from "@/components/ui/loading";
 
 export function StayDetail() {
-  const { resortId } = useParams<{ resortId: Id<"resorts"> }>();
+  const { resortId } = useParams<{ resortId: string }>();
   // The same page serves the public site (/resorts/<id>) and the tourist dashboard (/dashboard/stays/<id>).
   const allStays = usePathname().startsWith("/dashboard") ? "/dashboard/stays" : "/resorts";
-  const stay = useQuery(api.resorts.get, { resortId, onDate: manilaToday() });
+  const { stay: result } = useQueries({
+    stay: { query: api.resorts.get, args: { resortId, onDate: manilaToday() } },
+  }) as { stay: FunctionReturnType<typeof api.resorts.get> | Error | undefined };
   const [roomId, setRoom] = useState<Id<"rooms">>();
+  // Older deployments validate the ID before the handler runs.
+  if (result instanceof Error && !(result.message.includes("ArgumentValidationError") && result.message.includes("resortId"))) {
+    throw result;
+  }
+  const stay = result instanceof Error ? null : result;
   const selected = stay?.rooms.find((room) => room._id === roomId) ?? stay?.rooms[0];
   if (stay === undefined) return <PageLoading label="Loading stay…" />;
   if (!stay) return <p className="p-8">Listing unavailable. <Link className="underline" href={allStays}>Browse stays</Link></p>;
@@ -46,7 +54,7 @@ export function StayDetail() {
         </div>}
         <div className="relative space-y-3 p-4 sm:p-6">
           <div className={`relative grid size-20 place-items-center overflow-hidden rounded-2xl border-4 border-white bg-primary-soft text-2xl font-extrabold text-primary shadow-sm ${cover ? "-mt-12" : ""}`}>
-            {demo?.icon ? <Image src={demo.icon} alt="" fill className="object-cover" sizes="80px" /> : <span aria-hidden="true">{initials}</span>}
+            {stay.profilePhoto ? <Image src={stay.profilePhoto} alt="" fill unoptimized className="object-cover" sizes="80px" /> : demo?.icon ? <Image src={demo.icon} alt="" fill className="object-cover" sizes="80px" /> : <span aria-hidden="true">{initials}</span>}
           </div>
           <div className="flex flex-wrap gap-2">
             <Pill>{stayTypes[stay.stayType]}</Pill><Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>
@@ -74,13 +82,13 @@ export function StayDetail() {
             <h2 className="mb-3 text-xl font-extrabold">Rooms &amp; offers</h2>
             {stay.rooms.length === 0 ? <p className="text-sm text-muted">Room offers haven&rsquo;t been posted yet.</p> : (
               <ul className="space-y-3">{stay.rooms.map((room) => {
-                const roomPhoto = demo?.rooms.get(room.name);
+                const roomPhoto = room.photos?.[0] ?? demo?.rooms.get(room.name);
                 return <li key={room._id}>
                   <button type="button" aria-pressed={selected?._id === room._id} onClick={() => setRoom(room._id)}
                     className="grid w-full gap-4 rounded-2xl border border-line bg-white p-4 text-left aria-pressed:border-primary aria-pressed:bg-primary-soft sm:grid-cols-[auto_minmax(0,1fr)]">
                     {roomPhoto && <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-xl bg-cream sm:w-36">
-                      <Image src={roomPhoto} alt={`Sample photo for ${room.name}`} fill className="object-cover" sizes="(max-width: 640px) 100vw, 144px" />
-                      <span className="absolute bottom-2 left-2 rounded-full bg-white px-2 py-1 text-xs font-semibold text-ink">Sample photo</span>
+                      <img src={roomPhoto} alt={`Photo of ${room.name}`} className="h-full w-full object-cover" />
+                      {!room.photos?.length && <span className="absolute bottom-2 left-2 rounded-full bg-white px-2 py-1 text-xs font-semibold text-ink">Sample photo</span>}
                     </span>}
                     <span className={roomPhoto ? undefined : "sm:col-span-2"}>
                       <span className="block font-bold">{room.name}</span>
@@ -99,9 +107,9 @@ export function StayDetail() {
               </ul>
             </div>}
           </section>
-          <StayGuestReviews resortId={resortId} />
+          <StayGuestReviews resortId={stay._id} />
         </div>
-        {stay.canBookOnline && selected ? <StayBookingForm key={selected._id} resortId={resortId} room={selected} /> :
+        {stay.canBookOnline && selected ? <StayBookingForm key={selected._id} resortId={stay._id} room={selected} /> :
           <p className={card}>This property is currently unavailable for online booking.</p>}
       </div>
     </div>

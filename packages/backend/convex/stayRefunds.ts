@@ -1,3 +1,4 @@
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -81,6 +82,17 @@ export const queue = query({
     const rows = await ctx.db.query("stayRefundRequests").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status))
       .order(status === "requested" ? "asc" : "desc").take(100);
     return await Promise.all(rows.map((r) => presentRequest(ctx, r)));
+  },
+});
+
+/** Decided stay refunds (approved or rejected), newest first. */
+export const decidedPage = query({
+  args: { status: v.union(v.literal("approved"), v.literal("rejected")), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { status, paginationOpts }) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const result = await ctx.db.query("stayRefundRequests").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status))
+      .order("desc").paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 25) });
+    return { ...result, page: await Promise.all(result.page.map((r) => presentRequest(ctx, r))) };
   },
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 
 describe("both sides live on the map", () => {
   it("the passenger shares GPS during the ride; only the assigned driver sees it; it stops when the ride ends", async () => {
@@ -30,4 +30,43 @@ describe("both sides live on the map", () => {
     expect(await driver.query(api.bookings.driverTripMap, { bookingId })).toBeNull();
     await expect(tourist.mutation(api.bookings.shareMyLocation, here)).rejects.toThrow("trip_location_unavailable");
   });
+});
+
+it("seeds a GPS-ready demo ride and fills missing pins without making another booking", async () => {
+  const t = await seededBackend();
+  expect(await t.mutation(internal.seed.touristDashboardExamples, {})).toMatchObject({ tripAdded: true });
+  const tourist = await signInAs(t, "tourist");
+  const driver = await signInAs(t, "driver01");
+  const booking = (await tourist.query(api.bookings.mine, {})).find((trip) => trip.tripCode === "BLN-WL8T")!;
+  const pins = { pickup: { lat: 16.38886, lng: 119.89287 }, dropoff: { lat: 16.301255, lng: 119.780459 } };
+  expect(await tourist.query(api.bookings.tripMap, { bookingId: booking._id })).toMatchObject(pins);
+  expect(await driver.query(api.bookings.driverTripMap, { bookingId: booking._id })).toMatchObject(pins);
+  await t.run((ctx) => ctx.db.patch("bookings", booking._id, { dropoffLocation: undefined }));
+  expect(await t.mutation(internal.seed.touristDashboardExamples, {})).toMatchObject({ tripAdded: false });
+  expect(await tourist.query(api.bookings.tripMap, { bookingId: booking._id })).toMatchObject(pins);
+});
+
+it("stopping an older sharing session preserves the latest driver and passenger positions", async () => {
+  const t = await seededBackend();
+  await t.mutation(internal.seed.touristDashboardExamples, {});
+  const tourist = await signInAs(t, "tourist");
+  const driver = await signInAs(t, "driver01");
+  const booking = (await tourist.query(api.bookings.mine, {})).find((trip) => trip.tripCode === "BLN-WL8T")!;
+  const bookingId = booking._id;
+  const old = { bookingId, sessionId: "test-session-old" };
+  const latest = { bookingId, sessionId: "test-session-new" };
+  await driver.mutation(api.bookings.updateLiveLocation, { ...old, lat: 16.38, lng: 119.89 });
+  await tourist.mutation(api.bookings.shareMyLocation, { ...old, lat: 16.38, lng: 119.89 });
+  await driver.mutation(api.bookings.updateLiveLocation, { ...latest, lat: 16.39, lng: 119.88 });
+  await tourist.mutation(api.bookings.shareMyLocation, { ...latest, lat: 16.40, lng: 119.87 });
+  await driver.mutation(api.bookings.stopLiveLocation, old);
+  await tourist.mutation(api.bookings.stopSharingMyLocation, old);
+  await driver.mutation(api.bookings.stopLiveLocation, { bookingId });
+  await tourist.mutation(api.bookings.stopSharingMyLocation, { bookingId });
+  expect(await tourist.query(api.bookings.tripMap, { bookingId })).toMatchObject({ driver: { lat: 16.39, lng: 119.88 } });
+  expect(await driver.query(api.bookings.driverTripMap, { bookingId })).toMatchObject({ passenger: { lat: 16.40, lng: 119.87 } });
+  await driver.mutation(api.bookings.stopLiveLocation, latest);
+  await tourist.mutation(api.bookings.stopSharingMyLocation, latest);
+  expect(await tourist.query(api.bookings.tripMap, { bookingId })).toMatchObject({ driver: null });
+  expect(await driver.query(api.bookings.driverTripMap, { bookingId })).toMatchObject({ passenger: null });
 });

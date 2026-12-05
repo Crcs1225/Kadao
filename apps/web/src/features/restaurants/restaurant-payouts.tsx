@@ -1,13 +1,15 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import type { Id } from "@kadao/backend/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
 import { Alert, btn, field, Pill, Section, TableScroll } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { useAction } from "@/features/admin/use-action";
+import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 export type Statement = FunctionReturnType<typeof api.payouts.mine>;
@@ -22,7 +24,7 @@ export function RestaurantPayouts() {
       {s.paused ? <Alert>Kadao paused your payouts: {s.paused.reason}. Contact the Kadao admin.</Alert> : null}
       <StatementTotals s={s} />
       <PayoutAccount current={s.account} />
-      <StatementLines s={s} />
+      <StatementLines />
     </div>
   );
 }
@@ -33,7 +35,7 @@ export function StatementTotals({ s }: { s: Statement }) {
   const tiles = [
     { label: "Earned", value: t.earned, hint: "Served and no-show orders, event deposits" },
     { label: "Refunds owed", value: t.deductions, hint: "Claim refunds taken from payouts" },
-    { label: "Paid out", value: t.paidOut, hint: `${s.payouts.length} payout${s.payouts.length === 1 ? "" : "s"}` },
+    { label: "Paid out", value: t.paidOut, hint: `${s.payoutCount} payout${s.payoutCount === 1 ? "" : "s"}` },
     { label: "Waiting to be paid", value: t.pending, hint: t.pending < 0 ? "You owe this; it comes off your next earnings" : "Goes out with the next payout" },
     { label: "Held", value: t.held, hint: "Paid orders not served yet (not earned)" },
   ];
@@ -105,17 +107,20 @@ function PayoutAccount({ current }: { current: Statement["account"] }) {
   );
 }
 
-/** Per-order lines and payouts (shared with the admin's view). */
-export function StatementLines({ s }: { s: Statement }) {
+/** Per-order lines and payouts, loaded page by page (shared with the admin's view, which passes the restaurant). */
+export function StatementLines({ restaurantId }: { restaurantId?: Id<"restaurants"> }) {
+  const args = restaurantId ? { restaurantId } : {};
+  const lines = usePaginatedQuery(api.payouts.linesPage, args, { initialNumItems: 25 });
+  const payouts = usePaginatedQuery(api.payouts.payoutsPage, args, { initialNumItems: 10 });
   return (
     <>
-      <Section title="Orders and deposits" count={s.lines.length}>
-        {s.lines.length === 0 ? <p className="text-sm text-muted">No paid orders yet.</p> : (
+      <Section title="Orders and deposits">
+        {lines.status === "LoadingFirstPage" ? <PageLoading /> : lines.results.length === 0 ? <p className="text-sm text-muted">No paid orders yet.</p> : (
           <TableScroll label="Orders and deposits">
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead className="text-xs uppercase text-muted"><tr><th className="py-2">What</th><th>Status</th><th className="text-right">Earned</th><th className="text-right">Refund owed</th><th>Payout</th></tr></thead>
               <tbody className="divide-y divide-line">
-                {s.lines.map((l) => (
+                {lines.results.map((l) => (
                   <tr key={l.chargeId}>
                     <td className="py-2">{l.label}</td>
                     <td>{l.status === "held" ? <Pill tone="warning">Held</Pill> : <Pill tone="success">Earned</Pill>}</td>
@@ -128,11 +133,12 @@ export function StatementLines({ s }: { s: Statement }) {
             </table>
           </TableScroll>
         )}
+        <LoadOlder status={lines.status} onLoad={() => lines.loadMore(25)} label="Show older orders" />
       </Section>
-      <Section title="Payouts" count={s.payouts.length}>
-        {s.payouts.length === 0 ? <p className="text-sm text-muted">No payouts yet.</p> : (
+      <Section title="Payouts">
+        {payouts.status === "LoadingFirstPage" ? <PageLoading /> : payouts.results.length === 0 ? <p className="text-sm text-muted">No payouts yet.</p> : (
           <ul className="space-y-2">
-            {s.payouts.map((p) => (
+            {payouts.results.map((p) => (
               <li key={p._id} className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-line p-3 text-sm">
                 <span><b className="tabular-nums">{pesoExact(p.amount)}</b> to {ACCOUNT[p.account.method]} {p.account.accountNumber} · {manilaDateTime(p.at)}</span>
                 <span className="text-muted">{pesoExact(p.gross)} earned{p.deductions ? ` − ${pesoExact(p.deductions)} refunds` : ""} · {p.charges} item{p.charges === 1 ? "" : "s"} · <span className="font-mono">{p.reference}</span></span>
@@ -140,6 +146,7 @@ export function StatementLines({ s }: { s: Statement }) {
             ))}
           </ul>
         )}
+        <LoadOlder status={payouts.status} onLoad={() => payouts.loadMore(10)} label="Show older payouts" />
       </Section>
     </>
   );

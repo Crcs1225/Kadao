@@ -2,9 +2,10 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { Banknote, CircleDot, Clock, Hash, MapPin, Power, ShieldAlert, ShieldCheck, Star } from "lucide-react";
+import { Banknote, Check, CircleCheck, CircleX, Headphones, QrCode, Slash, X, Zap, Clock, Hash, MapPin, Power, ShieldAlert, Signal, Star } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { Card } from "@/components/ui/card";
@@ -13,7 +14,10 @@ import { DashboardColumns, dashboardCard } from "@/components/ui/dashboard";
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
+import { useNow } from "@/lib/use-now";
 import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
+
+import { version as appVersion } from "../../../package.json";
 
 import { DriverLocationSharing } from "./driver-location-sharing";
 import { DriverTripMap } from "./driver-trip-map";
@@ -44,7 +48,7 @@ export function DriverDashboard() {
         {account ? <p className="mt-1 text-sm text-muted">{account.name} · {account.plate}</p> : null}
         <p className="mt-3 text-muted">{copy.body}</p>
       </section>
-      {account?.finishingTrip ? <TripCard trip={account.finishingTrip} finishOnly /> : null}
+      {account?.finishingTrip ? <TripCard key={account.finishingTrip.bookingId} trip={account.finishingTrip} finishOnly /> : null}
     </div>
   );
 }
@@ -59,6 +63,8 @@ function DriverHome() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
+  const now = useNow();
+  const { isWebSocketConnected } = useConvexConnectionState();
 
   async function run(label: string, fn: () => Promise<unknown>) {
     if (pending.current) return;
@@ -80,37 +86,26 @@ function DriverHome() {
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-ink">{driver.name}</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
-            {driver.plate} · {driver.vehicleDescription}
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary">
-              <ShieldCheck size={12} aria-hidden /> Verified driver
-            </span>
-          </p>
-        </div>
-        <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ${home.checkedIn ? "bg-success-soft text-success" : "bg-cream text-muted"}`}>
-          <span className={`size-2.5 rounded-full ${home.checkedIn ? "bg-success" : "bg-faint"}`} /> {home.checkedIn ? "Online · in line" : trip ? "On a trip" : "Offline"}
-        </span>
-      </header>
-
+      <h1 className="sr-only">Driver dashboard</h1>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-
-      <DashboardColumns>
-        <div className="space-y-6 lg:col-span-2">
+      <DashboardColumns columns="md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5">
+          <header className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Driver status">
+            <Stat label="Queue position" value={home.position.ride ? `#${home.position.ride}` : "—"} hint={home.position.ride ? "in terminal" : trip ? "On a trip" : "Off queue"} tone="text-primary" />
+            <Stat label="Time active" value={formatDutyTime(home.dutyStartedAt, now)} />
+            <Stat label="Free skips" value={home.freeSkipsPerDay === undefined ? String(home.skipsLeft) : `${home.skipsLeft}/${home.freeSkipsPerDay}`} hint="left" tone="text-[#7359ce]" />
+            <a href={trip ? "#active-trip" : "#queue"} className="flex min-h-20 items-center justify-center gap-2 rounded-3xl border border-line bg-white px-3 text-center text-sm font-bold text-primary shadow-soft hover:border-primary">
+              {trip ? <MapPin size={16} aria-hidden /> : <QrCode size={16} aria-hidden />}
+              {trip ? "Trip details" : "Check-in QR"}
+            </a>
+          </header>
           {offer ? <OfferCard key={offer.offerId} offer={offer} skipsLeft={home.skipsLeft} /> : null}
 
           {trip ? (
-            <TripCard trip={trip} />
+            <TripCard key={trip.bookingId} trip={trip} />
           ) : (
-            <section className={card} aria-labelledby="queue">
-              <h2 id="queue" className="text-lg font-bold text-ink">Terminal line · {home.terminal.name}</h2>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                <Stat label="Ride line" value={home.position.ride ? `#${home.position.ride}` : "—"} hint={home.position.ride ? `of ${home.lineLength}` : "not in line"} />
-                <Stat label="Tour line" value={home.position.tour ? `#${home.position.tour}` : "—"} hint="separate rotation" />
-                <Stat label="Free skips" value={String(home.skipsLeft)} hint="left today" />
-              </div>
+            <section className={`${card} scroll-mt-24`} id="queue" aria-labelledby="queue-title">
+              <h2 id="queue-title" className="text-lg font-bold text-ink">Terminal line · {home.terminal.name}</h2>
               {home.checkedIn ? (
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-muted">Waiting at {home.terminal.name}. Offers arrive here in turn; no need to refresh.</p>
@@ -127,7 +122,7 @@ function DriverHome() {
                   }}
                 >
                   <label className="min-w-56 flex-1">
-                    <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-muted">Terminal code (on the terminal sign)</span>
+                    <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-muted">Terminal code</span>
                     <input className={input} placeholder="e.g. BLN-T1" autoCapitalize="characters" autoComplete="off" value={terminalCode} onChange={(e) => setTerminalCode(e.target.value)} />
                   </label>
                   <button type="submit" disabled={busy !== null || !terminalCode.trim()} className={button.primary}>
@@ -135,44 +130,48 @@ function DriverHome() {
                   </button>
                 </form>
               )}
+              {!home.checkedIn && <p className="mt-3 text-sm text-muted">To scan the terminal QR, open the check-in scanner in the Kadao driver app.</p>}
             </section>
           )}
 
-          <div className="grid gap-6 xl:grid-cols-2">
+          <div className="grid gap-5 lg:grid-cols-2">
           <Card as="section" className={`${dashboardCard} p-6 text-ink`} aria-labelledby="earnings">
-            <h2 id="earnings" className="text-sm font-bold uppercase tracking-widest text-muted">Today?s Earnings</h2>
-            <p className="mt-3 text-4xl font-extrabold">{pesoExact(home.today.cashFares + home.today.feeShare)}</p>
-            <dl className="mt-4 space-y-2 text-sm">
-              <div className="flex justify-between">
-                <dt className="text-muted">TODA fares (cash)</dt>
+            <h2 id="earnings" className="text-lg font-bold">Today&apos;s Earnings</h2>
+            <p className="mt-4 text-4xl font-extrabold tracking-tight">{pesoExact(home.today.cashFares + home.today.feeShare)}</p>
+            <dl className="mt-5 space-y-3 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">TODA fares</dt>
                 <dd className="font-semibold">{pesoExact(home.today.cashFares)}</dd>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-3">
                 <dt className="text-muted">Kadao fee share</dt>
-                <dd className="font-semibold">{pesoExact(home.today.feeShare)}</dd>
+                <dd className="font-semibold text-[#7359ce]">{pesoExact(home.today.feeShare)}</dd>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-3 border-t border-line pt-3">
                 <dt className="text-muted">Completed trips</dt>
                 <dd className="font-semibold">{home.today.trips}</dd>
               </div>
             </dl>
-            <p className="mt-4 text-xs text-muted">The fee share is paid out on the schedule agreed with the TODA.</p>
           </Card>
 
           <section className={card} aria-labelledby="rating">
-            <h2 id="rating" className="text-lg font-bold text-ink">Your rating</h2>
-            <p className="mt-2 flex items-center gap-2 text-3xl font-extrabold text-ink">
-              <Star size={26} className="fill-star text-star" aria-hidden /> {driver.tripCount > 0 ? driver.rating.toFixed(1) : "—"}
-            </p>
-            <p className="text-sm text-muted">{driver.tripCount} trips</p>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="rating" className="text-lg font-bold text-ink">Driver Rating</h2>
+                <p className="text-xs text-muted">{driver.tripCount} completed trips</p>
+              </div>
+              <p className="flex items-center gap-1.5 text-xl font-extrabold text-ink">
+                <Star size={18} className="fill-star text-star" aria-hidden /> {driver.rating > 0 ? driver.rating.toFixed(1) : "—"}
+              </p>
+            </div>
             {activity?.recentReviews.some((r) => r.comment) ? (
               <ul className="mt-4 space-y-3">
                 {activity.recentReviews
                   .filter((r) => r.comment)
-                  .slice(0, 3)
+                  .slice(0, 2)
                   .map((r) => (
-                    <li key={r.at} className="rounded-2xl bg-cream p-3 text-sm">
-                      <p className="text-ink">&ldquo;{r.comment}&rdquo;</p>
+                    <li key={r.id ?? `${r.at}-${r.comment}`} className="rounded-2xl bg-slate-50 p-3 text-sm">
+                      <p className="italic text-ink">&ldquo;{r.comment}&rdquo;</p>
                       <p className="mt-1 text-xs text-muted">
                         {r.rating} ★ · {manilaDateTime(r.at)}
                       </p>
@@ -184,9 +183,14 @@ function DriverHome() {
           </div>
         </div>
 
-        <div className="space-y-6">
+        <aside className="min-w-0 space-y-6">
+          <div id="driver-location" className="scroll-mt-24">
+            {trip ? <DriverTripLocation key={trip.bookingId} bookingId={trip.bookingId}
+              place={trip.status === "in_progress" ? trip.destinationName : trip.pickup} /> :
+              <DriverTripMap place={home.terminal.name} />}
+          </div>
           <section className={card} aria-labelledby="history">
-            <h2 id="history" className="mb-4 text-lg font-bold text-ink">Offer history</h2>
+            <h2 id="history" className="mb-3 text-xs font-extrabold uppercase tracking-widest text-muted">Offer history</h2>
             {activity === undefined ? (
               <Loading />
             ) : activity.recentOffers.length === 0 ? (
@@ -194,17 +198,18 @@ function DriverHome() {
             ) : (
               <ul className="divide-y divide-line">
                 {activity.recentOffers.map((o) => (
-                  <li key={o.offerId} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                    <span className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                  <li key={o.offerId} className="flex items-center gap-3 py-3 text-sm">
+                    <OfferHistoryIcon response={o.response} />
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-ink">
                         {o.pickup} → {o.destinationName}
                       </span>
                       <span className="text-xs text-muted">
                         {manilaDateTime(o.at)} · {o.kind}
                       </span>
+                      <span className="mt-0.5 block"><OfferOutcome response={o.response} byDispatcher={o.byDispatcher} /></span>
                     </span>
                     <span className="font-bold text-ink">{pesoExact(o.fare)}</span>
-                    <OfferOutcome response={o.response} byDispatcher={o.byDispatcher} />
                   </li>
                 ))}
               </ul>
@@ -220,29 +225,56 @@ function DriverHome() {
             </ul>
           </section>
 
-          <section className="rounded-[2rem] border border-danger/20 bg-danger-soft p-6">
-            <h2 className="flex items-center gap-2 font-bold text-danger">
-              <ShieldAlert size={18} aria-hidden /> Safety
-            </h2>
-            <p className="mt-2 text-sm text-ink">In an emergency call 911, then tell the TODA dispatcher.</p>
-            <a href="tel:911" className={`${button.danger} mt-4`}>
-              Call 911
-            </a>
-          </section>
-        </div>
+          <div className="grid grid-cols-2 gap-3">
+            <a href="tel:911" className="grid min-h-20 place-items-center content-center gap-2 rounded-3xl border border-danger/15 bg-danger-soft p-2 text-xs font-bold text-danger"><ShieldAlert size={21} aria-hidden /> SOS / Safety</a>
+            <Link href="/about" className="grid min-h-20 place-items-center content-center gap-2 rounded-3xl border border-line bg-white p-2 text-xs font-bold text-ink"><Headphones size={20} aria-hidden /> Support</Link>
+          </div>
+        </aside>
       </DashboardColumns>
+      <footer className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <span>App Version {appVersion} (Pilot)</span>
+          <span role="status" className="inline-flex items-center gap-1"><Signal size={14} aria-hidden className={isWebSocketConnected ? "text-green-600" : ""} /> {isWebSocketConnected ? "Connected" : "Disconnected"}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          {home.fareTableVersion != null && <span className="text-primary">LGU Approved Fare Table v{home.fareTableVersion}</span>}
+          {driver.todaMemberNo && <span className="text-ink">Bolinao TODA Member #{driver.todaMemberNo.replace(/^TODA-/i, "")}</span>}
+        </div>
+      </footer>
     </div>
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
+function DriverTripLocation({ bookingId, place }: { bookingId: Id<"bookings">; place: string }) {
+  const [position, setPosition] = useState<{ lat: number; lng: number; at: number } | null>(null);
+  return <>
+    <DriverTripMap bookingId={bookingId} sharedPosition={position} place={place} />
+    <DriverLocationSharing bookingId={bookingId} onPosition={setPosition} />
+  </>;
+}
+
+function formatDutyTime(startedAt: number | null | undefined, now: number) {
+  if (startedAt == null) return "—";
+  const minutes = Math.max(0, Math.floor((now - startedAt) / 60_000));
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+function Stat({ label, value, hint, tone = "text-ink" }: { label: string; value: string; hint?: string; tone?: string }) {
   return (
-    <div className="rounded-2xl bg-cream p-4">
+    <div className="min-w-0 rounded-3xl border border-line bg-white p-3.5 shadow-soft">
       <p className="text-[10px] font-bold uppercase tracking-widest text-muted">{label}</p>
-      <p className="mt-1 text-2xl font-extrabold text-ink">{value}</p>
-      <p className="text-xs text-muted">{hint}</p>
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+        <p className={`text-xl font-extrabold tabular-nums ${tone}`}>{value}</p>
+        {hint && <p className="text-[11px] text-muted">{hint}</p>}
+      </div>
     </div>
   );
+}
+
+function OfferHistoryIcon({ response }: { response: string | null }) {
+  const Icon = response === "accepted" ? Check : response === "declined" ? X : Slash;
+  const tone = response === "accepted" ? "bg-success-soft text-success" : response === "declined" ? "bg-danger-soft text-danger" : "bg-cream text-muted";
+  return <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${tone}`}><Icon size={15} aria-hidden /></span>;
 }
 
 const OUTCOME: Record<string, { label: string; tone: string }> = {
@@ -308,46 +340,44 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
         <div className={`h-full transition-[width] duration-200 ${seconds !== null && seconds <= 10 ? "bg-danger" : "bg-primary"}`} style={{ width: `${fraction * 100}%` }} />
       </div>
       <div className="p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 id="offer" className="text-xl font-extrabold text-ink">New {offer.kind === "tour" ? "tour" : "ride"} offer</h2>
-            <p className="text-sm text-muted">Accept within {Math.round(windowMs / 1000)} seconds</p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Zap size={23} aria-hidden /></span>
+            <div>
+              <h2 id="offer" className="text-xl font-extrabold text-ink sm:text-2xl">Incoming Booking Offer</h2>
+              <p className="text-sm text-muted">Accept within <span className={seconds !== null && seconds <= 10 ? "font-bold text-danger" : "font-bold text-primary"}>{seconds === null ? "syncing..." : `${seconds} seconds`}</span></p>
+            </div>
           </div>
-          <span className={`rounded-full px-4 py-2 text-lg font-extrabold tabular-nums ${seconds !== null && seconds <= 10 ? "bg-danger-soft text-danger" : "bg-primary-soft text-primary"}`}>
-            {seconds === null ? "Syncing…" : `${seconds}s`}
-          </span>
-        </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <div className="space-y-3">
-            <p className="flex items-start gap-3">
-              <CircleDot size={18} className="mt-0.5 text-primary" aria-hidden />
-              <span>
-                <span className="block text-[10px] font-bold uppercase tracking-widest text-muted">Pickup</span>
-                <span className="font-semibold text-ink">{offer.pickup}</span>
-              </span>
-            </p>
-            <p className="flex items-start gap-3">
-              <MapPin size={18} className="mt-0.5 text-danger" aria-hidden />
-              <span>
-                <span className="block text-[10px] font-bold uppercase tracking-widest text-muted">Destination</span>
-                <span className="font-semibold text-ink">{offer.destinationName}</span>
-              </span>
-            </p>
-            <p className="text-sm text-muted">Passenger: {offer.touristFirstName}</p>
-          </div>
-          <div className="rounded-2xl bg-cream p-4">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted">{offer.kind === "tour" ? "Tour package · cash" : "TODA fare · cash"}</p>
-            <p className="text-3xl font-extrabold text-primary">{pesoExact(offer.fare)}</p>
-            <p className="mt-1 text-sm text-muted">+ {pesoExact(offer.feeShare)} Kadao fee share</p>
+          <div className="sm:text-right">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Estimated fare</p>
+            <p className="text-3xl font-extrabold tabular-nums text-primary">{pesoExact(offer.fare)}</p>
           </div>
         </div>
-        {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <button type="button" disabled={!open || busy !== null} onClick={() => answer(false)} className={button.outline}>
-            {busy === "decline" ? "…" : `Decline · ${skipsLeft > 0 ? `${skipsLeft} free skip${skipsLeft === 1 ? "" : "s"} left` : "moves you to the back"}`}
+        <div className="my-6 grid gap-5 lg:grid-cols-2">
+          <div className="relative space-y-5 before:absolute before:left-[7px] before:top-4 before:h-10 before:border-l before:border-dashed before:border-line">
+            <div className="relative flex gap-3">
+              <span className="mt-1 size-4 shrink-0 rounded-full border-2 border-primary bg-white" aria-hidden />
+              <div><p className="text-[10px] font-bold uppercase tracking-widest text-muted">Pickup</p><p className="font-bold text-ink">{offer.pickup}</p></div>
+            </div>
+            <div className="relative flex gap-3">
+              <span className="mt-1 size-4 shrink-0 rounded-sm bg-[#BDB2FF]" aria-hidden />
+              <div><p className="text-[10px] font-bold uppercase tracking-widest text-muted">Destination</p><p className="font-bold text-ink">{offer.destinationName}</p></div>
+            </div>
+          </div>
+          <dl className="space-y-3 rounded-3xl border border-line bg-slate-50 p-5 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-muted">Passenger</dt><dd className="font-bold text-ink">{offer.touristFirstName}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Trip type</dt><dd className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold uppercase text-primary">{offer.kind === "tour" ? "Tour" : "Ride"}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Kadao fee share</dt><dd className="font-bold text-ink">{pesoExact(offer.feeShare)}</dd></div>
+          </dl>
+        </div>
+        {error ? <div className="mb-4"><ErrorNote>{error}</ErrorNote></div> : null}
+        <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+          <button type="button" disabled={!open || busy !== null} onClick={() => answer(true)} className={`${button.primary} min-h-14 rounded-2xl`}>
+            <CircleCheck size={20} aria-hidden /> {busy === "accept" ? "Accepting..." : "Accept Offer"}
           </button>
-          <button type="button" disabled={!open || busy !== null} onClick={() => answer(true)} className={button.primary}>
-            {busy === "accept" ? "Accepting…" : "Accept offer"}
+          <button type="button" disabled={!open || busy !== null} onClick={() => answer(false)} className={`${button.outline} min-h-14 rounded-2xl ${skipsLeft > 0 ? "border-transparent bg-cream text-primary" : ""}`}>
+            <CircleX size={18} aria-hidden />
+            <span>{busy === "decline" ? "Saving..." : skipsLeft > 0 ? "Skip" : "Decline"}<span className="block text-[10px] font-semibold">{skipsLeft > 0 ? `${skipsLeft} left` : "Moves you to the back"}</span></span>
           </button>
         </div>
       </div>
@@ -379,9 +409,9 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
   }
 
   return (
-    <section className={`${card} border-2 border-primary`} aria-labelledby="trip">
+    <section id="active-trip" className={`${card} scroll-mt-24 border-2 border-primary`} aria-labelledby="trip">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="trip" className="text-lg font-bold text-ink">{trip.status === "in_progress" ? "On trip" : "Pick up your passenger"}</h2>
+        <h2 id="active-trip" className="text-lg font-bold text-ink">{trip.status === "in_progress" ? "On trip" : "Pick up your passenger"}</h2>
         <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">{trip.kind === "tour" ? "Tour" : "Ride"}</span>
       </div>
       <p className="mt-3 text-xl font-bold text-ink">
@@ -395,8 +425,6 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
         <Banknote size={20} aria-hidden /> Collect {pesoExact(cash)} cash at the end
       </p>
 
-      {!finishOnly && <DriverLocationSharing key={trip.bookingId} bookingId={trip.bookingId as Id<"bookings">} />}
-      {!finishOnly && <DriverTripMap key={`map-${trip.bookingId}`} bookingId={trip.bookingId as Id<"bookings">} />}
 
       {!finishOnly && trip.kind === "tour" && trip.status === "in_progress" && trip.tour ? <OvertimeControls bookingId={trip.bookingId as Id<"bookings">} overtime={trip.overtime} cutoff={trip.tour.cutoffTime} /> : null}
 

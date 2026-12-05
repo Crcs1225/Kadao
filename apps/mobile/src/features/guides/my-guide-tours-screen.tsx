@@ -27,7 +27,7 @@ export function MyGuideToursScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const { results, status, loadMore } = usePaginatedQuery(api.guides.touristHistory, { status: filter }, { initialNumItems: 12 });
   return (
-    <Screen header={<Header title="Your guide tours" />}>
+    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(12) : undefined} header={<Header title="Your guide tours" />}>
       <View className="gap-4 px-6">
         <View className="flex-row flex-wrap gap-2">
           <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />

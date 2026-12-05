@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { ArrowRight, CircleDot, MapPin } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, CarFront, CircleDot, MapPin } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -106,6 +106,14 @@ export function BookRidePage() {
                   </button>
                 ))}
               </div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-bold text-ink">Pickup and drop-off</p>
+                <button type="button" className={button.outline} disabled={!from || !to} onClick={() => {
+                  if (!from || !to) return;
+                  selectPickup(to.id);
+                  selectDropoff(from.id);
+                }}><ArrowLeftRight size={15} aria-hidden /> Swap stops</button>
+              </div>
               <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 rounded-3xl bg-cream p-3 sm:p-4">
                 <div className="relative flex flex-col items-center pt-2" aria-hidden="true">
                   <CircleDot size={17} className="text-primary" />
@@ -128,7 +136,13 @@ export function BookRidePage() {
         </section>
 
         <section className={`${card} space-y-4 xl:sticky xl:top-8`} aria-labelledby="fare-heading">
-          <h2 id="fare-heading" className="text-xl font-extrabold text-ink">Your fare</h2>
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><CarFront size={21} aria-hidden /></span>
+            <div>
+              <h2 id="fare-heading" className="text-xl font-extrabold text-ink">Booking results</h2>
+              {quote && <p className="text-xs font-semibold text-muted">{twoWay ? "Two-way TODA ride" : "One-way TODA ride"} · Queue assigned</p>}
+            </div>
+          </div>
           <div aria-live="polite" className="space-y-4">
             {from && to && (
               <div className="space-y-2 rounded-2xl bg-cream p-4 text-sm font-bold text-ink">
@@ -157,6 +171,7 @@ export function BookRidePage() {
               </p>
             )}
           </div>
+          {quote && <p className="text-xs text-muted">Kadao offers your ride to the next eligible driver in the TODA queue. Their name and vehicle appear after they accept.</p>}
           {error && <ErrorNote>{error}</ErrorNote>}
           <button type="button" disabled={!ready || submitting} onClick={() => void book()} className={`${button.primary} w-full`}>
             {submitting ? "Creating booking..." : "Continue to checkout"} <ArrowRight size={16} aria-hidden />

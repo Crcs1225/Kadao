@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  ...(process.env.KADAO_DEV_DIST_DIR ? { distDir: process.env.KADAO_DEV_DIST_DIR } : {}),
   // Always defined, so the build inlines it and drops the demo-login code (and the shared demo
   // password) from production bundles unless the hosted demo turns it on.
   env: { NEXT_PUBLIC_DEMO_LOGINS: process.env.NEXT_PUBLIC_DEMO_LOGINS === "true" ? "true" : "false" },

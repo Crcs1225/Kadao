@@ -1,6 +1,6 @@
 import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
-import { useMutation, useQuery } from 'convex/react';
+import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Car, ShieldCheck, TicketPercent } from 'lucide-react-native';
 import { useState } from 'react';
@@ -22,15 +22,15 @@ function ago(ms: number) {
 
 /** Draft 18 — Notification Center. */
 export default function Updates() {
-  const items = useQuery(api.notifications.mine, {});
   const markAllRead = useMutation(api.notifications.markAllRead);
   const markRead = useMutation(api.notifications.markRead);
   const [filter, setFilter] = useState<Filter>('all');
-  const unread = (items ?? []).filter((n) => !n.read).length;
-  const rows = (items ?? []).filter((n) => filter === 'all' || n.type === filter);
+  const { results: rows, status, loadMore } = usePaginatedQuery(api.notifications.page, { unreadOnly: false, ...(filter === 'all' ? {} : { type: filter }) }, { initialNumItems: 20 });
+  const unread = useQuery(api.notifications.unreadCount, {}) ?? 0;
+  const items = status === 'LoadingFirstPage' ? undefined : rows;
 
   return (
-    <Screen>
+    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(20) : undefined}>
       <View className="flex-row items-center justify-between px-6 pt-6">
         <View className="flex-row items-center gap-2">
           <Text weight="extrabold" className="text-2xl tracking-tight">

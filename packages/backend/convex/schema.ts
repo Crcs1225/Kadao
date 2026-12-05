@@ -133,6 +133,7 @@ export default defineSchema({
     driverId: v.id("drivers"),
     lat: v.number(),
     lng: v.number(),
+    sessionId: v.optional(v.string()),
     updatedAt: v.number(),
   }).index("by_bookingId", ["bookingId"]).index("by_updatedAt", ["updatedAt"]),
 
@@ -142,6 +143,7 @@ export default defineSchema({
     profileId: v.id("profiles"),
     lat: v.number(),
     lng: v.number(),
+    sessionId: v.optional(v.string()),
     updatedAt: v.number(),
   }).index("by_bookingId", ["bookingId"]).index("by_updatedAt", ["updatedAt"]),
 
@@ -223,6 +225,7 @@ export default defineSchema({
     demoPortrait: v.optional(v.boolean()),
     /** Offers in a row the driver left unanswered; reset by any answer or a check-in. Missing = 0. */
     missedOffers: v.optional(v.number()),
+    dutyStartedAt: v.optional(v.number()),
     /** Number of tourist ratings behind `rating` (D-12). Missing = only the seeded sample value. */
     ratingCount: v.optional(v.number()),
   })
@@ -369,8 +372,10 @@ export default defineSchema({
     description: v.string(),
     stayType: v.optional(v.union(v.literal("resort"), v.literal("hotel"), v.literal("transient"))),
     gallery: v.optional(v.array(v.id("_storage"))),
+    profilePhotoId: v.optional(v.id("_storage")),
+    payoutAccount: v.optional(v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() })),
     demoMedia: v.optional(v.union(v.literal("patar-cottages"), v.literal("lighthouse-inn"), v.literal("falls-garden"), v.literal("cove-homestay"))),
-    promos: v.optional(v.array(v.object({ id: v.string(), name: v.string(), percent: v.number(), from: v.string(), through: v.string() }))),
+    promos: v.optional(v.array(v.object({ id: v.string(), name: v.string(), percent: v.number(), flatAmount: v.optional(v.number()), roomId: v.optional(v.id("rooms")), from: v.string(), through: v.string() }))),
     rating: v.number(),
     ratingCount: v.number(),
     /** Public guest pickup point, entered by the resort owner. */
@@ -417,6 +422,7 @@ export default defineSchema({
     capacity: v.number(),
     units: v.optional(v.number()),
     description: v.optional(v.string()),
+    photos: v.optional(v.array(v.id("_storage"))),
   }).index("by_resortId", ["resortId"]),
 
   resortBookings: defineTable({
@@ -424,7 +430,9 @@ export default defineSchema({
     resortId: v.id("resorts"),
     /** null for an inquiry about the resort in general. */
     roomId: v.union(v.id("rooms"), v.null()),
-    touristId: v.id("profiles"),
+    touristId: v.optional(v.id("profiles")),
+    manualGuest: v.optional(v.object({ name: v.string(), phone: v.string() })),
+    contact: v.optional(v.object({ phone: v.optional(v.string()), facebook: v.optional(v.string()) })),
     checkIn: v.string(),
     checkOut: v.string(),
     guests: v.optional(v.number()),
@@ -445,6 +453,7 @@ export default defineSchema({
     .index("by_touristId_and_resortId_and_status_and_checkIn", ["touristId", "resortId", "status", "checkIn"])
     .index("by_roomId_and_status_and_checkOut", ["roomId", "status", "checkOut"])
     .index("by_resortId_and_status", ["resortId", "status"])
+    .index("by_resortId_and_checkIn", ["resortId", "checkIn"])
     .index("by_touristId_and_resortId_and_status_and_reply", ["touristId", "resortId", "status", "reply"])
     .index("by_tenantId", ["tenantId"])
     .index("by_touristId", ["touristId"]),
@@ -629,7 +638,9 @@ export default defineSchema({
     .index("by_orderId", ["orderId"])
     .index("by_touristId", ["touristId"])
     .index("by_restaurantId_and_status", ["restaurantId", "status"])
-    .index("by_tenantId_and_status", ["tenantId", "status"]),
+    .index("by_restaurantId", ["restaurantId"])
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_tenantId", ["tenantId"]),
 
   /**
    * Money owed back by a business after its share was released (P2-14 claim refunds). Taken out of
@@ -736,6 +747,7 @@ export default defineSchema({
   })
     .index("by_touristId", ["touristId"])
     .index("by_restaurantId_and_status", ["restaurantId", "status"])
+    .index("by_restaurantId", ["restaurantId"])
     .index("by_tenantId", ["tenantId"])
     .index("by_riderToken", ["riderToken"]),
 
@@ -776,7 +788,8 @@ export default defineSchema({
   })
     .index("by_touristId", ["touristId"])
     .index("by_touristId_and_restaurantId_and_status", ["touristId", "restaurantId", "status"])
-    .index("by_restaurantId_and_status", ["restaurantId", "status"]),
+    .index("by_restaurantId_and_status", ["restaurantId", "status"])
+    .index("by_restaurantId", ["restaurantId"]),
 
   /** A tourist's saved stays, restaurants, dishes, tours and guides (favorite drivers stay on the profile). */
   favorites: defineTable({

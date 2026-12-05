@@ -165,7 +165,7 @@ export function canCloseOrder(status: OrderStatus, outcome: "served" | "no_show"
 
 // ───────────────────────── stays ─────────────────────────
 
-export interface StayPromo { id: string; name: string; percent: number; from: string; through: string }
+export interface StayPromo { id: string; name: string; percent: number; flatAmount?: number; roomId?: string; from: string; through: string }
 
 const DAY = 86_400_000;
 const nextDate = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
@@ -177,12 +177,14 @@ export const stayNights = (checkIn: string, checkOut: string) => Math.round((Dat
  * The stay price: nightly rate × nights, minus the best promo that covers the whole stay (the
  * highest percent; ties go to the lowest id). The discount is rounded to whole centavos.
  */
-export function priceStay(input: { nightlyRate: number; checkIn: string; checkOut: string; promos: readonly StayPromo[] }) {
+export function priceStay(input: { nightlyRate: number; checkIn: string; checkOut: string; promos: readonly StayPromo[]; roomId?: string }) {
   const subtotal = input.nightlyRate * stayNights(input.checkIn, input.checkOut);
-  const promo = input.promos.filter((p) => p.from <= input.checkIn && p.through >= input.checkIn && nextDate(p.through) >= input.checkOut)
-    .sort((a, b) => b.percent - a.percent || a.id.localeCompare(b.id))[0];
-  const discount = promo ? Math.round((subtotal * promo.percent) / 100) : 0;
-  return { nightlyRate: input.nightlyRate, discount, total: subtotal - discount, promoName: promo?.name ?? null };
+  const offers = input.promos
+    .filter((p) => (!p.roomId || p.roomId === input.roomId) && p.from <= input.checkIn && p.through >= input.checkIn && nextDate(p.through) >= input.checkOut)
+    .map((promo) => ({ promo, discount: Math.min(subtotal, promo.flatAmount ?? Math.round(subtotal * promo.percent / 100)) }))
+    .sort((a, b) => b.discount - a.discount || a.promo.id.localeCompare(b.promo.id));
+  const best = offers[0];
+  return { nightlyRate: input.nightlyRate, discount: best?.discount ?? 0, total: subtotal - (best?.discount ?? 0), promoName: best?.promo.name ?? null };
 }
 
 // ───────────────────────── live locations ─────────────────────────

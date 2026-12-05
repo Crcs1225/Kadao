@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { KeyRound, LayoutDashboard, LogOut } from "lucide-react";
+import { CalendarDays, ClipboardList, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -24,6 +24,12 @@ export function GuideShell({ children }: { children: React.ReactNode }) {
       <Link href="/guide" aria-current={pathname === "/guide" ? "page" : undefined} className={link("/guide")}>
         <LayoutDashboard size={16} aria-hidden /> Dashboard
       </Link>
+      <Link href="/guide#requests" className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-semibold text-muted hover:bg-primary-soft hover:text-primary">
+        <ClipboardList size={16} aria-hidden /> Bookings
+      </Link>
+      <Link href="/guide#calendar" className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-semibold text-muted hover:bg-primary-soft hover:text-primary">
+        <CalendarDays size={16} aria-hidden /> Calendar
+      </Link>
       <Link href="/guide/account" aria-current={pathname === "/guide/account" ? "page" : undefined} className={link("/guide/account")}>
         <KeyRound size={16} aria-hidden /> Account
       </Link>
@@ -34,23 +40,16 @@ export function GuideShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <MobileDrawer brand={<><Logo /><span className="rounded-full bg-accent/30 px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary">Guide</span></>} label="Guide" hideAt="sm">
+    <div className="flex min-w-0 flex-1 flex-col lg:flex-row">
+      <MobileDrawer brand={<><Logo /><span className="rounded-full bg-accent/30 px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary">Guide</span></>} label="Guide" hideAt="lg">
         <div className="flex flex-col gap-1 [&>*]:w-full">
           {items}
         </div>
       </MobileDrawer>
-      <header className="sticky top-0 z-30 hidden border-b border-line bg-white sm:block">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-8 py-3">
-          <div className="flex items-center gap-3">
-            <Logo />
-            <span className="rounded-full bg-accent/30 px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary">Guide</span>
-          </div>
-          <nav aria-label="Guide" className="flex flex-wrap items-center gap-1">
-            {items}
-          </nav>
-        </div>
-      </header>
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-line bg-white p-4 lg:flex">
+        <div className="mb-8 px-2"><Logo /><p className="mt-2 text-xs font-semibold text-muted">Guide workspace</p></div>
+        <nav aria-label="Guide" className="flex flex-col gap-1">{items}</nav>
+      </aside>
       <main className="min-w-0 flex-1 bg-cream p-4 sm:p-8">
         {profile === undefined ? (
           <PageLoading label="Loading your account…" />

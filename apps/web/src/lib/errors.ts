@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
   // Tourist booking (same wording as the mobile app).
   advance_booking_unavailable: "Choose a pickup time today or tomorrow that has not passed (Manila time).",
   unknown_tour: "That tour is no longer offered.",
+  invalid_payout_account: "Enter an account name and a valid account number.",
+  invalid_guest_contact: "Enter a valid phone number or an HTTPS Facebook or Messenger link.",
   invalid_pickup: "Enter where the driver should pick you up.",
   already_paid: "This booking is already paid.",
   cannot_cancel: "This booking can no longer be cancelled.",

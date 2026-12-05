@@ -1,4 +1,5 @@
 import { businessStatement, chargeEarned } from "@kadao/core";
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import { mutation, query, type QueryCtx } from "./_generated/server";
@@ -39,37 +40,70 @@ const masked = (a: Doc<"businessPayouts">["account"]) => ({ method: a.method, ac
 
 /** Per-order lines, payouts and totals: the restaurant's own statement and the admin's view of it. */
 async function statementView(ctx: QueryCtx, r: Doc<"restaurants">) {
-  const { charges, deductions, payouts, statement } = await ledger(ctx, r._id);
-  const dedByCharge = new Map<string, number>();
-  for (const d of deductions) dedByCharge.set(d.chargeId, (dedByCharge.get(d.chargeId) ?? 0) + d.amount);
-  const refOf = new Map(payouts.map((p) => [p._id, p.reference]));
-  const lines = [];
-  for (const c of charges.filter((x) => x.status !== "refunded").slice(0, 200)) {
-    let label = "Payment";
-    if (c.subject.kind === "restaurantOrder") {
-      const o = await ctx.db.get("restaurantOrders", c.subject.id);
-      label = o ? `Order ${o.code} · ${o.date}${o.status === "no_show" ? " · no-show" : ""}` : "Order";
-    } else if (c.subject.kind === "event") {
-      const e = await ctx.db.get("restaurantEvents", c.subject.id);
-      label = e ? `Event deposit · ${e.occasion} · ${e.date}` : "Event deposit";
-    }
-    const deducted = dedByCharge.get(c._id) ?? 0;
-    lines.push({
-      chargeId: c._id, at: c._creationTime, label, status: c.status,
-      share: c.businessShare, earned: chargeEarned({ id: c._id, status: c.status, businessShare: c.businessShare, refunded: c.refunded }, deducted),
-      deducted, payout: c.payoutId ? refOf.get(c.payoutId) ?? "Paid" : null,
-    });
-  }
+  const { deductions, payouts, statement } = await ledger(ctx, r._id);
   return {
     restaurant: { _id: r._id, name: r.name },
     totals: statement,
+    payoutCount: payouts.length,
     account: r.payoutAccount ? masked(r.payoutAccount) : null,
     paused: r.payoutsPaused ? { reason: r.payoutsPaused.reason, at: r.payoutsPaused.at } : null,
-    lines,
-    payouts: payouts.map((p) => ({ _id: p._id, at: p._creationTime, amount: p.amount, gross: p.gross, deductions: p.deductions, charges: p.charges, reference: p.reference, account: masked(p.account) })),
     pendingDeductions: deductions.filter((d) => d.status === "pending").map((d) => ({ amount: d.amount, reason: d.reason, at: d._creationTime })),
   };
 }
+
+/** One statement line: what the charge was, what the restaurant earned on it, any refund owed, its payout. */
+async function lineOf(ctx: QueryCtx, c: Doc<"gatewayCharges">) {
+  let label = "Payment";
+  if (c.subject.kind === "restaurantOrder") {
+    const o = await ctx.db.get("restaurantOrders", c.subject.id);
+    label = o ? `Order ${o.code} · ${o.date}${o.status === "no_show" ? " · no-show" : ""}` : "Order";
+  } else if (c.subject.kind === "event") {
+    const e = await ctx.db.get("restaurantEvents", c.subject.id);
+    label = e ? `Event deposit · ${e.occasion} · ${e.date}` : "Event deposit";
+  }
+  const deducted = (await ctx.db.query("businessDeductions").withIndex("by_chargeId", (q) => q.eq("chargeId", c._id)).take(20)).reduce((s, d) => s + d.amount, 0);
+  const payout = c.payoutId ? await ctx.db.get("businessPayouts", c.payoutId) : null;
+  return {
+    chargeId: c._id, at: c._creationTime, label, status: c.status, share: c.businessShare,
+    earned: chargeEarned({ id: c._id, status: c.status, businessShare: c.businessShare, refunded: c.refunded }, deducted),
+    deducted, payout: payout?.reference ?? null,
+  };
+}
+
+/** The restaurant whose statement is read: the owner's own, or any (admin, with restaurantId). */
+async function statementRestaurant(ctx: QueryCtx, restaurantId: Id<"restaurants"> | undefined) {
+  if (restaurantId === undefined) return (await ownRestaurant(ctx)).r;
+  const me = await requirePermission(ctx, "payout:manage");
+  const r = await ctx.db.get("restaurants", restaurantId);
+  if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "restaurant_not_found" });
+  return r;
+}
+
+/** Orders and deposits of a statement, newest first (refunded-in-full charges left out). */
+export const linesPage = query({
+  args: { restaurantId: v.optional(v.id("restaurants")), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { restaurantId, paginationOpts }) => {
+    const r = await statementRestaurant(ctx, restaurantId);
+    const result = await ctx.db.query("gatewayCharges").withIndex("by_businessId", (q) => q.eq("business.id", r._id))
+      .filter((q) => q.neq(q.field("status"), "refunded"))
+      .order("desc").paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 50), maximumRowsRead: 500 });
+    return { ...result, page: await Promise.all(result.page.map((c) => lineOf(ctx, c))) };
+  },
+});
+
+/** Payouts sent to the restaurant, newest first. */
+export const payoutsPage = query({
+  args: { restaurantId: v.optional(v.id("restaurants")), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { restaurantId, paginationOpts }) => {
+    const r = await statementRestaurant(ctx, restaurantId);
+    const result = await ctx.db.query("businessPayouts").withIndex("by_businessId", (q) => q.eq("business.id", r._id))
+      .order("desc").paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 25) });
+    return {
+      ...result,
+      page: result.page.map((p) => ({ _id: p._id, at: p._creationTime, amount: p.amount, gross: p.gross, deductions: p.deductions, charges: p.charges, reference: p.reference, account: masked(p.account) })),
+    };
+  },
+});
 
 // ───────────────────────── restaurant ─────────────────────────
 

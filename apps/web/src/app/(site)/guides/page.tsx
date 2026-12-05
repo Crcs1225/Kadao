@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { GuidesPage } from "@/features/site/guides-page";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = { alternates: { canonical: "/guides" },
   title: "Guides · Kadao",
   description: "Book an LGU-certified local guide in Bolinao, and read how to get around with the TODA and stay safe.",
 };

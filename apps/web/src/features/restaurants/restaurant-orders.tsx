@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { Id } from "@kadao/backend/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
@@ -14,10 +14,11 @@ import { Loading } from "@/components/ui/loading";
 import { canRecordNoShow, canStartCooking, COOK_WINDOW_MS, NO_SHOW_GRACE_MS } from "@kadao/core";
 import { useNow } from "@/lib/use-now";
 import { pinMapsUrl } from "@/lib/maps";
+import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { RestaurantClaims } from "./restaurant-claims";
 
-type Order = FunctionReturnType<typeof api.restaurantOrders.inbox>[number];
-type EventRow = FunctionReturnType<typeof api.restaurantEvents.inbox>[number];
+type Order = FunctionReturnType<typeof api.restaurantOrders.inboxPage>["page"][number];
+type EventRow = FunctionReturnType<typeof api.restaurantEvents.inboxPage>["page"][number];
 
 const HOW = { dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" } as const;
 const NEXT_LABEL: Record<string, string> = { preparing: "Start preparing", cooking: "Start cooking", ready: "Mark ready", out_for_delivery: "Out for delivery" };
@@ -37,10 +38,10 @@ const LABEL: Record<string, string> = {
 
 /** P2-13: the restaurant's pre-orders. Customers appear by first name only. */
 export function RestaurantOrders() {
-  const orders = useQuery(api.restaurantOrders.inbox, {});
   const [group, setGroup] = useState<(typeof GROUPS)[number]["id"]>("new");
-  const shown = (orders ?? []).filter((o) => (GROUPS.find((g) => g.id === group)!.statuses as readonly string[]).includes(o.status));
-  const count = (id: string) => (orders ?? []).filter((o) => (GROUPS.find((g) => g.id === id)!.statuses as readonly string[]).includes(o.status)).length;
+  const counts = useQuery(api.restaurantOrders.inboxCounts, {});
+  const { results: shown, status, loadMore } = usePaginatedQuery(api.restaurantOrders.inboxPage, { group }, { initialNumItems: 15 });
+  const count = (id: (typeof GROUPS)[number]["id"]) => { const n = counts?.[id] ?? 0; return n >= 100 ? "99+" : n; };
   return (
     <>
     <RestaurantClaims />
@@ -51,9 +52,10 @@ export function RestaurantOrders() {
           <button key={g.id} type="button" aria-pressed={group === g.id} onClick={() => setGroup(g.id)} className={group === g.id ? btn.primary : btn.outline}>{g.label} ({count(g.id)})</button>
         ))}
       </div>
-      {orders === undefined ? <Loading /> : shown.length === 0 ? <p className="text-sm text-muted">No orders here.</p> : (
+      {status === "LoadingFirstPage" ? <Loading /> : shown.length === 0 ? <p className="text-sm text-muted">No orders here.</p> : (
         <ul className="space-y-3">{shown.map((o) => <OrderCard key={o._id} o={o} />)}</ul>
       )}
+      <LoadOlder status={status} onLoad={() => loadMore(15)} label="Show older orders" />
     </Section>
     </>
   );
@@ -135,19 +137,21 @@ const EVENT_LABEL = { requested: "Waiting for you", accepted: "Accepted", declin
 
 /** P2-16: event-space inquiries. Answer with your terms and an optional online deposit (Q24), or a reason. */
 export function RestaurantEvents() {
-  const rows = useQuery(api.restaurantEvents.inbox, { today: manilaToday() });
   const [open, setOpen] = useState(true);
-  const shown = (rows ?? []).filter((e) => (open ? e.status === "requested" : e.status !== "requested"));
-  const waiting = (rows ?? []).filter((e) => e.status === "requested").length;
+  const [today] = useState(() => manilaToday());
+  const { results: shown, status, loadMore } = usePaginatedQuery(api.restaurantEvents.inboxPage, { today, open }, { initialNumItems: 15 });
+  const waitingCount = useQuery(api.restaurantEvents.waitingCount, {}) ?? 0;
+  const waiting = waitingCount >= 100 ? "99+" : waitingCount;
   return (
     <Section title="Event inquiries">
       <div role="group" aria-label="Inquiry status" className="mb-4 flex flex-wrap gap-2">
         <button type="button" aria-pressed={open} onClick={() => setOpen(true)} className={open ? btn.primary : btn.outline}>New ({waiting})</button>
         <button type="button" aria-pressed={!open} onClick={() => setOpen(false)} className={!open ? btn.primary : btn.outline}>Answered</button>
       </div>
-      {rows === undefined ? <Loading /> : shown.length === 0 ? <p className="text-sm text-muted">No inquiries here.</p> : (
+      {status === "LoadingFirstPage" ? <Loading /> : shown.length === 0 ? <p className="text-sm text-muted">No inquiries here.</p> : (
         <ul className="space-y-3">{shown.map((e) => <EventCard key={e._id} e={e} />)}</ul>
       )}
+      <LoadOlder status={status} onLoad={() => loadMore(15)} label="Show older inquiries" />
     </Section>
   );
 }

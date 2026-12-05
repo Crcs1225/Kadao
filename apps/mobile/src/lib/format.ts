@@ -28,6 +28,7 @@ export function shortDateTime(ms: number) {
 const MESSAGES: Record<string, string> = {
   advance_booking_unavailable: 'Advance booking opens after the pilot. You can book for today or tomorrow.',
   unknown_destination: 'That destination is not on the TODA fare table.',
+  invalid_guest_contact: "Enter a valid phone number or an HTTPS Facebook or Messenger link.",
   invalid_pickup: 'Please enter where we should pick you up.',
   already_paid: 'This booking is already paid.',
   cannot_cancel: 'This booking can no longer be cancelled in the app.',

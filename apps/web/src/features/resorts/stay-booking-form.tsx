@@ -21,6 +21,8 @@ export function StayBookingForm({ resortId, room }: { resortId: Id<"resorts">; r
   const [selection, setSelection] = useState<StayDates>({ checkIn: "", checkOut: "" });
   const today = manilaToday();
   const [guests, setGuests] = useState("1");
+  const [phone, setPhone] = useState("");
+  const [facebook, setFacebook] = useState("");
   const [feedback, setFeedback] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -35,7 +37,7 @@ export function StayBookingForm({ resortId, room }: { resortId: Id<"resorts">; r
     setBusy(true);
     setFeedback("");
     try {
-      await request({ resortId, roomId: room._id, ...dates, guests: Number(guests), expectedTotal: quote.total });
+      await request({ resortId, roomId: room._id, ...dates, guests: Number(guests), expectedTotal: quote.total, ...(phone.trim() ? { contactPhone: phone.trim() } : {}), ...(facebook.trim() ? { contactFacebook: facebook.trim() } : {}) });
       setSent(true);
     } catch (failure) {
       setFeedback(errorText(failure));
@@ -57,6 +59,12 @@ export function StayBookingForm({ resortId, room }: { resortId: Id<"resorts">; r
         <input className={`${input} mt-1`} type="number" min="1" max={room.capacity} value={guests}
           onChange={(event) => setGuests(event.target.value)} disabled={busy || sent} />
       </label>
+      <div className="space-y-3 rounded-2xl bg-slate-50 p-4">
+        <p className="text-sm font-bold">Contact for this booking</p>
+        <p className="text-xs text-muted">The property can use these details to contact you about your stay. If left blank, your account phone is used when available.</p>
+        <label className="block text-sm font-bold">Phone number (optional)<input type="tel" maxLength={40} className={`${input} mt-1`} value={phone} onChange={(event) => setPhone(event.target.value)} disabled={busy || sent} /></label>
+        <label className="block text-sm font-bold">Facebook or Messenger link (optional)<input type="url" maxLength={500} placeholder="https://facebook.com/..." className={`${input} mt-1`} value={facebook} onChange={(event) => setFacebook(event.target.value)} disabled={busy || sent} /></label>
+      </div>
       {dates && <p className="text-sm font-semibold">{dates.checkIn} to {dates.checkOut}</p>}
       {dates && quote === undefined && <p role="status" className="text-sm text-muted">Checking availability...</p>}
       {dates && quote === null && <ErrorNote>Choose between 1 and 30 nights.</ErrorNote>}

@@ -29,6 +29,7 @@ const SHOW_DEMO_LOGINS = process.env.NODE_ENV !== "production" || process.env.NE
 // Only present when the demo buttons are on, so a production build does not ship the shared password.
 const DEMO_PASSWORD = SHOW_DEMO_LOGINS ? "Bolinao-Demo-2026" : "";
 const DEMO = [
+  { username: "driver01", label: "Driver (Ricardo)" },
   { username: "dispatcher", label: "TODA dispatcher" },
   { username: "admin", label: "Admin" },
   { username: "superadmin", label: "Super admin" },

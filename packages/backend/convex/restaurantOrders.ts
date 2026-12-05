@@ -1,4 +1,5 @@
 import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, inServiceArea, customerCanCancelOrder, openAt, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -267,6 +268,48 @@ export const kitchenRules = query({
     const me = await requirePermission(ctx, "restaurant:manage_listing");
     const { restaurants } = await configToday(ctx, me.tenantId);
     return { cookWindowMinutes: restaurants.cookWindowMinutes, noShowGraceMinutes: restaurants.noShowGraceMinutes };
+  },
+});
+
+/** The kitchen groups of the restaurant console (P2-13). */
+const ORDER_GROUPS = {
+  new: ["requested"],
+  active: ["confirmed", "preparing", "cooking", "ready", "out_for_delivery"],
+  done: ["served", "no_show", "declined", "expired", "cancelled"],
+} as const satisfies Record<string, readonly Doc<"restaurantOrders">["status"][]>;
+
+/** One page of the restaurant's orders in a group, newest first. Customers appear by first name only. */
+export const inboxPage = query({
+  args: { group: v.union(v.literal("new"), v.literal("active"), v.literal("done")), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { group, paginationOpts }) => {
+    const me = await requirePermission(ctx, "restaurant:manage_listing");
+    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    if (!r) return { page: [], isDone: true, continueCursor: "" };
+    const statuses = ORDER_GROUPS[group];
+    const result = await ctx.db.query("restaurantOrders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", r._id))
+      .filter((q) => q.or(...statuses.map((s) => q.eq(q.field("status"), s))))
+      .order("desc").paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 25), maximumRowsRead: 500 });
+    const page = [];
+    for (const o of result.page) {
+      const guest = await ctx.db.get("profiles", o.touristId);
+      page.push({ ...(await present(ctx, o)), guestFirstName: guest?.name.split(" ")[0] ?? "Guest", riderToken: o.status === "out_for_delivery" ? o.riderToken ?? null : null });
+    }
+    return { ...result, page };
+  },
+});
+
+/** How many orders are in each group (shown on the group buttons; capped at 99+). */
+export const inboxCounts = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "restaurant:manage_listing");
+    const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
+    const counts = { new: 0, active: 0, done: 0 };
+    if (!r) return counts;
+    for (const [group, statuses] of Object.entries(ORDER_GROUPS) as [keyof typeof counts, readonly Doc<"restaurantOrders">["status"][]][]) {
+      for (const s of statuses) counts[group] += (await ctx.db.query("restaurantOrders").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", r._id).eq("status", s)).take(100)).length;
+    }
+    return counts;
   },
 });
 

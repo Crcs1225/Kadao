@@ -16,6 +16,18 @@ async function seeded() {
 }
 
 describe("seed + catalog", () => {
+  it("returns an unavailable listing for malformed IDs and IDs from other tables", async () => {
+    const t = await seeded();
+    const [tenant, resort] = await t.run(async (ctx) => [
+      (await ctx.db.query("tenants").first())!,
+      (await ctx.db.query("resorts").first())!,
+    ] as const);
+    for (const resortId of [tenant._id, "invalid-resort-id"]) {
+      expect(await t.query(api.resorts.get, { resortId, onDate: base.onDate })).toBeNull();
+    }
+    expect(await t.query(api.resorts.get, { resortId: resort._id, onDate: base.onDate })).toMatchObject({ _id: resort._id });
+  });
+
   it("TC-D-01-03 seeds 15 drivers, 4 resorts, 3 tours (and 3 guides)", async () => {
     const t = convexTest(schema, modules);
     const result = await t.mutation(internal.seed.run, {});

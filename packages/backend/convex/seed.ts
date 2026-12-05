@@ -6,6 +6,7 @@ import { env, internalAction, internalMutation, type MutationCtx } from "./_gene
 import type { Doc, Id } from "./_generated/dataModel";
 import { activeBookingForDriver, joinLines, openOfferForDriver } from "./lib/dispatch";
 import { appendCredit } from "./lib/ledger";
+import { ridePlaces, terminalPlace } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { stayQuote } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
@@ -61,10 +62,27 @@ export const touristDashboardExamples = internalMutation({
     const live = await Promise.all((["pending_payment", "offering", "accepted", "in_progress"] as const).map((status) =>
       ctx.db.query("bookings").withIndex("by_touristId_and_status", (q) => q.eq("touristId", touristId).eq("status", status)).first(),
     ));
-    if (existing || live.some(Boolean)) return { promotionAdded: !promo, tripAdded: false };
+    if (live.some((booking) => booking && booking._id !== existing?._id)) {
+      return { promotionAdded: !promo, tripAdded: false };
+    }
 
     const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first();
     if (!terminal) throw new Error("The demo terminal is missing.");
+    const places = await ridePlaces(ctx, tenantId);
+    const pickup = places.find((place) => place.id === terminalPlace);
+    const destination = places.find((place) => place.id === "patar");
+    if (!pickup?.location || !destination?.location) throw new Error("The demo route is missing its pins.");
+    if (existing) {
+      if (existing.touristId === touristId && existing.tenantId === tenantId &&
+          (existing.status === "accepted" || existing.status === "in_progress")) {
+        await ctx.db.patch("bookings", existing._id, {
+          pickupLocation: existing.pickupLocation ?? pickup.location,
+          dropoffLocation: existing.dropoffLocation ?? destination.location,
+          dropoffName: existing.dropoffName ?? destination.name,
+        });
+      }
+      return { promotionAdded: !promo, tripAdded: false };
+    }
     const queues = await ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", terminal._id)).take(2);
     const queued = new Set(queues.flatMap((queue) => queue.line));
     const drivers = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(20);
@@ -78,7 +96,9 @@ export const touristDashboardExamples = internalMutation({
       const q = quoteRide(fares, "patar", settings.config);
       const bookingId = await ctx.db.insert("bookings", {
         tenantId, touristId, terminalId: terminal._id, kind: "ride", status: "accepted", pickup: terminal.name,
-        destinationSlug: "patar", tourId: null, driverId: driver._id, tripCode,
+        pickupPlace: pickup.id, pickupLocation: pickup.location,
+        destinationSlug: destination.id, dropoffName: destination.name, dropoffLocation: destination.location,
+        tourId: null, driverId: driver._id, tripCode,
         quote: { fare: q.fare, bookingFee: q.bookingFee, deposit: q.deposit, total: q.total, driverShare: q.split.driver,
           platformShare: q.split.platform, fareTableVersion: q.fareTableVersion, settingsVersion: settings.version },
       });
@@ -988,5 +1008,104 @@ export const demoAccounts = internalAction({
       if (userId) await ctx.runMutation(internal.seed.linkProfile, { username, userId });
     }
     return { created, existing, conflicts, rateLimited };
+  },
+});
+
+
+/** Refresh the driver dashboard's example earnings and add two passenger reviews once. */
+export const driverDashboardExamples = internalMutation({
+  args: {},
+  returns: v.object({ trips: v.number(), reviewsAdded: v.number() }),
+  handler: async (ctx) => {
+    const local = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL);
+    if (!local && env.DEMO_MODE !== "true") throw new Error("Demo deployments only.");
+    const profile = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "driver01")).unique();
+    const tourist = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+    if (!profile || !tourist || profile.tenantId !== tourist.tenantId) throw new Error("Seed the Bolinao demo first.");
+    const tenant = await ctx.db.get("tenants", profile.tenantId);
+    const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", profile._id)).unique();
+    const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", profile.tenantId)).first();
+    if (!tenant || tenant.slug !== BOLINAO_PILOT.id || driver?.status !== "approved" || !terminal) throw new Error("The Bolinao demo needs an approved driver and terminal.");
+
+    const now = Date.now();
+    const today = localDate(now);
+    const table = await fareTableFor(ctx, tenant._id, today);
+    const settings = await settingsInForce(ctx, tenant, today);
+    const examples = [
+      { slug: "patar", rating: 5, comment: "Safe driver and a smooth ride to Patar Beach." },
+      { slug: "lighthouse", rating: 4, comment: "The tricycle was clean and pickup was right on time." },
+    ];
+    let added = 0;
+    let reviewsAdded = 0;
+    let ratingsTotal = 0;
+    for (const [index, example] of examples.entries()) {
+      const tripCode = `BLN-DEV-DRIVER-0${index + 1}`;
+      const existing = await ctx.db.query("bookings").withIndex("by_tripCode", (q) => q.eq("tripCode", tripCode)).first();
+      if (existing && (existing.tenantId !== tenant._id || existing.driverId !== driver._id || existing.status !== "completed")) {
+        throw new Error("A demo booking code is already in use.");
+      }
+      const quote = quoteRide(table, example.slug, settings.config);
+      const bookingId = existing?._id ?? await ctx.db.insert("bookings", {
+        tenantId: tenant._id, touristId: tourist._id, terminalId: terminal._id, driverId: driver._id,
+        kind: "ride", status: "completed", pickup: terminal.name, destinationSlug: example.slug, tourId: null, tripCode,
+        quote: { fare: quote.fare, bookingFee: quote.bookingFee, deposit: quote.deposit, total: quote.total,
+          driverShare: quote.split.driver, platformShare: quote.split.platform, fareTableVersion: table.version, settingsVersion: settings.version },
+      });
+      if (!existing) {
+        added++;
+        await ctx.db.insert("payments", { tenantId: tenant._id, bookingId, profileId: tourist._id, method: "gcash",
+          amount: quote.bookingFee, creditApplied: 0, reference: `DEMO-GCASH-${tripCode}`, status: "paid" });
+      }
+      const clientEventId = `demo-driver-completed-${tripCode}`;
+      const event = await ctx.db.query("tripEvents").withIndex("by_clientEventId", (q) => q.eq("clientEventId", clientEventId)).unique();
+      if (event) await ctx.db.patch("tripEvents", event._id, { occurredAt: now });
+      else await ctx.db.insert("tripEvents", { tenantId: tenant._id, bookingId, driverId: driver._id, clientEventId, type: "trip_ended", occurredAt: now, minutes: null });
+      if (!await ctx.db.query("reviews").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).first()) {
+        await ctx.db.insert("reviews", { tenantId: tenant._id, bookingId, driverId: driver._id, touristId: tourist._id, rating: example.rating, comment: example.comment });
+        reviewsAdded++;
+        ratingsTotal += example.rating;
+      }
+    }
+    const count = driver.ratingCount ?? (driver.rating > 0 ? 1 : 0);
+    if (added || reviewsAdded) await ctx.db.patch("drivers", driver._id, {
+      tripCount: driver.tripCount + added,
+      ...(reviewsAdded ? { rating: (driver.rating * count + ratingsTotal) / (count + reviewsAdded), ratingCount: count + reviewsAdded } : {}),
+    });
+    return { trips: examples.length, reviewsAdded };
+  },
+});
+
+
+/** Refresh a small set of resort dashboard examples on the local demo. */
+export const resortDashboardExamples = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL)) throw new Error("Local demo only.");
+    const tourist = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+    const owner = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "resort")).unique();
+    if (!tourist || !owner || tourist.tenantId !== owner.tenantId) throw new Error("Demo profiles missing.");
+    const resort = await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", owner.tenantId).eq("ownerId", owner._id)).first();
+    if (!resort) throw new Error("Demo resort missing.");
+    const rooms = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).take(2);
+    if (rooms.length < 2) throw new Error("Demo rooms missing.");
+    const existing = await ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", tourist._id)).take(100);
+    const now = Date.now();
+    const day = (offset: number) => localDate(now + offset * DAY_MS);
+    const examples = [
+      { marker: "DEMO-OWNER-CONFIRMED", start: 0, end: 2, status: "confirmed" as const, room: rooms[0]! },
+      { marker: "DEMO-OWNER-REQUESTED", start: 3, end: 5, status: "requested" as const, room: rooms[1]! },
+    ];
+    for (const example of examples) {
+      const found = existing.find((b) => b.resortId === resort._id && b.message === example.marker);
+      if (found) continue;
+      const checkIn = day(example.start);
+      const checkOut = day(example.end);
+      await ctx.db.insert("resortBookings", {
+        tenantId: owner.tenantId, resortId: resort._id, roomId: example.room._id, touristId: tourist._id,
+        checkIn, checkOut, guests: 2, status: example.status, message: example.marker,
+        pickupBookingId: null, stayPrice: stayQuote(resort, example.room, checkIn, checkOut),
+      });
+    }
+    return { resortId: resort._id };
   },
 });

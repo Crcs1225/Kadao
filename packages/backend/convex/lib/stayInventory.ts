@@ -76,7 +76,7 @@ export async function assertRoomCommitments(
 
 /** The stay price for a room and dates (rule: priceStay in @kadao/core). */
 export function stayQuote(resort: Doc<"resorts">, room: Doc<"rooms">, from: string, until: string) {
-  return priceStay({ nightlyRate: room.nightlyRate, checkIn: from, checkOut: until, promos: resort.promos ?? [] });
+  return priceStay({ nightlyRate: room.nightlyRate, checkIn: from, checkOut: until, promos: resort.promos ?? [], roomId: room._id });
 }
 
 export const stayToday = () => localDate(Date.now());

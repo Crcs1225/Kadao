@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { newLocationSession } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation } from "convex/react";
@@ -7,9 +8,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { button } from "@/features/tourist/tourist-ui";
 
-export function DriverLocationSharing({ bookingId }: { bookingId: Id<"bookings"> }) {
+export function DriverLocationSharing({ bookingId, onPosition }: { bookingId: Id<"bookings">; onPosition: (point: { lat: number; lng: number; at: number } | null) => void }) {
   const updateLocation = useMutation(api.bookings.updateLiveLocation);
   const stopLocation = useMutation(api.bookings.stopLiveLocation);
+  const activeSession = useRef<string | null>(null);
   const timer = useRef<number | null>(null);
   const generation = useRef(0);
   const sending = useRef<Promise<unknown> | null>(null);
@@ -20,19 +22,28 @@ export function DriverLocationSharing({ bookingId }: { bookingId: Id<"bookings">
 
   useEffect(() => () => {
     generation.current++;
-    if (timer.current !== null) window.clearInterval(timer.current);
-  }, []);
+    const sessionId = activeSession.current;
+    activeSession.current = null;
+    if (timer.current === null) return;
+    window.clearInterval(timer.current);
+    timer.current = null;
+    if (sessionId) void Promise.resolve(sending.current).catch(() => undefined)
+      .then(() => stopLocation({ bookingId, sessionId })).catch(() => undefined);
+  }, [bookingId, stopLocation]);
 
   async function stop() {
     generation.current++;
+    const sessionId = activeSession.current;
+    activeSession.current = null;
     if (timer.current !== null) window.clearInterval(timer.current);
     timer.current = null;
     reading.current = false;
     setSharing(false);
+    onPosition(null);
     setStopping(true);
     try {
       await sending.current?.catch(() => undefined);
-      await stopLocation({ bookingId });
+      if (sessionId) await stopLocation({ bookingId, sessionId });
       setMessage("Location sharing stopped.");
     } catch {
       setMessage("GPS stopped. The last point will expire shortly.");
@@ -47,6 +58,8 @@ export function DriverLocationSharing({ bookingId }: { bookingId: Id<"bookings">
       return;
     }
     const session = ++generation.current;
+    const sessionId = newLocationSession();
+    activeSession.current = sessionId;
     setSharing(true);
     setMessage("Waiting for GPS permission and a location fix...");
 
@@ -56,7 +69,9 @@ export function DriverLocationSharing({ bookingId }: { bookingId: Id<"bookings">
       navigator.geolocation.getCurrentPosition(async ({ coords }) => {
         if (session !== generation.current) return;
         reading.current = false;
-        const request = updateLocation({ bookingId, lat: coords.latitude, lng: coords.longitude });
+        const position = { lat: coords.latitude, lng: coords.longitude };
+        onPosition({ ...position, at: Date.now() });
+        const request = updateLocation({ bookingId, sessionId, ...position });
         sending.current = request;
         try {
           await request;
@@ -71,9 +86,12 @@ export function DriverLocationSharing({ bookingId }: { bookingId: Id<"bookings">
         reading.current = false;
         if (error.code === error.PERMISSION_DENIED) {
           generation.current++;
+          activeSession.current = null;
           if (timer.current !== null) window.clearInterval(timer.current);
           timer.current = null;
           setSharing(false);
+          onPosition(null);
+          void Promise.resolve(sending.current).catch(() => undefined).then(() => stopLocation({ bookingId, sessionId })).catch(() => undefined);
           setMessage("Location permission was denied. Enable it in your browser and try again.");
         } else {
           setMessage("Waiting for a GPS signal. Keep this screen open.");

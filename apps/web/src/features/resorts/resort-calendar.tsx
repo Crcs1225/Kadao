@@ -4,10 +4,11 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
 
-import { Alert, btn, field, Section } from "@/components/ui/console-ui";
+import { Alert, btn, field, Section, TableScroll } from "@/components/ui/console-ui";
 import { Loading } from "@/components/ui/loading";
 import { useAction } from "@/features/admin/use-action";
 import { manilaToday } from "@/lib/format";
@@ -33,11 +34,11 @@ export function ResortCalendar() {
   const rooms = useQuery(api.resortCalendar.month, { from: first, until });
   return (
     <>
-      <Section title="Availability">
+      <Section variant="admin" title="Availability" action={<div className="flex flex-wrap gap-2"><Link href="/resort/rooms#add-room" className={btn.outline}>Add room</Link><Link href="/resort/bookings#manual-request" className={btn.primary}>Add booking request</Link><Link href="/resort/bookings" className={btn.outline}>Manage bookings</Link></div>}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex w-full min-w-0 items-center gap-1 sm:w-auto sm:gap-2">
             <button type="button" className={btn.outline} aria-label="Previous month" disabled={first <= monthStart(today)} onClick={() => setFirst(nextMonth(first, -1))}><ChevronLeft size={16} aria-hidden /></button>
-            <h2 className="min-w-40 text-center text-lg font-bold text-ink" aria-live="polite">{monthLabel(first)}</h2>
+            <h2 className="min-w-0 flex-1 text-center text-base font-bold text-ink sm:min-w-40 sm:text-lg" aria-live="polite">{monthLabel(first)}</h2>
             <button type="button" className={btn.outline} aria-label="Next month" disabled={first >= nextMonth(monthStart(today), 11)} onClick={() => setFirst(nextMonth(first, 1))}><ChevronRight size={16} aria-hidden /></button>
           </div>
           <ul className="flex flex-wrap gap-3 text-xs text-muted">
@@ -61,8 +62,13 @@ export function ResortCalendar() {
 
 function RoomMonth({ room, first, today }: { room: Room; first: string; today: string }) {
   const lead = new Date(`${first}T00:00:00Z`).getUTCDay();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const selected = room.days.find((day) => day.date === selectedDate);
+  const closures = selectedDate ? room.closures.filter((closure) => closure.from <= selectedDate && selectedDate < closure.until) : [];
   return (
-    <div>
+    <div className="rounded-2xl border border-line bg-white p-4 sm:p-5">
       <p className="mb-2 font-bold text-ink">{room.name} <span className="text-sm font-normal text-muted">· {room.units} {room.units === 1 ? "unit" : "units"}</span></p>
       <div className="grid grid-cols-7 gap-1 text-center text-xs" role="grid" aria-label={`${room.name} availability`}>
         {WEEK.map((w) => <span key={w} className="py-1 font-semibold text-muted" role="columnheader">{w}</span>)}
@@ -72,19 +78,36 @@ function RoomMonth({ room, first, today }: { room: Room; first: string; today: s
           const tone = past ? "bg-slate-50 text-muted" : d.closed >= room.units ? "bg-slate-200 text-ink" : d.available === 0 ? "bg-danger/15 text-danger" : d.booked + d.closed > 0 ? "bg-warning-soft text-ink" : "bg-success-soft text-ink";
           const label = `${d.date}: ${d.available} free, ${d.booked} booked${d.closed ? `, ${d.closed} closed` : ""}${d.requested ? `, ${d.requested} waiting` : ""}`;
           return (
-            <span key={d.date} role="gridcell" title={label} aria-label={label} className={`relative flex min-h-12 flex-col items-center justify-center rounded-lg ${tone}`}>
-              <span className="font-semibold">{Number(d.date.slice(8))}</span>
-              {!past ? <span className="text-[10px] leading-none">{d.available}/{room.units}</span> : null}
-              {d.requested && !past ? <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" /> : null}
+            <span key={d.date} role="gridcell" className="min-w-0">
+              <button type="button" title={label} aria-label={`${room.name}, ${label}. View details`} onClick={() => { setSelectedDate(d.date); dialog.current?.showModal(); }} className={`relative flex min-h-12 w-full flex-col items-center justify-center rounded-lg transition hover:ring-2 hover:ring-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${tone}`}>
+                <span className="font-semibold">{Number(d.date.slice(8))}</span>
+                {!past ? <span className="text-[10px] leading-none">{d.available}/{room.units}</span> : null}
+                {d.requested && !past ? <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" /> : null}
+              </button>
             </span>
           );
         })}
       </div>
+      <dialog ref={dialog} aria-labelledby={titleId} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }} className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-[2rem] border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+        {selected && <>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0"><p className="text-sm font-semibold text-primary">{room.name}</p><h2 id={titleId} className="mt-1 text-xl font-bold">{new Date(`${selected.date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}</h2></div>
+            <button type="button" aria-label="Close day details" onClick={() => dialog.current?.close()} className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-slate-100"><X size={20} aria-hidden /></button>
+          </div>
+          <p className="mt-4 text-sm text-muted">Availability for this room on the selected night.</p>
+          <dl className="mt-5 grid grid-cols-2 gap-3">
+            {[["Total rooms", room.units], ["Available", selected.available], ["Booked", selected.booked], ["Closed", selected.closed], ["Requests waiting", selected.requested]].map(([label, value]) => <div key={label} className="rounded-2xl bg-slate-50 p-4"><dt className="text-xs font-semibold text-muted">{label}</dt><dd className="mt-1 text-xl font-bold tabular-nums text-ink">{value}</dd></div>)}
+          </dl>
+          {closures.length > 0 && <div className="mt-5"><h3 className="text-sm font-bold">Closure details</h3><ul className="mt-2 space-y-2">{closures.map((closure) => <li key={closure._id} className="rounded-xl bg-cream p-3 text-sm"><span className="font-semibold">{closure.units} {closure.units === 1 ? "room" : "rooms"} closed</span>{closure.note && <p className="mt-1 break-words text-muted">{closure.note}</p>}</li>)}</ul></div>}
+          <div className="mt-6 flex justify-end"><button type="button" className={btn.outline} onClick={() => dialog.current?.close()}>Close</button></div>
+        </>}
+      </dialog>
     </div>
   );
 }
 
 function CloseNights({ rooms, today }: { rooms: Room[]; today: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const close = useMutation(api.resortCalendar.close);
   const reopen = useMutation(api.resortCalendar.reopen);
   const { error, pending, run } = useAction();
@@ -96,10 +119,14 @@ function CloseNights({ rooms, today }: { rooms: Room[]; today: string }) {
   const room = rooms.find((r) => r._id === roomId) ?? rooms[0]!;
   const closures = rooms.flatMap((r) => r.closures.map((c) => ({ ...c, room: r.name })));
   return (
-    <Section title="Close nights">
-      <p className="mb-4 text-sm text-muted">Take units off sale for repairs or private use. Booked units cannot be closed; guests cannot book closed nights.</p>
+    <Section variant="admin" title="Closed nights" action={<button type="button" className={btn.primary} onClick={() => dialog.current?.showModal()}>Close nights</button>}>
+      <p className="mb-4 text-sm text-muted">Manage room units closed for repairs or private use.</p>
       {error ? <Alert>{error}</Alert> : null}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <dialog ref={dialog} aria-labelledby="close-nights-title" className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-[2rem] border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+        <div className="mb-5 flex items-center justify-between gap-4"><h2 id="close-nights-title" className="text-xl font-bold">Close nights</h2><button type="button" aria-label="Close" disabled={pending} className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button></div>
+        <p className="mb-4 text-sm text-muted">Booked units cannot be closed. Guests cannot book closed nights.</p>
+        {error ? <Alert>{error}</Alert> : null}
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold text-ink">Room
           <select className={`${field} mt-1`} value={roomId} onChange={(e) => { setRoomId(e.target.value as Id<"rooms">); setUnits(1); }}>
             {rooms.map((r) => <option key={r._id} value={r._id}>{r.name}</option>)}
@@ -108,22 +135,16 @@ function CloseNights({ rooms, today }: { rooms: Room[]; today: string }) {
         <label className="block text-sm font-semibold text-ink">First night<input type="date" className={`${field} mt-1`} min={today} value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value > last) setLast(e.target.value); }} /></label>
         <label className="block text-sm font-semibold text-ink">Last night<input type="date" className={`${field} mt-1`} min={from} value={last} onChange={(e) => setLast(e.target.value)} /></label>
         <label className="block text-sm font-semibold text-ink">Units<input type="number" className={`${field} mt-1`} min={1} max={room.units} value={units} onChange={(e) => setUnits(Number(e.target.value))} /></label>
-        <label className="block text-sm font-semibold text-ink">Note (only you see it)<input className={`${field} mt-1`} maxLength={120} value={note} placeholder="e.g. Repainting" onChange={(e) => setNote(e.target.value)} /></label>
       </div>
+      <label className="mt-4 block text-sm font-semibold text-ink">Note (only you see it)
+        <textarea className={`${field} mt-1 min-h-24 resize-y py-2`} maxLength={120} value={note} placeholder="e.g. Repainting" onChange={(e) => setNote(e.target.value)} />
+      </label>
       <button type="button" className={`${btn.primary} mt-4`} disabled={pending || !from || !last || last < from}
-        onClick={() => void run(async () => { await close({ roomId, from, until: addDays(last, 1), units, note }); setNote(""); })}>
+        onClick={() => void run(async () => { await close({ roomId, from, until: addDays(last, 1), units, note }); setNote(""); dialog.current?.close(); })}>
         {pending ? "Saving…" : "Close these nights"}
       </button>
-      {closures.length ? (
-        <ul className="mt-5 divide-y divide-line rounded-card border border-line">
-          {closures.map((c) => (
-            <li key={c._id} className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
-              <span><span className="font-semibold text-ink">{c.room}</span> · {c.units} {c.units === 1 ? "unit" : "units"} · {c.from} to {addDays(c.until, -1)}{c.note ? ` · ${c.note}` : ""}</span>
-              <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => reopen({ closureId: c._id }))}>Reopen</button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      </dialog>
+      {closures.length ? <TableScroll label="Closed nights"><table className="w-full min-w-[650px] text-left text-sm"><thead className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted"><tr><th className="px-3 py-3">Room</th><th className="px-3 py-3">Dates</th><th className="px-3 py-3">Units</th><th className="px-3 py-3">Note</th><th className="px-3 py-3">Action</th></tr></thead><tbody className="divide-y divide-line">{closures.map((c) => <tr key={c._id}><td className="px-3 py-4 font-bold">{c.room}</td><td className="whitespace-nowrap px-3 py-4">{c.from} to {addDays(c.until, -1)}</td><td className="px-3 py-4">{c.units}</td><td className="px-3 py-4 text-muted">{c.note || "-"}</td><td className="px-3 py-4"><button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => reopen({ closureId: c._id }))}>Reopen</button></td></tr>)}</tbody></table></TableScroll> : <p className="text-sm text-muted">No closed nights.</p>}
     </Section>
   );
 }

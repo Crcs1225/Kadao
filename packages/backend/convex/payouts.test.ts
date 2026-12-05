@@ -52,6 +52,8 @@ describe("P2-15 restaurant payouts and statements", () => {
     // The demo seed already has sample sales: compare with where it started.
     expect(s.totals).toMatchObject({ earned: base.earned + items, deductions: base.deductions + 5000, paidOut: base.paidOut, pending: base.pending + items - 5000, reconciles: true });
     expect(s.totals.held).toBeGreaterThan(base.held);
+    const lines = (await owner.query(api.payouts.linesPage, { paginationOpts: { numItems: 50, cursor: null } })).page;
+    expect(lines.filter((l) => l.deducted === 5000)).toHaveLength(1);
     expect(s.pendingDeductions).toEqual([expect.objectContaining({ amount: 5000 })]);
   });
 
@@ -71,8 +73,11 @@ describe("P2-15 restaurant payouts and statements", () => {
 
     const s = await a.owner.query(api.payouts.mine, {});
     expect(s.totals).toMatchObject({ paidOut: base.paidOut + sent.amount, pending: 0, reconciles: true });
-    expect(s.lines.filter((l) => l.status === "released").every((l) => l.payout === sent.reference)).toBe(true);
-    expect(s.payouts[0]).toMatchObject({ amount: sent.amount, account: { accountNumber: "••••4567" } });
+    const lines = (await a.owner.query(api.payouts.linesPage, { paginationOpts: { numItems: 50, cursor: null } })).page;
+    expect(lines.filter((l) => l.status === "released").every((l) => l.payout === sent.reference)).toBe(true);
+    const paid = (await admin.query(api.payouts.payoutsPage, { restaurantId: a.restaurantId, paginationOpts: { numItems: 10, cursor: null } })).page;
+    expect(paid[0]).toMatchObject({ amount: sent.amount, account: { accountNumber: "••••4567" } });
+    await expect(a.tourist.query(api.payouts.linesPage, { restaurantId: a.restaurantId, paginationOpts: { numItems: 5, cursor: null } })).rejects.toThrow(/forbidden/);
 
     // A refund after the payout is owed back and comes out of the next payout.
     const photo = await t.run((ctx) => ctx.storage.store(new Blob(["x"], { type: "image/jpeg" })));
