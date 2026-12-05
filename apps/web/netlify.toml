@@ -6,3 +6,5 @@
 
 [build.environment]
   NODE_VERSION = "22"
+# Clerk embeds its publishable key in the browser bundle.
+SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
