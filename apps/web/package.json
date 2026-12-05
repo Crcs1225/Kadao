@@ -30,7 +30,7 @@
     "toqr": "^0.1.1"
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
+    "@tailwindcss/postcss": "4.3.3",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^20",
     "@types/react": "^19",
