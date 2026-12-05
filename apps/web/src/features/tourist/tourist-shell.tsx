@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { BedDouble, Bell, Car, Compass, Heart, KeyRound, LayoutDashboard, LifeBuoy, ListChecks, LogOut, Map as MapIcon, Radio, UtensilsCrossed, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -34,7 +34,9 @@ const NAV = [
  * whose menu button opens the same links in a drawer. Only tourist accounts use it; staff are pointed to their console.
  */
 export function TouristShell({ children }: { children: React.ReactNode }) {
-  const profile = useQuery(api.me.profile, {});
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const account = useQuery(api.me.profile, isAuthenticated ? {} : "skip");
+  const profile = isLoading ? undefined : isAuthenticated ? account : null;
   const pathname = usePathname();
   // Tours covers both tabs: tricycle packages and local guides.
   const active = (href: string, exact?: boolean) => (exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`) || (href === "/dashboard/tours" && pathname.startsWith("/dashboard/guides")));

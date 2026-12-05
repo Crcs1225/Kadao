@@ -27,8 +27,9 @@ export function DashboardPage() {
   const stays = useQuery(api.resorts.mine, {});
   const updates = useQuery(api.notifications.mine, {});
   const unread = useQuery(api.notifications.unreadCount, {}) ?? 0;
-  const fares = useQuery(api.catalog.destinations, { tenantSlug: TENANT, onDate });
-  const tours = useQuery(api.catalog.tours, { tenantSlug: TENANT, onDate });
+  const launch = useQuery(api.catalog.launchStatus, { tenantSlug: TENANT });
+  const fares = useQuery(api.catalog.destinations, launch?.faresReady ? { tenantSlug: TENANT, onDate } : "skip");
+  const tours = useQuery(api.catalog.tours, launch?.settingsReady ? { tenantSlug: TENANT, onDate } : "skip");
 
   const firstName = profile?.name.split(" ")[0] ?? "";
   const active = bookings?.find((b) => ACTIVE.has(b.status));
