@@ -75,7 +75,7 @@ it("lets a Super Admin recover an empty production configuration without approvi
   const schedule = await superAdmin.mutation(api.fees.propose, { effectiveFrom: onDate, fees: initialFees, reason: "Initial fees for the pilot" });
   expect((await lgu.query(api.lgu.approvals, {})).fees[0]).toMatchObject({ version: schedule.version, fees: initialFees });
   expect((await lgu.query(api.lgu.approvals, {})).fares[0]).toBeDefined();
-  await lgu.mutation(api.fees.approve, { version: schedule.version });
+  await superAdmin.mutation(api.fees.approve, { version: schedule.version });
   expect(await superAdmin.mutation(api.admin.createSettingsVersion, args)).toEqual({ version: 1 });
   await expect(superAdmin.mutation(api.admin.createSettingsVersion, args)).rejects.toThrow(/initial_settings_already_published/);
   expect((await superAdmin.query(api.fees.page, {})).inForce).toMatchObject({ version: schedule.version, fees: initialFees });

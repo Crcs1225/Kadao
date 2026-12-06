@@ -13,7 +13,7 @@ import { feeValues } from "./schema";
 
 /**
  * Kadao's own fees per service (decided 2026-12-01). The super admin drafts a new schedule with a
- * reason; an LGU account approves it in the app (or sends it back with a note). From its effective
+ * reason; a Super Admin publishes it. From its effective
  * date it applies to new bookings; bookings already made keep the fee they were quoted.
  */
 
@@ -23,7 +23,7 @@ const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFra
 /** The super admin (drafts), the LGU (approves) and the admin (reads) see the fee schedules. */
 async function requireFeeViewer(ctx: QueryCtx) {
   const me = await requireProfile(ctx);
-  const allowed: Permission[] = ["fees:edit", "fees:approve", "queue_rules:edit"];
+  const allowed: Permission[] = ["fees:edit", "fees:approve", "report:view_lgu"];
   for (const p of allowed) {
     const ok = await requirePermission(ctx, p).then(() => true, () => false);
     if (ok) return me;
@@ -58,6 +58,7 @@ async function feeSummary(ctx: QueryCtx, me: Doc<"profiles">) {
   return {
     inForce: inForce && fees ? { fees, version: inForce.feeVersion } : null,
     pendingVersion: pending?.version ?? null,
+    pending: pending ? { fees: pending.fees, effectiveFrom: pending.effectiveFrom } : null,
     canPropose: await requirePermission(ctx, "fees:edit").then(() => true, () => false),
     canApprove: await requirePermission(ctx, "fees:approve").then(() => true, () => false),
   };
@@ -109,7 +110,7 @@ export const propose = mutation({
     const version = (latest?.version ?? 0) + 1;
     await ctx.db.insert("feeSchedules", { tenantId: me.tenantId, version, effectiveFrom: args.effectiveFrom, fees: args.fees, status: "pending", reason, proposedBy: me._id });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fees.propose", entity: "feeSchedules", entityId: String(version), detail: `from ${args.effectiveFrom}: ${summary(args.fees)}. ${reason}` });
-    await notifyRole(ctx, me.tenantId, "lgu_viewer", "Kadao fees to approve", `New Kadao fees from ${args.effectiveFrom} wait for your approval: ${summary(args.fees)}.`);
+    await notifyRole(ctx, me.tenantId, "super_admin", "Kadao fees to publish", `New Kadao fees from ${args.effectiveFrom} wait for publication: ${summary(args.fees)}.`);
     return { version };
   },
 });
@@ -133,8 +134,8 @@ export const approve = mutation({
     const today = localDate(Date.now());
     const effectiveFrom = s.effectiveFrom < today ? today : s.effectiveFrom;
     await ctx.db.patch("feeSchedules", s._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), effectiveFrom, ...(ref ? { note: ref } : {}) });
-    await audit(ctx, { tenantId: s.tenantId, actorId: me._id, action: "fees.approve", entity: "feeSchedules", entityId: String(s.version), detail: `from ${effectiveFrom}${ref ? `, ref ${ref}` : ""}` });
-    await ctx.db.insert("notifications", { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fees approved", body: `The LGU approved the fees from ${effectiveFrom}: ${summary(s.fees)}.`, bookingId: null, read: false });
+    await audit(ctx, { tenantId: s.tenantId, actorId: me._id, action: "fees.publish", entity: "feeSchedules", entityId: String(s.version), detail: `from ${effectiveFrom}${ref ? `, ref ${ref}` : ""}` });
+    await ctx.db.insert("notifications", { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fees published", body: `A Super Admin published the fees from ${effectiveFrom}: ${summary(s.fees)}.`, bookingId: null, read: false });
     return null;
   },
 });
@@ -149,7 +150,7 @@ export const reject = mutation({
     if (note.length < 3 || note.length > 500) throw new ConvexError({ code: "invalid_reason" });
     await ctx.db.patch("feeSchedules", s._id, { status: "rejected", decidedBy: me._id, decidedAt: Date.now(), note });
     await audit(ctx, { tenantId: s.tenantId, actorId: me._id, action: "fees.reject", entity: "feeSchedules", entityId: String(s.version), detail: note });
-    await ctx.db.insert("notifications", { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fees sent back", body: `The LGU did not approve the fees from ${s.effectiveFrom}: ${note}`, bookingId: null, read: false });
+    await ctx.db.insert("notifications", { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fee draft sent back", body: `The fee draft was sent back from ${s.effectiveFrom}: ${note}`, bookingId: null, read: false });
     return null;
   },
 });

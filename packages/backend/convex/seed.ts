@@ -1001,7 +1001,7 @@ export async function seedDemo(ctx: MutationCtx) {
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "rideCatalogPlaces", "liveTripLocations", "reviews", "reports",
-  "ledgerEntries", "auditLog", "accountInvites", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites", "stayRefundRequests", "roomClosures",
+  "ledgerEntries", "pricingChangeRequests", "auditLog", "accountInvites", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites", "stayRefundRequests", "roomClosures",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {

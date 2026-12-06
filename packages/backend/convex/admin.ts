@@ -70,7 +70,7 @@ export const platformHealth = query({
           ? setup(`Version v${upcoming.version} is scheduled for ${upcoming.effectiveFrom}. Operations remain unavailable until then.`)
           : await feeScheduleInForce(ctx, tenant._id, onDate)
             ? setup("Publish the initial operations settings with the TODA agreement reference.")
-            : { status: "blocked", detail: "The first operations version requires an effective LGU-approved fee schedule." };
+            : { status: "blocked", detail: "The first operations version requires an effective published fee schedule." };
       }),
       inspect("fees", "Kadao fees", async () => {
         const version = await settings;
@@ -78,16 +78,16 @@ export const platformHealth = query({
         if (!version && schedule) return { status: "blocked", detail: `Fee schedule v${schedule.version} is approved. Publish operations settings before it can apply at checkout.` };
         if (!version) {
           const latest = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
-          return setup(latest?.status === "pending" ? `Initial fee schedule v${latest.version} awaits LGU approval.`
+          return setup(latest?.status === "pending" ? `Initial fee schedule v${latest.version} awaits Super Admin publication.`
             : latest?.status === "approved" ? `Approved fee schedule v${latest.version} starts on ${latest.effectiveFrom}. Operations can be published once it takes effect.`
-            : latest?.status === "rejected" ? "The LGU sent the initial fees back. Review its note and submit a corrected draft."
-            : "Draft the initial fees and have the LGU approve them before publishing the first operations version.");
+            : latest?.status === "rejected" ? "The initial fee draft was closed. Review its note and submit a corrected draft."
+            : "Draft the initial fees and have a Super Admin publish them before publishing the first operations version.");
         }
         if (schedule) return ready(`Approved fee schedule v${schedule.version} is in force.`);
         const latest = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
         const fallback = `New bookings currently use the fees saved in operations v${version.version}.`;
-        if (latest?.status === "pending") return setup(`Fee schedule v${latest.version} awaits LGU approval. ${fallback}`);
-        if (latest?.status === "rejected") return setup(`The LGU sent fee schedule v${latest.version} back. Review the note in Fees. ${fallback}`);
+        if (latest?.status === "pending") return setup(`Fee schedule v${latest.version} awaits Super Admin publication. ${fallback}`);
+        if (latest?.status === "rejected") return setup(`A reviewer sent fee schedule v${latest.version} back. Review the note in Fees. ${fallback}`);
         if (latest?.status === "approved") return ready(`Fee schedule v${latest.version} starts on ${latest.effectiveFrom}. ${fallback}`);
         return ready(`No separate fee schedule is required. ${fallback}`);
       }),
@@ -101,9 +101,9 @@ export const platformHealth = query({
           if (latest?.lguApprovalRef && latest.effectiveFrom > onDate) {
             return setup(`Approved fare table v${latest.version} takes effect on ${latest.effectiveFrom}.`);
           }
-          if (latest?.lguNote) return setup(`The LGU sent fare table v${latest.version} back. Review its note, correct the draft, and resubmit it for approval.`);
-          if (latest) return setup(`Fare table v${latest.version} is awaiting LGU approval. Official fare quotes are unavailable until it takes effect.`);
-          return setup("Create a fare draft and submit it for LGU approval.");
+          if (latest?.lguNote) return setup(`The LGU sent fare table v${latest.version} back. Review its note, correct the draft, and submit it for publication.`);
+          if (latest) return setup(`Fare table v${latest.version} is awaiting Super Admin publication. Official fare quotes are unavailable until it takes effect.`);
+          return setup("Create a fare draft for Super Admin publication.");
         }
       }),
       inspect("dispatch", "Terminal and dispatch queues", async () => {
@@ -238,7 +238,7 @@ function assertRange(name: string, value: number, min: number, max: number) {
 
 const settingsRow = (s: Doc<"settingsVersions">) => ({ version: s.version, effectiveFrom: s.effectiveFrom, approvalRef: s.approvalRef, settings: s.settings });
 const fareRow = (d: Doc<"fareTables">) => ({
-  version: d.version, effectiveFrom: d.effectiveFrom, approvalRef: d.lguApprovalRef, entries: d.entries, routes: d.routes ?? [],
+  version: d.version, revision: d.revision ?? 0, effectiveFrom: d.effectiveFrom, approvalRef: d.lguApprovalRef, entries: d.entries, routes: d.routes ?? [],
   approvedInApp: d.approvedBy !== undefined, lguNote: d.lguNote ?? null,
 });
 
@@ -472,31 +472,32 @@ export const updateFareDraft = mutation({
     const entries = await resolveEntries(ctx, me.tenantId, args.entries);
     await assertCoversCurrentTable(ctx, me.tenantId, entries);
     const routes = args.routes === undefined ? t.routes : await resolveRoutes(ctx, me.tenantId, args.routes, entries);
-    await ctx.db.patch("fareTables", t._id, { effectiveFrom: args.effectiveFrom, entries, routes, lguNote: undefined });
+    await ctx.db.patch("fareTables", t._id, { effectiveFrom: args.effectiveFrom, entries, routes, lguNote: undefined, revision: (t.revision ?? 0) + 1 });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.update_draft", entity: "fareTables", entityId: String(t.version) });
     return null;
   },
 });
 
 /**
- * D-10 (decided 2026-12-01): an LGU account approves a fare draft in the app, optionally with the
+ * D-10 (decided 2026-12-01): a Super Admin publishes a fare draft and records its
  * ordinance or resolution number. From its effective date (never earlier than today) it is in force.
  */
 export const approveFareTable = mutation({
-  args: { version: v.number(), approvalRef: v.optional(v.string()) },
+  args: { version: v.number(), revision: v.number(), approvalRef: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "fares:approve");
     const t = await fareTableByVersion(ctx, me.tenantId, args.version);
     if (t.lguApprovalRef !== null) throw new ConvexError({ code: "fare_table_approved" });
+    if (t.lguNote) throw new ConvexError({ code: "fare_draft_returned" });
+    if ((t.revision ?? 0) !== args.revision) throw new ConvexError({ code: "fare_draft_changed" });
     await assertCoversCurrentTable(ctx, me.tenantId, t.entries);
-    const typed = args.approvalRef?.trim() ?? "";
-    const ref = typed ? cleanRef(typed) : `Approved in Kadao by ${me.name}`;
+    const ref = cleanRef(args.approvalRef);
     const today = localDate(Date.now());
     const effectiveFrom = t.effectiveFrom < today ? today : t.effectiveFrom;
     await ctx.db.patch("fareTables", t._id, { lguApprovalRef: ref, approvedBy: me._id, approvedAt: Date.now(), lguNote: undefined, effectiveFrom });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.approve", entity: "fareTables", entityId: String(t.version), detail: `from ${effectiveFrom}, ref ${ref}` });
-    await notifyAdmins(ctx, me.tenantId, "Fare table approved", `The LGU approved fare table v${t.version}, in force from ${effectiveFrom}.`);
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.publish", entity: "fareTables", entityId: String(t.version), detail: `from ${effectiveFrom}, ref ${ref}` });
+    await notifyAdmins(ctx, me.tenantId, "Fare table published", `A Super Admin published fare table v${t.version}, in force from ${effectiveFrom}.`);
     return null;
   },
 });
@@ -511,7 +512,7 @@ export const rejectFareTable = mutation({
     if (t.lguApprovalRef !== null) throw new ConvexError({ code: "fare_table_approved" });
     const note = args.note.trim();
     if (note.length < 3 || note.length > 500) throw new ConvexError({ code: "invalid_reason" });
-    await ctx.db.patch("fareTables", t._id, { lguNote: note });
+    await ctx.db.patch("fareTables", t._id, { lguNote: note, revision: (t.revision ?? 0) + 1 });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.reject", entity: "fareTables", entityId: String(t.version), detail: note });
     await notifyAdmins(ctx, me.tenantId, "Fare draft sent back", `The LGU sent fare draft v${t.version} back: ${note}`);
     return null;

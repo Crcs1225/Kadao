@@ -1,8 +1,10 @@
+import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { verificationTier } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
-import { query, type QueryCtx } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
+import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
@@ -40,11 +42,11 @@ const sosOf = (ctx: QueryCtx, tenantId: Id<"tenants">) => ctx.db.query("sosEvent
 export const approvals = query({
   args: {},
   handler: async (ctx) => {
-    const me = await requirePermission(ctx, "fares:approve");
+    const me = await requirePermission(ctx, "report:view_lgu");
     const tenant = await ctx.db.get("tenants", me.tenantId);
     if (!tenant) return { fares: [], fees: [], faresInForce: null, feesInForce: null };
     const today = localDate(Date.now());
-    const drafts = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").take(20);
+    const drafts = await ctx.db.query("fareTables").withIndex("by_tenantId_and_approval_and_version", (q) => q.eq("tenantId", tenant._id).eq("lguApprovalRef", null)).order("desc").take(20);
     const faresInForce = await fareTableFor(ctx, tenant._id, today).catch(() => null);
     const pendingFees = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "pending")).take(5);
     const operations = await settingsInForce(ctx, tenant, today).catch((error: unknown) => {
@@ -58,6 +60,52 @@ export const approvals = query({
       fees: await Promise.all(pendingFees.map(async (s) => ({ version: s.version, effectiveFrom: s.effectiveFrom, fees: s.fees, reason: s.reason, proposedBy: (await ctx.db.get("profiles", s.proposedBy))?.name ?? "Kadao" }))),
       feesInForce: operations ? Object.fromEntries(feeKeys.map((k) => [k, operations.config.fees[k]])) as Record<(typeof feeKeys)[number], number> : null,
     };
+  },
+});
+
+const pricingKind = v.union(v.literal("fare"), v.literal("fee"));
+const pricingPage = (options: PaginationOptions): PaginationOptions => ({
+  ...options, numItems: Math.min(25, Math.max(1, Math.floor(options.numItems) || 10)),
+  maximumRowsRead: 50, maximumBytesRead: 1024 * 1024,
+});
+
+export const pricingFares = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const actor = await requirePermission(ctx, "report:view_lgu");
+    const result = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", actor.tenantId))
+      .order("desc").paginate(pricingPage(paginationOpts));
+    return { ...result, page: result.page.map(({ version, effectiveFrom, lguApprovalRef, entries, routes }) => ({
+      version, effectiveFrom, approvalRef: lguApprovalRef, entries, routes: routes ?? [],
+    })) };
+  },
+});
+
+export const pricingRequests = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const actor = await requirePermission(ctx, "report:view_lgu");
+    const result = await ctx.db.query("pricingChangeRequests").withIndex("by_tenantId", (q) => q.eq("tenantId", actor.tenantId))
+      .order("desc").paginate(pricingPage(paginationOpts));
+    return { ...result, page: result.page.map(({ _id, _creationTime, kind, version, note }) => ({ _id, _creationTime, kind, version, note })) };
+  },
+});
+
+export const requestPricingChange = mutation({
+  args: { kind: pricingKind, version: v.number(), note: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { kind, version, note }) => {
+    const actor = await requirePermission(ctx, "report:view_lgu");
+    if (actor.activeRole !== "lgu_viewer") throw new ConvexError({ code: "forbidden" });
+    const text = note.trim();
+    if (text.length < 3 || text.length > 500) throw new ConvexError({ code: "invalid_reason" });
+    const table = kind === "fare" ? "fareTables" : "feeSchedules";
+    const target = await ctx.db.query(table).withIndex("by_tenantId_and_version", (q) =>
+      q.eq("tenantId", actor.tenantId).eq("version", version)).unique();
+    if (!target) throw new ConvexError({ code: "pricing_version_missing" });
+    const id = await ctx.db.insert("pricingChangeRequests", { tenantId: actor.tenantId, actorId: actor._id, kind, version, note: text });
+    await audit(ctx, { tenantId: actor.tenantId, actorId: actor._id, action: "pricing.request_change", entity: "pricingChangeRequests", entityId: id, detail: `${kind} v${version}` });
+    return null;
   },
 });
 

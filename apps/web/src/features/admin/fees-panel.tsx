@@ -10,16 +10,17 @@ import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { manilaToday, peso } from "@/lib/format";
 
+import { PricingRequests } from "./pricing-requests";
 import { AdminLoadMore } from "./admin-pagination";
 import { toCentavos } from "./money-input";
 import { useAction } from "./use-action";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
-const STATUS = { pending: { label: "Waiting for the LGU", tone: "warning" }, approved: { label: "Approved", tone: "success" }, rejected: { label: "Not approved", tone: "neutral" } } as const;
+const STATUS = { pending: { label: "Draft", tone: "warning" }, approved: { label: "Approved", tone: "success" }, rejected: { label: "Not approved", tone: "neutral" } } as const;
 
 /**
  * Kadao's own fees per service (decided 2026-12-01). The super admin drafts new fees with a reason;
- * an LGU account approves them in its console. The admin can read them here.
+ * a Super Admin publishes them in this console.
  */
 export function FeesPanel() {
   const data = useQuery(api.fees.adminSummary, {});
@@ -31,12 +32,12 @@ export function FeesPanel() {
   return (
     <div className="space-y-6">
       {!inForce && <Section variant="admin" title="Operations settings required">
-        <p className="mb-4 text-sm text-muted">Draft the initial fees below and have an LGU reviewer approve them. Then publish operations settings before these fees can apply at checkout.</p>
+        <p className="mb-4 text-sm text-muted">Draft the initial fees below and have a Super Admin publish them. Then publish operations settings before these fees can apply at checkout.</p>
         <Link href="/admin/settings" className={btn.outline}>Open Operations settings</Link>
       </Section>}
       {inForce && <Section variant="admin" title="Kadao fees in force">
         <p className="mb-4 text-sm text-muted">
-          {inForce.version !== null ? `Fee schedule v${inForce.version}, approved by the LGU.` : "The fees saved with the first settings (no LGU-approved schedule yet)."}
+          {inForce.version !== null ? `Fee schedule v${inForce.version}, published.` : "The fees saved with the first settings (no published schedule yet)."}
           {" "}New bookings use these; bookings already made keep the fee they were quoted.
         </p>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -50,8 +51,8 @@ export function FeesPanel() {
         </dl>
       </Section>}
 
-      {data.canPropose ? (pendingVersion !== null ? <PendingDraft version={pendingVersion} /> : <DraftForm current={inForce?.fees ?? null} />) : (
-        <p className="text-sm text-muted">Only the super admin drafts new Kadao fees; the LGU approves them.</p>
+      {data.canPropose ? (pendingVersion !== null ? <PendingDraft version={pendingVersion} canPublish={data.canApprove} draft={data.pending} /> : <DraftForm current={inForce?.fees ?? null} />) : (
+        <p className="text-sm text-muted">Admins can draft fees. Only a Super Admin can publish them.</p>
       )}
 
       <Section variant="admin" title="Fee history" count={versions.length}>
@@ -73,17 +74,29 @@ export function FeesPanel() {
         )}
         <AdminLoadMore status={status} loadMore={loadMore} label="fee versions" automatic={false} />
       </Section>
+      <PricingRequests />
     </div>
   );
 }
 
-function PendingDraft({ version }: { version: number }) {
+function PendingDraft({ version, canPublish, draft }: { version: number; canPublish: boolean; draft: { fees: FeeValues; effectiveFrom: string } | null }) {
+  const publish = useMutation(api.fees.approve);
   const withdraw = useMutation(api.fees.withdraw);
   const confirm = useConfirm();
   const { error, pending, run } = useAction();
   return (
-    <Section variant="admin" title={`Draft v${version} is waiting for the LGU`}>
-      <p className="text-sm text-muted">The LGU sees it in its console and approves it or sends it back. You can draft again after it is decided or withdrawn.</p>
+    <Section variant="admin" title={`Fee draft v${version}`}>
+      <p className="text-sm text-muted">A Super Admin can publish this draft after reviewing the amounts. LGU change requests are advisory.</p>
+      {draft && <dl className="mt-3 space-y-1 text-sm">
+        {FEE_SETTINGS.map(({ key, label }) => <div key={key} className="flex justify-between gap-2">
+          <dt>{label}</dt><dd className="font-semibold">{peso(draft.fees[key])}</dd>
+        </div>)}
+      </dl>}
+      {canPublish && draft && <button className={`${btn.primary} mt-4 mr-2`} type="button" disabled={pending} onClick={async () => {
+        if (await confirm({ title: "Publish fee schedule?", body: `Applies to new bookings from ${draft.effectiveFrom}, or today if that date has passed.`, confirmLabel: "Publish fees" })) {
+          void run(() => publish({ version }));
+        }
+      }}>Publish fees</button>}
       {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
       <button type="button" className={`${btn.outline} mt-4`} disabled={pending} onClick={async () => {
         if (await confirm({ title: "Withdraw this fee draft?", confirmLabel: "Withdraw draft" })) void run(() => withdraw({ version }));
@@ -126,16 +139,16 @@ function DraftForm({ current }: { current: FeeValues | null }) {
           <label className="grid gap-1 text-sm font-semibold text-ink">
             Effective from
             <input className={field} type="date" min={manilaToday()} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
-            <span className="text-xs font-normal text-muted">If the LGU approves later, it applies from the day of approval.</span>
+            <span className="text-xs font-normal text-muted">If published later, it applies from the day of publication.</span>
           </label>
           <label className="grid gap-1 text-sm font-semibold text-ink">
-            Reason for the LGU
+            Reason for the pricing change
             <input className={field} placeholder="e.g. Separate fees per service after the pilot review" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
           </label>
         </div>
         {error ? <Alert>{error}</Alert> : null}
         <button type="submit" className={btn.primary} disabled={pending || !complete || !changed || Object.keys(problems).length > 0 || reason.trim().length < 5}>
-          {pending ? "Sending…" : "Send to the LGU for approval"}
+          {pending ? "Sending…" : "Save fee draft"}
         </button>
       </form>
     </Section>

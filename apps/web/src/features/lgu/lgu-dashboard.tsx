@@ -16,7 +16,7 @@ import { LguApprovals } from "./lgu-approvals";
 export function LguDashboard() {
   return (
     <div className="max-w-5xl space-y-5">
-      <PageHeader title="LGU review" summary="Review fare tables and Kadao fees. Pilot metrics are read-only." />
+      <PageHeader title="LGU review" summary="Monitor fare tables and fees, request pricing changes, and view pilot metrics." />
       <LguApprovals />
       <ConsoleSetupGate><LguMetrics /></ConsoleSetupGate>
     </div>

@@ -2,7 +2,7 @@ import type { TenantConfig } from "./tenant";
 
 /**
  * Who manages which number (decided 2026-12-01):
- *  - Kadao fees (per service, the driver's share): the super admin drafts, an LGU account approves.
+ *  - Kadao fees (per service, the driver's share): an admin drafts, a Super Admin publishes.
  *  - Operations settings below: the admin saves a new version. Those agreed with TODA are entered
  *    with the TODA agreement reference.
  * Every change is a new version with an effective date; bookings keep the values they were made with.
@@ -72,7 +72,7 @@ export interface FeeSetting {
   max: number;
 }
 
-/** Kadao's own fees: the super admin drafts, an LGU account approves. */
+/** Kadao's own fees: an admin drafts, a Super Admin publishes. */
 export const FEE_SETTINGS: readonly FeeSetting[] = [
   { key: "bookingFee", label: "Ride booking fee", hint: "Paid online on top of the TODA fare.", max: 100 },
   { key: "driverShareOfBookingFee", label: "Driver's share of the ride fee", hint: "Paid out to the driver. At most the ride booking fee.", max: 100 },

@@ -86,7 +86,7 @@ export function PlatformHealth() {
     <div className="space-y-5">
       <Card className="space-y-3 p-5 sm:p-7">
         <h2 className="text-xl font-bold">Core services{health && !(health instanceof Error) ? ` · ${health.tenant}` : ""}</h2>
-        <p className="text-sm text-muted">Review the prerequisites on blocked checks. First-time operations setup requires an LGU-approved fee schedule. These checks do not place bookings or test live payments.</p>
+        <p className="text-sm text-muted">Review the prerequisites on blocked checks. First-time operations setup requires an published fee schedule. These checks do not place bookings or test live payments.</p>
         {health instanceof Error && <p role="alert" className="text-sm text-danger">The admin health API could not load. Check the deployment and Convex logs.</p>}
         {health === undefined && <p role="status" className="text-sm text-muted">Checking tenant setup…</p>}
         {!endpoint && <p role="status" className="text-sm text-muted">Checking the public endpoint?</p>}
@@ -114,7 +114,7 @@ export function PlatformHealth() {
                 {impact[check.id] && check.status !== "ready" && check.status !== "paused" && <p className="text-sm"><span className="font-semibold">Affected</span> {impact[check.id]}</p>}
                 {check.action && <DispatchSetup key={check.action} createTerminal={check.action === "create_terminal"} />}
                 {check.status === "blocked" && (check.id === "settings"
-                  ? <Link href="/admin/fees" className={btn.outline}>Set up and approve fees first</Link>
+                  ? <Link href="/admin/fees" className={btn.outline}>Set up and publish fees first</Link>
                   : <Link href="/admin/settings" className={btn.outline}>Publish Operations settings</Link>)}
                 {action && (check.status === "setup" || check.status === "failed" || check.status === "unknown") && <Link href={action.href} className={btn.outline}>{action.label}</Link>}
               </Card>

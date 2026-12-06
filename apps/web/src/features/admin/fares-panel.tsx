@@ -15,6 +15,7 @@ import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { fareCentavos } from "./money-input";
 import { RideCatalogForm } from "./ride-catalog-form";
 import { useAction } from "./use-action";
+import { PricingRequests } from "./pricing-requests";
 import { PageLoading } from "@/components/ui/loading";
 
 type FareTable = FunctionReturnType<typeof api.admin.fareTables>["tables"][number];
@@ -33,7 +34,7 @@ export function FaresPanel() {
   const scheduled = data.tables.find((table) => table.approvalRef !== null && table.effectiveFrom > manilaToday());
 
   return (
-    <Section variant="admin" title="Fare tables" action={
+    <div className="space-y-5"><Section variant="admin" title="Fare tables" action={
       draft ? (
         <button type="button" aria-haspopup="dialog" className={btn.primary} onClick={() => setEditor({ mode: "edit", table: draft })}>
           Manage draft
@@ -45,10 +46,10 @@ export function FaresPanel() {
         </button>
       )
     }>
-      <p className="mb-4 text-sm text-muted">Quotes use the approved fare table in force on the trip date. Kadao drafts the TODA fares; an LGU account approves them in its console.</p>
+      <p className="mb-4 text-sm text-muted">Quotes use the approved fare table in force on the trip date. Admins draft fares. A Super Admin publishes them with the official approval reference.</p>
       {!inForce && <div className="mb-4 space-y-2 rounded-card border border-line p-4 text-sm">
         <p className="font-semibold">Official fares are not in force</p>
-        <p className="text-muted">{draft?.lguNote ? "Review the LGU note below and correct the draft before resubmitting." : draft ? "Ask an LGU reviewer to approve the draft. Quotes become available when it takes effect." : scheduled ? `The approved fare table v${scheduled.version} takes effect on ${scheduled.effectiveFrom}.` : data.destinations.length ? "Enter verified fares in a new draft and send it to the LGU." : "Add fare destinations before creating the first fare draft."}</p>
+        <p className="text-muted">{draft?.lguNote ? "Review the LGU note below and correct the draft before resubmitting." : draft ? "A Super Admin can publish this draft after verifying the official approval reference." : scheduled ? `The approved fare table v${scheduled.version} takes effect on ${scheduled.effectiveFrom}.` : data.destinations.length ? "Enter verified fares in a new draft for Super Admin publication." : "Add fare destinations before creating the first fare draft."}</p>
         {!draft && !scheduled && !data.destinations.length && (profile?.activeRole === "super_admin"
           ? <Link href="/admin/data" className={btn.outline}>Open Data Console</Link>
           : <p className="text-muted">Ask a Super Admin to add the destinations in Data Console.</p>)}
@@ -61,9 +62,10 @@ export function FaresPanel() {
             <div key={table.version} className="rounded-card border border-line p-4">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="font-bold">v{table.version}</span>
-                {table.version === data.inForceVersion ? <Pill tone="success">In force today</Pill> : isDraft ? <Pill tone="warning">{table.lguNote ? "Sent back by the LGU" : "Waiting for the LGU"}</Pill> : <Pill>Approved</Pill>}
+                {table.version === data.inForceVersion ? <Pill tone="success">In force today</Pill> : isDraft ? <Pill tone="warning">{table.lguNote ? "Sent back by the LGU" : "Ready for review"}</Pill> : <Pill>Approved</Pill>}
                 <span className="text-sm text-muted">From {table.effectiveFrom}{table.approvalRef ? ` · ${table.approvalRef}` : ""}</span>
-                {table.lguNote ? <span className="w-full text-sm text-danger">LGU note: {table.lguNote}. Edit the draft to send it back for approval.</span> : null}
+                {table.lguNote ? <span className="w-full text-sm text-danger">LGU note: {table.lguNote}. Edit the draft before publishing.</span> : null}
+                {isDraft && !table.lguNote && profile?.activeRole === "super_admin" && <PublishFare key={table.revision} table={table} />}
                 {isDraft ? (
                   <button type="button" aria-haspopup="dialog" className={`${btn.outline} ml-auto`}
                     onClick={() => setEditor({ mode: "edit", table })}>Edit draft</button>
@@ -94,8 +96,31 @@ export function FaresPanel() {
       </div>
       <AdminLoadMore status={status} loadMore={loadMore} label="fare table versions" />
       {editor ? <FareDraftDialog editor={editor} places={data.places} destinations={data.destinations} onClose={() => setEditor(null)} /> : null}
-    </Section>
+    </Section><PricingRequests /></div>
   );
+}
+
+function PublishFare({ table }: { table: FareTable }) {
+  const publish = useMutation(api.admin.approveFareTable);
+  const [open, setOpen] = useState(false);
+  const [reference, setReference] = useState("");
+  const { error, pending, run } = useAction();
+  return <>
+    <button type="button" className={btn.primary} onClick={() => setOpen(true)}>Publish fare table</button>
+    {open && <AdminDialog title={`Publish fare table v${table.version}`} pending={pending} onClose={() => setOpen(false)}>
+      <form className="space-y-4" onSubmit={async (event) => {
+        event.preventDefault();
+        if (!pending && await run(() => publish({ version: table.version, revision: table.revision, approvalRef: reference }))) setOpen(false);
+      }}>
+        <p className="text-sm text-muted">Confirm the reviewed fares and record the official TODA fare approval. The table applies from its effective date, or today if that date has passed.</p>
+        <label className="block text-sm font-semibold">Official approval reference
+          <input className={field} required maxLength={80} value={reference} onChange={(event) => setReference(event.target.value)} />
+        </label>
+        {error && <Alert>{error}</Alert>}
+        <button type="submit" className={btn.primary} disabled={pending || !reference.trim()}>Publish this revision</button>
+      </form>
+    </AdminDialog>}
+  </>;
 }
 
 function FareDraftDialog({ editor, places, destinations, onClose }: {
@@ -137,7 +162,7 @@ function FareDraftDialog({ editor, places, destinations, onClose }: {
   return (
     <AdminDialog title={mode === "create" ? "New fare draft" : `Manage fare draft v${editor.table?.version}`} pending={pending} onClose={onClose}>
       <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-        <p className="text-sm text-muted">{mode === "create" ? table ? `Starting with the fares from v${table.version}. The draft goes to the LGU for approval when you save.` : "Enter verified amounts for each destination. The draft goes to the LGU when you save." : "Saving sends the edited draft back to the LGU for approval."}</p>
+        <p className="text-sm text-muted">{mode === "create" ? table ? `Starting with the fares from v${table.version}. Save it for Super Admin review.` : "Enter verified amounts for each destination. Save it for Super Admin review." : "Saving creates a new revision for review."}</p>
         <fieldset disabled={pending} className="space-y-4">
           <label className="grid gap-1 text-sm font-semibold">
             Effective from
@@ -185,7 +210,7 @@ function FareDraftDialog({ editor, places, destinations, onClose }: {
         {error ? <Alert>{error}</Alert> : null}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
-          <button type="submit" className={btn.primary} disabled={pending}>{pending ? "Saving…" : "Save draft for the LGU"}</button>
+          <button type="submit" className={btn.primary} disabled={pending}>{pending ? "Saving…" : "Save fare draft"}</button>
         </div>
       </form>
     </AdminDialog>

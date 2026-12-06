@@ -296,32 +296,36 @@ describe("D-10 admin", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const superAdmin = await signInAs(t, "superadmin");
-    const lgu = await signInAs(t, "lgu");
     const rideFee = async () => (await tourist.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate: today(), destinationSlug: "patar" })).bookingFee;
     const old = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     const { version } = await superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Pilot review with the LGU" });
-    // A draft is not used until the LGU approves it.
+    // A draft is not used until it is published.
     expect(await rideFee()).toBe(pesos(10));
-    await lgu.mutation(api.fees.approve, { version, resolutionRef: "SB Res. 2026-50" });
+    await superAdmin.mutation(api.fees.approve, { version, resolutionRef: "SB Res. 2026-50" });
     expect(await rideFee()).toBe(pesos(15));
     const fresh = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     expect((await tourist.query(api.bookings.get, { bookingId: old })).quote.bookingFee).toBe(pesos(10));
     expect((await tourist.query(api.bookings.get, { bookingId: fresh })).quote.bookingFee).toBe(pesos(15));
   });
 
-  it("only the super admin drafts Kadao fees and only the LGU decides them", async () => {
+  it("admins draft fees, Super Admins publish, and LGU requests are advisory", async () => {
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");
     const superAdmin = await signInAs(t, "superadmin");
     const lgu = await signInAs(t, "lgu");
-    await expect(admin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Not allowed" })).rejects.toThrow(/forbidden/);
+    await expect(lgu.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Not allowed" })).rejects.toThrow(/forbidden/);
     await expect(superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees: { ...fees, driverShareOfBookingFee: pesos(20) }, reason: "Too high" })).rejects.toThrow(/invalid_setting/);
-    const { version } = await superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Per-service fees" });
+    const { version } = await admin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Per-service fees" });
     await expect(superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Second draft" })).rejects.toThrow(/fee_change_pending/);
-    await expect(superAdmin.mutation(api.fees.approve, { version })).rejects.toThrow(/forbidden/);
+    await expect(lgu.mutation(api.fees.approve, { version })).rejects.toThrow(/forbidden/);
     await expect(admin.mutation(api.fees.approve, { version })).rejects.toThrow(/forbidden/);
-    await lgu.mutation(api.fees.reject, { version, note: "Discuss the stay fee first" });
-    expect((await admin.query(api.fees.page, {})).versions[0]).toMatchObject({ status: "rejected", note: "Discuss the stay fee first", decidedBy: "Demo LGU Viewer" });
+    await expect(lgu.mutation(api.fees.reject, { version, note: "Discuss the stay fee first" })).rejects.toThrow(/forbidden/);
+    await lgu.mutation(api.lgu.requestPricingChange, { kind: "fee", version, note: "Discuss the stay fee first" });
+    await expect(admin.mutation(api.lgu.requestPricingChange, { kind: "fee", version, note: "No access" })).rejects.toThrow(/forbidden/);
+    expect((await admin.query(api.fees.page, {})).versions[0]).toMatchObject({ status: "pending" });
+    expect((await admin.query(api.lgu.pricingRequests, { paginationOpts: { numItems: 1, cursor: null } })).page[0])
+      .toMatchObject({ kind: "fee", version, note: "Discuss the stay fee first" });
+    await superAdmin.mutation(api.fees.approve, { version });
     const next = await superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Review the revised schedule" });
     const first = await admin.query(api.fees.history, { paginationOpts: { numItems: 1, cursor: null } });
     expect(first.page.map((fee) => fee.version)).toEqual([next.version]);
@@ -329,15 +333,14 @@ describe("D-10 admin", () => {
     expect(second.page.map((fee) => fee.version)).toEqual([version]);
     expect(await superAdmin.query(api.fees.adminSummary, {})).toMatchObject({ pendingVersion: next.version });
     const inbox = await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).map((n) => n.title));
-    expect(inbox).toEqual(expect.arrayContaining(["Kadao fees to approve", "Kadao fees sent back"]));
+    expect(inbox).toEqual(expect.arrayContaining(["Kadao fees to publish", "Kadao fees published"]));
   });
 
   it("each service uses its own Kadao fee", async () => {
     const t = await seededBackend();
     const superAdmin = await signInAs(t, "superadmin");
-    const lgu = await signInAs(t, "lgu");
     const { version } = await superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Per-service fees" });
-    await lgu.mutation(api.fees.approve, { version });
+    await superAdmin.mutation(api.fees.approve, { version });
     const page = await superAdmin.query(api.fees.page, {});
     expect(page.inForce).toMatchObject({ version, fees: { bookingFee: pesos(15), stayFee: pesos(25), restaurantOrderFee: pesos(10) } });
   });
@@ -369,11 +372,18 @@ describe("D-10 admin", () => {
     expect((await quote()).fare).toBe(before);
     expect((await admin.query(api.admin.fareTables, { onDate: today() })).inForceVersion).toBe(1);
     await admin.mutation(api.admin.updateFareDraft, { version, effectiveFrom: today(), entries: withPatar(pesos(75)) });
-    // Only the LGU approves fares.
-    await expect(admin.mutation(api.admin.approveFareTable, { version })).rejects.toThrow(/forbidden/);
+    // Only a Super Admin can publish the reviewed revision.
+    const superAdmin = await signInAs(t, "superadmin");
+    const publication = { version, revision: 1, approvalRef: "SB-ORD-2026-31" };
+    await expect(admin.mutation(api.admin.approveFareTable, publication)).rejects.toThrow(/forbidden/);
+    await expect(superAdmin.mutation(api.admin.approveFareTable, { ...publication, revision: 0 })).rejects.toThrow(/fare_draft_changed/);
     const lgu = await signInAs(t, "lgu");
     expect((await lgu.query(api.lgu.approvals, {})).fares.map((f) => f.version)).toEqual([version]);
-    await lgu.mutation(api.admin.approveFareTable, { version, approvalRef: "SB-ORD-2026-31" });
+    await expect(lgu.mutation(api.admin.approveFareTable, publication)).rejects.toThrow(/forbidden/);
+    const monitoring = await lgu.query(api.lgu.pricingFares, { paginationOpts: { numItems: 1, cursor: null } });
+    expect(monitoring.page[0]).toMatchObject({ version, approvalRef: null });
+    expect((await lgu.query(api.lgu.pricingFares, { paginationOpts: { numItems: 1, cursor: monitoring.continueCursor } })).page[0]).toMatchObject({ version: 1 });
+    await superAdmin.mutation(api.admin.approveFareTable, publication);
     expect((await quote()).fare).toBe(pesos(75));
     expect((await lgu.query(api.lgu.approvals, {})).fares).toEqual([]);
     await expect(admin.mutation(api.admin.updateFareDraft, { version, effectiveFrom: today(), entries: withPatar(pesos(1)) })).rejects.toThrow(/fare_table_approved/);
@@ -712,20 +722,23 @@ describe("week-3 second review fixes", () => {
     await expect(tourist.mutation(api.resorts.request, { resortId: inn._id, roomId: detail.rooms[0]!._id, checkIn: plusDays(1), checkOut: plusDays(2) })).rejects.toThrow(/resort_not_on_kadao/);
   });
 
-  it("the LGU can send a fare draft back; editing it clears the note", async () => {
+  it("a legacy returned fare draft cannot be published until revised", async () => {
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");
     const lgu = await signInAs(t, "lgu");
     const current = (await admin.query(api.admin.fareTables, { onDate: today() })).tables[0]!.entries;
     const withPatar = (fare: number) => current.map((e) => ({ destinationSlug: e.destinationSlug, fare: e.destinationSlug === "patar" ? fare : e.fare }));
     const { version } = await admin.mutation(api.admin.createFareDraft, { effectiveFrom: today(), entries: withPatar(pesos(90)) });
-    await lgu.mutation(api.admin.rejectFareTable, { version, note: "Too high for Patar" });
+    const superAdmin = await signInAs(t, "superadmin");
+    await expect(lgu.mutation(api.admin.rejectFareTable, { version, note: "Too high for Patar" })).rejects.toThrow(/forbidden/);
+    await superAdmin.mutation(api.admin.rejectFareTable, { version, note: "Too high for Patar" });
+    await expect(superAdmin.mutation(api.admin.approveFareTable, { version, revision: 1, approvalRef: "SB-TEST-01" })).rejects.toThrow(/fare_draft_returned/);
     expect((await lgu.query(api.lgu.approvals, {})).fares[0]).toMatchObject({ version, note: "Too high for Patar" });
     await admin.mutation(api.admin.updateFareDraft, { version, effectiveFrom: today(), entries: withPatar(pesos(70)) });
     expect((await lgu.query(api.lgu.approvals, {})).fares[0]).toMatchObject({ version, note: null });
-    await lgu.mutation(api.admin.approveFareTable, { version });
+    await superAdmin.mutation(api.admin.approveFareTable, { version, revision: 2, approvalRef: "SB-TEST-01" });
     const row = (await admin.query(api.admin.fareTables, { onDate: today() })).tables.find((x) => x.version === version)!;
-    expect(row.approvalRef).toBe("Approved in Kadao by Demo LGU Viewer");
+    expect(row.approvalRef).toBe("SB-TEST-01");
   });
 
   it("ending a trip with a cash amount that changed meanwhile is refused", async () => {

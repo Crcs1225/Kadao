@@ -55,9 +55,9 @@ export type Permission =
   | "data:browse"
   /** Data console: create, edit and delete reference data (destinations, terminals, tours, resorts, rooms, notifications). */
   | "data:edit"
-  /** Draft Kadao's own fees (per service, driver share). Takes effect only once an LGU account approves. */
+  /** Draft Kadao's own fees. */
   | "fees:edit"
-  /** LGU: approve or send back drafted Kadao fees and fare tables. */
+  /** Super Admin: publish Kadao fees and TODA fare tables. */
   | "fees:approve"
   | "fares:approve";
 
@@ -65,6 +65,7 @@ const ADMIN_PERMISSIONS: readonly Permission[] = [
   "queue:view",
   "verification:manage",
   "fares:edit",
+  "fees:edit",
   "queue_rules:edit",
   "user:suspend",
   "dispute:resolve",
@@ -85,8 +86,8 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
   toda_dispatcher: ["queue:view", "queue:check_in", "offer:respond_for_driver"],
   admin: ADMIN_PERMISSIONS,
   /** Only the super admin may wipe and re-seed demo data: an ordinary admin account must never erase a town. */
-  super_admin: [...ADMIN_PERMISSIONS, "data:browse", "data:edit", "fees:edit", "demo:reset"],
-  lgu_viewer: ["report:view_lgu", "fees:approve", "fares:approve"],
+  super_admin: [...ADMIN_PERMISSIONS, "data:browse", "data:edit", "fees:approve", "fares:approve", "demo:reset"],
+  lgu_viewer: ["report:view_lgu"],
   accountant: ["refund:process"],
 };
 

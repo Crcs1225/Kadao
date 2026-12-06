@@ -61,7 +61,7 @@ export function SettingsPanel() {
         </CardHeader>
         <p className="mt-3 text-sm text-muted">Existing bookings keep the rules they were created with.</p>
         {scheduled && <p className="mt-3 text-sm text-muted"><Pill tone="primary">Scheduled</Pill> v{scheduled.version} takes effect on {scheduled.effectiveFrom} (Manila date).</p>}
-        {!config && <p role="status" className="mt-4 rounded-input bg-warning-soft p-3 text-sm text-warning">{data.initialSettings ? (data.initialFeeSchedule === null ? "Start in Kadao Fees. An LGU reviewer must approve the initial fees before you can publish operations settings." : `LGU-approved fee schedule v${data.initialFeeSchedule} is ready. Review the starting rules and enter the TODA agreement reference to publish.`) : scheduled ? `Operations become available on ${scheduled.effectiveFrom} (Manila date).` : "A Super Admin must publish the initial operations version."}</p>}
+        {!config && <p role="status" className="mt-4 rounded-input bg-warning-soft p-3 text-sm text-warning">{data.initialSettings ? (data.initialFeeSchedule === null ? "Start in Kadao Fees. A Super Admin must publish the initial fees before you can publish operations settings." : `Published fee schedule v${data.initialFeeSchedule} is ready. Review the starting rules and enter the TODA agreement reference to publish.`) : scheduled ? `Operations become available on ${scheduled.effectiveFrom} (Manila date).` : "A Super Admin must publish the initial operations version."}</p>}
       </Card>
 
       {saved && <Card className="p-5 text-sm sm:px-8">

@@ -164,6 +164,7 @@ export default defineSchema({
     tenantId: v.id("tenants"),
     version: v.number(),
     effectiveFrom: v.string(),
+    revision: v.optional(v.number()),
     lguApprovalRef: v.union(v.string(), v.null()),
     entries: v.array(v.object({ destinationSlug: v.string(), destinationName: v.string(), fare: v.number() })),
     routes: v.optional(v.array(v.object({ from: v.string(), to: v.string(), fare: v.number() }))),
@@ -172,12 +173,21 @@ export default defineSchema({
     approvedAt: v.optional(v.number()),
     /** The LGU sent the draft back with this note; editing the draft clears it. */
     lguNote: v.optional(v.string()),
-  }).index("by_tenantId_and_version", ["tenantId", "version"]),
+  }).index("by_tenantId_and_version", ["tenantId", "version"])
+    .index("by_tenantId_and_approval_and_version", ["tenantId", "lguApprovalRef", "version"]),
 
   /**
    * Kadao's fees per service (decided 2026-12-01): the super admin drafts a version, an LGU account
    * approves it, and from its effective date it replaces the fees saved with the settings.
    */
+  pricingChangeRequests: defineTable({
+    tenantId: v.id("tenants"),
+    actorId: v.id("profiles"),
+    kind: v.union(v.literal("fare"), v.literal("fee")),
+    version: v.number(),
+    note: v.string(),
+  }).index("by_tenantId", ["tenantId"]),
+
   feeSchedules: defineTable({
     tenantId: v.id("tenants"),
     version: v.number(),
