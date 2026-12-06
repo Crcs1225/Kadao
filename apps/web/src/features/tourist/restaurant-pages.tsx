@@ -457,7 +457,7 @@ function RiderCard({ rider, pin }: { rider: NonNullable<Order["rider"]>; pin: Or
       <div className="flex items-center gap-3">
         {rider.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={rider.photoUrl} alt={rider.name} className="size-14 shrink-0 rounded-full object-cover" />
+          <img loading="lazy" decoding="async" src={rider.photoUrl} alt={rider.name} className="size-14 shrink-0 rounded-full object-cover" />
         ) : <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary-soft font-bold text-primary" aria-hidden>{rider.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>}
         <div className="min-w-0 flex-1">
           <p className="font-bold text-ink">{rider.name}</p>

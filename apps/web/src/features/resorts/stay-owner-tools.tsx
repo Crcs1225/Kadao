@@ -104,14 +104,14 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
         <Section variant="admin" title="Property photos" action={<button type="button" className={btn.outline} onClick={() => galleryDialog.current?.showModal()}>Manage photos</button>}>
           <Badge className="bg-[#BDB2FF]/25 text-[#554398]">{resort.photoCount} {resort.photoCount === 1 ? "photo" : "photos"}</Badge>
           <p className="mt-4 text-sm text-muted">Add property photos and choose a profile image guests will see.</p>
-          {resort.gallery?.length > 0 && <div className="mt-4 flex gap-2 overflow-x-auto">{resort.gallery.slice(0, 4).map((photo) => <img key={photo.id} src={photo.url} alt="Property" className="size-20 shrink-0 rounded-xl object-cover" />)}</div>}
+          {resort.gallery?.length > 0 && <div className="mt-4 flex gap-2 overflow-x-auto">{resort.gallery.slice(0, 4).map((photo) => <img loading="lazy" decoding="async" key={photo.id} src={photo.url} alt="Property" className="size-20 shrink-0 rounded-xl object-cover" />)}</div>}
           <dialog ref={galleryDialog} aria-labelledby="gallery-dialog-title" onClose={() => { setPendingPhotos([]); setProfileError(""); }} className={`${dialogContent} max-w-2xl`}>
             <div className="mb-6 flex items-center justify-between"><h2 id="gallery-dialog-title" className="text-xl font-bold">Manage property photos</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => galleryDialog.current?.close()}><X size={20} aria-hidden /></button></div>
             <p className="text-sm text-muted">Select a saved photo as your business profile image. The first gallery photo is your cover.</p>
             {profileError && <Alert>{profileError}</Alert>}
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {(resort.gallery ?? []).map((photo) => <div key={photo.id} className="overflow-hidden rounded-2xl border border-line bg-slate-50">
-                <img src={photo.url} alt="Property gallery" className="aspect-square w-full object-cover" />
+                <img loading="lazy" decoding="async" src={photo.url} alt="Property gallery" className="aspect-square w-full object-cover" />
                 <div className="p-2">{resort.profilePhotoId === photo.id ? <Badge className="bg-success-soft text-success">Profile photo</Badge> : <button type="button" disabled={profilePending} className="min-h-10 text-xs font-bold text-primary disabled:opacity-50" onClick={() => { setProfileError(""); setProfilePending(true); void setProfilePhoto({ photoId: photo.id }).catch((failure) => setProfileError(errorText(failure))).finally(() => setProfilePending(false)); }}>Use as profile photo</button>}</div>
               </div>)}
             </div>
@@ -119,7 +119,7 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
               <OwnerForm label="Add photos" reset onSuccess={() => setPendingPhotos([])} save={async (_data, form) => { const photos = await selectedPhotos((form.elements.namedItem("photos") as HTMLInputElement).files, 4); if (photos.length) await addGalleryPhotos({ photos }); }}>
                 <p className="text-sm text-muted">Add up to four JPEG, PNG or WebP photos at a time, 900 KB each. Your gallery can hold 20 photos.</p>
                 <label className="block text-sm font-bold">Choose photos<input name="photos" className="mt-2 block w-full text-sm font-normal" type="file" accept="image/jpeg,image/png,image/webp" multiple required onChange={(event) => setPendingPhotos(Array.from(event.target.files ?? []))} /></label>
-                {previewUrls.length > 0 && <div className="grid grid-cols-3 gap-2">{previewUrls.map((url, index) => <img key={url} src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-xl object-cover" />)}</div>}
+                {previewUrls.length > 0 && <div className="grid grid-cols-3 gap-2">{previewUrls.map((url, index) => <img loading="lazy" decoding="async" key={url} src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-xl object-cover" />)}</div>}
               </OwnerForm>
             </div>
           </dialog>
@@ -228,7 +228,7 @@ function RoomEditor({ room, onDone }: { room?: Room; onDone: () => void }) {
           <label className="block text-sm font-bold">Guests per room<input name="capacity" className={`${field} mt-1`} type="number" min="1" max="50" defaultValue={room?.capacity ?? 1} required /></label>
         </div>
         <label className="block text-sm font-bold">Number of rooms<input name="units" className={`${field} mt-1`} type="number" min="1" max="50" defaultValue={room?.units ?? 1} required /></label>
-        {room?.photos?.length ? <div className="flex flex-wrap gap-2">{room.photos.map((photo) => <img key={photo} src={photo} alt={room.name} className="size-20 rounded-xl object-cover" />)}</div> : null}
+        {room?.photos?.length ? <div className="flex flex-wrap gap-2">{room.photos.map((photo) => <img loading="lazy" decoding="async" key={photo} src={photo} alt={room.name} className="size-20 rounded-xl object-cover" />)}</div> : null}
         <label className="block text-sm font-bold">Room photos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple className="mt-2 block w-full text-sm font-normal" /></label>
         <p className="text-xs text-muted">Choose up to four JPEG, PNG or WebP photos under 900 KB each. New photos replace existing photos.</p>
       </fieldset>

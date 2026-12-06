@@ -21,7 +21,7 @@ function DishPhoto({ url, name }: { url: string | null; name: string }) {
   if (!url) return null;
   // Convex storage URL (signed), so a plain <img>.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={url} alt={name} className="size-20 shrink-0 rounded-xl object-cover" />;
+  return <img loading="lazy" decoding="async" src={url} alt={name} className="size-20 shrink-0 rounded-xl object-cover" />;
 }
 
 function Stepper({ r, dish }: { r: RestaurantDetail; dish: Dish }) {
@@ -87,7 +87,7 @@ export function RestaurantMenu({ r }: { r: RestaurantDetail }) {
 export function RestaurantPhoto({ url, name, className }: { url: string | null; name: string; className: string }) {
   return url ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt={name} className={`${className} object-cover`} />
+    <img loading="lazy" decoding="async" src={url} alt={name} className={`${className} object-cover`} />
   ) : (
     <span className={`${className} flex items-center justify-center bg-pink/50`} aria-hidden>
       <UtensilsCrossed size={28} className="text-primary" />

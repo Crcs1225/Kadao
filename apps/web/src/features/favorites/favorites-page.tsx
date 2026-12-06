@@ -70,7 +70,7 @@ function ItemCard({ i }: { i: Item }) {
         {i.image ? (
           // Convex storage or bundled demo photo.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={i.image} alt="" className="size-16 shrink-0 rounded-2xl object-cover" />
+          <img loading="lazy" decoding="async" src={i.image} alt="" className="size-16 shrink-0 rounded-2xl object-cover" />
         ) : <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Icon size={24} aria-hidden /></span>}
         <span className="min-w-0 flex-1">
           <span className="text-xs font-bold tracking-wider text-muted uppercase">{KIND_LABEL[i.kind]}</span>
@@ -89,7 +89,7 @@ function DriverCard({ d }: { d: Data["drivers"][number] }) {
     <li className={`${card} relative flex min-w-0 items-center gap-3 p-3 pr-14`}>
       {d.photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={d.photoUrl} alt="" className="size-16 shrink-0 rounded-2xl object-cover" />
+        <img loading="lazy" decoding="async" src={d.photoUrl} alt="" className="size-16 shrink-0 rounded-2xl object-cover" />
       ) : <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Car size={24} aria-hidden /></span>}
       <span className="min-w-0">
         <span className="text-xs font-bold tracking-wider text-muted uppercase">Driver</span>

@@ -99,7 +99,7 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
                     {r.photoUrl ? (
                       // Owner photos come from Convex storage (signed URLs), so a plain <img>.
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={r.photoUrl} alt="" className="h-36 w-full shrink-0 rounded-2xl object-cover sm:size-24" />
+                      <img loading="lazy" decoding="async" src={r.photoUrl} alt="" className="h-36 w-full shrink-0 rounded-2xl object-cover sm:size-24" />
                     ) : <span className="grid h-24 w-full shrink-0 place-items-center rounded-2xl bg-pink/50 sm:size-24"><UtensilsCrossed className="text-primary" aria-hidden /></span>}
                     <span className="min-w-0 flex-1">
                       <span className="block text-lg font-bold text-ink">{r.name}</span>

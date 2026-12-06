@@ -46,7 +46,7 @@ function BusinessProfile({ resort }: { resort: Resort }) {
   const logo = resort.gallery?.find((photo) => photo.id === resort.profilePhotoId)?.url ?? stayDemoMedia(resort.demoMedia)?.icon;
   return <Section variant="admin" title="Business profile" action={<Link href="/resort/listing" className={btn.outline}>Manage listing and photos</Link>}>
     <div className="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-slate-50 p-4">
-      <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-primary-soft text-xl font-bold text-primary">{logo ? <img src={logo} alt={`${resort.name} logo`} className="size-full object-cover" /> : resort.name.charAt(0).toUpperCase()}</span>
+      <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-primary-soft text-xl font-bold text-primary">{logo ? <img loading="lazy" decoding="async" src={logo} alt={`${resort.name} logo`} className="size-full object-cover" /> : resort.name.charAt(0).toUpperCase()}</span>
       <div><p className="font-bold text-ink">Business logo</p><p className="text-xs text-muted">Shown as the profile image on your public listing.</p><Link href="/resort/listing#property-photos" className="mt-2 inline-flex text-sm font-bold text-primary hover:underline">Upload or choose logo</Link></div>
     </div>
     <form onSubmit={(event) => void submit(event)} className="max-w-2xl space-y-4"><fieldset disabled={pending} className="space-y-4">

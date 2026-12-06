@@ -155,7 +155,7 @@ function ProfileSection({ mine }: { mine: Mine }) {
         {r.photoUrl ? (
           // Convex storage URL (signed), so a plain <img>.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={r.photoUrl} alt={r.name} className="size-24 rounded-2xl object-cover" />
+          <img loading="lazy" decoding="async" src={r.photoUrl} alt={r.name} className="size-24 rounded-2xl object-cover" />
         ) : <span className="grid size-24 place-items-center rounded-2xl bg-cream text-xs text-muted">No photo</span>}
         <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => {
           const file = e.target.files?.[0];
@@ -212,7 +212,7 @@ function MenuRow({ item, onEdit }: { item: Item; onEdit: () => void }) {
     <li className="flex flex-wrap items-center gap-3 p-3">
       {item.photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={item.photoUrl} alt="" className="size-14 rounded-xl object-cover" />
+        <img loading="lazy" decoding="async" src={item.photoUrl} alt="" className="size-14 rounded-xl object-cover" />
       ) : <span className="grid size-14 place-items-center rounded-xl bg-cream text-[10px] text-muted">No photo</span>}
       <div className="min-w-40 flex-1">
         <p className="font-semibold text-ink">{item.name} <span className="font-bold tabular-nums">· {pesoExact(item.price)}</span></p>
@@ -382,7 +382,7 @@ export function RiderAvatar({ url, name }: { url: string | null; name: string })
   return url ? (
     // Convex storage URL (signed), so a plain <img>.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt={name} className="size-12 shrink-0 rounded-full object-cover" />
+    <img loading="lazy" decoding="async" src={url} alt={name} className="size-12 shrink-0 rounded-full object-cover" />
   ) : <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-bold text-primary" aria-hidden>{name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>;
 }
 

@@ -46,7 +46,7 @@ function ReviewRow({ review }: { review: Review }) {
         <div className="mt-2 flex gap-2">
           {/* Convex storage URLs (signed), so plain <img>. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {review.photos.map((url) => <img key={url} src={url} alt="Guest photo" className="size-16 rounded-lg object-cover" />)}
+          {review.photos.map((url) => <img loading="lazy" decoding="async" key={url} src={url} alt="Guest photo" className="size-16 rounded-lg object-cover" />)}
         </div>
       ) : null}
       {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
