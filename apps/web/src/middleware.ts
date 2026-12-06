@@ -6,7 +6,7 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { canOpenConsole, touristReturnPath, homeForRole, roleForPath, SUPER_ADMIN_PATHS } from "@/lib/consoles";
 import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convex-auth";
 
-const EMAIL_LINK_PAGES = new Set(["/validate-email", "/reset-password"]);
+const EMAIL_LINK_PAGES = new Set(["/validate-email", "/reset-password", "/accept-invite"]);
 /** Legacy landing URL and fallback for accounts without an active profile. */
 const CONSOLE_HOME = "/console";
 /** Public site pages (plus each guide's profile, /guides/<id>). "/resorts" and "/restaurants" are public lists (plus /restaurants/<id>); the owner consoles are "/resort" and "/restaurant". */

@@ -120,6 +120,62 @@ export const ensureProfile = mutation({
   },
 });
 
+export const previewInvite = query({
+  args: { inviteId: v.string() },
+  handler: async (ctx, { inviteId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity || identity.issuer !== clerkIssuer() || !identity.email || identity.emailVerified !== true) return null;
+    const id = ctx.db.normalizeId("accountInvites", inviteId);
+    const invite = id ? await ctx.db.get("accountInvites", id) : null;
+    if (!invite) return null;
+    const me = await signedInProfile(ctx);
+    const accepted = invite.status === "accepted" && invite.acceptedBy === me?._id;
+    if (!accepted && (invite.status !== "pending" || invite.expiresAt <= Date.now() ||
+        invite.email !== identity.email.trim().toLowerCase())) return null;
+    if (me && (me.suspended || me.tenantId !== invite.tenantId)) return null;
+    const tenant = await ctx.db.get("tenants", invite.tenantId);
+    return tenant ? { email: identity.email, role: invite.role, tenant: tenant.name, accepted } : null;
+  },
+});
+
+export const acceptInvite = mutation({
+  args: { inviteId: v.id("accountInvites") },
+  returns: v.id("profiles"),
+  handler: async (ctx, { inviteId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity || identity.issuer !== clerkIssuer() || !identity.email || identity.emailVerified !== true) {
+      throw new ConvexError({ code: "verified_email_required" });
+    }
+    const invite = await ctx.db.get("accountInvites", inviteId);
+    const email = identity.email.trim().toLowerCase();
+    if (!invite) throw new ConvexError({ code: "invite_unavailable" });
+    const existing = await signedInProfile(ctx);
+    if (existing && (existing.suspended || existing.tenantId !== invite.tenantId)) throw new ConvexError({ code: "invite_unavailable" });
+    if (existing && invite.status === "accepted" && invite.acceptedBy === existing._id) return existing._id;
+    if (invite.email !== email || invite.status !== "pending" || invite.expiresAt <= Date.now()) throw new ConvexError({ code: "invite_unavailable" });
+    const sender = await ctx.db.get("profiles", invite.actorId);
+    if (!sender || sender.suspended || sender.tenantId !== invite.tenantId || !sender.roles.includes("super_admin")) {
+      throw new ConvexError({ code: "invite_unavailable" });
+    }
+    if (!existing) {
+      const reserved = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", email)).unique();
+      if (reserved) throw new ConvexError({ code: "profile_reserved" });
+    }
+    const roles = [...new Set([...(existing?.roles ?? ["tourist" as const]), invite.role])];
+    const profileId = existing?._id ?? await ctx.db.insert("profiles", {
+      tenantId: invite.tenantId, clerkTokenIdentifier: identity.tokenIdentifier,
+      userId: null, username: email, name: displayName(identity.givenName ?? identity.name),
+      phone: null, roles, activeRole: invite.role, suspended: false,
+    });
+    if (existing) await ctx.db.patch("profiles", profileId, { roles });
+    await ctx.db.patch("accountInvites", inviteId, {
+      status: "accepted", acceptedBy: profileId, grantedRole: !existing?.roles.includes(invite.role), email: undefined,
+    });
+    await audit(ctx, { tenantId: invite.tenantId, actorId: profileId, action: "user.invite_accepted", entity: "accountInvites", entityId: inviteId, detail: invite.role });
+    return profileId;
+  },
+});
+
 /** The signed-in user's profile, or null when signed out / not yet linked. */
 export const profile = query({
   args: {},
