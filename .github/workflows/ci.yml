@@ -35,6 +35,10 @@ jobs:
           node-version: 22
           cache: npm
 
+      # The npm in package.json "packageManager": Node 22 bundles npm 10, which lays out the lockfile differently.
+      - name: Use the pinned npm
+        run: npm install -g npm@11.6.1
+
       - name: Install
         run: npm ci
 
@@ -70,6 +74,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - run: npm install -g npm@11.6.1
 
       - run: npm ci
 
