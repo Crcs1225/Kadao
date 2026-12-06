@@ -47,7 +47,12 @@ jobs:
       - name: Test
         run: npm test
 
-      - name: Build web with production bundler
+      - name: Build web with Turbopack
+        env:
+          KADAO_WEB_CLERK: "true"
+        run: npm run build -w @kadao/web -- --turbopack
+
+      - name: Build web with Netlify's Webpack bundler
         env:
           KADAO_WEB_CLERK: "true"
         run: npm run build -w @kadao/web -- --webpack

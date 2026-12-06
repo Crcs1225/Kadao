@@ -1,5 +1,7 @@
 "use client";
 
+import { dialogContent } from "@/components/ui/dialog-styles";
+
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation } from "convex/react";
@@ -35,7 +37,7 @@ export function DriverVerificationActions({ driver }: { driver: Driver }) {
         <button type="button" className={`${iconButton} text-danger hover:bg-danger-soft`} aria-label={`Reject ${name}`} title="Reject driver" disabled={pending} onClick={() => void run(() => setStatus({ driverId: driver._id, status: "rejected" }))}><X size={16} aria-hidden="true" /></button>
       </div>
       {error ? <Alert>{error}</Alert> : null}
-      <dialog ref={dialog} aria-label={`Verification details for ${name}`} className="m-auto w-[90vw] max-w-[26rem] rounded-card border border-line bg-white p-6 text-ink shadow-soft backdrop:bg-ink/35">
+      <dialog ref={dialog} aria-label={`Verification details for ${name}`} className={`${dialogContent} max-w-[26rem]`}>
         <h3 className="text-lg font-bold">{name}</h3>
         <dl className="my-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           <dt className="text-muted">Account</dt><dd>{driver.username || "—"}</dd>

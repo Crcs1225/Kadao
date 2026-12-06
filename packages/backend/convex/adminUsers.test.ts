@@ -1,7 +1,55 @@
+import type { FunctionReturnType } from "convex/server";
 import { expect, it } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
 import { api } from "./_generated/api";
+
+it("paginates tenant accounts with search and access filters and lets authorized staff edit profile details", async () => {
+  const t = await seededBackend();
+  const admin = await signInAs(t, "admin");
+  const viewer = await signInAs(t, "lgu");
+  await signInAs(t, "driver01");
+  const args = { activeRole: "driver" as const, access: "active" as const, search: " DRIVER01 " };
+  type UserPage = FunctionReturnType<typeof api.adminUsers.list>;
+  const matches: UserPage["page"] = [];
+  let cursor: string | null = null;
+  do {
+    const result: UserPage = await admin.query(api.adminUsers.list, { ...args, paginationOpts: { cursor, numItems: 2 } });
+    matches.push(...result.page);
+    cursor = result.isDone ? null : result.continueCursor;
+  } while (cursor);
+  expect(matches.map((row) => row.username)).toEqual(["driver01"]);
+  await expect(viewer.query(api.adminUsers.list, { ...args, paginationOpts: { cursor: null, numItems: 2 } })).rejects.toThrow(/forbidden/);
+
+  const { page } = await admin.query(api.adminUsers.list, { activeRole: "admin", paginationOpts: { cursor: null, numItems: 2 } });
+  const adminId = page[0]!.id;
+  const details = { profileId: adminId, name: "Updated Admin", phone: "0917 123 4567", birthday: null, address: null, emergencyContact: null };
+  await expect(viewer.mutation(api.adminUsers.updatePersonalDetails, details)).rejects.toThrow(/forbidden/);
+  await expect(admin.mutation(api.adminUsers.updatePersonalDetails, { ...details, birthday: "2000-02-31" })).rejects.toThrow(/invalid_details/);
+  await admin.mutation(api.adminUsers.updatePersonalDetails, details);
+  const summary = await admin.query(api.adminUsers.detail, { profileId: adminId });
+  expect(summary).toMatchObject({ name: "Updated Admin", manageable: false });
+  expect(summary).not.toHaveProperty("phone");
+  await expect(viewer.mutation(api.adminUsers.revealPersonalDetails, { profileId: adminId })).rejects.toThrow(/forbidden/);
+  const snapshot = await admin.mutation(api.adminUsers.revealPersonalDetails, { profileId: adminId });
+  expect(snapshot.phone).toBe("09171234567");
+  await t.run((ctx) => ctx.db.patch("profiles", adminId, { birthday: "2000-02-31", phone: "09181234567" }));
+  await expect(admin.mutation(api.adminUsers.updatePersonalDetails, {
+    profileId: adminId, expected: snapshot, phone: "09191234567",
+  })).rejects.toThrow(/profile_details_changed/);
+  await admin.mutation(api.adminUsers.updatePersonalDetails, { profileId: adminId, expected: snapshot, name: "Corrected Admin" });
+  await admin.mutation(api.adminUsers.updatePersonalDetails, { profileId: adminId, name: "Corrected Admin" });
+  await expect(t.run((ctx) => ctx.db.get("profiles", adminId))).resolves.toMatchObject({
+    name: "Corrected Admin", phone: "09181234567", birthday: "2000-02-31",
+  });
+  const detailsAudit = await t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).filter((row) => row.entityId === adminId));
+  expect(detailsAudit.map(({ action, detail }) => ({ action, detail }))).toEqual([
+    { action: "user.update_details", detail: "name, phone" },
+    { action: "user.reveal_details", detail: "" },
+    { action: "user.update_details", detail: "name" },
+  ]);
+  expect(await t.run((ctx) => ctx.db.query("auditLog").collect())).toEqual(expect.arrayContaining([expect.objectContaining({ action: "user.update_details", entityId: adminId })]));
+});
 
 it("scopes account reads and changes and returns the linked records for each role", async () => {
   const t = await seededBackend();

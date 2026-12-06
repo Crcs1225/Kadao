@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useConvexAuth, useQuery } from "convex/react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 

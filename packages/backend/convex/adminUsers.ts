@@ -1,6 +1,6 @@
 import { verificationTier } from "@kadao/core";
-import { paginationOptsValidator } from "convex/server";
-import { ConvexError, v } from "convex/values";
+import { paginationOptsValidator, paginationResultValidator } from "convex/server";
+import { compareValues, ConvexError, v } from "convex/values";
 
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
@@ -8,6 +8,16 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { activeBookingForDriver, takeDriverOffDuty } from "./lib/dispatch";
 import { localDate } from "./lib/time";
+import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
+import { role } from "./schema";
+
+const access = v.union(v.literal("active"), v.literal("suspended"), v.literal("unlinked"));
+const account = v.object({
+  id: v.id("profiles"), name: v.string(), username: v.string(), roles: v.array(role),
+  activeRole: role, suspended: v.boolean(), linked: v.boolean(),
+});
+const detailsPatch = v.object(personalDetailsFields).partial();
+const revealedDetails = v.object({ ...personalDetailsFields, phone: v.union(v.string(), v.null()) });
 
 function accountRow(profile: Doc<"profiles">) {
   return {
@@ -21,12 +31,26 @@ function canManage(actor: Doc<"profiles">, target: Doc<"profiles">) {
 }
 
 export const list = query({
-  args: { paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { paginationOpts }) => {
+  args: { paginationOpts: paginationOptsValidator, activeRole: v.optional(role), access: v.optional(access), search: v.optional(v.string()) },
+  returns: paginationResultValidator(account),
+  handler: async (ctx, { paginationOpts, activeRole, access, search }) => {
     const actor = await requirePermission(ctx, "user:suspend");
-    const result = await ctx.db.query("profiles").withIndex("by_tenantId", (q) => q.eq("tenantId", actor.tenantId))
-      .order("desc").paginate({ ...paginationOpts, numItems: Math.min(50, paginationOpts.numItems) });
-    return { ...result, page: result.page.map(accountRow) };
+    const profiles = ctx.db.query("profiles");
+    const scoped = activeRole
+      ? profiles.withIndex("by_tenantId_and_activeRole", (q) => q.eq("tenantId", actor.tenantId).eq("activeRole", activeRole))
+      : profiles.withIndex("by_tenantId", (q) => q.eq("tenantId", actor.tenantId));
+    const result = await scoped.order("desc").paginate({
+      ...paginationOpts,
+      numItems: Number.isSafeInteger(paginationOpts.numItems) ? Math.max(1, Math.min(50, paginationOpts.numItems)) : 20,
+      maximumRowsRead: 100,
+      maximumBytesRead: 1024 * 1024,
+    });
+    const needle = search?.slice(0, 160).trim().toLowerCase();
+    const page = result.page.map(accountRow).filter((row) => {
+      const state = row.suspended ? "suspended" : row.linked ? "active" : "unlinked";
+      return (!access || access === state) && (!needle || [row.name, row.username].some((value) => value.toLowerCase().includes(needle)));
+    });
+    return { ...result, page };
   },
 });
 
@@ -52,6 +76,48 @@ export const detail = query({
       resorts: resorts.slice(0, 10).map((resort) => ({ id: resort._id, name: resort.name, status: verificationTier(resort.permit, today) })),
       moreResorts: resorts.length > 10,
     };
+  },
+});
+
+export const revealPersonalDetails = mutation({
+  args: { profileId: v.id("profiles") },
+  returns: revealedDetails,
+  handler: async (ctx, { profileId }) => {
+    const actor = await requirePermission(ctx, "user:suspend");
+    const target = await ctx.db.get("profiles", profileId);
+    if (!target || target.tenantId !== actor.tenantId) throw new ConvexError({ code: "profile_missing" });
+    await audit(ctx, {
+      tenantId: actor.tenantId, actorId: actor._id, action: "user.reveal_details",
+      entity: "profiles", entityId: target._id,
+    });
+    return {
+      name: target.name, phone: target.phone, birthday: target.birthday ?? null,
+      address: target.address ?? null, emergencyContact: target.emergencyContact ?? null,
+    };
+  },
+});
+
+export const updatePersonalDetails = mutation({
+  args: { profileId: v.id("profiles"), expected: v.optional(revealedDetails), ...detailsPatch.fields },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const actor = await requirePermission(ctx, "user:suspend");
+    const target = await ctx.db.get("profiles", args.profileId);
+    if (!target || target.tenantId !== actor.tenantId) throw new ConvexError({ code: "profile_missing" });
+    const normalized = validatePersonalDetails(args, localDate(Date.now()));
+    const fields = (Object.keys(normalized) as (keyof typeof normalized)[])
+      .filter((key) => compareValues(normalized[key], target[key]) !== 0);
+    if (!fields.length) return null;
+    const expected = args.expected;
+    if (expected && fields.some((key) => compareValues(expected[key], target[key] ?? null) !== 0)) {
+      throw new ConvexError({ code: "profile_details_changed" });
+    }
+    await ctx.db.patch("profiles", target._id, Object.fromEntries(fields.map((key) => [key, normalized[key]])));
+    await audit(ctx, {
+      tenantId: actor.tenantId, actorId: actor._id, action: "user.update_details",
+      entity: "profiles", entityId: target._id, detail: fields.join(", "),
+    });
+    return null;
   },
 });
 

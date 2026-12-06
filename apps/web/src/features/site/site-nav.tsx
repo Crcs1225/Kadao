@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { AppIcon } from "@/components/ui/app-icon";
 
 /** Public site navigation, shared by the header (client) and the footer (server). */

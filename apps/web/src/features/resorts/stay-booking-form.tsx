@@ -15,10 +15,11 @@ import { manilaToday, pesoExact } from "@/lib/format";
 import { StayDatePicker, type StayDates } from "./stay-date-picker";
 
 type Room = { _id: Id<"rooms">; name: string; capacity: number };
-
-export function StayBookingForm({ resortId, room }: { resortId: Id<"resorts">; room: Room }) {
+export function StayBookingForm({ resortId, room, selection, onDatesChange, promotion, onClearPromotion }: {
+  resortId: Id<"resorts">; room: Room; selection: StayDates; onDatesChange: (dates: StayDates) => void;
+  promotion?: { id: string; name: string }; onClearPromotion: (id: string) => void;
+}) {
   const profile = useQuery(api.me.profile, {});
-  const [selection, setSelection] = useState<StayDates>({ checkIn: "", checkOut: "" });
   const today = manilaToday();
   const [guests, setGuests] = useState("1");
   const [phone, setPhone] = useState("");
@@ -26,18 +27,20 @@ export function StayBookingForm({ resortId, room }: { resortId: Id<"resorts">; r
   const [feedback, setFeedback] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const promoId = promotion?.id ?? null;
   const request = useKeyedMutation(api.resorts.request);
   const { checkIn, checkOut } = selection;
   const dates = checkIn >= today && checkOut > checkIn ? selection : null;
   const nights = dates ? (Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000 : 0;
-  const quote = useQuery(api.resorts.quoteStay, dates ? { resortId, roomId: room._id, ...dates } : "skip");
+  const quote = useQuery(api.resorts.quoteStay, dates ? { resortId, roomId: room._id, ...dates, promoId } : "skip");
 
   async function submit() {
-    if (!dates || !quote?.available || busy || sent) return;
+    if (!dates || !quote?.available || quote.promotionUnavailable || busy || sent) return;
     setBusy(true);
     setFeedback("");
     try {
-      await request({ resortId, roomId: room._id, ...dates, guests: Number(guests), expectedTotal: quote.total, ...(phone.trim() ? { contactPhone: phone.trim() } : {}), ...(facebook.trim() ? { contactFacebook: facebook.trim() } : {}) });
+      await request({ resortId, roomId: room._id, ...dates, promoId, guests: Number(guests), expectedTotal: quote.total, ...(phone.trim() ? { contactPhone: phone.trim() } : {}), ...(facebook.trim() ? { contactFacebook: facebook.trim() } : {}) });
+      if (promoId) onClearPromotion(promoId);
       setSent(true);
     } catch (failure) {
       setFeedback(errorText(failure));
@@ -50,7 +53,7 @@ export function StayBookingForm({ resortId, room }: { resortId: Id<"resorts">; r
     <section className={`${card} min-w-0 space-y-4 p-4 sm:p-6`} aria-labelledby="stay-dates">
       <h2 id="stay-dates" className="text-xl font-extrabold">Dates for {room.name}</h2>
       <StayDatePicker resortId={resortId} roomId={room._id} dates={selection} today={today} disabled={busy}
-        onChange={(value) => { setSelection(value); setSent(false); setFeedback(""); }} />
+        onChange={(value) => { onDatesChange(value); setSent(false); setFeedback(""); }} />
       {checkIn && checkIn < today ? <ErrorNote>Check-in must be today or later.</ErrorNote> :
         checkIn && !dates && <p role="status" className="rounded-xl bg-primary-soft p-3 text-sm text-ink">
           Choose a checkout date after your check-in date.
@@ -68,6 +71,16 @@ export function StayBookingForm({ resortId, room }: { resortId: Id<"resorts">; r
       {dates && <p className="text-sm font-semibold">{dates.checkIn} to {dates.checkOut}</p>}
       {dates && quote === undefined && <p role="status" className="text-sm text-muted">Checking availability...</p>}
       {dates && quote === null && <ErrorNote>Choose between 1 and 30 nights.</ErrorNote>}
+      {promotion && !sent && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm">
+          <span><span className="text-muted">Promotion</span> <strong>{promotion.name}</strong></span>
+          <button type="button" className="min-h-11 font-semibold text-primary underline" disabled={busy} onClick={() => {
+            onClearPromotion(promotion.id);
+            setFeedback("");
+          }}>Remove</button>
+        </div>
+      )}
+      {quote?.promotionUnavailable && <ErrorNote>This promotion is unavailable. Choose another promotion or continue without one.</ErrorNote>}
       {quote && (quote.available ? (
         <section aria-label="Stay quote" className="rounded-2xl border border-accent/60 bg-white px-4 py-3 text-ink">
           <h3 className="flex items-center gap-2 border-b border-line pb-3 font-extrabold">
@@ -93,7 +106,7 @@ export function StayBookingForm({ resortId, room }: { resortId: Id<"resorts">; r
       {sent ? <p role="status" className="text-sm font-semibold">Request sent. <Link href="/dashboard/stays/requests" className="underline">Track it in My stays</Link>.</p> :
         profile === undefined ? null : !profile ? <Link href={`/sign-in?returnTo=${encodeURIComponent(`/resorts/${resortId}`)}`} className={button.primary}>Sign in to request a stay</Link> :
           profile.activeRole !== "tourist" ? <p className="text-sm text-muted">Use a tourist account to request a stay.</p> :
-          <button type="button" className={`${button.primary} w-full`} disabled={!quote?.available || busy ||
+          <button type="button" className={`${button.primary} w-full`} disabled={!quote?.available || quote.promotionUnavailable || busy ||
             !Number.isInteger(Number(guests)) || Number(guests) < 1 || Number(guests) > room.capacity}
             onClick={() => void submit()}>{busy ? "Sending..." : "Request this room"}</button>}
       <p className="text-xs text-muted">The property confirms availability and arranges payment directly with you.</p>

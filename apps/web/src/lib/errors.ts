@@ -91,6 +91,7 @@ const MESSAGES: Record<string, string> = {
   stay_guest_capacity: "Choose a guest count within the room capacity.",
   stay_sold_out: "This room type is full for one or more nights.",
   stay_price_changed: "The stay price changed. Review the updated quote before requesting.",
+  stay_promotion_unavailable: "This promotion is unavailable or already used. Choose another promotion or continue without one.",
   stay_inventory_unavailable: "Availability could not be verified. Try other dates or contact the property.",
   invalid_stay_listing: "Enter a property name and a description within the limits.",
   invalid_stay_room: "Enter valid room details, guest capacity, and inventory.",
@@ -143,6 +144,7 @@ const MESSAGES: Record<string, string> = {
   invalid_delivery_address: "Enter the delivery address (building, street or resort name, and barangay).",
   invalid_services: "Check the settings: choose at least one way to serve pre-orders; delivery needs a delivery area and at least one active rider; events need a capacity.",
   invalid_details: "Check the highlighted details.",
+  profile_details_changed: "These details changed while you were editing. Close and reopen the editor to review the latest values.",
   favorite_unavailable: "This can no longer be saved to favorites.",
   favorite_limit: "You saved the most of this kind (50). Remove one first.",
   invalid_rider: "Check the rider: a name, a mobile number (e.g. 0917 123 4567), the plate number and the vehicle.",
@@ -210,7 +212,18 @@ export class UserFacingError extends Error {}
 
 export function errorText(e: unknown): string {
   if (e instanceof ConvexError && typeof e.data === "object" && e.data && "code" in e.data) {
-    const data = e.data as { code: string; setting?: string; min?: number; max?: number };
+    const data = e.data as { code: string; setting?: string; min?: number; max?: number; fields?: unknown };
+    if (data.code === "invalid_details" && Array.isArray(data.fields)) {
+      const guidance: Record<string, string> = {
+        name: "Enter a display name between 2 and 80 characters.",
+        phone: "Enter a Philippine mobile number.",
+        birthday: "Enter a valid birthday for someone aged 13 to 120.",
+        address: "Enter a town or city and province for the address.",
+        emergencyContact: "Enter the emergency contact’s name and Philippine mobile number.",
+      };
+      const messages = data.fields.flatMap((field) => typeof field === "string" && Object.hasOwn(guidance, field) ? [guidance[field]] : []);
+      if (messages.length) return messages.join(" ");
+    }
     if (data.code === "fare_table_missing_destinations" && Array.isArray((e.data as { missing?: unknown }).missing)) {
       return `Every destination in the table in force needs a fare. Missing: ${((e.data as { missing: string[] }).missing).join(", ")}.`;
     }

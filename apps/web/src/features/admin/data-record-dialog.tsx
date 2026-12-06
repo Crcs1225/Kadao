@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Alert, btn, field } from "@/components/ui/console-ui";
+import { dialogFrame } from "@/components/ui/dialog-styles";
 import { manilaDateTime, peso } from "@/lib/format";
 
 import { fareCentavos } from "./money-input";
@@ -27,15 +28,15 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   }, []);
   return (
     <dialog ref={ref} onClose={onClose} aria-label={title}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-hidden rounded-card border border-line bg-white p-0 text-ink shadow-soft backdrop:bg-ink/45">
-      <div className="flex max-h-[90dvh] flex-col">
+      className={`${dialogFrame} max-w-2xl overflow-hidden p-0`}>
+      <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
           <h2 className="truncate text-lg font-bold">{title}</h2>
           <button type="button" aria-label="Close" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-cream" onClick={() => ref.current?.close()}>
             <X size={20} aria-hidden />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere] sm:p-5">{children}</div>
       </div>
     </dialog>
   );

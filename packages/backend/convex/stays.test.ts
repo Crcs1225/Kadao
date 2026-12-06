@@ -4,6 +4,38 @@ import { seededBackend, signInAs } from "../test/helpers";
 import { api } from "./_generated/api";
 import { DAY_MS, localDate } from "./lib/time";
 
+it("uses one chosen promotion and prevents concurrent or legacy repeat redemptions", async () => {
+  const t = await seededBackend();
+  const owner = await signInAs(t, "resort");
+  const tourist = await signInAs(t, "tourist");
+  const today = localDate(Date.now());
+  const tomorrow = localDate(Date.now() + DAY_MS);
+  const { resort, rooms } = await owner.query(api.resorts.dashboard, { onDate: today });
+  const room = rooms[0]!;
+  const dates = { resortId: resort._id, roomId: room._id, checkIn: today, checkOut: tomorrow };
+  await owner.mutation(api.resorts.addPromo, { name: "Small discount", percent: 10, from: today, through: tomorrow });
+  await owner.mutation(api.resorts.addPromo, { name: "Large discount", percent: 20, from: today, through: tomorrow });
+  const listing = await tourist.query(api.resorts.get, { resortId: resort._id, onDate: today });
+  const small = listing!.promos.find((promo) => promo.name === "Small discount")!.id;
+  const large = listing!.promos.find((promo) => promo.name === "Large discount")!.id;
+
+  expect(await tourist.query(api.resorts.quoteStay, { ...dates, promoId: null })).toMatchObject({ discount: 0, total: room.nightlyRate });
+  const quote = await tourist.query(api.resorts.quoteStay, { ...dates, promoId: small });
+  expect(quote).toMatchObject({ promoName: "Small discount", discount: Math.round(room.nightlyRate * 0.1) });
+  const args = { ...dates, promoId: small, expectedTotal: quote!.total };
+  const attempts = await Promise.allSettled([tourist.mutation(api.resorts.request, args), tourist.mutation(api.resorts.request, args)]);
+  expect(attempts.filter((attempt) => attempt.status === "fulfilled")).toHaveLength(1);
+  const rejected = attempts.find((attempt) => attempt.status === "rejected");
+  expect(String(rejected?.reason)).toContain("stay_promotion_unavailable");
+  expect(await tourist.query(api.resorts.get, { resortId: resort._id, onDate: today })).toMatchObject({
+    promos: expect.arrayContaining([expect.objectContaining({ id: small, used: true }), expect.objectContaining({ id: large, used: false })]),
+  });
+  expect(await tourist.query(api.resorts.quoteStay, { ...dates, promoId: small })).toMatchObject({ promotionUnavailable: true });
+  const second = await tourist.mutation(api.resorts.request, { ...dates, promoId: large });
+  await t.run((ctx) => ctx.db.patch("resortBookings", second, { promoId: undefined }));
+  expect(await tourist.query(api.resorts.quoteStay, { ...dates, promoId: large })).toMatchObject({ promotionUnavailable: true });
+});
+
 it("quotes a stay promotion, prevents double confirmation, and publishes a low review only after approval", async () => {
   const t = await seededBackend();
   const owner = await signInAs(t, "resort");

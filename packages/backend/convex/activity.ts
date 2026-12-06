@@ -27,6 +27,8 @@ const ACTION_LABELS: Record<string, string> = {
   "data.delete": "Record deleted",
   "data.reveal": "Hidden field viewed",
   "role.grant": "Role granted",
+  "user.reveal_details": "Personal details viewed",
+  "user.update_details": "Profile details updated",
   "refund.sent": "Cash-out sent",
   "refund.rejected": "Cash-out declined",
   "restaurant.set_status": "Restaurant status changed",

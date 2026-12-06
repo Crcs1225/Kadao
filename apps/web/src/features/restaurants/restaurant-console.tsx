@@ -5,7 +5,7 @@ import type { Id } from "@kadao/backend/dataModel";
 import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ImagePlus, Pencil, Plus, Trash2 } from "lucide-react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { useRef, useState } from "react";
 
 import { Alert, btn, field, PageHeader, Pill, Section } from "@/components/ui/console-ui";

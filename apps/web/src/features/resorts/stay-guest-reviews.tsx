@@ -3,12 +3,14 @@
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { usePaginatedQuery } from "convex/react";
-import { Maximize2, Star, X } from "lucide-react";
+import { Maximize2, Star } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState } from "react";
 
-import { card, LoadOlder } from "@/features/tourist/tourist-ui";
+import { btn } from "@/components/ui/console-ui";
+import { card } from "@/features/tourist/tourist-ui";
 import { Loading } from "@/components/ui/loading";
+import { StayPhotoViewer } from "./stay-photo-viewer";
 
 const PAGE_SIZE = 5;
 
@@ -19,6 +21,11 @@ export function StayGuestReviews({ resortId }: { resortId: Id<"resorts"> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const [photo, setPhoto] = useState<{ url: string; caption: string } | null>(null);
+  const [requestedPage, setRequestedPage] = useState(0);
+  const lastLoadedPage = Math.max(0, Math.ceil(reviews.length / PAGE_SIZE) - 1);
+  const page = Math.min(requestedPage, lastLoadedPage);
+  const visibleReviews = reviews.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const hasMore = page < lastLoadedPage || status === "CanLoadMore" || status === "LoadingMore";
 
   return (
     <section className={`${card} min-w-0 p-4 sm:p-6`} aria-labelledby="guest-reviews">
@@ -27,7 +34,7 @@ export function StayGuestReviews({ resortId }: { resortId: Id<"resorts"> }) {
       {status === "LoadingFirstPage" ? <Loading label="Loading reviews…" className="mt-4" /> :
         reviews.length === 0 ? <p className="mt-4 text-sm text-muted">No published reviews yet.</p> : (
           <ul className="mt-4 divide-y divide-line border-t border-line">
-            {reviews.map((review) => (
+            {visibleReviews.map((review) => (
               <li key={review.id} className="space-y-3 py-4 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <span role="img" aria-label={`${review.rating} out of 5 stars`} className="inline-flex gap-1">
@@ -72,23 +79,18 @@ export function StayGuestReviews({ resortId }: { resortId: Id<"resorts"> }) {
             ))}
           </ul>
         )}
-      <LoadOlder status={status} onLoad={() => loadMore(PAGE_SIZE)} label="Show more reviews" />
-      <dialog ref={dialog} aria-labelledby="guest-photo-title"
-        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-ink/95 p-4 text-white backdrop:bg-ink/90 sm:p-6"
-        onClose={() => { setPhoto(null); opener.current?.focus(); }}>
-        <div className="flex h-full min-h-0 flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <h3 id="guest-photo-title" className="font-bold">{photo?.caption ?? "Guest photo"}</h3>
-            <button type="button" onClick={() => dialog.current?.close()} aria-label="Close photo"
-              className="grid size-11 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25">
-              <X size={22} aria-hidden />
-            </button>
-          </div>
-          {photo && <div className="relative min-h-0 flex-1">
-            <Image src={photo.url} alt={photo.caption} fill unoptimized className="object-contain" sizes="100vw" />
-          </div>}
-        </div>
-      </dialog>
+      {reviews.length > 0 && (hasMore || page > 0) && (
+        <nav aria-label="Guest review pages" className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+          <button type="button" className={btn.outline} disabled={page === 0} onClick={() => setRequestedPage(page - 1)}>Previous</button>
+          <span className="text-sm text-muted" role="status">Page {page + 1}</span>
+          <button type="button" className={btn.outline} disabled={!hasMore || status === "LoadingMore"} onClick={() => {
+            setRequestedPage(page + 1);
+            if (page === lastLoadedPage) loadMore(PAGE_SIZE);
+          }}>{status === "LoadingMore" ? "Loading…" : "Next"}</button>
+        </nav>
+      )}
+      <StayPhotoViewer dialog={dialog} title={photo?.caption ?? "Guest photo"} photo={photo?.url}
+        onClose={() => { setPhoto(null); opener.current?.focus(); }} />
     </section>
   );
 }

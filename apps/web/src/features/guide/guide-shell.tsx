@@ -3,7 +3,7 @@
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 import { CalendarDays, ClipboardList, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 
 import { SignOutButton } from "@/features/auth/sign-out-button";

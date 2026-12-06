@@ -3,7 +3,7 @@
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 import { Bell, BedDouble, Building2, CalendarDays, Car, ChartNoAxesColumn, ClipboardList, KeyRound, LayoutDashboard, LogOut, MessageSquare, Settings } from "lucide-react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 
 import { MobileDrawer, NavDrawer } from "@/components/ui/mobile-drawer";

@@ -6,14 +6,15 @@ import { btn } from "@/components/ui/console-ui";
 const PAGE_SIZE = 10;
 
 /** More rows load on their own as the list scrolls near its end; the button stays as a fallback. */
-export function AdminLoadMore({ status, loadMore, label, searching = false }: {
+export function AdminLoadMore({ status, loadMore, label, searching = false, automatic = true }: {
   status: "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
   loadMore: (count: number) => void;
   label: string;
   searching?: boolean;
+  automatic?: boolean;
 }) {
   const size = searching ? 50 : PAGE_SIZE;
-  const ref = useAutoLoad(status, () => loadMore(size));
+  const ref = useAutoLoad(automatic ? status : "Exhausted", () => loadMore(size));
   if (status === "LoadingFirstPage" || status === "Exhausted") return null;
   return (
     <div ref={ref} className="border-t border-line px-5 py-4 sm:px-8">

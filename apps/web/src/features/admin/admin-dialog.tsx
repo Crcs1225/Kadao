@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { dialogContent } from "@/components/ui/dialog-styles";
 
 export function AdminDialog({ title, pending, onClose, children }: {
   title: string;
@@ -20,7 +21,7 @@ export function AdminDialog({ title, pending, onClose, children }: {
   return (
     <dialog ref={dialog} aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }}
-      className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-card border border-line bg-white p-6 text-ink shadow-soft backdrop:bg-ink/45">
+      className={`${dialogContent} max-w-2xl`}>
       <h2 id={titleId} className="mb-4 text-lg font-bold">{title}</h2>
       {children}
     </dialog>

@@ -9,4 +9,4 @@ coverage/
 *.pem
 
 # Local alternate Next.js development build
-apps/web/.next-local/
+apps/web/.next-*/

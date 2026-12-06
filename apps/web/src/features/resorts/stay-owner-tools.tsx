@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { dialogActions, dialogContent } from "@/components/ui/dialog-styles";
+
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useAction as useConvexAction, useMutation } from "convex/react";
@@ -45,7 +47,7 @@ function OwnerForm({ children, label, save, reset = false, onSuccess, onCancel }
   return (
     <form className="space-y-3" onSubmit={(event) => void submit(event)}>
       <fieldset disabled={busy} className="min-w-0 space-y-3">{children}</fieldset>
-      <div className="flex flex-wrap justify-end gap-2">{onCancel && <button type="button" className={btn.outline} disabled={busy} onClick={onCancel}>Cancel</button>}<button type="submit" className={btn.primary} disabled={busy}>{busy ? "Saving..." : label}</button></div>
+      <div className={dialogActions}>{onCancel && <button type="button" className={btn.outline} disabled={busy} onClick={onCancel}>Cancel</button>}<button type="submit" className={btn.primary} disabled={busy}>{busy ? "Saving..." : label}</button></div>
       {message && <p className="text-sm text-success" role="status">{message}</p>}
       {error && <Alert>{error}</Alert>}
     </form>
@@ -90,7 +92,7 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
             <div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-bold text-ink">{resort.name}</h2><Badge className="bg-primary-soft text-primary">{stayTypes[resort.stayType as keyof typeof stayTypes] ?? resort.stayType}</Badge></div>
             <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase tracking-wider text-muted">About the property</p><p className="mt-2 whitespace-pre-wrap text-sm text-ink">{resort.description || "Add a description to introduce your property to guests."}</p></div>
           </div>
-          <dialog ref={listingDialog} aria-labelledby="listing-dialog-title" className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-[2rem] border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+          <dialog ref={listingDialog} aria-labelledby="listing-dialog-title" className={`${dialogContent} max-w-xl`}>
             <div className="mb-6 flex items-center justify-between"><h2 id="listing-dialog-title" className="text-xl font-bold">Edit property profile</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => listingDialog.current?.close()}><X size={20} aria-hidden /></button></div>
             <OwnerForm label="Save listing" onSuccess={() => listingDialog.current?.close()} onCancel={() => listingDialog.current?.close()} save={(data) => saveListing({ stayType: value(data, "type") as keyof typeof stayTypes, name: value(data, "name"), description: value(data, "description") })}>
               <label className="block text-sm font-bold">Name<input name="name" defaultValue={resort.name} className={`${field} mt-1`} maxLength={120} required /></label>
@@ -103,7 +105,7 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
           <Badge className="bg-[#BDB2FF]/25 text-[#554398]">{resort.photoCount} {resort.photoCount === 1 ? "photo" : "photos"}</Badge>
           <p className="mt-4 text-sm text-muted">Add property photos and choose a profile image guests will see.</p>
           {resort.gallery?.length > 0 && <div className="mt-4 flex gap-2 overflow-x-auto">{resort.gallery.slice(0, 4).map((photo) => <img key={photo.id} src={photo.url} alt="Property" className="size-20 shrink-0 rounded-xl object-cover" />)}</div>}
-          <dialog ref={galleryDialog} aria-labelledby="gallery-dialog-title" onClose={() => { setPendingPhotos([]); setProfileError(""); }} className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-[2rem] border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+          <dialog ref={galleryDialog} aria-labelledby="gallery-dialog-title" onClose={() => { setPendingPhotos([]); setProfileError(""); }} className={`${dialogContent} max-w-2xl`}>
             <div className="mb-6 flex items-center justify-between"><h2 id="gallery-dialog-title" className="text-xl font-bold">Manage property photos</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => galleryDialog.current?.close()}><X size={20} aria-hidden /></button></div>
             <p className="text-sm text-muted">Select a saved photo as your business profile image. The first gallery photo is your cover.</p>
             {profileError && <Alert>{profileError}</Alert>}
@@ -138,7 +140,7 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
           </li>)}
         </ul>
         {!rooms.length && <p className="text-sm text-muted">Add your first room type.</p>}
-        <dialog ref={roomDialog} onClose={() => setEditingRoom(null)} aria-labelledby="room-dialog-title" className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-[2rem] border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+        <dialog ref={roomDialog} onClose={() => setEditingRoom(null)} aria-labelledby="room-dialog-title" className={`${dialogContent} max-w-2xl`}>
           <div className="mb-6 flex items-center justify-between gap-4">
             <h2 id="room-dialog-title" className="text-xl font-bold">{editingRoom ? "Edit room type" : "Add room type"}</h2>
             <button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => roomDialog.current?.close()}><X size={20} aria-hidden /></button>
@@ -147,7 +149,7 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
         </dialog>
       </Section> : null}
       {part === "rooms" ? <Section variant="admin" title="Stay promotions" action={<button type="button" className={btn.primary} onClick={() => { setDiscountType("percent"); setPromotionFormKey((key) => key + 1); promotionDialog.current?.showModal(); }}><Plus size={16} className="inline" aria-hidden /> New promotion</button>}>
-        <p className="mb-4 text-sm text-muted">The best eligible discount applies once per stay when all nights are within the promotion dates.</p>
+        <p className="mb-4 text-sm text-muted">Guests can choose one eligible promotion per stay and use each promotion once per account. All nights must fall within the promotion dates.</p>
         {removeError && <Alert>{removeError}</Alert>}
         {resort.promos.length ? <TableScroll label="Stay promotions">
           <table className="w-full min-w-[620px] text-left text-sm">
@@ -164,7 +166,7 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
             </tr>)}</tbody>
           </table>
         </TableScroll> : <p className="rounded-2xl bg-slate-50 p-5 text-sm text-muted">No promotions yet.</p>}
-        <dialog ref={promotionDialog} aria-labelledby="promotion-dialog-title" className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-[2rem] border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+        <dialog ref={promotionDialog} aria-labelledby="promotion-dialog-title" className={`${dialogContent} max-w-xl`}>
           <div className="mb-6 flex items-center justify-between gap-4"><h2 id="promotion-dialog-title" className="text-xl font-bold">New promotion</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => promotionDialog.current?.close()}><X size={20} aria-hidden /></button></div>
         <OwnerForm key={promotionFormKey} label="Add promotion" reset onSuccess={() => promotionDialog.current?.close()} onCancel={() => promotionDialog.current?.close()} save={(data) => addPromo({
           name: value(data, "name"),
@@ -231,7 +233,7 @@ function RoomEditor({ room, onDone }: { room?: Room; onDone: () => void }) {
         <p className="text-xs text-muted">Choose up to four JPEG, PNG or WebP photos under 900 KB each. New photos replace existing photos.</p>
       </fieldset>
       {error && <Alert>{error}</Alert>}
-      <div className="flex justify-end gap-2"><button type="button" className={btn.outline} disabled={busy} onClick={onDone}>Cancel</button><button type="submit" className={btn.primary} disabled={busy}>{busy ? "Saving..." : room ? "Save changes" : "Add room"}</button></div>
+      <div className={dialogActions}><button type="button" className={btn.outline} disabled={busy} onClick={onDone}>Cancel</button><button type="submit" className={btn.primary} disabled={busy}>{busy ? "Saving..." : room ? "Save changes" : "Add room"}</button></div>
     </form>
   );
 }
