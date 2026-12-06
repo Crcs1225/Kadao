@@ -95,7 +95,7 @@ export const createRide = idempotentMutation("bookings.createRide", {
         settingsVersion,
       },
       driverId: null,
-      tripCode: await uniqueTripCode(ctx),
+      tripCode: await uniqueTripCode(ctx, tenant._id),
     });
 
     if (args.returnAt === undefined || args.returnAt === null) return outboundId;
@@ -138,7 +138,7 @@ export const createRide = idempotentMutation("bookings.createRide", {
         settingsVersion: returnSettings.version,
       },
       driverId: null,
-      tripCode: await uniqueTripCode(ctx),
+      tripCode: await uniqueTripCode(ctx, tenant._id),
       returnOf: outboundId,
     });
     return outboundId;

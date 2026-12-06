@@ -76,6 +76,7 @@ export const tenantSettings = v.object({
     eventSettleDays: v.optional(v.number()),
     claimWindowHours: v.optional(v.number()),
     claimAnswerHours: v.optional(v.number()),
+    claimEscalateHours: v.optional(v.number()),
     inPersonConfirmHours: v.optional(v.number()),
   })),
   stays: v.optional(v.object({ settleDays: v.optional(v.number()) })),
@@ -773,6 +774,7 @@ export default defineSchema({
     .index("by_restaurantId_and_status", ["restaurantId", "status"])
     .index("by_restaurantId", ["restaurantId"])
     .index("by_tenantId", ["tenantId"])
+    .index("by_tenantId_and_code", ["tenantId", "code"])
     .index("by_riderToken", ["riderToken"]),
 
   /** The restaurant's own delivery riders. Delivery is offered only by restaurants with an active rider. */

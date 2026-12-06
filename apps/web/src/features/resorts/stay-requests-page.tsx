@@ -12,6 +12,7 @@ import { manilaToday, pesoExact } from "@/lib/format";
 
 import { selectedPhotos } from "./stay-photos";
 import { Loading } from "@/components/ui/loading";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export function StayRequestsPage() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
@@ -79,11 +80,12 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<"resortBookings">; 
 
 function CancelStay({ stayId, confirmed }: { stayId: Id<"resortBookings">; confirmed: boolean }) {
   const cancel = useMutation(api.resorts.cancelStay);
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <>
     <button type="button" className={button.outline} disabled={busy} onClick={async () => {
-      if (!window.confirm(confirmed ? "Cancel this stay with the property?" : "Withdraw this stay request?")) return;
+      if (!(await confirm({ title: confirmed ? "Cancel this stay with the property?" : "Withdraw this stay request?", confirmLabel: confirmed ? "Cancel stay" : "Withdraw request", cancelLabel: "Keep it", danger: true }))) return;
       setBusy(true);
       setError("");
       try {

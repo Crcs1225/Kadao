@@ -52,7 +52,7 @@ export const book = mutation({
         settingsVersion,
       },
       driverId: null,
-      tripCode: await uniqueTripCode(ctx),
+      tripCode: await uniqueTripCode(ctx, tenant._id),
     });
   },
 });

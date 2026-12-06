@@ -7,19 +7,34 @@ import { offerNext, scheduleDispatchDeadline } from "./dispatch";
 import { DAY_MS, localDate } from "./time";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const randomCode = () => "BLN-" + Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
+
+/** Random characters from CODE_CHARS, from the platform's secure random source. */
+export function randomCodeChars(length: number) {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  // 256 is a multiple of 32, so every character is equally likely.
+  return Array.from(bytes, (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
+}
+
+/** The town's short code on trip codes: "BLN" for Bolinao, otherwise the first three letters of the slug. */
+export function tripCodePrefix(slug: string) {
+  if (slug === "bolinao") return "BLN";
+  return (slug.replace(/[^a-z]/gi, "").slice(0, 3).toUpperCase() || "KDO").padEnd(3, "X");
+}
 
 /** Trip codes must be unique: drivers verify them offline. Retries, then lengthens the code. */
-export async function uniqueTripCode(ctx: QueryCtx): Promise<string> {
+export async function uniqueTripCode(ctx: QueryCtx, tenantId: Id<"tenants">): Promise<string> {
+  const tenant = await ctx.db.get("tenants", tenantId);
+  const prefix = tripCodePrefix(tenant?.slug ?? "");
   for (let attempt = 0; attempt < 8; attempt++) {
-    const code = randomCode();
+    const code = `${prefix}-${randomCodeChars(4)}`;
     const taken = await ctx.db
       .query("bookings")
       .withIndex("by_tripCode", (q) => q.eq("tripCode", code))
       .first();
     if (!taken) return code;
   }
-  return randomCode() + "-" + Date.now().toString(36).slice(-3).toUpperCase();
+  return `${prefix}-${randomCodeChars(4)}-${Date.now().toString(36).slice(-3).toUpperCase()}`;
 }
 
 /**

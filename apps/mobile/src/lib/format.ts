@@ -26,6 +26,7 @@ export function shortDateTime(ms: number) {
 }
 
 const MESSAGES: Record<string, string> = {
+  claim_escalation_closed: "It is too late to take this claim to Kadao.",
   account_needs_staff: "Driver, guide and business accounts are closed by Kadao. Contact Kadao to close yours.",
   account_has_active_bookings: "Finish or cancel your rides, orders, stays, tours and events that are still under way first.",
   account_has_open_claims: "Wait until your open refund claims and cash-out requests are decided.",

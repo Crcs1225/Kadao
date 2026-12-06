@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
 import { useAction } from "@/features/admin/use-action";
 import { peso } from "@/lib/format";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 /**
  * Decided 2026-12-01: the LGU approves fare tables and Kadao's fees in the app. Each draft shows
@@ -75,6 +76,7 @@ function Decision({ kind, version, title, detail, sentBack = false, children }: 
   kind: "fees" | "fares"; version: number; title: string; detail: string; sentBack?: boolean; children: React.ReactNode;
 }) {
   const approveFees = useMutation(api.fees.approve);
+  const confirm = useConfirm();
   const rejectFees = useMutation(api.fees.reject);
   const approveFares = useMutation(api.admin.approveFareTable);
   const rejectFares = useMutation(api.admin.rejectFareTable);
@@ -108,8 +110,8 @@ function Decision({ kind, version, title, detail, sentBack = false, children }: 
             Ordinance or resolution no. (optional)
             <input className={field} placeholder="e.g. SB Res. 2026-50" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={80} />
           </label>
-          <button type="button" className={btn.primary} disabled={pending} onClick={() => {
-            if (!window.confirm("Approve? It applies to new bookings from its effective date.")) return;
+          <button type="button" className={btn.primary} disabled={pending} onClick={async () => {
+            if (!(await confirm({ title: "Approve?", body: "It applies to new bookings from its effective date.", confirmLabel: "Approve" }))) return;
             void run(() => kind === "fees" ? approveFees({ version, resolutionRef: ref || undefined }) : approveFares({ version, approvalRef: ref || undefined }));
           }}>{pending ? "Saving…" : "Approve"}</button>
           <button type="button" className={btn.outline} disabled={pending} onClick={() => setMode("reject")}>Send back</button>

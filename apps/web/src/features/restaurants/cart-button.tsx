@@ -12,6 +12,7 @@ import { pesoExact } from "@/lib/format";
 import { useCart } from "./cart";
 import { cartLines } from "./restaurant-menu";
 import { Loading } from "@/components/ui/loading";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 /**
  * Cart icon with the number of dishes, opening the cart: change quantities, remove dishes, clear
@@ -58,6 +59,7 @@ function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { 
   const paused = launch?.services?.restaurants === false;
   const r = useQuery(api.restaurants.get, launch && !paused ? { tenantSlug, restaurantId } : "skip");
   const { qty, set, clear, cart } = useCart();
+  const confirm = useConfirm();
   if (paused) return (
     <p role="status" className="p-5 text-sm text-muted">Restaurant ordering is coming soon. Your cart will be here when it opens.</p>
   );
@@ -100,7 +102,7 @@ function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { 
             </li>
           ))}
         </ul>
-        <button type="button" className="mt-3 text-sm font-semibold text-danger underline" onClick={() => { if (window.confirm("Remove every dish from your cart?")) clear(); }}>Clear cart</button>
+        <button type="button" className="mt-3 text-sm font-semibold text-danger underline" onClick={async () => { if (await confirm({ title: "Remove every dish from your cart?", confirmLabel: "Clear cart", danger: true })) clear(); }}>Clear cart</button>
       </div>
       <footer className="shrink-0 space-y-3 border-t border-line px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <p className="flex justify-between text-base font-bold text-ink"><span>Subtotal</span><span className="tabular-nums">{pesoExact(subtotal)}</span></p>

@@ -55,6 +55,7 @@ export const OPS_SETTINGS: readonly OpsSetting[] = [
   { group: "restaurants", key: "eventSettleDays", section: REST, label: "Release event deposits after", hint: "Days after the event a held deposit goes to the place.", unit: "days", min: 0, max: 14 },
   { group: "restaurants", key: "claimWindowHours", section: REST, label: "Claims: file within", hint: "Hours after the order is served that a customer can file a refund claim.", unit: "hours", min: 1, max: 168 },
   { group: "restaurants", key: "claimAnswerHours", section: REST, label: "Claims: restaurant answers within", hint: "After this, the customer may take the claim to Kadao.", unit: "hours", min: 1, max: 168 },
+  { group: "restaurants", key: "claimEscalateHours", section: REST, label: "Claims: take to Kadao within", hint: "Hours after a decline (or after the restaurant's answer time ran out) that the customer can still ask Kadao to decide.", unit: "hours", min: 24, max: 720 },
   { group: "restaurants", key: "inPersonConfirmHours", section: REST, label: "Claims: refunded in person closes after", hint: "Unless the customer disputes it first.", unit: "hours", min: 1, max: 336 },
   { group: "fees", key: "depositPercent", section: "Stays", label: "Default stay deposit", hint: "For places that have not set their own deposit.", unit: "percent", min: 0, max: 100 },
   { group: "stays", key: "settleDays", section: "Stays", label: "Release stay deposits after", hint: "Days after check-out a held deposit goes to the place.", unit: "days", min: 0, max: 14 },

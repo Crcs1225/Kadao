@@ -81,3 +81,15 @@ it("scopes account reads and changes and returns the linked records for each rol
   await expect(driver.query(api.dispatch.driverHome, { onDate: new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10) }))
     .resolves.toMatchObject({ checkedIn: false, driver: { name: "Updated Driver" } });
 });
+
+it("the super admin can suspend an admin; an admin cannot, and nobody manages a super admin", async () => {
+  const t = await seededBackend();
+  const superAdmin = await signInAs(t, "superadmin");
+  const admin = await signInAs(t, "admin");
+  const adminId = (await t.run((ctx) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "admin")).unique()))!._id;
+  const superId = (await t.run((ctx) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "superadmin")).unique()))!._id;
+  await expect(admin.mutation(api.adminUsers.update, { profileId: superId, suspended: true })).rejects.toThrow(/forbidden/);
+  await superAdmin.mutation(api.adminUsers.update, { profileId: adminId, suspended: true });
+  expect((await t.run((ctx) => ctx.db.get("profiles", adminId)))!.suspended).toBe(true);
+  await expect(superAdmin.mutation(api.adminUsers.update, { profileId: superId, suspended: true })).rejects.toThrow(/forbidden/);
+});

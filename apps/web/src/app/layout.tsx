@@ -5,6 +5,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 
+import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import { PageLoading } from "@/components/ui/loading";
 import { publicSiteUrl } from "@/lib/site-url";
 import { ConvexAuthNextjsServerProvider } from "@/lib/convex-auth";
@@ -33,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${jakarta.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <Suspense fallback={<PageLoading fullScreen />}>
-          <WebAuthProvider>{children}</WebAuthProvider>
+          <WebAuthProvider><ConfirmProvider>{children}</ConfirmProvider></WebAuthProvider>
         </Suspense>
       </body>
     </html>

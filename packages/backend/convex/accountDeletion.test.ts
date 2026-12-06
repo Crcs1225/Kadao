@@ -43,3 +43,15 @@ describe("account deletion", () => {
     await expect(me.mutation(api.me.deleteAccount, { confirm: "yes" })).rejects.toThrow();
   });
 });
+
+describe("download my data", () => {
+  it("exports the person's own details and records, without internal fields", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const data = await tourist.query(api.me.exportData, {});
+    expect(data.account).toMatchObject({ username: "tourist", roles: expect.arrayContaining(["tourist"]) });
+    expect(Array.isArray(data.rides)).toBe(true);
+    const text = JSON.stringify(data);
+    expect(text).not.toMatch(/"touristId"|"tenantId"|"clerkTokenIdentifier"|"uploadBudget"/);
+  });
+});

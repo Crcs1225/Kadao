@@ -3,9 +3,9 @@ import { clerkIssuer } from "./lib/authEnvironment";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 
-import { components } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
+import { env, internalAction, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
 import { role, tenantSettings } from "./schema";
 import { audit } from "./lib/audit";
@@ -348,6 +348,9 @@ export const deleteAccount = mutation({
       await ctx.db.delete("notifications", n._id);
     }
     if (me.photoId) await ctx.storage.delete(me.photoId);
+    // A Clerk sign-in is deleted at Clerk too (when the deployment has its Backend API key).
+    const clerkSubject = me.clerkTokenIdentifier?.split("|").at(-1);
+    if (clerkSubject && /^user_[A-Za-z0-9]+$/.test(clerkSubject)) await ctx.scheduler.runAfter(0, internal.me.deleteClerkUser, { subject: clerkSubject });
     await ctx.db.replace("profiles", me._id, {
       tenantId: me.tenantId,
       userId: null,
@@ -360,6 +363,86 @@ export const deleteAccount = mutation({
       deletedAt: Date.now(),
     });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "account.deleted", entity: "profiles", entityId: me._id });
+    return null;
+  },
+});
+
+// ───────────────────────── data export ─────────────────────────
+
+const EXPORT_ROWS = 500;
+/** Internal or other people's fields left out of a person's own export. */
+const NOT_EXPORTED = new Set(["tenantId", "touristId", "profileId", "userId", "clerkTokenIdentifier", "uploadBudget", "riderToken", "tripCodeFailures", "tripCodeLockedUntil", "photoId", "photos", "requestHash"]);
+
+function exported<T extends { _id: string; _creationTime: number }>(doc: T) {
+  const out: Record<string, unknown> = { id: doc._id, createdAt: new Date(doc._creationTime).toISOString() };
+  for (const [key, value] of Object.entries(doc)) {
+    if (key !== "_id" && key !== "_creationTime" && !NOT_EXPORTED.has(key)) out[key] = value;
+  }
+  return out;
+}
+
+/**
+ * "Download my data" (Data Privacy Act right of access): the signed-in person's own details and
+ * records as JSON — bookings, orders, stays, tours, events, claims, credit, cash-outs, favourites,
+ * SOS alerts and notifications. Up to 500 of each, newest first.
+ */
+export const exportData = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireProfile(ctx);
+    const mine = <T extends { _id: string; _creationTime: number }>(rows: T[]) => rows.map(exported);
+    const [rides, orders, stays, guideBookings, events, claims, ledger, cashOuts, notifications, sos] = await Promise.all([
+      ctx.db.query("bookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
+      ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
+      ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
+      ctx.db.query("guideBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
+      ctx.db.query("restaurantEvents").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
+      ctx.db.query("restaurantClaims").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
+      ctx.db.query("ledgerEntries").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS),
+      ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS),
+      ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS),
+      ctx.db.query("sosEvents").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS),
+    ]);
+    const favorites = [];
+    for (const kind of ["stay", "restaurant", "dish", "tour", "guide"] as const) {
+      favorites.push(...await ctx.db.query("favorites").withIndex("by_profileId_and_kind", (q) => q.eq("profileId", me._id).eq("kind", kind)).take(EXPORT_ROWS));
+    }
+    return {
+      exportedAt: new Date().toISOString(),
+      account: {
+        username: me.username, name: me.name, phone: me.phone, roles: me.roles, birthday: me.birthday ?? null,
+        address: me.address ?? null, emergencyContact: me.emergencyContact ?? null, hasPhoto: me.photoId !== undefined,
+        createdAt: new Date(me._creationTime).toISOString(),
+      },
+      credit: { balance: await availableCredit(ctx, me._id), entries: mine(ledger) },
+      rides: mine(rides),
+      restaurantOrders: mine(orders),
+      stays: mine(stays),
+      guideBookings: mine(guideBookings),
+      restaurantEvents: mine(events),
+      refundClaims: mine(claims),
+      // Payout details are the person's own; only the last digits are kept in the file.
+      cashOuts: cashOuts.map((r) => ({ ...exported(r), payout: { method: r.payout.method, accountName: r.payout.accountName, accountNumber: `••••${r.payout.accountNumber.slice(-4)}` } })),
+      favorites: mine(favorites),
+      sosAlerts: mine(sos),
+      notifications: mine(notifications),
+    };
+  },
+});
+
+/** Delete the person's Clerk user after they deleted their Kadao account. Without a key it only logs. */
+export const deleteClerkUser = internalAction({
+  args: { subject: v.string() },
+  returns: v.null(),
+  handler: async (_ctx, { subject }) => {
+    const key = env.CLERK_SECRET_KEY;
+    if (!key) {
+      console.warn("CLERK_SECRET_KEY is not set: the Clerk user of a deleted account was not deleted.");
+      return null;
+    }
+    const response = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(subject)}`, { method: "DELETE", headers: { Authorization: `Bearer ${key}` } });
+    // 404: already gone. Anything else is retried by hand from the logs.
+    if (!response.ok && response.status !== 404) throw new Error(`Clerk user deletion failed with HTTP ${response.status}`);
     return null;
   },
 });

@@ -8,6 +8,7 @@ import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 
 import { useCart } from "./cart";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export type RestaurantDetail = NonNullable<FunctionReturnType<typeof api.restaurants.get>>;
 type Dish = RestaurantDetail["menu"][number];
@@ -26,9 +27,10 @@ function DishPhoto({ url, name }: { url: string | null; name: string }) {
 
 function Stepper({ r, dish }: { r: RestaurantDetail; dish: Dish }) {
   const { qty, set, conflicts, cart } = useCart();
+  const confirm = useConfirm();
   const n = qty(r._id, dish._id);
-  const change = (next: number) => {
-    if (next > n && conflicts(r._id) && !window.confirm(`Your cart has dishes from ${cart?.restaurantName}. Start a new cart for ${r.name}?`)) return;
+  const change = async (next: number) => {
+    if (next > n && conflicts(r._id) && !(await confirm({ title: `Start a new cart for ${r.name}?`, body: `Your cart has dishes from ${cart?.restaurantName}. They will be removed.`, confirmLabel: "Start a new cart" }))) return;
     set(r, dish._id, next);
   };
   if (n === 0) {

@@ -97,7 +97,8 @@ function ClaimStatus({ claim: c, now }: { claim: Claim; now: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const status = CLAIM_STATUS[c.status]!;
-  const canEscalate = c.status === "declined" || c.status === "in_person" || (c.status === "open" && now >= c.answerBy);
+  const inTime = c.escalateUntil === null || now <= c.escalateUntil;
+  const canEscalate = inTime && (c.status === "declined" || c.status === "in_person" || (c.status === "open" && now >= c.answerBy));
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);

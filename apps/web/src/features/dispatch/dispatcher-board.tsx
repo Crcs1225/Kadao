@@ -16,6 +16,7 @@ import { errorText } from "@/lib/errors";
 import { manilaToday } from "@/lib/format";
 import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
 import { PageLoading } from "@/components/ui/loading";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 const pickupDateTime = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -31,6 +32,7 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
   const startTrip = useMutation(api.dispatch.startTripForDriver);
   const endTrip = useMutation(api.dispatch.endTripForDriver);
   const cancelTrip = useMutation(api.dispatch.cancelTripForDriver);
+  const confirm = useConfirm();
   const [tripCode, setTripCode] = useState("");
   const [cashReceived, setCashReceived] = useState(false);
   const [pending, setPending] = useState(false);
@@ -87,8 +89,8 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
         <button
           type="button"
           disabled={pending}
-          onClick={() => {
-            if (!window.confirm("The driver can't make this pickup? The trip goes to the next driver in line and counts as a cancel for this driver.")) return;
+          onClick={async () => {
+            if (!(await confirm({ title: "The driver can't make this pickup?", body: "The trip goes to the next driver in line and counts as a cancel for this driver.", confirmLabel: "Give the trip back", danger: true }))) return;
             setPending(true);
             onAction(() => cancelTrip({ bookingId: trip.bookingId }).finally(() => setPending(false)));
           }}
