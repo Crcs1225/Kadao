@@ -39,18 +39,27 @@ export function PlatformHealth() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
+    let disposed = false;
+    const timeout = window.setTimeout(() => controller.abort(), 10_000);
     const update = (status: Check["status"], detail: string) => {
-      if (!controller.signal.aborted) setEndpoint({ id: "endpoint", label: "Public Bolinao health endpoint", status, detail });
+      if (!disposed) setEndpoint({ id: "endpoint", label: "Public Bolinao health endpoint", status, detail });
     };
-    void fetch("/healthz", { cache: "no-store", signal }).then(async (response) => {
+    void fetch("/healthz", { cache: "no-store", signal: controller.signal }).then(async (response) => {
       const payload: unknown = await response.json();
       const status = payload && typeof payload === "object" && "status" in payload ? payload.status : null;
       if (response.ok && status === "ready") update("ready", "The web endpoint reached Convex and reports pilot readiness.");
       else if (response.status === 503 && status === "setup_required") update("setup", "The web endpoint reached Convex. Bolinao pilot setup is incomplete.");
+      else if (response.status === 503 && status === "backend_unavailable") update("failed", "The web endpoint could not read readiness from Convex.");
       else update("failed", `The public health endpoint returned an unexpected response (HTTP ${response.status}).`);
-    }).catch(() => update("failed", "The public health endpoint did not respond with valid health data."));
-    return () => controller.abort();
+    }).catch(() => update("failed", controller.signal.aborted
+      ? "The public health endpoint timed out."
+      : "The public health endpoint did not respond with valid health data."))
+      .finally(() => window.clearTimeout(timeout));
+    return () => {
+      disposed = true;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [refresh]);
 
   const checks = health && !(health instanceof Error) ? health.checks : [];
@@ -61,7 +70,8 @@ export function PlatformHealth() {
         <p className="text-sm text-muted">Read-only checks for setup, data, and the backend connection. They do not place bookings or test live payments.</p>
         {health instanceof Error && <p role="alert" className="text-sm text-danger">The admin health API could not load. Check the deployment and Convex logs.</p>}
         {health === undefined && <p role="status" className="text-sm text-muted">Checking tenant setup…</p>}
-        <button type="button" className={btn.outline} onClick={() => { setEndpoint(null); setRefresh((value) => value + 1); }}>
+        {!endpoint && <p role="status" className="text-sm text-muted">Checking the public endpoint?</p>}
+        <button type="button" disabled={!endpoint} className={btn.outline} onClick={() => { setEndpoint(null); setRefresh((value) => value + 1); }}>
           Recheck public endpoint
         </button>
       </Card>
@@ -77,7 +87,7 @@ export function PlatformHealth() {
                   <Pill tone={badge.tone}>{badge.label}</Pill>
                 </div>
                 <p className="text-sm text-muted">{check.detail}</p>
-                {action && check.status === "setup" && <Link href={action.href} className={btn.outline}>{action.label}</Link>}
+                {action && (check.status === "setup" || check.status === "failed") && <Link href={action.href} className={btn.outline}>{action.label}</Link>}
               </Card>
             </li>
           );

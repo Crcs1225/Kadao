@@ -1,4 +1,4 @@
-import { certificateValid, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
+import { canBookOnline, certificateValid, guideListable, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
 import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -10,6 +10,7 @@ import { requirePermission } from "./lib/auth";
 import { notifyActiveRoles } from "./lib/notify";
 import { takeDriverOffDuty } from "./lib/dispatch";
 import { ridePlaces, routeEntries, terminalPlace } from "./lib/rideRoutes";
+import { isStayDate } from "./lib/stayInventory";
 import { enabledServices, fareTableFor, settingsInForce } from "./lib/tenant";
 import { launchService } from "./schema";
 import { localDate } from "./lib/time";
@@ -36,7 +37,7 @@ export const platformHealth = query({
   returns: v.object({ tenant: v.string(), checks: v.array(healthCheck) }),
   handler: async (ctx, { onDate }) => {
     const admin = await requirePermission(ctx, "data:browse");
-    assertDate(onDate);
+    if (!isStayDate(onDate)) throw new ConvexError({ code: "invalid_date" });
     const tenant = await ctx.db.get("tenants", admin.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
     const services = enabledServices(tenant);
@@ -54,12 +55,16 @@ export const platformHealth = query({
       }
     }
 
-    const settings = () => settingsInForce(ctx, tenant!, onDate);
+    const settings = settingsInForce(ctx, tenant, onDate);
+    const candidateLimit = 25;
+    const missingCandidate = (count: number, detail: string): HealthResult => count > candidateLimit
+      ? { status: "failed", detail: "The first 25 records did not pass. Inspect the remaining records in the module." }
+      : setup(detail);
     const settingsMissing = { code: "no_settings_in_force", detail: "Publish an operations version effective on this date." };
     const checks = await Promise.all([
-      inspect("settings", "Operations settings", async () => ready(`Version ${(await settings()).version} is in force.`), settingsMissing),
+      inspect("settings", "Operations settings", async () => ready(`Version ${(await settings).version} is in force.`), settingsMissing),
       inspect("fees", "Kadao fees", async () => {
-        const { feeVersion } = await settings();
+        const { feeVersion } = await settings;
         return feeVersion === null
           ? setup("No approved fee schedule is in force. Bookings use the fees in the operations version.")
           : ready(`Approved fee schedule v${feeVersion} is in force.`);
@@ -77,25 +82,40 @@ export const platformHealth = query({
           ? ready(`${terminal.name} has a ride queue and a tour queue.`)
           : { status: "failed", detail: "The active terminal is missing a valid ride or tour queue." };
       }),
-      inspect("drivers", "Approved drivers", async () => {
+      inspect("drivers", "Driver dispatch setup", async () => {
         if (!services.rides && !services.tours) return paused();
-        const driver = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).first();
-        return driver ? ready("At least one driver is approved.") : setup("Approve a driver before opening dispatch.");
+        const drivers = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(candidateLimit + 1);
+        for (const driver of drivers.slice(0, candidateLimit)) {
+          const profile = await ctx.db.get("profiles", driver.profileId);
+          if (profile && profile.tenantId === tenant._id && !profile.suspended && profile.activeRole === "driver") {
+            return ready("At least one approved driver has an active driver profile. Queue check-ins vary throughout the day.");
+          }
+        }
+        return missingCandidate(drivers.length, "Approve a driver and verify their account is active in the driver console.");
       }),
-      inspect("stays", "Stay listings", async () => {
+      inspect("stays", "Online stay setup", async () => {
         if (!services.stays) return paused();
-        const resort = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
-        return resort ? ready("At least one stay is listed.") : setup("Add the first stay listing.");
+        const resorts = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(candidateLimit + 1);
+        for (const resort of resorts.slice(0, candidateLimit)) {
+          if (!resort.ownerId || !canBookOnline(verificationTier(resort.permit, onDate))) continue;
+          const owner = await ctx.db.get("profiles", resort.ownerId);
+          if (!owner || owner.tenantId !== tenant._id || owner.suspended || !owner.roles.includes("resort")) continue;
+          const room = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).first();
+          if (room?.tenantId === tenant._id) return ready("At least one verified stay has an active owner and a room configured.");
+        }
+        return missingCandidate(resorts.length, "Add a room to a verified stay with an active owner to enable online bookings.");
       }),
       inspect("restaurants", "Restaurant listings", async () => {
         if (!services.restaurants) return paused();
         const listing = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).first();
         return listing ? ready("At least one restaurant is approved.") : setup("Approve the first restaurant or set the service to Coming soon.");
       }),
-      inspect("guides", "Guide approvals", async () => {
+      inspect("guides", "Public guide listings", async () => {
         if (!services.guides) return paused();
-        const guide = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).first();
-        return guide ? ready("At least one guide is approved.") : setup("Approve the first guide or set the service to Coming soon.");
+        const guides = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(candidateLimit + 1);
+        return guides.slice(0, candidateLimit).some((guide) => guide.visible && guideListable(guide, onDate))
+          ? ready("At least one approved guide is visible and has a valid certificate.")
+          : missingCandidate(guides.length, "Publish an approved guide with a valid certificate or set the service to Coming soon.");
       }),
       inspect("tours", "Tour packages", async () => {
         if (!services.tours) return paused();
