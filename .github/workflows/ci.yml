@@ -98,6 +98,11 @@ jobs:
             echo "::error::Configure CONVEX_DEPLOY_KEY and NETLIFY_BUILD_HOOK before releasing."
             exit 1
           fi
+          if [[ -n "$CONVEX_DEV_DEPLOY_KEY" && "$CONVEX_DEV_DEPLOY_KEY" != dev:* ]]; then
+            # A preview key (preview:...) would create a separate preview deployment named "main" instead.
+            echo "::error::CONVEX_DEV_DEPLOY_KEY must be the dev deployment's own deploy key (it starts with dev:)."
+            exit 1
+          fi
           if [[ -n "$CONVEX_DEV_DEPLOY_KEY" ]]; then
             echo "Deploying the backend to the dev deployment first."
             CONVEX_DEPLOY_KEY="$CONVEX_DEV_DEPLOY_KEY" npm run deploy -w @kadao/backend -- --yes

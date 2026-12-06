@@ -10,7 +10,7 @@ The web app is an npm workspace in this repository. Netlify's maintained Next.js
 
 ## Automatic production releases
 
-Create a Netlify build hook for `main` and save its URL in the GitHub repository's Actions secret `NETLIFY_BUILD_HOOK`. Save a deploy key scoped to the production Convex deployment in the Actions secret `CONVEX_DEPLOY_KEY`. Save a deploy key for the **dev** Convex deployment (Convex dashboard, dev deployment, Settings, deploy keys) in `CONVEX_DEV_DEPLOY_KEY`.
+Create a Netlify build hook for `main` and save its URL in the GitHub repository's Actions secret `NETLIFY_BUILD_HOOK`. Save a deploy key scoped to the production Convex deployment in the Actions secret `CONVEX_DEPLOY_KEY`. Save a deploy key for the **dev** Convex deployment (Convex dashboard, dev deployment, Settings, deploy keys) in `CONVEX_DEV_DEPLOY_KEY`. It starts with `dev:`; a preview key (`preview:`) is refused, because it would create a separate preview deployment instead of updating dev.
 
 The CI workflow checks each push to `main`, deploys Convex to the dev deployment and then to production (dev is the staging step: if dev refuses the push, for example a schema that does not fit its data, production is not touched), then sends the checked commit SHA to Netlify. Netlify skips automatic Git-triggered production builds and checks that the build hook's commit matches the checkout. If another commit lands before Netlify checks out the requested release, that build fails and the newer commit gets its own release after CI passes. Pull request previews still use the regular Webpack build.
 
