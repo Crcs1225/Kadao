@@ -29,6 +29,7 @@ export function GuideDashboard() {
   const updateProfile = useMutation(api.guides.updateProfile);
 
   if (d === undefined) return <PageLoading />;
+  if (d === null) return <p role="status" className="rounded-card bg-white p-6 text-ink">No guide profile is linked to this account yet. Contact the Kadao administrator to finish setup.</p>;
 
   const statusNote =
     d.status === "pending"

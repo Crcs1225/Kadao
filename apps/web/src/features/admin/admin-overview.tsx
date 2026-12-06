@@ -1,3 +1,4 @@
+import { useConsoleReadiness } from "@/features/auth/console-readiness";
 import { api } from "@kadao/backend/api";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import { ArrowRight, Banknote, CalendarCheck, Pencil, Settings, ShieldAlert, TrendingUp, UserCheck, Users, Wallet } from "lucide-react";
@@ -30,8 +31,9 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
   const [openedReportId, setOpenedReportId] = useState<AdminReport["_id"] | null>(null);
   const onDate = manilaToday();
   const fares = useQuery(api.admin.fareTables, { onDate });
-  const operations = useQuery(api.dispatch.board, { onDate });
-  const metrics = useQuery(api.lgu.dashboard, { onDate });
+  const readiness = useConsoleReadiness();
+  const operations = useQuery(api.dispatch.board, readiness?.settingsReady && readiness.terminalReady ? { onDate } : "skip");
+  const metrics = useQuery(api.lgu.dashboard, readiness?.settingsReady ? { onDate } : "skip");
   const sales = useQuery(api.sales.summary, { days: 1, onDate });
   const today = metrics?.bookingsPerDay.find((day) => day.date === onDate);
   const yesterday = metrics?.bookingsPerDay.at(-2);
@@ -58,6 +60,7 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
 
   return (
     <div className="space-y-8">
+      {readiness && (!readiness.settingsReady || !readiness.terminalReady) && <p role="status" className="rounded-card bg-white p-4 text-sm text-muted">Some metrics will appear after operations and terminal setup.</p>}
       <section aria-label="Operational metrics" className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
         <DashboardMetric label="Total Bookings Today" value={todayBookings?.toLocaleString("en-PH") ?? "—"} caption={bookingChange === null ? "Manila time" : <><span className={bookingChange < 0 ? "text-danger" : "text-success"}>{bookingChange < 0 ? "↓" : bookingChange > 0 ? "↑" : ""}{Math.abs(bookingChange)}%</span> vs yesterday</>} icon={<CalendarCheck className="size-12 rounded-2xl bg-primary-soft p-3 text-primary" />} />
         <DashboardMetric label="Active Drivers Online" value={activeIds?.size.toLocaleString("en-PH") ?? "—"} caption={capacity === null ? "On duty" : `${capacity}% of approved`} icon={<Users className="size-12 rounded-2xl bg-accent/25 p-3 text-ink" />} />

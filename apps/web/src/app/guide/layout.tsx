@@ -1,3 +1,4 @@
+import { ConsoleSessionGate } from "@/features/auth/console-session-gate";
 import type { Metadata } from "next";
 
 import { GuideShell } from "@/features/guide/guide-shell";
@@ -6,5 +7,5 @@ export const metadata: Metadata = { robots: { index: false, follow: false }, tit
 
 /** Local guide area on the web: certificate, availability, rates, requests and reviews. */
 export default function GuideLayout({ children }: { children: React.ReactNode }) {
-  return <GuideShell>{children}</GuideShell>;
+  return <ConsoleSessionGate><GuideShell>{children}</GuideShell></ConsoleSessionGate>;
 }

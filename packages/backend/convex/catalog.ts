@@ -14,15 +14,16 @@ const tenantArgs = { tenantSlug: v.string(), onDate: v.string() };
 /** Public launch status used by the catalog and production readiness check. */
 export const launchStatus = query({
   args: { tenantSlug: v.string() },
-  returns: v.object({ tenantReady: v.boolean(), settingsReady: v.boolean(), faresReady: v.boolean(), demoPaymentsAvailable: v.boolean() }),
+  returns: v.object({ tenantReady: v.boolean(), settingsReady: v.boolean(), faresReady: v.boolean(), terminalReady: v.boolean(), demoPaymentsAvailable: v.boolean() }),
   handler: async (ctx, { tenantSlug }) => {
     const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", tenantSlug)).unique();
     const today = localDate(Date.now());
-    const [settingsReady, faresReady] = tenant ? await Promise.all([
+    const [settingsReady, faresReady, terminalReady] = tenant ? await Promise.all([
       settingsInForce(ctx, tenant, today).then(() => true, (error: unknown) => absentLaunchRecord(error, "no_settings_in_force")),
       fareTableFor(ctx, tenant._id, today).then(() => true, (error: unknown) => absentLaunchRecord(error, "no_fare_table_in_force")),
-    ]) : [false, false];
-    return { tenantReady: tenant !== null, settingsReady, faresReady, demoPaymentsAvailable: demoPaymentsEnabled() };
+      ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first().then(Boolean),
+    ]) : [false, false, false];
+    return { tenantReady: tenant !== null, settingsReady, faresReady, terminalReady, demoPaymentsAvailable: demoPaymentsEnabled() };
   },
 });
 

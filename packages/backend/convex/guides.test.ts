@@ -1,5 +1,5 @@
 import { pesos } from "@kadao/core";
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
 import { api, internal } from "./_generated/api";
@@ -83,7 +83,13 @@ describe("P2-01 guides: verification and listing", () => {
     const { t, lorna } = await setup();
     await lorna.mutation(api.guides.submitCertificate, { number: "BOL-G2027-011", expiresOn: plusDays(400) });
     expect(await guideNamed(t, "Lorna Castro")).toBeUndefined();
-    expect((await lorna.query(api.guides.dashboard, { onDate: today() })).status).toBe("pending");
+    expect((await lorna.query(api.guides.dashboard, { onDate: today() }))?.status).toBe("pending");
+  });
+
+  it("returns an empty dashboard when the guide account has no linked listing", async () => {
+    const { t, lorna, lornaId } = await setup();
+    await t.run((ctx) => ctx.db.delete("guides", lornaId));
+    expect(await lorna.query(api.guides.dashboard, { onDate: today() })).toBeNull();
   });
 });
 
@@ -123,10 +129,11 @@ describe("P2-02 guide booking", () => {
       await expect(lorna.mutation(api.guides.respond, { guideBookingId: early, accept: true })).rejects.toThrow(/request_expired/);
       const id = await tourist.mutation(api.guides.request, { guideId: lornaId, date: today(), startTime: "09:00", groupSize: 3, request: hourly(4, true), note: "Kids aged 8 and 10." });
       const dash = await lorna.query(api.guides.dashboard, { onDate: today() });
+      assert(dash);
       expect(dash.requests).toEqual(expect.arrayContaining([expect.objectContaining({ _id: id, touristFirstName: "Marc", note: "Kids aged 8 and 10." })]));
       await lorna.mutation(api.guides.respond, { guideBookingId: id, accept: true, itinerary: "Patar 9:00, lighthouse 11:00, lunch, cave 14:00." });
       expect((await tourist.query(api.guides.myBookings, {}))[0]).toMatchObject({ status: "accepted", itinerary: "Patar 9:00, lighthouse 11:00, lunch, cave 14:00." });
-      expect((await lorna.query(api.guides.dashboard, { onDate: today() })).calendar[0]).toEqual({ date: today(), state: "booked" });
+      expect((await lorna.query(api.guides.dashboard, { onDate: today() }))?.calendar[0]).toEqual({ date: today(), state: "booked" });
       await expect(lorna.mutation(api.guides.setDay, { date: today(), available: false })).rejects.toThrow(/day_booked/);
       await expect(tourist.mutation(api.guides.review, { guideBookingId: id, rating: 5, comment: "" })).rejects.toThrow(/cannot_rate/);
       await expect(lorna.mutation(api.guides.complete, { guideBookingId: id })).rejects.toThrow(/cannot_complete/);
@@ -137,6 +144,7 @@ describe("P2-02 guide booking", () => {
       await tourist.mutation(api.guides.review, { guideBookingId: id, rating: 5, comment: "Great with the kids." });
       await expect(tourist.mutation(api.guides.review, { guideBookingId: id, rating: 4, comment: "" })).rejects.toThrow(/already_rated/);
       const after = await lorna.query(api.guides.dashboard, { onDate: today() });
+      assert(after);
       expect(after.toursServed).toBe(19);
       expect(after.monthEarnings).toBe(pesos(1850));
       await lorna.mutation(api.guides.replyReview, { reviewId: after.reviews[0]!._id, reply: "Salamat!" });

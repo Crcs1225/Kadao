@@ -7,5 +7,5 @@ import { PublicCatalogGate } from "@/features/site/public-catalog-gate";
 export const instant = false;
 
 export default function Page() {
-  return <Suspense fallback={<Loading />}><PublicCatalogGate needsPricing fallback={<p role="status" className="rounded-card bg-white p-6 text-ink">Ride booking will open once the official fares and booking settings are ready.</p>}><BookRidePage /></PublicCatalogGate></Suspense>;
+  return <Suspense fallback={<Loading />}><PublicCatalogGate needsPricing needsTerminal fallback={<p role="status" className="rounded-card bg-white p-6 text-ink">Ride booking will open once the official fares and booking settings are ready.</p>}><BookRidePage /></PublicCatalogGate></Suspense>;
 }

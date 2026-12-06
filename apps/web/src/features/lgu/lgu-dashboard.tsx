@@ -1,5 +1,6 @@
 "use client";
 
+import { ConsoleSetupGate } from "@/features/auth/console-readiness";
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 
@@ -13,6 +14,10 @@ import { LguApprovals } from "./lgu-approvals";
 
 /** D-11: read-only LGU view. No tourist names or contact details reach this page. */
 export function LguDashboard() {
+  return <ConsoleSetupGate><LguDashboardContent /></ConsoleSetupGate>;
+}
+
+function LguDashboardContent() {
   const d = useQuery(api.lgu.dashboard, { onDate: manilaToday() });
   if (d === undefined) return <PageLoading />;
   const m = d.metrics;

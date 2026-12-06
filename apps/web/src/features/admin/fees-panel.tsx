@@ -1,5 +1,6 @@
 "use client";
 
+import { ConsoleSetupGate } from "@/features/auth/console-readiness";
 import { api } from "@kadao/backend/api";
 import { FEE_SETTINGS, feeProblems, type FeeValues } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
@@ -19,6 +20,10 @@ const STATUS = { pending: { label: "Waiting for the LGU", tone: "warning" }, app
  * an LGU account approves them in its console. The admin can read them here.
  */
 export function FeesPanel() {
+  return <ConsoleSetupGate><FeesPanelContent /></ConsoleSetupGate>;
+}
+
+function FeesPanelContent() {
   const data = useQuery(api.fees.page, {});
   if (data === undefined) return <PageLoading />;
   const pending = data.versions.find((v) => v.status === "pending");

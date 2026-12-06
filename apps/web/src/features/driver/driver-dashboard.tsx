@@ -1,5 +1,6 @@
 "use client";
 
+import { ConsoleSetupGate } from "@/features/auth/console-readiness";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
@@ -34,7 +35,7 @@ const cashToCollect = (trip: Pick<Trip, "fare" | "overtime">) => trip.fare + (tr
 export function DriverDashboard() {
   const account = useQuery(api.dispatch.driverAccount, {});
   if (account === undefined) return <PageLoading />;
-  if (account?.status === "approved") return <DriverHome />;
+  if (account?.status === "approved") return <ConsoleSetupGate terminal><DriverHome /></ConsoleSetupGate>;
   const copy =
     account?.status === "pending"
       ? { title: "Application under review", body: "The TODA and the Kadao admin are checking your documents. You can receive bookings once you are approved." }

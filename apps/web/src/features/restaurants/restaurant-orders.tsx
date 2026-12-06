@@ -1,5 +1,6 @@
 "use client";
 
+import { ConsoleSetupGate } from "@/features/auth/console-readiness";
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { Id } from "@kadao/backend/dataModel";
@@ -38,6 +39,10 @@ const LABEL: Record<string, string> = {
 
 /** P2-13: the restaurant's pre-orders. Customers appear by first name only. */
 export function RestaurantOrders() {
+  return <ConsoleSetupGate><RestaurantOrdersContent /></ConsoleSetupGate>;
+}
+
+function RestaurantOrdersContent() {
   const [group, setGroup] = useState<(typeof GROUPS)[number]["id"]>("new");
   const counts = useQuery(api.restaurantOrders.inboxCounts, {});
   const { results: shown, status, loadMore } = usePaginatedQuery(api.restaurantOrders.inboxPage, { group }, { initialNumItems: 15 });

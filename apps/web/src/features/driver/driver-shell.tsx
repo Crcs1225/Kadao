@@ -1,5 +1,6 @@
 "use client";
 
+import { useConsoleReadiness } from "@/features/auth/console-readiness";
 import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
 import { Bell, ChevronDown, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
@@ -19,7 +20,9 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
   const isDriver = profile?.activeRole === "driver";
   const account = useQuery(api.dispatch.driverAccount, isDriver ? {} : "skip");
   const checkOut = useMutation(api.dispatch.checkOut);
-  const home = useQuery(api.dispatch.driverHome, account?.status === "approved" ? { onDate: manilaToday() } : "skip");
+  const readiness = useConsoleReadiness();
+  const canUseQueue = account?.status === "approved" && readiness?.settingsReady && readiness.terminalReady;
+  const home = useQuery(api.dispatch.driverHome, canUseQueue ? { onDate: manilaToday() } : "skip");
   const unread = useQuery(api.notifications.unreadCount, isDriver ? {} : "skip");
   const pathname = usePathname();
   const link = (href: string) =>
@@ -36,8 +39,8 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
       <Link href="/driver/account" aria-current={pathname === "/driver/account" ? "page" : undefined} className={link("/driver/account")}>
         <KeyRound size={16} aria-hidden /> Account
       </Link>
-      {profile !== undefined && (!isDriver || account !== undefined) ? <SignOutButton goesOffDuty={account?.status === "approved"} beforeSignOut={async () => {
-        if (account?.status === "approved") await checkOut({ releaseOffer: true });
+      {profile !== undefined && (!isDriver || account !== undefined) ? <SignOutButton goesOffDuty={Boolean(canUseQueue)} beforeSignOut={async () => {
+        if (canUseQueue) await checkOut({ releaseOffer: true });
       }} className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-semibold text-danger hover:bg-danger-soft">
         <LogOut size={16} aria-hidden /> Sign out
       </SignOutButton> : null}

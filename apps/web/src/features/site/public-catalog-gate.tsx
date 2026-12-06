@@ -27,13 +27,23 @@ class CatalogErrorBoundary extends Component<{ children: ReactNode; fallback?: R
   }
 }
 
-function CatalogAvailability({ children, needsPricing, fallback }: { children: ReactNode; needsPricing?: boolean; fallback?: ReactNode }) {
-  const status = useQuery(api.catalog.launchStatus, { tenantSlug: TENANT });
-  if (!status) return <Loading className="p-8" label="Loading listings" />;
-  if (!status.tenantReady || (needsPricing && (!status.settingsReady || !status.faresReady))) return fallback ?? <CatalogMessage />;
+type CatalogGateProps = {
+  children: ReactNode;
+  tenantSlug?: string;
+  needsPricing?: boolean;
+  needsSettings?: boolean;
+  needsTerminal?: boolean;
+  fallback?: ReactNode;
+};
+
+function CatalogAvailability({ children, tenantSlug = TENANT, needsPricing, needsSettings, needsTerminal, fallback }: CatalogGateProps) {
+  const status = useQuery(api.catalog.launchStatus, { tenantSlug });
+  if (!status) return <Loading className="p-8" label="Loading availability" />;
+  if (!status.tenantReady || ((needsPricing || needsSettings) && !status.settingsReady) ||
+      (needsPricing && !status.faresReady) || (needsTerminal && !status.terminalReady)) return fallback ?? <CatalogMessage />;
   return children;
 }
 
-export function PublicCatalogGate(props: { children: ReactNode; needsPricing?: boolean; fallback?: ReactNode }) {
+export function PublicCatalogGate(props: CatalogGateProps) {
   return <CatalogErrorBoundary fallback={props.fallback}><CatalogAvailability {...props} /></CatalogErrorBoundary>;
 }

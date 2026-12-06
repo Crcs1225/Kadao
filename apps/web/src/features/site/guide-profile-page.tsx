@@ -13,11 +13,16 @@ import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { PageLoading } from "@/components/ui/loading";
+import { PublicCatalogGate } from "./public-catalog-gate";
 
 const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 /** Public profile of a verified guide, with the request form for signed-in tourists (P2-02). */
 export function GuideProfilePage() {
+  return <PublicCatalogGate needsSettings><GuideProfileContent /></PublicCatalogGate>;
+}
+
+function GuideProfileContent() {
   const { guideId } = useParams<{ guideId: Id<"guides"> }>();
   const g = useQuery(api.guides.get, { guideId, onDate: manilaToday() });
   const profile = useQuery(api.me.profile, {});

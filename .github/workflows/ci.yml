@@ -24,7 +24,7 @@ jobs:
     env:
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
-      # Placeholder for the build only; the hosted web app gets the real URL from Vercel.
+      # Placeholder for the build only; Netlify supplies the production URL.
       NEXT_PUBLIC_CONVEX_URL: https://ci-placeholder.convex.cloud
       EXPO_PUBLIC_CONVEX_URL: https://ci-placeholder.convex.cloud
     steps:
@@ -32,7 +32,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22
           cache: npm
 
       - name: Install
@@ -47,5 +47,7 @@ jobs:
       - name: Test
         run: npm test
 
-      - name: Build web
-        run: npm run build -w @kadao/web
+      - name: Build web with production bundler
+        env:
+          KADAO_WEB_CLERK: "true"
+        run: npm run build -w @kadao/web -- --webpack

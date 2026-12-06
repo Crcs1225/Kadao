@@ -1,5 +1,6 @@
 "use client";
 
+import { ConsoleSetupGate } from "@/features/auth/console-readiness";
 import { TerminalCheckInQr } from "./terminal-check-in-qr";
 
 import { api } from "@kadao/backend/api";
@@ -133,6 +134,10 @@ function OfferCell({ row, now, onAction }: { row: LineRow; now: number | null; o
 
 /** D-06: live TODA queue board with assisted mode. Updates in real time via Convex. */
 export function DispatcherBoard() {
+  return <ConsoleSetupGate terminal><DispatcherBoardContent /></ConsoleSetupGate>;
+}
+
+function DispatcherBoardContent() {
   const board = useQuery(api.dispatch.board, { onDate: manilaToday() });
   const offerIds = [...(board?.rideLine ?? []), ...(board?.tourLine ?? [])]
     .flatMap((row) => row.offer ? [row.offer.offerId] : [])

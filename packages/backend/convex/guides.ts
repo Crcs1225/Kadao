@@ -292,7 +292,9 @@ export const review = mutation({
 export const dashboard = query({
   args: { onDate: v.string() },
   handler: async (ctx, args) => {
-    const { me, guide } = await ownGuide(ctx);
+    const me = await requirePermission(ctx, "guide:manage_availability");
+    const guide = await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique();
+    if (!guide) return null;
     if (!isCalendarDate(args.onDate)) throw new ConvexError({ code: "invalid_date" });
     const horizon = addDays(args.onDate, 34);
     const days = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", guide._id).gte("date", args.onDate).lte("date", horizon)).take(40);
