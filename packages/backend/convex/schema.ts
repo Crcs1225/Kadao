@@ -226,11 +226,15 @@ export default defineSchema({
     emergencyContact: v.optional(v.object({ name: v.string(), relationship: v.string(), phone: v.string() })),
     /** Set when the person deleted their account: personal details were erased and the sign-in unlinked. */
     deletedAt: v.optional(v.number()),
+    /** Kadao credit balance after the latest ledger entry (kept by appendCredit), for the staff balances list. */
+    creditBalance: v.optional(v.number()),
+    creditUpdatedAt: v.optional(v.number()),
   })
     .index("by_userId", ["userId"])
     .index("by_clerkTokenIdentifier", ["clerkTokenIdentifier"])
     .index("by_username", ["username"])
     .index("by_tenantId_and_activeRole", ["tenantId", "activeRole"])
+    .index("by_tenantId_and_creditBalance", ["tenantId", "creditBalance"])
     .index("by_tenantId", ["tenantId"]),
 
   drivers: defineTable({
