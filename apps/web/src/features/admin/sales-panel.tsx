@@ -138,7 +138,7 @@ function Transactions() {
             <button type="button" className="min-h-10 px-2 text-sm font-semibold text-primary underline" onClick={() => { setStatus(""); setFromDay(""); setToDay(""); }}>Clear</button>
           ) : null}
         </div>
-        <p className="text-xs text-muted">Payments are read-only. Refunds happen through cancellation (as credit) and the accountant flow, so the ledger always matches.</p>
+        <p className="text-xs text-muted">Payments are read-only. Refunds happen through cancellation (to the original method or credit) and the accountant flow, so the ledger always matches.</p>
         {rangeInvalid ? <Alert>The start date must be before the end date.</Alert> : null}
         {error ? <Alert>{error}</Alert> : null}
       </div>

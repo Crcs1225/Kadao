@@ -157,16 +157,26 @@ describe("payments and credit", () => {
     await expect(bob.mutation(api.bookings.cancel, { bookingId: id })).rejects.toThrow(/booking_not_found/);
   });
 
-  it("cancelling an unpaid booking credits nothing; cancelling twice is rejected and never double-credits", async () => {
+  it("cancelling an unpaid booking refunds nothing; cancelling twice is rejected and never refunds twice", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const unpaid = await tourist.mutation(api.bookings.createRide, ride);
-    expect(await tourist.mutation(api.bookings.cancel, { bookingId: unpaid })).toEqual({ credited: 0 });
+    expect(await tourist.mutation(api.bookings.cancel, { bookingId: unpaid })).toMatchObject({ credited: 0, toMethod: 0 });
 
     const paid = await tourist.mutation(api.bookings.createRide, ride);
     await tourist.mutation(api.bookings.payBookingFee, { bookingId: paid, method: "gcash" });
-    await tourist.mutation(api.bookings.cancel, { bookingId: paid });
+    // Decided 2026-12-06: a GCash fee goes back to GCash, not to credit.
+    expect(await tourist.mutation(api.bookings.cancel, { bookingId: paid })).toMatchObject({ credited: 0, toMethod: pesos(10), method: "gcash", message: "₱10 goes back to your GCash." });
     await expect(tourist.mutation(api.bookings.cancel, { bookingId: paid })).rejects.toThrow(/cannot_cancel/);
+    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
+  });
+
+  it("the tourist may take the refund as Kadao credit instead", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const paid = await tourist.mutation(api.bookings.createRide, ride);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId: paid, method: "maya" });
+    expect(await tourist.mutation(api.bookings.cancel, { bookingId: paid, refundTo: "credit" })).toMatchObject({ credited: pesos(10), toMethod: 0 });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(10));
   });
 
@@ -187,7 +197,7 @@ describe("payments and credit", () => {
     const tourist = await signInAs(t, "tourist");
     const first = await tourist.mutation(api.bookings.createRide, ride);
     await tourist.mutation(api.bookings.payBookingFee, { bookingId: first, method: "gcash" });
-    await tourist.mutation(api.bookings.cancel, { bookingId: first }); // ₱10 credit
+    await tourist.mutation(api.bookings.cancel, { bookingId: first, refundTo: "credit" }); // ₱10 credit
     await t.run(async (ctx) => {
       const p = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
       await ctx.db.insert("ledgerEntries", { tenantId: p!.tenantId, profileId: p!._id, kind: "debit_checkout", amount: pesos(5), ref: "spent" });

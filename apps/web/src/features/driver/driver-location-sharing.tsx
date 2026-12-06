@@ -20,6 +20,25 @@ export function DriverLocationSharing({ bookingId, onPosition }: { bookingId: Id
   const [stopping, setStopping] = useState(false);
   const [message, setMessage] = useState("");
 
+  // Keep the screen on while sharing: browsers stop GPS when the phone locks (foreground only, decided 2026-12-06).
+  useEffect(() => {
+    if (!sharing || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let cancelled = false;
+    const acquire = () => {
+      if (document.visibilityState !== "visible") return;
+      navigator.wakeLock.request("screen").then((l) => { if (cancelled) void l.release(); else lock = l; }).catch(() => undefined);
+    };
+    acquire();
+    // The browser drops the lock when the tab is hidden; take it again on return.
+    document.addEventListener("visibilitychange", acquire);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", acquire);
+      void lock?.release().catch(() => undefined);
+    };
+  }, [sharing]);
+
   useEffect(() => () => {
     generation.current++;
     const sessionId = activeSession.current;

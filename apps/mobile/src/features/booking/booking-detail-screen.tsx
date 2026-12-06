@@ -8,7 +8,7 @@ import { CheckCircle, CreditCard, Flag, Search, Share2, ShieldCheck, Star, XCirc
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
 import { shareSos, SOS_FALLBACK_ERROR } from '@/features/safety/sos';
 import { OvertimeCard } from '@/features/tours/overtime-card';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -26,6 +26,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
   const cancel = useMutation(api.bookings.cancel);
   const [message, setMessage] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [refundToCredit, setRefundToCredit] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [sosError, setSosError] = useState<string | null>(null);
   const logSos = useMutation(api.safety.logSos);
@@ -41,8 +42,8 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
   async function onCancel() {
     setCancelling(true);
     try {
-      const { credited } = await cancel({ bookingId });
-      setMessage(credited > 0 ? `Cancelled. ${pesoExact(credited)} was added to your credit.` : 'Booking cancelled.');
+      const r = await cancel({ bookingId, refundTo: refundToCredit ? 'credit' : 'method' });
+      setMessage(r.message ? `Cancelled. ${r.message}` : 'Booking cancelled.');
     } catch (e) {
       setMessage(errorMessage(e));
     } finally {
@@ -63,6 +64,13 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
               <Button
                 title={`Pay ${pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee`}
                 onPress={() => router.push({ pathname: '/tourist/checkout/[bookingId]', params: { bookingId } })}
+              />
+            ) : null}
+            {booking.status === 'offering' && (booking.payment?.method === 'gcash' || booking.payment?.method === 'maya') ? (
+              <Chip
+                label={refundToCredit ? 'Refund as Kadao credit' : `Refund to my ${booking.payment.method === 'maya' ? 'Maya' : 'GCash'}`}
+                selected={refundToCredit}
+                onPress={() => setRefundToCredit(!refundToCredit)}
               />
             ) : null}
             <Button title="Cancel booking" variant="outline" loading={cancelling} onPress={() => void onCancel()} />

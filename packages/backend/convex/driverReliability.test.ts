@@ -78,14 +78,14 @@ describe("the assigned driver does not arrive", () => {
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
   });
 
-  it("or cancels: the fee comes back as credit and the driver can check in again", async () => {
+  it("or cancels: the fee goes back to the method (or credit if asked) and the driver can check in again", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const [d1] = await onDuty(t, "driver01");
     const bookingId = await bookAndPay(tourist);
     await accept(d1!);
     vi.setSystemTime((await tourist.query(api.bookings.get, { bookingId })).driverLateAt!);
-    expect(await tourist.mutation(api.bookings.giveUpOnDriver, { bookingId, action: "cancel" })).toEqual({ credited: pesos(10) });
+    expect(await tourist.mutation(api.bookings.giveUpOnDriver, { bookingId, action: "cancel", refundTo: "credit" })).toMatchObject({ credited: pesos(10), toMethod: 0 });
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("cancelled");
     await d1!.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     expect(await rideLine(t)).toEqual(["driver01"]);
@@ -151,7 +151,7 @@ describe("a driver who stops answering offers", () => {
 });
 
 describe("a no-show on the way there", () => {
-  it("cancels the paid way back and returns its fee as credit", async () => {
+  it("cancels the paid way back and returns its fee to the method", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const [d1] = await onDuty(t, "driver01");
@@ -163,8 +163,10 @@ describe("a no-show on the way there", () => {
 
     const after = await tourist.query(api.bookings.get, { bookingId });
     expect([after.status, after.returnLeg!.status]).toEqual(["no_show", "cancelled"]);
-    // Only the way back is refunded: the driver came for the way there.
-    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(paid.returnLeg!.quote.bookingFee);
+    // Only the way back is refunded (to GCash): the driver came for the way there.
+    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
+    const back = await t.run((ctx) => ctx.db.query("payments").withIndex("by_bookingId", (q) => q.eq("bookingId", paid.returnLeg!._id)).first());
+    expect(back?.refund).toMatchObject({ toMethod: paid.returnLeg!.quote.bookingFee, toCredit: 0 });
   });
 });
 

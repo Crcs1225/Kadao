@@ -10,7 +10,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { PIN, type MapPin } from "@/features/maps/live-map";
 import { LOCATION_MESSAGE, useMyLocation, type MyLocation } from "@/features/maps/use-my-location";
-import { manilaDateTime } from "@/lib/format";
 
 import { button, card } from "./tourist-ui";
 
@@ -60,8 +59,8 @@ export function TripTrackingCard({ bookingId }: { bookingId: Id<"bookings"> }) {
       <p className="text-sm text-muted">
         {data === undefined ? "Loading trip location..." : data.status === "in_progress" && passenger
           ? "Following your device location." : recent
-          ? `Driver location updated ${manilaDateTime(data.driver!.updatedAt)}.`
-          : data.driver ? `Waiting for a fresh driver location. Last update ${manilaDateTime(data.driver.updatedAt)}.`
+          ? `Driver's location updated ${agoLabel(now - data.driver!.updatedAt)}.`
+          : data.driver ? `Driver's location updated ${agoLabel(now - data.driver.updatedAt)}: they may have their phone locked or be using Maps. Call them if you need to.`
             : "Waiting for your driver to share their location."}
       </p>
       {LOCATION_MESSAGE[me.state] ? <p role="status" className="text-sm text-danger">{LOCATION_MESSAGE[me.state]}</p> : null}
@@ -71,4 +70,12 @@ export function TripTrackingCard({ bookingId }: { bookingId: Id<"bookings"> }) {
       {data && (!data.pickup || !data.dropoff) && <p className="text-sm text-muted">Some trip stops have no saved map pin.</p>}
     </section>
   );
+}
+
+/** "just now", "2 min ago", "1 h ago". */
+function agoLabel(ms: number) {
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  return `${Math.floor(min / 60)} h ago`;
 }

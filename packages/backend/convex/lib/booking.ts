@@ -1,5 +1,7 @@
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { formatPeso } from "@kadao/core";
+
 import { appendCredit } from "./ledger";
 
 export async function notify(ctx: MutationCtx, booking: Doc<"bookings">, title: string, body: string) {
@@ -14,37 +16,54 @@ export async function notify(ctx: MutationCtx, booking: Doc<"bookings">, title: 
   });
 }
 
-/** Return what the tourist paid online for this booking (fee + credit used) as in-app credit. */
-export async function refundToCredit(ctx: MutationCtx, booking: Doc<"bookings">): Promise<number> {
+export type RefundTo = "method" | "credit";
+export type RideRefund = { toMethod: number; toCredit: number; method: "gcash" | "maya" | null };
+export const NO_REFUND: RideRefund = { toMethod: 0, toCredit: 0, method: null };
+
+export const addRefunds = (a: RideRefund, b: RideRefund): RideRefund =>
+  ({ toMethod: a.toMethod + b.toMethod, toCredit: a.toCredit + b.toCredit, method: a.method ?? b.method });
+
+/** "₱20.00 goes back to your GCash and ₱5.00 to your Kadao credit." (empty when nothing goes back) */
+export function refundSentence(r: RideRefund): string {
+  const method = r.toMethod > 0 ? `${formatPeso(r.toMethod)} goes back to your ${r.method === "maya" ? "Maya" : "GCash"}` : "";
+  const credit = r.toCredit > 0 ? `${formatPeso(r.toCredit)} ${method ? "to" : "goes back to"} your Kadao credit` : "";
+  const both = [method, credit].filter(Boolean).join(" and ");
+  return both ? `${both}.` : "";
+}
+
+/**
+ * Give back what the tourist paid online for a cancelled booking (decided 2026-12-06): the part paid by
+ * GCash or Maya goes back to that method (demo gateway: recorded on the payment), the part paid with
+ * credit goes back as credit. The tourist may ask for credit instead (`prefer: "credit"`). A fee a resort
+ * paid for its guest is not the tourist's money and is not refunded. Runs once per payment.
+ */
+export async function refundRide(ctx: MutationCtx, booking: Doc<"bookings">, prefer: RefundTo = "method"): Promise<RideRefund> {
   const payment = await ctx.db
     .query("payments")
     .withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id))
     .filter((q) => q.eq(q.field("status"), "paid"))
     .first();
-  // A fee the resort paid for its guest's pick-up is not the tourist's money.
-  const credited = payment && payment.method !== "resort" ? payment.amount + payment.creditApplied : 0;
-  if (credited > 0) {
-    await appendCredit(ctx, {
-      tenantId: booking.tenantId,
-      profileId: booking.touristId,
-      kind: "credit_cancellation",
-      amount: credited,
-      ref: booking._id,
-    });
+  if (!payment || payment.method === "resort" || payment.refund) return NO_REFUND;
+  const byMethod = payment.method === "gcash" || payment.method === "maya" ? payment.amount : 0;
+  const toMethod = prefer === "credit" ? 0 : byMethod;
+  const toCredit = payment.creditApplied + (byMethod - toMethod);
+  if (toCredit > 0) {
+    await appendCredit(ctx, { tenantId: booking.tenantId, profileId: booking.touristId, kind: "credit_cancellation", amount: toCredit, ref: booking._id });
   }
-  return credited;
+  await ctx.db.patch("payments", payment._id, { refund: { toMethod, toCredit, at: Date.now() } });
+  return { toMethod, toCredit, method: toMethod > 0 ? (payment.method as "gcash" | "maya") : null };
 }
 
 /**
  * The way back of a two-way ride goes with the way there: when the outbound is cancelled (by the
  * tourist, or because no driver took it), a way back that has not started is cancelled too and its
- * paid fee returned as credit. Returns the credit given back.
+ * paid fee given back (see refundRide). Returns what went back where.
  */
-export async function cancelReturnLeg(ctx: MutationCtx, outbound: Doc<"bookings">): Promise<number> {
+export async function cancelReturnLeg(ctx: MutationCtx, outbound: Doc<"bookings">, prefer: RefundTo = "method"): Promise<RideRefund> {
   const leg = await ctx.db.query("bookings").withIndex("by_returnOf", (q) => q.eq("returnOf", outbound._id)).first();
-  if (!leg || !(leg.status === "pending_payment" || (leg.status === "offering" && leg.dispatchScheduled))) return 0;
+  if (!leg || !(leg.status === "pending_payment" || (leg.status === "offering" && leg.dispatchScheduled))) return NO_REFUND;
   await ctx.db.patch("bookings", leg._id, { status: "cancelled" });
-  return leg.status === "offering" ? await refundToCredit(ctx, leg) : 0;
+  return leg.status === "offering" ? await refundRide(ctx, leg, prefer) : NO_REFUND;
 }
 
 /** Withdraw any open offer for a booking (e.g. it was cancelled). */

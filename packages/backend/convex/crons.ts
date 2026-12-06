@@ -20,4 +20,7 @@ crons.hourly("purge old idempotency keys", { minuteUTC: 7 }, internal.maintenanc
 
 crons.hourly("purge unused media uploads", { minuteUTC: 13 }, internal.media.expireUploads, {});
 
+// Privacy: refund-claim photos are deleted a year after the claim ended (docs/security/privacy.md).
+crons.daily("purge old claim photos", { hourUTC: 19, minuteUTC: 0 }, internal.restaurantClaims.purgeOldClaimPhotos, {});
+
 export default crons;

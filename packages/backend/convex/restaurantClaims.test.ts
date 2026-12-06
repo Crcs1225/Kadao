@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 
 import { seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { localDate } from "./lib/time";
 
@@ -189,5 +189,42 @@ describe("claim escalation deadline", () => {
     expect(until - Date.now()).toBeGreaterThan(167 * HOUR);
     vi.useFakeTimers({ now: until + HOUR, toFake: ["Date"] });
     await expect(tourist.mutation(api.restaurantClaims.escalate, { claimId, note: "Weeks later, please decide" })).rejects.toThrow(/claim_escalation_closed/);
+  });
+});
+
+describe("claim photo retention", () => {
+  it("deletes a claim's photos a year after it ended, and never those of a claim still under way", async () => {
+    const t = await seededBackend();
+    const { owner, tourist, orderId } = await servedOrder(t);
+    const claimId = await fileClaim(t, tourist, orderId, 20000);
+    await owner.mutation(api.restaurantClaims.answer, { claimId, kind: "decline", note: "All dishes were served.", photos: [await photo(owner)] });
+    const until = (await tourist.query(api.restaurantClaims.forOrder, { orderId })).claim!.escalateUntil!;
+    const files = await t.run(async (ctx) => { const c = (await ctx.db.get("restaurantClaims", claimId))!; return [...c.photos, ...c.answer!.photos]; });
+    expect(files).toHaveLength(2);
+
+    // Not yet: the claim ended (escalation window closed) less than a year ago.
+    vi.useFakeTimers({ now: until + 300 * 24 * HOUR, toFake: ["Date"] });
+    expect(await t.mutation(internal.restaurantClaims.purgeOldClaimPhotos, {})).toEqual({ purged: 0 });
+    vi.useFakeTimers({ now: until + 366 * 24 * HOUR, toFake: ["Date"] });
+    expect(await t.mutation(internal.restaurantClaims.purgeOldClaimPhotos, {})).toEqual({ purged: 1 });
+    const after = await t.run(async (ctx) => {
+      const c = (await ctx.db.get("restaurantClaims", claimId))!;
+      return { c, stored: await Promise.all(files.map((id) => ctx.db.system.get("_storage", id))) };
+    });
+    expect(after.c).toMatchObject({ photos: [], status: "declined", amount: 20000 });
+    expect(after.c.answer!.photos).toEqual([]);
+    expect(after.c.photosPurgedAt).toBeTypeOf("number");
+    expect(after.stored).toEqual([null, null]);
+  });
+
+  it("keeps the photos of an escalated claim however old", async () => {
+    const t = await seededBackend();
+    const { tourist, orderId } = await servedOrder(t);
+    const claimId = await fileClaim(t, tourist, orderId, 20000);
+    vi.useFakeTimers({ now: Date.now() + 49 * HOUR, toFake: ["Date"] });
+    await tourist.mutation(api.restaurantClaims.escalate, { claimId, note: "The restaurant never answered." });
+    vi.useFakeTimers({ now: Date.now() + 800 * 24 * HOUR, toFake: ["Date"] });
+    expect(await t.mutation(internal.restaurantClaims.purgeOldClaimPhotos, {})).toEqual({ purged: 0 });
+    expect((await t.run((ctx) => ctx.db.get("restaurantClaims", claimId)))!.photos).toHaveLength(1);
   });
 });

@@ -37,6 +37,7 @@ export function BookingDetailPage() {
   const logSos = useMutation(api.safety.logSos);
   const [message, setMessage] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [refundToCredit, setRefundToCredit] = useState(false);
   const [sos, setSos] = useState<{ pending: boolean; note: string | null }>({ pending: false, note: null });
 
   if (booking === undefined) return <PageLoading />;
@@ -50,8 +51,8 @@ export function BookingDetailPage() {
     setCancelling(true);
     setMessage(null);
     try {
-      const { credited } = await cancel({ bookingId });
-      setMessage(credited > 0 ? `Cancelled. ${pesoExact(credited)} was added to your credit.` : "Booking cancelled.");
+      const r = await cancel({ bookingId, refundTo: refundToCredit ? "credit" : "method" });
+      setMessage(r.message ? `Cancelled. ${r.message}` : "Booking cancelled.");
     } catch (e) {
       setMessage(errorText(e));
     } finally {
@@ -197,6 +198,12 @@ export function BookingDetailPage() {
                 <Link href={`/dashboard/checkout/${bookingId}`} className={`${button.primary} w-full`}>
                   Pay {pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee
                 </Link>
+              ) : null}
+              {booking.status === "offering" && (booking.payment?.method === "gcash" || booking.payment?.method === "maya") ? (
+                <label className="flex items-start gap-2 text-sm text-muted">
+                  <input type="checkbox" className="mt-1" checked={refundToCredit} onChange={(e) => setRefundToCredit(e.target.checked)} />
+                  <span>If I cancel, keep the fee as Kadao credit instead of sending it back to my {booking.payment.method === "maya" ? "Maya" : "GCash"}.</span>
+                </label>
               ) : null}
               <button type="button" disabled={cancelling} onClick={() => void onCancel()} className={`${button.outline} w-full`}>
                 {cancelling ? "Cancelling…" : "Cancel booking"}
