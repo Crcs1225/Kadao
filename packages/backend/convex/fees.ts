@@ -51,11 +51,14 @@ export const page = query({
     const tenant = await ctx.db.get("tenants", me.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
     const today = localDate(Date.now());
-    const inForce = await settingsInForce(ctx, tenant, today);
-    const fees = Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, inForce.config.fees[f.key]])) as Doc<"feeSchedules">["fees"];
+    const inForce = await settingsInForce(ctx, tenant, today).catch((error: unknown) => {
+      if (error instanceof ConvexError && error.data?.code === "no_settings_in_force") return null;
+      throw error;
+    });
+    const fees = inForce ? Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, inForce.config.fees[f.key]])) as Doc<"feeSchedules">["fees"] : null;
     const docs = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").take(30);
     return {
-      inForce: { fees, version: inForce.feeVersion },
+      inForce: inForce && fees ? { fees, version: inForce.feeVersion } : null,
       versions: await Promise.all(docs.map((d) => row(ctx, d))),
       canPropose: await requirePermission(ctx, "fees:edit").then(() => true, () => false),
       canApprove: await requirePermission(ctx, "fees:approve").then(() => true, () => false),

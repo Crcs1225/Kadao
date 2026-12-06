@@ -1,4 +1,4 @@
-import { canBookOnline, certificateValid, guideListable, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
+import { BOLINAO_PILOT, canBookOnline, feeProblems, certificateValid, guideListable, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
 import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -11,8 +11,8 @@ import { notifyActiveRoles } from "./lib/notify";
 import { takeDriverOffDuty } from "./lib/dispatch";
 import { ridePlaces, routeEntries, terminalPlace } from "./lib/rideRoutes";
 import { isStayDate } from "./lib/stayInventory";
-import { enabledServices, fareTableFor, settingsInForce } from "./lib/tenant";
-import { launchService } from "./schema";
+import { enabledServices, fareTableFor, feeScheduleInForce, operationsVersionInForce, settingsInForce } from "./lib/tenant";
+import { feeValues, launchService } from "./schema";
 import { localDate } from "./lib/time";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
@@ -25,11 +25,12 @@ const PESO = 100;
 
 const healthCheck = v.object({
   id: v.string(), label: v.string(),
-  status: v.union(v.literal("ready"), v.literal("setup"), v.literal("failed"), v.literal("paused")),
+  status: v.union(v.literal("ready"), v.literal("setup"), v.literal("failed"), v.literal("paused"), v.literal("blocked"), v.literal("unknown")),
   detail: v.string(),
+  action: v.optional(v.union(v.literal("create_terminal"), v.literal("initialize_queues"))),
 });
 
-type HealthResult = { status: "ready" | "setup" | "failed" | "paused"; detail: string };
+type HealthResult = { status: "ready" | "setup" | "failed" | "paused" | "blocked" | "unknown"; detail: string; action?: "create_terminal" | "initialize_queues" };
 
 /** Read-only readiness checks. Each probe reports its own error. */
 export const platformHealth = query({
@@ -42,7 +43,7 @@ export const platformHealth = query({
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
     const services = enabledServices(tenant);
     const ready = (detail: string): HealthResult => ({ status: "ready", detail });
-    const setup = (detail: string): HealthResult => ({ status: "setup", detail });
+    const setup = (detail: string, action?: HealthResult["action"]): HealthResult => ({ status: "setup", detail, ...(action ? { action } : {}) });
     const paused = (): HealthResult => ({ status: "paused", detail: "This service is set to Coming soon." });
     async function inspect(id: string, label: string, read: () => Promise<HealthResult>, missing?: { code: string; detail: string }) {
       try {
@@ -55,32 +56,57 @@ export const platformHealth = query({
       }
     }
 
-    const settings = settingsInForce(ctx, tenant, onDate);
+    const settings = operationsVersionInForce(ctx, tenant._id, onDate);
     const candidateLimit = 25;
     const missingCandidate = (count: number, detail: string): HealthResult => count > candidateLimit
-      ? { status: "failed", detail: "The first 25 records did not pass. Inspect the remaining records in the module." }
+      ? { status: "unknown", detail: "No eligible record was found in the first 25 results. Check the remaining records in the module." }
       : setup(detail);
-    const settingsMissing = { code: "no_settings_in_force", detail: "Publish an operations version effective on this date." };
     const checks = await Promise.all([
-      inspect("settings", "Operations settings", async () => ready(`Version ${(await settings).version} is in force.`), settingsMissing),
+      inspect("settings", "Operations settings", async () => {
+        const version = await settings;
+        if (version) return ready(`Version v${version.version} is in force.`);
+        const upcoming = await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
+        return upcoming?.approvalRef && upcoming.effectiveFrom > onDate
+          ? setup(`Version v${upcoming.version} is scheduled for ${upcoming.effectiveFrom}. Operations remain unavailable until then.`)
+          : setup("Publish the initial operations settings with an approval reference.");
+      }),
       inspect("fees", "Kadao fees", async () => {
-        const { feeVersion } = await settings;
-        return feeVersion === null
-          ? setup("No approved fee schedule is in force. Bookings use the fees in the operations version.")
-          : ready(`Approved fee schedule v${feeVersion} is in force.`);
-      }, { ...settingsMissing, detail: "Operations settings are required before fees can be resolved." }),
+        const version = await settings;
+        if (!version) return { status: "blocked", detail: "Publish operations settings first. Checkout cannot resolve fees without an active operations version." };
+        const schedule = await feeScheduleInForce(ctx, tenant._id, onDate);
+        if (schedule) return ready(`Approved fee schedule v${schedule.version} is in force.`);
+        const latest = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
+        const fallback = `New bookings currently use the fees saved in operations v${version.version}.`;
+        if (latest?.status === "pending") return setup(`Fee schedule v${latest.version} awaits LGU approval. ${fallback}`);
+        if (latest?.status === "rejected") return setup(`The LGU sent fee schedule v${latest.version} back. Review the note in Fees. ${fallback}`);
+        if (latest?.status === "approved") return ready(`Fee schedule v${latest.version} starts on ${latest.effectiveFrom}. ${fallback}`);
+        return ready(`No separate fee schedule is required. ${fallback}`);
+      }),
       inspect("fares", "Official fares", async () => {
-        const table = await fareTableFor(ctx, tenant._id, onDate);
-        return table.entries.length ? ready(`Approved fare table v${table.version} has ${table.entries.length} destinations.`) : setup("Add destinations to the approved fare table.");
-      }, { code: "no_fare_table_in_force", detail: "Publish an approved fare table effective on this date." }),
+        try {
+          const table = await fareTableFor(ctx, tenant._id, onDate);
+          return table.entries.length ? ready(`Approved fare table v${table.version} has ${table.entries.length} destinations.`) : setup("Add destinations to the approved fare table.");
+        } catch (error) {
+          if (!(error instanceof ConvexError) || error.data?.code !== "no_fare_table_in_force") throw error;
+          const latest = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
+          if (latest?.lguApprovalRef && latest.effectiveFrom > onDate) {
+            return setup(`Approved fare table v${latest.version} takes effect on ${latest.effectiveFrom}.`);
+          }
+          if (latest?.lguNote) return setup(`The LGU sent fare table v${latest.version} back. Review its note, correct the draft, and resubmit it for approval.`);
+          if (latest) return setup(`Fare table v${latest.version} is awaiting LGU approval. Official fare quotes are unavailable until it takes effect.`);
+          return setup("Create a fare draft and submit it for LGU approval.");
+        }
+      }),
       inspect("dispatch", "Terminal and dispatch queues", async () => {
         const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
-        if (!terminal) return setup("No TODA terminal is configured for this town.");
+        if (!terminal) return setup("No TODA terminal is configured for this town.", "create_terminal");
         const queues = await Promise.all((["ride", "tour"] as const).map((rotation) =>
           ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", terminal._id).eq("rotation", rotation)).unique()));
-        return queues.every((queue) => queue?.tenantId === tenant._id)
-          ? ready(`${terminal.name} has a ride queue and a tour queue.`)
-          : { status: "failed", detail: "The active terminal is missing a valid ride or tour queue." };
+        if (queues.some((queue) => queue && queue.tenantId !== tenant._id)) {
+          return { status: "failed", detail: "A terminal queue belongs to another town. Check the Convex records before repairing it." };
+        }
+        return queues.every(Boolean) ? ready(`${terminal.name} has a ride queue and a tour queue.`)
+          : setup("The terminal exists but is missing a ride or tour queue. Initialize the missing queues without changing existing lines.", "initialize_queues");
       }),
       inspect("drivers", "Driver dispatch setup", async () => {
         if (!services.rides && !services.tours) return paused();
@@ -135,6 +161,38 @@ export const platformHealth = query({
   },
 });
 
+export const setupDispatch = mutation({
+  args: { terminal: v.optional(v.object({ name: v.string(), code: v.string() })) },
+  returns: v.null(),
+  handler: async (ctx, { terminal }) => {
+    const actor = await requirePermission(ctx, "data:browse");
+    const current = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", actor.tenantId)).first();
+    if (current && terminal) throw new ConvexError({ code: "terminal_already_configured" });
+    if (!current && !terminal) throw new ConvexError({ code: "terminal_missing" });
+    let terminalId = current?._id;
+    if (!terminalId && terminal) {
+      const name = terminal.name.trim();
+      const code = terminal.code.trim().toUpperCase();
+      if (!name || name.length > 80 || !/^[A-Z0-9-]{3,32}$/.test(code)) throw new ConvexError({ code: "invalid_terminal_setup" });
+      terminalId = await ctx.db.insert("terminals", { tenantId: actor.tenantId, name, code });
+    }
+    if (!terminalId) throw new ConvexError({ code: "terminal_missing" });
+    const activeTerminalId = terminalId;
+    const created: string[] = [];
+    for (const rotation of ["ride", "tour"] as const) {
+      const queue = await ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) =>
+        q.eq("terminalId", activeTerminalId).eq("rotation", rotation)).unique();
+      if (queue && queue.tenantId !== actor.tenantId) throw new ConvexError({ code: "terminal_queue_inconsistent" });
+      if (!queue) {
+        await ctx.db.insert("queues", { tenantId: actor.tenantId, terminalId: activeTerminalId, rotation, line: [], skipsUsed: {}, skipsDate: "" });
+        created.push(rotation);
+      }
+    }
+    if (created.length) await audit(ctx, { tenantId: actor.tenantId, actorId: actor._id, action: "dispatch.setup", entity: "terminals", entityId: activeTerminalId, detail: created.join(", ") });
+    return null;
+  },
+});
+
 export const setServiceAvailability = mutation({
   args: { service: launchService, enabled: v.boolean() },
   returns: v.null(),
@@ -181,8 +239,11 @@ export const settings = query({
     const tenant = await ctx.db.get("tenants", me.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
     const versions = await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").take(50);
-    const inForce = await settingsInForce(ctx, tenant, args.onDate).catch(() => null);
-    return { inForceVersion: inForce?.version ?? null, inForceSettings: inForce?.config ?? null, versions: versions.map(settingsRow), services: enabledServices(tenant), canManageServices: me.activeRole === "super_admin" };
+    const inForce = await settingsInForce(ctx, tenant, args.onDate).catch((error: unknown) => {
+      if (error instanceof ConvexError && error.data?.code === "no_settings_in_force") return null;
+      throw error;
+    });
+    return { inForceVersion: inForce?.version ?? null, inForceSettings: inForce?.config ?? null, initialSettings: !inForce && me.activeRole === "super_admin" && !versions.some((version) => version.approvalRef !== null) ? { ...BOLINAO_PILOT, id: tenant.slug, name: tenant.name } : null, versions: versions.map(settingsRow), services: enabledServices(tenant), canManageServices: me.activeRole === "super_admin" };
   },
 });
 
@@ -207,18 +268,30 @@ export const createSettingsVersion = mutation({
     effectiveFrom: v.string(),
     approvalRef: v.string(),
     values: v.record(v.string(), v.union(v.number(), v.string())),
+    initialFees: v.optional(feeValues),
   },
   handler: async (ctx, a) => {
     const me = await requirePermission(ctx, "queue_rules:edit");
     const tenant = await ctx.db.get("tenants", me.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
-    assertDate(a.effectiveFrom);
+    if (!isStayDate(a.effectiveFrom)) throw new ConvexError({ code: "invalid_date" });
     if (a.effectiveFrom < localDate(Date.now())) throw new ConvexError({ code: "effective_date_in_past" });
     const ref = cleanRef(a.approvalRef);
-    const c = (await settingsInForce(ctx, tenant, localDate(Date.now()))).config;
+    const today = localDate(Date.now());
+    const current = await operationsVersionInForce(ctx, tenant._id, today);
+    if (!current) {
+      if (me.activeRole !== "super_admin") throw new ConvexError({ code: "forbidden" });
+      for await (const version of ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id))) {
+        if (version.approvalRef !== null) throw new ConvexError({ code: "settings_already_scheduled" });
+      }
+      if (!a.initialFees || Object.keys(feeProblems(a.initialFees)).length) throw new ConvexError({ code: "invalid_initial_fees" });
+    } else if (a.initialFees) {
+      throw new ConvexError({ code: "initial_settings_already_published" });
+    }
+    const c = current ? (await settingsInForce(ctx, tenant, today)).config : BOLINAO_PILOT;
     const next = {
       queue: { ...c.queue }, tours: { ...c.tours }, restaurants: { ...c.restaurants }, stays: { ...c.stays }, guides: { ...c.guides }, refunds: { ...c.refunds },
-      fees: { ...c.fees },
+      fees: { ...c.fees, ...a.initialFees },
     };
     const changed: string[] = [];
     for (const [key, value] of Object.entries(a.values)) {

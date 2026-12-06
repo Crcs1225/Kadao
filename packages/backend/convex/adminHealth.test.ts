@@ -1,3 +1,4 @@
+import { BOLINAO_PILOT, FEE_SETTINGS, type FeeValues } from "@kadao/core";
 import { expect, it } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
@@ -33,7 +34,7 @@ it("restricts platform health to super admins and reports setup, pauses, and inv
   await expect(admin.query(api.admin.platformHealth, { onDate: "2026-02-31" })).rejects.toThrow(/invalid_date/);
   const result = await admin.query(api.admin.platformHealth, args);
   const statuses = Object.fromEntries(result.checks.map((check) => [check.id, check.status]));
-  expect(statuses).toMatchObject({ settings: "ready", fares: "ready", dispatch: "failed", drivers: "setup", stays: "setup", guides: "setup", restaurants: "paused", payments: "setup" });
+  expect(statuses).toMatchObject({ settings: "ready", fares: "ready", dispatch: "setup", drivers: "setup", stays: "setup", guides: "setup", restaurants: "paused", payments: "setup" });
 
   await t.run(async (ctx) => {
     for (const row of await ctx.db.query("settingsVersions").take(20)) await ctx.db.delete("settingsVersions", row._id);
@@ -43,5 +44,42 @@ it("restricts platform health to super admins and reports setup, pauses, and inv
   });
   const missing = await admin.query(api.admin.platformHealth, args);
   expect(Object.fromEntries(missing.checks.map((check) => [check.id, check.status])))
-    .toMatchObject({ settings: "setup", fees: "setup", fares: "setup", dispatch: "setup", restaurants: "paused" });
+    .toMatchObject({ settings: "setup", fees: "blocked", fares: "setup", dispatch: "setup", restaurants: "paused" });
+});
+
+it("lets a Super Admin recover an empty production configuration without approving a fare draft", async () => {
+  const t = await seededBackend();
+  const admin = await signInAs(t, "admin");
+  const superAdmin = await signInAs(t, "superadmin");
+  const onDate = localDate(Date.now());
+  await t.run(async (ctx) => {
+    for (const version of await ctx.db.query("settingsVersions").take(20)) await ctx.db.delete("settingsVersions", version._id);
+    for (const table of await ctx.db.query("fareTables").take(20)) {
+      await ctx.db.patch("fareTables", table._id, { lguApprovalRef: null, lguNote: "Verify the amounts first." });
+    }
+    for (const terminal of await ctx.db.query("terminals").take(20)) await ctx.db.delete("terminals", terminal._id);
+  });
+  const before = await superAdmin.query(api.admin.platformHealth, { onDate });
+  expect(before.checks.find(({ id }) => id === "fees")).toMatchObject({ status: "blocked" });
+  expect(before.checks.find(({ id }) => id === "fares")).toMatchObject({ status: "setup", detail: expect.stringContaining("sent fare table") });
+  expect(before.checks.find(({ id }) => id === "dispatch")).toMatchObject({ action: "create_terminal" });
+  expect((await superAdmin.query(api.admin.settings, { onDate })).initialSettings).not.toBeNull();
+  expect((await admin.query(api.admin.settings, { onDate })).initialSettings).toBeNull();
+  expect((await superAdmin.query(api.fees.page, {})).inForce).toBeNull();
+
+  const initialFees = Object.fromEntries(FEE_SETTINGS.map(({ key }) => [key, BOLINAO_PILOT.fees[key]])) as FeeValues;
+  const args = { effectiveFrom: onDate, approvalRef: "TODA recorded agreement", values: {}, initialFees };
+  await expect(admin.mutation(api.admin.createSettingsVersion, args)).rejects.toThrow(/forbidden/);
+  await expect(superAdmin.mutation(api.admin.createSettingsVersion, { ...args, initialFees: undefined })).rejects.toThrow(/invalid_initial_fees/);
+  expect(await superAdmin.mutation(api.admin.createSettingsVersion, args)).toEqual({ version: 1 });
+  await expect(superAdmin.mutation(api.admin.createSettingsVersion, args)).rejects.toThrow(/initial_settings_already_published/);
+  expect((await superAdmin.query(api.fees.page, {})).inForce).toMatchObject({ version: null, fees: initialFees });
+
+  const terminal = { name: "New TODA terminal", code: "PILOT-01" };
+  await expect(admin.mutation(api.admin.setupDispatch, { terminal })).rejects.toThrow(/forbidden/);
+  await superAdmin.mutation(api.admin.setupDispatch, { terminal });
+  await superAdmin.mutation(api.admin.setupDispatch, {});
+  const after = await superAdmin.query(api.admin.platformHealth, { onDate });
+  expect(Object.fromEntries(after.checks.map(({ id, status }) => [id, status])))
+    .toMatchObject({ settings: "ready", fees: "ready", dispatch: "ready", fares: "setup" });
 });

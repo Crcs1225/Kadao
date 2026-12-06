@@ -41,14 +41,14 @@ export function UsersDirectoryProvider({ children }: { children: ReactNode }) {
   return <UsersDirectoryContext.Provider value={directory}>{children}</UsersDirectoryContext.Provider>;
 }
 
-export function UsersPanel() {
+export function UsersPanel({ inviteRole }: { inviteRole?: Role }) {
   const profile = useQuery(api.me.profile);
   const directory = useContext(UsersDirectoryContext);
   if (!directory) throw new Error("Missing users directory provider");
   const { search, setSearch, role, setRole, access, setAccess, filtered, results, status, loadMore } = directory;
   return (
     <div className="space-y-5">
-    {profile?.activeRole === "super_admin" && <UserInvitations />}
+    {profile?.activeRole === "super_admin" && <UserInvitations initialRole={inviteRole} />}
     <Card as="section" aria-labelledby="user-directory" className="overflow-hidden">
       <div className="border-b border-line px-5 py-6 sm:px-8">
         <h2 id="user-directory" className="text-lg font-bold">User directory</h2>
@@ -97,10 +97,10 @@ export function UsersPanel() {
   );
 }
 
-function UserInvitations() {
-  const [open, setOpen] = useState(false);
+function UserInvitations({ initialRole }: { initialRole?: Role }) {
+  const [open, setOpen] = useState(Boolean(initialRole));
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<Role>("tourist");
+  const [role, setRole] = useState<Role>(initialRole ?? "tourist");
   const [now, setNow] = useState(0);
   const send = useConvexAction(api.adminUsers.sendInvite);
   const revoke = useMutation(api.adminUsers.revokeInvite);

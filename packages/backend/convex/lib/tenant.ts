@@ -32,15 +32,15 @@ export async function tenantBySlug(ctx: QueryCtx, slug: string): Promise<Doc<"te
 }
 
 /** Latest approved settings version effective on `onDate` (tenant-local YYYY-MM-DD). */
-export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onDate: string) {
-  // Newest first, stopping at the first match: drafts and future versions cannot push it out of reach.
-  let doc: Doc<"settingsVersions"> | null = null;
-  for await (const s of ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc")) {
-    if (s.approvalRef !== null && s.effectiveFrom <= onDate) {
-      doc = s;
-      break;
-    }
+export async function operationsVersionInForce(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string) {
+  for await (const doc of ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId)).order("desc")) {
+    if (doc.approvalRef !== null && doc.effectiveFrom <= onDate) return doc;
   }
+  return null;
+}
+
+export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onDate: string) {
+  const doc = await operationsVersionInForce(ctx, tenant._id, onDate);
   if (!doc) throw new ConvexError({ code: "no_settings_in_force", onDate });
   const config = toConfig(tenant, doc);
   const schedule = await feeScheduleInForce(ctx, tenant._id, onDate);

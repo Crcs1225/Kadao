@@ -3,6 +3,7 @@
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
@@ -18,7 +19,7 @@ import { PageLoading } from "@/components/ui/loading";
 
 type FareTable = FunctionReturnType<typeof api.admin.fareTables>["tables"][number];
 type Place = { id: string; name: string };
-type Editor = { mode: "create" | "edit"; table: FareTable };
+type Editor = { mode: "create"; table: FareTable | null } | { mode: "edit"; table: FareTable };
 
 export function FaresPanel() {
   const data = useQuery(api.admin.fareTables, { onDate: manilaToday() });
@@ -36,13 +37,18 @@ export function FaresPanel() {
           Manage draft
         </button>
       ) : (
-        <button type="button" aria-haspopup="dialog" disabled={!inForce} className={btn.primary}
-          onClick={() => { if (inForce) setEditor({ mode: "create", table: inForce }); }}>
+        <button type="button" aria-haspopup="dialog" disabled={!inForce && !data.destinations.length} className={btn.primary}
+          onClick={() => setEditor({ mode: "create", table: inForce ?? null })}>
           New fare draft
         </button>
       )
     }>
       <p className="mb-4 text-sm text-muted">Quotes use the approved fare table in force on the trip date. Kadao drafts the TODA fares; an LGU account approves them in its console.</p>
+      {!inForce && <div className="mb-4 space-y-2 rounded-card border border-line p-4 text-sm">
+        <p className="font-semibold">Official fares are not in force</p>
+        <p className="text-muted">{draft?.lguNote ? "Review the LGU note below and correct the draft before resubmitting." : draft ? "Ask an LGU reviewer to approve the draft. Quotes become available when it takes effect." : data.destinations.length ? "Enter verified fares in a new draft and send it to the LGU." : "Add fare destinations before creating the first fare draft."}</p>
+        {!draft && !data.destinations.length && <Link href="/admin/data" className={btn.outline}>Open Data Console</Link>}
+      </div>}
       <RideCatalogForm />
       <div className="space-y-4">
         {rows.map((table) => {
@@ -83,25 +89,32 @@ export function FaresPanel() {
         })}
       </div>
       <AdminLoadMore status={status} loadMore={loadMore} label="fare table versions" />
-      {editor ? <FareDraftDialog editor={editor} places={data.places} onClose={() => setEditor(null)} /> : null}
+      {editor ? <FareDraftDialog editor={editor} places={data.places} destinations={data.destinations} onClose={() => setEditor(null)} /> : null}
     </Section>
   );
 }
 
-function FareDraftDialog({ editor: { mode, table }, places, onClose }: { editor: Editor; places: Place[]; onClose: () => void }) {
+function FareDraftDialog({ editor, places, destinations, onClose }: {
+  editor: Editor;
+  places: Place[];
+  destinations: Array<{ slug: string; name: string }>;
+  onClose: () => void;
+}) {
+  const { mode, table } = editor;
+  const listedDestinations = table?.entries ?? destinations.map(({ slug, name }) => ({ destinationSlug: slug, destinationName: name }));
   const create = useMutation(api.admin.createFareDraft);
   const update = useMutation(api.admin.updateFareDraft);
   const { error, pending, run } = useAction();
-  const [effectiveFrom, setEffectiveFrom] = useState(mode === "create" ? manilaToday() : table.effectiveFrom);
-  const [fares, setFares] = useState(() => Object.fromEntries(table.entries.map((entry) => [entry.destinationSlug, String(entry.fare / 100)])));
-  const [routes, setRoutes] = useState(() => table.routes.map((route, index) => ({ ...route, fare: String(route.fare / 100), key: index })));
+  const [effectiveFrom, setEffectiveFrom] = useState(editor.mode === "create" ? manilaToday() : editor.table.effectiveFrom);
+  const [fares, setFares] = useState(() => Object.fromEntries((table?.entries ?? []).map((entry) => [entry.destinationSlug, String(entry.fare / 100)])));
+  const [routes, setRoutes] = useState(() => (table?.routes ?? []).map((route, index) => ({ ...route, fare: String(route.fare / 100), key: index })));
   const [nextKey, setNextKey] = useState(routes.length);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const saved = await run(async () => {
-      const entries = table.entries.map(({ destinationSlug }) => {
+      const entries = listedDestinations.map(({ destinationSlug }) => {
         const fare = fareCentavos(fares[destinationSlug]);
         if (fare === null) throw new Error("Enter a valid fare for every destination.");
         return { destinationSlug, fare };
@@ -111,23 +124,23 @@ function FareDraftDialog({ editor: { mode, table }, places, onClose }: { editor:
         if (amount === null) throw new Error("Enter a valid fare for every route.");
         return { from, to, fare: amount };
       });
-      if (mode === "create") await create({ effectiveFrom, entries, routes: routeFares });
-      else await update({ version: table.version, effectiveFrom, entries, routes: routeFares });
+      if (editor.mode === "create") await create({ effectiveFrom, entries, routes: routeFares });
+      else await update({ version: editor.table.version, effectiveFrom, entries, routes: routeFares });
     });
     if (saved) onClose();
   }
 
   return (
-    <AdminDialog title={mode === "create" ? "New fare draft" : `Manage fare draft v${table.version}`} pending={pending} onClose={onClose}>
+    <AdminDialog title={mode === "create" ? "New fare draft" : `Manage fare draft v${editor.table?.version}`} pending={pending} onClose={onClose}>
       <form className="space-y-4" onSubmit={(event) => void submit(event)}>
-        <p className="text-sm text-muted">{mode === "create" ? `Starting with the fares from v${table.version}. The draft goes to the LGU for approval when you save.` : "Saving sends the edited draft back to the LGU for approval."}</p>
+        <p className="text-sm text-muted">{mode === "create" ? table ? `Starting with the fares from v${table.version}. The draft goes to the LGU for approval when you save.` : "Enter verified amounts for each destination. The draft goes to the LGU when you save." : "Saving sends the edited draft back to the LGU for approval."}</p>
         <fieldset disabled={pending} className="space-y-4">
           <label className="grid gap-1 text-sm font-semibold">
             Effective from
             <input className={field} type="date" value={effectiveFrom} required onChange={(event) => setEffectiveFrom(event.target.value)} />
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
-            {table.entries.map(({ destinationSlug, destinationName }) => (
+            {listedDestinations.map(({ destinationSlug, destinationName }) => (
               <label key={destinationSlug} className="grid gap-1 text-sm font-semibold">
                 {destinationName} (₱)
                 <input className={field} type="number" min="0" step="0.01" required value={fares[destinationSlug] ?? ""}

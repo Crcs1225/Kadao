@@ -1,6 +1,6 @@
 "use client";
 
-import { ConsoleSetupGate } from "@/features/auth/console-readiness";
+import Link from "next/link";
 import { api } from "@kadao/backend/api";
 import { FEE_SETTINGS, feeProblems, type FeeValues } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
@@ -21,17 +21,17 @@ const STATUS = { pending: { label: "Waiting for the LGU", tone: "warning" }, app
  * an LGU account approves them in its console. The admin can read them here.
  */
 export function FeesPanel() {
-  return <ConsoleSetupGate><FeesPanelContent /></ConsoleSetupGate>;
-}
-
-function FeesPanelContent() {
   const data = useQuery(api.fees.page, {});
   if (data === undefined) return <PageLoading />;
   const pending = data.versions.find((v) => v.status === "pending");
 
   return (
     <div className="space-y-6">
-      <Section variant="admin" title="Kadao fees in force">
+      {!data.inForce && <Section variant="admin" title="Operations settings required">
+        <p className="mb-4 text-sm text-muted">Fees cannot take effect until the initial operations settings are published. Existing fee drafts and decisions appear below.</p>
+        <Link href="/admin/settings" className={btn.outline}>Open Operations settings</Link>
+      </Section>}
+      {data.inForce && <Section variant="admin" title="Kadao fees in force">
         <p className="mb-4 text-sm text-muted">
           {data.inForce.version !== null ? `Fee schedule v${data.inForce.version}, approved by the LGU.` : "The fees saved with the first settings (no LGU-approved schedule yet)."}
           {" "}New bookings use these; bookings already made keep the fee they were quoted.
@@ -40,16 +40,16 @@ function FeesPanelContent() {
           {FEE_SETTINGS.map((f) => (
             <div key={f.key} className="rounded-card border border-line p-4">
               <dt className="text-xs font-bold uppercase tracking-widest text-muted">{f.label}</dt>
-              <dd className="mt-1 text-2xl font-extrabold text-ink">{peso(data.inForce.fees[f.key])}</dd>
+              <dd className="mt-1 text-2xl font-extrabold text-ink">{peso(data.inForce!.fees[f.key])}</dd>
               <dd className="text-xs text-muted">{f.hint}</dd>
             </div>
           ))}
         </dl>
-      </Section>
+      </Section>}
 
-      {data.canPropose ? (pending ? <PendingDraft version={pending.version} /> : <DraftForm current={data.inForce.fees} />) : (
+      {data.inForce && (data.canPropose ? (pending ? <PendingDraft version={pending.version} /> : <DraftForm current={data.inForce.fees} />) : (
         <p className="text-sm text-muted">Only the super admin drafts new Kadao fees; the LGU approves them.</p>
-      )}
+      ))}
 
       <Section variant="admin" title="Fee history" count={data.versions.length}>
         {data.versions.length === 0 ? <p className="text-sm text-muted">No fee changes yet.</p> : (
