@@ -11,6 +11,7 @@ import { requirePermission } from "./lib/auth";
 import { notifyActiveRoles } from "./lib/notify";
 import { METHOD_LABEL, refundAfterRelease } from "./lib/gateway";
 import { configToday } from "./lib/tenant";
+import { privateMediaUrl } from "./lib/privateMedia";
 
 /**
  * P2-14 refund claims on served restaurant orders (docs/roadmap/phase-2-expand-bolinao.md).
@@ -47,7 +48,7 @@ async function checkPhotos(ctx: MutationCtx, profileId: Id<"profiles">, ids: Id<
 }
 
 const photoUrls = async (ctx: QueryCtx, ids: Id<"_storage">[]) =>
-  (await Promise.all(ids.map((id) => ctx.storage.getUrl(id)))).filter((u): u is string => u !== null);
+  (await Promise.all(ids.map((id) => privateMediaUrl(ctx, id)))).filter((u): u is string => u !== null);
 
 /** The claim as its customer, its restaurant or the admin sees it (with photo links). */
 async function present(ctx: QueryCtx, c: Doc<"restaurantClaims">) {

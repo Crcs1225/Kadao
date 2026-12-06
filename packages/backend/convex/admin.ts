@@ -18,6 +18,7 @@ import { demoPaymentsEnabled } from "./lib/gateway";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
 import { REPORT_CATEGORIES } from "./safety";
 import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";
+import { privateMediaUrl } from "./lib/privateMedia";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -847,7 +848,7 @@ async function reportRow(ctx: QueryCtx, r: Doc<"reports">) {
     category: r.category, categoryLabel: REPORT_CATEGORIES[r.category as keyof typeof REPORT_CATEGORIES]?.label ?? r.category,
     driverId: r.driverId, driverName: driverProfile?.name ?? "", plate: driver?.plate ?? "", driverStatus: driver?.status ?? null,
     reporterFirstName: reporter?.name.split(" ")[0] ?? "Tourist", tripCode: booking?.tripCode ?? null,
-    photoUrls: (await Promise.all(r.photoIds.map((id) => ctx.storage.getUrl(id)))).filter((u): u is string => u !== null),
+    photoUrls: (await Promise.all(r.photoIds.map((id) => privateMediaUrl(ctx, id)))).filter((u): u is string => u !== null),
   };
 }
 

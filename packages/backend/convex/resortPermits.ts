@@ -9,6 +9,7 @@ import { requirePermission } from "./lib/auth";
 import { isStayDate } from "./lib/stayInventory";
 import { localDate } from "./lib/time";
 import { ownResort } from "./resorts";
+import { privateMediaUrl } from "./lib/privateMedia";
 
 /**
  * P1-13 AC1 and AC6: the resort owner uploads the business permit (photo or PDF) with its expiry
@@ -36,8 +37,8 @@ export const mine = query({
     const u = resort.permitUpload;
     return {
       permit: resort.permit,
-      fileUrl: resort.permitFileId ? await ctx.storage.getUrl(resort.permitFileId) : null,
-      upload: u ? { status: u.status, expiresOn: u.expiresOn, submittedAt: u.submittedAt, note: u.note ?? null, fileUrl: await ctx.storage.getUrl(u.fileId) } : null,
+      fileUrl: resort.permitFileId ? await privateMediaUrl(ctx, resort.permitFileId) : null,
+      upload: u ? { status: u.status, expiresOn: u.expiresOn, submittedAt: u.submittedAt, note: u.note ?? null, fileUrl: await privateMediaUrl(ctx, u.fileId) } : null,
     };
   },
 });
@@ -73,7 +74,7 @@ export const queue = query({
     const waiting = resorts.filter((r) => r.permitUpload?.status === "submitted");
     return await Promise.all(waiting.map(async (r) => ({
       resortId: r._id, name: r.name, expiresOn: r.permitUpload!.expiresOn, submittedAt: r.permitUpload!.submittedAt,
-      fileUrl: await ctx.storage.getUrl(r.permitUpload!.fileId), current: r.permit,
+      fileUrl: await privateMediaUrl(ctx, r.permitUpload!.fileId), current: r.permit,
     })));
   },
 });

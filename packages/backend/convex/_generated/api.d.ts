@@ -22,6 +22,7 @@ import type * as dispatch from "../dispatch.js";
 import type * as favorites from "../favorites.js";
 import type * as fees from "../fees.js";
 import type * as guides from "../guides.js";
+import type * as http from "../http.js";
 import type * as lgu from "../lgu.js";
 import type * as lib_audit from "../lib/audit.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -84,6 +85,7 @@ declare const fullApi: ApiFromModules<{
   favorites: typeof favorites;
   fees: typeof fees;
   guides: typeof guides;
+  http: typeof http;
   lgu: typeof lgu;
   "lib/audit": typeof lib_audit;
   "lib/auth": typeof lib_auth;
