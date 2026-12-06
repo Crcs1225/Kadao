@@ -132,3 +132,12 @@ export const BOLINAO_PILOT: TenantConfig = {
   guides: { ...OPS_DEFAULTS.guides },
   refunds: { ...OPS_DEFAULTS.refunds },
 };
+export const SERVICE_LABELS = {
+  rides: "Rides",
+  stays: "Stays",
+  restaurants: "Restaurants",
+  guides: "Local guides",
+  tours: "Tours",
+} as const;
+
+export type LaunchService = keyof typeof SERVICE_LABELS;

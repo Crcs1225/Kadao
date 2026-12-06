@@ -6,12 +6,10 @@ import {
   Hash,
   Map as MapIcon,
   Navigation,
-  Route,
   ShieldCheck,
   Smartphone,
   Star,
   Users,
-  Utensils,
 } from "lucide-react";
 import Image from "next/image";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
@@ -20,6 +18,7 @@ import { btn } from "@/components/ui/button-styles";
 import { cn } from "@/lib/cn";
 
 import { FareCheck } from "./fare-check";
+import { HeroServices } from "./hero-services";
 
 /**
  * Public landing page (from the Superdesign draft "Kadao - Bolinao Local Travel Platform").
@@ -42,14 +41,6 @@ export function LandingPage() {
     </>
   );
 }
-
-const HERO_SERVICES = [
-  { label: "Rides", href: "/dashboard/book", icon: Car, tone: "bg-primary/20" },
-  { label: "Stays", href: "/resorts", icon: Building2, tone: "bg-accent/70" },
-  { label: "Food preorder", href: "/restaurants", icon: Utensils, tone: "bg-pink" },
-  { label: "Local guides", href: "/guides", icon: MapIcon, tone: "bg-cream" },
-  { label: "Tours", href: "/discover#tours", icon: Route, tone: "bg-accent/50" },
-] as const;
 
 function Hero() {
   return (
@@ -74,20 +65,7 @@ function Hero() {
           <p className="mt-5 max-w-md text-base font-medium leading-relaxed text-ink/80 sm:mt-6 sm:text-lg">
             Book local rides, stays, meals and guided experiences in one place. Spend more of your trip exploring.
           </p>
-          <nav aria-label="Explore Kadao services" className="mt-6">
-            <ul className="grid max-w-[27rem] grid-cols-5 gap-2 sm:gap-3">
-              {HERO_SERVICES.map(({ label, href, icon: Icon, tone }) => (
-                <li key={href}>
-                  <Link href={href} className="group flex h-full flex-col items-center gap-2 rounded-input text-center text-[11px] font-bold leading-tight sm:text-xs">
-                    <span className={`grid size-11 place-items-center rounded-input transition group-hover:brightness-95 sm:size-13 ${tone}`}>
-                      <Icon size={22} aria-hidden />
-                    </span>
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <HeroServices />
           <Link href="/discover" className={cn(btn.primary, "mt-7 inline-flex min-h-12 items-center gap-2 px-5 py-3 shadow-cta transition-colors sm:px-6 sm:text-base md:min-h-12")}>
             <Navigation size={18} aria-hidden /> Explore with Kadao <ChevronRight size={18} aria-hidden />
           </Link>

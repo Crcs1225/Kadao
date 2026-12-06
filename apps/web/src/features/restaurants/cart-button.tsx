@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRef } from "react";
@@ -51,8 +51,16 @@ export function CartButton({ hideWhenEmpty = false, checkoutBase = "/dashboard/r
 }
 
 function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { restaurantId: string; restaurantName: string; checkoutBase: string; onNavigate: () => void }) {
-  const r = useQuery(api.restaurants.get, { tenantSlug: TENANT, restaurantId });
+  const auth = useConvexAuth();
+  const profile = useQuery(api.me.profile, auth.isAuthenticated ? {} : "skip");
+  const tenantSlug = profile?.tenantSlug ?? TENANT;
+  const launch = useQuery(api.catalog.launchStatus, auth.isLoading || (auth.isAuthenticated && profile === undefined) ? "skip" : { tenantSlug });
+  const paused = launch?.services?.restaurants === false;
+  const r = useQuery(api.restaurants.get, launch && !paused ? { tenantSlug, restaurantId } : "skip");
   const { qty, set, clear, cart } = useCart();
+  if (paused) return (
+    <p role="status" className="p-5 text-sm text-muted">Restaurant ordering is coming soon. Your cart will be here when it opens.</p>
+  );
   if (r === undefined) return <Loading className="p-5" />;
   if (r === null) {
     return (

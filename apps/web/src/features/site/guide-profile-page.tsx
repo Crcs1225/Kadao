@@ -19,7 +19,7 @@ const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateStr
 
 /** Public profile of a verified guide, with the request form for signed-in tourists (P2-02). */
 export function GuideProfilePage() {
-  return <PublicCatalogGate needsSettings><GuideProfileContent /></PublicCatalogGate>;
+  return <PublicCatalogGate service="guides" needsSettings><GuideProfileContent /></PublicCatalogGate>;
 }
 
 function GuideProfileContent() {

@@ -20,7 +20,7 @@ const PICKUP = "Poblacion TODA Terminal";
  */
 export function FareCheck() {
   return (
-    <PublicCatalogGate needsPricing fallback={
+    <PublicCatalogGate service="rides" needsPricing fallback={
       <p className="rounded-2xl border border-line bg-white/90 p-4 text-sm font-medium text-ink">
         Official fare quotes are currently unavailable.
       </p>

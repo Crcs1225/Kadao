@@ -15,7 +15,7 @@ import { useCart } from "@/features/restaurants/cart";
 import { EventDeposit } from "@/features/restaurants/event-deposit";
 import { METHOD_ICON, METHOD_LABEL, RestaurantDirectory } from "@/features/restaurants/restaurant-directory";
 import { cartLines, RestaurantMenu, type RestaurantDetail } from "@/features/restaurants/restaurant-menu";
-import { TENANT } from "@/features/site/site-parts";
+import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { manilaDate, manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
@@ -165,9 +165,10 @@ function nextDays(n: number, from: number) {
 
 /** Menu with the cart, then how and when → creates an unpaid order and opens its checkout. Or an event inquiry. */
 export function RestaurantOrderPage() {
+  const tenantSlug = useCatalogTenant();
   const { restaurantId } = useParams<{ restaurantId: string }>();
   const params = useSearchParams();
-  const r = useQuery(api.restaurants.get, { tenantSlug: TENANT, restaurantId });
+  const r = useQuery(api.restaurants.get, { tenantSlug, restaurantId });
   const [tab, setTab] = useState<"order" | "event">(params.get("tab") === "event" ? "event" : "order");
 
   if (r === undefined) return <PageLoading />;

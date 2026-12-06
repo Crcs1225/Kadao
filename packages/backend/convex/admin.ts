@@ -9,7 +9,8 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { takeDriverOffDuty } from "./lib/dispatch";
 import { ridePlaces, routeEntries, terminalPlace } from "./lib/rideRoutes";
-import { fareTableFor, settingsInForce } from "./lib/tenant";
+import { enabledServices, fareTableFor, settingsInForce } from "./lib/tenant";
+import { launchService } from "./schema";
 import { localDate } from "./lib/time";
 import { REPORT_CATEGORIES } from "./safety";
 import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";
@@ -17,6 +18,22 @@ import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed"
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PESO = 100;
+
+export const setServiceAvailability = mutation({
+  args: { service: launchService, enabled: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { service, enabled }) => {
+    const admin = await requirePermission(ctx, "queue_rules:edit");
+    if (admin.activeRole !== "super_admin") throw new ConvexError({ code: "forbidden" });
+    const tenant = await ctx.db.get("tenants", admin.tenantId);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    const services = enabledServices(tenant);
+    if (services[service] === enabled) return null;
+    await ctx.db.patch("tenants", tenant._id, { services: { ...services, [service]: enabled } });
+    await audit(ctx, { tenantId: tenant._id, actorId: admin._id, action: "service.launch_changed", entity: "tenants", entityId: tenant._id, detail: `${service} ${enabled ? "opened" : "paused"}` });
+    return null;
+  },
+});
 
 function cleanRef(ref: string) {
   const r = ref.trim();
@@ -49,7 +66,7 @@ export const settings = query({
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
     const versions = await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").take(50);
     const inForce = await settingsInForce(ctx, tenant, args.onDate).catch(() => null);
-    return { inForceVersion: inForce?.version ?? null, inForceSettings: inForce?.config ?? null, versions: versions.map(settingsRow) };
+    return { inForceVersion: inForce?.version ?? null, inForceSettings: inForce?.config ?? null, versions: versions.map(settingsRow), services: enabledServices(tenant), canManageServices: me.activeRole === "super_admin" };
   },
 });
 

@@ -50,6 +50,7 @@ const MESSAGES: Record<string, string> = {
   wrong_terminal_code: "That is not this terminal's code. Check the sign at the terminal.",
   terminal_code_locked: "Too many incorrect terminal codes. Try again in 10 minutes.",
   driver_update_required: "Update the Kadao app to check in.",
+  service_coming_soon: "This service isn’t accepting new bookings yet.",
   driver_role_busy: "Finish your current trip or respond to the open offer before switching dashboards.",
   upload_rate_limited: "Too many uploads. Wait a minute and try again.",
   on_a_trip: 'Finish your current trip before checking in again.',

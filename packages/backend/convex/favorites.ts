@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { optionalProfile, requirePermission } from "./lib/auth";
+import { enabledServices } from "./lib/tenant";
 import { driverShortName } from "./touristDrivers";
 
 /**
@@ -13,6 +14,7 @@ import { driverShortName } from "./touristDrivers";
 export const favoriteKind = v.union(v.literal("stay"), v.literal("restaurant"), v.literal("dish"), v.literal("tour"), v.literal("guide"));
 type Kind = "stay" | "restaurant" | "dish" | "tour" | "guide";
 const MAX_PER_KIND = 50;
+const serviceForKind = { stay: "stays", restaurant: "restaurants", dish: "restaurants", tour: "tours", guide: "guides" } as const;
 
 /** The favorited thing, if it still exists in the tourist's town and is public. */
 async function favoriteTarget(ctx: QueryCtx, tenantId: Id<"tenants">, kind: Kind, id: string) {
@@ -89,10 +91,12 @@ export const list = query({
   handler: async (ctx) => {
     const me = await requirePermission(ctx, "booking:create");
     const rows = await ctx.db.query("favorites").withIndex("by_profileId_and_kind", (q) => q.eq("profileId", me._id)).take(MAX_PER_KIND * 5);
+    const services = enabledServices(await ctx.db.get("tenants", me.tenantId));
     // Newest first across kinds (the index groups them by kind).
     rows.sort((a, b) => b._creationTime - a._creationTime);
     const items = [];
     for (const r of rows) {
+      if (!services[serviceForKind[r.kind]]) continue;
       const t = await favoriteTarget(ctx, me.tenantId, r.kind, r.targetId);
       if (t) items.push({ kind: r.kind, targetId: r.targetId, ...t });
     }

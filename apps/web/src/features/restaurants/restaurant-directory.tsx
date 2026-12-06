@@ -7,7 +7,7 @@ import { Bike, Clock3, MapPin, PartyPopper, Search, ShoppingBag, UtensilsCrossed
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-import { TENANT } from "@/features/site/site-parts";
+import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 import { Loading } from "@/components/ui/loading";
@@ -35,6 +35,7 @@ const pill = (on: boolean) =>
 
 /** Restaurants of the town with search and filters. Shared by the public site and the tourist dashboard. */
 export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "/dashboard/restaurants" }) {
+  const tenantSlug = useCatalogTenant();
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [service, setService] = useState<Service>("all");
@@ -45,7 +46,7 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
     return () => clearTimeout(id);
   }, [q]);
   const { results, status, loadMore } = usePaginatedQuery(api.restaurants.list,
-    { tenantSlug: TENANT, q: search, service, method: service === "event" ? "any" : method }, { initialNumItems: PAGE });
+    { tenantSlug, q: search, service, method: service === "event" ? "any" : method }, { initialNumItems: PAGE });
   // Filters apply after paging, so a page can come back short: keep loading until a screenful shows.
   useEffect(() => {
     if (status === "CanLoadMore" && results.length < PAGE) loadMore(PAGE);

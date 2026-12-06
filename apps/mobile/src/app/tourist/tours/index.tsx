@@ -1,5 +1,6 @@
+import { ServiceLaunchGate } from '@/components/service-launch-gate';
 import { ToursScreen } from '@/features/tours/tours-screen';
 
 export default function Route() {
-  return <ToursScreen />;
+  return <ServiceLaunchGate service="tours"><ToursScreen /></ServiceLaunchGate>;
 }

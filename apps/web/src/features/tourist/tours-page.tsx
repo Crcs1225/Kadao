@@ -7,7 +7,7 @@ import { Map, MapPin, Timer } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { TENANT } from "@/features/site/site-parts";
+import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { errorText } from "@/lib/errors";
 import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
@@ -25,6 +25,7 @@ function fitsBeforeCutoff(date: string, cutoff: string, durationHours: number, p
 
 /** Book a tour package. The package price is cash to the driver; the service fee is paid online. */
 export function ToursPage() {
+  const tenantSlug = useCatalogTenant();
   const router = useRouter();
   const preselected = useSearchParams().get("tour");
   const [tourId, setTourId] = useState<string | null>(preselected);
@@ -37,8 +38,8 @@ export function ToursPage() {
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
 
-  const tours = useQuery(api.catalog.tours, { tenantSlug: TENANT, onDate: validTime ? onDate : today });
-  const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug: TENANT });
+  const tours = useQuery(api.catalog.tours, { tenantSlug, onDate: validTime ? onDate : today });
+  const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
   const pickup = places?.find((place) => place.id === pickupId);
   const pickupName = customPickup ? pickupAddress.trim() : pickup?.name;
   const book = useMutation(api.tours.book);

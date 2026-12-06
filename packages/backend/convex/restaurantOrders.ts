@@ -7,7 +7,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
 import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness } from "./lib/gateway";
-import { configToday, settingsInForce } from "./lib/tenant";
+import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { presentRider } from "./restaurants";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
@@ -89,6 +89,7 @@ export const create = idempotentMutation("restaurantOrders.create", {
   },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
+    await requireOpenService(ctx, me.tenantId, "restaurants");
     const r = await ctx.db.get("restaurants", args.restaurantId);
     // Only listed restaurants take orders (pending and hidden ones are not shown to tourists).
     if (!r || r.tenantId !== me.tenantId || !r.ownerId || r.status !== "approved") throw new ConvexError({ code: "restaurant_not_found" });

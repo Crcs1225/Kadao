@@ -13,6 +13,7 @@ import { requirePermission } from "./lib/auth";
 /** Readable names for the actions written by `audit()`. Unknown actions show their code. */
 const ACTION_LABELS: Record<string, string> = {
   "settings.create_version": "New settings version",
+  "service.launch_changed": "Service availability changed",
   "fares.create_draft": "Fare draft created",
   "fares.update_draft": "Fare draft edited",
   "fares.approve": "Fare table approved",

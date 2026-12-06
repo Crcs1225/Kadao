@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
-import { configToday, tenantBySlug } from "./lib/tenant";
+import { canBrowseService, configToday, tenantBySlug, requireOpenService } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 
 /**
@@ -99,6 +99,7 @@ export const directory = query({
   args: { tenantSlug: v.string(), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { tenantSlug, paginationOpts }) => {
     const tenant = await tenantBySlug(ctx, tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "guides"))) return { page: [], isDone: true, continueCursor: "" };
     const today = await calendarDate(ctx);
     // Visibility and a valid certificate are checked while paginating, so a page is never cut short
     // while more guides remain (guideListable re-checks the full rule).
@@ -115,6 +116,7 @@ export const list = query({
   args: { tenantSlug: v.string(), onDate: v.string() },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "guides"))) return [];
     const today = await calendarDate(ctx);
     const approved = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(100);
     const shown = approved.filter((g) => g.visible && guideListable(g, today));
@@ -128,6 +130,7 @@ export const get = query({
   args: { guideId: v.id("guides"), onDate: v.string() },
   handler: async (ctx, args) => {
     const g = await ctx.db.get("guides", args.guideId);
+    if (!g || !(await canBrowseService(ctx, await ctx.db.get("tenants", g.tenantId), "guides"))) return null;
     const today = await calendarDate(ctx);
     if (!g || !g.visible || !guideListable(g, today) || !isCalendarDate(args.onDate)) return null;
     const guide = await card(ctx, g);
@@ -156,6 +159,7 @@ export const request = mutation({
   returns: v.id("guideBookings"),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
+    await requireOpenService(ctx, me.tenantId, "guides");
     const g = await ctx.db.get("guides", args.guideId);
     if (!g || g.tenantId !== me.tenantId) throw new ConvexError({ code: "guide_not_found" });
     if (!(await availableGuideProfile(ctx, g))) throw new ConvexError({ code: "guide_not_available" });

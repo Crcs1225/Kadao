@@ -110,6 +110,7 @@ const MESSAGES: Record<string, string> = {
   cannot_mark_no_show: "Only an accepted trip can be marked as a no-show.",
   no_show_wait: "Wait 15 minutes from pickup time or assignment, whichever is later.",
   payment_provider_unavailable: "Online wallet payments are currently unavailable.",
+  service_coming_soon: "This service isn’t accepting new bookings yet.",
   stay_review_unavailable: "This stay review is unavailable.",
   stay_already_reviewed: "A review has already been submitted for this stay.",
   invalid_stay_review: "Enter a rating and a review of up to 2,000 characters.",
