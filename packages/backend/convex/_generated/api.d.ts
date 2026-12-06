@@ -19,6 +19,7 @@ import type * as catalog from "../catalog.js";
 import type * as crons from "../crons.js";
 import type * as data from "../data.js";
 import type * as dispatch from "../dispatch.js";
+import type * as driverSettlements from "../driverSettlements.js";
 import type * as favorites from "../favorites.js";
 import type * as fees from "../fees.js";
 import type * as guides from "../guides.js";
@@ -81,6 +82,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   data: typeof data;
   dispatch: typeof dispatch;
+  driverSettlements: typeof driverSettlements;
   favorites: typeof favorites;
   fees: typeof fees;
   guides: typeof guides;

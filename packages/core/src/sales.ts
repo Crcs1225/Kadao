@@ -32,6 +32,9 @@ export interface SaleInput {
   payment: { method: SaleMethod; amount: Centavos; creditApplied: Centavos } | null;
 }
 
+/** The driver's part of a trip's booking fee (the quote's driver share beyond the cash fare). */
+export const driverFeeShareOf = (q: { driverShare: Centavos; fare: Centavos }): Centavos => Math.max(0, q.driverShare - q.fare);
+
 export function saleState(s: SaleInput): SaleState {
   if (!s.payment) return "unpaid";
   if (s.status === "cancelled") return s.payment.method === "resort" ? "kept" : "refunded";
@@ -104,7 +107,7 @@ export function summarizeSales(sales: readonly SaleInput[]): SalesTotals {
     t.refunded += refunded;
     if (state === "pending") t.pendingFees += fee;
     t.platformRevenue += revenue;
-    if (state === "earned") t.driverFeeShare += s.driverShare - s.fare;
+    if (state === "earned") t.driverFeeShare += driverFeeShareOf(s);
     if (s.status === "completed") t.cashToDrivers += s.fare + s.overtime;
 
     const k = t.byKind[s.kind];

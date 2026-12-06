@@ -329,6 +329,8 @@ export default defineSchema({
      * again: only offers in rounds after this one count. Missing = 0.
      */
     reofferAfterRound: v.optional(v.number()),
+    /** The settlement that paid the driver's share of this booking fee (driverSettlements). */
+    feeShareSettlementId: v.optional(v.id("driverSettlements")),
   })
     .index("by_returnOf", ["returnOf"])
     .index("by_tenantId_and_status", ["tenantId", "status"])
@@ -702,6 +704,24 @@ export default defineSchema({
    * P2-15: money paid out to a business's own account (demo gateway: recorded, not sent). Each payout
    * covers the released shares not paid before, minus the deductions owed; both are linked to it.
    */
+  /**
+   * The drivers' share of booking fees, paid to them outside Kadao (cash, GCash, Maya or bank) and
+   * recorded here by the admin with its reference. Each covers every unsettled completed or no-show
+   * trip of the driver at that time (bookings.feeShareSettlementId).
+   */
+  driverSettlements: defineTable({
+    tenantId: v.id("tenants"),
+    driverId: v.id("drivers"),
+    amount: v.number(),
+    trips: v.number(),
+    method: v.union(v.literal("cash"), v.literal("gcash"), v.literal("maya"), v.literal("bank")),
+    reference: v.string(),
+    note: v.optional(v.string()),
+    sentBy: v.id("profiles"),
+  })
+    .index("by_driverId", ["driverId"])
+    .index("by_tenantId", ["tenantId"]),
+
   businessPayouts: defineTable({
     tenantId: v.id("tenants"),
     business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") })),

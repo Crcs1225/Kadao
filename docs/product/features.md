@@ -56,7 +56,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 ## Admin (web console)
 
 - Dashboard, analytics and sales (net booking fees, refunds, Kadao revenue, driver fee share; exports).
-- Refunds (cash-out queue, record cash-outs, balances, cancellations), payouts to restaurants (send, pause), stay refund requests.
+- Refunds (cash-out queue, record cash-outs, balances, cancellations), promo credit (up to ₱1,000, audited), payouts to restaurants and resorts (send, pause), drivers' fee-share settlements (recorded with a reference), stay refund requests.
 - Driver queue and verification, guides, resorts (tiers, permits), restaurants (approval).
 - Disputes (escalated restaurant claims), incidents and safety reports, SOS log.
 - Draft TODA fare tables and Kadao fees per service (only the super admin publishes them), first-time platform setup (operations settings, terminal and queue), settings (queue, tours, restaurants, stays, guides, refunds), users (suspend, personal details with logged reveals), activity log.
