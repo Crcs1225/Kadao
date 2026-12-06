@@ -43,7 +43,7 @@ export function SalesOverview({ days, compact = false }: { days: SalesRange; com
           icon={<Banknote className="size-12 rounded-2xl bg-success-soft p-3 text-success" aria-hidden="true" />} />
         <DashboardMetric label="Driver fee share" value={peso(t.driverFeeShare)} hint="Owed to drivers from earned fees"
           icon={<HandCoins className="size-12 rounded-2xl bg-accent/25 p-3 text-ink" aria-hidden="true" />} />
-        <DashboardMetric label="Refunded to credit" value={peso(t.refundedToCredit)} hint={`${count.format(t.byState.refunded)} cancelled after payment`}
+        <DashboardMetric label="Refunded" value={peso(t.refunded)} hint={`${count.format(t.byState.refunded)} cancelled after payment`}
           icon={<Undo2 className="size-12 rounded-2xl bg-pink/40 p-3 text-ink" aria-hidden="true" />} />
       </section>
 

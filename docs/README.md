@@ -5,6 +5,7 @@ Planning-phase documentation for Kadao, the local travel app (first tenant: Boli
 | Area | Doc | What it answers |
 | --- | --- | --- |
 | Product | [product/overview.md](product/overview.md) | What we are building, for whom, and why |
+| Product | [product/features.md](product/features.md) | **What is built today**, by role (keep it current) |
 | Product | [product/glossary.md](product/glossary.md) | TODA, arkila, tenant, rotation, tiers… |
 | Product | [product/open-questions.md](product/open-questions.md) | Decisions blocked on TODA, LGU, lawyers, insurers |
 | Design | [design/design-system.md](design/design-system.md) | Colors, type, tokens, components, 19 draft screens |

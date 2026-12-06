@@ -23,9 +23,18 @@ The tourist sees every amount before paying. The server recomputes every quote f
 - Webhook signature verified; processing is idempotent on `provider_reference`.
 - Reconciliation job compares provider settlement reports with `payments` daily.
 
+## Cancelled rides and tours (decided 2026-12-06)
+
+- A paid booking fee that is refunded goes back to the **GCash or Maya it was paid with**; any part paid with credit goes back as credit.
+- The tourist may choose **Kadao credit** for the whole refund when they cancel (`refundTo: "credit"` on `bookings.cancel` and `bookings.giveUpOnDriver`).
+- System cancellations (no driver, dispatch window over, a way back cancelled with its way there) always refund to the original method.
+- A fee paid by a resort for its guest's pick-up is never refunded to the tourist.
+- Demo gateway: the refund to the method is recorded on the payment (`payments.refund = { toMethod, toCredit, at }`); the real gateway sends it (C-08). Each payment is refunded once.
+- Restaurant orders, event deposits and stay deposits already refund to the original method through the gateway (`refundInFull`, `refundPart`, `refundAfterRelease`).
+
 ## Credits (MVP)
 
-- Sources: cancellation of a paid fee/deposit, approved refund reversal, admin promo. **No top-ups.**
+- Sources: a cancellation refunded as credit (the part paid with credit, or the whole fee when the tourist chooses credit), approved refund reversal, admin promo. **No top-ups.**
 - Uses: booking fee and deposit at checkout only.
 - Stored as append-only `ledger_entries`; balance = sum. See `balance()` and `append()` in core.
 - Promo credit issuance writes an audit entry with the issuing admin.

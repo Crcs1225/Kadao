@@ -48,7 +48,7 @@ describe("sales", () => {
     ]);
     expect(t.paidBookings).toBe(3);
     expect(t.feesCharged).toBe(pesos(30));
-    expect(t.refundedToCredit).toBe(pesos(10));
+    expect(t.refunded).toBe(pesos(10));
     expect(t.netFees).toBe(pesos(20));
     expect(t.pendingFees).toBe(pesos(10));
     expect(t.platformRevenue).toBe(pesos(10));

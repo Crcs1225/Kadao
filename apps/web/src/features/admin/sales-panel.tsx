@@ -29,7 +29,7 @@ const METHOD_LABEL: Record<Method, string> = { gcash: "GCash", maya: "Maya", cre
 const STATE: Record<string, { label: string; tone: Tone }> = {
   earned: { label: "Earned", tone: "success" },
   pending: { label: "Open trip", tone: "primary" },
-  refunded: { label: "Refunded to credit", tone: "warning" },
+  refunded: { label: "Refunded", tone: "warning" },
   kept: { label: "Kept (resort)", tone: "neutral" },
   failed: { label: "Failed", tone: "danger" },
 };

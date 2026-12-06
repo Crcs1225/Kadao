@@ -7,7 +7,7 @@ import type { Centavos } from "./money";
  * A booking's online fee can end in four ways:
  * - pending: paid, the trip is still open (not earned yet);
  * - earned: the trip was completed, or the tourist did not show (the fee is kept and split);
- * - refunded: cancelled, the fee went back to the tourist as in-app credit;
+ * - refunded: cancelled, the fee went back to the tourist (to GCash or Maya, or as credit if they chose it);
  * - kept: cancelled, but the fee was paid by a resort for its guest (never refunded to the tourist).
  */
 
@@ -50,8 +50,8 @@ export interface SalesTotals {
   collectedOnline: Centavos;
   paidWithCredit: Centavos;
   paidByResorts: Centavos;
-  refundedToCredit: Centavos;
-  /** feesCharged − refundedToCredit. */
+  refunded: Centavos;
+  /** feesCharged − refunded. */
   netFees: Centavos;
   /** Fees on trips still open: not earned yet. */
   pendingFees: Centavos;
@@ -67,7 +67,7 @@ export interface SalesTotals {
 }
 
 const emptyTotals = (): SalesTotals => ({
-  paidBookings: 0, feesCharged: 0, collectedOnline: 0, paidWithCredit: 0, paidByResorts: 0, refundedToCredit: 0, netFees: 0,
+  paidBookings: 0, feesCharged: 0, collectedOnline: 0, paidWithCredit: 0, paidByResorts: 0, refunded: 0, netFees: 0,
   pendingFees: 0, platformRevenue: 0, driverFeeShare: 0, cashToDrivers: 0,
   byMethod: { gcash: 0, maya: 0, credit: 0, resort: 0 },
   byState: { pending: 0, earned: 0, refunded: 0, kept: 0 },
@@ -101,7 +101,7 @@ export function summarizeSales(sales: readonly SaleInput[]): SalesTotals {
     // Money charged per method, plus all credit used (a credit-only payment has amount 0).
     if (p.method !== "credit") t.byMethod[p.method] += p.amount;
     t.byMethod.credit += p.creditApplied;
-    t.refundedToCredit += refunded;
+    t.refunded += refunded;
     if (state === "pending") t.pendingFees += fee;
     t.platformRevenue += revenue;
     if (state === "earned") t.driverFeeShare += s.driverShare - s.fare;
@@ -112,7 +112,7 @@ export function summarizeSales(sales: readonly SaleInput[]): SalesTotals {
     k.netFees += fee - refunded;
     k.platformRevenue += revenue;
   }
-  t.netFees = t.feesCharged - t.refundedToCredit;
+  t.netFees = t.feesCharged - t.refunded;
   return t;
 }
 

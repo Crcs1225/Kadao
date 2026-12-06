@@ -157,7 +157,7 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
               <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-muted">Net booking fees</dt><dd className="mt-1 text-xl font-bold tabular-nums text-ink">{peso(sales.totals.netFees)}</dd></div>
                 <div className="rounded-2xl bg-success-soft p-4"><dt className="text-muted">Kadao revenue</dt><dd className="mt-1 text-xl font-bold tabular-nums text-ink">{peso(sales.totals.platformRevenue)}</dd></div>
-                <div className="col-span-2 text-xs text-muted">{sales.totals.paidBookings.toLocaleString("en-PH")} paid bookings · {peso(sales.totals.refundedToCredit)} refunded to credit · {peso(sales.totals.pendingFees)} on open trips</div>
+                <div className="col-span-2 text-xs text-muted">{sales.totals.paidBookings.toLocaleString("en-PH")} paid bookings · {peso(sales.totals.refunded)} refunded · {peso(sales.totals.pendingFees)} on open trips</div>
               </dl>
             )}
             <Link href="/admin/sales" className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-primary underline underline-offset-4">View sales <ArrowRight size={15} aria-hidden="true" /></Link>

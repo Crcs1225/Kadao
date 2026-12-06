@@ -96,6 +96,8 @@ A modern, happy, and minimal travel booking app for Bolinao, Philippines featuri
 - **Hover State**: subtle background change or opacity
 - **Transitions**: 0.2s ease for smooth movements
 - **Icons**: Lucide icons (via iconify-icon), sized 16-24px for UI
+- **Confirmations (web)**: never `window.confirm` or `window.alert`. Use `useConfirm()` from `components/ui/confirm-dialog.tsx` (`await confirm({ title, body, confirmLabel, danger })`); `cancelLabel: null` makes a one-button notice. Native dialogs look unstyled on phones and some in-app browsers block them.
+- **Errors and missing pages (web)**: `app/error.tsx`, `app/not-found.tsx` and `app/global-error.tsx` show the Kadao error screen; error codes always go through `errorText()` (every backend code has a message, checked by `apps/web/src/lib/errors.test.ts`).
 
 ## Aesthetic Direction
 **Modern Minimalism with Happy Accents**

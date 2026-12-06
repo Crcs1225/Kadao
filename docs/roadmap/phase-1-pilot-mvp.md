@@ -112,7 +112,7 @@ Goal: find what breaks before building more.
 2. One active offer per booking and per driver; `expires_at` = now + accept window, server-owned.
 3. Decline/timeout: driver keeps place while free skips remain, else moves to back; booking goes to next candidate.
 4. Accept takes the driver out of the line; late accepts rejected.
-5. If no driver accepts after `maxOfferRounds`, booking is cancelled and the fee becomes credit.
+5. If no driver accepts after `maxOfferRounds`, booking is cancelled and the fee goes back to the original payment method (credit part as credit). *(Changed 2026-12-06: before, it always became credit. See dispatch-engine rule 12.)*
 6. Skips reset daily at 00:00 tenant time.
 
 **TC**

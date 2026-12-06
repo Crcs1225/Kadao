@@ -259,8 +259,8 @@ Questions for PayMongo and Xendit (record answers under Q18):
    - **Refunded in person**: the restaurant already paid it back face to face. The claim closes when the customer confirms, or disputes it (which escalates).
    - **Decline** with a reason.
 3. If the restaurant's money was already paid out, Kadao may refund the customer first and deduct the amount from the restaurant's next payout (restaurant agreement).
-4. A declined claim (or one unanswered after the time limit) can be escalated by the customer. It appears on the admin **Disputes** page with both sides' photos; the admin decides (refund, or close). The decision is final and audited.
-5. Photos are private: only the customer, that restaurant and admins can see them.
+4. A declined claim (or one unanswered after the time limit) can be escalated by the customer **within `restaurants.claimEscalateHours` (default 168 h, 24–720)** of the decline or of the answer deadline (added 2026-12-06; later it is refused with `claim_escalation_closed`). It appears on the admin **Disputes** page with both sides' photos; the admin decides (refund, or close). The decision is final and audited.
+5. Photos are private: only the customer, that restaurant and admins can see them. They are deleted **one year after the claim ended** by a daily job (`purgeOldClaimPhotos`); open and escalated claims are never cleaned; the claim and money records stay (decided 2026-12-06).
 
 **TC**
 - TC-P2-14-01 [auto] Given a claim above the items total, then it is refused.
