@@ -1,0 +1,23 @@
+name: Production health
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check live web and authentication boundaries
+        env:
+          KADAO_REQUIRE_PILOT_READY: ${{ vars.KADAO_REQUIRE_PILOT_READY }}
+        run: node apps/web/scripts/production-smoke.mjs

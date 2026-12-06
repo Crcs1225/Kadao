@@ -12,7 +12,7 @@
       echo "Production requires a CI release hook for this exact commit."
       exit 1
     fi
-    npm run build -w @kadao/web -- --webpack
+    NEXT_PUBLIC_KADAO_RELEASE_SHA="$COMMIT_REF" npm run build -w @kadao/web -- --webpack
     """
 
 [build.environment]
