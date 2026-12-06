@@ -41,7 +41,7 @@ it("the unpaid-bookings limit and the stay fee follow the settings and fee sched
     effectiveFrom: today(), reason: "Stay fee review",
     fees: { bookingFee: pesos(10), driverShareOfBookingFee: pesos(5), tourServiceFee: pesos(100), restaurantOrderFee: pesos(12), eventFee: pesos(20), stayFee: pesos(30) },
   });
-  await (await signInAs(t, "lgu")).mutation(api.fees.approve, { version });
+  await superAdmin.mutation(api.fees.approve, { version });
   const s = await admin.query(api.admin.settings, { onDate: today() });
   expect(s.inForceSettings?.fees).toMatchObject({ bookingFee: pesos(10), restaurantOrderFee: pesos(12), eventFee: pesos(20), stayFee: pesos(30) });
 });

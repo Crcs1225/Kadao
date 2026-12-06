@@ -2,121 +2,87 @@
 
 import { api } from "@kadao/backend/api";
 import { FEE_SETTINGS } from "@kadao/core";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery } from "convex/react";
 import { useState } from "react";
-
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { AdminLoadMore } from "@/features/admin/admin-pagination";
+import { PricingRequests } from "@/features/admin/pricing-requests";
 import { useAction } from "@/features/admin/use-action";
-import { peso } from "@/lib/format";
-import { useConfirm } from "@/components/ui/confirm-dialog";
+import { manilaToday, peso } from "@/lib/format";
 
-/**
- * Decided 2026-12-01: the LGU approves fare tables and Kadao's fees in the app. Each draft shows
- * what changes against today; approving can carry the ordinance or resolution number.
- */
 export function LguApprovals() {
-  const data = useQuery(api.lgu.approvals, {});
-  if (!data || (data.fares.length === 0 && data.fees.length === 0)) return null;
-  const now = new Map((data.faresInForce?.entries ?? []).map((e) => [e.destinationSlug, e.fare]));
-
-  return (
-    <Section title="Waiting for your approval" count={data.fares.length + data.fees.length}>
-      <div className="space-y-4">
-        {data.fees.map((f) => (
-          <Decision key={`fee-${f.version}`} kind="fees" version={f.version}
-            title={`Kadao fees v${f.version} · from ${f.effectiveFrom}`}
-            detail={`Drafted by ${f.proposedBy}: ${f.reason}`}>
-            <table className="w-full text-sm">
-              <thead className="text-xs uppercase text-muted"><tr><th className="py-1 text-left">Fee</th><th className="text-right">Now</th><th className="text-right">New</th></tr></thead>
-              <tbody className="divide-y divide-line">
-                {FEE_SETTINGS.map((s) => {
-                  const before = data.feesInForce?.[s.key] ?? 0;
-                  const after = f.fees[s.key];
-                  return (
-                    <tr key={s.key}>
-                      <td className="py-1.5">{s.label}</td>
-                      <td className="text-right text-muted">{peso(before)}</td>
-                      <td className={`text-right font-semibold ${after !== before ? "text-primary" : ""}`}>{peso(after)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </Decision>
-        ))}
-        {data.fares.map((t) => (
-          <Decision key={`fare-${t.version}`} kind="fares" version={t.version}
-            title={`Fare table v${t.version} · from ${t.effectiveFrom}`}
-            detail={t.note ? `You sent it back: ${t.note}. Waiting for Kadao to edit it.` : "TODA fares drafted by Kadao."}
-            sentBack={t.note !== null}>
-            <table className="w-full text-sm">
-              <thead className="text-xs uppercase text-muted"><tr><th className="py-1 text-left">Destination</th><th className="text-right">Now</th><th className="text-right">New</th></tr></thead>
-              <tbody className="divide-y divide-line">
-                {t.entries.map((e) => {
-                  const before = now.get(e.destinationSlug);
-                  return (
-                    <tr key={e.destinationSlug}>
-                      <td className="py-1.5">{e.destinationName}</td>
-                      <td className="text-right text-muted">{before === undefined ? "new" : peso(before)}</td>
-                      <td className={`text-right font-semibold ${before !== e.fare ? "text-primary" : ""}`}>{peso(e.fare)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {t.routes.length ? <p className="mt-2 text-xs text-muted">{t.routes.length} other one-way route fare{t.routes.length === 1 ? "" : "s"} included.</p> : null}
-          </Decision>
-        ))}
-      </div>
+  const fares = usePaginatedQuery(api.lgu.pricingFares, {}, { initialNumItems: 10 });
+  const fees = usePaginatedQuery(api.fees.history, {}, { initialNumItems: 10 });
+  return <>
+    <Section title="Fare tables">
+      <p className="mb-3 text-sm text-muted">Review fares and request corrections. A Super Admin publishes fare tables after recording the official approval reference.</p>
+      {fares.results.map((row) => <PricingVersion key={row.version} kind="fare" version={row.version} revision={row.revision} effectiveFrom={row.effectiveFrom} published={Boolean(row.approvalRef)}>
+        {row.approvalRef && <p className="mb-2 text-sm text-muted">Official reference {row.approvalRef}</p>}
+        <dl className="space-y-1 text-sm">
+          {row.entries.map((entry) => <div key={entry.destinationSlug} className="flex justify-between gap-2">
+            <dt>{entry.destinationName}</dt><dd className="font-semibold">{peso(entry.fare)}</dd>
+          </div>)}
+          {row.routes.map((route) => <div key={JSON.stringify([route.from, route.to])} className="flex justify-between gap-2">
+            <dt>{route.fromName} to {route.toName}</dt><dd className="font-semibold">{peso(route.fare)}</dd>
+          </div>)}
+        </dl>
+      </PricingVersion>)}
+      {!fares.results.length && <p className="text-sm text-muted">{fares.status === "LoadingFirstPage" ? "Loading fare tables..." : "No fare tables yet."}</p>}
+      <AdminLoadMore status={fares.status} loadMore={fares.loadMore} label="fare tables" automatic={false} />
     </Section>
-  );
+    <Section title="Kadao fee schedules">
+      {fees.results.map((row) => <PricingVersion key={row.version} kind="fee" version={row.version} effectiveFrom={row.effectiveFrom} published={row.status === "approved"} inactive={row.status === "rejected"}>
+        <dl className="space-y-1 text-sm">
+          {FEE_SETTINGS.map(({ key, label }) => <div key={key} className="flex justify-between gap-2">
+            <dt>{label}</dt><dd className="font-semibold">{peso(row.fees[key])}</dd>
+          </div>)}
+        </dl>
+      </PricingVersion>)}
+      {!fees.results.length && <p className="text-sm text-muted">{fees.status === "LoadingFirstPage" ? "Loading fee schedules..." : "No fee schedules yet."}</p>}
+      <AdminLoadMore status={fees.status} loadMore={fees.loadMore} label="fee schedules" automatic={false} />
+    </Section>
+    <PricingRequests />
+  </>;
 }
 
-function Decision({ kind, version, title, detail, sentBack = false, children }: {
-  kind: "fees" | "fares"; version: number; title: string; detail: string; sentBack?: boolean; children: React.ReactNode;
+function PricingVersion({ kind, version, revision, effectiveFrom, published, inactive, children }: {
+  kind: "fare" | "fee";
+  version: number;
+  revision?: number;
+  effectiveFrom: string;
+  published: boolean;
+  inactive?: boolean;
+  children: React.ReactNode;
 }) {
-  const approveFees = useMutation(api.fees.approve);
-  const confirm = useConfirm();
-  const rejectFees = useMutation(api.fees.reject);
-  const approveFares = useMutation(api.admin.approveFareTable);
-  const rejectFares = useMutation(api.admin.rejectFareTable);
+  const request = useMutation(api.lgu.requestPricingChange);
   const { error, pending, run } = useAction();
-  const [ref, setRef] = useState("");
+  const [open, setOpen] = useState(false);
+  const [reviewedRevision, setReviewedRevision] = useState(revision);
+  const changed = reviewedRevision !== revision;
   const [note, setNote] = useState("");
-  const [mode, setMode] = useState<"idle" | "reject">("idle");
-
-  return (
-    <div className="rounded-card border border-line p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-bold">{title}</h3>
-        <Pill tone={sentBack ? "neutral" : "warning"}>{sentBack ? "Sent back" : "To approve"}</Pill>
-      </div>
-      <p className="mt-1 text-sm text-muted">{detail}</p>
-      <div className="mt-3">{children}</div>
-      {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
-      {sentBack ? null : mode === "reject" ? (
-        <div className="mt-4 flex flex-wrap items-end gap-2">
-          <label className="grid min-w-56 flex-1 gap-1 text-sm font-semibold">
-            Why are you sending it back?
-            <input className={field} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-          </label>
-          <button type="button" className={btn.danger} disabled={pending || note.trim().length < 3} onClick={() => void run(() =>
-            kind === "fees" ? rejectFees({ version, note }) : rejectFares({ version, note }))}>Send back</button>
-          <button type="button" className={btn.outline} onClick={() => setMode("idle")}>Cancel</button>
+  const label = inactive ? "Closed draft" : published ? effectiveFrom > manilaToday() ? "Scheduled" : "Published" : "Draft";
+  return <div className="mt-3 space-y-3 rounded-card border border-line p-4">
+    <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">v{version}</h3><Pill>{label}</Pill><span className="text-sm text-muted">From {effectiveFrom}</span></div>
+    {children}
+    {!open ? <button type="button" className={btn.outline} onClick={() => { setReviewedRevision(revision); setOpen(true); }}>Request a change</button> : (
+      <form className="space-y-2" onSubmit={async (event) => {
+        event.preventDefault();
+        if (!pending && !changed && await run(() => request({ kind, version, ...(reviewedRevision !== undefined ? { revision: reviewedRevision } : {}), note }))) {
+          setOpen(false);
+          setNote("");
+        }
+      }}>
+        <label className="block text-sm font-semibold">Requested correction
+          <textarea required minLength={3} maxLength={500} className={field} value={note} onChange={(event) => setNote(event.target.value)} />
+        </label>
+        {changed && <Alert>The fares changed. Review the new amounts before sending your request.</Alert>}
+        {error && <Alert>{error}</Alert>}
+        <div className="flex flex-wrap gap-2">
+          {changed ? <button type="button" className={btn.outline} disabled={pending} onClick={() => setReviewedRevision(revision)}>Confirm review of updated fares</button>
+            : <button type="submit" className={btn.primary} disabled={pending || note.trim().length < 3}>Send request</button>}
+          <button type="button" className={btn.outline} disabled={pending} onClick={() => setOpen(false)}>Cancel</button>
         </div>
-      ) : (
-        <div className="mt-4 flex flex-wrap items-end gap-2">
-          <label className="grid min-w-56 flex-1 gap-1 text-sm font-semibold">
-            Ordinance or resolution no. (optional)
-            <input className={field} placeholder="e.g. SB Res. 2026-50" value={ref} onChange={(e) => setRef(e.target.value)} maxLength={80} />
-          </label>
-          <button type="button" className={btn.primary} disabled={pending} onClick={async () => {
-            if (!(await confirm({ title: "Approve?", body: "It applies to new bookings from its effective date.", confirmLabel: "Approve" }))) return;
-            void run(() => kind === "fees" ? approveFees({ version, resolutionRef: ref || undefined }) : approveFares({ version, approvalRef: ref || undefined }));
-          }}>{pending ? "Saving…" : "Approve"}</button>
-          <button type="button" className={btn.outline} disabled={pending} onClick={() => setMode("reject")}>Send back</button>
-        </div>
-      )}
-    </div>
-  );
+      </form>
+    )}
+  </div>;
 }

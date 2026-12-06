@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery } from "convex/react";
 import { Search, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Alert, btn, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
 
+import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
 
@@ -19,14 +20,15 @@ const LABEL = { pending: "Waiting for approval", approved: "Listed", suspended: 
 
 /** P2-12: approve, hide or reinstate restaurants. Check the business permit before approving. */
 export function RestaurantsAdminPanel() {
-  const rows = useQuery(api.restaurants.adminList, {});
   const setStatus = useMutation(api.restaurants.setStatus);
   const { error, pending, run } = useAction();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [search, setSearch] = useState("");
-  const needle = search.trim().toLowerCase();
-  const shown = (rows ?? []).filter((r) => (filter === "all" || r.status === filter) &&
-    (!needle || [r.name, r.cuisine, r.address, r.owner?.name ?? "", r.owner?.username ?? ""].some((x) => x.toLowerCase().includes(needle))));
+  const needle = search.trim();
+  const { results: shown, status: pageStatus, loadMore } = usePaginatedQuery(api.restaurants.adminPage, {
+    status: filter === "all" ? undefined : filter,
+    search: needle || undefined,
+  }, { initialNumItems: 10 });
 
   return (
     <Card as="section" className="overflow-hidden rounded-[2.5rem]" aria-label="Restaurants">
@@ -37,13 +39,13 @@ export function RestaurantsAdminPanel() {
           <div role="group" aria-label="Restaurant status" className="flex flex-wrap gap-2">
             {FILTERS.map((f) => (
               <button key={f} type="button" aria-pressed={filter === f} className={`${adminFilterPill(filter === f)} capitalize`} onClick={() => setFilter(f)}>
-                {f === "all" ? "All" : LABEL[f]}{f === "pending" && rows ? ` (${rows.filter((r) => r.status === "pending").length})` : ""}
+                {f === "all" ? "All" : LABEL[f]}
               </button>
             ))}
           </div>
           <label className="relative w-full sm:w-72">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input type="search" aria-label="Search restaurants" placeholder="Search restaurants…" value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
+            <input type="search" aria-label="Search restaurants" placeholder="Search restaurants…" maxLength={160} value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
           </label>
         </div>
         {error ? <Alert>{error}</Alert> : null}
@@ -85,10 +87,11 @@ export function RestaurantsAdminPanel() {
             </tr>
           ))}
           {!shown.length ? (
-            <tr><td colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{rows === undefined ? "Loading restaurants…" : "No restaurants match."}</td></tr>
+            <tr><td colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{pageStatus === "LoadingFirstPage" || pageStatus === "LoadingMore" ? "Loading restaurants..." : pageStatus === "Exhausted" ? "No restaurants match." : "No matches in the restaurants checked so far."}</td></tr>
           ) : null}
         </tbody>
       </AdminTable>
+      <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" searching={Boolean(needle)} automatic={false} />
     </Card>
   );
 }

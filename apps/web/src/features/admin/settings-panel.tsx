@@ -33,6 +33,23 @@ function parsed(setting: OpsSetting, text: string): number | string {
   return Number(text);
 }
 
+function ActivateInitialSettings({ version }: { version: number }) {
+  const activate = useMutation(api.admin.activateInitialSettings);
+  const { error, pending, run } = useAction();
+  const [confirm, setConfirm] = useState(false);
+  return <div className="mt-3 space-y-2">
+    {confirm && <p className="text-sm text-muted">Starting today, new bookings will use operations version v{version}.</p>}
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={btn.outline} disabled={pending} onClick={() => {
+        if (confirm) void run(() => activate({ version }));
+        else setConfirm(true);
+      }}>{pending ? "Activating..." : confirm ? "Confirm activation" : "Activate today"}</button>
+      {confirm && <button type="button" className={btn.outline} disabled={pending} onClick={() => setConfirm(false)}>Cancel</button>}
+    </div>
+    {error && <Alert>{error}</Alert>}
+  </div>;
+}
+
 export function SettingsPanel() {
   const today = manilaToday();
   const data = useQuery(api.admin.settings, { onDate: today });
@@ -42,7 +59,8 @@ export function SettingsPanel() {
   if (!data) return <PageLoading label="Loading operations settings…" />;
 
   const config = data.inForceSettings;
-  const scheduled = data.versions.find((version) => version.effectiveFrom > today);
+  const savedFrom = saved && (data.versions.find(({ version }) => version === saved.version)?.effectiveFrom ?? saved.effectiveFrom);
+  const scheduled = data.versions.find((version) => version.approvalRef !== null && version.effectiveFrom > today);
   const versionBadge = (version: (typeof rows)[number]) =>
     version.version === data.inForceVersion ? <Pill tone="success">In force</Pill> :
     version.effectiveFrom > today ? <Pill tone="primary">Scheduled</Pill> : null;
@@ -57,18 +75,20 @@ export function SettingsPanel() {
             <h2 id="settings-editor" className="text-lg font-bold text-ink">Operations settings</h2>
             {data.inForceVersion !== null ? <Pill tone="success">v{data.inForceVersion} in force</Pill> : <Pill tone="warning">No active version</Pill>}
           </div>
-          <Link href="/admin/fees" className={btn.outline}>Kadao Fees</Link>
+          {(config || data.initialSettings) && <Link href="/admin/fees" className={btn.outline}>{config ? "Kadao Fees" : "Set up initial fees"}</Link>}
         </CardHeader>
         <p className="mt-3 text-sm text-muted">Existing bookings keep the rules they were created with.</p>
         {scheduled && <p className="mt-3 text-sm text-muted"><Pill tone="primary">Scheduled</Pill> v{scheduled.version} takes effect on {scheduled.effectiveFrom} (Manila date).</p>}
-        {!config && <p role="status" className="mt-4 rounded-input bg-warning-soft p-3 text-sm text-warning">No settings are in force yet. The editor becomes available once an initial version takes effect.</p>}
+        {!config && scheduled && data.canManageServices && <ActivateInitialSettings key={scheduled.version} version={scheduled.version} />}
+        {!config && <p role="status" className="mt-4 rounded-input bg-warning-soft p-3 text-sm text-warning">{data.initialSettings ? (data.initialFeeSchedule === null ? "Start in Kadao Fees. A Super Admin must publish the initial fees before you can publish operations settings." : `Published fee schedule v${data.initialFeeSchedule} is ready. Review the starting rules and enter the TODA agreement reference to publish.`) : scheduled ? `Operations become available on ${scheduled.effectiveFrom} (Manila date).` : "A Super Admin must publish the initial operations version."}</p>}
       </Card>
 
-      {saved && <Card className="p-5 text-sm sm:px-8">
-        <p role="status"><Pill tone={saved.effectiveFrom > today ? "primary" : "success"}>{saved.effectiveFrom > today ? "Scheduled" : "Saved"}</Pill> Version v{saved.version} is effective from {saved.effectiveFrom} (Manila date).</p>
+      {saved && savedFrom && <Card className="p-5 text-sm sm:px-8">
+        <p role="status"><Pill tone={savedFrom > today ? "primary" : "success"}>{savedFrom > today ? "Scheduled" : "Saved"}</Pill> Version v{saved.version} is effective from {savedFrom} (Manila date).</p>
       </Card>}
 
-      {config && <SettingsEditor config={config} today={today} onSave={setSaved} />}
+      {config ? <SettingsEditor key={data.inForceVersion} config={config} initial={false} canEditDeposit={data.canManageServices} today={today} onSave={setSaved} />
+        : data.initialSettings && data.initialFeeSchedule !== null && <SettingsEditor key="initial" config={data.initialSettings} initial canEditDeposit today={today} onSave={setSaved} />}
 
       <Card as="section" aria-labelledby="settings-history" className="overflow-hidden">
         <CardHeader className="justify-between gap-3 border-b border-line px-5 py-6 sm:px-8">
@@ -129,7 +149,9 @@ function ServiceLaunchControls({ services }: { services: Record<LaunchService, b
   );
 }
 
-function SettingsEditor({ config, today, onSave }: {
+function SettingsEditor({ config, initial, canEditDeposit, today, onSave }: {
+  initial: boolean;
+  canEditDeposit: boolean;
   config: TenantConfig;
   today: string;
   onSave: (version: { version: number; effectiveFrom: string }) => void;
@@ -141,7 +163,7 @@ function SettingsEditor({ config, today, onSave }: {
   const [approvalRef, setApprovalRef] = useState("");
   const value = (setting: OpsSetting) => form[keyOf(setting)] ?? shown(config, setting);
   const changed = OPS_SETTINGS.filter((setting) => value(setting) !== shown(config, setting));
-  const todaChanged = changed.some((setting) => setting.toda);
+  const todaChanged = initial || changed.some((setting) => setting.toda);
   const count = `${changed.length} unsaved change${changed.length === 1 ? "" : "s"}`;
 
   return (
@@ -154,10 +176,10 @@ function SettingsEditor({ config, today, onSave }: {
       </Card>
       <form className="min-w-0 space-y-4" onSubmit={(event) => {
         event.preventDefault();
-        if (pending || !changed.length || !approvalRef.trim()) return;
+        if (pending || (!initial && !changed.length) || !approvalRef.trim()) return;
         void run(async () => {
           const values = Object.fromEntries(changed.map((setting) => [keyOf(setting), parsed(setting, value(setting))]));
-          const result = await create({ effectiveFrom, approvalRef, values });
+          const result = await create({ effectiveFrom, approvalRef, values, initial: initial || undefined });
           onSave({ version: result.version, effectiveFrom });
           setForm({});
           setApprovalRef("");
@@ -172,13 +194,14 @@ function SettingsEditor({ config, today, onSave }: {
                   <span className="flex flex-wrap items-center gap-2">
                     {setting.label}{UNIT[setting.unit] ? ` (${UNIT[setting.unit]})` : ""}
                     {setting.toda && <Pill tone="primary">TODA</Pill>}
+                    {!canEditDeposit && keyOf(setting) === "fees.depositPercent" && <Pill>Super Admin only</Pill>}
                     {value(setting) !== shown(config, setting) && <Pill tone="warning">Edited</Pill>}
                   </span>
                   <input
                     className={field}
                     type={setting.unit === "time" ? "time" : "number"}
                     required
-                    disabled={pending}
+                    disabled={pending || (!canEditDeposit && keyOf(setting) === "fees.depositPercent")}
                     step={setting.unit === "pesos" ? "0.01" : setting.unit === "time" ? undefined : "1"}
                     min={setting.unit === "time" ? undefined : setting.min}
                     max={setting.unit === "time" ? undefined : setting.max}
@@ -198,7 +221,7 @@ function SettingsEditor({ config, today, onSave }: {
         <Card as="section" id="review-save" className="scroll-mt-24 space-y-4 p-5 sm:p-8">
           <CardHeader className="justify-between">
             <h3 className="text-base font-bold text-ink">Review and save a new version</h3>
-            <Pill tone={changed.length ? "warning" : "neutral"}>{count}</Pill>
+            <Pill tone={changed.length ? "warning" : "neutral"}>{initial ? "Initial version" : count}</Pill>
           </CardHeader>
           {changed.length > 0 && <ul aria-label="Pending rule changes" className="divide-y divide-line rounded-input border border-line px-4 text-sm">
             {changed.map((setting) => <li key={keyOf(setting)} className="flex flex-wrap items-center justify-between gap-2 py-3">
@@ -220,7 +243,7 @@ function SettingsEditor({ config, today, onSave }: {
           </div>
           {error && <Alert>{error}</Alert>}
           <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-            <button type="submit" disabled={pending || !changed.length || !approvalRef.trim()} className={btn.primary}>{pending ? "Saving…" : "Save as new version"}</button>
+            <button type="submit" disabled={pending || (!initial && !changed.length) || !approvalRef.trim()} className={btn.primary}>{pending ? "Saving…" : initial ? "Publish initial settings" : "Save as new version"}</button>
             {changed.length > 0 && <button type="button" className={btn.outline} disabled={pending} onClick={() => {
               setForm({});
               setApprovalRef("");

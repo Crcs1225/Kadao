@@ -45,7 +45,7 @@ it("uses approved directional fares and snapshots the selected pickup and drop-o
     effectiveFrom: onDate, entries, routes: [{ ...route, fare: 12500 }],
   });
   expect(await getQuote()).toBeNull();
-  await (await signInAs(t, "lgu")).mutation(api.admin.approveFareTable, { version, approvalRef: "Test approval" });
+  await (await signInAs(t, "superadmin")).mutation(api.admin.approveFareTable, { version, revision: 0, approvalRef: "Test approval" });
 
   const quote = await getQuote();
   expect(quote).toMatchObject({ fare: 12500, fareTableVersion: version });
@@ -96,7 +96,7 @@ it("lets an admin add a local business and price it as a route", async () => {
   const { version } = await admin.mutation(api.admin.createFareDraft, {
     effectiveFrom: onDate, entries, routes: [{ from: params.from, to: params.to, fare: 9000 }],
   });
-  await (await signInAs(t, "lgu")).mutation(api.admin.approveFareTable, { version, approvalRef: "Test approval" });
+  await (await signInAs(t, "superadmin")).mutation(api.admin.approveFareTable, { version, revision: 0, approvalRef: "Test approval" });
   expect(await tourist.query(api.catalog.oneWayRideQuote, params)).toMatchObject({ fare: 9000 });
 });
 

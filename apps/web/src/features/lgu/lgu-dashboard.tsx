@@ -14,10 +14,16 @@ import { LguApprovals } from "./lgu-approvals";
 
 /** D-11: read-only LGU view. No tourist names or contact details reach this page. */
 export function LguDashboard() {
-  return <ConsoleSetupGate><LguDashboardContent /></ConsoleSetupGate>;
+  return (
+    <div className="max-w-5xl space-y-5">
+      <PageHeader title="LGU review" summary="Monitor fare tables and fees, request pricing changes, and view pilot metrics." />
+      <LguApprovals />
+      <ConsoleSetupGate><LguMetrics /></ConsoleSetupGate>
+    </div>
+  );
 }
 
-function LguDashboardContent() {
+function LguMetrics() {
   const d = useQuery(api.lgu.dashboard, { onDate: manilaToday() });
   if (d === undefined) return <PageLoading />;
   const m = d.metrics;
@@ -25,11 +31,7 @@ function LguDashboardContent() {
   const pct = (v: number | null) => (v === null ? "—" : `${v}%`);
 
   return (
-    <div className="max-w-5xl space-y-5">
-      <PageHeader title={`LGU view · ${d.tenantName}`} summary="Approve fare tables and Kadao fees. Everything else is read-only: resort permits, incidents and pilot metrics. Tourist names and contacts are never shown." />
-
-      <LguApprovals />
-
+    <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="Offers accepted in window" value={pct(m.acceptedInWindowPct)} hint={`${m.offersAnswered} offers answered`} />
         <Metric label="Trips completed" value={pct(m.completionPct)} hint={`of ${m.bookingsFinished} finished bookings`} />
