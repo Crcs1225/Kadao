@@ -3,7 +3,9 @@ import { fetchQuery } from "convex/nextjs";
 import { NextResponse } from "next/server";
 
 export async function GET() {
-  const headers = { "Cache-Control": "no-store" };
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  const release = process.env.NEXT_PUBLIC_KADAO_RELEASE_SHA;
+  if (release) headers.set("X-Kadao-Release", release);
   try {
     const { tenantReady, settingsReady, faresReady, terminalReady } = await fetchQuery(api.catalog.launchStatus, { tenantSlug: "bolinao" });
     const ready = tenantReady && settingsReady && faresReady && terminalReady;

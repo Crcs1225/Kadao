@@ -16,6 +16,8 @@ The CI workflow checks each push to `main`, deploys Convex, then sends the check
 
 To retry a production release, rerun the GitHub Actions workflow for the current commit on `main`. Check GitHub Actions for the Convex release, then check Netlify for web build and publish status.
 
+After deployment, CI waits for the expected commit in the live `/healthz` response and checks public routes and anonymous redirects. The **Production health** workflow repeats these read-only checks every six hours. Run the same checks locally with `node apps/web/scripts/production-smoke.mjs`. Set the GitHub Actions variable `KADAO_REQUIRE_PILOT_READY=true` once Bolinao's settings, fares, and terminal are live to make missing setup fail the checks.
+
 ## Environment variables
 
 Set these in Netlify's project settings, including the appropriate deploy contexts:

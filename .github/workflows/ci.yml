@@ -74,6 +74,7 @@ jobs:
       - run: npm ci
 
       - name: Deploy Convex and trigger Netlify
+        id: release
         shell: bash
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
@@ -91,3 +92,11 @@ jobs:
           npm run deploy -w @kadao/backend -- --yes
           curl --fail --silent --show-error --max-time 30 --output /dev/null \
             --data-binary "$GITHUB_SHA" "$NETLIFY_BUILD_HOOK?trigger_branch=main"
+          echo "triggered=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify published release
+        if: steps.release.outputs.triggered == 'true'
+        env:
+          KADAO_EXPECTED_RELEASE: ${{ github.sha }}
+          KADAO_REQUIRE_PILOT_READY: ${{ vars.KADAO_REQUIRE_PILOT_READY }}
+        run: node apps/web/scripts/production-smoke.mjs
