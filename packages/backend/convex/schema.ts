@@ -531,6 +531,8 @@ export default defineSchema({
     creditApplied: v.number(),
     reference: v.string(),
     status: v.union(v.literal("paid"), v.literal("failed")),
+    /** Set once when the booking is cancelled: what went back to the method (demo: recorded) and to credit. */
+    refund: v.optional(v.object({ toMethod: v.number(), toCredit: v.number(), at: v.number() })),
   })
     .index("by_bookingId", ["bookingId"])
     .index("by_tenantId", ["tenantId"])
@@ -653,6 +655,8 @@ export default defineSchema({
     /** What went back to the customer's method, and who decided it. */
     refunded: v.optional(v.object({ amount: v.number(), by: v.union(v.literal("restaurant"), v.literal("kadao")) })),
     closedHow: v.optional(v.union(v.literal("customer_confirmed"), v.literal("time_passed"), v.literal("admin"))),
+    /** Photos deleted a year after the claim ended (privacy retention, decided 2026-12-06). */
+    photosPurgedAt: v.optional(v.number()),
   })
     .index("by_orderId", ["orderId"])
     .index("by_touristId", ["touristId"])

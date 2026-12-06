@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
-import { cancelReturnLeg, notify, refundToCredit, withdrawOffers } from "./lib/booking";
+import { addRefunds, cancelReturnLeg, NO_REFUND, notify, refundRide, refundSentence, withdrawOffers, type RideRefund } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
 import { dispatchWaiting, giveTripBack, notifyDriver, offerNext, recordDriverStrike } from "./lib/dispatch";
 import { appendCredit, spendableCredit } from "./lib/ledger";
@@ -247,34 +247,37 @@ export const expireUnassigned = internalMutation({
     if (!booking || booking.status !== "offering" || booking.dispatchScheduled ||
         booking.dispatchDeadline === undefined || Date.now() < booking.dispatchDeadline) return null;
     await ctx.db.patch("bookings", bookingId, { status: "cancelled" });
-    const credited = await refundToCredit(ctx, booking);
-    const backCredited = await cancelReturnLeg(ctx, booking);
+    const refund = addRefunds(await refundRide(ctx, booking), await cancelReturnLeg(ctx, booking));
     await withdrawOffers(ctx, booking);
-    await notify(ctx, booking, "No driver available", credited + backCredited > 0
-      ? `The dispatch window ended. Your booking fee${backCredited > 0 ? "s for both ways were" : " was"} returned as credit.`
-      : "The dispatch window ended without a driver.");
+    await notify(ctx, booking, "No driver available", `The dispatch window ended without a driver. ${refundSentence(refund)}`.trim());
     await dispatchWaiting(ctx, booking.terminalId);
     return null;
   },
 });
 
+/** What a cancel returns to the app: how much went back where. `credited` is kept for older app builds. */
+const refundResult = (r: RideRefund) => ({ credited: r.toCredit, toMethod: r.toMethod, method: r.method, message: refundSentence(r) });
+
+/** Refund to the original method by default; the tourist may take Kadao credit instead (decided 2026-12-06). */
+const refundTo = v.optional(v.union(v.literal("method"), v.literal("credit")));
+
 export const cancel = mutation({
-  args: { bookingId: v.id("bookings") },
+  args: { bookingId: v.id("bookings"), refundTo },
   handler: async (ctx, args) => {
     const { booking } = await ownBooking(ctx, args.bookingId);
     if (booking.status !== "pending_payment" && booking.status !== "offering") {
       throw new ConvexError({ code: "cannot_cancel", status: booking.status });
     }
-    let credited = 0;
+    let refund = NO_REFUND;
     await ctx.db.patch("bookings", booking._id, { status: "cancelled" });
     if (booking.status === "offering") {
-      credited = await refundToCredit(ctx, booking);
+      refund = await refundRide(ctx, booking, args.refundTo);
       await withdrawOffers(ctx, booking);
       // The driver who held the offer is free again: give them the next waiting booking.
       await dispatchWaiting(ctx, booking.terminalId);
     }
-    credited += await cancelReturnLeg(ctx, booking);
-    return { credited };
+    refund = addRefunds(refund, await cancelReturnLeg(ctx, booking, args.refundTo));
+    return refundResult(refund);
   },
 });
 
@@ -290,33 +293,32 @@ async function lateAtFor(ctx: QueryCtx, b: Doc<"bookings">) {
 /**
  * P1-10: the assigned driver has not arrived by the expected time plus grace. The tourist either
  * finds another driver (the trip goes back to the line with fresh rounds, the fee stays paid) or
- * cancels (the fee comes back as credit). Either way the driver's trip is cancelled in their app
+ * cancels (the fee goes back to the original method, or to credit if the tourist asks). Either way the driver's trip is cancelled in their app
  * and counted against them.
  */
 export const giveUpOnDriver = mutation({
-  args: { bookingId: v.id("bookings"), action: v.union(v.literal("rebook"), v.literal("cancel")) },
-  handler: async (ctx, { bookingId, action }) => {
+  args: { bookingId: v.id("bookings"), action: v.union(v.literal("rebook"), v.literal("cancel")), refundTo },
+  handler: async (ctx, { bookingId, action, refundTo: prefer }) => {
     const { me, booking } = await ownBooking(ctx, bookingId);
     const lateAt = await lateAtFor(ctx, booking);
     if (booking.status !== "accepted" || !booking.driverId || lateAt === null) throw new ConvexError({ code: "cannot_cancel", status: booking.status });
     if (Date.now() < lateAt) throw new ConvexError({ code: "driver_not_late_yet", at: lateAt });
     const driver = await ctx.db.get("drivers", booking.driverId);
     if (!driver) throw new ConvexError({ code: "booking_not_found" });
-    let credited = 0;
+    let refund = NO_REFUND;
     if (action === "rebook") {
       await giveTripBack(ctx, booking, "We are offering your trip to the next TODA driver in line. Your booking fee stays paid.");
     } else {
       await ctx.db.patch("bookings", booking._id, { status: "cancelled", driverId: null });
       const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
       if (location) await ctx.db.delete("liveTripLocations", location._id);
-      credited = await refundToCredit(ctx, booking);
-      credited += await cancelReturnLeg(ctx, booking);
+      refund = addRefunds(await refundRide(ctx, booking, prefer), await cancelReturnLeg(ctx, booking, prefer));
     }
     await recordDriverStrike(ctx, booking, driver, "driver_late", me._id);
     await notifyDriver(ctx, driver, "Trip cancelled", `You did not reach ${booking.pickup} in time, so the passenger ${action === "rebook" ? "asked for another driver" : "cancelled"}. Check in again for your next trip.`, booking._id);
     if (action === "rebook") await offerNext(ctx, booking._id);
     await dispatchWaiting(ctx, booking.terminalId);
-    return { credited };
+    return refundResult(refund);
   },
 });
 

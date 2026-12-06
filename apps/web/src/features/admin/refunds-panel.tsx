@@ -236,7 +236,7 @@ function Cancelled({ onCashout }: { onCashout: (c: Customer, balance: number) =>
             <th scope="col" className="px-5 py-4 sm:px-8">Booked (Manila)</th>
             <th scope="col" className="px-4 py-4">Customer</th>
             <th scope="col" className="px-4 py-4">Booking</th>
-            <th scope="col" className="px-4 py-4 text-right">Returned as credit</th>
+            <th scope="col" className="px-4 py-4 text-right">Refunded</th>
             <th scope="col" className="px-4 py-4">Contact</th>
             <th scope="col" className="px-5 py-4 text-right sm:px-8">Action</th>
           </tr>
@@ -248,7 +248,9 @@ function Cancelled({ onCashout }: { onCashout: (c: Customer, balance: number) =>
               <td className="px-4 py-4"><CustomerCell c={r} /></td>
               <td className="px-4 py-4"><p className="text-ink">{r.item}</p><p className="text-xs capitalize text-muted">{r.kind} · paid by {METHOD[r.method]}</p></td>
               <td className="px-4 py-4 text-right tabular-nums">
-                {r.credited ? <p className="font-bold">{pesoExact(r.credited)}</p> : <p className="text-muted">— <span className="block text-xs">resort paid the fee</span></p>}
+                {r.toMethod ? <p className="font-bold">{pesoExact(r.toMethod)} <span className="text-xs font-normal text-muted">to {METHOD[r.method]}</span></p> : null}
+                {r.credited ? <p className="font-bold">{pesoExact(r.credited)} <span className="text-xs font-normal text-muted">as credit</span></p> : null}
+                {!r.toMethod && !r.credited ? <p className="text-muted">— <span className="block text-xs">{r.method === "resort" ? "resort paid the fee" : "nothing paid online"}</span></p> : null}
                 <p className="text-xs text-muted">credit now {pesoExact(r.balance)}</p>
               </td>
               <td className="px-4 py-4"><ContactLinks c={r} amount={r.balance} /></td>

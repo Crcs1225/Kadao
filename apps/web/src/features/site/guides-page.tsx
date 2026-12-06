@@ -26,7 +26,7 @@ const GETTING_AROUND = [
   {
     icon: Wallet,
     title: "Only the fee is online",
-    body: "The small booking fee is paid with GCash or Maya. If you cancel before a driver accepts, it comes back as credit for your next trip.",
+    body: "The small booking fee is paid with GCash or Maya. If you cancel before a driver accepts, it goes back to your GCash or Maya (or to Kadao credit, if you prefer).",
   },
   {
     icon: Hash,

@@ -349,3 +349,45 @@ export const decide = mutation({
     return null;
   },
 });
+
+// ───────────────────────── photo retention ─────────────────────────
+
+/** Claim photos are kept this long after the claim ended (decided 2026-12-06). */
+export const CLAIM_PHOTO_RETENTION_MS = 365 * 24 * HOUR_MS;
+
+/**
+ * When the claim ended, or null while it can still change: refunded or closed claims end at their last
+ * answer or decision; a declined claim ends when it can no longer be taken to Kadao. Open, "refunded in
+ * person" (until confirmed or timed out) and escalated claims never end here.
+ */
+export function claimEndedAt(c: Doc<"restaurantClaims">, escalateHours: number): number | null {
+  if (c.status === "refunded" || c.status === "closed") return Math.max(c.decision?.at ?? 0, c.answer?.at ?? 0, c.confirmBy ?? 0, c._creationTime);
+  if (c.status === "declined") return escalateUntil(c, escalateHours);
+  return null;
+}
+
+/** Daily: delete the photos of claims that ended more than a year ago. The claim and money records stay. */
+export const purgeOldClaimPhotos = internalMutation({
+  args: {},
+  returns: v.object({ purged: v.number() }),
+  handler: async (ctx) => {
+    const now = Date.now();
+    let purged = 0;
+    for (const tenant of await ctx.db.query("tenants").take(50)) {
+      const { restaurants } = await configToday(ctx, tenant._id);
+      for (const status of ["refunded", "closed", "declined"] as const) {
+        const claims = await ctx.db.query("restaurantClaims").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", status)).take(500);
+        for (const c of claims) {
+          if (c.photosPurgedAt !== undefined || purged >= 100) continue;
+          const ended = claimEndedAt(c, restaurants.claimEscalateHours);
+          if (ended === null || now < ended + CLAIM_PHOTO_RETENTION_MS) continue;
+          for (const id of [...c.photos, ...(c.answer?.photos ?? [])]) await ctx.storage.delete(id);
+          await ctx.db.patch("restaurantClaims", c._id, { photos: [], ...(c.answer ? { answer: { ...c.answer, photos: [] } } : {}), photosPurgedAt: now });
+          purged++;
+        }
+      }
+    }
+    if (purged >= 100) await ctx.scheduler.runAfter(0, internal.restaurantClaims.purgeOldClaimPhotos, {});
+    return { purged };
+  },
+});

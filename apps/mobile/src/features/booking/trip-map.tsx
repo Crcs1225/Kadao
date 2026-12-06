@@ -2,9 +2,11 @@ import { api } from '@kadao/backend/api';
 import { freshRidePoint, LIVE_POINT_FRESH_MS, newLocationSession, tripTrackingLeg } from '@kadao/core';
 import type { Id } from '@kadao/backend/dataModel';
 import { useMutation, useQuery } from 'convex/react';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking } from 'react-native';
 
 import { Button, Card, Text } from '@/components/ui';
 
@@ -36,6 +38,13 @@ export function TripMap({ bookingId, role }: { bookingId: Id<'bookings'>; role: 
     const timer = setInterval(() => setNow(Date.now()), 5_000);
     return () => clearInterval(timer);
   }, []);
+
+  // Keep the screen on while this phone shares GPS: a locked phone stops sending (foreground only, decided 2026-12-06).
+  useEffect(() => {
+    if (state !== 'on') return;
+    void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
+    return () => { void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined); };
+  }, [state]);
 
   useFocusEffect(useCallback(() => () => {
     generation.current++;
@@ -131,6 +140,8 @@ export function TripMap({ bookingId, role }: { bookingId: Id<'bookings'>; role: 
   if (currentPosition) pins.push({ ...currentPosition, id: 'me', title: 'You', color: '#2454bc' });
 
   const leg = tripTrackingLeg(trip?.status, trip?.pickup, trip?.dropoff, freshOther, currentPosition);
+  // Where the driver is heading now: the pickup, then the destination once the trip is under way.
+  const navTarget = trip?.status === 'in_progress' ? trip?.dropoff : trip?.pickup;
   return <Card className="gap-3">
     <Text weight="bold" className="text-lg">{driver ? 'Live trip map' : leg.title}</Text>
     <TripMapView key={leg.targetLabel} pins={pins} direction={driver ? undefined : leg.direction} follow={driver ? null : leg.position} />
@@ -140,10 +151,26 @@ export function TripMap({ bookingId, role }: { bookingId: Id<'bookings'>; role: 
         pins.some((pin) => pin.id === 'other') ? `Your ${driver ? 'passenger' : 'driver'} is sharing GPS.` :
         `Waiting for your ${driver ? 'passenger' : 'driver'} to share a fresh position.`}
     </Text>
+    {other && updated !== undefined ? <Text className="text-xs text-muted">{`${driver ? 'Passenger' : "Driver's"} location updated ${agoLabel(now - updated)}.`}</Text> : null}
     {state === 'on' && !currentPosition ? <Text className="text-sm text-muted">Waiting for a GPS fix.</Text> : null}
     {message ? <Text accessibilityRole="alert" className="text-sm text-danger">{message}</Text> : null}
     <Button title={state === 'on' || state === 'stopping' ? 'Stop sharing GPS' : 'Share my GPS'}
       variant="outline" loading={state === 'starting' || state === 'stopping'}
       onPress={() => void (state === 'on' ? stop() : start())} />
+    {driver && navTarget ? (
+      <Button title={trip?.status === 'in_progress' ? 'Open the destination in Maps' : 'Open the pickup in Maps'} variant="ghost"
+        onPress={() => void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${navTarget.lat},${navTarget.lng}`)} />
+    ) : null}
+    {driver && state === 'on' ? <Text className="text-xs text-muted">Keep Kadao open while you drive: your passenger sees you only while the app is on screen. Come back here after using Maps.</Text> : null}
   </Card>;
+}
+
+const KEEP_AWAKE_TAG = 'kadao-trip-gps';
+
+/** "just now", "2 min ago", "1 h ago". */
+function agoLabel(ms: number) {
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  return `${Math.floor(min / 60)} h ago`;
 }

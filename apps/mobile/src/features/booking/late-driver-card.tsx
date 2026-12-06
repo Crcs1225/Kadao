@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import { Button, Card, Text } from '@/components/ui';
-import { errorMessage, pesoExact } from '@/lib/format';
+import { errorMessage } from '@/lib/format';
 
 const timeLabel = (at: number) => new Date(at).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
 
@@ -22,7 +22,7 @@ function useNow(everyMs: number) {
 
 /**
  * P1-10: the assigned driver has not arrived by the expected time plus grace. The tourist chooses:
- * another driver (the fee stays paid) or cancel (the fee comes back as credit).
+ * another driver (the fee stays paid) or cancel (the fee goes back to how it was paid).
  */
 export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<'bookings'>; lateAt: number }) {
   const now = useNow(10_000);
@@ -44,7 +44,7 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<'bookings'
     setBusy(action);
     setError(null);
     giveUp({ bookingId, action })
-      .then(({ credited }) => setDone(action === 'rebook' ? 'We are finding you another driver.' : `Cancelled. ${pesoExact(credited)} was added to your credit.`), (e: unknown) => setError(errorMessage(e)))
+      .then((r) => setDone(action === 'rebook' ? 'We are finding you another driver.' : `Cancelled. ${r.message || 'Nothing was paid online.'}`), (e: unknown) => setError(errorMessage(e)))
       .finally(() => setBusy(null));
   };
 
@@ -61,7 +61,7 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<'bookings'
             variant="outline"
             loading={busy === 'cancel'}
             disabled={busy !== null}
-            onPress={() => Alert.alert('Cancel this ride?', 'Your booking fee comes back as Kadao credit.', [
+            onPress={() => Alert.alert('Cancel this ride?', 'Your booking fee goes back to how you paid it.', [
               { text: 'Keep waiting', style: 'cancel' },
               { text: 'Cancel ride', style: 'destructive', onPress: () => choose('cancel') },
             ])}

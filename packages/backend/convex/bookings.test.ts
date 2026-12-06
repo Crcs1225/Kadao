@@ -150,12 +150,12 @@ describe("D-03 ride booking", () => {
     expect((await tourist.query(api.bookings.get, { bookingId: id })).status).toBe("offering");
   });
 
-  it("TC-D-12-02 cancelling credits the fee, and the credit pays the next booking fee", async () => {
+  it("TC-D-12-02 cancelling for credit credits the fee, and the credit pays the next booking fee", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const first = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId: first, method: "gcash" });
-    expect(await tourist.mutation(api.bookings.cancel, { bookingId: first })).toEqual({ credited: pesos(10) });
+    expect(await tourist.mutation(api.bookings.cancel, { bookingId: first, refundTo: "credit" })).toMatchObject({ credited: pesos(10), toMethod: 0 });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(10));
 
     const second = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
