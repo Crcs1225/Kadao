@@ -12,7 +12,7 @@ import { dispatchWaiting, giveTripBack, notifyDriver, offerNext, recordDriverStr
 import { appendCredit, spendableCredit } from "./lib/ledger";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
-import { configToday, fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
+import { configToday, fareTableFor, settingsInForce, tourCutoffFor, requireOpenService } from "./lib/tenant";
 import { idempotentMutation } from "./lib/idempotency";
 import { localDate } from "./lib/time";
 
@@ -42,6 +42,7 @@ export const createRide = idempotentMutation("bookings.createRide", {
   },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
+    await requireOpenService(ctx, me.tenantId, "rides");
     const now = Date.now();
     const pickupAt = args.pickupAt ?? now;
     const pickupDay = pickupDayFor(pickupAt, now);

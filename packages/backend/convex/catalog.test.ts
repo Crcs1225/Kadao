@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
+import { seededBackend, signInAs } from "../test/helpers";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const base = { tenantSlug: "bolinao", onDate: "2026-12-01" };
@@ -16,6 +17,22 @@ async function seeded() {
 }
 
 describe("seed + catalog", () => {
+  it("lets only super admins pause a service and prevents new bookings until reopened", async () => {
+    const t = await seededBackend();
+    const admin = await signInAs(t, "admin");
+    const tourist = await signInAs(t, "tourist");
+    const pause = { service: "rides", enabled: false } as const;
+    await expect(admin.mutation(api.admin.setServiceAvailability, pause)).rejects.toThrow(/forbidden/);
+    const profile = (await admin.query(api.me.profile, {}))!;
+    await t.run((ctx) => ctx.db.patch("profiles", profile._id, { roles: ["admin", "super_admin"], activeRole: "super_admin" }));
+    await admin.mutation(api.admin.setServiceAvailability, pause);
+    expect((await t.query(api.catalog.launchStatus, { tenantSlug: base.tenantSlug })).services)
+      .toMatchObject({ rides: false, stays: true, restaurants: true });
+    const ride = { destinationSlug: "patar", pickup: "Poblacion TODA Terminal", pickupAt: null };
+    await expect(tourist.mutation(api.bookings.createRide, ride)).rejects.toThrow(/service_coming_soon/);
+    await admin.mutation(api.admin.setServiceAvailability, { ...pause, enabled: true });
+    await expect(tourist.mutation(api.bookings.createRide, ride)).resolves.toBeTruthy();
+  });
   it("returns an unavailable listing for malformed IDs and IDs from other tables", async () => {
     const t = await seeded();
     const [tenant, resort] = await t.run(async (ctx) => [

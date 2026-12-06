@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { OPS_SETTINGS, type OpsSetting, type TenantConfig } from "@kadao/core";
+import { OPS_SETTINGS, SERVICE_LABELS, type LaunchService, type OpsSetting, type TenantConfig } from "@kadao/core";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useState } from "react";
@@ -50,6 +50,7 @@ export function SettingsPanel() {
 
   return (
     <div className="space-y-6">
+      {data.canManageServices && <ServiceLaunchControls services={data.services} />}
       <Card as="section" aria-labelledby="settings-editor" className="p-5 sm:p-8">
         <CardHeader className="justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -100,6 +101,31 @@ export function SettingsPanel() {
         <AdminLoadMore status={status} loadMore={loadMore} label="settings versions" automatic={false} />
       </Card>
     </div>
+  );
+}
+
+function ServiceLaunchControls({ services }: { services: Record<LaunchService, boolean> }) {
+  const setAvailability = useMutation(api.admin.setServiceAvailability);
+  const { error, pending, run } = useAction();
+  return (
+    <Card as="section" aria-labelledby="service-launch" className="p-5 sm:p-8">
+      <h2 id="service-launch" className="text-lg font-bold text-ink">Service launch</h2>
+      <p className="mt-2 text-sm text-muted">Paused services show Coming soon and stop accepting new bookings. Existing bookings can still be managed. Enabled services still need their usual setup before taking bookings.</p>
+      <ul className="mt-4 divide-y divide-line">
+        {(Object.keys(SERVICE_LABELS) as LaunchService[]).map((service) => (
+          <li key={service} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold">{SERVICE_LABELS[service]}</span>
+              <Pill tone={services[service] ? "success" : "warning"}>{services[service] ? "Enabled" : "Coming soon"}</Pill>
+            </div>
+            <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => setAvailability({ service, enabled: !services[service] }))}>
+              {services[service] ? "Pause" : "Enable"} {SERVICE_LABELS[service].toLowerCase()}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <Alert>{error}</Alert>}
+    </Card>
   );
 }
 

@@ -9,7 +9,7 @@ import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission } from "./lib/auth";
 import { chargeWithSplit, demoPaymentsEnabled, releaseToBusiness } from "./lib/gateway";
 import { startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
-import { configToday, fareTableFor, settingsInForce } from "./lib/tenant";
+import { configToday, fareTableFor, settingsInForce, requireOpenService } from "./lib/tenant";
 import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, PUBLIC_INVENTORY_READ_LIMIT, stayAvailability, stayQuote } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
@@ -141,6 +141,7 @@ export const request = idempotentMutation("resorts.request", {
   args: { resortId: v.id("resorts"), roomId: v.id("rooms"), checkIn: v.string(), checkOut: v.string(), guests: v.optional(v.number()), expectedTotal: v.optional(v.number()), contactPhone: v.optional(v.string()), contactFacebook: v.optional(v.string()), promoId: selectedPromotion },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
+    await requireOpenService(ctx, me.tenantId, "stays");
     const resort = await ctx.db.get("resorts", args.resortId);
     const room = await ctx.db.get("rooms", args.roomId);
     if (!resort || resort.tenantId !== me.tenantId || !room || room.resortId !== resort._id) throw new ConvexError({ code: "unknown_resort" });
@@ -199,6 +200,7 @@ export const inquire = mutation({
   args: { resortId: v.id("resorts"), message: v.string() },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
+    await requireOpenService(ctx, me.tenantId, "stays");
     const resort = await ctx.db.get("resorts", args.resortId);
     if (!resort || resort.tenantId !== me.tenantId) throw new ConvexError({ code: "unknown_resort" });
     const owner = await availableResortOwner(ctx, resort);
@@ -511,6 +513,7 @@ export const requestPickup = mutation({
   handler: async (ctx, args) => {
     const { resort } = await ownResort(ctx);
     await requirePermission(ctx, "resort:request_pickup");
+    await requireOpenService(ctx, resort.tenantId, "rides");
     const stay = await ctx.db.get("resortBookings", args.resortBookingId);
     if (!stay || stay.resortId !== resort._id) throw new ConvexError({ code: "request_not_found" });
     if (stay.status !== "confirmed") throw new ConvexError({ code: "pickup_needs_confirmed_booking" });

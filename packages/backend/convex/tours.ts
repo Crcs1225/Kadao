@@ -5,7 +5,7 @@ import { mutation } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
 import { notify } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
-import { fareTableFor, settingsInForce, settingsVersionOf } from "./lib/tenant";
+import { fareTableFor, settingsInForce, settingsVersionOf, requireOpenService } from "./lib/tenant";
 import { localDate } from "./lib/time";
 
 /**
@@ -16,6 +16,7 @@ export const book = mutation({
   args: { tourId: v.id("tours"), pickup: v.string(), pickupAt: v.union(v.number(), v.null()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
+    await requireOpenService(ctx, me.tenantId, "tours");
     const tour = await ctx.db.get("tours", args.tourId);
     if (!tour || tour.tenantId !== me.tenantId) throw new ConvexError({ code: "unknown_tour" });
     const now = Date.now();

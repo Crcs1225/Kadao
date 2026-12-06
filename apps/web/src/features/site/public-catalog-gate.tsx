@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
+import { SERVICE_LABELS, type LaunchService } from "@kadao/core";
 import { useQuery } from "convex/react";
 import { Component, type ReactNode } from "react";
 
@@ -15,7 +16,7 @@ function CatalogMessage({ unavailable }: { unavailable?: boolean }) {
   );
 }
 
-class CatalogErrorBoundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
+export class CatalogErrorBoundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -34,11 +35,18 @@ type CatalogGateProps = {
   needsSettings?: boolean;
   needsTerminal?: boolean;
   fallback?: ReactNode;
+  service?: LaunchService;
 };
 
-function CatalogAvailability({ children, tenantSlug = TENANT, needsPricing, needsSettings, needsTerminal, fallback }: CatalogGateProps) {
+function CatalogAvailability({ children, tenantSlug = TENANT, needsPricing, needsSettings, needsTerminal, fallback, service }: CatalogGateProps) {
   const status = useQuery(api.catalog.launchStatus, { tenantSlug });
   if (!status) return <Loading className="p-8" label="Loading availability" />;
+  if (service && status.services?.[service] === false) {
+    return <section role="status" className="mx-auto my-8 w-full max-w-3xl rounded-card border border-line bg-white p-6 sm:p-8">
+      <h1 className="text-2xl font-bold text-ink">{SERVICE_LABELS[service]} are coming soon</h1>
+      <p className="mt-2 text-sm text-muted">Check back when this service opens in Bolinao.</p>
+    </section>;
+  }
   if (!status.tenantReady || ((needsPricing || needsSettings) && !status.settingsReady) ||
       (needsPricing && !status.faresReady) || (needsTerminal && !status.terminalReady)) return fallback ?? <CatalogMessage />;
   return children;

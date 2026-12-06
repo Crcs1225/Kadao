@@ -1,9 +1,18 @@
-import { fareTableInForce, OPS_DEFAULTS, type FareTableVersion, type TenantConfig } from "@kadao/core";
+import { fareTableInForce, OPS_DEFAULTS, type FareTableVersion, type LaunchService, type TenantConfig } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { localDate } from "./time";
+
+export const enabledServices = (tenant: Doc<"tenants"> | null): Record<LaunchService, boolean> =>
+  tenant?.services ?? { rides: true, stays: true, restaurants: true, guides: true, tours: true };
+
+export async function requireOpenService(ctx: QueryCtx, tenantId: Id<"tenants">, service: LaunchService) {
+  const tenant = await ctx.db.get("tenants", tenantId);
+  if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+  if (!enabledServices(tenant)[service]) throw new ConvexError({ code: "service_coming_soon", service });
+}
 
 export async function tenantBySlug(ctx: QueryCtx, slug: string): Promise<Doc<"tenants">> {
   const tenant = await ctx.db

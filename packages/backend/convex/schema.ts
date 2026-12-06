@@ -1,6 +1,9 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+export const launchService = v.union(v.literal("rides"), v.literal("stays"), v.literal("restaurants"), v.literal("guides"), v.literal("tours"));
+export const serviceAvailability = v.object({ rides: v.boolean(), stays: v.boolean(), restaurants: v.boolean(), guides: v.boolean(), tours: v.boolean() });
+
 /**
  * Every table carries `tenantId` (a municipality). Money is integer centavos (v.number()).
  * Dates that are tenant-local calendar days are "YYYY-MM-DD" strings; instants are ms since epoch.
@@ -98,6 +101,7 @@ export default defineSchema({
     slug: v.string(),
     name: v.string(),
     timezone: v.string(),
+    services: v.optional(serviceAvailability),
     emergencyNumbers: v.array(v.object({ label: v.string(), number: v.string(), verified: v.boolean() })),
   }).index("by_slug", ["slug"]),
 

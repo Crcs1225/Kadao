@@ -7,7 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { eventDepositValid, unansweredAfter } from "@kadao/core";
 import { requirePermission } from "./lib/auth";
 import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness } from "./lib/gateway";
-import { configToday, settingsInForce } from "./lib/tenant";
+import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 
@@ -63,6 +63,7 @@ export const request = idempotentMutation("restaurantEvents.request", {
   args: { restaurantId: v.id("restaurants"), date: v.string(), time: v.string(), guests: v.number(), occasion: v.string(), message: v.string() },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
+    await requireOpenService(ctx, me.tenantId, "restaurants");
     const r = await ctx.db.get("restaurants", args.restaurantId);
     if (!r || r.tenantId !== me.tenantId || r.status !== "approved" || !r.ownerId) throw new ConvexError({ code: "restaurant_not_found" });
     const owner = await ctx.db.get("profiles", r.ownerId);

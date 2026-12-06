@@ -23,8 +23,8 @@ export function DiscoverPage() {
   const onDate = manilaToday();
   const spots = useQuery(api.catalog.spots, { tenantSlug: TENANT });
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug: TENANT });
-  const fares = useQuery(api.catalog.destinations, launch?.faresReady ? { tenantSlug: TENANT, onDate } : "skip");
-  const tours = useQuery(api.catalog.tours, launch?.settingsReady ? { tenantSlug: TENANT, onDate } : "skip");
+  const fares = useQuery(api.catalog.destinations, launch?.faresReady && launch.services?.rides !== false ? { tenantSlug: TENANT, onDate } : "skip");
+  const tours = useQuery(api.catalog.tours, launch?.settingsReady && launch.services?.tours !== false ? { tenantSlug: TENANT, onDate } : "skip");
   const fareOf = new Map(fares?.destinations.map((d) => [d.slug, d.fare]));
 
   return (
@@ -77,7 +77,9 @@ export function DiscoverPage() {
       </Band>
 
       <Band id="tours" tint="bg-transparent" title="Tour packages" intro="A TODA driver takes you around the stops in one trip. The package price is cash to the driver; the tour service fee is paid online.">
-        {launch?.settingsReady === false ? (
+        {launch?.services?.tours === false ? (
+          <p className="text-sm text-muted">Tours are coming soon.</p>
+        ) : launch?.settingsReady === false ? (
           <p className="text-sm text-muted">Tour prices and booking details are being prepared.</p>
         ) : tours === undefined ? (
           <Loading label="Loading tours…" />

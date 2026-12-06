@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
-import { configToday, tenantBySlug } from "./lib/tenant";
+import { configToday, tenantBySlug, requireOpenService } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 
 /**
@@ -156,6 +156,7 @@ export const request = mutation({
   returns: v.id("guideBookings"),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
+    await requireOpenService(ctx, me.tenantId, "guides");
     const g = await ctx.db.get("guides", args.guideId);
     if (!g || g.tenantId !== me.tenantId) throw new ConvexError({ code: "guide_not_found" });
     if (!(await availableGuideProfile(ctx, g))) throw new ConvexError({ code: "guide_not_available" });
