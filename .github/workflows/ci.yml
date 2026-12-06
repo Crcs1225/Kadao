@@ -4,10 +4,13 @@
 # and stays a manual step.
 name: CI
 
+# Branches: features go to `sandbox` (staging: dev Convex + dev Clerk, kadao.vercel.app) by pull
+# request; `sandbox` goes to `main` (production: kadao.app) by pull request. Only `sandbox` may open a
+# pull request into `main`.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, sandbox]
 
 permissions:
   contents: read
@@ -61,6 +64,69 @@ jobs:
           KADAO_WEB_CLERK: "true"
         run: npm run build -w @kadao/web -- --webpack
 
+  promotion-source:
+    name: Production comes from sandbox
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Only sandbox may open a pull request into main
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ "$HEAD_REF" != "sandbox" || "$HEAD_REPO" != "$REPO" ]]; then
+            echo "::error::Open this pull request into sandbox first, test it on staging, then promote sandbox to main."
+            exit 1
+          fi
+
+  staging:
+    name: Deploy staging
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/sandbox'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: staging-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm install -g npm@11.6.1
+
+      - run: npm ci
+
+      - name: Deploy the backend to dev Convex
+        id: release
+        shell: bash
+        env:
+          # The dev deployment's own deploy key (starts with dev:); Convex dashboard > dev deployment > Settings.
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEV_DEPLOY_KEY }}
+        run: |
+          head_sha=$(git ls-remote --exit-code origin refs/heads/sandbox | cut -f1)
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on sandbox. Skipping this release."
+            exit 0
+          fi
+          if [[ "$CONVEX_DEPLOY_KEY" != dev:* ]]; then
+            echo "::error::Set CONVEX_DEV_DEPLOY_KEY to the dev deployment's deploy key (it starts with dev:)."
+            exit 1
+          fi
+          npm run deploy -w @kadao/backend -- --yes
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Every function the apps call is deployed
+        if: steps.release.outputs.deployed == 'true'
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEV_DEPLOY_KEY }}
+        run: node scripts/check-deployed-functions.mjs
+
   deploy:
     name: Deploy production
     needs: checks
@@ -84,9 +150,6 @@ jobs:
         shell: bash
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-          # Dev deployment's deploy key (Convex dashboard > dev deployment > Settings). Dev is deployed first,
-          # as a staging step: a push it refuses (for example a schema that does not fit its data) stops the release.
-          CONVEX_DEV_DEPLOY_KEY: ${{ secrets.CONVEX_DEV_DEPLOY_KEY }}
           NETLIFY_BUILD_HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
         run: |
           main_sha=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
@@ -98,21 +161,16 @@ jobs:
             echo "::error::Configure CONVEX_DEPLOY_KEY and NETLIFY_BUILD_HOOK before releasing."
             exit 1
           fi
-          if [[ -n "$CONVEX_DEV_DEPLOY_KEY" && "$CONVEX_DEV_DEPLOY_KEY" != dev:* ]]; then
-            # A preview key (preview:...) would create a separate preview deployment named "main" instead.
-            echo "::warning::CONVEX_DEV_DEPLOY_KEY is not a dev deploy key (it must start with dev:). Skipping the dev deployment."
-            CONVEX_DEV_DEPLOY_KEY=""
-          fi
-          if [[ -n "$CONVEX_DEV_DEPLOY_KEY" ]]; then
-            echo "Deploying the backend to the dev deployment first."
-            CONVEX_DEPLOY_KEY="$CONVEX_DEV_DEPLOY_KEY" npm run deploy -w @kadao/backend -- --yes
-          else
-            echo "::warning::CONVEX_DEV_DEPLOY_KEY is not set: the dev deployment was not updated and there is no staging step before production."
-          fi
           npm run deploy -w @kadao/backend -- --yes
           curl --fail --silent --show-error --max-time 30 --output /dev/null \
             --data-binary "$GITHUB_SHA" "$NETLIFY_BUILD_HOOK?trigger_branch=main"
           echo "triggered=true" >> "$GITHUB_OUTPUT"
+
+      - name: Every function the apps call is deployed
+        if: steps.release.outputs.triggered == 'true'
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: node scripts/check-deployed-functions.mjs
 
       - name: Verify published release
         if: steps.release.outputs.triggered == 'true'
