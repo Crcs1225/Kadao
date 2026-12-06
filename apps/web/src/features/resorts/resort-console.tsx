@@ -1,10 +1,12 @@
 "use client";
 
+import { dialogActions, dialogContent } from "@/components/ui/dialog-styles";
+
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { BedDouble, Camera, MapPin, Plus, ShieldCheck, X } from "lucide-react";
 
 import { DashboardColumns, DashboardMetric } from "@/components/ui/dashboard";
@@ -71,7 +73,7 @@ function ListingPage({ d }: { d: Dashboard }) {
       </div>
       <Section variant="admin" title="Verification" action={<button type="button" className={btn.outline} onClick={() => permitDialog.current?.showModal()}>Manage permit</button>}>
         <div className="flex flex-wrap items-center gap-3"><Pill tone={tier.tone}>{tier.label}</Pill><p className="text-sm text-muted">{d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "not specified"}.` : d.resort.permit ? "Business permit in process." : "Add a business permit to enable online bookings."}</p></div>
-        <dialog ref={permitDialog} aria-labelledby="permit-dialog-title" className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-[2rem] border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+        <dialog ref={permitDialog} aria-labelledby="permit-dialog-title" className={`${dialogContent} max-w-2xl`}>
           <div className="flex items-center justify-between"><h2 id="permit-dialog-title" className="text-xl font-bold">Business permit</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => permitDialog.current?.close()}><X size={20} aria-hidden /></button></div>
           <PermitUpload />
         </dialog>
@@ -267,7 +269,7 @@ function ManualRequest({ rooms }: { rooms: Dashboard["rooms"] }) {
   }
   return <>
     <button type="button" id="manual-request" className={btn.primary} disabled={!rooms.length} onClick={() => { setError(""); dialog.current?.showModal(); }}><Plus size={16} className="inline" aria-hidden /> Add booking request</button>
-    <dialog ref={dialog} aria-labelledby="manual-request-title" onCancel={(event) => { if (pending) event.preventDefault(); }} className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-[2rem] border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+    <dialog ref={dialog} aria-labelledby="manual-request-title" onCancel={(event) => { if (pending) event.preventDefault(); }} className={`${dialogContent} max-w-xl`}>
       <div className="mb-5 flex items-center justify-between"><h2 id="manual-request-title" className="text-xl font-bold">Add booking request</h2><button type="button" aria-label="Close" disabled={pending} className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button></div>
       <p className="mb-4 text-sm text-muted">Record a walk-in or a request received outside Kadao. Confirm it to reserve the room. Payment is arranged with the guest.</p>
       <form className="space-y-4" onSubmit={(event) => void submit(event)}><fieldset disabled={pending} className="space-y-4">
@@ -278,7 +280,7 @@ function ManualRequest({ rooms }: { rooms: Dashboard["rooms"] }) {
         <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">Check-in<input name="checkIn" type="date" className={`${field} mt-1`} min={manilaToday()} value={checkIn} onChange={(event) => setCheckIn(event.target.value)} required /></label><label className="block text-sm font-bold">Check-out<input name="checkOut" type="date" className={`${field} mt-1`} min={checkIn} required /></label></div>
         <label className="block text-sm font-bold">Guests<input name="guests" type="number" className={`${field} mt-1`} min={1} max={50} defaultValue={1} required /></label>
         <label className="block text-sm font-bold">Notes<textarea name="note" className={`${field} mt-1 min-h-20 py-2`} maxLength={500} /></label>
-      </fieldset>{error && <Alert>{error}</Alert>}<div className="flex justify-end gap-2"><button type="button" className={btn.outline} disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button><button type="submit" className={btn.primary} disabled={pending}>{pending ? "Saving..." : "Save request"}</button></div></form>
+      </fieldset>{error && <Alert>{error}</Alert>}<div className={dialogActions}><button type="button" className={btn.outline} disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button><button type="submit" className={btn.primary} disabled={pending}>{pending ? "Saving..." : "Save request"}</button></div></form>
     </dialog>
   </>;
 }

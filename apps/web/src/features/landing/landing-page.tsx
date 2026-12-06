@@ -14,7 +14,7 @@ import {
   Utensils,
 } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { Badge } from "@/components/ui/badge";
 import { btn } from "@/components/ui/button-styles";
 import { cn } from "@/lib/cn";

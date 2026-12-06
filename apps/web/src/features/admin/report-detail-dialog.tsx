@@ -7,6 +7,7 @@ import { ExternalLink, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 
 import { Alert, btn, Pill } from "@/components/ui/console-ui";
+import { dialogFrame } from "@/components/ui/dialog-styles";
 import { manilaDateTime } from "@/lib/format";
 
 import { useAction } from "./use-action";
@@ -23,9 +24,9 @@ export function ReportDetailDialog({ reportId, onClose }: { reportId: AdminRepor
   }, []);
 
   return (
-    <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId} className="m-auto w-[calc(100vw-2rem)] max-w-3xl overflow-hidden rounded-card border border-line bg-white text-ink shadow-soft backdrop:bg-ink/45">
+    <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId} className={`${dialogFrame} max-w-3xl overflow-y-auto overscroll-contain`}>
       {report ? <ReportContent report={report} titleId={titleId} /> : (
-        <div className="space-y-4 p-6">
+        <div className="space-y-4 p-4 sm:p-6">
           <h2 id={titleId} className="text-xl font-bold">Report details</h2>
           <p role="status" className="text-sm text-muted">{report === undefined ? "Loading report…" : "This report is no longer available."}</p>
           <form method="dialog"><button type="submit" className={btn.outline}>Close</button></form>
@@ -43,7 +44,7 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
   const canReinstate = report.driverStatus === "suspended";
 
   return (
-      <div className="grid max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)_auto]">
+      <div className="grid sm:max-h-[calc(100dvh-2rem-2px)] sm:grid-rows-[auto_minmax(0,1fr)_auto]">
         <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
           <div>
             <h2 id={titleId} className="text-xl font-bold">{report.categoryLabel}</h2>
@@ -58,7 +59,7 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
           </form>
         </header>
 
-        <div className="space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="min-w-0 space-y-5 px-4 py-4 sm:overflow-y-auto sm:px-6 sm:py-5">
           <dl className="grid gap-4 rounded-2xl bg-slate-50 p-4 text-sm sm:grid-cols-3">
             <div><dt className="text-xs text-muted">Driver</dt><dd className="mt-1 font-semibold">{report.driverName || "—"}</dd>{report.plate ? <dd className="text-xs text-muted">{report.plate}</dd> : null}</div>
             <div><dt className="text-xs text-muted">Reported by</dt><dd className="mt-1 font-semibold">{report.reporterFirstName}</dd></div>

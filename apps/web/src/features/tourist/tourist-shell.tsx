@@ -3,7 +3,7 @@
 import { api } from "@kadao/backend/api";
 import { useConvexAuth, useQuery } from "convex/react";
 import { BedDouble, Bell, Car, Compass, Heart, KeyRound, LayoutDashboard, LifeBuoy, ListChecks, LogOut, Map as MapIcon, Radio, UtensilsCrossed, Wallet } from "lucide-react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 
 import { MobileDrawer } from "@/components/ui/mobile-drawer";

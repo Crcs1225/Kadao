@@ -4,7 +4,7 @@ import { useConsoleReadiness } from "@/features/auth/console-readiness";
 import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
 import { Bell, ChevronDown, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 
 import { AppIcon } from "@/components/ui/app-icon";

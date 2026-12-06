@@ -33,6 +33,7 @@ import type * as lib_emailSettings from "../lib/emailSettings.js";
 import type * as lib_gateway from "../lib/gateway.js";
 import type * as lib_idempotency from "../lib/idempotency.js";
 import type * as lib_ledger from "../lib/ledger.js";
+import type * as lib_personalDetails from "../lib/personalDetails.js";
 import type * as lib_rideRoutes from "../lib/rideRoutes.js";
 import type * as lib_stayInventory from "../lib/stayInventory.js";
 import type * as lib_tenant from "../lib/tenant.js";
@@ -94,6 +95,7 @@ declare const fullApi: ApiFromModules<{
   "lib/gateway": typeof lib_gateway;
   "lib/idempotency": typeof lib_idempotency;
   "lib/ledger": typeof lib_ledger;
+  "lib/personalDetails": typeof lib_personalDetails;
   "lib/rideRoutes": typeof lib_rideRoutes;
   "lib/stayInventory": typeof lib_stayInventory;
   "lib/tenant": typeof lib_tenant;

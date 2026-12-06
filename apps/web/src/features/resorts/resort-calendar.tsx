@@ -1,5 +1,7 @@
 "use client";
 
+import { dialogContent } from "@/components/ui/dialog-styles";
+
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
@@ -88,7 +90,7 @@ function RoomMonth({ room, first, today }: { room: Room; first: string; today: s
           );
         })}
       </div>
-      <dialog ref={dialog} aria-labelledby={titleId} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }} className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-[2rem] border border-line bg-white p-5 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+      <dialog ref={dialog} aria-labelledby={titleId} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }} className={`${dialogContent} max-w-lg`}>
         {selected && <>
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0"><p className="text-sm font-semibold text-primary">{room.name}</p><h2 id={titleId} className="mt-1 text-xl font-bold">{new Date(`${selected.date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}</h2></div>
@@ -122,7 +124,7 @@ function CloseNights({ rooms, today }: { rooms: Room[]; today: string }) {
     <Section variant="admin" title="Closed nights" action={<button type="button" className={btn.primary} onClick={() => dialog.current?.showModal()}>Close nights</button>}>
       <p className="mb-4 text-sm text-muted">Manage room units closed for repairs or private use.</p>
       {error ? <Alert>{error}</Alert> : null}
-      <dialog ref={dialog} aria-labelledby="close-nights-title" className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-[2rem] border border-line bg-white p-6 text-ink shadow-xl backdrop:bg-ink/45 sm:p-8">
+      <dialog ref={dialog} aria-labelledby="close-nights-title" className={`${dialogContent} max-w-2xl`}>
         <div className="mb-5 flex items-center justify-between gap-4"><h2 id="close-nights-title" className="text-xl font-bold">Close nights</h2><button type="button" aria-label="Close" disabled={pending} className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button></div>
         <p className="mb-4 text-sm text-muted">Booked units cannot be closed. Guests cannot book closed nights.</p>
         {error ? <Alert>{error}</Alert> : null}

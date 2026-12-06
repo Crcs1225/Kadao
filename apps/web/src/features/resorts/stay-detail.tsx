@@ -4,18 +4,21 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useQueries } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { Maximize2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { Pill } from "@/components/ui/console-ui";
 import { card } from "@/features/tourist/tourist-ui";
 import { manilaToday, pesoExact } from "@/lib/format";
 
 import { StayBookingForm } from "./stay-booking-form";
+import type { StayDates } from "./stay-date-picker";
 import { stayDemoMedia } from "./stay-demo-media";
 import { StayGuestReviews } from "./stay-guest-reviews";
+import { StayPhotoViewer } from "./stay-photo-viewer";
 import { stayTypes } from "./stay-directory";
 import { StayPromotionVoucher } from "./stay-promotion-voucher";
 import { TIER_PILL } from "./tier-pill";
@@ -25,10 +28,17 @@ export function StayDetail() {
   const { resortId } = useParams<{ resortId: string }>();
   // The same page serves the public site (/resorts/<id>) and the tourist dashboard (/dashboard/stays/<id>).
   const allStays = usePathname().startsWith("/dashboard") ? "/dashboard/stays" : "/resorts";
-  const { stay: result } = useQueries({
-    stay: { query: api.resorts.get, args: { resortId, onDate: manilaToday() } },
-  }) as { stay: FunctionReturnType<typeof api.resorts.get> | Error | undefined };
+  const onDate = manilaToday();
+  const queries = useMemo(() => ({
+    stay: { query: api.resorts.get, args: { resortId, onDate } },
+  }), [resortId, onDate]);
+  const { stay: result } = useQueries(queries) as { stay: FunctionReturnType<typeof api.resorts.get> | Error | undefined };
   const [roomId, setRoom] = useState<Id<"rooms">>();
+  const [promoId, setPromoId] = useState<string | null>(null);
+  const [dates, setDates] = useState<StayDates>({ checkIn: "", checkOut: "" });
+  const dialog = useRef<HTMLDialogElement>(null);
+  const photoOpener = useRef<HTMLButtonElement>(null);
+  const [roomGallery, setRoomGallery] = useState<{ title: string; photos: string[]; index: number } | null>(null);
   // Older deployments validate the ID before the handler runs.
   if (result instanceof Error && !(result.message.includes("ArgumentValidationError") && result.message.includes("resortId"))) {
     throw result;
@@ -38,6 +48,10 @@ export function StayDetail() {
   if (stay === undefined) return <PageLoading label="Loading stay…" />;
   if (!stay) return <p className="p-8">Listing unavailable. <Link className="underline" href={allStays}>Browse stays</Link></p>;
 
+  const promotion = stay.promos.find((item) => item.id === promoId);
+  const checkoutTimestamp = Date.parse(dates.checkOut);
+  const lastNight = Number.isFinite(checkoutTimestamp) && dates.checkIn && dates.checkOut > dates.checkIn
+    ? new Date(checkoutTimestamp - 86_400_000).toISOString().slice(0, 10) : null;
   const demo = stayDemoMedia(stay.demoMedia);
   const [uploadedCover, ...uploadedGallery] = stay.photos;
   const cover = uploadedCover ?? demo?.cover;
@@ -82,36 +96,68 @@ export function StayDetail() {
             <h2 className="mb-3 text-xl font-extrabold">Rooms &amp; offers</h2>
             {stay.rooms.length === 0 ? <p className="text-sm text-muted">Room offers haven&rsquo;t been posted yet.</p> : (
               <ul className="space-y-3">{stay.rooms.map((room) => {
-                const roomPhoto = room.photos?.[0] ?? demo?.rooms.get(room.name);
-                return <li key={room._id}>
-                  <button type="button" aria-pressed={selected?._id === room._id} onClick={() => setRoom(room._id)}
-                    className="grid w-full gap-4 rounded-2xl border border-line bg-white p-4 text-left aria-pressed:border-primary aria-pressed:bg-primary-soft sm:grid-cols-[auto_minmax(0,1fr)]">
-                    {roomPhoto && <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-xl bg-cream sm:w-36">
-                      <img src={roomPhoto} alt={`Photo of ${room.name}`} className="h-full w-full object-cover" />
+                const demoPhoto = demo?.rooms.get(room.name);
+                const photos = room.photos?.length ? room.photos : demoPhoto ? [demoPhoto] : [];
+                const active = selected?._id === room._id;
+                return <li key={room._id} className={`grid gap-4 rounded-2xl border p-4 ${active ? "border-primary bg-primary-soft" : "border-line bg-white"} ${photos.length ? "sm:grid-cols-[auto_minmax(0,1fr)]" : ""}`}>
+                    {photos[0] && <button type="button" aria-haspopup="dialog" aria-label={`View photos of ${room.name}`}
+                      onClick={(event) => {
+                        photoOpener.current = event.currentTarget;
+                        setRoomGallery({ title: room.photos?.length ? room.name : `${room.name} · Sample photo`, photos, index: 0 });
+                        dialog.current?.showModal();
+                      }}
+                      className="relative block aspect-[4/3] w-full self-start overflow-hidden rounded-xl bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-36">
+                      <Image src={photos[0]} alt="" fill unoptimized={Boolean(room.photos?.length)} className="object-cover" sizes="(max-width: 639px) 85vw, 144px" />
                       {!room.photos?.length && <span className="absolute bottom-2 left-2 rounded-full bg-white px-2 py-1 text-xs font-semibold text-ink">Sample photo</span>}
-                    </span>}
-                    <span className={roomPhoto ? undefined : "sm:col-span-2"}>
+                      <span className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-md bg-ink/75 text-white"><Maximize2 size={15} aria-hidden /></span>
+                    </button>}
+                    <button type="button" aria-pressed={active} onClick={() => {
+                      if (active) return;
+                      setRoom(room._id);
+                      setDates({ checkIn: "", checkOut: "" });
+                      if (promotion?.roomId && promotion.roomId !== room._id) setPromoId(null);
+                    }}
+                      className="min-w-0 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                       <span className="block font-bold">{room.name}</span>
                       <span className="block text-sm text-muted">Up to {room.capacity} guests · {room.units} {room.units === 1 ? "room" : "rooms"} of this type</span>
                       {room.description && <span className="mt-1 block text-sm">{room.description}</span>}
                       <span className="mt-2 block font-bold">{pesoExact(room.nightlyRate)} / night</span>
-                    </span>
-                  </button>
+                    </button>
                 </li>;
               })}</ul>
             )}
             {!!stay.promos.length && <div className="mt-5 border-t border-line pt-4">
               <h3 className="font-bold">Promotions</h3>
+              {stay.canBookOnline && selected && <p className="mt-1 text-sm text-muted">Select one promotion. Each can be used once per account.</p>}
               <ul className="mt-3 space-y-3">
-                {stay.promos.map(({ id, ...promo }) => <li key={id}><StayPromotionVoucher {...promo} /></li>)}
+                {stay.promos.map(({ id, ...promo }) => {
+                  const disabledReason = promo.roomId && promo.roomId !== selected?._id ? "Other room type" :
+                    lastNight && (dates.checkIn < promo.from || lastNight > promo.through) ? "Unavailable for these dates" : undefined;
+                  return <li key={id}><StayPromotionVoucher {...promo} choice={stay.canBookOnline && selected ? {
+                    active: id === promoId && !promo.used && !disabledReason,
+                    disabledReason,
+                    onSelect: () => setPromoId((current) => current === id ? null : id),
+                  } : undefined} /></li>;
+                })}
               </ul>
             </div>}
           </section>
-          <StayGuestReviews resortId={stay._id} />
+          <StayGuestReviews key={stay._id} resortId={stay._id} />
         </div>
-        {stay.canBookOnline && selected ? <StayBookingForm key={selected._id} resortId={stay._id} room={selected} /> :
+        {stay.canBookOnline && selected ? <StayBookingForm key={selected._id} resortId={stay._id} room={selected}
+          selection={dates} onDatesChange={setDates} promotion={promotion}
+          onClearPromotion={(id) => setPromoId((current) => current === id ? null : current)} /> :
           <p className={card}>This property is currently unavailable for online booking.</p>}
       </div>
+      <StayPhotoViewer dialog={dialog} title={roomGallery?.title ?? "Room photo"}
+        photo={roomGallery?.photos[roomGallery.index]}
+        onClose={() => { setRoomGallery(null); photoOpener.current?.focus(); }}
+        gallery={roomGallery ? {
+          index: roomGallery.index, count: roomGallery.photos.length,
+          onStep: (offset) => setRoomGallery((current) => current && ({
+            ...current, index: (current.index + offset + current.photos.length) % current.photos.length,
+          })),
+        } : undefined} />
     </div>
   );
 }

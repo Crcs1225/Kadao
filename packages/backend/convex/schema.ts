@@ -210,6 +210,7 @@ export default defineSchema({
     .index("by_userId", ["userId"])
     .index("by_clerkTokenIdentifier", ["clerkTokenIdentifier"])
     .index("by_username", ["username"])
+    .index("by_tenantId_and_activeRole", ["tenantId", "activeRole"])
     .index("by_tenantId", ["tenantId"]),
 
   drivers: defineTable({
@@ -440,6 +441,7 @@ export default defineSchema({
     checkOut: v.string(),
     guests: v.optional(v.number()),
     stayPrice: v.optional(v.object({ nightlyRate: v.number(), discount: v.number(), total: v.number(), promoName: v.union(v.string(), v.null()) })),
+    promoId: v.optional(v.string()),
     message: v.optional(v.string()),
     /** The resort's answer to an inquiry, shown to the tourist. */
     reply: v.optional(v.string()),
@@ -458,6 +460,8 @@ export default defineSchema({
     .index("by_resortId_and_status", ["resortId", "status"])
     .index("by_resortId_and_checkIn", ["resortId", "checkIn"])
     .index("by_touristId_and_resortId_and_status_and_reply", ["touristId", "resortId", "status", "reply"])
+    .index("by_touristId_and_resortId_and_promoId", ["touristId", "resortId", "promoId"])
+    .index("by_touristId_and_resortId_and_promoName_and_promoId", ["touristId", "resortId", "stayPrice.promoName", "promoId"])
     .index("by_tenantId", ["tenantId"])
     .index("by_touristId", ["touristId"]),
 

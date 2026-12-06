@@ -137,12 +137,19 @@ export const touristStayExamples = internalMutation({
       { marker: "DEMO-STAY-REQUEST", from: 5, to: 7, room: rooms[1]!, status: "requested" },
     ] as const;
     const prior = await ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", tourist._id)).take(100);
-    const promo = { id: "demo-stay-discount", name: "Demo Patar stay discount", percent: 15, from: day(0), through: day(30) };
     const promos = resort.promos ?? [];
-    if (!promos.some((item) => item.id === promo.id) && promos.length < 20) {
-      await ctx.db.patch("resorts", resort._id, { promos: [...promos, promo] });
+    const demoPromos = [
+      { id: "demo-stay-discount", name: "Demo Patar stay discount", percent: 15, from: day(0), through: day(30) },
+      { id: "demo-stay-coast-10", name: "Patar Coastal Escape", percent: 10, from: day(0), through: day(30) },
+      { id: "demo-stay-flat-300", name: "Patar Stay Saver", percent: 0, flatAmount: pesos(300), from: day(0), through: day(30) },
+    ];
+    const missingPromos = demoPromos.filter((promo) => !promos.some((item) => item.id === promo.id)).slice(0, Math.max(0, 20 - promos.length));
+    if (missingPromos.length) {
+      await ctx.db.patch("resorts", resort._id, { promos: [...promos, ...missingPromos] });
     }
-    const pricedResort = await ctx.db.get("resorts", resort._id) ?? resort;
+    // Keep the new demo vouchers available for interactive redemption.
+    const pricedResort = { ...resort, promos: [...promos.filter((promo) => promo.id !== "demo-stay-coast-10" && promo.id !== "demo-stay-flat-300"),
+      ...missingPromos.filter((promo) => promo.id === "demo-stay-discount")] };
     let stays = 0;
     let reviews = 0;
     for (const example of examples) {

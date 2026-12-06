@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, LayoutDashboard, LogOut, Settings, UserRound } from "lucide-react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { useEffect, useRef } from "react";
 
 import { Card } from "@/components/ui/card";

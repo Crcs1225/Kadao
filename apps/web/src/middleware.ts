@@ -51,12 +51,19 @@ async function authorize(request: NextRequest, { getToken, isAuthenticated }: { 
   }
 }
 
-const legacyProxy = convexAuthNextjsProxy((request, session) =>
-  authorize(request, {
-    ...session,
-    isAuthenticated: async () => Boolean(await session.getToken()) && await session.isAuthenticated(),
-  }),
-);
+const legacyProxy = convexAuthNextjsProxy(async (request, session) => {
+  try {
+    return await authorize(request, {
+      ...session,
+      isAuthenticated: async () => Boolean(await session.getToken()) && await session.isAuthenticated(),
+    });
+  } catch {
+    return new NextResponse("Account verification is temporarily unavailable. Please try again.", {
+      status: 503,
+      headers: { "Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+});
 const clerkProxy = clerkMiddleware(async (auth, request) => {
   if (/^\/(?:sign-in|sign-up)\/clerk(?:\/|$)/.test(request.nextUrl.pathname)) return;
   const session = await auth();

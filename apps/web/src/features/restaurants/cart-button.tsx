@@ -67,7 +67,7 @@ function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { 
   const subtotal = lines.reduce((s, l) => s + l.qty * l.dish.price, 0);
   return (
     <>
-      <div className="flex-1 overflow-y-auto px-5 py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
         <p className="mb-3 text-sm font-semibold text-muted">From <span className="text-ink">{r.name}</span></p>
         {unavailable ? <p className="mb-3 rounded-2xl bg-warning-soft p-3 text-sm text-ink">{unavailable === 1 ? "A dish" : `${unavailable} dishes`} in your cart {unavailable === 1 ? "is" : "are"} no longer available and won&apos;t be ordered.</p> : null}
         <ul className="divide-y divide-line">
@@ -94,7 +94,7 @@ function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { 
         </ul>
         <button type="button" className="mt-3 text-sm font-semibold text-danger underline" onClick={() => { if (window.confirm("Remove every dish from your cart?")) clear(); }}>Clear cart</button>
       </div>
-      <footer className="space-y-3 border-t border-line px-5 py-4">
+      <footer className="shrink-0 space-y-3 border-t border-line px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <p className="flex justify-between text-base font-bold text-ink"><span>Subtotal</span><span className="tabular-nums">{pesoExact(subtotal)}</span></p>
         <p className="text-xs text-muted">Delivery fee (if any) and Kadao&apos;s booking fee are shown at checkout.</p>
         {lines.length ? (

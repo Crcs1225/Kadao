@@ -8,6 +8,7 @@ import { internalMutation, mutation, query } from "./_generated/server";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
 import { role, tenantSettings } from "./schema";
 import { requireProfile, signedInProfile } from "./lib/auth";
+import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
 import { localDate } from "./lib/time";
 
 const DEFAULT_TENANT = "bolinao";
@@ -140,15 +141,6 @@ export const signInOptions = query({
 
 // ───────────────────────── personal details ─────────────────────────
 
-const PH_MOBILE = /^(\+639|09)\d{9}$/;
-const cleanPhone = (s: string) => s.replace(/[\s()-]/g, "");
-
-function ageOn(birthday: string, today: string) {
-  const [by, bm, bd] = birthday.split("-").map(Number) as [number, number, number];
-  const [ty, tm, td] = today.split("-").map(Number) as [number, number, number];
-  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
-}
-
 /** The signed-in person's own details for the account page. Nobody else reads them here. */
 export const details = query({
   args: {},
@@ -162,42 +154,16 @@ export const details = query({
   },
 });
 
-const blankToNull = <T extends Record<string, string>>(o: T | null) => (o && Object.values(o).some((x) => x.trim()) ? o : null);
-
 /**
  * Save personal details. Name and mobile are needed for bookings; birthday, address and an
  * emergency contact are optional (the emergency contact is who Kadao calls after an SOS).
  */
 export const updateDetails = mutation({
-  args: {
-    name: v.string(),
-    phone: v.string(),
-    birthday: v.union(v.string(), v.null()),
-    address: v.union(v.object({ street: v.string(), city: v.string(), province: v.string() }), v.null()),
-    emergencyContact: v.union(v.object({ name: v.string(), relationship: v.string(), phone: v.string() }), v.null()),
-  },
+  args: personalDetailsFields,
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requireProfile(ctx);
-    const problems: string[] = [];
-    const name = args.name.trim().replace(/\s+/g, " ");
-    if (name.length < 2 || name.length > 80) problems.push("name");
-    const phone = cleanPhone(args.phone);
-    if (phone && !PH_MOBILE.test(phone)) problems.push("phone");
-    const today = localDate(Date.now());
-    const birthday = args.birthday?.trim() || null;
-    if (birthday && (!/^\d{4}-\d{2}-\d{2}$/.test(birthday) || Number.isNaN(Date.parse(birthday)) || ageOn(birthday, today) < 13 || ageOn(birthday, today) > 120)) problems.push("birthday");
-    const address = blankToNull(args.address);
-    if (address && (address.street.trim().length > 160 || address.city.trim().length < 2 || address.city.trim().length > 80 || address.province.trim().length < 2 || address.province.trim().length > 80)) problems.push("address");
-    const contact = blankToNull(args.emergencyContact);
-    const contactPhone = contact ? cleanPhone(contact.phone) : "";
-    if (contact && (contact.name.trim().length < 2 || contact.name.trim().length > 80 || contact.relationship.trim().length > 40 || !PH_MOBILE.test(contactPhone))) problems.push("emergencyContact");
-    if (problems.length) throw new ConvexError({ code: "invalid_details", fields: problems });
-    await ctx.db.patch("profiles", me._id, {
-      name, phone: phone || null, birthday: birthday ?? undefined,
-      address: address ? { street: address.street.trim(), city: address.city.trim(), province: address.province.trim() } : undefined,
-      emergencyContact: contact ? { name: contact.name.trim(), relationship: contact.relationship.trim(), phone: contactPhone } : undefined,
-    });
+    await ctx.db.patch("profiles", me._id, validatePersonalDetails(args, localDate(Date.now())));
     return null;
   },
 });

@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
-import { requirePermission } from "./lib/auth";
+import { optionalProfile, requirePermission } from "./lib/auth";
 import { chargeWithSplit, releaseToBusiness } from "./lib/gateway";
 import { startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
 import { configToday, fareTableFor, settingsInForce } from "./lib/tenant";
@@ -17,6 +17,44 @@ import { latestStayRefund, openStayRefund } from "./stayRefunds";
 
 function nights(checkIn: string, checkOut: string) {
   return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
+}
+
+const selectedPromotion = v.optional(v.union(v.string(), v.null()));
+
+async function bookingPromotions(ctx: QueryCtx, resort: Doc<"resorts">, profile: Doc<"profiles"> | null) {
+  const promos = (resort.promos ?? []).filter((promo) => promo.through >= localDate(Date.now()));
+  const touristId = profile?.tenantId === resort.tenantId && profile.activeRole === "tourist" ? profile._id : undefined;
+  return Promise.all(promos.map(async (promo) => {
+    if (!touristId) return { ...promo, used: false };
+    const prior = await ctx.db.query("resortBookings").withIndex("by_touristId_and_resortId_and_promoId",
+      (q) => q.eq("touristId", touristId).eq("resortId", resort._id).eq("promoId", promo.id)).first();
+    // Older requests saved the promotion's name in the price snapshot.
+    const legacy = prior ? null : await ctx.db.query("resortBookings").withIndex("by_touristId_and_resortId_and_promoName_and_promoId",
+      (q) => q.eq("touristId", touristId).eq("resortId", resort._id).eq("stayPrice.promoName", promo.name).eq("promoId", undefined)).first();
+    return { ...promo, used: Boolean(prior || legacy) };
+  }));
+}
+
+async function promotionQuote(ctx: QueryCtx, resort: Doc<"resorts">, room: Doc<"rooms">, profile: Doc<"profiles"> | null,
+  { checkIn, checkOut, promoId }: { checkIn: string; checkOut: string; promoId?: string | null },
+) {
+  const base = stayQuote({ ...resort, promos: [] }, room, checkIn, checkOut);
+  const promos = await bookingPromotions(ctx, resort, profile);
+  const eligible = promos.flatMap((promo) => {
+    if (promo.used) return [];
+    const price = stayQuote({ ...resort, promos: [promo] }, room, checkIn, checkOut);
+    return price.discount > 0 ? [{ id: promo.id, price }] : [];
+  });
+  const chosen = promoId === undefined
+    ? eligible.reduce<(typeof eligible)[number] | undefined>((best, option) =>
+      !best || option.price.discount > best.price.discount ||
+      (option.price.discount === best.price.discount && option.id.localeCompare(best.id) < 0) ? option : best, undefined)
+    : eligible.find((option) => option.id === promoId);
+  return {
+    price: chosen?.price ?? base, appliedPromoId: chosen?.id,
+    eligiblePromoIds: eligible.map((option) => option.id),
+    promotionUnavailable: typeof promoId === "string" && !chosen,
+  };
 }
 
 /** Check-in from today (tenant-local), check-out after check-in, at most 30 nights. */
@@ -72,7 +110,7 @@ export const get = query({
       demoMedia: resort.demoMedia ?? null,
       profilePhoto: resort.profilePhotoId ? await ctx.storage.getUrl(resort.profilePhotoId) : null,
       photos: (await Promise.all((resort.gallery ?? []).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null),
-      promos: (resort.promos ?? []).filter((promo) => promo.through >= localDate(Date.now())),
+      promos: await bookingPromotions(ctx, resort, await optionalProfile(ctx)),
       location: resort.location ?? null,
       rating: resort.rating,
       ratingCount: resort.ratingCount,
@@ -100,7 +138,7 @@ function bookingContact(phoneInput?: string, facebookInput?: string) {
 /** D-08: request a booking at a verified resort. The resort confirms or declines. */
 export const request = idempotentMutation("resorts.request", {
   permission: "booking:create",
-  args: { resortId: v.id("resorts"), roomId: v.id("rooms"), checkIn: v.string(), checkOut: v.string(), guests: v.optional(v.number()), expectedTotal: v.optional(v.number()), contactPhone: v.optional(v.string()), contactFacebook: v.optional(v.string()) },
+  args: { resortId: v.id("resorts"), roomId: v.id("rooms"), checkIn: v.string(), checkOut: v.string(), guests: v.optional(v.number()), expectedTotal: v.optional(v.number()), contactPhone: v.optional(v.string()), contactFacebook: v.optional(v.string()), promoId: selectedPromotion },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
     const resort = await ctx.db.get("resorts", args.resortId);
@@ -116,7 +154,9 @@ export const request = idempotentMutation("resorts.request", {
       throw new ConvexError({ code: "stay_sold_out" });
     }
     const contact = bookingContact(args.contactPhone ?? me.phone ?? undefined, args.contactFacebook);
-    const stayPrice = stayQuote(resort, room, args.checkIn, args.checkOut);
+    const promotion = await promotionQuote(ctx, resort, room, me, args);
+    if (promotion.promotionUnavailable) throw new ConvexError({ code: "stay_promotion_unavailable" });
+    const stayPrice = promotion.price;
     if (args.expectedTotal !== undefined && args.expectedTotal !== stayPrice.total) throw new ConvexError({ code: "stay_price_changed" });
     await assertFewOpenRequests(ctx, me._id, resort._id);
     // P2-04: the deposit and Kadao's fee are fixed now, paid online once the resort confirms.
@@ -126,7 +166,8 @@ export const request = idempotentMutation("resorts.request", {
     const deposit = quoteStayTotal({ stayTotal: stayPrice.total, nights: nights(args.checkIn, args.checkOut), depositPercent: resort.depositPercent ?? config.fees.depositPercent, bookingFee: config.fees.stayFee });
     const id = await ctx.db.insert("resortBookings", {
       tenantId: resort.tenantId, resortId: resort._id, roomId: room._id, touristId: me._id,
-      checkIn: args.checkIn, checkOut: args.checkOut, guests, contact, stayPrice, status: "requested", pickupBookingId: null, stayQuote: deposit,
+      checkIn: args.checkIn, checkOut: args.checkOut, guests, contact, stayPrice, promoId: promotion.appliedPromoId,
+      status: "requested", pickupBookingId: null, stayQuote: deposit,
     });
     await notifyProfile(ctx, owner._id, resort.tenantId, "New booking request", `${room.name}, ${args.checkIn} to ${args.checkOut}. Confirm or decline in the resort console.`);
     return id;
@@ -539,13 +580,14 @@ export const availability = query({
 });
 
 export const quoteStay = query({
-  args: { ...resortRoom, ...stayRange },
+  args: { ...resortRoom, ...stayRange, promoId: selectedPromotion },
   handler: async (ctx, args) => {
     const { resort, room } = await findStayRoom(ctx, args);
     if (!isStayDate(args.checkIn) || !isStayDate(args.checkOut) || args.checkIn < localDate(Date.now()) ||
         nights(args.checkIn, args.checkOut) < 1 || nights(args.checkIn, args.checkOut) > MAX_STAY_NIGHTS) return null;
     const days = await stayAvailability(ctx, room, args.checkIn, args.checkOut);
-    return { ...stayQuote(resort, room, args.checkIn, args.checkOut), available: days.every((day) => day.available > 0) };
+    const { price, eligiblePromoIds, promotionUnavailable } = await promotionQuote(ctx, resort, room, await optionalProfile(ctx), args);
+    return { ...price, eligiblePromoIds, promotionUnavailable, available: days.every((day) => day.available > 0) };
   },
 });
 

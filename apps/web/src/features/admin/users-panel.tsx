@@ -6,10 +6,11 @@ import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
 import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
+import { dialogActions } from "@/components/ui/dialog-styles";
 
 import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
@@ -18,18 +19,61 @@ import { useAction } from "./use-action";
 import { Loading } from "@/components/ui/loading";
 
 type User = NonNullable<FunctionReturnType<typeof api.adminUsers.detail>>;
+type PersonalDetails = FunctionReturnType<typeof api.adminUsers.revealPersonalDetails>;
 const roleLabel: Record<Role, string> = {
   tourist: "Tourist", driver: "Driver", guide: "Guide", resort: "Resort owner",
   restaurant: "Restaurant owner", toda_dispatcher: "TODA dispatcher", admin: "Admin", super_admin: "Super admin",
   lgu_viewer: "LGU viewer", accountant: "Accountant",
 };
 
+function useUsersDirectory() {
+  const [search, setSearch] = useState("");
+  const [role, setRole] = useState<Role | "all">("all");
+  const [access, setAccess] = useState<"all" | "active" | "suspended" | "unlinked">("all");
+  const filtered = Boolean(search.trim() || role !== "all" || access !== "all");
+  const { results, status, loadMore } = usePaginatedQuery(api.adminUsers.list, {
+    search: search.trim() || undefined,
+    activeRole: role === "all" ? undefined : role,
+    access: access === "all" ? undefined : access,
+  }, { initialNumItems: 20 });
+  return { search, setSearch, role, setRole, access, setAccess, filtered, results, status, loadMore };
+}
+
+const UsersDirectoryContext = createContext<ReturnType<typeof useUsersDirectory> | null>(null);
+
+export function UsersDirectoryProvider({ children }: { children: ReactNode }) {
+  const directory = useUsersDirectory();
+  return <UsersDirectoryContext.Provider value={directory}>{children}</UsersDirectoryContext.Provider>;
+}
+
 export function UsersPanel() {
-  const { results, status, loadMore } = usePaginatedQuery(api.adminUsers.list, {}, { initialNumItems: 20 });
+  const directory = useContext(UsersDirectoryContext);
+  if (!directory) throw new Error("Missing users directory provider");
+  const { search, setSearch, role, setRole, access, setAccess, filtered, results, status, loadMore } = directory;
   return (
     <Card as="section" aria-labelledby="user-directory" className="overflow-hidden">
       <div className="border-b border-line px-5 py-6 sm:px-8">
         <h2 id="user-directory" className="text-lg font-bold">User directory</h2>
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="min-w-48 flex-1 text-sm font-semibold">Search users
+            <input type="search" className={field} placeholder="Name or username" maxLength={160} value={search} onChange={(event) => setSearch(event.target.value)} />
+          </label>
+          <label className="text-sm font-semibold">Active role
+            <select className={field} value={role} onChange={(event) => setRole(event.target.value as typeof role)}>
+              <option value="all">All roles</option>
+              {Object.entries(roleLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-semibold">Access
+            <select className={field} value={access} onChange={(event) => setAccess(event.target.value as typeof access)}>
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+              <option value="unlinked">Unlinked</option>
+            </select>
+          </label>
+          {filtered && <button type="button" className={btn.outline} onClick={() => { setSearch(""); setRole("all"); setAccess("all"); }}>Clear filters</button>}
+        </div>
       </div>
       <AdminTable label="User directory" className="min-w-[30rem] [&_td]:px-5 [&_td]:py-4 [&_th]:px-5 [&_th]:py-3">
         <thead className={adminTableHeader}><tr>
@@ -44,18 +88,27 @@ export function UsersPanel() {
               <td className="text-right"><Link href={`/admin/users/${user.id}`} className="whitespace-nowrap font-semibold text-primary hover:underline" aria-label={`View account for ${user.name}`}>View account</Link></td>
             </tr>
           ))}
-          {!results.length ? <tr><td colSpan={4} className="text-muted">{status === "LoadingFirstPage" ? "Loading users…" : "No users found."}</td></tr> : null}
+          {!results.length && <tr><td colSpan={4} className="text-muted">
+            {status === "Exhausted" ? "No matching users." : status === "CanLoadMore" ? "No matches in the users checked so far." : <Loading label="Searching users…" />}
+          </td></tr>}
         </tbody>
       </AdminTable>
-      <AdminLoadMore status={status} loadMore={loadMore} label="users" />
+      <AdminLoadMore status={status} loadMore={loadMore} label="users" searching={filtered} automatic={!filtered} />
     </Card>
   );
 }
 
 export function UserDetail() {
   const { profileId } = useParams<{ profileId: string }>();
+  return <UserDetailRecord key={profileId} profileId={profileId} />;
+}
+
+function UserDetailRecord({ profileId }: { profileId: string }) {
   const user = useQuery(api.adminUsers.detail, { profileId });
-  const [editing, setEditing] = useState<"name" | "access" | null>(null);
+  const reveal = useMutation(api.adminUsers.revealPersonalDetails);
+  const { pending: revealing, error: revealError, run: runReveal } = useAction();
+  const [details, setDetails] = useState<PersonalDetails | null>(null);
+  const [requestedSuspension, setRequestedSuspension] = useState<boolean | null>(null);
   return (
     <div className="space-y-5">
       <Link href="/admin/users" className="inline-block text-sm font-semibold text-primary hover:underline">Back to users</Link>
@@ -69,14 +122,17 @@ export function UserDetail() {
               <Pill tone={user.suspended ? "danger" : user.linked ? "success" : "neutral"}>{user.suspended ? "Suspended" : user.linked ? "Active" : "Unlinked"}</Pill>
             </div>
             <p className="text-sm"><span className="font-semibold">Roles</span> · {user.roles.map((role) => roleLabel[role]).join(", ")}</p>
-            {user.manageable ? (
-              <div className="flex flex-wrap gap-2">
-                <button type="button" aria-haspopup="dialog" className={btn.outline} onClick={() => setEditing("name")}>Edit display name</button>
-                <button type="button" aria-haspopup="dialog" className={user.suspended ? btn.primary : btn.outline} onClick={() => setEditing("access")}>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" aria-haspopup="dialog" className={btn.outline} disabled={revealing} onClick={() => void runReveal(async () => {
+                setDetails(await reveal({ profileId: user.id }));
+              })}>{revealing ? "Opening details…" : "View or edit profile details"}</button>
+              {user.manageable && (
+                <button type="button" aria-haspopup="dialog" className={user.suspended ? btn.primary : btn.outline} disabled={revealing} onClick={() => setRequestedSuspension(!user.suspended)}>
                   {user.suspended ? "Reactivate account" : "Suspend account"}
                 </button>
-              </div>
-            ) : <p className="text-sm text-muted">Administrator and current account changes are restricted here.</p>}
+              )}
+            </div>
+            {revealError && <Alert>{revealError}</Alert>}
           </Card>
           {user.roles.includes("driver") ? (
             <LinkedRecord title="Driver" href="/admin/drivers" action="Open Driver Queue">
@@ -94,7 +150,8 @@ export function UserDetail() {
               {user.moreResorts ? <p>More listings are available on the Resorts page.</p> : null}
             </LinkedRecord>
           ) : null}
-          {editing ? <EditAccount user={user} editing={editing} onClose={() => setEditing(null)} /> : null}
+          {details && <EditProfileDetails profileId={user.id} details={details} onClose={() => setDetails(null)} />}
+          {requestedSuspension !== null && <EditAccountAccess user={user} suspended={requestedSuspension} onClose={() => setRequestedSuspension(null)} />}
         </>
       )}
     </div>
@@ -111,29 +168,84 @@ function LinkedRecord({ title, href, action, children }: { title: string; href: 
   );
 }
 
-function EditAccount({ user, editing, onClose }: { user: User; editing: "name" | "access"; onClose: () => void }) {
+function EditProfileDetails({ profileId, details: user, onClose }: { profileId: User["id"]; details: PersonalDetails; onClose: () => void }) {
+  const update = useMutation(api.adminUsers.updatePersonalDetails);
+  const { error, pending, run } = useAction();
+  const [changed, setChanged] = useState<Record<string, boolean>>({});
+  return (
+    <AdminDialog title="Edit profile details" pending={pending} onClose={onClose}>
+      <form className="space-y-4" onChange={(event) => {
+        if (event.target instanceof HTMLInputElement) {
+          const { name } = event.target;
+          setChanged((current) => current[name] ? current : { ...current, [name]: true });
+        }
+      }} onSubmit={async (event) => {
+        event.preventDefault();
+        if (pending) return;
+        const data = new FormData(event.currentTarget);
+        const value = (name: string) => String(data.get(name) ?? "");
+        const differs = (name: string, initial?: string | null) => changed[name] && value(name) !== (initial ?? "");
+        if (await run(() => update({
+          profileId, expected: user,
+          ...(differs("name", user.name) ? { name: value("name") } : {}),
+          ...(differs("phone", user.phone) ? { phone: value("phone") } : {}),
+          ...(differs("birthday", user.birthday) ? { birthday: value("birthday") || null } : {}),
+          ...(differs("street", user.address?.street) || differs("city", user.address?.city) || differs("province", user.address?.province)
+            ? { address: { street: value("street"), city: value("city"), province: value("province") } } : {}),
+          ...(differs("contactName", user.emergencyContact?.name) || differs("relationship", user.emergencyContact?.relationship) || differs("contactPhone", user.emergencyContact?.phone)
+            ? { emergencyContact: { name: value("contactName"), relationship: value("relationship"), phone: value("contactPhone") } } : {}),
+        }))) onClose();
+      }}>
+        <fieldset disabled={pending} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <ProfileInput label="Display name" name="name" defaultValue={user.name} required minLength={2} maxLength={80} />
+            <ProfileInput label="Mobile number" name="phone" type="tel" defaultValue={user.phone ?? ""} maxLength={24} />
+            <ProfileInput label="Birthday" name="birthday" type="date" defaultValue={user.birthday ?? ""} />
+          </div>
+          <fieldset className="grid gap-3 sm:grid-cols-2">
+            <legend className="mb-2 font-semibold">Address</legend>
+            <ProfileInput label="Street or barangay" name="street" defaultValue={user.address?.street} maxLength={160} />
+            <ProfileInput label="Town or city" name="city" defaultValue={user.address?.city} maxLength={80} />
+            <ProfileInput label="Province" name="province" defaultValue={user.address?.province} maxLength={80} />
+          </fieldset>
+          <fieldset className="grid gap-3 sm:grid-cols-2">
+            <legend className="mb-2 font-semibold">Emergency contact</legend>
+            <ProfileInput label="Contact name" name="contactName" defaultValue={user.emergencyContact?.name} maxLength={80} />
+            <ProfileInput label="Relationship" name="relationship" defaultValue={user.emergencyContact?.relationship} maxLength={40} />
+            <ProfileInput label="Contact mobile number" name="contactPhone" type="tel" defaultValue={user.emergencyContact?.phone} maxLength={24} />
+          </fieldset>
+        </fieldset>
+        {error && <Alert>{error}</Alert>}
+        <div className={dialogActions}>
+          <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
+          <button type="submit" className={btn.primary} disabled={pending}>{pending ? "Saving…" : "Save details"}</button>
+        </div>
+      </form>
+    </AdminDialog>
+  );
+}
+
+function ProfileInput({ label, ...props }: React.ComponentProps<"input"> & { label: string }) {
+  return <label className="grid min-w-0 gap-1 text-sm font-semibold">{label}<input {...props} className={field} /></label>;
+}
+
+function EditAccountAccess({ user, suspended, onClose }: { user: User; suspended: boolean; onClose: () => void }) {
   const update = useMutation(api.adminUsers.update);
   const { error, pending, run } = useAction();
-  const [name, setName] = useState(user.name);
-  const [suspended] = useState(!user.suspended);
-  const title = editing === "name" ? "Edit display name" : suspended ? "Suspend account" : "Reactivate account";
+  const title = suspended ? "Suspend account" : "Reactivate account";
   return (
     <AdminDialog title={title} pending={pending} onClose={onClose}>
       <form className="space-y-4" onSubmit={async (event) => {
         event.preventDefault();
         if (pending) return;
-        if (await run(() => update({ profileId: user.id, ...(editing === "name" ? { name } : { suspended }) }))) onClose();
+        if (await run(() => update({ profileId: user.id, suspended }))) onClose();
       }}>
-        {editing === "name" ? (
-          <label className="grid gap-1 text-sm font-semibold">Display name
-            <input className={field} required maxLength={80} disabled={pending} value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-        ) : <p className="text-sm text-muted">{suspended ? `Block ${user.name} from using Kadao until reactivated?` : `Restore Kadao access for ${user.name}?`}</p>}
+        <p className="text-sm text-muted">{suspended ? `Block ${user.name} from using Kadao until reactivated?` : `Restore Kadao access for ${user.name}?`}</p>
         {error ? <Alert>{error}</Alert> : null}
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className={dialogActions}>
           <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
-          <button type="submit" className={editing === "access" && suspended ? btn.danger : btn.primary} disabled={pending || (editing === "name" && !name.trim())}>
-            {pending ? "Saving…" : editing === "name" ? "Save name" : title}
+          <button type="submit" className={suspended ? btn.danger : btn.primary} disabled={pending}>
+            {pending ? "Saving…" : title}
           </button>
         </div>
       </form>

@@ -90,7 +90,7 @@ export function NavDrawer({ brand, label, hideAt, footer, children }: {
           <nav aria-label={label} className="min-h-0 flex-1 overflow-y-auto p-4">
             {children}
           </nav>
-          {footer ? <div className="shrink-0 border-t border-line p-4">{footer}</div> : null}
+          {footer ? <div className="shrink-0 border-t border-line p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div> : null}
         </div>
       </dialog>
     </>
