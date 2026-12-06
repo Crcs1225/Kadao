@@ -184,7 +184,7 @@ export const balances = query({
   },
 });
 
-/** Paid bookings that were cancelled: their fee went back to the customer as credit. */
+/** Paid bookings that were cancelled: their fee went back to the customer's method and/or credit. */
 export const cancellations = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
@@ -201,7 +201,9 @@ export const cancellations = query({
         profileId: b.touristId, ...contact(p),
         method: payment.method,
         // A fee the resort paid for its guest is not the customer's money: it is not refunded.
-        credited: payment.method === "resort" ? 0 : payment.amount + payment.creditApplied,
+        // Before 2026-12-06 every refund went to credit (no `refund` record on the payment).
+        credited: payment.method === "resort" ? 0 : payment.refund ? payment.refund.toCredit : payment.amount + payment.creditApplied,
+        toMethod: payment.refund?.toMethod ?? 0,
         balance: await availableCredit(ctx, b.touristId),
       });
     }

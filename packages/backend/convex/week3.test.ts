@@ -469,7 +469,7 @@ describe("D-12 ratings and cancellation credit", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const first = await payRide(tourist);
-    await tourist.mutation(api.bookings.cancel, { bookingId: first });
+    await tourist.mutation(api.bookings.cancel, { bookingId: first, refundTo: "credit" });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(10));
     const second = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId: second, method: "gcash" })).toMatchObject({ status: "paid", creditApplied: pesos(10), charged: 0 });

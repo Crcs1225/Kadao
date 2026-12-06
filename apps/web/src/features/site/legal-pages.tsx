@@ -131,8 +131,9 @@ export function RefundsPage() {
     <LegalPage title="Refunds and cancellations" intro="What happens to your money when plans change. The exact rule for your booking is always shown before you pay." sections={[
       { id: "rides", title: "Rides and tours", body: <>
         <ul>
-          <li>Cancel before a driver accepts: your booking fee comes back as Kadao credit.</li>
-          <li>If no driver accepts in time, the booking ends and the fee comes back as credit.</li>
+          <li>Cancel before a driver accepts: your booking fee goes back to the GCash or Maya you paid with. You can choose Kadao credit instead.</li>
+          <li>If no driver accepts in time, or the driver does not come and you cancel, the booking ends and the fee goes back the same way.</li>
+          <li>Any part you paid with Kadao credit comes back as credit.</li>
           <li>The fare is paid in cash to the driver at the trip, so there is nothing to refund online.</li>
         </ul>
       </> },

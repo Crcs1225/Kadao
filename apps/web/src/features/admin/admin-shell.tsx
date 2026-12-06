@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Banknote, ChartNoAxesColumn, Landmark, Percent, LayoutDashboard, LogOut, MessageSquare, Settings, ShieldAlert, UserCheck, Users, Building2, Database, History, Table2, Undo2, Wallet, UtensilsCrossed } from "lucide-react";
+import { Activity, Banknote, ChartNoAxesColumn, Landmark, Percent, LayoutDashboard, LogOut, MessageSquare, Settings, ShieldAlert, UserCheck, Users, Building2, Database, History, Table2, Undo2, Wallet, UtensilsCrossed } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -44,6 +44,7 @@ const navigation = [
     title: "Administration",
     links: [
       { label: "Settings", href: "/admin/settings", icon: Settings },
+      { label: "Platform Health", href: "/admin/health", icon: Activity, superAdminOnly: true },
       { label: "Kadao Fees", href: "/admin/fees", icon: Percent },
       { label: "Users", href: "/admin/users", icon: Users },
       { label: "Activity Log", href: "/admin/activity", icon: History },

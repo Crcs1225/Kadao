@@ -34,6 +34,8 @@ export function DriverTripMap({ bookingId, sharedPosition = null, place }: { boo
     return out;
   }, [data, position, passenger]);
   if (data === null) return null;
+  // Where the driver is heading now: the pickup, then the destination once the trip is under way.
+  const navTarget = data?.status === "in_progress" ? data.dropoff : data?.pickup;
 
   return (
     <section className="space-y-2" aria-label={bookingId ? "Trip map" : "Terminal map"}>
@@ -51,6 +53,13 @@ export function DriverTripMap({ bookingId, sharedPosition = null, place }: { boo
         {data === undefined ? "Loading the map..." : passenger ? "The passenger is sharing their location." : data.status === "accepted"
           ? "Use the pickup pin until the passenger shares their location." : "The trip is on the way to its destination."}
       </p>}
+      {navTarget ? (
+        <a href={`https://www.google.com/maps/dir/?api=1&destination=${navTarget.lat},${navTarget.lng}`} target="_blank" rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary underline">
+          <Navigation size={16} aria-hidden /> {data?.status === "in_progress" ? "Open the destination in Maps" : "Open the pickup in Maps"}
+        </a>
+      ) : null}
+      {bookingId ? <p className="text-xs text-muted">Keep Kadao open while you drive: your passenger sees you only while this page is on screen.</p> : null}
     </section>
   );
 }

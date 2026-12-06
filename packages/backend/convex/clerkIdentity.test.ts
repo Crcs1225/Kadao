@@ -1,6 +1,6 @@
 import { BOLINAO_PILOT } from "@kadao/core";
 import { describe, expect, it } from "vitest";
-import { emptyBackend, seededBackend } from "../test/helpers";
+import { emptyBackend, seededBackend, signUpTourist } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 
 describe("external identity profile links", () => {
@@ -54,5 +54,33 @@ describe("external identity profile links", () => {
     const guestId = await guest.mutation(api.me.ensureProfile, {});
     expect(await guest.query(api.me.profile, {})).toMatchObject({ _id: guestId, activeRole: "tourist", roles: ["tourist"] });
     expect(await t.run((ctx) => ctx.db.query("users").take(1))).toEqual([]);
+  });
+
+  it("links a verified Clerk email to the tourist's earlier email account, never to a staff or already-linked one", async () => {
+    const t = await seededBackend();
+    const issuer = "https://clerk.example.test";
+    const legacy = await signUpTourist(t, "ana@example.com");
+    const legacyId = (await legacy.query(api.me.profile, {}))!._id;
+
+    const clerk = t.withIdentity({ issuer, subject: "user_ana", tokenIdentifier: `${issuer}|user_ana`, email: "Ana@Example.com", emailVerified: true });
+    expect(await clerk.mutation(api.me.ensureProfile, {})).toEqual(legacyId);
+    expect((await clerk.query(api.me.profile, {}))?._id).toEqual(legacyId);
+    const after = await t.run(async (ctx) => ({
+      log: (await ctx.db.query("auditLog").collect()).map((x) => x.action),
+      notes: (await ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", legacyId)).collect()).map((n) => n.title),
+    }));
+    expect(after.log).toContain("account.clerk_linked");
+    expect(after.notes).toContain("New sign-in linked");
+
+    // A second Clerk user with the same email cannot take the account over.
+    const other = t.withIdentity({ issuer, subject: "user_evil", tokenIdentifier: `${issuer}|user_evil`, email: "ana@example.com", emailVerified: true });
+    await expect(other.mutation(api.me.ensureProfile, {})).rejects.toThrow(/profile_reserved/);
+
+    // A tourist account that also holds a staff role is linked only by an admin.
+    const staff = await signUpTourist(t, "staff@example.com");
+    const staffId = (await staff.query(api.me.profile, {}))!._id;
+    await t.run((ctx) => ctx.db.patch("profiles", staffId, { roles: ["tourist", "admin"] }));
+    const staffClerk = t.withIdentity({ issuer, subject: "user_staff", tokenIdentifier: `${issuer}|user_staff`, email: "staff@example.com", emailVerified: true });
+    await expect(staffClerk.mutation(api.me.ensureProfile, {})).rejects.toThrow(/profile_reserved/);
   });
 });

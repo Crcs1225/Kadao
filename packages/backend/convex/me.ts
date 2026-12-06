@@ -44,7 +44,22 @@ export const ensureProfile = mutation({
       const username = identity.email.trim().toLowerCase();
       const reserved = await ctx.db.query("profiles")
         .withIndex("by_username", (q) => q.eq("username", username)).unique();
-      if (reserved) throw new ConvexError({ code: "profile_reserved" });
+      if (reserved) {
+        // Decided 2026-12-06: a verified Clerk email links to the tourist's earlier email account. That
+        // account's email was verified at sign-up (its username is the email), and whoever holds the
+        // inbox could already reset its password. Staff, driver, guide and business accounts, and
+        // accounts already linked to another Clerk user, are never linked here: an admin does that.
+        const linkable = username.includes("@") && reserved.roles.every((r) => r === "tourist") && !reserved.clerkTokenIdentifier;
+        if (!linkable) throw new ConvexError({ code: "profile_reserved" });
+        await ctx.db.patch("profiles", reserved._id, { clerkTokenIdentifier: identity.tokenIdentifier });
+        await audit(ctx, { tenantId: reserved.tenantId, actorId: reserved._id, action: "account.clerk_linked", entity: "profiles", entityId: reserved._id });
+        await ctx.db.insert("notifications", {
+          tenantId: reserved.tenantId, profileId: reserved._id, type: "system", title: "New sign-in linked",
+          body: "Your new sign-in method is now linked to your Kadao account, with your bookings and credit. If this was not you, contact Kadao now.",
+          bookingId: null, read: false,
+        });
+        return reserved._id;
+      }
       const tenant = await ctx.db.query("tenants")
         .withIndex("by_slug", (q) => q.eq("slug", DEFAULT_TENANT)).unique();
       if (!tenant) throw new ConvexError({ code: "tenant_not_found" });

@@ -134,7 +134,7 @@ export function canOpenConsole(role: Role, consoleRole: Role) {
 }
 
 /** Admin console pages only a super admin opens (the server enforces the same rule). */
-export const SUPER_ADMIN_PATHS = ["/admin/data", "/admin/demo"] as const;
+export const SUPER_ADMIN_PATHS = ["/admin/data", "/admin/demo", "/admin/health"] as const;
 
 /** Match a protected role area and its descendants, never a similarly named public page. */
 export function roleForPath(path: string): Role | undefined {

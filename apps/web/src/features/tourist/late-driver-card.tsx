@@ -7,7 +7,6 @@ import { Clock } from "lucide-react";
 import { useState } from "react";
 
 import { errorText } from "@/lib/errors";
-import { pesoExact } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 
 import { button, card, ErrorNote } from "./tourist-ui";
@@ -18,7 +17,7 @@ const timeLabel = (at: number) => new Date(at).toLocaleTimeString("en-PH", { tim
 /**
  * P1-10: the assigned driver has not arrived by the expected time plus grace. Before that time the
  * tourist sees until when to wait; after it, they choose: another driver (the fee stays paid) or cancel
- * (the fee comes back as credit). Nothing happens on its own: the driver may be just around the corner.
+ * (the fee goes back to how it was paid). Nothing happens on its own: the driver may be just around the corner.
  */
 export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<"bookings">; lateAt: number }) {
   const now = useNow(10_000);
@@ -33,12 +32,12 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<"bookings"
   }
 
   async function choose(action: "rebook" | "cancel") {
-    if (action === "cancel" && !(await confirm({ title: "Cancel this ride?", body: "Your booking fee comes back as Kadao credit.", confirmLabel: "Cancel ride", cancelLabel: "Keep waiting", danger: true }))) return;
+    if (action === "cancel" && !(await confirm({ title: "Cancel this ride?", body: "Your booking fee goes back to how you paid it.", confirmLabel: "Cancel ride", cancelLabel: "Keep waiting", danger: true }))) return;
     setBusy(action);
     setError(null);
     try {
-      const { credited } = await giveUp({ bookingId, action });
-      setDone(action === "rebook" ? "We are finding you another driver." : `Cancelled. ${pesoExact(credited)} was added to your credit.`);
+      const r = await giveUp({ bookingId, action });
+      setDone(action === "rebook" ? "We are finding you another driver." : `Cancelled. ${r.message || "Nothing was paid online."}`);
     } catch (e) {
       setError(errorText(e));
     } finally {

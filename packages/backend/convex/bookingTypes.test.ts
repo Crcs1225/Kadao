@@ -260,7 +260,8 @@ describe("two-way rides", () => {
     expect(both.returnLeg!.dispatchScheduled).toBe(true);
 
     const r = await tourist.mutation(api.bookings.cancel, { bookingId: outboundId });
-    expect(r.credited).toBe(outbound.quote.bookingFee + outbound.returnLeg!.quote.bookingFee);
+    // The seeded tourist has no credit, so both fees were charged to GCash and go back there.
+    expect(r.toMethod + r.credited).toBe(outbound.quote.bookingFee + outbound.returnLeg!.quote.bookingFee);
     expect((await tourist.query(api.bookings.get, { bookingId: outboundId })).returnLeg!.status).toBe("cancelled");
   });
 
@@ -280,7 +281,9 @@ describe("two-way rides", () => {
 
     const after = await tourist.query(api.bookings.get, { bookingId: outboundId });
     expect([after.status, after.returnLeg!.status]).toEqual(["cancelled", "cancelled"]);
-    // Both fees come back as credit: the credit used is restored and what was charged is added.
-    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(before + (payment.status === "paid" ? payment.charged : 0));
+    // Both fees come back: the credit used is restored as credit, what was charged goes back to GCash.
+    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(before + (payment.status === "paid" ? payment.creditApplied : 0));
+    const refunds = await t.run(async (ctx) => (await ctx.db.query("payments").collect()).filter((p) => p.refund).reduce((s, p) => s + p.refund!.toMethod, 0));
+    expect(refunds).toBe(payment.status === "paid" ? payment.charged : -1);
   });
 });

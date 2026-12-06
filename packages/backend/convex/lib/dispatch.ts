@@ -14,7 +14,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { audit } from "./audit";
-import { cancelReturnLeg, notify, refundToCredit } from "./booking";
+import { addRefunds, cancelReturnLeg, notify, refundRide, refundSentence } from "./booking";
 import { configToday, settingsInForce } from "./tenant";
 import { DAY_MS, localDate } from "./time";
 import { notifyActiveRoles } from "./notify";
@@ -158,18 +158,16 @@ export async function offerNext(
     // Everyone in line has passed this round: start the next round.
   }
 
-  // Every driver passed in every round: give up, return the fee as credit.
+  // Every driver passed in every round: give up and give the fee back.
   await ctx.db.patch("bookings", bookingId, { status: "cancelled" });
-  const credited = await refundToCredit(ctx, booking);
+  const out = await refundRide(ctx, booking);
   // No way there means no way back: the return ride is cancelled and refunded too.
-  const backCredited = await cancelReturnLeg(ctx, booking);
+  const back = await cancelReturnLeg(ctx, booking);
   await notify(
     ctx,
     booking,
     "No driver available",
-    backCredited > 0
-      ? "Sorry, no TODA driver could take your ride. Your ride back is cancelled too, and both booking fees were returned as credit."
-      : credited > 0 ? "Sorry, no TODA driver could take your ride. Your booking fee was returned as credit." : "Sorry, no TODA driver could take your ride.",
+    `Sorry, no TODA driver could take your ride.${back.toMethod + back.toCredit > 0 ? " Your ride back is cancelled too." : ""} ${refundSentence(addRefunds(out, back))}`.trim(),
   );
 }
 

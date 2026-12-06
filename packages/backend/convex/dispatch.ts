@@ -5,7 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
-import { cancelReturnLeg, notify } from "./lib/booking";
+import { cancelReturnLeg, notify, refundSentence } from "./lib/booking";
 import {
   acceptOffer,
   activeBookingForDriver,
@@ -316,10 +316,11 @@ async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: 
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
   await audit(ctx, { tenantId: booking.tenantId, actorId, action: "trip.no_show", entity: "bookings", entityId: booking._id });
-  // The way back of a two-way ride is not used either: it is cancelled and its fee returned as credit.
-  const backCredited = await cancelReturnLeg(ctx, booking);
-  await notify(ctx, booking, "Trip marked as a no-show", backCredited > 0
-    ? "Your ride back is cancelled too and its booking fee was returned as credit. Contact Kadao support if you were at the pickup point."
+  // The way back of a two-way ride is not used either: it is cancelled and its fee given back.
+  const back = await cancelReturnLeg(ctx, booking);
+  const backNote = refundSentence(back);
+  await notify(ctx, booking, "Trip marked as a no-show", backNote
+    ? `Your ride back is cancelled too: ${backNote} Contact Kadao support if you were at the pickup point.`
     : "Contact Kadao support if you were at the pickup point.");
   await dispatchWaiting(ctx, booking.terminalId);
   return null;

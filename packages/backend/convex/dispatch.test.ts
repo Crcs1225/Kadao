@@ -205,8 +205,8 @@ describe("D-04 rotation queue and offers", () => {
     expect((await home(late)).offer?.bookingId).toBe(bookingId);
   });
 
-  it("after everyone passes in every round the booking is cancelled and the fee becomes credit", async () => {
-    const { tourist, d } = await setup(["driver01"]);
+  it("after everyone passes in every round the booking is cancelled and the fee goes back to the method", async () => {
+    const { t, tourist, d } = await setup(["driver01"]);
     const bookingId = await bookAndPay(tourist);
     for (let round = 0; round < 2; round++) {
       const a = await home(d.driver01!);
@@ -214,7 +214,9 @@ describe("D-04 rotation queue and offers", () => {
       await d.driver01!.mutation(api.dispatch.respond, { offerId: a.offer!.offerId, accept: false });
     }
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("cancelled");
-    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(10));
+    expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
+    const payment = await t.run((ctx) => ctx.db.query("payments").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).first());
+    expect(payment?.refund).toMatchObject({ toMethod: pesos(10), toCredit: 0 });
     expect((await home(d.driver01!)).offer).toBeNull();
   });
 
