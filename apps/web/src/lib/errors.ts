@@ -2,6 +2,10 @@ import { ConvexError } from "convex/values";
 
 /** Messages for typed Convex error codes, shared by every console. */
 const MESSAGES: Record<string, string> = {
+  owner_account_not_found: "No active Kadao account in this town has that email or username. The owner signs up first (or accepts an invitation).",
+  owner_has_resort: "That account already manages another resort.",
+  driver_already_registered: "Your driver details are already on file.",
+  guide_already_registered: "Your guide profile is already set up.",
   invalid_fare_table: "Check the fare table: every fare must be a positive amount.",
   fare_table_missing_destinations: "The fare table must keep a fare for every destination that is priced now.",
   fare_table_not_found: "That fare table version was not found.",
@@ -156,7 +160,7 @@ const MESSAGES: Record<string, string> = {
   invalid_status_change: "Only an applicant can be rejected. Suspend an active driver instead.",
   invalid_setting: "A value is out of range. Check the highlighted rules.",
   invalid_approval_ref: "Enter the approval reference (ordinance or resolution number).",
-  invalid_driver_account: "Check the driver details. Use a valid username and a password with 12 to 72 characters.",
+  invalid_driver_account: "Check the driver details: the TODA member number and plate number are required (and a new account needs a valid username and a password of 12 to 72 characters).",
   driver_username_taken: "That username is already in use. Choose another username.",
   effective_date_in_past: "The effective date cannot be in the past.",
   invalid_date: "Enter a valid date.",
