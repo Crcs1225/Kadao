@@ -16,8 +16,10 @@ const app = defineApp({
     AUTH_EMAIL_FROM: v.optional(v.string()),
     /** Web app origin that the emailed links point at, e.g. `https://kadao.ph`. */
     SITE_URL: v.optional(v.string()),
-    /** "true" on the hosted demo only: allows the admin's "Reset demo data". Never set on production. */
+    /** "true" on the hosted demo only: allows the super admin's "Reset demo data". Never set on production. */
     DEMO_MODE: v.optional(v.string()),
+    /** Hosted demo only: password of the admin, super admin, LGU and accountant demo logins (12+ characters, not the shared demo password). */
+    DEMO_STAFF_PASSWORD: v.optional(v.string()),
   },
 });
 app.use(auth);

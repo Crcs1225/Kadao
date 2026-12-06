@@ -1,7 +1,7 @@
 import { pesos } from "@kadao/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
+import { DEMO_PASSWORD, seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { pilotMetrics } from "./lgu";
@@ -488,7 +488,8 @@ describe("Local admin examples", () => {
     expect(await t.mutation(internal.seed.adminExamples, {})).toEqual({ inserted: true });
     expect(await t.mutation(internal.seed.adminExamples, {})).toEqual({ inserted: false });
 
-    const admin = await signInAs(t, "admin");
+    // A local backend gives every demo login the shared password.
+    const admin = await signInAs(t, "admin", DEMO_PASSWORD);
     expect(await admin.query(api.admin.reports, {})).toEqual(expect.arrayContaining([
       expect.objectContaining({ categoryLabel: "Reported Accident", serious: true, driverStatus: "approved" }),
       expect.objectContaining({ category: "overcharging", serious: false, driverStatus: "approved" }),
@@ -507,7 +508,7 @@ describe("Local admin examples", () => {
 describe("D-13 demo reset", () => {
   it("is refused on a deployment without DEMO_MODE", async () => {
     const t = await seededBackend();
-    const admin = await signInAs(t, "admin");
+    const admin = await signInAs(t, "superadmin");
     vi.stubEnv("DEMO_MODE", undefined);
     await expect(t.action(internal.seed.demoAccounts, { usernames: ["superadmin"] })).rejects.toThrow(/disabled/);
     expect(await admin.query(api.admin.demoStatus, {})).toEqual({ resetAllowed: false });
@@ -517,14 +518,17 @@ describe("D-13 demo reset", () => {
   it("with DEMO_MODE it returns to the starting state and every demo login keeps working", async () => {
     vi.stubEnv("DEMO_MODE", "true");
     const t = await seededBackend();
-    const admin = await signInAs(t, "admin");
+    const admin = await signInAs(t, "superadmin");
     const tourist = await signInAs(t, "tourist");
     const driver = await driverOnDuty(t);
     await payRide(tourist);
     expect((await home(driver)).offer).not.toBeNull();
+    // An ordinary admin account can never wipe the town's data.
+    await expect((await signInAs(t, "admin")).mutation(api.admin.resetDemo, {})).rejects.toThrow(/forbidden/);
 
     const { relinked } = await admin.mutation(api.admin.resetDemo, {});
-    expect(relinked).toBe(3);
+    // superadmin, tourist, driver and the admin that tried.
+    expect(relinked).toBe(4);
     expect(await tourist.query(api.bookings.mine, {})).toHaveLength(0);
     expect((await tourist.query(api.me.profile, {}))?.name).toBe("Marc");
     expect((await home(driver)).checkedIn).toBe(false);

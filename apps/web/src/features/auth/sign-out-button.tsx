@@ -22,18 +22,38 @@ export function SignOutButton(props: SignOutProps) {
   return useContext(ClerkSessionContext) ? <ClerkSignOut {...props} /> : <LegacySignOut {...props} />;
 }
 
-function ClerkSignOut(props: SignOutProps) {
+function useClerkSignOut() {
   const { signOut } = useClerk();
-  return <SignOutDialog {...props} signOut={async () => {
+  return async () => {
     const response = await fetch("/auth/signout", { method: "POST" });
     if (!response.ok) throw new Error("Could not clear the previous session");
     await signOut();
-  }} />;
+  };
+}
+
+function ClerkSignOut(props: SignOutProps) {
+  return <SignOutDialog {...props} signOut={useClerkSignOut()} />;
 }
 
 function LegacySignOut(props: SignOutProps) {
   const { signOut } = useAuthActions();
   return <SignOutDialog {...props} signOut={signOut} />;
+}
+
+type WithSignOutProps = { children: (signOut: () => Promise<unknown>) => ReactNode };
+
+/** Renders `children` with the sign-out for the current session (Clerk or legacy), e.g. after deleting the account. */
+export function WithSignOut(props: WithSignOutProps) {
+  return useContext(ClerkSessionContext) ? <ClerkWithSignOut {...props} /> : <LegacyWithSignOut {...props} />;
+}
+
+function ClerkWithSignOut({ children }: WithSignOutProps) {
+  return <>{children(useClerkSignOut())}</>;
+}
+
+function LegacyWithSignOut({ children }: WithSignOutProps) {
+  const { signOut } = useAuthActions();
+  return <>{children(signOut)}</>;
 }
 
 function SignOutDialog({ children, className, label, beforeSignOut, goesOffDuty, signOut }: SignOutProps & { signOut: () => Promise<unknown> }) {

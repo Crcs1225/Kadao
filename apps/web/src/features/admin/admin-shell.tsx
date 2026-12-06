@@ -48,7 +48,7 @@ const navigation = [
       { label: "Users", href: "/admin/users", icon: Users },
       { label: "Activity Log", href: "/admin/activity", icon: History },
       { label: "Data Console", href: "/admin/data", icon: Table2, superAdminOnly: true },
-      { label: "Demo Data", href: "/admin/demo", icon: Database },
+      { label: "Demo Data", href: "/admin/demo", icon: Database, superAdminOnly: true },
     ],
   },
 ] as const;

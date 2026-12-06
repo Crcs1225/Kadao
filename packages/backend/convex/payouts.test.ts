@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
 import { api } from "./_generated/api";
@@ -110,3 +110,42 @@ describe("P2-15 restaurant payouts and statements", () => {
     await expect(a.owner.mutation(api.payouts.setAccount, { account: { ...account, accountNumber: "12" } })).rejects.toThrow(/invalid_payout/);
   });
 });
+
+describe("payout account changes and running totals", () => {
+  it("a changed payout account holds payouts for 48 hours and tells the staff and the owner", async () => {
+    const t = await seededBackend();
+    const a = await serve(t, 1);
+    const admin = await signInAs(t, "admin");
+    await a.owner.mutation(api.payouts.setAccount, { account });
+    const startCount = (await a.owner.query(api.payouts.mine, {})).payoutCount;
+    // The first account is used at once.
+    const first = await admin.mutation(api.payouts.send, { restaurantId: a.restaurantId });
+
+    const b = await serve(t, 2);
+    const changed = { ...account, accountNumber: "09998887777" };
+    await a.owner.mutation(api.payouts.setAccount, { account: changed });
+    await expect(admin.mutation(api.payouts.send, { restaurantId: a.restaurantId })).rejects.toThrow(/payout_account_on_hold/);
+    const row = (await admin.query(api.payouts.overview, {})).find((r) => r._id === a.restaurantId)!;
+    expect(row.accountOnHoldUntil).toBeGreaterThan(Date.now());
+    const notes = await t.run((ctx) => ctx.db.query("notifications").collect());
+    const told = new Set(notes.filter((n) => n.title === "Payout account changed").map((n) => n.profileId));
+    expect(told.size).toBeGreaterThanOrEqual(2);
+
+    try {
+      vi.useFakeTimers({ now: Date.now() + 49 * 60 * 60 * 1000, toFake: ["Date"] });
+      const second = await admin.mutation(api.payouts.send, { restaurantId: a.restaurantId });
+      expect(second.amount).toBe(b.itemsTotal);
+      expect(second.reference).toMatch(new RegExp(`-${startCount + 2}$`));
+      const s = await a.owner.query(api.payouts.mine, {});
+      expect(s.payoutCount).toBe(startCount + 2);
+      expect(s.totals).toMatchObject({ pending: 0, reconciles: true });
+      expect(s.totals.paidOut).toBeGreaterThanOrEqual(first.amount + second.amount);
+      // Saving the same account again is not a change and starts no new hold.
+      await a.owner.mutation(api.payouts.setAccount, { account: changed });
+      expect((await admin.query(api.payouts.overview, {})).find((r) => r._id === a.restaurantId)!.accountOnHoldUntil).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+

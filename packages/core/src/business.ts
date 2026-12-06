@@ -109,3 +109,29 @@ export function businessStatement(charges: readonly StatementCharge[], deduction
   const pending = unpaid - pendingDeductions;
   return { earned, deductions: deducted, paidOut, pending, held, reconciles: earned - deducted === paidOut + pending };
 }
+
+/** What all payouts so far added up to (kept on each payout as a running total). */
+export interface PaidTotals { amount: Centavos; gross: Centavos; deductions: Centavos }
+export const NO_PAYOUTS: PaidTotals = { amount: 0, gross: 0, deductions: 0 };
+
+/** The running totals after one more payout. */
+export const addPayout = (before: PaidTotals, payout: PaidTotals): PaidTotals => ({
+  amount: before.amount + payout.amount, gross: before.gross + payout.gross, deductions: before.deductions + payout.deductions,
+});
+
+/**
+ * The same statement as `businessStatement`, built from what changes after the last payout only:
+ * the running totals of the payouts sent, the released charges not paid out yet, the deductions not
+ * taken yet and the held shares. Reads stay small however long the business has been on Kadao.
+ * A charge paid out keeps the earned amount it was paid on, so earned = paid gross + unpaid earned.
+ */
+export function runningStatement(paid: PaidTotals, unpaid: readonly StatementCharge[], pendingDeductions: readonly StatementDeduction[], held: Centavos) {
+  const byCharge = new Map<string, number>();
+  for (const d of pendingDeductions) byCharge.set(d.chargeId, (byCharge.get(d.chargeId) ?? 0) + d.amount);
+  const unpaidEarned = unpaid.reduce((s, c) => s + chargeEarned(c, byCharge.get(c.id) ?? 0), 0);
+  const owed = pendingDeductions.reduce((s, d) => s + d.amount, 0);
+  const earned = paid.gross + unpaidEarned;
+  const deductions = paid.deductions + owed;
+  const pending = unpaidEarned - owed;
+  return { earned, deductions, paidOut: paid.amount, pending, held, reconciles: earned - deductions === paid.amount + pending };
+}

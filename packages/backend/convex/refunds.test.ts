@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
 import { api } from "./_generated/api";
@@ -130,4 +130,17 @@ it("a pending cash-out holds its amount: checkout cannot spend it, so staff can 
   // The staff member sent the money by hand: recording it still works.
   await admin.mutation(api.refunds.send, { requestId, paymentRef: "GC-445566" });
   expect((await tourist.query(api.refunds.mine, {})).balance).toBe(0);
+});
+
+it("an open cash-out request older than 30 days still blocks a second one", async () => {
+  const t = await seededBackend();
+  await giveCredit(t, 5000);
+  const tourist = await signInAs(t, "tourist");
+  await tourist.mutation(api.refunds.request, { amount: 1000, reason: "Trip cancelled, need cash", payout: gcash });
+  try {
+    vi.useFakeTimers({ now: Date.now() + 40 * 24 * 60 * 60 * 1000, toFake: ["Date"] });
+    await expect(tourist.mutation(api.refunds.request, { amount: 1000, reason: "Asking again", payout: gcash })).rejects.toThrow(/refund_already_open/);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -27,6 +27,8 @@ export default defineConfig({
     // A fully configured cloud deployment (auth.ts refuses to load on cloud without the email settings).
     env: {
       DEMO_MODE: "true",
+      // Admin, super admin, LGU and accountant demo logins never use the shared demo password on a hosted demo.
+      DEMO_STAFF_PASSWORD: "Staff-Demo-Test-2026",
       CLERK_JWT_ISSUER_DOMAIN: "https://clerk.example.test",
       CONVEX_CLOUD_URL: "https://test.convex.cloud",
       CONVEX_SITE_URL: "https://test.convex.site",

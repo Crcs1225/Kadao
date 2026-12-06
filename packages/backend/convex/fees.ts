@@ -5,6 +5,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission, requireProfile } from "./lib/auth";
+import { notifyActiveRoles } from "./lib/notify";
 import { settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { feeValues } from "./schema";
@@ -29,13 +30,8 @@ async function requireFeeViewer(ctx: QueryCtx) {
   throw new ConvexError({ code: "forbidden" });
 }
 
-async function notifyRole(ctx: MutationCtx, tenantId: Id<"tenants">, role: Doc<"profiles">["activeRole"], title: string, body: string) {
-  for await (const p of ctx.db.query("profiles").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId))) {
-    if (p.roles.includes(role) && !p.suspended) {
-      await ctx.db.insert("notifications", { tenantId, profileId: p._id, type: "system", title, body, bookingId: null, read: false });
-    }
-  }
-}
+const notifyRole = (ctx: MutationCtx, tenantId: Id<"tenants">, role: Doc<"profiles">["activeRole"], title: string, body: string) =>
+  notifyActiveRoles(ctx, tenantId, [role], title, body);
 
 const summary = (fees: Doc<"feeSchedules">["fees"]) => FEE_SETTINGS.map((f) => `${f.label} ${peso(fees[f.key])}`).join(", ");
 

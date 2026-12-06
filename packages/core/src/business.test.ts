@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { businessStatement, datesEnding, earnedByDay, partialRefundValid, summarizeBusinessCharges } from "./business";
+import { addPayout, businessStatement, datesEnding, NO_PAYOUTS, runningStatement, earnedByDay, partialRefundValid, summarizeBusinessCharges } from "./business";
 
 describe("business takings", () => {
   it("lists the days ending today, oldest first, across a month end", () => {
@@ -47,4 +47,15 @@ describe("P2-15 business statement", () => {
     const owing = businessStatement([charge("a", "released", 10000, 4000, "p1")], [{ chargeId: "a", amount: 4000, status: "pending" }], [{ amount: 10000 }]);
     expect(owing).toMatchObject({ earned: 10000, pending: -4000, reconciles: true });
   });
+
+  it("the running statement matches the full one without reading paid-out history", () => {
+    // Payout p1 paid charge a (10000 earned, nothing deducted); b is released, c held, a refund on a came after p1.
+    const charges = [charge("a", "released", 10000, 4000, "p1"), charge("b", "released", 20000, 3000), charge("c", "held", 5000)];
+    const deductions = [{ chargeId: "a", amount: 4000, status: "pending" as const }, { chargeId: "b", amount: 3000, status: "pending" as const }];
+    const full = businessStatement(charges, deductions, [{ amount: 10000 }]);
+    const paid = addPayout(NO_PAYOUTS, { amount: 10000, gross: 10000, deductions: 0 });
+    expect(runningStatement(paid, [charges[1]!], deductions, 5000)).toEqual(full);
+    expect(full).toMatchObject({ earned: 30000, deductions: 7000, pending: 13000, reconciles: true });
+  });
 });
+

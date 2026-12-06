@@ -8,6 +8,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
+import { notifyActiveRoles } from "./lib/notify";
 import { METHOD_LABEL, refundAfterRelease } from "./lib/gateway";
 import { configToday } from "./lib/tenant";
 
@@ -31,11 +32,8 @@ async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"
   if (profileId) await ctx.db.insert("notifications", { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
-async function notifyAdmins(ctx: MutationCtx, tenantId: Id<"tenants">, title: string, body: string) {
-  for await (const p of ctx.db.query("profiles").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId))) {
-    if ((p.roles.includes("admin") || p.roles.includes("super_admin")) && !p.suspended) await notify(ctx, tenantId, p._id, title, body);
-  }
-}
+const notifyAdmins = (ctx: MutationCtx, tenantId: Id<"tenants">, title: string, body: string) =>
+  notifyActiveRoles(ctx, tenantId, ["admin", "super_admin"], title, body);
 
 /** Each claim can attach up to four of the caller's outstanding image uploads. */
 async function checkPhotos(ctx: MutationCtx, profileId: Id<"profiles">, ids: Id<"_storage">[]) {

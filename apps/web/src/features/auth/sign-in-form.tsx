@@ -27,12 +27,17 @@ import { touristReturnPath } from "@/lib/consoles";
 const SHOW_DEMO_LOGINS = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEMO_LOGINS === "true";
 // Only present when the demo buttons are on, so a production build does not ship the shared password.
 const DEMO_PASSWORD = SHOW_DEMO_LOGINS ? "Bolinao-Demo-2026" : "";
+// Admin, super admin and LGU logins use their own password on a hosted demo (DEMO_STAFF_PASSWORD on
+// the backend), so a production build never offers them a one-click sign-in with the shared one.
+const STAFF_DEMO = process.env.NODE_ENV !== "production";
 const DEMO = [
   { username: "driver01", label: "Driver (Ricardo)" },
   { username: "dispatcher", label: "TODA dispatcher" },
-  { username: "admin", label: "Admin" },
-  { username: "superadmin", label: "Super admin" },
-  { username: "lgu", label: "LGU viewer" },
+  ...(STAFF_DEMO ? [
+    { username: "admin", label: "Admin" },
+    { username: "superadmin", label: "Super admin" },
+    { username: "lgu", label: "LGU viewer" },
+  ] : []),
   { username: "resort", label: "Resort owner" },
   { username: "restaurant", label: "Restaurant owner" },
 ];

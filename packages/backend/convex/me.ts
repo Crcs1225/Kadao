@@ -4,11 +4,14 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 
 import { components } from "./_generated/api";
-import { internalMutation, mutation, query } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
 import { role, tenantSettings } from "./schema";
+import { audit } from "./lib/audit";
 import { requireProfile, signedInProfile } from "./lib/auth";
 import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
+import { availableCredit } from "./lib/ledger";
 import { localDate } from "./lib/time";
 import { activeBookingForDriver, openOfferForDriver, takeDriverOffDuty } from "./lib/dispatch";
 
@@ -277,3 +280,86 @@ function clerkTokenIdentifier(subject: string) {
   if (!issuer || !/^user_[A-Za-z0-9]+$/.test(subject)) throw new ConvexError({ code: "invalid_clerk_identity" });
   return `${issuer}|${subject}`;
 }
+
+// ───────────────────────── account deletion ─────────────────────────
+
+const ACTIVE_RIDE = new Set(["offering", "accepted", "in_progress"]);
+const ACTIVE_ORDER = new Set(["requested", "confirmed", "preparing", "cooking", "ready", "out_for_delivery"]);
+const OPEN_CLAIM = new Set(["open", "in_person", "escalated"]);
+const RECENT = 200;
+
+/** Why the account cannot be deleted yet (the first reason found), or null. */
+async function deletionBlocker(ctx: QueryCtx, me: Doc<"profiles">, today: string): Promise<string | null> {
+  if (me.roles.some((r) => r !== "tourist")) return "account_needs_staff";
+  const rides = await ctx.db.query("bookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(RECENT);
+  if (rides.some((b) => ACTIVE_RIDE.has(b.status))) return "account_has_active_bookings";
+  const orders = await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(RECENT);
+  if (orders.some((o) => ACTIVE_ORDER.has(o.status))) return "account_has_active_bookings";
+  const stays = await ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(RECENT);
+  if (stays.some((b) => b.status === "requested" || (b.status === "confirmed" && b.checkOut >= today && b.completedAt === undefined))) return "account_has_active_bookings";
+  const guides = await ctx.db.query("guideBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(RECENT);
+  if (guides.some((b) => b.status === "requested" || (b.status === "accepted" && b.date >= today))) return "account_has_active_bookings";
+  const events = await ctx.db.query("restaurantEvents").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(RECENT);
+  if (events.some((e) => e.status === "requested" || (e.status === "accepted" && e.date >= today))) return "account_has_active_bookings";
+  const claims = await ctx.db.query("restaurantClaims").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(RECENT);
+  if (claims.some((c) => OPEN_CLAIM.has(c.status))) return "account_has_open_claims";
+  const cashOut = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).filter((q) => q.eq(q.field("status"), "requested")).first();
+  if (cashOut) return "account_has_open_claims";
+  if ((await availableCredit(ctx, me._id)) > 0) return "account_has_credit";
+  return null;
+}
+
+/** Whether the signed-in person can delete their account now, and if not, why. */
+export const deletionCheck = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireProfile(ctx);
+    return { blocker: await deletionBlocker(ctx, me, localDate(Date.now())), credit: await availableCredit(ctx, me._id) };
+  },
+});
+
+/**
+ * Delete the signed-in tourist's account (Data Privacy Act; app store rules). Personal details,
+ * photo, favourites and notifications are erased and the sign-in is unlinked, so signing in again
+ * starts a new, empty account. Paid bookings and payments stay, anonymised, for the tax and audit
+ * records the law requires. Refused while something is still under way or credit is left to cash out.
+ */
+export const deleteAccount = mutation({
+  args: { confirm: v.literal("DELETE") },
+  returns: v.null(),
+  handler: async (ctx) => {
+    const me = await requireProfile(ctx);
+    const today = localDate(Date.now());
+    const blocker = await deletionBlocker(ctx, me, today);
+    if (blocker) throw new ConvexError({ code: blocker });
+    // Unpaid bookings and orders never reached anyone: close them.
+    for (const b of await ctx.db.query("bookings").withIndex("by_touristId_and_status", (q) => q.eq("touristId", me._id).eq("status", "pending_payment")).take(RECENT)) {
+      await ctx.db.patch("bookings", b._id, { status: "cancelled" });
+    }
+    for (const o of await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(RECENT)) {
+      if (o.status === "pending_payment") await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
+    }
+    for (const kind of ["stay", "restaurant", "dish", "tour", "guide"] as const) {
+      for (const f of await ctx.db.query("favorites").withIndex("by_profileId_and_kind", (q) => q.eq("profileId", me._id).eq("kind", kind)).take(500)) {
+        await ctx.db.delete("favorites", f._id);
+      }
+    }
+    for (const n of await ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(1000)) {
+      await ctx.db.delete("notifications", n._id);
+    }
+    if (me.photoId) await ctx.storage.delete(me.photoId);
+    await ctx.db.replace("profiles", me._id, {
+      tenantId: me.tenantId,
+      userId: null,
+      username: `deleted:${me._id}`,
+      name: "Deleted account",
+      phone: null,
+      roles: ["tourist"],
+      activeRole: "tourist",
+      suspended: true,
+      deletedAt: Date.now(),
+    });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "account.deleted", entity: "profiles", entityId: me._id });
+    return null;
+  },
+});
