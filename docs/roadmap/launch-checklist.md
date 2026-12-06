@@ -120,3 +120,18 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 - [ ] Full dry run: 10 bookings end to end, including 1 assisted, 1 cancel, 1 SOS test (P1-19 TC-02).
 - [ ] Drivers, dispatchers and resorts trained; printed one-page guides and the terminal QR at the terminal.
 - [ ] Support channel staffed during pilot hours.
+
+## 9. Phone app backlog (paused 2026-12-06)
+
+Work is focused on the web app. The phone app still builds and its tests run in CI, but nothing below has been tried on a device. Do these before the next phone release.
+
+| # | What to check on a real Android phone | From |
+| --- | --- | --- |
+| M-01 | Install a build after the dependency refresh (npm 11.6.1 lockfile, `ws` and `cross-spawn` overrides) and open the tourist, driver and guide screens | [PR #40](https://github.com/Crcs1225/Kadao/pull/40) |
+| M-02 | Trip GPS: the screen stays awake while sharing (`expo-keep-awake`), "Open the pickup/destination in Maps" opens Google Maps, "location updated X min ago" counts up | [PR #38](https://github.com/Crcs1225/Kadao/pull/38) |
+| M-03 | Cancel a paid ride: the "Refund to my GCash / Kadao credit" chip, and the refund message | [PR #38](https://github.com/Crcs1225/Kadao/pull/38) |
+| M-04 | Profile: "Delete account" (blockers, typing DELETE, signed out after) and "Download my data" (share sheet) | [PR #36](https://github.com/Crcs1225/Kadao/pull/36), [PR #37](https://github.com/Crcs1225/Kadao/pull/37) |
+| M-05 | A bad `kadao://` link shows "Page not found"; restaurant checkout shows the demo-payment note | [PR #37](https://github.com/Crcs1225/Kadao/pull/37) |
+| M-06 | Permission prompts show the new location and photo texts | [PR #36](https://github.com/Crcs1225/Kadao/pull/36) |
+| M-07 | Background driver location during active trips (needs Google Play's background-location declaration). Only if pilot data shows frozen driver pins | Decision 3, 2026-12-06 |
+
