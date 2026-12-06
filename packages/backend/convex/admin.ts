@@ -13,12 +13,107 @@ import { ridePlaces, routeEntries, terminalPlace } from "./lib/rideRoutes";
 import { enabledServices, fareTableFor, settingsInForce } from "./lib/tenant";
 import { launchService } from "./schema";
 import { localDate } from "./lib/time";
+import { demoPaymentsEnabled } from "./lib/gateway";
+import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
 import { REPORT_CATEGORIES } from "./safety";
 import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PESO = 100;
+
+const healthCheck = v.object({
+  id: v.string(), label: v.string(),
+  status: v.union(v.literal("ready"), v.literal("setup"), v.literal("failed"), v.literal("paused")),
+  detail: v.string(),
+});
+
+type HealthResult = { status: "ready" | "setup" | "failed" | "paused"; detail: string };
+
+/** Read-only readiness checks. Each probe reports its own error. */
+export const platformHealth = query({
+  args: { onDate: v.string() },
+  returns: v.object({ tenant: v.string(), checks: v.array(healthCheck) }),
+  handler: async (ctx, { onDate }) => {
+    const admin = await requirePermission(ctx, "data:browse");
+    assertDate(onDate);
+    const tenant = await ctx.db.get("tenants", admin.tenantId);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    const services = enabledServices(tenant);
+    const ready = (detail: string): HealthResult => ({ status: "ready", detail });
+    const setup = (detail: string): HealthResult => ({ status: "setup", detail });
+    const paused = (): HealthResult => ({ status: "paused", detail: "This service is set to Coming soon." });
+    async function inspect(id: string, label: string, read: () => Promise<HealthResult>, missing?: { code: string; detail: string }) {
+      try {
+        return { id, label, ...await read() };
+      } catch (error) {
+        if (missing && error instanceof ConvexError && error.data?.code === missing.code) {
+          return { id, label, ...setup(missing.detail) };
+        }
+        return { id, label, status: "failed" as const, detail: "This backend check could not run. Check Convex function logs." };
+      }
+    }
+
+    const settings = () => settingsInForce(ctx, tenant!, onDate);
+    const settingsMissing = { code: "no_settings_in_force", detail: "Publish an operations version effective on this date." };
+    const checks = await Promise.all([
+      inspect("settings", "Operations settings", async () => ready(`Version ${(await settings()).version} is in force.`), settingsMissing),
+      inspect("fees", "Kadao fees", async () => {
+        const { feeVersion } = await settings();
+        return feeVersion === null
+          ? setup("No approved fee schedule is in force. Bookings use the fees in the operations version.")
+          : ready(`Approved fee schedule v${feeVersion} is in force.`);
+      }, { ...settingsMissing, detail: "Operations settings are required before fees can be resolved." }),
+      inspect("fares", "Official fares", async () => {
+        const table = await fareTableFor(ctx, tenant._id, onDate);
+        return table.entries.length ? ready(`Approved fare table v${table.version} has ${table.entries.length} destinations.`) : setup("Add destinations to the approved fare table.");
+      }, { code: "no_fare_table_in_force", detail: "Publish an approved fare table effective on this date." }),
+      inspect("dispatch", "Terminal and dispatch queues", async () => {
+        const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
+        if (!terminal) return setup("No TODA terminal is configured for this town.");
+        const queues = await Promise.all((["ride", "tour"] as const).map((rotation) =>
+          ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", terminal._id).eq("rotation", rotation)).unique()));
+        return queues.every((queue) => queue?.tenantId === tenant._id)
+          ? ready(`${terminal.name} has a ride queue and a tour queue.`)
+          : { status: "failed", detail: "The active terminal is missing a valid ride or tour queue." };
+      }),
+      inspect("drivers", "Approved drivers", async () => {
+        if (!services.rides && !services.tours) return paused();
+        const driver = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).first();
+        return driver ? ready("At least one driver is approved.") : setup("Approve a driver before opening dispatch.");
+      }),
+      inspect("stays", "Stay listings", async () => {
+        if (!services.stays) return paused();
+        const resort = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
+        return resort ? ready("At least one stay is listed.") : setup("Add the first stay listing.");
+      }),
+      inspect("restaurants", "Restaurant listings", async () => {
+        if (!services.restaurants) return paused();
+        const listing = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).first();
+        return listing ? ready("At least one restaurant is approved.") : setup("Approve the first restaurant or set the service to Coming soon.");
+      }),
+      inspect("guides", "Guide approvals", async () => {
+        if (!services.guides) return paused();
+        const guide = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).first();
+        return guide ? ready("At least one guide is approved.") : setup("Approve the first guide or set the service to Coming soon.");
+      }),
+      inspect("tours", "Tour packages", async () => {
+        if (!services.tours) return paused();
+        const tour = await ctx.db.query("tours").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
+        return tour ? ready("At least one tour package is configured.") : setup("Add a tour package or set the service to Coming soon.");
+      }),
+    ]);
+    checks.push(
+      { id: "payments", label: "Online payments", ...setup(demoPaymentsEnabled()
+        ? "Demo payments are enabled. A live gateway has not been connected."
+        : "A live gateway has not been connected. External checkout is unavailable.") },
+      { id: "legacyEmail", label: "Legacy email sign-in", ...(EMAIL_SIGN_IN_AVAILABLE
+        ? ready("Legacy email settings passed configuration checks.")
+        : { status: "paused" as const, detail: "Legacy email sign-up and recovery are disabled or unconfigured. Clerk sign-in is separate." }) },
+    );
+    return { tenant: tenant.name, checks };
+  },
+});
 
 export const setServiceAvailability = mutation({
   args: { service: launchService, enabled: v.boolean() },
