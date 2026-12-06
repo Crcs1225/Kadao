@@ -1,5 +1,5 @@
 # Definition of done (docs/guidelines/coding.md): typecheck, lint, tests and the web build pass.
-# Needs no secrets: backend tests run against convex-test, and the web build only needs a
+# Checks need no secrets: backend tests run against convex-test, and the web build only needs a
 # Convex URL string. The live smoke test (packages/backend/scripts/smoke.mjs) needs a deployment
 # and stays a manual step.
 name: CI
@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -56,3 +56,38 @@ jobs:
         env:
           KADAO_WEB_CLERK: "true"
         run: npm run build -w @kadao/web -- --webpack
+
+  deploy:
+    name: Deploy production
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Deploy Convex and trigger Netlify
+        shell: bash
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          NETLIFY_BUILD_HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+        run: |
+          main_sha=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on main. Skipping this release."
+            exit 0
+          fi
+          if [[ -z "$CONVEX_DEPLOY_KEY" || ! "$NETLIFY_BUILD_HOOK" =~ ^https://api\.netlify\.com/build_hooks/[a-zA-Z0-9]+$ ]]; then
+            echo "::error::Configure CONVEX_DEPLOY_KEY and NETLIFY_BUILD_HOOK before releasing."
+            exit 1
+          fi
+          npm run deploy -w @kadao/backend -- --yes
+          curl --fail --silent --show-error --max-time 30 --output /dev/null \
+            --data-binary "$GITHUB_SHA" "$NETLIFY_BUILD_HOOK?trigger_branch=main"
