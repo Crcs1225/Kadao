@@ -160,7 +160,7 @@ const MESSAGES: Record<string, string> = {
   invalid_status_change: "Only an applicant can be rejected. Suspend an active driver instead.",
   invalid_setting: "A value is out of range. Check the highlighted rules.",
   invalid_approval_ref: "Enter the approval reference (ordinance or resolution number).",
-  invalid_driver_account: "Check the driver details. Use a valid username and a password with 12 to 72 characters.",
+  invalid_driver_account: "Check the driver details: the TODA member number and plate number are required (and a new account needs a valid username and a password of 12 to 72 characters).",
   driver_username_taken: "That username is already in use. Choose another username.",
   effective_date_in_past: "The effective date cannot be in the past.",
   invalid_date: "Enter a valid date.",
