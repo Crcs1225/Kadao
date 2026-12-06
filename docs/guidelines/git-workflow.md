@@ -4,8 +4,10 @@ Owner: @Marc · Status: Accepted · Last reviewed: 2026-11-28
 
 ## Branches
 
-- `main` is always releasable. Protected: PR + 1 review + green CI.
-- Work branches: `<type>/<task-id>-<slug>`, e.g. `feat/P1-06-rotation-queue`, `fix/P1-05-webhook-idempotency`, `feat/D-04-offer-timeouts`.
+- `main` is production (kadao.app: production Convex, production Clerk). Protected: changes arrive only by a pull request **from `sandbox`**, with green CI (the "Production comes from sandbox" check refuses any other source).
+- `sandbox` is staging (kadao.vercel.app: dev Convex, dev Clerk). Protected: pull request with green CI. Every feature lands here first and is tested on staging.
+- Promote with a pull request `sandbox` → `main`, merged with a **merge commit** (not squash), so the two branches never drift.
+- Work branches (open the pull request into `sandbox`): `<type>/<task-id>-<slug>`, e.g. `feat/P1-06-rotation-queue`, `fix/P1-05-webhook-idempotency`, `feat/D-04-offer-timeouts`.
 
 ## Commits
 
@@ -21,7 +23,8 @@ Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`. Scope = package
 
 ## Releases
 
-- Web: deploy on merge to `main` (staging), promote to production manually.
+- Staging: a push to `sandbox` deploys the backend to dev Convex, then checks that every function the apps call is deployed (`scripts/check-deployed-functions.mjs`). Vercel builds `sandbox` (its production branch) with the dev environment.
+- Production: a push to `main` deploys production Convex, triggers the Netlify build, runs the same function check and the live smoke test. See [netlify-deploy.md](../demo/netlify-deploy.md).
 - Mobile: EAS Build; internal track for TODA testers, then production. OTA updates (EAS Update) only for JS-only fixes; anything touching native modules needs a new build.
 - Tag releases `mobile-vX.Y.Z`, `web-YYYY.MM.DD`.
 
