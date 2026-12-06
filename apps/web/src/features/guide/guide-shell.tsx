@@ -11,10 +11,13 @@ import { MobileDrawer } from "@/components/ui/mobile-drawer";
 import { Logo } from "@/features/site/site-nav";
 import { homeForRole } from "@/lib/consoles";
 import { PageLoading } from "@/components/ui/loading";
+import { GuideRegistration } from "@/features/auth/role-registration";
 
 /** Guide area on the web (P2-01/P2-02). Only guide accounts use it. */
 export function GuideShell({ children }: { children: React.ReactNode }) {
   const profile = useQuery(api.me.profile, {});
+  const isGuide = profile?.activeRole === "guide" && !profile.suspended;
+  const record = useQuery(api.guides.myStatus, isGuide ? {} : "skip");
   const pathname = usePathname();
   const link = (href: string) =>
     `inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-semibold ${pathname === href ? "bg-primary-soft text-primary" : "text-muted hover:bg-primary-soft hover:text-primary"}`;
@@ -61,7 +64,7 @@ export function GuideShell({ children }: { children: React.ReactNode }) {
               Go to your area
             </Link>
           </div>
-        ) : (
+        ) : record === undefined ? <PageLoading label="Loading your account…" /> : record === null ? <GuideRegistration /> : (
           children
         )}
       </main>

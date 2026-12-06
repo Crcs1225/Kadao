@@ -2,6 +2,10 @@ import { ConvexError } from "convex/values";
 
 /** Messages for typed Convex error codes, shared by every console. */
 const MESSAGES: Record<string, string> = {
+  owner_account_not_found: "No active Kadao account in this town has that email or username. The owner signs up first (or accepts an invitation).",
+  owner_has_resort: "That account already manages another resort.",
+  driver_already_registered: "Your driver details are already on file.",
+  guide_already_registered: "Your guide profile is already set up.",
   invalid_fare_table: "Check the fare table: every fare must be a positive amount.",
   fare_table_missing_destinations: "The fare table must keep a fare for every destination that is priced now.",
   fare_table_not_found: "That fare table version was not found.",

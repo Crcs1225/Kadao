@@ -18,6 +18,8 @@ import { PageLoading } from "@/components/ui/loading";
 export function ResortsPanel() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.resortPage, { onDate: manilaToday() }, { initialNumItems: 10 });
   const setPermit = useMutation(api.admin.setResortPermit);
+  const assignOwner = useMutation(api.admin.assignResortOwner);
+  const [owner, setOwner] = useState<Record<string, string>>({});
   const { error, pending, run } = useAction();
   const [expiry, setExpiry] = useState<Record<string, string>>({});
   if (status === "LoadingFirstPage") return <PageLoading />;
@@ -35,10 +37,19 @@ export function ResortsPanel() {
               <span className="min-w-52 flex-1">
                 <b>{r.name}</b> <Pill tone={TIER_PILL[r.tier].tone}>{TIER_PILL[r.tier].label}</Pill>
                 <span className="block text-xs capitalize text-muted">{r.stayType}</span>
+                <span className="block text-xs text-muted">{r.owner ? `Owner: ${r.owner.name} (${r.owner.username})` : "No owner linked yet"}</span>
                 {!!r.promos.length && <ul className="mt-1 space-y-1 text-xs text-muted">
                   {r.promos.map((promo) => <li key={promo.id}>{promo.name} · {promo.flatAmount !== undefined ? `\u20b1${(promo.flatAmount / 100).toLocaleString("en-PH")}` : `${promo.percent}%`} off · {promo.from} to {promo.through}</li>)}
                 </ul>}
                 <span className="block text-xs text-muted">{r.permit ? `Permit ${r.permit.status === "on_file" ? "on file" : "in process"}${r.permit.expiresOn ? `, expires ${r.permit.expiresOn}` : ""}` : "No permit information"}</span>
+              </span>
+              <span className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                <input aria-label={`Owner account (email or username) for ${r.name}`} placeholder="Owner's email or username" className={`${field} h-8 w-56`}
+                  value={owner[r._id] ?? ""} onChange={(e) => setOwner({ ...owner, [r._id]: e.target.value })} />
+                <button disabled={pending || !(owner[r._id] ?? "").trim()} className={btn.outline}
+                  onClick={() => void run(async () => { await assignOwner({ resortId: r._id, account: owner[r._id] ?? "" }); setOwner({ ...owner, [r._id]: "" }); })}>
+                  {r.owner ? "Change owner" : "Link owner"}
+                </button>
               </span>
               <input aria-label={`Permit expiry for ${r.name}`} className={`${field} h-8 w-40`} type="date" value={date} onChange={(e) => setExpiry({ ...expiry, [r._id]: e.target.value })} />
               <button disabled={pending || !date} className={btn.soft} onClick={() => void run(() => setPermit({ resortId: r._id, permit: { status: "on_file", expiresOn: date } }))}>

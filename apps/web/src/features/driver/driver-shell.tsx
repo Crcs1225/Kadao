@@ -13,6 +13,7 @@ import { MobileDrawer } from "@/components/ui/mobile-drawer";
 import { Logo } from "@/features/site/site-nav";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { PageLoading } from "@/components/ui/loading";
+import { DriverRegistration } from "@/features/auth/role-registration";
 
 /** Driver area on the web: a top bar (works on a phone browser too). Only driver accounts use it. */
 export function DriverShell({ children }: { children: React.ReactNode }) {
@@ -94,7 +95,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
               Go to your area
             </Link>
           </div>
-        ) : (
+        ) : account === undefined ? <PageLoading label="Loading your account…" /> : account === null ? <DriverRegistration /> : (
           children
         )}
       </main>

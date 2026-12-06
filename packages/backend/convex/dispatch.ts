@@ -24,6 +24,7 @@ import {
 } from "./lib/dispatch";
 import { configToday, fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
+import { notifyActiveRoles } from "./lib/notify";
 
 // ───────────────────────── helpers ─────────────────────────
 
@@ -680,5 +681,32 @@ export const declineForDriver = mutation({
     requireOpenOfferWindow(offer);
     await passOffer(ctx, offer, "declined");
     return null;
+  },
+});
+
+// ───────────────────────── onboarding ─────────────────────────
+
+/**
+ * A driver account without a driver record (for example one that accepted a beta invitation) adds
+ * its TODA details here. The record starts as pending: the admin approves it in Driver Queue.
+ */
+export const registerDriver = mutation({
+  args: { todaMemberNo: v.string(), plate: v.string(), vehicle: v.union(v.literal("tricycle"), v.literal("motorbike")), hasSmartphone: v.boolean() },
+  returns: v.id("drivers"),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "offer:respond");
+    if (me.activeRole !== "driver") throw new ConvexError({ code: "forbidden" });
+    if (await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique()) throw new ConvexError({ code: "driver_already_registered" });
+    const todaMemberNo = args.todaMemberNo.trim().toUpperCase();
+    const plate = args.plate.trim().toUpperCase();
+    if (!todaMemberNo || todaMemberNo.length > 40 || !plate || plate.length > 20) throw new ConvexError({ code: "invalid_driver_account" });
+    const driverId = await ctx.db.insert("drivers", {
+      tenantId: me.tenantId, profileId: me._id, todaMemberNo, plate, vehicle: args.vehicle,
+      vehicleDescription: args.vehicle === "tricycle" ? "Tricycle" : "Motorbike",
+      status: "pending", hasSmartphone: args.hasSmartphone, yearsActive: 0, rating: 0, ratingCount: 0, tripCount: 0,
+    });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.registered", entity: "drivers", entityId: driverId, detail: `${todaMemberNo} ${plate}` });
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "Driver to verify", `${me.name} (${plate}, TODA ${todaMemberNo}) added their driver details. Verify them in Driver Queue.`);
+    return driverId;
   },
 });

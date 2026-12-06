@@ -8,6 +8,8 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { requirePermission } from "./lib/auth";
 import { canBrowseService, configToday, tenantBySlug, requireOpenService } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
+import { notifyActiveRoles } from "./lib/notify";
+import { audit } from "./lib/audit";
 
 /**
  * P2-01 / P2-02: local tour guides. A guide is listed only when the admin has verified a valid
@@ -513,5 +515,44 @@ export const notifyExpiredCertificates = internalMutation({
     }
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.guides.notifyExpiredCertificates, { cursor: page.continueCursor, date: today });
     return notified;
+  },
+});
+
+// ───────────────────────── onboarding ─────────────────────────
+
+/** The signed-in guide account's record status, or null when it has none yet (it registers first). */
+export const myStatus = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "guide:manage_availability");
+    const guide = await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique();
+    return guide ? { status: guide.status } : null;
+  },
+});
+
+/**
+ * A guide account without a guide record (for example one that accepted a beta invitation) sets up
+ * its profile here. It starts pending and hidden; the guide then submits the LGU certificate and the
+ * admin verifies it in Guides.
+ */
+export const register = mutation({
+  args: { bio: v.string(), specialties: v.array(v.string()), hourlyRate: v.number() },
+  returns: v.id("guides"),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "guide:manage_availability");
+    if (me.activeRole !== "guide") throw new ConvexError({ code: "forbidden" });
+    if (await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique()) throw new ConvexError({ code: "guide_already_registered" });
+    const bio = args.bio.trim();
+    const specialties = args.specialties.map((s) => s.trim()).filter(Boolean);
+    if (bio.length < 10 || bio.length > 500 || specialties.length > 5 || specialties.some((s) => s.length > 40)) throw new ConvexError({ code: "invalid_profile" });
+    const rates = { hourly: args.hourlyRate, photoAddOn: null, fullDayPackage: null };
+    if (!validRates(rates)) throw new ConvexError({ code: "invalid_rates" });
+    const guideId = await ctx.db.insert("guides", {
+      tenantId: me.tenantId, profileId: me._id, bio, specialties, certificate: null, status: "pending", rates,
+      visible: false, rating: 0, ratingCount: 0, toursServed: 0,
+    });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "guide.registered", entity: "guides", entityId: guideId });
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "Guide to verify", `${me.name} set up a guide profile. Verify their LGU certificate in Guides once they submit it.`);
+    return guideId;
   },
 });

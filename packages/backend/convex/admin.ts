@@ -716,7 +716,13 @@ export const resortPage = query({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const result = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).paginate(pageOptions(args.paginationOpts));
-    return { ...result, page: result.page.map((row) => resortRow(row, args.onDate)) };
+    return {
+      ...result,
+      page: await Promise.all(result.page.map(async (row) => {
+        const owner = row.ownerId ? await ctx.db.get("profiles", row.ownerId) : null;
+        return { ...resortRow(row, args.onDate), owner: owner ? { name: owner.name, username: owner.username } : null };
+      })),
+    };
   },
 });
 
@@ -726,6 +732,34 @@ export const resorts = query({
     const me = await requirePermission(ctx, "verification:manage");
     const docs = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200);
     return docs.map((r) => resortRow(r, args.onDate));
+  },
+});
+
+/**
+ * Link a resort listing to its owner's Kadao account (by email or username). The account gets the
+ * resort role if it does not hold it yet; a previous owner is unlinked. Audited; the owner is told.
+ */
+export const assignResortOwner = mutation({
+  args: { resortId: v.id("resorts"), account: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const resort = await ctx.db.get("resorts", args.resortId);
+    if (!resort || resort.tenantId !== me.tenantId) throw new ConvexError({ code: "unknown_resort" });
+    const handle = args.account.trim().toLowerCase();
+    const owner = handle ? await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", handle)).unique() : null;
+    if (!owner || owner.tenantId !== me.tenantId || owner.suspended) throw new ConvexError({ code: "owner_account_not_found" });
+    if (owner._id === resort.ownerId) return null;
+    const other = await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", owner._id)).first();
+    if (other) throw new ConvexError({ code: "owner_has_resort", resort: other.name });
+    if (!owner.roles.includes("resort")) await ctx.db.patch("profiles", owner._id, { roles: [...owner.roles, "resort"] });
+    await ctx.db.patch("resorts", resort._id, { ownerId: owner._id });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.assign_owner", entity: "resorts", entityId: resort._id, detail: `${owner.username}${resort.ownerId ? ` (replaced ${resort.ownerId})` : ""}` });
+    await ctx.db.insert("notifications", {
+      tenantId: me.tenantId, profileId: owner._id, type: "system", title: "Your resort listing is ready",
+      body: `You now manage ${resort.name} on Kadao. Switch to your resort account to set rooms, rates and photos.`, bookingId: null, read: false,
+    });
+    return null;
   },
 });
 
