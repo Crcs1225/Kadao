@@ -100,8 +100,8 @@ jobs:
           fi
           if [[ -n "$CONVEX_DEV_DEPLOY_KEY" && "$CONVEX_DEV_DEPLOY_KEY" != dev:* ]]; then
             # A preview key (preview:...) would create a separate preview deployment named "main" instead.
-            echo "::error::CONVEX_DEV_DEPLOY_KEY must be the dev deployment's own deploy key (it starts with dev:)."
-            exit 1
+            echo "::warning::CONVEX_DEV_DEPLOY_KEY is not a dev deploy key (it must start with dev:). Skipping the dev deployment."
+            CONVEX_DEV_DEPLOY_KEY=""
           fi
           if [[ -n "$CONVEX_DEV_DEPLOY_KEY" ]]; then
             echo "Deploying the backend to the dev deployment first."
