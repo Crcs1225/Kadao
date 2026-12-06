@@ -1,6 +1,3 @@
-import { ClerkProvider } from "@clerk/nextjs";
-import { auth } from "@clerk/nextjs/server";
-import { ClerkConvexProvider } from "@/features/auth/clerk-convex-provider";
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
@@ -8,7 +5,6 @@ import { Suspense } from "react";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import { PageLoading } from "@/components/ui/loading";
 import { publicSiteUrl } from "@/lib/site-url";
-import { ConvexAuthNextjsServerProvider } from "@/lib/convex-auth";
 
 import "./globals.css";
 
@@ -29,25 +25,15 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#3d8bff" };
 
+/** No session here: each area adds AuthBoundary in its own layout, so the landing page can be served from cache. */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${jakarta.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <Suspense fallback={<PageLoading fullScreen />}>
-          <WebAuthProvider><ConfirmProvider>{children}</ConfirmProvider></WebAuthProvider>
+          <ConfirmProvider>{children}</ConfirmProvider>
         </Suspense>
       </body>
     </html>
-  );
-}
-
-async function WebAuthProvider({ children }: { children: React.ReactNode }) {
-  const legacy = <ConvexAuthNextjsServerProvider>{children}</ConvexAuthNextjsServerProvider>;
-  if (process.env.KADAO_WEB_CLERK !== "true") return legacy;
-  const { userId } = await auth();
-  return (
-    <ClerkProvider signInUrl="/sign-in/clerk" signUpUrl="/sign-up/clerk">
-      {userId ? <ClerkConvexProvider>{children}</ClerkConvexProvider> : legacy}
-    </ClerkProvider>
   );
 }
