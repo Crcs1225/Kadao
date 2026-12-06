@@ -149,3 +149,44 @@ describe("payout account changes and running totals", () => {
   });
 });
 
+
+describe("resort payouts", () => {
+  it("a completed stay's deposit is paid out to the resort, and a changed account holds it", async () => {
+    const t = await seededBackend();
+    const admin = await signInAs(t, "admin");
+    const owner = await signInAs(t, "resort");
+    // A held stay deposit for the seeded resort owner's listing, released as when the stay is completed.
+    const { resortId, chargeId } = await t.run(async (ctx) => {
+      const ownerProfile = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "resort")).unique())!;
+      const resort = (await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", ownerProfile.tenantId).eq("ownerId", ownerProfile._id)).first())!;
+      const tourist = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
+      const stayId = await ctx.db.insert("resortBookings", {
+        tenantId: resort.tenantId, resortId: resort._id, roomId: null, touristId: tourist._id,
+        checkIn: "2026-01-01", checkOut: "2026-01-02", status: "confirmed", completedAt: Date.now(), pickupBookingId: null,
+      });
+      const chargeId = await ctx.db.insert("gatewayCharges", {
+        tenantId: resort.tenantId, profileId: tourist._id, subject: { kind: "stay", id: stayId }, business: { kind: "resort", id: resort._id },
+        method: "gcash", charged: 160000, creditApplied: 0, businessShare: 150000, kadaoFee: 10000, status: "released", refunded: 0, reference: "DEMO-STAY",
+      });
+      return { resortId: resort._id, chargeId };
+    });
+    const business = { kind: "resort" as const, id: resortId };
+    // The demo seed already has sample stay sales for this resort: compare with where it starts.
+    const base = (await admin.query(api.payouts.statement, { business })).totals;
+    expect((await owner.query(api.payouts.mine, {})).totals).toMatchObject({ pending: base.pending, reconciles: true });
+    expect(base.pending).toBeGreaterThanOrEqual(150000);
+    expect((await admin.query(api.payouts.overview, {})).find((r) => r._id === resortId)).toMatchObject({ kind: "resort", totals: { pending: base.pending } });
+
+    await owner.mutation(api.resorts.setPayoutAccount, { method: "gcash", accountName: "Cove Owner", accountNumber: "09171234567" });
+    const first = await admin.mutation(api.payouts.send, { business });
+    expect(first.amount).toBe(base.pending);
+    expect((await t.run((ctx) => ctx.db.get("gatewayCharges", chargeId)))!.payoutId).toBeDefined();
+
+    // A change of account holds the next payout and tells the owner and the admins.
+    await owner.mutation(api.resorts.setPayoutAccount, { method: "maya", accountName: "Someone Else", accountNumber: "09998887777" });
+    expect((await admin.query(api.payouts.statement, { business })).accountOnHoldUntil).toBeGreaterThan(Date.now());
+    const notes = await t.run((ctx) => ctx.db.query("notifications").collect());
+    expect(notes.filter((n) => n.title === "Payout account changed").length).toBeGreaterThanOrEqual(2);
+    await expect(owner.mutation(api.payouts.send, { business })).rejects.toThrow(/forbidden/);
+  });
+});

@@ -14,6 +14,7 @@ import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, PUB
 import { DAY_MS, localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 import { latestStayRefund, openStayRefund } from "./stayRefunds";
+import { changePayoutAccount } from "./lib/payoutAccount";
 
 function nights(checkIn: string, checkOut: string) {
   return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
@@ -349,16 +350,13 @@ export const setDepositPercent = mutation({
   },
 });
 
-/** Payout details are private to the property owner. */
+/** Payout details are private to the property owner. A change holds payouts 48 hours and tells the owner and the admins. */
 export const setPayoutAccount = mutation({
   args: { method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { resort } = await ownResort(ctx);
-    const accountName = args.accountName.trim();
-    const accountNumber = args.accountNumber.trim();
-    if (!accountName || accountName.length > 100 || !/^[0-9 +()-]{6,40}$/.test(accountNumber)) throw new ConvexError({ code: "invalid_payout_account" });
-    await ctx.db.patch("resorts", resort._id, { payoutAccount: { method: args.method, accountName, accountNumber } });
+    const { me, resort } = await ownResort(ctx);
+    await changePayoutAccount(ctx, me, { kind: "resort", doc: resort }, args);
     return null;
   },
 });

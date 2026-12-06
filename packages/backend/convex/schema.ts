@@ -400,6 +400,10 @@ export default defineSchema({
     gallery: v.optional(v.array(v.id("_storage"))),
     profilePhotoId: v.optional(v.id("_storage")),
     payoutAccount: v.optional(v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() })),
+    /** Payouts paused by the admin (for example during a dispute), as for restaurants. */
+    payoutsPaused: v.optional(v.object({ reason: v.string(), at: v.number(), by: v.id("profiles") })),
+    /** When the owner last changed the payout account: payouts wait a while after a change. */
+    payoutAccountChangedAt: v.optional(v.number()),
     demoMedia: v.optional(v.union(v.literal("patar-cottages"), v.literal("lighthouse-inn"), v.literal("falls-garden"), v.literal("cove-homestay"))),
     promos: v.optional(v.array(v.object({ id: v.string(), name: v.string(), percent: v.number(), flatAmount: v.optional(v.number()), roomId: v.optional(v.id("rooms")), from: v.string(), through: v.string() }))),
     rating: v.number(),
