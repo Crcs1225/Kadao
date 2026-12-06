@@ -4,6 +4,22 @@ import { seededBackend, signInAs } from "../test/helpers";
 import { api } from "./_generated/api";
 import { localDate } from "./lib/time";
 
+it("loads the super-admin fare catalog while the terminal is still missing", async () => {
+  const t = await seededBackend();
+  const admin = await signInAs(t, "admin");
+  const profile = (await admin.query(api.me.profile, {}))!;
+  await t.run(async (ctx) => {
+    await ctx.db.patch("profiles", profile._id, { roles: ["tourist", "super_admin"], activeRole: "tourist" });
+    const terminal = (await ctx.db.query("terminals").first())!;
+    await ctx.db.delete("terminals", terminal._id);
+  });
+  const onDate = localDate(Date.now());
+  await admin.mutation(api.me.switchRole, { role: "super_admin" });
+  const catalog = await admin.query(api.admin.fareTables, { onDate });
+  expect(catalog.places.map(({ id }) => id)).toContain("patar");
+  expect(catalog.places.map(({ id }) => id)).not.toContain("terminal");
+});
+
 it("uses approved directional fares and snapshots the selected pickup and drop-off", async () => {
   const t = await seededBackend();
   const admin = await signInAs(t, "admin");
