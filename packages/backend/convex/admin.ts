@@ -121,7 +121,7 @@ export const fareTables = query({
       const row = await fareTableByVersion(ctx, me.tenantId, inForce.version);
       docs.push(row);
     }
-    const places = await ridePlaces(ctx, me.tenantId);
+    const places = await ridePlaces(ctx, me.tenantId, { allowMissingTerminal: true });
     const destinations = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", me.tenantId)).take(100);
     return {
       inForceVersion: inForce?.version ?? null,
@@ -166,7 +166,7 @@ export const farePage = query({
 
 async function resolveRoutes(ctx: Parameters<typeof requirePermission>[0], tenantId: Id<"tenants">, routes: NonNullable<Doc<"fareTables">["routes"]>, entries: { destinationSlug: string }[]) {
   if (routes.length > 100) throw new ConvexError({ code: "invalid_fare_table" });
-  const places = new Set((await ridePlaces(ctx, tenantId)).map((place) => place.id));
+  const places = new Set((await ridePlaces(ctx, tenantId, { allowMissingTerminal: true })).map((place) => place.id));
   const terminalDestinations = new Set(entries.map((entry) => entry.destinationSlug));
   const seen = new Set<string>();
   for (const route of routes) {
