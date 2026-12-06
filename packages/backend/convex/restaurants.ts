@@ -7,7 +7,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
-import { tenantBySlug } from "./lib/tenant";
+import { canBrowseService, tenantBySlug } from "./lib/tenant";
 
 /**
  * P2-12: restaurants and menus. Owners (role `restaurant`) manage their listing; the admin approves
@@ -104,6 +104,7 @@ export const list = query({
   },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "restaurants"))) return { page: [], isDone: true, continueCursor: "" };
     const result = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved"))
       .paginate({ ...args.paginationOpts, numItems: Math.min(24, args.paginationOpts.numItems) });
     const needle = (args.q ?? "").trim().toLowerCase().slice(0, 80);
@@ -133,6 +134,7 @@ export const get = query({
   args: { tenantSlug: v.string(), restaurantId: v.string() },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "restaurants"))) return null;
     const id = ctx.db.normalizeId("restaurants", args.restaurantId);
     const r = id ? await ctx.db.get("restaurants", id) : null;
     if (!r || r.tenantId !== tenant._id || !restaurantListable(r)) return null;

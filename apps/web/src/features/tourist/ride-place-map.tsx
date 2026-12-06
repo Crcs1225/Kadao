@@ -7,7 +7,7 @@ import { useQuery } from "convex/react";
 import { divIcon, layerGroup, map, marker, tileLayer, type LatLngTuple } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 
-import { TENANT } from "@/features/site/site-parts";
+import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 
 const BOLINAO: LatLngTuple = [16.365, 119.848];
 
@@ -25,7 +25,8 @@ export function RidePlaceMap({ pickup, dropoff, onPickup, onDropoff, disabled, i
 }) {
   const [search, setSearch] = useState("");
   const term = search.trim().toLowerCase();
-  const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug: TENANT });
+  const tenantSlug = useCatalogTenant();
+  const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<ReturnType<typeof map> | null>(null);
 

@@ -10,7 +10,7 @@ import { requirePermission } from "./lib/auth";
 import { takeDriverOffDuty } from "./lib/dispatch";
 import { ridePlaces, routeEntries, terminalPlace } from "./lib/rideRoutes";
 import { enabledServices, fareTableFor, settingsInForce } from "./lib/tenant";
-import { launchService, serviceAvailability } from "./schema";
+import { launchService } from "./schema";
 import { localDate } from "./lib/time";
 import { REPORT_CATEGORIES } from "./safety";
 import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";

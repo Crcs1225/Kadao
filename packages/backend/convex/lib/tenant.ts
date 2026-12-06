@@ -4,9 +4,17 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { localDate } from "./time";
+import { optionalProfile } from "./auth";
 
 export const enabledServices = (tenant: Doc<"tenants"> | null): Record<LaunchService, boolean> =>
   tenant?.services ?? { rides: true, stays: true, restaurants: true, guides: true, tours: true };
+
+export async function canBrowseService(ctx: QueryCtx, tenant: Doc<"tenants"> | null, service: LaunchService) {
+  if (!tenant) return false;
+  if (enabledServices(tenant)[service]) return true;
+  const viewer = await optionalProfile(ctx);
+  return viewer?.tenantId === tenant._id && (viewer.activeRole === "admin" || viewer.activeRole === "super_admin");
+}
 
 export async function requireOpenService(ctx: QueryCtx, tenantId: Id<"tenants">, service: LaunchService) {
   const tenant = await ctx.db.get("tenants", tenantId);

@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 
-import { TENANT } from "@/features/site/site-parts";
+import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@/lib/keyed-mutation";
 import { pesoExact } from "@/lib/format";
@@ -24,6 +24,7 @@ const RidePlaceMap = dynamic(() => import("./ride-place-map").then((module) => m
 });
 
 export function BookRidePage() {
+  const tenantSlug = useCatalogTenant();
   const router = useRouter();
   const params = useSearchParams();
   const [fromId, setFrom] = useState(params.get("from") ?? "terminal");
@@ -42,13 +43,13 @@ export function BookRidePage() {
   const selectPickup = useCallback((id: string) => { setFrom(id); setError(null); }, []);
   const selectDropoff = useCallback((id: string) => { setTo(id); setError(null); }, []);
 
-  const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug: TENANT });
+  const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
   const from = places?.find((place) => place.id === fromId);
   const to = places?.find((place) => place.id === toId);
   const validRoute = from && to && from.id !== to.id;
-  const quote = useQuery(api.catalog.oneWayRideQuote, validRoute && validTime ? { tenantSlug: TENANT, onDate, from: from.id, to: to.id } : "skip");
+  const quote = useQuery(api.catalog.oneWayRideQuote, validRoute && validTime ? { tenantSlug, onDate, from: from.id, to: to.id } : "skip");
   const twoWay = tripType === "two_way";
-  const backQuote = useQuery(api.catalog.returnRideQuote, validRoute && validTime && twoWay ? { tenantSlug: TENANT, onDate, from: from.id, to: to.id } : "skip");
+  const backQuote = useQuery(api.catalog.returnRideQuote, validRoute && validTime && twoWay ? { tenantSlug, onDate, from: from.id, to: to.id } : "skip");
   // The way back is on the same Manila day as the pickup, at least 30 minutes later.
   const returnAt = twoWay && /^\d{2}:\d{2}$/.test(returnTime) ? Date.parse(`${onDate}T${returnTime}:00+08:00`) : null;
   const returnTooEarly = returnAt !== null && returnAt < (pickupAt ?? openedAt) + 30 * 60 * 1000;

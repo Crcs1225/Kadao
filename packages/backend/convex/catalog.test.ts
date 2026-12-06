@@ -25,13 +25,49 @@ describe("seed + catalog", () => {
     await expect(admin.mutation(api.admin.setServiceAvailability, pause)).rejects.toThrow(/forbidden/);
     const profile = (await admin.query(api.me.profile, {}))!;
     await t.run((ctx) => ctx.db.patch("profiles", profile._id, { roles: ["admin", "super_admin"], activeRole: "super_admin" }));
+    const ride = { destinationSlug: "patar", pickup: "Poblacion TODA Terminal", pickupAt: null };
+    const existing = await tourist.mutation(api.bookings.createRide, ride);
     await admin.mutation(api.admin.setServiceAvailability, pause);
     expect((await t.query(api.catalog.launchStatus, { tenantSlug: base.tenantSlug })).services)
       .toMatchObject({ rides: false, stays: true, restaurants: true });
-    const ride = { destinationSlug: "patar", pickup: "Poblacion TODA Terminal", pickupAt: null };
     await expect(tourist.mutation(api.bookings.createRide, ride)).rejects.toThrow(/service_coming_soon/);
+    await expect(tourist.mutation(api.bookings.payBookingFee, { bookingId: existing, method: "gcash" })).resolves.toMatchObject({ status: "paid" });
+    await expect(tourist.mutation(api.bookings.cancel, { bookingId: existing })).resolves.toBeDefined();
     await admin.mutation(api.admin.setServiceAvailability, { ...pause, enabled: true });
     await expect(tourist.mutation(api.bookings.createRide, ride)).resolves.toBeTruthy();
+  });
+  it("hides paused catalogs from old clients and blocks new requests across services", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const admin = await signInAs(t, "admin");
+    const [resort, room, restaurant, guide, tour] = await t.run(async (ctx) => [
+      (await ctx.db.query("resorts").first())!,
+      (await ctx.db.query("rooms").first())!,
+      (await ctx.db.query("restaurants").first())!,
+      (await ctx.db.query("guides").first())!,
+      (await ctx.db.query("tours").first())!,
+    ] as const);
+    await t.run(async (ctx) => {
+      await ctx.db.patch("tenants", resort.tenantId, { services: { rides: false, stays: false, restaurants: false, guides: false, tours: false } });
+    });
+    const paginationOpts = { cursor: null, numItems: 10 };
+    const { tenantSlug, onDate } = base;
+    expect(await t.query(api.catalog.resortDirectory, { ...base, paginationOpts })).toMatchObject({ page: [], isDone: true });
+    expect(await t.query(api.resorts.get, { resortId: resort._id, onDate })).toBeNull();
+    expect(await t.query(api.restaurants.list, { tenantSlug, paginationOpts })).toMatchObject({ page: [], isDone: true });
+    expect(await t.query(api.restaurants.get, { tenantSlug, restaurantId: restaurant._id })).toBeNull();
+    expect(await t.query(api.guides.directory, { tenantSlug, paginationOpts })).toMatchObject({ page: [], isDone: true });
+    expect(await t.query(api.guides.get, { guideId: guide._id, onDate })).toBeNull();
+    expect(await t.query(api.catalog.tours, base)).toEqual([]);
+    expect(await t.query(api.catalog.destinations, base)).toMatchObject({ destinations: [] });
+    expect((await admin.query(api.catalog.resortDirectory, { ...base, paginationOpts })).page.length).toBeGreaterThan(0);
+
+    await expect(tourist.mutation(api.resorts.request, { resortId: resort._id, roomId: room._id, checkIn: onDate, checkOut: "2026-12-02" })).rejects.toThrow(/service_coming_soon/);
+    await expect(tourist.mutation(api.resorts.inquire, { resortId: resort._id, message: "Is there room?" })).rejects.toThrow(/service_coming_soon/);
+    await expect(tourist.mutation(api.restaurantOrders.create, { restaurantId: restaurant._id, date: onDate, time: "12:00", pax: 2, items: [], note: "" })).rejects.toThrow(/service_coming_soon/);
+    await expect(tourist.mutation(api.restaurantEvents.request, { restaurantId: restaurant._id, date: onDate, time: "12:00", guests: 8, occasion: "Birthday", message: "" })).rejects.toThrow(/service_coming_soon/);
+    await expect(tourist.mutation(api.guides.request, { guideId: guide._id, date: onDate, startTime: "09:00", groupSize: 2, request: { kind: "fullDay" }, note: "" })).rejects.toThrow(/service_coming_soon/);
+    await expect(tourist.mutation(api.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null })).rejects.toThrow(/service_coming_soon/);
   });
   it("returns an unavailable listing for malformed IDs and IDs from other tables", async () => {
     const t = await seeded();

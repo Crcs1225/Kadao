@@ -10,7 +10,7 @@ import { useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { Pill } from "@/components/ui/console-ui";
-import { TENANT } from "@/features/site/site-parts";
+import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { button, input, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
 import { manilaToday } from "@/lib/format";
@@ -22,9 +22,10 @@ import { Loading } from "@/components/ui/loading";
 export const stayTypes = { resort: "Resort", hotel: "Hotel", transient: "Transient stay" } as const;
 
 export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) {
+  const tenantSlug = useCatalogTenant();
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("all");
-  const { results: stays, status, loadMore } = usePaginatedQuery(api.catalog.resortDirectory, { tenantSlug: TENANT, onDate: manilaToday() }, { initialNumItems: 15 });
+  const { results: stays, status, loadMore } = usePaginatedQuery(api.catalog.resortDirectory, { tenantSlug, onDate: manilaToday() }, { initialNumItems: 15 });
   const matching = rankResorts(stays).filter((stay) => (kind === "all" || stay.stayType === kind) &&
     `${stay.name} ${stay.description}`.toLowerCase().includes(search.trim().toLowerCase()));
 

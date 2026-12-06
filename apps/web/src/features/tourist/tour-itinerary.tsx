@@ -6,7 +6,7 @@ import { MapPin } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 
-import { TENANT } from "@/features/site/site-parts";
+import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { pesoExact } from "@/lib/format";
 
 import { TourStopPhotos } from "./tour-stop-photos";
@@ -19,7 +19,8 @@ const ItineraryMap = dynamic(() => import("./ride-place-map").then((module) => m
 });
 
 export function TourItinerary({ stops, names }: { stops: string[]; names: string[] }) {
-  const spots = useQuery(api.catalog.spots, { tenantSlug: TENANT });
+  const tenantSlug = useCatalogTenant();
+  const spots = useQuery(api.catalog.spots, { tenantSlug });
   const [showMap, setShowMap] = useState(false);
   const [focusedStop, setFocusedStop] = useState<string>();
   const mapPanel = useRef<HTMLDivElement>(null);

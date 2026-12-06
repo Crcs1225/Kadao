@@ -6,5 +6,5 @@ export const instant = false;
 export const metadata = { title: "Pre-order | Kadao" };
 
 export default function Page() {
-  return <PublicCatalogGate service="restaurants"><RestaurantOrderPage /></PublicCatalogGate>;
+  return <PublicCatalogGate accountTenant service="restaurants"><RestaurantOrderPage /></PublicCatalogGate>;
 }

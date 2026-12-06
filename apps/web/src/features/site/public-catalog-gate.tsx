@@ -2,8 +2,8 @@
 
 import { api } from "@kadao/backend/api";
 import { SERVICE_LABELS, type LaunchService } from "@kadao/core";
-import { useQuery } from "convex/react";
-import { Component, type ReactNode } from "react";
+import { useConvexAuth, useQuery } from "convex/react";
+import { Component, createContext, useContext, type ReactNode } from "react";
 
 import { Loading } from "@/components/ui/loading";
 import { PageHero, TENANT } from "./site-parts";
@@ -36,7 +36,11 @@ type CatalogGateProps = {
   needsTerminal?: boolean;
   fallback?: ReactNode;
   service?: LaunchService;
+  accountTenant?: boolean;
 };
+
+const CatalogTenant = createContext<string>(TENANT);
+export const useCatalogTenant = () => useContext(CatalogTenant);
 
 function CatalogAvailability({ children, tenantSlug = TENANT, needsPricing, needsSettings, needsTerminal, fallback, service }: CatalogGateProps) {
   const status = useQuery(api.catalog.launchStatus, { tenantSlug });
@@ -49,9 +53,19 @@ function CatalogAvailability({ children, tenantSlug = TENANT, needsPricing, need
   }
   if (!status.tenantReady || ((needsPricing || needsSettings) && !status.settingsReady) ||
       (needsPricing && !status.faresReady) || (needsTerminal && !status.terminalReady)) return fallback ?? <CatalogMessage />;
-  return children;
+  return <CatalogTenant.Provider value={tenantSlug}>{children}</CatalogTenant.Provider>;
+}
+
+function AccountCatalogAvailability(props: CatalogGateProps) {
+  const auth = useConvexAuth();
+  const profile = useQuery(api.me.profile, auth.isAuthenticated ? {} : "skip");
+  if (auth.isLoading || (auth.isAuthenticated && profile === undefined)) return <Loading label="Loading your account" />;
+  if (!profile) return props.fallback ?? <CatalogMessage unavailable />;
+  return <CatalogAvailability {...props} tenantSlug={profile.tenantSlug} />;
 }
 
 export function PublicCatalogGate(props: CatalogGateProps) {
-  return <CatalogErrorBoundary fallback={props.fallback}><CatalogAvailability {...props} /></CatalogErrorBoundary>;
+  return <CatalogErrorBoundary fallback={props.fallback}>
+    {props.accountTenant ? <AccountCatalogAvailability {...props} /> : <CatalogAvailability {...props} />}
+  </CatalogErrorBoundary>;
 }

@@ -9,7 +9,6 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { btn } from "@/components/ui/console-ui";
 import { DashboardColumns, dashboardCard } from "@/components/ui/dashboard";
 
-import { TENANT } from "@/features/site/site-parts";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { DriverPhoto } from "./driver-photo";
@@ -27,9 +26,12 @@ export function DashboardPage() {
   const stays = useQuery(api.resorts.mine, {});
   const updates = useQuery(api.notifications.mine, {});
   const unread = useQuery(api.notifications.unreadCount, {}) ?? 0;
-  const launch = useQuery(api.catalog.launchStatus, { tenantSlug: TENANT });
-  const fares = useQuery(api.catalog.destinations, launch?.faresReady ? { tenantSlug: TENANT, onDate } : "skip");
-  const tours = useQuery(api.catalog.tours, launch?.settingsReady ? { tenantSlug: TENANT, onDate } : "skip");
+  const tenantSlug = profile?.tenantSlug;
+  const launch = useQuery(api.catalog.launchStatus, tenantSlug ? { tenantSlug } : "skip");
+  const ridesPaused = launch?.services?.rides === false;
+  const toursPaused = launch?.services?.tours === false;
+  const fares = useQuery(api.catalog.destinations, tenantSlug && launch?.faresReady && !ridesPaused ? { tenantSlug, onDate } : "skip");
+  const tours = useQuery(api.catalog.tours, tenantSlug && launch?.settingsReady && !toursPaused ? { tenantSlug, onDate } : "skip");
 
   const firstName = profile?.name.split(" ")[0] ?? "";
   const active = bookings?.find((b) => ACTIVE.has(b.status));
@@ -59,8 +61,8 @@ export function DashboardPage() {
       <DashboardColumns columns="xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <div className="min-w-0 space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <QuickAction href="/dashboard/book" icon={Car} title="Book a ride" body="A TODA tricycle at the official fare." price={minFare !== null ? `From ${pesoExact(minFare)}` : null} tone="bg-primary" />
-            <QuickAction href="/dashboard/tours" icon={MapIcon} title="Tours & arkila" body="Reserve a driver for a set itinerary and duration." price={minTour !== null ? `From ${pesoExact(minTour)}` : null} tone="bg-accent" />
+            <QuickAction href={ridesPaused ? undefined : "/dashboard/book"} icon={Car} title="Book a ride" body="A TODA tricycle at the official fare." price={minFare !== null ? `From ${pesoExact(minFare)}` : null} tone="bg-primary" />
+            <QuickAction href={toursPaused ? undefined : "/dashboard/tours"} icon={MapIcon} title="Tours & arkila" body="Reserve a driver for a set itinerary and duration." price={minTour !== null ? `From ${pesoExact(minTour)}` : null} tone="bg-accent" />
           </div>
 
           <section aria-labelledby="active-trip">
@@ -222,17 +224,19 @@ export function DashboardPage() {
   );
 }
 
-function QuickAction({ href, icon: Icon, title, body, price, tone }: { href: string; icon: typeof Car; title: string; body: string; price: string | null; tone: "bg-primary" | "bg-accent" }) {
-  return (
-    <Link href={href} className={`group relative min-w-0 overflow-hidden rounded-[2.5rem] p-6 shadow-soft transition hover:brightness-95 motion-safe:active:scale-[0.98] sm:p-8 ${tone === "bg-primary" ? "bg-primary text-white" : "bg-accent text-ink"}`}>
+function QuickAction({ href, icon: Icon, title, body, price, tone }: { href?: string; icon: typeof Car; title: string; body: string; price: string | null; tone: "bg-primary" | "bg-accent" }) {
+  const className = `relative min-w-0 overflow-hidden rounded-[2.5rem] p-6 shadow-soft sm:p-8 ${href ? tone === "bg-primary" ? "bg-primary text-white" : "bg-accent text-ink" : "bg-white text-muted"}`;
+  const contents = <>
       <Icon size={88} strokeWidth={1.5} className="pointer-events-none absolute -right-3 -bottom-4 opacity-20" aria-hidden="true" />
       <h2 className="relative text-2xl font-extrabold">{title}</h2>
       <p className="relative mt-2 text-sm font-medium">{body}</p>
       <span className="relative mt-6 inline-flex items-center gap-2 rounded-xl bg-white/85 px-4 py-2 text-sm font-bold text-ink">
-        {price ?? "Browse options"} <ArrowRight size={16} aria-hidden="true" />
+        {href ? price ?? "Browse options" : "Coming soon"} {href && <ArrowRight size={16} aria-hidden="true" />}
       </span>
-    </Link>
-  );
+  </>;
+  return href
+    ? <Link href={href} className={`${className} transition hover:brightness-95 motion-safe:active:scale-[0.98]`}>{contents}</Link>
+    : <div className={className}>{contents}</div>;
 }
 
 /** Shown while something is happening (driver on the way, on a trip, food cooking or on the way): opens the live map. */

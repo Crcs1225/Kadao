@@ -9,7 +9,7 @@ import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission } from "./lib/auth";
 import { chargeWithSplit, demoPaymentsEnabled, releaseToBusiness } from "./lib/gateway";
 import { startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
-import { configToday, fareTableFor, settingsInForce, requireOpenService } from "./lib/tenant";
+import { canBrowseService, configToday, fareTableFor, settingsInForce, requireOpenService } from "./lib/tenant";
 import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, PUBLIC_INVENTORY_READ_LIMIT, stayAvailability, stayQuote } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
@@ -99,6 +99,7 @@ export const get = query({
     if (!resortId) return null;
     const resort = await ctx.db.get("resorts", resortId);
     if (!resort) return null;
+    if (!(await canBrowseService(ctx, await ctx.db.get("tenants", resort.tenantId), "stays"))) return null;
     const rooms = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).take(50);
     const owner = await availableResortOwner(ctx, resort);
     const tier = verificationTier(resort.permit, localDate(Date.now()));
@@ -573,6 +574,7 @@ export const availability = query({
   args: { ...resortRoom, ...stayRange },
   handler: async (ctx, args) => {
     const { room } = await findStayRoom(ctx, args);
+    if (!(await canBrowseService(ctx, await ctx.db.get("tenants", room.tenantId), "stays"))) return [];
     const from = Date.parse(args.checkIn);
     const until = Date.parse(args.checkOut);
     if (!isStayDate(args.checkIn) || !isStayDate(args.checkOut) || until <= from || until - from > 62 * DAY_MS) {
@@ -587,6 +589,7 @@ export const quoteStay = query({
   args: { ...resortRoom, ...stayRange, promoId: selectedPromotion },
   handler: async (ctx, args) => {
     const { resort, room } = await findStayRoom(ctx, args);
+    if (!(await canBrowseService(ctx, await ctx.db.get("tenants", resort.tenantId), "stays"))) return null;
     if (!isStayDate(args.checkIn) || !isStayDate(args.checkOut) || args.checkIn < localDate(Date.now()) ||
         nights(args.checkIn, args.checkOut) < 1 || nights(args.checkIn, args.checkOut) > MAX_STAY_NIGHTS) return null;
     const days = await stayAvailability(ctx, room, args.checkIn, args.checkOut, PUBLIC_INVENTORY_READ_LIMIT);
@@ -834,6 +837,8 @@ export async function presentStayReview(ctx: QueryCtx, review: Doc<"stayReviews"
 export const approvedReviews = query({
   args: { resortId: v.id("resorts") },
   handler: async (ctx, { resortId }) => {
+    const resort = await ctx.db.get("resorts", resortId);
+    if (!resort || !(await canBrowseService(ctx, await ctx.db.get("tenants", resort.tenantId), "stays"))) return [];
     const rows = await ctx.db.query("stayReviews").withIndex("by_resortId_and_status", (q) => q.eq("resortId", resortId).eq("status", "approved")).order("desc").take(50);
     return await Promise.all(rows.map((row) => presentStayReview(ctx, row)));
   },
@@ -842,6 +847,10 @@ export const approvedReviews = query({
 export const approvedReviewPage = query({
   args: { resortId: v.id("resorts"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { resortId, paginationOpts }) => {
+    const resort = await ctx.db.get("resorts", resortId);
+    if (!resort || !(await canBrowseService(ctx, await ctx.db.get("tenants", resort.tenantId), "stays"))) {
+      return { page: [], isDone: true, continueCursor: "" };
+    }
     const result = await ctx.db.query("stayReviews")
       .withIndex("by_resortId_and_status", (q) => q.eq("resortId", resortId).eq("status", "approved"))
       .order("desc").paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 5) });

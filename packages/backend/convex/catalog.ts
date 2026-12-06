@@ -7,7 +7,7 @@ import { query, type QueryCtx } from "./_generated/server";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
-import { enabledServices, fareTableFor, settingsInForce, tenantBySlug } from "./lib/tenant";
+import { canBrowseService, enabledServices, fareTableFor, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { serviceAvailability } from "./schema";
 
 const tenantArgs = { tenantSlug: v.string(), onDate: v.string() };
@@ -38,6 +38,7 @@ export const destinations = query({
   args: tenantArgs,
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "rides"))) return { fareTableVersion: 0, destinations: [] };
     const table = await fareTableFor(ctx, tenant._id, args.onDate);
     return {
       fareTableVersion: table.version,
@@ -51,6 +52,7 @@ export const rideQuote = query({
   args: { ...tenantArgs, destinationSlug: v.string(), advance: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "rides"))) throw new ConvexError({ code: "service_coming_soon", service: "rides" });
     const table = await fareTableFor(ctx, tenant._id, args.onDate);
     const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, args.onDate);
     if (!table.entries.some((e) => e.destinationId === args.destinationSlug)) {
@@ -65,6 +67,7 @@ export const ridePlacesForTenant = query({
   args: { tenantSlug: v.string() },
   handler: async (ctx, { tenantSlug }) => {
     const tenant = await tenantBySlug(ctx, tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "rides")) && !(await canBrowseService(ctx, tenant, "tours"))) return [];
     return await ridePlaces(ctx, tenant._id);
   },
 });
@@ -73,6 +76,7 @@ export const oneWayRideQuote = query({
   args: { ...tenantArgs, from: v.string(), to: v.string() },
   handler: async (ctx, { tenantSlug, onDate, from, to }) => {
     const tenant = await tenantBySlug(ctx, tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "rides"))) return null;
     const table = await fareTableFor(ctx, tenant._id, onDate).catch((error: unknown) => {
       if (error instanceof ConvexError && error.data?.code === "no_fare_table_in_force") return null;
       throw error;
@@ -89,6 +93,7 @@ export const returnRideQuote = query({
   args: { ...tenantArgs, from: v.string(), to: v.string() },
   handler: async (ctx, { tenantSlug, onDate, from, to }) => {
     const tenant = await tenantBySlug(ctx, tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "rides"))) return null;
     const table = await fareTableFor(ctx, tenant._id, onDate).catch((error: unknown) => {
       if (error instanceof ConvexError && error.data?.code === "no_fare_table_in_force") return null;
       throw error;
@@ -140,6 +145,7 @@ export const tours = query({
   args: { tenantSlug: v.string(), onDate: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "tours"))) return [];
     const onDate = args.onDate ?? new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
     const { config } = await settingsInForce(ctx, tenant, onDate);
     const spots = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id)).take(100);
@@ -161,6 +167,7 @@ export const resortDirectory = query({
   args: { ...tenantArgs, paginationOpts: paginationOptsValidator },
   handler: async (ctx, { tenantSlug, onDate, paginationOpts }) => {
     const tenant = await tenantBySlug(ctx, tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "stays"))) return { page: [], isDone: true, continueCursor: "" };
     const result = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
       .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems), maximumRowsRead: 60, maximumBytesRead: 512 * 1024 });
     const page = await Promise.all(result.page.map((resort) => presentResort(ctx, resort, onDate)));
@@ -183,6 +190,7 @@ export const resorts = query({
   args: tenantArgs,
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "stays"))) return [];
     const docs = await ctx.db
       .query("resorts")
       .withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
