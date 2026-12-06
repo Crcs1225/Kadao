@@ -39,7 +39,12 @@ describe("external identity profile links", () => {
     });
     const id = await t.mutation(internal.me.bootstrapBolinao, bootstrap);
     expect(await t.mutation(internal.me.bootstrapBolinao, bootstrap)).toEqual(id);
-    await t.run((ctx) => ctx.db.insert("terminals", { tenantId, name: "Test terminal", code: "TEST" }));
+    await t.run(async (ctx) => {
+      const terminalId = await ctx.db.insert("terminals", { tenantId, name: "Test terminal", code: "TEST" });
+      for (const rotation of ["ride", "tour"] as const) {
+        await ctx.db.insert("queues", { tenantId, terminalId, rotation, line: [], skipsUsed: {}, skipsDate: "" });
+      }
+    });
     expect(await t.query(api.catalog.launchStatus, { tenantSlug: "bolinao" })).toMatchObject({
       tenantReady: true, settingsReady: true, faresReady: false, terminalReady: true,
     });

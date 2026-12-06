@@ -69,6 +69,8 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 - [ ] **P-03** EAS production build profile (`EXPO_PUBLIC_CONVEX_URL`, store IDs); internal test track first.
 - [ ] **P-04** **No demo data in production:** never run `seed:run` or `seed:demoAccounts` there; seed only the real tenant (Bolinao), real fare table version with its LGU approval ref, terminals and QR codes.
 - [ ] **P-05** Create real staff accounts (admin, TODA dispatcher, LGU viewer, resort owners) with strong unique passwords; staff change them on first sign-in.
+  - [ ] Verify a Clerk beta invitation before sending production invites. Convex needs the production `CLERK_SECRET_KEY` and `SITE_URL=https://kadao.app`. Invite a controlled test mailbox as a Tourist and check acceptance in Super Admin Users.
+  - Kadao clears invitation email addresses when invitations are accepted, revoked, rejected by Clerk, or expire. Access and audit history is retained. Existing legacy accounts need a trusted Clerk link before receiving a role invite.
 - [ ] **P-06** Backups: enable Convex backups and run a restore drill (P1-19 TC-03).
 - [ ] **P-07** Monitoring: error alerts (C-11) and an on-call contact for SEV1 (see [incident response](../security/incident-response.md)).
 - [ ] **P-08** Store listings: icon, screenshots, description, privacy policy URL, data-safety form (Play) — all need the domain and legal pages.

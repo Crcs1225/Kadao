@@ -164,6 +164,7 @@ export default defineSchema({
     tenantId: v.id("tenants"),
     version: v.number(),
     effectiveFrom: v.string(),
+    revision: v.optional(v.number()),
     lguApprovalRef: v.union(v.string(), v.null()),
     entries: v.array(v.object({ destinationSlug: v.string(), destinationName: v.string(), fare: v.number() })),
     routes: v.optional(v.array(v.object({ from: v.string(), to: v.string(), fare: v.number() }))),
@@ -172,12 +173,22 @@ export default defineSchema({
     approvedAt: v.optional(v.number()),
     /** The LGU sent the draft back with this note; editing the draft clears it. */
     lguNote: v.optional(v.string()),
-  }).index("by_tenantId_and_version", ["tenantId", "version"]),
+  }).index("by_tenantId_and_version", ["tenantId", "version"])
+    .index("by_tenantId_and_approval_and_version", ["tenantId", "lguApprovalRef", "version"]),
 
   /**
    * Kadao's fees per service (decided 2026-12-01): the super admin drafts a version, an LGU account
    * approves it, and from its effective date it replaces the fees saved with the settings.
    */
+  pricingChangeRequests: defineTable({
+    tenantId: v.id("tenants"),
+    actorId: v.id("profiles"),
+    kind: v.union(v.literal("fare"), v.literal("fee")),
+    version: v.number(),
+    revision: v.optional(v.number()),
+    note: v.string(),
+  }).index("by_tenantId", ["tenantId"]),
+
   feeSchedules: defineTable({
     tenantId: v.id("tenants"),
     version: v.number(),
@@ -191,7 +202,8 @@ export default defineSchema({
     /** LGU resolution number given when approving, or the reason when sending it back. */
     note: v.optional(v.string()),
   }).index("by_tenantId_and_version", ["tenantId", "version"])
-    .index("by_tenantId_and_status", ["tenantId", "status"]),
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_tenantId_and_status_and_effectiveFrom_and_version", ["tenantId", "status", "effectiveFrom", "version"]),
 
   /** App user profile. `username` links it to a Convex Auth account on first sign-in (me.ensureProfile). */
   profiles: defineTable({
@@ -250,6 +262,7 @@ export default defineSchema({
     tenantId: v.id("tenants"),
     name: v.string(),
     code: v.string(),
+    location: v.optional(v.object({ lat: v.number(), lng: v.number() })),
   }).index("by_tenantId", ["tenantId"]),
 
   /** One document per terminal × rotation. `line` is bounded by the drivers at one terminal (~20). */
@@ -989,6 +1002,22 @@ export default defineSchema({
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_profileId", ["profileId"]),
+
+  accountInvites: defineTable({
+    tenantId: v.id("tenants"),
+    email: v.optional(v.string()),
+    role,
+    actorId: v.id("profiles"),
+    status: v.union(v.literal("sending"), v.literal("pending"), v.literal("accepted"), v.literal("revoked"), v.literal("failed"), v.literal("delivery_unknown"), v.literal("access_removed")),
+    expiresAt: v.number(),
+    clerkInvitationId: v.optional(v.string()),
+    clerkRevocation: v.optional(v.union(v.literal("pending"), v.literal("complete"), v.literal("failed"))),
+    grantedRole: v.optional(v.boolean()),
+    acceptedBy: v.optional(v.id("profiles")),
+  })
+    .index("by_tenantId", ["tenantId"])
+    .index("by_acceptedBy_and_role_and_status", ["acceptedBy", "role", "status"])
+    .index("by_tenantId_and_email_and_status", ["tenantId", "email", "status"]),
 
   /** Append-only audit log. */
   auditLog: defineTable({

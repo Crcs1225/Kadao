@@ -167,6 +167,7 @@ const MESSAGES: Record<string, string> = {
   upload_not_owned: "That photo could not be used. Upload it again.",
   username_missing: "This account has no email or username. Contact Kadao.",
   verified_email_required: "Verify your email address first, then sign in again.",
+  invite_unavailable: "This invitation is unavailable. Ask your Kadao administrator for help.",
   advance_booking_unavailable: 'Advance booking opens after the pilot. You can book for today or tomorrow.',
   unknown_destination: 'That destination is not on the TODA fare table.',
   invalid_guest_contact: "Enter a valid phone number or an HTTPS Facebook or Messenger link.",

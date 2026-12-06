@@ -15,13 +15,11 @@ import { manilaAt, manilaToday } from '@/lib/time';
 
 import { FareBreakdown } from './fare-breakdown';
 
-const DEFAULT_PICKUP = 'Poblacion TODA Terminal';
-
 /** Draft 02 — Ride Booking. Dropoff is a fare-table destination; pickup is free text (terminal by default). */
 /** `to`: a destination preselected from a deep link or the home screen. */
 export function BookRideScreen({ to: preselected }: { to?: string }) {
   const { tenantSlug, onDate } = useTenant();
-  const [pickup, setPickup] = useState(DEFAULT_PICKUP);
+  const [pickupInput, setPickupInput] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(preselected ?? null);
   const [when, setWhen] = useState<'now' | 'tomorrow'>('now');
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +28,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
   const pickupAt = when === 'now' ? null : manilaAt(1, 9);
   const pickupDate = pickupAt === null ? onDate : manilaToday(pickupAt);
   const catalog = useQuery(api.catalog.destinations, { tenantSlug, onDate: pickupDate });
+  const pickup = pickupInput ?? catalog?.terminalName ?? '';
   // Only quote destinations that exist on the fare table (a stale ?to= link must not crash the screen).
   const validTo = to && catalog?.destinations.some((d) => d.slug === to) ? to : null;
   const quote = useQuery(api.catalog.rideQuote, validTo ? { tenantSlug, onDate: pickupDate, destinationSlug: validTo } : 'skip');
@@ -37,7 +36,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
   const inFlight = useRef(false);
 
   async function book() {
-    if (!validTo || inFlight.current) return;
+    if (!validTo || !pickup.trim() || inFlight.current) return;
     inFlight.current = true;
     setError(null);
     setSubmitting(true);
@@ -58,12 +57,12 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
       footer={
         <View className="gap-2">
           {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-          <Button title={quote ? `Book Now · ${pesoExact(quote.total)}` : 'Choose a destination'} disabled={!quote} loading={submitting} onPress={() => void book()} />
+          <Button title={quote ? `Book Now · ${pesoExact(quote.total)}` : 'Choose a destination'} disabled={!quote || !pickup.trim()} loading={submitting} onPress={() => void book()} />
         </View>
       }>
       <View className="gap-6 px-6">
         <Card className="gap-3">
-          <Input icon={<CircleDot size={18} color={colors.primary} />} value={pickup} onChangeText={setPickup} placeholder="Pickup location" />
+          <Input icon={<CircleDot size={18} color={colors.primary} />} value={pickup} onChangeText={setPickupInput} placeholder="Pickup location" />
           <View className="flex-row items-center gap-3 rounded-field bg-cream px-4 py-4">
             <MapPin size={18} color={colors.danger} />
             <Text weight={validTo ? 'semibold' : 'regular'} className={cn('flex-1 text-base', !validTo && 'text-faint')}>

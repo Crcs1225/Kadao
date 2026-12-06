@@ -31,16 +31,29 @@ export async function tenantBySlug(ctx: QueryCtx, slug: string): Promise<Doc<"te
   return tenant;
 }
 
-/** Latest approved settings version effective on `onDate` (tenant-local YYYY-MM-DD). */
-export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onDate: string) {
-  // Newest first, stopping at the first match: drafts and future versions cannot push it out of reach.
-  let doc: Doc<"settingsVersions"> | null = null;
-  for await (const s of ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc")) {
-    if (s.approvalRef !== null && s.effectiveFrom <= onDate) {
-      doc = s;
-      break;
-    }
+export async function terminalSetup(ctx: QueryCtx, tenantId: Id<"tenants">) {
+  const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first();
+  if (!terminal) return { state: "missing_terminal" } as const;
+  const queues = await Promise.all((["ride", "tour"] as const).map((rotation) =>
+    ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) =>
+      q.eq("terminalId", terminal._id).eq("rotation", rotation)).take(2)));
+  if (queues.some((rows) => rows.length > 1 || rows.some((queue) => queue.tenantId !== tenantId))) {
+    return { state: "invalid_queues" } as const;
   }
+  if (queues.some((rows) => rows.length === 0)) return { state: "missing_queues" } as const;
+  return { state: "ready", name: terminal.name } as const;
+}
+
+/** Latest approved settings version effective on `onDate` (tenant-local YYYY-MM-DD). */
+export async function operationsVersionInForce(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string) {
+  for await (const doc of ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId)).order("desc")) {
+    if (doc.approvalRef !== null && doc.effectiveFrom <= onDate) return doc;
+  }
+  return null;
+}
+
+export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onDate: string) {
+  const doc = await operationsVersionInForce(ctx, tenant._id, onDate);
   if (!doc) throw new ConvexError({ code: "no_settings_in_force", onDate });
   const config = toConfig(tenant, doc);
   const schedule = await feeScheduleInForce(ctx, tenant._id, onDate);
@@ -48,12 +61,12 @@ export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onD
   return { version: doc.version, config, feeVersion: schedule?.version ?? null };
 }
 
-/** Latest LGU-approved Kadao fee schedule effective on `onDate`, if any. */
+/** Published fee schedule with the latest effective date on or before `onDate`. */
 export async function feeScheduleInForce(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string) {
-  for await (const s of ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId)).order("desc")) {
-    if (s.status === "approved" && s.effectiveFrom <= onDate) return s;
-  }
-  return null;
+  return ctx.db.query("feeSchedules")
+    .withIndex("by_tenantId_and_status_and_effectiveFrom_and_version", (q) =>
+      q.eq("tenantId", tenantId).eq("status", "approved").lte("effectiveFrom", onDate))
+    .order("desc").first();
 }
 
 /** The settings in force today for a tenant (operations rules: windows, limits, thresholds). */

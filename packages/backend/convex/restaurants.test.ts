@@ -102,3 +102,16 @@ it("pages the restaurant list and filters it on the server", async () => {
   expect((await page({ q: "desserts" })).page.map((r) => r.name).sort()).toEqual(["Bolinao Bay Pavilion", "Kubo sa Dagat"]);
   expect((await page({ q: "lighthouse" })).page.map((r) => r.name)).toEqual(["Lighthouse Grill"]);
 });
+
+it("pages and filters the admin restaurant directory within the tenant", async () => {
+  const t = await seededBackend();
+  const admin = await signInAs(t, "admin");
+  const first = await admin.query(api.restaurants.adminPage, { status: "approved", paginationOpts: { numItems: 1, cursor: null } });
+  expect(first.page).toHaveLength(1);
+  expect(first.isDone).toBe(false);
+  const rest = await admin.query(api.restaurants.adminPage, { status: "approved", paginationOpts: { numItems: 10, cursor: first.continueCursor } });
+  expect([...first.page, ...rest.page].map((r) => r.name).sort()).toEqual(["Bolinao Bay Pavilion", "Kubo sa Dagat", "Lighthouse Grill"]);
+  const search = await admin.query(api.restaurants.adminPage, { search: "  LIGHTHOUSE  ", paginationOpts: { numItems: 20, cursor: null } });
+  expect(search.page.map((r) => r.name)).toEqual(["Lighthouse Grill"]);
+  await expect(t.query(api.restaurants.adminPage, { paginationOpts: { numItems: 10, cursor: null } })).rejects.toThrow(/not_signed_in/);
+});
