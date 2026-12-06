@@ -26,6 +26,7 @@ export const CONSOLES: ConsoleInfo[] = [
       { href: "/resort/reviews", title: "Guests & Reviews" },
       { href: "/resort/driver-requests", title: "Driver Requests" },
       { href: "/resort/reports", title: "Reports" },
+      { href: "/resort/payouts", title: "Payouts" },
       { href: "/resort/updates", title: "Updates" },
       { href: "/resort/settings", title: "Settings" },
     ],

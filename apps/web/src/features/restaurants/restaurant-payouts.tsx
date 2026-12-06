@@ -15,7 +15,7 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 export type Statement = FunctionReturnType<typeof api.payouts.mine>;
 const ACCOUNT = { gcash: "GCash", maya: "Maya", bank: "Bank" } as const;
 
-/** P2-15: the restaurant's money on Kadao: what it earned, owes back, has waiting and was paid. */
+/** P2-15: the business's money on Kadao (restaurant or resort): what it earned, owes back, has waiting and was paid. */
 export function RestaurantPayouts() {
   const s = useQuery(api.payouts.mine, {});
   if (s === undefined) return <PageLoading />;
@@ -33,11 +33,11 @@ export function RestaurantPayouts() {
 export function StatementTotals({ s }: { s: Statement }) {
   const t = s.totals;
   const tiles = [
-    { label: "Earned", value: t.earned, hint: "Served and no-show orders, event deposits" },
+    { label: "Earned", value: t.earned, hint: s.business.kind === "resort" ? "Deposits of completed stays" : "Served and no-show orders, event deposits" },
     { label: "Refunds owed", value: t.deductions, hint: "Claim refunds taken from payouts" },
     { label: "Paid out", value: t.paidOut, hint: `${s.payoutCount} payout${s.payoutCount === 1 ? "" : "s"}` },
     { label: "Waiting to be paid", value: t.pending, hint: t.pending < 0 ? "You owe this; it comes off your next earnings" : "Goes out with the next payout" },
-    { label: "Held", value: t.held, hint: "Paid orders not served yet (not earned)" },
+    { label: "Held", value: t.held, hint: s.business.kind === "resort" ? "Paid deposits of stays not completed yet (not earned)" : "Paid orders not served yet (not earned)" },
   ];
   return (
     <Section title="Your money on Kadao">
@@ -100,7 +100,7 @@ function PayoutAccount({ current }: { current: Statement["account"] }) {
             <button type="submit" className={btn.primary} disabled={pending || accountName.trim().length < 2 || accountNumber.trim().length < 4}>{pending ? "Saving…" : "Save payout account"}</button>
             {current ? <button type="button" className={btn.outline} onClick={() => setEditing(false)}>Cancel</button> : null}
           </div>
-          <p className="text-xs text-muted sm:col-span-3">Payouts go only to this account. Use an account in the restaurant&apos;s or owner&apos;s name.</p>
+          <p className="text-xs text-muted sm:col-span-3">Payouts go only to this account. Use an account in the business&apos;s or owner&apos;s name.</p>
         </form>
       )}
     </Section>
@@ -108,15 +108,15 @@ function PayoutAccount({ current }: { current: Statement["account"] }) {
 }
 
 /** Per-order lines and payouts, loaded page by page (shared with the admin's view, which passes the restaurant). */
-export function StatementLines({ restaurantId }: { restaurantId?: Id<"restaurants"> }) {
-  const args = restaurantId ? { restaurantId } : {};
+export function StatementLines({ business }: { business?: { kind: "restaurant"; id: Id<"restaurants"> } | { kind: "resort"; id: Id<"resorts"> } }) {
+  const args = business ? { business } : {};
   const lines = usePaginatedQuery(api.payouts.linesPage, args, { initialNumItems: 25 });
   const payouts = usePaginatedQuery(api.payouts.payoutsPage, args, { initialNumItems: 10 });
   return (
     <>
-      <Section title="Orders and deposits">
-        {lines.status === "LoadingFirstPage" ? <PageLoading /> : lines.results.length === 0 ? <p className="text-sm text-muted">No paid orders yet.</p> : (
-          <TableScroll label="Orders and deposits">
+      <Section title="Payments">
+        {lines.status === "LoadingFirstPage" ? <PageLoading /> : lines.results.length === 0 ? <p className="text-sm text-muted">Nothing paid yet.</p> : (
+          <TableScroll label="Payments">
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead className="text-xs uppercase text-muted"><tr><th className="py-2">What</th><th>Status</th><th className="text-right">Earned</th><th className="text-right">Refund owed</th><th>Payout</th></tr></thead>
               <tbody className="divide-y divide-line">
