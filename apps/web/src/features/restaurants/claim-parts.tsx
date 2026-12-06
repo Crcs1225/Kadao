@@ -40,7 +40,7 @@ export function PhotoPicker({ files, onChange, id }: { files: File[]; onChange: 
       {files.map((f, i) => (
         <span key={`${f.name}-${i}`} className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url(f)} alt={`Photo ${i + 1}`} className="size-20 rounded-xl object-cover" />
+          <img loading="lazy" decoding="async" src={url(f)} alt={`Photo ${i + 1}`} className="size-20 rounded-xl object-cover" />
           <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => onChange(files.filter((_, j) => j !== i))} className="absolute -right-2 -top-2 flex size-7 items-center justify-center rounded-full bg-ink text-white">
             <X size={14} aria-hidden />
           </button>
@@ -68,7 +68,7 @@ export function PhotoStrip({ urls, label }: { urls: string[]; label: string }) {
       {urls.map((u, i) => (
         <a key={u} href={u} target="_blank" rel="noreferrer" className="block">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={u} alt={`${label} ${i + 1}`} className="size-20 rounded-xl object-cover" />
+          <img loading="lazy" decoding="async" src={u} alt={`${label} ${i + 1}`} className="size-20 rounded-xl object-cover" />
         </a>
       ))}
     </div>

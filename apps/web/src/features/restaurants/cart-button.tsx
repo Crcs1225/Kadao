@@ -76,7 +76,7 @@ function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { 
               {dish.photoUrl ? (
                 // Convex or bundled demo image.
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={dish.photoUrl} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
+                <img loading="lazy" decoding="async" src={dish.photoUrl} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
               ) : null}
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-ink">{dish.name}</p>

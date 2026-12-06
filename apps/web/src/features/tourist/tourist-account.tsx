@@ -153,7 +153,7 @@ function PhotoPicker({ photoUrl, name }: { photoUrl: string | null; name: string
         className="group relative size-20 overflow-hidden rounded-full border-2 border-white bg-primary-soft shadow-soft">
         {photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={photoUrl} alt={name} className="size-full object-cover" />
+          <img loading="lazy" decoding="async" src={photoUrl} alt={name} className="size-full object-cover" />
         ) : <UserRound size={36} className="mx-auto text-primary" aria-hidden />}
         <span className="absolute inset-x-0 bottom-0 grid h-7 place-items-center bg-ink/60 text-white"><Camera size={14} aria-hidden /></span>
       </button>
