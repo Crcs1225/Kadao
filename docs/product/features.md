@@ -59,15 +59,15 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 - Refunds (cash-out queue, record cash-outs, balances, cancellations), payouts to restaurants (send, pause), stay refund requests.
 - Driver queue and verification, guides, resorts (tiers, permits), restaurants (approval).
 - Disputes (escalated restaurant claims), incidents and safety reports, SOS log.
-- Fare management (drafts go to the LGU), settings (queue, tours, restaurants, stays, guides, refunds), users (suspend, personal details with logged reveals), activity log.
+- Draft TODA fare tables and Kadao fees per service (only the super admin publishes them), first-time platform setup (operations settings, terminal and queue), settings (queue, tours, restaurants, stays, guides, refunds), users (suspend, personal details with logged reveals), activity log.
 
 ## Super admin (web console)
 
-- Everything the admin has, plus: Kadao fees per service (drafts go to the LGU), service launch controls, Platform Health, the data console (browse tables, edit reference data), suspending admins, and resetting demo data (demo deployments only).
+- Everything the admin has, plus: publishing fare tables (with the recorded LGU approval reference for official TODA fares) and Kadao fees, beta invitations by email for any role (accepted through a verified Clerk sign-in; access can be removed), service launch controls, Platform Health (setup prerequisites and backend readiness), the data console (browse tables, edit reference data), suspending admins, and resetting demo data (demo deployments only).
 
 ## LGU viewer (web console)
 
-- Read-only town dashboard (fare table in force, resorts by tier, bookings by day, no tourist names); approve or send back fare tables and Kadao fees.
+- Read-only town dashboard (fare table in force, resorts by tier, bookings by day, no tourist names); monitor fare and fee versions and send advisory pricing change requests (they do not change or block pricing).
 
 ## Accountant (web console)
 
