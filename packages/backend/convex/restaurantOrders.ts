@@ -11,6 +11,7 @@ import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { presentRider } from "./restaurants";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
+import { randomCodeChars } from "./lib/bookingRules";
 
 /**
  * P2-13 restaurant pre-orders (docs/roadmap/phase-2-expand-bolinao.md). The tourist pays the whole
@@ -34,9 +35,14 @@ function visitAt(date: string, time: string) {
   return at;
 }
 
-function orderCode() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return `R-${Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("")}`;
+/** A short order code, unique among the town's orders (retries, then lengthens it). */
+async function orderCode(ctx: QueryCtx, tenantId: Id<"tenants">) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const code = `R-${randomCodeChars(6)}`;
+    const taken = await ctx.db.query("restaurantOrders").withIndex("by_tenantId_and_code", (q) => q.eq("tenantId", tenantId).eq("code", code)).first();
+    if (!taken) return code;
+  }
+  return `R-${randomCodeChars(8)}`;
 }
 
 async function notify(ctx: MutationCtx, o: Doc<"restaurantOrders">, profileId: Id<"profiles"> | null, title: string, body: string) {
@@ -139,7 +145,7 @@ export const create = idempotentMutation("restaurantOrders.create", {
     }
     return await ctx.db.insert("restaurantOrders", {
       tenantId: r.tenantId, restaurantId: r._id, touristId: me._id, date: args.date, time: args.time, pax: args.pax, note,
-      items, quote, fulfillment, ...(deliveryAddress ? { deliveryAddress } : {}), ...(deliveryPin ? { deliveryPin: { lat: deliveryPin.lat, lng: deliveryPin.lng } } : {}), status: "pending_payment", code: orderCode(),
+      items, quote, fulfillment, ...(deliveryAddress ? { deliveryAddress } : {}), ...(deliveryPin ? { deliveryPin: { lat: deliveryPin.lat, lng: deliveryPin.lng } } : {}), status: "pending_payment", code: await orderCode(ctx, r.tenantId),
     });
   },
 });
@@ -158,6 +164,8 @@ export const pay = idempotentMutation("restaurantOrders.pay", {
   handler: async (ctx, args) => {
     const { me, o } = await ownOrder(ctx, args.orderId);
     if (o.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
+    // Restaurants may have been switched off since the order was made.
+    await requireOpenService(ctx, o.tenantId, "restaurants");
     const r = await ctx.db.get("restaurants", o.restaurantId);
     const ownerProfile = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
     // Checked again at payment: the restaurant may have been hidden or its owner suspended since the order was made.

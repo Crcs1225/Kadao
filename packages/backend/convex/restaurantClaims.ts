@@ -70,6 +70,18 @@ async function present(ctx: QueryCtx, c: Doc<"restaurantClaims">) {
 
 // ───────────────────────── customer ─────────────────────────
 
+/**
+ * Until when the customer may take the claim to Kadao: after a decline, from the decline; while
+ * unanswered, from the restaurant's answer time; "refunded in person" until it closes on its own.
+ * Null when the claim cannot be escalated (any more, or yet).
+ */
+export function escalateUntil(c: Pick<Doc<"restaurantClaims">, "status" | "answerBy" | "answer" | "confirmBy">, escalateHours: number): number | null {
+  if (c.status === "declined") return (c.answer?.at ?? c.answerBy) + escalateHours * HOUR_MS;
+  if (c.status === "open") return c.answerBy + escalateHours * HOUR_MS;
+  if (c.status === "in_person") return c.confirmBy ?? null;
+  return null;
+}
+
 async function ownOrder(ctx: QueryCtx, orderId: Id<"restaurantOrders">) {
   const me = await requirePermission(ctx, "booking:create");
   const o = await ctx.db.get("restaurantOrders", orderId);
@@ -93,7 +105,7 @@ export const forOrder = query({
     const { restaurants } = await configToday(ctx, o.tenantId);
     const servedAt = o.status === "served" ? o.phaseAt?.served ?? null : null;
     return {
-      claim: claim ? await present(ctx, claim) : null,
+      claim: claim ? { ...(await present(ctx, claim)), escalateUntil: escalateUntil(claim, restaurants.claimEscalateHours) } : null,
       /** Until when a claim can be filed (null: not served, so no claim). */
       fileUntil: !claim && servedAt !== null ? servedAt + restaurants.claimWindowHours * HOUR_MS : null,
       itemsTotal: o.quote.itemsTotal,
@@ -153,6 +165,9 @@ export const escalate = mutation({
     const { me, c } = await ownClaim(ctx, claimId);
     const unanswered = c.status === "open" && Date.now() >= c.answerBy;
     if (!(c.status === "declined" || c.status === "in_person" || unanswered)) throw new ConvexError({ code: "claim_cannot_escalate", answerBy: c.answerBy });
+    // Not forever: a claim declined weeks ago cannot be reopened (the setting is the restaurants' claimEscalateHours).
+    const until = escalateUntil(c, (await configToday(ctx, c.tenantId)).restaurants.claimEscalateHours);
+    if (until !== null && Date.now() > until) throw new ConvexError({ code: "claim_escalation_closed", until });
     const text = note.trim();
     if (text.length < 5 || text.length > 1000) throw new ConvexError({ code: "invalid_reason" });
     await ctx.db.patch("restaurantClaims", c._id, { status: "escalated", escalatedAt: Date.now(), escalationNote: text });

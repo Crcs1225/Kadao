@@ -75,6 +75,8 @@ export interface TenantConfig {
     claimWindowHours: number;
     /** P2-14: the restaurant answers a claim within this time; after it the customer may escalate. */
     claimAnswerHours: number;
+    /** P2-14: after a decline, or after an unanswered claim's answer time, the customer may escalate this long. */
+    claimEscalateHours: number;
     /** P2-14: an "refunded in person" answer closes on its own after this time unless the customer disputes it. */
     inPersonConfirmHours: number;
   };
@@ -101,7 +103,7 @@ export const OPS_DEFAULTS = {
   restaurants: {
     orderLeadMinutes: 60, orderMaxDaysAhead: 14, respondMinutes: 120, payCutoffMinutes: 15, settleAfterHours: 12,
     cookWindowMinutes: 180, noShowGraceMinutes: 30, eventMaxDaysAhead: 180, eventSettleDays: 2,
-    claimWindowHours: 48, claimAnswerHours: 48, inPersonConfirmHours: 72,
+    claimWindowHours: 48, claimAnswerHours: 48, claimEscalateHours: 168, inPersonConfirmHours: 72,
   },
   stays: { settleDays: 2 },
   guides: { bookAheadDays: 60, maxGroup: 20 },

@@ -2,6 +2,19 @@ import { ConvexError } from "convex/values";
 
 /** Messages for typed Convex error codes, shared by every console. */
 const MESSAGES: Record<string, string> = {
+  invalid_fare_table: "Check the fare table: every fare must be a positive amount.",
+  fare_table_missing_destinations: "The fare table must keep a fare for every destination that is priced now.",
+  fare_table_not_found: "That fare table version was not found.",
+  report_not_found: "That report was not found.",
+  profile_missing: "Your account is not set up yet. Sign out and sign in again.",
+  legacy_email_unavailable: "Email sign-up is not available right now. Try again later.",
+  record_in_use: "This record is still used by other records, so it cannot be deleted.",
+  fee_schedule_not_found: "That fee draft was not found.",
+  profile_reserved: "This account name is reserved. Sign in with the account you were given, or contact Kadao.",
+  username_signup_closed: "New accounts sign up with an email address.",
+  not_found: "That was not found. It may have been removed.",
+  invalid_event_guests: "Enter the number of guests.",
+  claim_escalation_closed: "It is too late to take this claim to Kadao.",
   payout_account_on_hold: "The restaurant changed its payout account less than 48 hours ago. Payouts wait until the hold ends; check the change with the owner first.",
   account_needs_staff: "Staff, driver, guide and business accounts are closed by Kadao. Contact Kadao to close yours.",
   account_has_active_bookings: "Finish or cancel your rides, orders, stays, tours and events that are still under way first.",

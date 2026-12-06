@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { AccountSettings } from "@/features/auth/account-settings";
 import { errorText } from "@/lib/errors";
 
-import { DeleteAccount } from "./delete-account";
+import { DeleteAccount, DownloadMyData } from "./delete-account";
 import { button, ErrorNote, input, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
 
@@ -28,6 +28,7 @@ export function TouristAccount() {
         <div className="space-y-5">
           <PrivacyNote />
           <div id="settings" className="scroll-mt-20"><AccountSettings /></div>
+          <DownloadMyData />
           <DeleteAccount />
         </div>
       </div>

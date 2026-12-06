@@ -13,8 +13,11 @@ The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm 
 | Driver license, OR/CR, franchise, TODA ID | Drivers | Verification | Admin; LGU viewer if agreed | While active + 3 years |
 | Guide certificate | Guides | Verification | Admin | While active + 3 years |
 | Business permit | Resorts | Verification tier | Admin; LGU viewer | While active + 3 years |
-| Live location | Tourist, driver | Active trip, SOS only | Counterpart, SOS contacts | 30 days, then aggregated |
+| Live trip location | Tourist, driver | Active trip only (app open) | Counterpart of that trip | Deleted when the trip ends, or within 15 minutes of going stale |
+| SOS location | Tourist | SOS | SOS recipients, LGU, admin | 30 days |
 | Report / incident photos | Reporter | Safety, disputes | Handlers of that report | 2 years or case closure + 1 year |
+| Refund claim photos | Customer, restaurant | Claims (P2-14) | Customer, that restaurant, admin | Not purged yet: to decide with counsel (proposed: claim closure + 1 year) |
+| Business permit files | Resorts | Verification | Admin | Replaced file deleted at once; current one while active + 3 years |
 | Payment references | Tourists | Fees, refunds | Admin, accountant | 10 years (tax/accounting — confirm) |
 | Reviews | Tourists | Trust | Public (first name + initial) | Until deleted by user/admin |
 
@@ -22,7 +25,7 @@ The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm 
 
 - **Consent:** explicit, separate consent for location during trips and for sharing with emergency contacts.
 - **Location:** collected only between trip start and end, or while SOS is active. Never in background otherwise.
-- **Data subject rights:** in-app "Download my data" (not built yet) and "Delete my account" (built: web account page and phone Profile). Deletion erases name, mobile, photo, birthday, address, emergency contact, favourites and notifications and unlinks the sign-in; bookings, payments, ledger and incident records stay, anonymised, as legal holds. It is refused while a booking, order, claim or cash-out is under way or credit is left (cash it out first). Staff, driver, guide and business accounts are closed by Kadao on request. Open: deleting the sign-in itself at the identity provider (Clerk), and retention periods for claim photos and permit files.
+- **Data subject rights:** in-app "Download my data" (built: a JSON file on the web account page; shared as text from the phone Profile) and "Delete my account" (built: web account page and phone Profile). Deletion erases name, mobile, photo, birthday, address, emergency contact, favourites and notifications and unlinks the sign-in; bookings, payments, ledger and incident records stay, anonymised, as legal holds. It is refused while a booking, order, claim or cash-out is under way or credit is left (cash it out first). Staff, driver, guide and business accounts are closed by Kadao on request. A Clerk sign-in is deleted at Clerk too when the deployment has `CLERK_SECRET_KEY`; a legacy email sign-in stays but no longer opens the old data. Open: retention for claim photos.
 - **Minimization:** analytics are event counts by tenant and role; no names, phones or precise locations.
 - **Processors:** list each vendor (backend, SMS, payments, error tracking) with data shared and region.
 - **Breach:** follow [incident-response.md](incident-response.md); NPC notification timelines confirmed by counsel.
