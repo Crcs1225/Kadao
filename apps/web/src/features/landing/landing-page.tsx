@@ -50,6 +50,9 @@ function Hero() {
         alt=""
         fill
         preload
+        // The LCP element: fetch it ahead of the scripts, which otherwise share the phone's bandwidth.
+        fetchPriority="high"
+        loading="eager"
         sizes="100vw"
         className="-z-20 object-cover object-[72%_center]"
       />
