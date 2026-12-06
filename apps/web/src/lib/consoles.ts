@@ -77,7 +77,7 @@ export const CONSOLES: ConsoleInfo[] = [
       "Edit versioned fare tables, booking fee, overtime and cutoff",
       "Set queue rules: accept window, free skips, tour rotation",
       "Reports, incidents, disputes and suspensions",
-      "Driver fee-share payouts and promo credit",
+      "Payouts to restaurants and resorts, drivers' fee shares and promo credit",
     ],
   },
   {

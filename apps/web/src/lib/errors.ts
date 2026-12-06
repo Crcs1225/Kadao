@@ -2,6 +2,8 @@ import { ConvexError } from "convex/values";
 
 /** Messages for typed Convex error codes, shared by every console. */
 const MESSAGES: Record<string, string> = {
+  nothing_to_settle: "This driver is not owed anything right now.",
+  settlement_amount_changed: "The amount owed changed (a trip finished meanwhile). Check the new amount and record again.",
   owner_account_not_found: "No active Kadao account in this town has that email or username. The owner signs up first (or accepts an invitation).",
   owner_has_resort: "That account already manages another resort.",
   driver_already_registered: "Your driver details are already on file.",

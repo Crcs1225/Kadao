@@ -304,3 +304,33 @@ export const recordCashout = idempotentMutation("refunds.recordCashout", {
     return requestId;
   },
 });
+
+/** At most ₱1,000 of promo credit at a time. */
+const PROMO_MAX = 100_000;
+
+/**
+ * Promo credit (for example a goodwill gesture after a bad trip). Only Kadao's booking fees can be paid
+ * with credit, and it can be cashed out like any credit, so the amount is capped. Audited; the
+ * customer is told.
+ */
+export const issuePromoCredit = idempotentMutation("refunds.issuePromoCredit", {
+  permission: "credit:issue_promo",
+  args: { account: v.string(), amount: v.number(), reason: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "credit:issue_promo");
+    const handle = args.account.trim().toLowerCase();
+    const customer = handle ? await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", handle)).unique() : null;
+    if (!customer || customer.tenantId !== me.tenantId || customer.suspended || !customer.roles.includes("tourist")) throw new ConvexError({ code: "profile_missing" });
+    if (customer._id === me._id) throw new ConvexError({ code: "own_cashout" });
+    if (!Number.isInteger(args.amount) || args.amount < 100 || args.amount > PROMO_MAX) throw new ConvexError({ code: "invalid_amount" });
+    const reason = cleanText(args.reason, "invalid_reason", 300, 3);
+    await appendCredit(ctx, { tenantId: me.tenantId, profileId: customer._id, kind: "credit_promo", amount: args.amount, ref: `promo:${me._id}` });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "credit.promo", entity: "profiles", entityId: customer._id, detail: `${peso(args.amount)}: ${reason}` });
+    await ctx.db.insert("notifications", {
+      tenantId: me.tenantId, profileId: customer._id, type: "system", title: "Kadao credit added",
+      body: `${peso(args.amount)} was added to your Kadao credit: ${reason}. It pays booking fees.`, bookingId: null, read: false,
+    });
+    return null;
+  },
+});
+
