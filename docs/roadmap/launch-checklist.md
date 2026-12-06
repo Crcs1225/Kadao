@@ -103,7 +103,7 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 | SEC-10 | Report photos: bind an upload to the reporter, and delete uploads whose report was never sent | Convex upload URLs are not tied to a user, so a report could reference another upload's ID (IDs are unguessable, so low risk), and a photo whose report failed stays in storage | Before public launch |
 | SEC-11 | LGU pilot metrics beyond 5,000 rows per status | The bookings-per-day chart reads by date and is exact; the completion and acceptance percentages read the newest 5,000 rows. Fine for the pilot; use an aggregate (e.g. `@convex-dev/aggregate`) for a whole season | When a tenant passes ~5,000 trips |
 | SEC-12 | Rate limits on uploads and username sign-ups | Any tourist can request unlimited report-photo upload URLs, and anyone can create username accounts (they get no profile, so no access, but they use storage). Add per-account limits (e.g. `@convex-dev/rate-limiter`) | Before public launch |
-| SEC-13 | Shared demo password on the public demo | Every demo login, including `admin` (which can reset all data), uses the same password. Fine for a private demo; rotate or remove demo logins before sharing the URL widely | Before sharing the demo URL publicly |
+| SEC-13 | Shared demo password on the public demo | Code fixed 2026-12-06: only the super admin can reset demo data, and admin, super admin, LGU and accountant demo logins use `DEMO_STAFF_PASSWORD` on a hosted demo. **Still to do on the live deployment:** set `DEMO_STAFF_PASSWORD`, then change the existing admin, superadmin and lgu passwords (they still accept the shared one) | Before sharing the demo URL publicly |
 
 ## 7. Demo shortcuts to replace before launch
 

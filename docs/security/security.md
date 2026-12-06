@@ -54,6 +54,11 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 | Cash-outs never edit credit directly | `refund:process` (admin, super admin, accountant); only `debit_cash_refund` ledger rows via `refunds.ts`, amount ≤ balance, transfer reference required, audited; account numbers shown only to refund staff and masked in the activity log |
 | Sales are read-only reports | `sales:view` (admin, super admin); no mutation in `convex/sales.ts`; payment references are shown shortened |
 | Admins read the activity log; nobody edits it | `audit:view` (admin, super admin); no mutation writes to `auditLog` except `audit()` |
+| Who manages whose account | Admins manage every account except admins and super admins; the super admin also manages (suspends, renames) admins; nobody manages a super admin or their own account (`canManage` in `adminUsers.ts`) |
+| Only the super admin resets demo data | `demo:reset` is a super-admin permission; the web proxy also refuses `/admin/demo` for other roles; still needs `DEMO_MODE=true` on the deployment |
+| Privileged demo logins never use the shared demo password on a hosted demo | Admin, super admin, LGU and accountant demo accounts use `DEMO_STAFF_PASSWORD` (or are not created); their one-click buttons are left out of production builds |
+| A changed payout account cannot redirect money quietly | `payouts.setAccount` holds payouts 48 h after a change (`payout_account_on_hold`) and notifies the owner and admins |
+| Browser hardening | Headers in `apps/web/next.config.ts`: `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`, HSTS, `nosniff`, a strict referrer policy and a permissions policy. A script-src CSP needs nonces first (Clerk, Convex, Next inline scripts) |
 
 ## Data protection
 

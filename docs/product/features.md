@@ -1,0 +1,81 @@
+# Kadao features (what is built)
+
+Owner: product · Last reviewed: 2026-12-06 · Status: Accepted
+
+What the app does today, by who uses it. The roadmap phase files hold the specs (AC and TCs); this page is the short map. Update it in the same PR as a feature.
+
+**Apps:** one web app (public site, tourist dashboard and every console) and one phone app for tourists, drivers and guides. The phone app is **paused** (2026-12-06): it builds and its tests run, but device checks wait in the [launch checklist §9](../roadmap/launch-checklist.md). **Payments** run on a demo gateway: GCash, Maya and card are simulated until a real provider is connected (C-08).
+
+## Public site (no sign-in)
+
+- Landing page with the services and what is open in the town (service launch controls).
+- Discover tourist spots; directories of resorts, restaurants (with menus) and local guides (profiles).
+- About, Terms, Privacy, Refunds and Cookies pages.
+- Rider delivery page: a restaurant's rider opens a secret link to see where to deliver and share their location.
+
+## Tourist (web dashboard and phone app)
+
+- **Account:** email sign-up and sign-in (Clerk on the web, with Google; legacy email and password), password reset, profile details and photo, emergency contact.
+- **Rides:** book a TODA ride now or for later, one-way or two-way (way back with its own fee); fare from the LGU-approved fare table; pay the booking fee (credit first), track the driver live, trip code, share location with the driver, rate the driver, report a problem, SOS.
+- **Late driver:** after the expected travel time plus grace, ask for another driver or cancel.
+- **Cancel and refunds:** a cancelled ride's fee goes back to the GCash or Maya it was paid with, or to Kadao credit if the tourist chooses; credit used comes back as credit.
+- **Tours:** browse tour packages and book them (offered to drivers through the tour rotation); overtime confirmed in the app.
+- **Stays:** browse resorts, rooms and availability, request or book a stay with an online deposit, promotions, cancel, ask for a deposit refund, review after the stay, request a driver pick-up through the resort.
+- **Restaurants:** browse menus, pre-order (dine-in, pickup or delivery) and pay online, follow the kitchen phases, cancel before cooking, event inquiries with a deposit, refund claims with photos (taken to Kadao within 7 days of a decline).
+- **Guides:** browse accredited guides, request a guide for a date, see requests.
+- **Wallet:** Kadao credit balance and history; cash-out requests to GCash, Maya or bank.
+- **Favorites** (stays, restaurants, dishes, tours, guides), **notifications** and booking history with receipts.
+- **Privacy:** download my data (JSON) and delete my account.
+
+## Driver (web and phone)
+
+- Check in at the terminal (code or QR), join the fair rotation queue, check out.
+- Receive offers with an accept window; accept or decline (free skips, then back of the line); missed offers in a row check the driver out.
+- Run the trip: start with the tourist's trip code, share GPS (screen kept awake), open the pickup or destination in Maps, end the trip, mark a no-show (after waiting, with location), give a trip back ("I can't make this pickup").
+- Earnings and activity for the day; ratings; updates.
+
+## Guide (web and phone)
+
+- Profile and certificate (expiry tracked), availability calendar, answer requests, complete bookings, reply to reviews.
+
+## Resort owner (web console)
+
+- Listing, photos and logo, location, rooms and rates, availability calendar (close nights), promotions, deposit percent, payout account, business permit upload (tier and expiry reminders).
+- Bookings: answer requests, manual bookings, complete stays, reply to inquiries; guest reviews and replies; driver pick-up requests; reports; updates.
+
+## Restaurant owner (web console)
+
+- Profile, opening hours, services (pre-orders, pickup, delivery, events), menu with photos and a sold-out switch, own delivery riders.
+- Orders through the kitchen phases (paged inbox), event inquiries and deposits, refund claims (refund, refunded in person, decline with photos).
+- **Payouts:** statement (earned, refunds owed, held, paid out, pending), per-order lines and payout history, payout account (a change holds payouts for 48 hours).
+
+## TODA dispatcher (web console)
+
+- Live queue board; check drivers in and out; assisted mode for drivers without smartphones (accept for them, start and end their trips, give a trip back).
+
+## Admin (web console)
+
+- Dashboard, analytics and sales (net booking fees, refunds, Kadao revenue, driver fee share; exports).
+- Refunds (cash-out queue, record cash-outs, balances, cancellations), payouts to restaurants (send, pause), stay refund requests.
+- Driver queue and verification, guides, resorts (tiers, permits), restaurants (approval).
+- Disputes (escalated restaurant claims), incidents and safety reports, SOS log.
+- Fare management (drafts go to the LGU), settings (queue, tours, restaurants, stays, guides, refunds), users (suspend, personal details with logged reveals), activity log.
+
+## Super admin (web console)
+
+- Everything the admin has, plus: Kadao fees per service (drafts go to the LGU), service launch controls, Platform Health, the data console (browse tables, edit reference data), suspending admins, and resetting demo data (demo deployments only).
+
+## LGU viewer (web console)
+
+- Read-only town dashboard (fare table in force, resorts by tier, bookings by day, no tourist names); approve or send back fare tables and Kadao fees.
+
+## Accountant (web console)
+
+- Cash-out queue: send (with transfer reference) or decline.
+
+## Behind the scenes
+
+- Fairness and money rules run on the server: rotation, skips, timeouts, quotes, fees, refunds, payouts (pure rules in `packages/core`).
+- Integer centavos everywhere; append-only credit ledger; idempotency keys on money mutations; audit log of staff actions.
+- Scheduled jobs: dispatch deadlines, order and event settlement, permit and certificate reminders, purging old SOS locations, stale trip points, unused uploads, idempotency keys and year-old claim photos.
+- Security: role permissions in `packages/core/src/roles.ts`, tenant isolation, upload checks and rate limits, browser security headers. See [security](../security/security.md) and [privacy](../security/privacy.md).

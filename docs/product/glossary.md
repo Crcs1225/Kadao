@@ -19,7 +19,7 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 | **Cutoff time** | Time a tour ends before overtime applies (example 5 pm). | `tours.cutoffTime` |
 | **Overtime** | Per-hour charge after cutoff, plus a return fee for far spots. Confirmed in app. | `overtimeCharge()` |
 | **Deposit** | ~30% paid online on advance bookings; applied or kept by cancellation rules. | `depositPercent` |
-| **Credit** | In-app balance from cancellations, approved refunds or promos. Never bought. | `LedgerEntry` |
+| **Credit** | In-app balance from promos, approved refunds and cancellations the tourist chose to take as credit (a cancelled fee goes back to GCash or Maya by default). Never bought. | `LedgerEntry` |
 | **Verification tier** | Resort trust level: `verified`, `pending`, `unverified`. Only verified can book online. | `VerificationTier` |
 | **Fare table version** | An immutable, dated set of fares. Only LGU-approved versions are in force. | `FareTableVersion` |
 | **Trip code** | Short code / QR the tourist shows to start or end a trip offline. | `trip_code` |
@@ -31,7 +31,7 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 | **Centavos** | All money is integer centavos. ₱1 = 100. | `Centavos` |
 | **Super admin** | Admin with the data console: browses every table (personal fields hidden until revealed), edits only reference data. Granted only by a server command. | `super_admin` |
 | **Activity log** | Append-only record of admin and system actions (who, what, before/after). Shown to admins at `/admin/activity`. | `auditLog`, `audit()` |
-| **Net booking fees** | Booking fees (and deposits) charged online, with credit or by a resort, minus those refunded to credit. Kadao's sales. Cash fares are never sales. | `SalesTotals.netFees` |
+| **Net booking fees** | Booking fees (and deposits) charged online, with credit or by a resort, minus those refunded (to the original method or to credit). Kadao's sales. Cash fares are never sales. | `SalesTotals.netFees` |
 | **Kadao revenue** | Kadao's part of the fee once a trip is completed (or the tourist did not show), plus fees kept on cancelled resort pick-ups. | `SalesTotals.platformRevenue`, `saleRevenue()` |
 | **Cash-out** | Paying a customer's in-app credit back in cash to their own GCash, Maya or bank account. For now sent by hand; staff record the transfer reference. | `refundRequests`, `debit_cash_refund` |
 | **Reference data** | Data with no money, fairness or trip rules: destinations, terminals, tours, resorts, rooms, notifications. The only data the data console can change. | `data.ts` `TABLES` |

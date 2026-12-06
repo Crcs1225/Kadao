@@ -8,7 +8,7 @@ import { requirePermission } from "./lib/auth";
 import { DAY_MS, localDate } from "./lib/time";
 
 /**
- * Sales reports for admins and super admins: booking fees collected online, refunds to credit,
+ * Sales reports for admins and super admins: booking fees collected online, refunds (to the original method or credit),
  * Kadao's revenue and drivers' fee shares. Read-only: payments are never edited here (refunds
  * go through the cancellation and accountant flows so the ledger stays consistent).
  * The rules live in packages/core/src/sales.ts.

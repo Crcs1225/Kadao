@@ -51,7 +51,7 @@ it("totals fees, refunds and revenue from paid bookings, ignoring failed payment
   expect(s.totals).toMatchObject({
     paidBookings: 3,
     feesCharged: 3000,
-    refundedToCredit: 1000,
+    refunded: 1000,
     netFees: 2000,
     pendingFees: 1000,
     platformRevenue: 500,
