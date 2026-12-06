@@ -1,7 +1,8 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission, requireProfile } from "./lib/auth";
@@ -159,28 +160,43 @@ export const overview = query({
   },
 });
 
-/** Everyone holding credit, largest balance first, with how to contact them. */
+/** Everyone holding credit, largest balance first, with how to contact them (reads profiles by balance, not the ledger). */
 export const balances = query({
   args: { search: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "refund:process");
-    // Newest entries first: the first row per account is its latest activity.
-    const entries = await ctx.db.query("ledgerEntries").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).order("desc").take(5000);
-    const lastActivity = new Map<Id<"profiles">, number>();
-    for (const e of entries) if (!lastActivity.has(e.profileId)) lastActivity.set(e.profileId, e._creationTime);
+    const holders = await ctx.db.query("profiles").withIndex("by_tenantId_and_creditBalance", (q) => q.eq("tenantId", me.tenantId).gt("creditBalance", 0))
+      .order("desc").take(MAX_LIST + 1);
     const needle = args.search?.trim().toLowerCase();
     const rows = [];
-    for (const [profileId, at] of lastActivity) {
-      const balance = await availableCredit(ctx, profileId);
-      if (balance <= 0) continue;
-      const p = await ctx.db.get("profiles", profileId);
+    for (const p of holders.slice(0, MAX_LIST)) {
       const c = contact(p);
-      if (needle && ![c.name, c.phone ?? "", c.email ?? "", p?.username ?? ""].some((x) => x.toLowerCase().includes(needle))) continue;
-      const open = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", profileId)).filter((q) => q.eq(q.field("status"), "requested")).first();
-      rows.push({ profileId, ...c, balance, lastActivity: at, openRequestId: open?._id ?? null });
-      if (rows.length >= MAX_LIST) break;
+      if (needle && ![c.name, c.phone ?? "", c.email ?? "", p.username].some((x) => x.toLowerCase().includes(needle))) continue;
+      const open = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", p._id)).filter((q) => q.eq(q.field("status"), "requested")).first();
+      rows.push({ profileId: p._id, ...c, balance: p.creditBalance ?? 0, lastActivity: p.creditUpdatedAt ?? p._creationTime, openRequestId: open?._id ?? null });
     }
-    return { rows: rows.sort((a, b) => b.balance - a.balance), total: rows.reduce((sum, r) => sum + r.balance, 0), limited: entries.length >= 5000 };
+    return { rows, total: rows.reduce((sum, r) => sum + r.balance, 0), limited: holders.length > MAX_LIST };
+  },
+});
+
+/**
+ * One-time backfill of profiles.creditBalance for accounts whose credit predates it. Run from the
+ * Convex dashboard or CLI (`npx convex run refunds:backfillCreditBalances`); it continues on its own.
+ */
+export const backfillCreditBalances = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  returns: v.null(),
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query("profiles").paginate({ numItems: 200, cursor: cursor ?? null });
+    for (const p of page.page) {
+      if (p.creditBalance !== undefined) continue;
+      const latest = await ctx.db.query("ledgerEntries").withIndex("by_profileId", (q) => q.eq("profileId", p._id)).order("desc").first();
+      if (!latest) continue;
+      const balance = await availableCredit(ctx, p._id);
+      await ctx.db.patch("profiles", p._id, { creditBalance: balance, creditUpdatedAt: latest._creationTime });
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.refunds.backfillCreditBalances, { cursor: page.continueCursor });
+    return null;
   },
 });
 

@@ -1,8 +1,9 @@
 import { expect, it, vi } from "vitest";
 
 import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { appendCredit } from "./lib/ledger";
 
 const gcash = { method: "gcash" as const, accountName: "Marc Dela Cruz", accountNumber: "09171234567" };
 
@@ -10,7 +11,7 @@ const gcash = { method: "gcash" as const, accountName: "Marc Dela Cruz", account
 async function giveCredit(t: TestBackend, amount: number) {
   return await t.run(async (ctx) => {
     const tourist = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
-    await ctx.db.insert("ledgerEntries", { tenantId: tourist.tenantId, profileId: tourist._id, kind: "credit_cancellation", amount, ref: "test-cancel", balanceAfter: amount });
+    await appendCredit(ctx, { tenantId: tourist.tenantId, profileId: tourist._id, kind: "credit_cancellation", amount, ref: "test-cancel" });
     return tourist._id;
   });
 }
@@ -98,7 +99,7 @@ it("lists credit balances with contact details and paid bookings that were cance
     const base = { tenantId: tenant._id, terminalId: terminal._id, touristId: tourist._id, driverId: null, kind: "ride" as const, status: "cancelled" as const, pickup: "Terminal", destinationSlug: "patar", tourId: null, quote };
     const paid = await ctx.db.insert("bookings", { ...base, tripCode: "R-1" });
     await ctx.db.insert("payments", { tenantId: tenant._id, bookingId: paid, profileId: tourist._id, method: "gcash", amount: 600, creditApplied: 400, reference: "R-1", status: "paid" });
-    await ctx.db.insert("ledgerEntries", { tenantId: tenant._id, profileId: tourist._id, kind: "credit_cancellation", amount: 1000, ref: paid, balanceAfter: 1000 });
+    await appendCredit(ctx, { tenantId: tenant._id, profileId: tourist._id, kind: "credit_cancellation", amount: 1000, ref: paid });
     const resortPaid = await ctx.db.insert("bookings", { ...base, tripCode: "R-2" });
     await ctx.db.insert("payments", { tenantId: tenant._id, bookingId: resortPaid, profileId: tourist._id, method: "resort", amount: 1000, creditApplied: 0, reference: "R-2", status: "paid" });
     await ctx.db.insert("bookings", { ...base, tripCode: "R-3" }); // never paid
@@ -144,3 +145,19 @@ it("an open cash-out request older than 30 days still blocks a second one", asyn
     vi.useRealTimers();
   }
 });
+
+it("the balances list reads each account's kept balance; a backfill fills older accounts", async () => {
+  const t = await seededBackend();
+  const admin = await signInAs(t, "admin");
+  const touristId = await t.run(async (ctx) => {
+    const tourist = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
+    // Credit from before the kept balance existed: only the ledger knows it.
+    await ctx.db.insert("ledgerEntries", { tenantId: tourist.tenantId, profileId: tourist._id, kind: "credit_promo", amount: 2500, ref: "old", balanceAfter: 2500 });
+    return tourist._id;
+  });
+  expect((await admin.query(api.refunds.balances, {})).rows.find((r) => r.profileId === touristId)).toBeUndefined();
+  await t.mutation(internal.refunds.backfillCreditBalances, {});
+  await t.finishAllScheduledFunctions(() => {});
+  expect((await admin.query(api.refunds.balances, {})).rows.find((r) => r.profileId === touristId)).toMatchObject({ balance: 2500 });
+});
+

@@ -35,5 +35,8 @@ export async function appendCredit(
   const previous = previousBalance ?? await availableCredit(ctx, entry.profileId);
   const totals: LedgerAmount[] = [{ kind: "credit_promo", amount: previous }];
   assertCanAppend(totals, entry);
-  await ctx.db.insert("ledgerEntries", { ...entry, balanceAfter: previous + balance([entry]) });
+  const after = previous + balance([entry]);
+  await ctx.db.insert("ledgerEntries", { ...entry, balanceAfter: after });
+  // The staff balances list reads this instead of scanning the ledger.
+  await ctx.db.patch("profiles", entry.profileId, { creditBalance: after, creditUpdatedAt: Date.now() });
 }
