@@ -211,6 +211,8 @@ export default defineSchema({
     birthday: v.optional(v.string()),
     address: v.optional(v.object({ street: v.string(), city: v.string(), province: v.string() })),
     emergencyContact: v.optional(v.object({ name: v.string(), relationship: v.string(), phone: v.string() })),
+    /** Set when the person deleted their account: personal details were erased and the sign-in unlinked. */
+    deletedAt: v.optional(v.number()),
   })
     .index("by_userId", ["userId"])
     .index("by_clerkTokenIdentifier", ["clerkTokenIdentifier"])
@@ -562,6 +564,8 @@ export default defineSchema({
     payoutAccount: v.optional(v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() })),
     /** P2-15: payouts paused by the admin (for example during a dispute). */
     payoutsPaused: v.optional(v.object({ reason: v.string(), at: v.number(), by: v.id("profiles") })),
+    /** When the owner last changed the payout account: payouts wait a while after a change (account takeover). */
+    payoutAccountChangedAt: v.optional(v.number()),
     ownerId: v.union(v.id("profiles"), v.null()),
     name: v.string(),
     description: v.string(),
@@ -673,7 +677,8 @@ export default defineSchema({
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_chargeId", ["chargeId"])
-    .index("by_businessId", ["business.id"]),
+    .index("by_businessId", ["business.id"])
+    .index("by_businessId_and_status", ["business.id", "status"]),
 
   /**
    * P2-15: money paid out to a business's own account (demo gateway: recorded, not sent). Each payout
@@ -690,6 +695,10 @@ export default defineSchema({
     account: v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() }),
     reference: v.string(),
     sentBy: v.id("profiles"),
+    /** 1 for the business's first payout, then 2, 3, … */
+    sequence: v.optional(v.number()),
+    /** All payouts to the business so far, this one included (statements read only the latest). */
+    runningTotals: v.optional(v.object({ amount: v.number(), gross: v.number(), deductions: v.number() })),
   })
     .index("by_businessId", ["business.id"])
     .index("by_tenantId", ["tenantId"]),
@@ -719,7 +728,8 @@ export default defineSchema({
   })
     .index("by_tenantId", ["tenantId"])
     .index("by_profileId", ["profileId"])
-    .index("by_businessId", ["business.id"]),
+    .index("by_businessId", ["business.id"])
+    .index("by_businessId_and_status_and_payoutId", ["business.id", "status", "payoutId"]),
 
   /** P2-13: a table booking with pre-ordered dishes, paid in full online through the gateway. */
   restaurantOrders: defineTable({

@@ -2,6 +2,41 @@ import { ConvexError } from "convex/values";
 
 /** Messages for typed Convex error codes, shared by every console. */
 const MESSAGES: Record<string, string> = {
+  payout_account_on_hold: "The restaurant changed its payout account less than 48 hours ago. Payouts wait until the hold ends; check the change with the owner first.",
+  account_needs_staff: "Staff, driver, guide and business accounts are closed by Kadao. Contact Kadao to close yours.",
+  account_has_active_bookings: "Finish or cancel your rides, orders, stays, tours and events that are still under way first.",
+  account_has_open_claims: "Wait until your open refund claims and cash-out requests are decided.",
+  account_has_credit: "You still have Kadao credit. Cash it out first so you do not lose it.",
+  driver_not_found: "That driver was not found.",
+  event_id_already_used: "This action was already recorded.",
+  identity_already_linked: "This sign-in is already linked to another Kadao account.",
+  inquiry_only: "This place takes event inquiries only. Send an inquiry instead.",
+  invalid_clerk_identity: "We could not check your sign-in. Sign in again.",
+  invalid_dates: "Check the dates and try again.",
+  invalid_idempotency_key: "This request could not be sent. Try again.",
+  invalid_location_session: "Location sharing stopped. Open the trip again to share it.",
+  invalid_manual_guest: "Enter the guest's name and a phone number.",
+  invalid_stay_photo: "Use JPG, PNG or WebP photos under 5 MB.",
+  invalid_trip_location: "Your location looks wrong. Check that location is on and try again.",
+  invalid_upload_file: "This file cannot be used. Choose a JPG, PNG or WebP photo (or a PDF for permits) under the size limit.",
+  no_fare_table_in_force: "Fares are not set yet for this day. Try again later.",
+  no_settings_in_force: "Bookings are not open yet for this day. Try again later.",
+  no_terminal: "The TODA terminal is not set up yet.",
+  not_an_assisted_trip: "This trip is run by the driver in the app, not by the dispatcher.",
+  pickup_requires_guest_account: "The guest needs a Kadao account for a pick-up request.",
+  queue_missing: "The queue is not set up yet. Ask the TODA dispatcher.",
+  role_not_held: "Your account does not have that role.",
+  settings_version_not_found: "That settings version was not found.",
+  spot_not_found: "That place was not found.",
+  stay_gallery_limit: "The gallery is full. Remove a photo first.",
+  tenant_already_initialized: "This town is already set up.",
+  tenant_not_found: "This town is not on Kadao yet.",
+  too_many_pending_uploads: "Too many photos waiting to be used. Finish or cancel what you started, then try again.",
+  trip_location_unavailable: "Location sharing is only on during an accepted or ongoing trip.",
+  unknown_resort: "That place was not found.",
+  upload_not_owned: "That photo could not be used. Upload it again.",
+  username_missing: "This account has no email or username. Contact Kadao.",
+  verified_email_required: "Verify your email address first, then sign in again.",
   favorite_driver_unavailable: "This driver is no longer available.",
   driver_favorite_limit: "You can save up to 12 drivers. Remove a favorite first.",
   invalid_account_name: "Enter a display name between 1 and 80 characters.",
@@ -215,6 +250,9 @@ const MESSAGES: Record<string, string> = {
 /** A message written for the user (client-side checks such as file type or size), shown as is. */
 export class UserFacingError extends Error {}
 
+/** The message for a backend error code (for codes a query returns rather than throws). */
+export const messageForCode = (code: string) => MESSAGES[code] ?? "Something went wrong. Try again.";
+
 export function errorText(e: unknown): string {
   if (e instanceof ConvexError && typeof e.data === "object" && e.data && "code" in e.data) {
     const data = e.data as { code: string; setting?: string; min?: number; max?: number; fields?: unknown };
@@ -246,7 +284,7 @@ export function errorText(e: unknown): string {
       const problem = (e.data as { problem?: string }).problem;
       return `“${data.setting}”: ${problem ?? `out of range${data.min !== undefined ? ` (${data.min}–${data.max})` : ""}`}`;
     }
-    return MESSAGES[data.code] ?? data.code;
+    return MESSAGES[data.code] ?? "Something went wrong. Try again.";
   }
   if (e instanceof UserFacingError) return e.message;
   if (e instanceof Error && !(e instanceof ConvexError) && e.message.startsWith("Enter ")) return e.message;

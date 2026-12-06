@@ -71,7 +71,6 @@ const ADMIN_PERMISSIONS: readonly Permission[] = [
   "payout:manage",
   "credit:issue_promo",
   "report:view_lgu",
-  "demo:reset",
   "audit:view",
   "sales:view",
   "refund:process",
@@ -85,7 +84,8 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
   restaurant: ["restaurant:manage_listing"],
   toda_dispatcher: ["queue:view", "queue:check_in", "offer:respond_for_driver"],
   admin: ADMIN_PERMISSIONS,
-  super_admin: [...ADMIN_PERMISSIONS, "data:browse", "data:edit", "fees:edit"],
+  /** Only the super admin may wipe and re-seed demo data: an ordinary admin account must never erase a town. */
+  super_admin: [...ADMIN_PERMISSIONS, "data:browse", "data:edit", "fees:edit", "demo:reset"],
   lgu_viewer: ["report:view_lgu", "fees:approve", "fares:approve"],
   accountant: ["refund:process"],
 };

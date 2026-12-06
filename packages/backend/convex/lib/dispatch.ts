@@ -17,6 +17,7 @@ import { audit } from "./audit";
 import { cancelReturnLeg, notify, refundToCredit } from "./booking";
 import { configToday, settingsInForce } from "./tenant";
 import { DAY_MS, localDate } from "./time";
+import { notifyActiveRoles } from "./notify";
 
 /** Offer rounds and the dispatch window are tenant settings (queue.maxOfferRounds, dispatchWaitMinutes). */
 export async function scheduleDispatchDeadline(ctx: MutationCtx, bookingId: Id<"bookings">) {
@@ -252,11 +253,7 @@ export async function recordDriverStrike(ctx: MutationCtx, booking: Doc<"booking
   if (!driverCancelsNeedReview(strikes, queue.driverAlertStrikes)) return;
   const profile = await ctx.db.get("profiles", driver.profileId);
   const body = `${profile?.name ?? "A driver"} (${driver.plate}) cancelled or missed ${strikes} accepted trips in the last ${queue.driverAlertDays} days. Review them in Drivers.`;
-  for await (const p of ctx.db.query("profiles").withIndex("by_tenantId", (q) => q.eq("tenantId", booking.tenantId))) {
-    if (p.roles.includes("admin") && !p.suspended) {
-      await ctx.db.insert("notifications", { tenantId: booking.tenantId, profileId: p._id, type: "system", title: "Driver cancels to review", body, bookingId: null, read: false });
-    }
-  }
+  await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], "Driver cancels to review", body);
 }
 
 /** Tell a driver something about their own trip or place in line. */

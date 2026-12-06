@@ -17,7 +17,7 @@ For presenting Kadao to TODA officers, the LGU and partners. Written so someone 
 
 Password for every demo account: `Bolinao-Demo-2026`. Use separate browsers or private windows for the laptop tabs (each tab needs its own sign-in).
 
-1. Admin tab → **Demo data → Reset demo data**.
+1. Super admin → **Demo data → Reset demo data**.
 2. Phone B: type terminal code **`BLN-T1`** → **Check in**. The dispatcher tab shows Ricardo in the ride and tour lines.
 3. Dispatcher tab: under *Off duty*, press **Check in** next to **Ben Aquino** (no smartphone).
 
@@ -75,7 +75,7 @@ Optional: on Phone A, *Booking Confirmed* shows Ben, his plate and the **trip co
 
 Ask TODA for: joining, the fare table, the booking fee and split, free skips per day. Ask the LGU for: the approval route for fares and fees, permit data for resorts.
 
-**After the demo:** Admin → **Reset demo data**.
+**After the demo:** Super admin → **Reset demo data**.
 
 ## If something goes wrong
 

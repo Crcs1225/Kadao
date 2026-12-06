@@ -45,6 +45,7 @@ export function PayoutsPanel() {
                         {r.paused ? <Pill tone="danger">Paused</Pill> : null}
                         {r.openDisputes ? <Pill tone="warning">{r.openDisputes} open dispute{r.openDisputes === 1 ? "" : "s"}</Pill> : null}
                         {!r.hasAccount ? <Pill>No payout account</Pill> : null}
+                        {r.accountOnHoldUntil ? <Pill tone="warning">Account changed · on hold until {holdLabel(r.accountOnHoldUntil)}</Pill> : null}
                         {!r.totals.reconciles ? <Pill tone="danger">Does not balance</Pill> : null}
                       </span>
                     </td>
@@ -76,7 +77,7 @@ function RestaurantPayout({ restaurantId, row }: { restaurantId: Id<"restaurants
   const [confirming, setConfirming] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   if (!s) return <PageLoading />;
-  const canSend = !s.paused && !!s.account && s.totals.pending > 0;
+  const canSend = !s.paused && !!s.account && !s.accountOnHoldUntil && s.totals.pending > 0;
 
   return (
     <div className="space-y-6">
@@ -127,3 +128,5 @@ function RestaurantPayout({ restaurantId, row }: { restaurantId: Id<"restaurants
     </div>
   );
 }
+
+const holdLabel = (at: number) => new Date(at).toLocaleString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });

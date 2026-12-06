@@ -16,11 +16,14 @@ Set the demo settings **before** the first deploy. Without `DEMO_MODE=true`, a c
 
 ```sh
 npx convex env set DEMO_MODE true --prod                                    # demo only: "Reset demo data", and lets the demo run without a domain
+npx convex env set DEMO_STAFF_PASSWORD '<12+ characters, kept private>' --prod  # admin, superadmin, lgu, accountant logins
 npx convex env set SITE_URL https://<your-vercel-app>.vercel.app --prod
 npx convex deploy
 npx convex run seed:run --prod
 npx convex run seed:demoAccounts --prod
 ```
+
+**Staff demo logins.** The shared demo password is in the source and, with demo logins on, in the web bundle. On a hosted demo the **admin, superadmin, lgu and accountant** logins therefore use `DEMO_STAFF_PASSWORD` instead; without it `seed:demoAccounts` skips them (listed under `skipped`). The web demo buttons show only the other roles in a production build; type the staff username and password to sign in. Accounts created before this change keep the shared password: change it from each account's settings page. Only the super admin can reset demo data.
 
 **No domain yet (the current plan):** that is enough. The apps detect that email is not set up and hide "Create account" and "Forgot password"; every demo flow uses the username accounts.
 
@@ -54,7 +57,7 @@ Share the APK link with the demo phones (allow "install unknown apps"). Expo Go 
 
 ## 4. Before each presentation
 
-1. Admin console → **Demo data → Reset demo data** (< 1 s).
+1. Super admin console → **Demo data → Reset demo data** (< 1 s).
 2. On each phone, sign in again if the app shows a stale screen.
 3. Follow the [demo script](script.md).
 

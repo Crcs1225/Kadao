@@ -53,13 +53,13 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Kadao shares your location only when you press SOS, so your contact can find you."
+          "locationWhenInUsePermission": "Kadao uses your location while the app is open during a ride you are on, so your driver or passenger can find you, and when you press SOS, so your contact can find you."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Kadao attaches a photo to a report only if you choose one.",
+          "photosPermission": "Kadao uses only the photos you choose: for your profile, a safety report or a refund claim.",
           "cameraPermission": "Kadao uses your camera to scan the TODA terminal check-in QR code."
         }
       ]

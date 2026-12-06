@@ -90,8 +90,10 @@ export const request = idempotentMutation("refunds.request", {
     if (me.activeRole !== "tourist") throw new ConvexError({ code: "forbidden" });
     assertAmount(args.amount, await availableCredit(ctx, me._id));
     const reason = cleanText(args.reason, "invalid_reason", 500, 3);
+    // Any open request, however old: a request outside the recent window must still block a second one.
+    const open = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).filter((q) => q.eq(q.field("status"), "requested")).first();
+    if (open) throw new ConvexError({ code: "refund_already_open" });
     const recent = await recentRequests(ctx, me._id, Date.now());
-    if (recent.some((r) => r.status === "requested")) throw new ConvexError({ code: "refund_already_open" });
     return await ctx.db.insert("refundRequests", {
       tenantId: me.tenantId, profileId: me._id, amount: args.amount, reason, payout: cleanPayout(args.payout),
       status: "requested", source: "customer", flagged: recent.length >= (await configToday(ctx, me.tenantId)).refunds.cashOutsBeforeFlag,

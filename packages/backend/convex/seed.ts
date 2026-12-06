@@ -23,6 +23,20 @@ const DRIVER_NAMES = [
 
 export const DEMO_PASSWORD = "Bolinao-Demo-2026";
 
+/**
+ * Demo accounts that can read personal details, move money, approve fees or wipe data. On a hosted
+ * demo they never use the shared password (it is in the source and, with demo logins on, in the web
+ * bundle): they use DEMO_STAFF_PASSWORD from the deployment's env, or are not created at all.
+ */
+export const PRIVILEGED_DEMO_USERNAMES = ["admin", "superadmin", "lgu", "accountant"] as const;
+
+/** The password a demo login gets, or null when a privileged one has no staff password on this deployment. */
+export function demoPasswordFor(username: string, local: boolean): string | null {
+  if (local || !(PRIVILEGED_DEMO_USERNAMES as readonly string[]).includes(username)) return DEMO_PASSWORD;
+  const staff = env.DEMO_STAFF_PASSWORD ?? "";
+  return staff.length >= 12 && staff !== DEMO_PASSWORD ? staff : null;
+}
+
 /** Bundled sample photos (apps/web/public/restaurant-demo, credits in CREDITS.md there). */
 const RESTAURANT_PHOTOS: Record<string, string> = { "Kubo sa Dagat": "kubo-sa-dagat", "Lighthouse Grill": "lighthouse-grill", "Bolinao Bay Pavilion": "bolinao-bay-pavilion" };
 const DISH_PHOTOS: Record<string, string> = {
@@ -1038,8 +1052,9 @@ export const linkProfile = internalMutation({
  */
 export const demoAccounts = internalAction({
   args: { usernames: v.optional(v.array(v.string())) },
-  handler: async (ctx, args): Promise<{ created: number; existing: number; conflicts: string[]; rateLimited: string[] }> => {
-    if (!/^http:\/\/(?:localhost|127\.0\.0\.1)(?::|\/|$)/.test(env.CONVEX_CLOUD_URL) && env.DEMO_MODE !== "true") {
+  handler: async (ctx, args): Promise<{ created: number; existing: number; conflicts: string[]; rateLimited: string[]; skipped: string[] }> => {
+    const local = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::|\/|$)/.test(env.CONVEX_CLOUD_URL);
+    if (!local && env.DEMO_MODE !== "true") {
       throw new Error("Demo accounts are disabled on this deployment.");
     }
     const eligible = await ctx.runMutation(internal.seed.seededUsernames, {});
@@ -1049,13 +1064,20 @@ export const demoAccounts = internalAction({
     const conflicts: string[] = [];
     // Sign-in attempts are rate-limited per account; those names are not conflicts, just "try again shortly".
     const rateLimited: string[] = [];
+    // Privileged logins without DEMO_STAFF_PASSWORD on a hosted demo.
+    const skipped: string[] = [];
     for (const username of usernames) {
-      const r = await ctx.runMutation(internal.auth.provisionUsernameAccount, { username, password: DEMO_PASSWORD });
+      const password = demoPasswordFor(username, local);
+      if (password === null) {
+        skipped.push(username);
+        continue;
+      }
+      const r = await ctx.runMutation(internal.auth.provisionUsernameAccount, { username, password });
       if (r.status === "complete") {
         created++;
       } else if (r.userError.error === "USERNAME_TAKEN") {
         // Only adopt an existing account if it really is the demo account (demo password works).
-        const check = await ctx.runMutation(api.auth.signInWithUsernamePassword, { username, password: DEMO_PASSWORD });
+        const check = await ctx.runMutation(api.auth.signInWithUsernamePassword, { username, password });
         if (check.status !== "complete") {
           if (check.userError.error === "RATE_LIMITED") rateLimited.push(`${username} (retry in ${Math.ceil(check.userError.retryAfterMs / 1000)} s)`);
           else conflicts.push(username);
@@ -1068,7 +1090,7 @@ export const demoAccounts = internalAction({
       const userId = await ctx.runQuery(components.authUsername.public.getUserIdByUsername, { username });
       if (userId) await ctx.runMutation(internal.seed.linkProfile, { username, userId });
     }
-    return { created, existing, conflicts, rateLimited };
+    return { created, existing, conflicts, rateLimited, skipped };
   },
 });
 

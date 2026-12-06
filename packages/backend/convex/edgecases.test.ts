@@ -1,5 +1,5 @@
 import { pesos } from "@kadao/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { manilaAt, seededBackend, signInAs, signUpTourist } from "../test/helpers";
 import { api, internal } from "./_generated/api";
@@ -233,5 +233,23 @@ describe("versioned fares", () => {
     const t = await seededBackend();
     const q = await t.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate: "2026-12-01", destinationSlug: "patar", advance: true });
     expect(q.deposit).toBe(pesos(18));
+  });
+});
+
+describe("hosted demo: privileged logins never use the shared password", () => {
+  it("admin, super admin and LGU demo logins are skipped without DEMO_STAFF_PASSWORD and never accept the shared one", async () => {
+    vi.stubEnv("DEMO_STAFF_PASSWORD", undefined);
+    try {
+      const t = await seededBackend();
+      const r = await t.action(internal.seed.demoAccounts, { usernames: ["admin", "superadmin", "lgu", "driver01"] });
+      expect(r.skipped).toEqual(["admin", "superadmin", "lgu"]);
+      expect(r.created).toBe(1);
+      for (const username of ["admin", "superadmin", "lgu"]) {
+        const signIn = await t.mutation(api.auth.signInWithUsernamePassword, { username, password: "Bolinao-Demo-2026" });
+        expect(signIn.status).toBe("error");
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

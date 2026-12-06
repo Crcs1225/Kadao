@@ -22,7 +22,7 @@ The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm 
 
 - **Consent:** explicit, separate consent for location during trips and for sharing with emergency contacts.
 - **Location:** collected only between trip start and end, or while SOS is active. Never in background otherwise.
-- **Data subject rights:** in-app "Download my data" and "Delete my account" (with legal holds for ledger/incident records).
+- **Data subject rights:** in-app "Download my data" (not built yet) and "Delete my account" (built: web account page and phone Profile). Deletion erases name, mobile, photo, birthday, address, emergency contact, favourites and notifications and unlinks the sign-in; bookings, payments, ledger and incident records stay, anonymised, as legal holds. It is refused while a booking, order, claim or cash-out is under way or credit is left (cash it out first). Staff, driver, guide and business accounts are closed by Kadao on request. Open: deleting the sign-in itself at the identity provider (Clerk), and retention periods for claim photos and permit files.
 - **Minimization:** analytics are event counts by tenant and role; no names, phones or precise locations.
 - **Processors:** list each vendor (backend, SMS, payments, error tracking) with data shared and region.
 - **Breach:** follow [incident-response.md](incident-response.md); NPC notification timelines confirmed by counsel.

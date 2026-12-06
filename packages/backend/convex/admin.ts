@@ -7,6 +7,7 @@ import { env, mutation, query, type MutationCtx, type QueryCtx } from "./_genera
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
+import { notifyActiveRoles } from "./lib/notify";
 import { takeDriverOffDuty } from "./lib/dispatch";
 import { ridePlaces, routeEntries, terminalPlace } from "./lib/rideRoutes";
 import { enabledServices, fareTableFor, settingsInForce } from "./lib/tenant";
@@ -308,13 +309,8 @@ export const rejectFareTable = mutation({
   },
 });
 
-async function notifyAdmins(ctx: MutationCtx, tenantId: Id<"tenants">, title: string, body: string) {
-  for await (const p of ctx.db.query("profiles").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId))) {
-    if ((p.roles.includes("admin") || p.roles.includes("super_admin")) && !p.suspended) {
-      await ctx.db.insert("notifications", { tenantId, profileId: p._id, type: "system", title, body, bookingId: null, read: false });
-    }
-  }
-}
+const notifyAdmins = (ctx: MutationCtx, tenantId: Id<"tenants">, title: string, body: string) =>
+  notifyActiveRoles(ctx, tenantId, ["admin", "super_admin"], title, body);
 
 // ───────────────────────── verification ─────────────────────────
 

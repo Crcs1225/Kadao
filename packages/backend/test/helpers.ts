@@ -12,6 +12,9 @@ import schema from "../convex/schema";
 const modules = import.meta.glob(["../convex/**/*.ts", "!../convex/**/*.test.ts"]);
 
 export const DEMO_PASSWORD = "Bolinao-Demo-2026";
+/** DEMO_STAFF_PASSWORD in vitest.config.ts: the privileged demo logins' password. */
+export const STAFF_DEMO_PASSWORD = "Staff-Demo-Test-2026";
+const PRIVILEGED = new Set(["admin", "superadmin", "lgu", "accountant"]);
 
 /** Test backend with the Convex Auth components registered. */
 export function emptyBackend() {
@@ -33,7 +36,7 @@ export async function seededBackend() {
 export type TestBackend = Awaited<ReturnType<typeof seededBackend>>;
 
 /** Sign in as a seeded demo account (`tourist`, `driver01`, `dispatcher`, …). */
-export async function signInAs(t: TestBackend, username: string, password = DEMO_PASSWORD) {
+export async function signInAs(t: TestBackend, username: string, password = PRIVILEGED.has(username) ? STAFF_DEMO_PASSWORD : DEMO_PASSWORD) {
   const seeded = await t.run((ctx) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", username)).unique());
   if (seeded && seeded.userId === null) await t.action(internal.seed.demoAccounts, { usernames: [username] });
   const signedIn = await t.mutation(api.auth.signInWithUsernamePassword, { username, password });
