@@ -173,7 +173,7 @@ export const platformHealth = query({
 });
 
 export const setupDispatch = mutation({
-  args: { terminal: v.optional(v.object({ name: v.string(), code: v.string() })) },
+  args: { terminal: v.optional(v.object({ name: v.string(), code: v.string(), lat: v.number(), lng: v.number() })) },
   returns: v.null(),
   handler: async (ctx, { terminal }) => {
     const actor = await requirePermission(ctx, "data:edit");
@@ -185,7 +185,11 @@ export const setupDispatch = mutation({
       const name = terminal.name.trim();
       const code = terminal.code.trim().toUpperCase();
       if (!name || name.length > 80 || !/^[A-Z0-9-]{3,32}$/.test(code)) throw new ConvexError({ code: "invalid_terminal_setup" });
-      terminalId = await ctx.db.insert("terminals", { tenantId: actor.tenantId, name, code });
+      const { lat, lng } = terminal;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+        throw new ConvexError({ code: "invalid_terminal_setup" });
+      }
+      terminalId = await ctx.db.insert("terminals", { tenantId: actor.tenantId, name, code, location: { lat, lng } });
     }
     if (!terminalId) throw new ConvexError({ code: "terminal_missing" });
     const activeTerminalId = terminalId;
@@ -275,13 +279,33 @@ export const settingsPage = query({
   },
 });
 
-/**
- * D-10: change the operations settings by adding a new version (Kadao fees are not here: the super
- * admin drafts them and the LGU approves, see fees.ts). `values` holds only the settings changed, by
- * "group.key" as listed in OPS_SETTINGS (pesos in centavos); everything else is copied from the
- * version in force. Versions are never edited, so every booking keeps the settings it was made with.
- * `approvalRef` is the TODA agreement (for TODA-agreed values) or the admin's own reference.
- */
+/** Move the first published version forward while no bookings can use it yet. */
+export const activateInitialSettings = mutation({
+  args: { version: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { version }) => {
+    const actor = await requirePermission(ctx, "queue_rules:edit");
+    if (actor.activeRole !== "super_admin") throw new ConvexError({ code: "forbidden" });
+    const today = localDate(Date.now());
+    if (await operationsVersionInForce(ctx, actor.tenantId, today)) {
+      throw new ConvexError({ code: "initial_settings_already_published" });
+    }
+    const scheduled = await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) =>
+      q.eq("tenantId", actor.tenantId).eq("version", version)).unique();
+    if (!scheduled || scheduled.approvalRef === null || scheduled.effectiveFrom <= today) {
+      throw new ConvexError({ code: "settings_schedule_changed" });
+    }
+    if (!(await feeScheduleInForce(ctx, actor.tenantId, today))) {
+      throw new ConvexError({ code: "initial_fees_need_approval" });
+    }
+    await ctx.db.patch("settingsVersions", scheduled._id, { effectiveFrom: today });
+    await audit(ctx, { tenantId: actor.tenantId, actorId: actor._id, action: "settings.activate_initial",
+      entity: "settingsVersions", entityId: String(version), detail: `${scheduled.effectiveFrom} to ${today}` });
+    return null;
+  },
+});
+
+/** Publish a new version of operational rules, preserving the settings attached to existing bookings. */
 export const createSettingsVersion = mutation({
   args: {
     effectiveFrom: v.string(),
@@ -321,6 +345,9 @@ export const createSettingsVersion = mutation({
       const problem = opsSettingProblem(setting, value);
       if (problem) throw new ConvexError({ code: "invalid_setting", setting: key, problem });
       const group = next[setting.group] as Record<string, number | string>;
+      if (key === "fees.depositPercent" && group[setting.key] !== value && me.activeRole !== "super_admin") {
+        throw new ConvexError({ code: "deposit_requires_super_admin" });
+      }
       if (group[setting.key] !== value) changed.push(`${setting.label}: ${String(group[setting.key])} → ${String(value)}`);
       group[setting.key] = value;
     }
@@ -428,8 +455,17 @@ async function resolveEntries(ctx: Parameters<typeof requirePermission>[0], tena
  * A fare table replaces the whole table in force: a destination left out would become unbookable.
  * So every destination priced today must stay priced.
  */
-async function assertCoversCurrentTable(ctx: Parameters<typeof requirePermission>[0], tenantId: Id<"tenants">, entries: { destinationSlug: string }[]) {
-  const current = await fareTableFor(ctx, tenantId, localDate(Date.now())).catch(() => null);
+async function fareTableOrNull(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string) {
+  try {
+    return await fareTableFor(ctx, tenantId, onDate);
+  } catch (error) {
+    if (error instanceof ConvexError && error.data?.code === "no_fare_table_in_force") return null;
+    throw error;
+  }
+}
+
+async function assertCoversCurrentTable(ctx: QueryCtx, tenantId: Id<"tenants">, entries: { destinationSlug: string }[], onDate = localDate(Date.now())) {
+  const current = await fareTableOrNull(ctx, tenantId, onDate);
   if (!current) return;
   const priced = new Set(entries.map((e) => e.destinationSlug));
   const missing = current.entries.filter((e) => !priced.has(e.destinationId)).map((e) => e.destinationName);
@@ -462,12 +498,14 @@ async function fareTableByVersion(ctx: Parameters<typeof requirePermission>[0], 
 }
 
 export const updateFareDraft = mutation({
-  args: { version: v.number(), effectiveFrom: v.string(), entries: fareEntries, routes: v.optional(routeEntries) },
+  args: { version: v.number(), revision: v.optional(v.number()), effectiveFrom: v.string(), entries: fareEntries, routes: v.optional(routeEntries) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "fares:edit");
     const t = await fareTableByVersion(ctx, me.tenantId, args.version);
     if (t.lguApprovalRef !== null) throw new ConvexError({ code: "fare_table_approved" });
+    // The previous web release can edit an untouched draft during the backend-first rollout.
+    if ((t.revision ?? 0) !== (args.revision ?? 0)) throw new ConvexError({ code: "fare_draft_changed" });
     assertDate(args.effectiveFrom);
     const entries = await resolveEntries(ctx, me.tenantId, args.entries);
     await assertCoversCurrentTable(ctx, me.tenantId, entries);
@@ -482,8 +520,30 @@ export const updateFareDraft = mutation({
  * D-10 (decided 2026-12-01): a Super Admin publishes a fare draft and records its
  * ordinance or resolution number. From its effective date (never earlier than today) it is in force.
  */
+const routePair = ({ from, to }: { from: string; to: string }) => JSON.stringify([from, to]);
+
+async function removedFareRoutes(ctx: QueryCtx, draft: Doc<"fareTables">, effectiveFrom: string) {
+  const current = await fareTableOrNull(ctx, draft.tenantId, effectiveFrom);
+  const retained = new Set([
+    ...(draft.routes ?? []).map(routePair),
+    ...draft.entries.map(({ destinationSlug }) => routePair({ from: terminalPlace, to: destinationSlug })),
+  ]);
+  return (current?.routes ?? []).filter((route) => !retained.has(routePair(route)));
+}
+
+export const previewFarePublication = query({
+  args: { version: v.number() },
+  handler: async (ctx, { version }) => {
+    const actor = await requirePermission(ctx, "fares:approve");
+    const draft = await fareTableByVersion(ctx, actor.tenantId, version);
+    const today = localDate(Date.now());
+    const effectiveFrom = draft.effectiveFrom < today ? today : draft.effectiveFrom;
+    return { revision: draft.revision ?? 0, effectiveFrom, removedRoutes: await removedFareRoutes(ctx, draft, effectiveFrom) };
+  },
+});
+
 export const approveFareTable = mutation({
-  args: { version: v.number(), revision: v.number(), approvalRef: v.string() },
+  args: { version: v.number(), revision: v.number(), approvalRef: v.string(), removedRouteKeys: v.optional(v.array(v.string())) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "fares:approve");
@@ -491,10 +551,15 @@ export const approveFareTable = mutation({
     if (t.lguApprovalRef !== null) throw new ConvexError({ code: "fare_table_approved" });
     if (t.lguNote) throw new ConvexError({ code: "fare_draft_returned" });
     if ((t.revision ?? 0) !== args.revision) throw new ConvexError({ code: "fare_draft_changed" });
-    await assertCoversCurrentTable(ctx, me.tenantId, t.entries);
     const ref = cleanRef(args.approvalRef);
     const today = localDate(Date.now());
     const effectiveFrom = t.effectiveFrom < today ? today : t.effectiveFrom;
+    await assertCoversCurrentTable(ctx, me.tenantId, t.entries, effectiveFrom);
+    const removed = await removedFareRoutes(ctx, t, effectiveFrom);
+    const reviewed = new Set(args.removedRouteKeys ?? []);
+    if (reviewed.size !== removed.length || removed.some((route) => !reviewed.has(routePair(route)))) {
+      throw new ConvexError({ code: "fare_route_removals_need_review" });
+    }
     await ctx.db.patch("fareTables", t._id, { lguApprovalRef: ref, approvedBy: me._id, approvedAt: Date.now(), lguNote: undefined, effectiveFrom });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.publish", entity: "fareTables", entityId: String(t.version), detail: `from ${effectiveFrom}, ref ${ref}` });
     await notifyAdmins(ctx, me.tenantId, "Fare table published", `A Super Admin published fare table v${t.version}, in force from ${effectiveFrom}.`);

@@ -185,6 +185,7 @@ export default defineSchema({
     actorId: v.id("profiles"),
     kind: v.union(v.literal("fare"), v.literal("fee")),
     version: v.number(),
+    revision: v.optional(v.number()),
     note: v.string(),
   }).index("by_tenantId", ["tenantId"]),
 
@@ -201,7 +202,8 @@ export default defineSchema({
     /** LGU resolution number given when approving, or the reason when sending it back. */
     note: v.optional(v.string()),
   }).index("by_tenantId_and_version", ["tenantId", "version"])
-    .index("by_tenantId_and_status", ["tenantId", "status"]),
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_tenantId_and_status_and_effectiveFrom_and_version", ["tenantId", "status", "effectiveFrom", "version"]),
 
   /** App user profile. `username` links it to a Convex Auth account on first sign-in (me.ensureProfile). */
   profiles: defineTable({
@@ -260,6 +262,7 @@ export default defineSchema({
     tenantId: v.id("tenants"),
     name: v.string(),
     code: v.string(),
+    location: v.optional(v.object({ lat: v.number(), lng: v.number() })),
   }).index("by_tenantId", ["tenantId"]),
 
   /** One document per terminal × rotation. `line` is bounded by the drivers at one terminal (~20). */

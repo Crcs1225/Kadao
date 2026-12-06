@@ -7,6 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { notifyActiveRoles } from "./lib/notify";
+import { isStayDate } from "./lib/stayInventory";
 import { settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { feeValues } from "./schema";
@@ -17,7 +18,6 @@ import { feeValues } from "./schema";
  * date it applies to new bookings; bookings already made keep the fee they were quoted.
  */
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** The super admin (drafts), the LGU (approves) and the admin (reads) see the fee schedules. */
@@ -86,6 +86,7 @@ export const page = query({
   handler: async (ctx) => {
     const me = await requireFeeViewer(ctx);
     const current = await feeSummary(ctx, me);
+    if (!current.inForce) throw new ConvexError({ code: "no_settings_in_force" });
     const docs = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").take(30);
     return { ...current, versions: await Promise.all(docs.map((d) => row(ctx, d))) };
   },
@@ -97,7 +98,7 @@ export const propose = mutation({
   returns: v.object({ version: v.number() }),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "fees:edit");
-    if (!DATE.test(args.effectiveFrom) || Number.isNaN(Date.parse(args.effectiveFrom))) throw new ConvexError({ code: "invalid_date" });
+    if (!isStayDate(args.effectiveFrom)) throw new ConvexError({ code: "invalid_date" });
     if (args.effectiveFrom < localDate(Date.now())) throw new ConvexError({ code: "effective_date_in_past" });
     const problems = feeProblems(args.fees);
     const first = Object.keys(problems)[0];

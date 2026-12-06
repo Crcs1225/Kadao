@@ -185,6 +185,7 @@ function UserInvitations({ initialRole }: { initialRole?: Role }) {
             </select>
           </label>
           {role !== "tourist" && <p className="text-sm text-muted">This person will be able to use the selected role in production.</p>}
+          {(role === "driver" || role === "guide" || role === "resort" || role === "restaurant") && <p className="text-sm text-muted">After acceptance, link the account to its {role === "driver" || role === "guide" ? `${role} profile` : `${role} listing`} before it can operate.</p>}
           {delivery.error && <p role="alert" className="text-sm text-danger">{delivery.error}</p>}
           <div className={dialogActions}>
             <button type="button" className={btn.outline} disabled={delivery.pending} onClick={() => setOpen(false)}>Cancel</button>

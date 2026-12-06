@@ -36,7 +36,7 @@ export async function ridePlaces(ctx: QueryCtx, tenantId: Id<"tenants">, { allow
   ]);
   const pointFor = (id: string) => tenant?.slug === "bolinao" && Object.hasOwn(bolinaoPoints, id) ? bolinaoPoints[id] : undefined;
   return [
-    ...(terminal ? [{ id: terminalPlace, name: terminal.name, kind: "landmark" as const, location: pointFor(terminalPlace) }] : []),
+    ...(terminal ? [{ id: terminalPlace, name: terminal.name, kind: "landmark" as const, location: terminal.location ?? pointFor(terminalPlace) }] : []),
     // https://www.openstreetmap.org/way/149340918
     ...(tenant?.slug === "bolinao" ? [{ id: "landmark:public-market", name: "Bolinao Public Market", kind: "landmark" as const, location: { lat: 16.38831, lng: 119.89423 } }] : []),
     ...destinations.map((place) => ({ id: place.slug, name: place.name, kind: "landmark" as const, location: pointFor(place.slug) ?? { lat: place.lat, lng: place.lng } })),

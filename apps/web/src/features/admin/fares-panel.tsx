@@ -65,7 +65,7 @@ export function FaresPanel() {
                 {table.version === data.inForceVersion ? <Pill tone="success">In force today</Pill> : isDraft ? <Pill tone="warning">{table.lguNote ? "Sent back by the LGU" : "Ready for review"}</Pill> : <Pill>Approved</Pill>}
                 <span className="text-sm text-muted">From {table.effectiveFrom}{table.approvalRef ? ` · ${table.approvalRef}` : ""}</span>
                 {table.lguNote ? <span className="w-full text-sm text-danger">LGU note: {table.lguNote}. Edit the draft before publishing.</span> : null}
-                {isDraft && !table.lguNote && profile?.activeRole === "super_admin" && <PublishFare key={table.revision} table={table} />}
+                {isDraft && !table.lguNote && profile?.activeRole === "super_admin" && <PublishFare key={table.revision} table={table} placeNames={placeNames} />}
                 {isDraft ? (
                   <button type="button" aria-haspopup="dialog" className={`${btn.outline} ml-auto`}
                     onClick={() => setEditor({ mode: "edit", table })}>Edit draft</button>
@@ -100,24 +100,40 @@ export function FaresPanel() {
   );
 }
 
-function PublishFare({ table }: { table: FareTable }) {
+function PublishFare({ table, placeNames }: { table: FareTable; placeNames: Map<string, string> }) {
   const publish = useMutation(api.admin.approveFareTable);
   const [open, setOpen] = useState(false);
   const [reference, setReference] = useState("");
+  const [reviewed, setReviewed] = useState<string | null>(null);
+  const preview = useQuery(api.admin.previewFarePublication, open ? { version: table.version } : "skip");
+  const removedKeys = preview?.removedRoutes.map(({ from, to }) => JSON.stringify([from, to])) ?? [];
+  const removalSignature = JSON.stringify([preview?.effectiveFrom, removedKeys]);
+  const canPublish = preview?.revision === table.revision && (!removedKeys.length || reviewed === removalSignature);
   const { error, pending, run } = useAction();
   return <>
-    <button type="button" className={btn.primary} onClick={() => setOpen(true)}>Publish fare table</button>
+    <button type="button" className={btn.primary} onClick={() => { setReviewed(null); setOpen(true); }}>Publish fare table</button>
     {open && <AdminDialog title={`Publish fare table v${table.version}`} pending={pending} onClose={() => setOpen(false)}>
       <form className="space-y-4" onSubmit={async (event) => {
         event.preventDefault();
-        if (!pending && await run(() => publish({ version: table.version, revision: table.revision, approvalRef: reference }))) setOpen(false);
+        if (!pending && canPublish && await run(() => publish({ version: table.version, revision: table.revision, approvalRef: reference, removedRouteKeys: removedKeys }))) setOpen(false);
       }}>
         <p className="text-sm text-muted">Confirm the reviewed fares and record the official TODA fare approval. The table applies from its effective date, or today if that date has passed.</p>
+        {!preview && <p role="status" className="text-sm text-muted">Checking which routes will change...</p>}
+        {!!preview?.removedRoutes.length && <div className="space-y-2 rounded-input bg-warning-soft p-3 text-sm">
+          <p className="font-semibold">These routes will no longer have a one-way fare on {preview.effectiveFrom}.</p>
+          <ul className="list-disc pl-5">{preview.removedRoutes.map(({ from, to }) =>
+            <li key={JSON.stringify([from, to])}>{placeNames.get(from) ?? from} to {placeNames.get(to) ?? to}</li>
+          )}</ul>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={reviewed === removalSignature} onChange={(event) => setReviewed(event.target.checked ? removalSignature : null)} />
+            I reviewed and intend to remove these routes.
+          </label>
+        </div>}
         <label className="block text-sm font-semibold">Official approval reference
           <input className={field} required maxLength={80} value={reference} onChange={(event) => setReference(event.target.value)} />
         </label>
         {error && <Alert>{error}</Alert>}
-        <button type="submit" className={btn.primary} disabled={pending || !reference.trim()}>Publish this revision</button>
+        <button type="submit" className={btn.primary} disabled={pending || !canPublish || !reference.trim()}>Publish this revision</button>
       </form>
     </AdminDialog>}
   </>;
@@ -154,7 +170,7 @@ function FareDraftDialog({ editor, places, destinations, onClose }: {
         return { from, to, fare: amount };
       });
       if (editor.mode === "create") await create({ effectiveFrom, entries, routes: routeFares });
-      else await update({ version: editor.table.version, effectiveFrom, entries, routes: routeFares });
+      else await update({ version: editor.table.version, revision: editor.table.revision, effectiveFrom, entries, routes: routeFares });
     });
     if (saved) onClose();
   }

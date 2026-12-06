@@ -38,10 +38,11 @@ export const destinations = query({
   args: tenantArgs,
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
-    if (!(await canBrowseService(ctx, tenant, "rides"))) return { fareTableVersion: 0, destinations: [] };
+    if (!(await canBrowseService(ctx, tenant, "rides"))) return { fareTableVersion: 0, destinations: [], terminalName: null };
     const table = await fareTableFor(ctx, tenant._id, args.onDate);
     return {
       fareTableVersion: table.version,
+      terminalName: (await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first())?.name ?? null,
       destinations: table.entries.map((e) => ({ slug: e.destinationId, name: e.destinationName, fare: e.fare })),
     };
   },

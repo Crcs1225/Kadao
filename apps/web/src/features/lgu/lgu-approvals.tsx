@@ -16,14 +16,14 @@ export function LguApprovals() {
   return <>
     <Section title="Fare tables">
       <p className="mb-3 text-sm text-muted">Review fares and request corrections. A Super Admin publishes fare tables after recording the official approval reference.</p>
-      {fares.results.map((row) => <PricingVersion key={row.version} kind="fare" version={row.version} effectiveFrom={row.effectiveFrom} published={Boolean(row.approvalRef)}>
+      {fares.results.map((row) => <PricingVersion key={row.version} kind="fare" version={row.version} revision={row.revision} effectiveFrom={row.effectiveFrom} published={Boolean(row.approvalRef)}>
         {row.approvalRef && <p className="mb-2 text-sm text-muted">Official reference {row.approvalRef}</p>}
         <dl className="space-y-1 text-sm">
           {row.entries.map((entry) => <div key={entry.destinationSlug} className="flex justify-between gap-2">
             <dt>{entry.destinationName}</dt><dd className="font-semibold">{peso(entry.fare)}</dd>
           </div>)}
           {row.routes.map((route) => <div key={JSON.stringify([route.from, route.to])} className="flex justify-between gap-2">
-            <dt>{route.from} to {route.to}</dt><dd className="font-semibold">{peso(route.fare)}</dd>
+            <dt>{route.fromName} to {route.toName}</dt><dd className="font-semibold">{peso(route.fare)}</dd>
           </div>)}
         </dl>
       </PricingVersion>)}
@@ -45,9 +45,10 @@ export function LguApprovals() {
   </>;
 }
 
-function PricingVersion({ kind, version, effectiveFrom, published, inactive, children }: {
+function PricingVersion({ kind, version, revision, effectiveFrom, published, inactive, children }: {
   kind: "fare" | "fee";
   version: number;
+  revision?: number;
   effectiveFrom: string;
   published: boolean;
   inactive?: boolean;
@@ -56,15 +57,17 @@ function PricingVersion({ kind, version, effectiveFrom, published, inactive, chi
   const request = useMutation(api.lgu.requestPricingChange);
   const { error, pending, run } = useAction();
   const [open, setOpen] = useState(false);
+  const [reviewedRevision, setReviewedRevision] = useState(revision);
+  const changed = reviewedRevision !== revision;
   const [note, setNote] = useState("");
   const label = inactive ? "Closed draft" : published ? effectiveFrom > manilaToday() ? "Scheduled" : "Published" : "Draft";
   return <div className="mt-3 space-y-3 rounded-card border border-line p-4">
     <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">v{version}</h3><Pill>{label}</Pill><span className="text-sm text-muted">From {effectiveFrom}</span></div>
     {children}
-    {!open ? <button type="button" className={btn.outline} onClick={() => setOpen(true)}>Request a change</button> : (
+    {!open ? <button type="button" className={btn.outline} onClick={() => { setReviewedRevision(revision); setOpen(true); }}>Request a change</button> : (
       <form className="space-y-2" onSubmit={async (event) => {
         event.preventDefault();
-        if (!pending && await run(() => request({ kind, version, note }))) {
+        if (!pending && !changed && await run(() => request({ kind, version, ...(reviewedRevision !== undefined ? { revision: reviewedRevision } : {}), note }))) {
           setOpen(false);
           setNote("");
         }
@@ -72,9 +75,11 @@ function PricingVersion({ kind, version, effectiveFrom, published, inactive, chi
         <label className="block text-sm font-semibold">Requested correction
           <textarea required minLength={3} maxLength={500} className={field} value={note} onChange={(event) => setNote(event.target.value)} />
         </label>
+        {changed && <Alert>The fares changed. Review the new amounts before sending your request.</Alert>}
         {error && <Alert>{error}</Alert>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={btn.primary} disabled={pending || note.trim().length < 3}>Send request</button>
+          {changed ? <button type="button" className={btn.outline} disabled={pending} onClick={() => setReviewedRevision(revision)}>Confirm review of updated fares</button>
+            : <button type="submit" className={btn.primary} disabled={pending || note.trim().length < 3}>Send request</button>}
           <button type="button" className={btn.outline} disabled={pending} onClick={() => setOpen(false)}>Cancel</button>
         </div>
       </form>

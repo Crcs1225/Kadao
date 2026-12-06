@@ -6,6 +6,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
+import { ridePlaces } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 import { REPORT_CATEGORIES } from "./safety";
@@ -75,8 +76,10 @@ export const pricingFares = query({
     const actor = await requirePermission(ctx, "report:view_lgu");
     const result = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", actor.tenantId))
       .order("desc").paginate(pricingPage(paginationOpts));
-    return { ...result, page: result.page.map(({ version, effectiveFrom, lguApprovalRef, entries, routes }) => ({
-      version, effectiveFrom, approvalRef: lguApprovalRef, entries, routes: routes ?? [],
+    const names = new Map((await ridePlaces(ctx, actor.tenantId, { allowMissingTerminal: true })).map(({ id, name }) => [id, name]));
+    return { ...result, page: result.page.map(({ version, revision, effectiveFrom, lguApprovalRef, entries, routes }) => ({
+      version, revision: revision ?? 0, effectiveFrom, approvalRef: lguApprovalRef, entries,
+      routes: (routes ?? []).map((route) => ({ ...route, fromName: names.get(route.from) ?? route.from, toName: names.get(route.to) ?? route.to })),
     })) };
   },
 });
@@ -87,14 +90,14 @@ export const pricingRequests = query({
     const actor = await requirePermission(ctx, "report:view_lgu");
     const result = await ctx.db.query("pricingChangeRequests").withIndex("by_tenantId", (q) => q.eq("tenantId", actor.tenantId))
       .order("desc").paginate(pricingPage(paginationOpts));
-    return { ...result, page: result.page.map(({ _id, _creationTime, kind, version, note }) => ({ _id, _creationTime, kind, version, note })) };
+    return { ...result, page: result.page.map(({ _id, _creationTime, kind, version, revision, note }) => ({ _id, _creationTime, kind, version, revision, note })) };
   },
 });
 
 export const requestPricingChange = mutation({
-  args: { kind: pricingKind, version: v.number(), note: v.string() },
+  args: { kind: pricingKind, version: v.number(), revision: v.optional(v.number()), note: v.string() },
   returns: v.null(),
-  handler: async (ctx, { kind, version, note }) => {
+  handler: async (ctx, { kind, version, revision, note }) => {
     const actor = await requirePermission(ctx, "report:view_lgu");
     if (actor.activeRole !== "lgu_viewer") throw new ConvexError({ code: "forbidden" });
     const text = note.trim();
@@ -103,7 +106,10 @@ export const requestPricingChange = mutation({
     const target = await ctx.db.query(table).withIndex("by_tenantId_and_version", (q) =>
       q.eq("tenantId", actor.tenantId).eq("version", version)).unique();
     if (!target) throw new ConvexError({ code: "pricing_version_missing" });
-    const id = await ctx.db.insert("pricingChangeRequests", { tenantId: actor.tenantId, actorId: actor._id, kind, version, note: text });
+    if (kind === "fare" && (("revision" in target ? target.revision : undefined) ?? 0) !== revision) {
+      throw new ConvexError({ code: "fare_draft_changed" });
+    }
+    const id = await ctx.db.insert("pricingChangeRequests", { tenantId: actor.tenantId, actorId: actor._id, kind, version, ...(kind === "fare" ? { revision } : {}), note: text });
     await audit(ctx, { tenantId: actor.tenantId, actorId: actor._id, action: "pricing.request_change", entity: "pricingChangeRequests", entityId: id, detail: `${kind} v${version}` });
     return null;
   },

@@ -134,7 +134,12 @@ function DispatchSetup({ createTerminal }: { createTerminal: boolean }) {
   return (
     <form className="space-y-3" onSubmit={(event) => {
       event.preventDefault();
-      if (!pending) void run(() => setup(createTerminal ? { terminal: { name, code } } : {}));
+      if (pending) return;
+      const values = new FormData(event.currentTarget);
+      const terminal = createTerminal
+        ? { name, code, lat: Number(values.get("lat")), lng: Number(values.get("lng")) }
+        : undefined;
+      void run(() => setup(terminal ? { terminal } : {}));
     }}>
       {createTerminal && <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-semibold">TODA terminal name
@@ -142,6 +147,12 @@ function DispatchSetup({ createTerminal }: { createTerminal: boolean }) {
         </label>
         <label className="text-sm font-semibold">Terminal check-in code
           <input required minLength={3} maxLength={32} pattern="[A-Za-z0-9\-]{3,32}" className={field} value={code} onChange={(event) => setCode(event.target.value)} />
+        </label>
+        <label className="text-sm font-semibold">Pickup latitude
+          <input name="lat" type="number" required min={-90} max={90} step="any" className={field} />
+        </label>
+        <label className="text-sm font-semibold">Pickup longitude
+          <input name="lng" type="number" required min={-180} max={180} step="any" className={field} />
         </label>
       </div>}
       {error && <Alert>{error}</Alert>}

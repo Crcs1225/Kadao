@@ -351,6 +351,7 @@ describe("D-10 admin", () => {
     await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({ "tours.cutoffTime": "25:00" }))).rejects.toThrow(/invalid_setting/);
     await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({ "queue.maxOfferRounds": 0 }))).rejects.toThrow(/invalid_setting/);
     await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({ "fees.bookingFee": pesos(50) }))).rejects.toThrow(/invalid_setting/);
+    await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({ "fees.depositPercent": 77 }))).rejects.toThrow(/deposit_requires_super_admin/);
     await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({}, { effectiveFrom: "2020-01-01" }))).rejects.toThrow(/effective_date_in_past/);
     await expect(admin.mutation(api.admin.createSettingsVersion, settingsArgs({}, { approvalRef: "  " }))).rejects.toThrow(/invalid_approval_ref/);
     const lgu = await signInAs(t, "lgu");
@@ -371,7 +372,8 @@ describe("D-10 admin", () => {
     const { version } = await admin.mutation(api.admin.createFareDraft, { effectiveFrom: today(), entries: withPatar(pesos(70)) });
     expect((await quote()).fare).toBe(before);
     expect((await admin.query(api.admin.fareTables, { onDate: today() })).inForceVersion).toBe(1);
-    await admin.mutation(api.admin.updateFareDraft, { version, effectiveFrom: today(), entries: withPatar(pesos(75)) });
+    await admin.mutation(api.admin.updateFareDraft, { version, revision: 0, effectiveFrom: today(), entries: withPatar(pesos(75)) });
+    await expect(admin.mutation(api.admin.updateFareDraft, { version, revision: 0, effectiveFrom: today(), entries: withPatar(pesos(71)) })).rejects.toThrow(/fare_draft_changed/);
     // Only a Super Admin can publish the reviewed revision.
     const superAdmin = await signInAs(t, "superadmin");
     const publication = { version, revision: 1, approvalRef: "SB-ORD-2026-31" };
@@ -381,12 +383,26 @@ describe("D-10 admin", () => {
     expect((await lgu.query(api.lgu.approvals, {})).fares.map((f) => f.version)).toEqual([version]);
     await expect(lgu.mutation(api.admin.approveFareTable, publication)).rejects.toThrow(/forbidden/);
     const monitoring = await lgu.query(api.lgu.pricingFares, { paginationOpts: { numItems: 1, cursor: null } });
-    expect(monitoring.page[0]).toMatchObject({ version, approvalRef: null });
+    expect(monitoring.page[0]).toMatchObject({ version, revision: 1, approvalRef: null });
+    const request = { kind: "fare" as const, version, note: "Review the Patar fare" };
+    await expect(lgu.mutation(api.lgu.requestPricingChange, { ...request, revision: 0 })).rejects.toThrow(/fare_draft_changed/);
+    await lgu.mutation(api.lgu.requestPricingChange, { ...request, revision: 1 });
+    expect((await admin.query(api.lgu.pricingRequests, { paginationOpts: { numItems: 1, cursor: null } })).page[0])
+      .toMatchObject({ ...request, revision: 1 });
     expect((await lgu.query(api.lgu.pricingFares, { paginationOpts: { numItems: 1, cursor: monitoring.continueCursor } })).page[0]).toMatchObject({ version: 1 });
-    await superAdmin.mutation(api.admin.approveFareTable, publication);
+    const removedRoute = { from: "patar", to: "terminal", fare: pesos(70) };
+    await t.run(async (ctx) => {
+      const active = (await ctx.db.query("fareTables").first())!;
+      await ctx.db.patch("fareTables", active._id, { routes: [removedRoute] });
+    });
+    expect(await superAdmin.query(api.admin.previewFarePublication, { version })).toMatchObject({ removedRoutes: [removedRoute] });
+    await expect(superAdmin.mutation(api.admin.approveFareTable, publication)).rejects.toThrow(/fare_route_removals_need_review/);
+    await superAdmin.mutation(api.admin.approveFareTable, {
+      ...publication, removedRouteKeys: [JSON.stringify([removedRoute.from, removedRoute.to])],
+    });
     expect((await quote()).fare).toBe(pesos(75));
     expect((await lgu.query(api.lgu.approvals, {})).fares).toEqual([]);
-    await expect(admin.mutation(api.admin.updateFareDraft, { version, effectiveFrom: today(), entries: withPatar(pesos(1)) })).rejects.toThrow(/fare_table_approved/);
+    await expect(admin.mutation(api.admin.updateFareDraft, { version, revision: 0, effectiveFrom: today(), entries: withPatar(pesos(1)) })).rejects.toThrow(/fare_table_approved/);
     await expect(admin.mutation(api.admin.createFareDraft, { effectiveFrom: today(), entries: [{ destinationSlug: "nowhere", fare: pesos(5) }] })).rejects.toThrow(/unknown_destination/);
   });
 
@@ -734,7 +750,7 @@ describe("week-3 second review fixes", () => {
     await superAdmin.mutation(api.admin.rejectFareTable, { version, note: "Too high for Patar" });
     await expect(superAdmin.mutation(api.admin.approveFareTable, { version, revision: 1, approvalRef: "SB-TEST-01" })).rejects.toThrow(/fare_draft_returned/);
     expect((await lgu.query(api.lgu.approvals, {})).fares[0]).toMatchObject({ version, note: "Too high for Patar" });
-    await admin.mutation(api.admin.updateFareDraft, { version, effectiveFrom: today(), entries: withPatar(pesos(70)) });
+    await admin.mutation(api.admin.updateFareDraft, { version, revision: 1, effectiveFrom: today(), entries: withPatar(pesos(70)) });
     expect((await lgu.query(api.lgu.approvals, {})).fares[0]).toMatchObject({ version, note: null });
     await superAdmin.mutation(api.admin.approveFareTable, { version, revision: 2, approvalRef: "SB-TEST-01" });
     const row = (await admin.query(api.admin.fareTables, { onDate: today() })).tables.find((x) => x.version === version)!;

@@ -61,12 +61,12 @@ export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onD
   return { version: doc.version, config, feeVersion: schedule?.version ?? null };
 }
 
-/** Latest LGU-approved Kadao fee schedule effective on `onDate`, if any. */
+/** Published fee schedule with the latest effective date on or before `onDate`. */
 export async function feeScheduleInForce(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string) {
-  for await (const s of ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId)).order("desc")) {
-    if (s.status === "approved" && s.effectiveFrom <= onDate) return s;
-  }
-  return null;
+  return ctx.db.query("feeSchedules")
+    .withIndex("by_tenantId_and_status_and_effectiveFrom_and_version", (q) =>
+      q.eq("tenantId", tenantId).eq("status", "approved").lte("effectiveFrom", onDate))
+    .order("desc").first();
 }
 
 /** The settings in force today for a tenant (operations rules: windows, limits, thresholds). */
