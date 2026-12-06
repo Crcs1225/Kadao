@@ -8,6 +8,14 @@ The web app is an npm workspace in this repository. Netlify's maintained Next.js
 2. Set **Package directory** to `apps/web`. Leave **Base directory** empty so dependencies are installed from the repository root. Netlify reads `apps/web/netlify.toml` and runs `npm run build -w @kadao/web -- --webpack`; its publish directory is `apps/web/.next` relative to the root.
 3. Set the environment variables below before building. Choose Node.js 22 (also configured in `netlify.toml`).
 
+## Automatic production releases
+
+Create a Netlify build hook for `main` and save its URL in the GitHub repository's Actions secret `NETLIFY_BUILD_HOOK`. Save a deploy key scoped to the production Convex deployment in the Actions secret `CONVEX_DEPLOY_KEY`.
+
+The CI workflow checks each push to `main`, deploys Convex, then sends the checked commit SHA to Netlify. Netlify skips automatic Git-triggered production builds and checks that the build hook's commit matches the checkout. If another commit lands before Netlify checks out the requested release, that build fails and the newer commit gets its own release after CI passes. Pull request previews still use the regular Webpack build.
+
+To retry a production release, rerun the GitHub Actions workflow for the current commit on `main`. Check GitHub Actions for the Convex release, then check Netlify for web build and publish status.
+
 ## Environment variables
 
 Set these in Netlify's project settings, including the appropriate deploy contexts:

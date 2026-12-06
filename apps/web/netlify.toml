@@ -4,6 +4,17 @@
   command = "npm run build -w @kadao/web -- --webpack"
   publish = "apps/web/.next"
 
+[context.production]
+  # Build hooks bypass the ignore command. Git pushes wait for the release workflow.
+  ignore = "exit 0"
+  command = """
+    if [ -z "$COMMIT_REF" ] || [ "$INCOMING_HOOK_BODY" != "$COMMIT_REF" ]; then
+      echo "Production requires a CI release hook for this exact commit."
+      exit 1
+    fi
+    npm run build -w @kadao/web -- --webpack
+    """
+
 [build.environment]
   NODE_VERSION = "22"
 # Clerk embeds its publishable key in the browser bundle.
