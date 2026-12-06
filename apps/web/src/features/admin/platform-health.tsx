@@ -1,0 +1,98 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import type { FunctionReturnType } from "convex/server";
+import { useQueries } from "convex/react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+
+import { Card } from "@/components/ui/card";
+import { btn, Pill } from "@/components/ui/console-ui";
+import { manilaToday } from "@/lib/format";
+
+type Health = FunctionReturnType<typeof api.admin.platformHealth>;
+type Check = Health["checks"][number];
+
+const badges = {
+  ready: { tone: "success", label: "Ready" },
+  setup: { tone: "warning", label: "Setup needed" },
+  failed: { tone: "danger", label: "Check failed" },
+  paused: { tone: "neutral", label: "Paused" },
+} as const;
+
+const destinations: Record<string, { href: string; label: string }> = {
+  settings: { href: "/admin/settings", label: "Operations settings" },
+  fees: { href: "/admin/fees", label: "Kadao Fees" },
+  fares: { href: "/admin/fares", label: "Fare Management" },
+  drivers: { href: "/admin/drivers", label: "Driver Queue" },
+  stays: { href: "/admin/resorts", label: "Resorts" },
+  restaurants: { href: "/admin/restaurants", label: "Restaurants" },
+  guides: { href: "/admin/guides", label: "Guides" },
+};
+
+export function PlatformHealth() {
+  const onDate = manilaToday();
+  const queries = useMemo(() => ({ health: { query: api.admin.platformHealth, args: { onDate } } }), [onDate]);
+  const { health } = useQueries(queries) as { health: Health | Error | undefined };
+  const [refresh, setRefresh] = useState(0);
+  const [endpoint, setEndpoint] = useState<Check | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let disposed = false;
+    const timeout = window.setTimeout(() => controller.abort(), 10_000);
+    const update = (status: Check["status"], detail: string) => {
+      if (!disposed) setEndpoint({ id: "endpoint", label: "Public Bolinao health endpoint", status, detail });
+    };
+    void fetch("/healthz", { cache: "no-store", signal: controller.signal }).then(async (response) => {
+      const payload: unknown = await response.json();
+      const status = payload && typeof payload === "object" && "status" in payload ? payload.status : null;
+      if (response.ok && status === "ready") update("ready", "The web endpoint reached Convex and reports pilot readiness.");
+      else if (response.status === 503 && status === "setup_required") update("setup", "The web endpoint reached Convex. Bolinao pilot setup is incomplete.");
+      else if (response.status === 503 && status === "backend_unavailable") update("failed", "The web endpoint could not read readiness from Convex.");
+      else update("failed", `The public health endpoint returned an unexpected response (HTTP ${response.status}).`);
+    }).catch(() => update("failed", controller.signal.aborted
+      ? "The public health endpoint timed out."
+      : "The public health endpoint did not respond with valid health data."))
+      .finally(() => window.clearTimeout(timeout));
+    return () => {
+      disposed = true;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [refresh]);
+
+  const checks = health && !(health instanceof Error) ? health.checks : [];
+  return (
+    <div className="space-y-5">
+      <Card className="space-y-3 p-5 sm:p-7">
+        <h2 className="text-xl font-bold">Core services{health && !(health instanceof Error) ? ` · ${health.tenant}` : ""}</h2>
+        <p className="text-sm text-muted">Read-only checks for setup, data, and the backend connection. They do not place bookings or test live payments.</p>
+        {health instanceof Error && <p role="alert" className="text-sm text-danger">The admin health API could not load. Check the deployment and Convex logs.</p>}
+        {health === undefined && <p role="status" className="text-sm text-muted">Checking tenant setup…</p>}
+        {!endpoint && <p role="status" className="text-sm text-muted">Checking the public endpoint?</p>}
+        <button type="button" disabled={!endpoint} className={btn.outline} onClick={() => { setEndpoint(null); setRefresh((value) => value + 1); }}>
+          Recheck public endpoint
+        </button>
+      </Card>
+      <ul className="grid gap-3 md:grid-cols-2">
+        {[...(endpoint ? [endpoint] : []), ...checks].map((check) => {
+          const action = destinations[check.id];
+          const badge = badges[check.status];
+          return (
+            <li key={check.id}>
+              <Card className="h-full space-y-2 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-bold">{check.label}</h3>
+                  <Pill tone={badge.tone}>{badge.label}</Pill>
+                </div>
+                <p className="text-sm text-muted">{check.detail}</p>
+                {action && (check.status === "setup" || check.status === "failed") && <Link href={action.href} className={btn.outline}>{action.label}</Link>}
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

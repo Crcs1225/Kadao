@@ -1,4 +1,4 @@
-import { certificateValid, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
+import { canBookOnline, certificateValid, guideListable, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
 import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -10,15 +10,130 @@ import { requirePermission } from "./lib/auth";
 import { notifyActiveRoles } from "./lib/notify";
 import { takeDriverOffDuty } from "./lib/dispatch";
 import { ridePlaces, routeEntries, terminalPlace } from "./lib/rideRoutes";
+import { isStayDate } from "./lib/stayInventory";
 import { enabledServices, fareTableFor, settingsInForce } from "./lib/tenant";
 import { launchService } from "./schema";
 import { localDate } from "./lib/time";
+import { demoPaymentsEnabled } from "./lib/gateway";
+import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
 import { REPORT_CATEGORIES } from "./safety";
 import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PESO = 100;
+
+const healthCheck = v.object({
+  id: v.string(), label: v.string(),
+  status: v.union(v.literal("ready"), v.literal("setup"), v.literal("failed"), v.literal("paused")),
+  detail: v.string(),
+});
+
+type HealthResult = { status: "ready" | "setup" | "failed" | "paused"; detail: string };
+
+/** Read-only readiness checks. Each probe reports its own error. */
+export const platformHealth = query({
+  args: { onDate: v.string() },
+  returns: v.object({ tenant: v.string(), checks: v.array(healthCheck) }),
+  handler: async (ctx, { onDate }) => {
+    const admin = await requirePermission(ctx, "data:browse");
+    if (!isStayDate(onDate)) throw new ConvexError({ code: "invalid_date" });
+    const tenant = await ctx.db.get("tenants", admin.tenantId);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    const services = enabledServices(tenant);
+    const ready = (detail: string): HealthResult => ({ status: "ready", detail });
+    const setup = (detail: string): HealthResult => ({ status: "setup", detail });
+    const paused = (): HealthResult => ({ status: "paused", detail: "This service is set to Coming soon." });
+    async function inspect(id: string, label: string, read: () => Promise<HealthResult>, missing?: { code: string; detail: string }) {
+      try {
+        return { id, label, ...await read() };
+      } catch (error) {
+        if (missing && error instanceof ConvexError && error.data?.code === missing.code) {
+          return { id, label, ...setup(missing.detail) };
+        }
+        return { id, label, status: "failed" as const, detail: "This backend check could not run. Check Convex function logs." };
+      }
+    }
+
+    const settings = settingsInForce(ctx, tenant, onDate);
+    const candidateLimit = 25;
+    const missingCandidate = (count: number, detail: string): HealthResult => count > candidateLimit
+      ? { status: "failed", detail: "The first 25 records did not pass. Inspect the remaining records in the module." }
+      : setup(detail);
+    const settingsMissing = { code: "no_settings_in_force", detail: "Publish an operations version effective on this date." };
+    const checks = await Promise.all([
+      inspect("settings", "Operations settings", async () => ready(`Version ${(await settings).version} is in force.`), settingsMissing),
+      inspect("fees", "Kadao fees", async () => {
+        const { feeVersion } = await settings;
+        return feeVersion === null
+          ? setup("No approved fee schedule is in force. Bookings use the fees in the operations version.")
+          : ready(`Approved fee schedule v${feeVersion} is in force.`);
+      }, { ...settingsMissing, detail: "Operations settings are required before fees can be resolved." }),
+      inspect("fares", "Official fares", async () => {
+        const table = await fareTableFor(ctx, tenant._id, onDate);
+        return table.entries.length ? ready(`Approved fare table v${table.version} has ${table.entries.length} destinations.`) : setup("Add destinations to the approved fare table.");
+      }, { code: "no_fare_table_in_force", detail: "Publish an approved fare table effective on this date." }),
+      inspect("dispatch", "Terminal and dispatch queues", async () => {
+        const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
+        if (!terminal) return setup("No TODA terminal is configured for this town.");
+        const queues = await Promise.all((["ride", "tour"] as const).map((rotation) =>
+          ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", terminal._id).eq("rotation", rotation)).unique()));
+        return queues.every((queue) => queue?.tenantId === tenant._id)
+          ? ready(`${terminal.name} has a ride queue and a tour queue.`)
+          : { status: "failed", detail: "The active terminal is missing a valid ride or tour queue." };
+      }),
+      inspect("drivers", "Driver dispatch setup", async () => {
+        if (!services.rides && !services.tours) return paused();
+        const drivers = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(candidateLimit + 1);
+        for (const driver of drivers.slice(0, candidateLimit)) {
+          const profile = await ctx.db.get("profiles", driver.profileId);
+          if (profile && profile.tenantId === tenant._id && !profile.suspended && profile.activeRole === "driver") {
+            return ready("At least one approved driver has an active driver profile. Queue check-ins vary throughout the day.");
+          }
+        }
+        return missingCandidate(drivers.length, "Approve a driver and verify their account is active in the driver console.");
+      }),
+      inspect("stays", "Online stay setup", async () => {
+        if (!services.stays) return paused();
+        const resorts = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(candidateLimit + 1);
+        for (const resort of resorts.slice(0, candidateLimit)) {
+          if (!resort.ownerId || !canBookOnline(verificationTier(resort.permit, onDate))) continue;
+          const owner = await ctx.db.get("profiles", resort.ownerId);
+          if (!owner || owner.tenantId !== tenant._id || owner.suspended || !owner.roles.includes("resort")) continue;
+          const room = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).first();
+          if (room?.tenantId === tenant._id) return ready("At least one verified stay has an active owner and a room configured.");
+        }
+        return missingCandidate(resorts.length, "Add a room to a verified stay with an active owner to enable online bookings.");
+      }),
+      inspect("restaurants", "Restaurant listings", async () => {
+        if (!services.restaurants) return paused();
+        const listing = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).first();
+        return listing ? ready("At least one restaurant is approved.") : setup("Approve the first restaurant or set the service to Coming soon.");
+      }),
+      inspect("guides", "Public guide listings", async () => {
+        if (!services.guides) return paused();
+        const guides = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(candidateLimit + 1);
+        return guides.slice(0, candidateLimit).some((guide) => guide.visible && guideListable(guide, onDate))
+          ? ready("At least one approved guide is visible and has a valid certificate.")
+          : missingCandidate(guides.length, "Publish an approved guide with a valid certificate or set the service to Coming soon.");
+      }),
+      inspect("tours", "Tour packages", async () => {
+        if (!services.tours) return paused();
+        const tour = await ctx.db.query("tours").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
+        return tour ? ready("At least one tour package is configured.") : setup("Add a tour package or set the service to Coming soon.");
+      }),
+    ]);
+    checks.push(
+      { id: "payments", label: "Online payments", ...setup(demoPaymentsEnabled()
+        ? "Demo payments are enabled. A live gateway has not been connected."
+        : "A live gateway has not been connected. External checkout is unavailable.") },
+      { id: "legacyEmail", label: "Legacy email sign-in", ...(EMAIL_SIGN_IN_AVAILABLE
+        ? ready("Legacy email settings passed configuration checks.")
+        : { status: "paused" as const, detail: "Legacy email sign-up and recovery are disabled or unconfigured. Clerk sign-in is separate." }) },
+    );
+    return { tenant: tenant.name, checks };
+  },
+});
 
 export const setServiceAvailability = mutation({
   args: { service: launchService, enabled: v.boolean() },
