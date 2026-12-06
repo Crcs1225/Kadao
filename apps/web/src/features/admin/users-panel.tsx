@@ -2,11 +2,11 @@
 
 import { api } from "@kadao/backend/api";
 import type { Role } from "@kadao/core";
-import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { useAction as useConvexAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
 import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
@@ -16,16 +16,11 @@ import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
+import { roleLabel } from "@/lib/role-labels";
 import { Loading } from "@/components/ui/loading";
 
 type User = NonNullable<FunctionReturnType<typeof api.adminUsers.detail>>;
 type PersonalDetails = FunctionReturnType<typeof api.adminUsers.revealPersonalDetails>;
-const roleLabel: Record<Role, string> = {
-  tourist: "Tourist", driver: "Driver", guide: "Guide", resort: "Resort owner",
-  restaurant: "Restaurant owner", toda_dispatcher: "TODA dispatcher", admin: "Admin", super_admin: "Super admin",
-  lgu_viewer: "LGU viewer", accountant: "Accountant",
-};
-
 function useUsersDirectory() {
   const [search, setSearch] = useState("");
   const [role, setRole] = useState<Role | "all">("all");
@@ -47,10 +42,13 @@ export function UsersDirectoryProvider({ children }: { children: ReactNode }) {
 }
 
 export function UsersPanel() {
+  const profile = useQuery(api.me.profile);
   const directory = useContext(UsersDirectoryContext);
   if (!directory) throw new Error("Missing users directory provider");
   const { search, setSearch, role, setRole, access, setAccess, filtered, results, status, loadMore } = directory;
   return (
+    <div className="space-y-5">
+    {profile?.activeRole === "super_admin" && <UserInvitations />}
     <Card as="section" aria-labelledby="user-directory" className="overflow-hidden">
       <div className="border-b border-line px-5 py-6 sm:px-8">
         <h2 id="user-directory" className="text-lg font-bold">User directory</h2>
@@ -94,6 +92,106 @@ export function UsersPanel() {
         </tbody>
       </AdminTable>
       <AdminLoadMore status={status} loadMore={loadMore} label="users" searching={filtered} automatic={!filtered} />
+    </Card>
+    </div>
+  );
+}
+
+function UserInvitations() {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<Role>("tourist");
+  const [now, setNow] = useState(0);
+  const send = useConvexAction(api.adminUsers.sendInvite);
+  const revoke = useMutation(api.adminUsers.revokeInvite);
+  const remove = useMutation(api.adminUsers.removeInvitedRole);
+  const checkDelivery = useConvexAction(api.adminUsers.checkInviteDelivery);
+  const [removal, setRemoval] = useState<{ id: Parameters<typeof remove>[0]["inviteId"]; name: string; role: Role } | null>(null);
+  const delivery = useAction();
+  const revocation = useAction();
+  const { results, status, loadMore } = usePaginatedQuery(api.adminUsers.listInvites, {}, { initialNumItems: 10 });
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <Card as="section" aria-labelledby="user-invites" className="overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+        <h2 id="user-invites" className="text-lg font-bold">Invitations</h2>
+        <button type="button" className={btn.primary} onClick={() => setOpen(true)}>Invite user</button>
+      </div>
+      {revocation.error && <p role="alert" className="px-5 py-2 text-sm text-danger">{revocation.error}</p>}
+      <AdminTable label="Invitations" className="min-w-[32rem] [&_td]:px-5 [&_td]:py-3 [&_th]:px-5 [&_th]:py-3">
+        <thead className={adminTableHeader}><tr>
+          <th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Action</th>
+        </tr></thead>
+        <tbody className={adminTableRows}>
+          {results.map((invite) => {
+            const awaiting = ["pending", "sending", "delivery_unknown"].includes(invite.status);
+            const state = awaiting && invite.expiresAt <= now ? "expired" : invite.status;
+            const recipient = invite.email ?? invite.name ?? "Email removed";
+            const label = state === "delivery_unknown" ? "Delivery unconfirmed" : state === "access_removed" ? "Access removed" : state[0].toUpperCase() + state.slice(1);
+            return (
+              <tr key={invite._id}>
+                <td className="break-all">{recipient}</td>
+                <td>{roleLabel[invite.role]}</td>
+                <td>
+                  <Pill tone={state === "accepted" ? "success" : state === "failed" ? "danger" : "neutral"}>{label}</Pill>
+                  {invite.clerkRevocation === "failed" && <p className="mt-1 text-xs text-muted">Clerk link revocation unconfirmed</p>}
+                </td>
+                <td><div className="flex flex-wrap gap-2">
+                  {state === "delivery_unknown" && <button type="button" className={btn.outline} disabled={revocation.pending}
+                    onClick={() => void revocation.run(() => checkDelivery({ inviteId: invite._id }))}>Check delivery</button>}
+                  {(state === "pending" || state === "delivery_unknown") && <button type="button" className={btn.outline} disabled={revocation.pending}
+                    aria-label={`Revoke invitation for ${recipient}`}
+                    onClick={() => void revocation.run(() => revoke({ inviteId: invite._id }))}>Revoke</button>}
+                  {invite.removable && <button type="button" className={btn.outline} disabled={revocation.pending}
+                    onClick={() => setRemoval({ id: invite._id, name: recipient, role: invite.role })}>Remove access</button>}
+                </div></td>
+              </tr>
+            );
+          })}
+          {!results.length && <tr><td colSpan={4} className="text-muted">{status === "Exhausted" ? "No invitations yet." : "Loading invitations..."}</td></tr>}
+        </tbody>
+      </AdminTable>
+      <AdminLoadMore status={status} loadMore={loadMore} label="invitations" />
+      {removal && <AdminDialog title="Remove invited access" pending={revocation.pending} onClose={() => setRemoval(null)}>
+        <p className="text-sm text-muted">Remove {roleLabel[removal.role]} access for {removal.name}?</p>
+        {revocation.error && <p role="alert" className="text-sm text-danger">{revocation.error}</p>}
+        <div className={dialogActions}>
+          <button type="button" className={btn.outline} disabled={revocation.pending} onClick={() => setRemoval(null)}>Cancel</button>
+          <button type="button" className={btn.primary} disabled={revocation.pending} onClick={async () => {
+            if (await revocation.run(() => remove({ inviteId: removal.id }))) setRemoval(null);
+          }}>Remove access</button>
+        </div>
+      </AdminDialog>}
+      {open && <AdminDialog title="Invite user" pending={delivery.pending} onClose={() => setOpen(false)}>
+        <form className="space-y-4" onSubmit={async (event) => {
+          event.preventDefault();
+          if (await delivery.run(() => send({ email, role }))) {
+            setEmail("");
+            setRole("tourist");
+            setOpen(false);
+          }
+        }}>
+          <label className="block text-sm font-semibold">Email
+            <input type="email" required maxLength={254} className={field} value={email} onChange={(event) => setEmail(event.target.value)} />
+          </label>
+          <label className="block text-sm font-semibold">Role
+            <select className={field} value={role} onChange={(event) => setRole(event.target.value as Role)}>
+              {Object.entries(roleLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          {role !== "tourist" && <p className="text-sm text-muted">This person will be able to use the selected role in production.</p>}
+          {delivery.error && <p role="alert" className="text-sm text-danger">{delivery.error}</p>}
+          <div className={dialogActions}>
+            <button type="button" className={btn.outline} disabled={delivery.pending} onClick={() => setOpen(false)}>Cancel</button>
+            <button type="submit" className={btn.primary} disabled={delivery.pending}>{delivery.pending ? "Sending..." : "Send invitation"}</button>
+          </div>
+        </form>
+      </AdminDialog>}
     </Card>
   );
 }

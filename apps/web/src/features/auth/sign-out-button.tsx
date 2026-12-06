@@ -16,23 +16,24 @@ type SignOutProps = {
   label?: string;
   beforeSignOut?: () => Promise<unknown>;
   goesOffDuty?: boolean;
+  returnTo?: `/accept-invite?invite=${string}`;
 };
 
 export function SignOutButton(props: SignOutProps) {
   return useContext(ClerkSessionContext) ? <ClerkSignOut {...props} /> : <LegacySignOut {...props} />;
 }
 
-function useClerkSignOut() {
+function useClerkSignOut(returnTo?: SignOutProps["returnTo"]) {
   const { signOut } = useClerk();
   return async () => {
     const response = await fetch("/auth/signout", { method: "POST" });
     if (!response.ok) throw new Error("Could not clear the previous session");
-    await signOut();
+    await signOut(returnTo ? { redirectUrl: returnTo } : undefined);
   };
 }
 
 function ClerkSignOut(props: SignOutProps) {
-  return <SignOutDialog {...props} signOut={useClerkSignOut()} />;
+  return <SignOutDialog {...props} signOut={useClerkSignOut(props.returnTo)} />;
 }
 
 function LegacySignOut(props: SignOutProps) {
@@ -56,7 +57,7 @@ function LegacyWithSignOut({ children }: WithSignOutProps) {
   return <>{children(signOut)}</>;
 }
 
-function SignOutDialog({ children, className, label, beforeSignOut, goesOffDuty, signOut }: SignOutProps & { signOut: () => Promise<unknown> }) {
+function SignOutDialog({ children, className, label, beforeSignOut, goesOffDuty, returnTo, signOut }: SignOutProps & { signOut: () => Promise<unknown> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -76,7 +77,7 @@ function SignOutDialog({ children, className, label, beforeSignOut, goesOffDuty,
     try {
       await beforeSignOut?.();
       await signOut();
-      leaveTo("/sign-in");
+      leaveTo(returnTo ?? "/sign-in");
     } catch {
       setFailed(true);
       setPending(false);

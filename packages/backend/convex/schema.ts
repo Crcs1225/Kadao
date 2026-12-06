@@ -990,6 +990,22 @@ export default defineSchema({
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_profileId", ["profileId"]),
 
+  accountInvites: defineTable({
+    tenantId: v.id("tenants"),
+    email: v.optional(v.string()),
+    role,
+    actorId: v.id("profiles"),
+    status: v.union(v.literal("sending"), v.literal("pending"), v.literal("accepted"), v.literal("revoked"), v.literal("failed"), v.literal("delivery_unknown"), v.literal("access_removed")),
+    expiresAt: v.number(),
+    clerkInvitationId: v.optional(v.string()),
+    clerkRevocation: v.optional(v.union(v.literal("pending"), v.literal("complete"), v.literal("failed"))),
+    grantedRole: v.optional(v.boolean()),
+    acceptedBy: v.optional(v.id("profiles")),
+  })
+    .index("by_tenantId", ["tenantId"])
+    .index("by_acceptedBy_and_role_and_status", ["acceptedBy", "role", "status"])
+    .index("by_tenantId_and_email_and_status", ["tenantId", "email", "status"]),
+
   /** Append-only audit log. */
   auditLog: defineTable({
     tenantId: v.id("tenants"),
