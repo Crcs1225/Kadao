@@ -84,6 +84,9 @@ jobs:
         shell: bash
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          # Dev deployment's deploy key (Convex dashboard > dev deployment > Settings). Dev is deployed first,
+          # as a staging step: a push it refuses (for example a schema that does not fit its data) stops the release.
+          CONVEX_DEV_DEPLOY_KEY: ${{ secrets.CONVEX_DEV_DEPLOY_KEY }}
           NETLIFY_BUILD_HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
         run: |
           main_sha=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
@@ -94,6 +97,12 @@ jobs:
           if [[ -z "$CONVEX_DEPLOY_KEY" || ! "$NETLIFY_BUILD_HOOK" =~ ^https://api\.netlify\.com/build_hooks/[a-zA-Z0-9]+$ ]]; then
             echo "::error::Configure CONVEX_DEPLOY_KEY and NETLIFY_BUILD_HOOK before releasing."
             exit 1
+          fi
+          if [[ -n "$CONVEX_DEV_DEPLOY_KEY" ]]; then
+            echo "Deploying the backend to the dev deployment first."
+            CONVEX_DEPLOY_KEY="$CONVEX_DEV_DEPLOY_KEY" npm run deploy -w @kadao/backend -- --yes
+          else
+            echo "::warning::CONVEX_DEV_DEPLOY_KEY is not set: the dev deployment was not updated and there is no staging step before production."
           fi
           npm run deploy -w @kadao/backend -- --yes
           curl --fail --silent --show-error --max-time 30 --output /dev/null \
