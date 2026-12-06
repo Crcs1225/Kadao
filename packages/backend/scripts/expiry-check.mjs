@@ -11,7 +11,7 @@ async function signIn(username) {
 }
 const tourist = await signIn("tourist");
 const d = await signIn("driver03");
-try { await d.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" }); } catch (e) { console.log("check-in:", e.data?.code ?? e.message); }
+try { await d.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" }); } catch (e) { console.log("check-in:", e.data?.code ?? e.message); }
 const id = await tourist.mutation(api.bookings.createRide, { destinationSlug: "lighthouse", pickup: "Terminal", pickupAt: null });
 await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" });
 const board = async () => (await (await signIn("dispatcher")).query(api.dispatch.board, { onDate: today })).rideLine.map((r) => `${r.name}:${r.offer ? r.offer.destinationName + "@" + r.offer.offerId.slice(-5) : "-"}:skips${r.skipsLeft}`);

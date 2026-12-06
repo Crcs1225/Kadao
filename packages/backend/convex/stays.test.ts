@@ -4,6 +4,29 @@ import { seededBackend, signInAs } from "../test/helpers";
 import { api } from "./_generated/api";
 import { DAY_MS, localDate } from "./lib/time";
 
+it("keeps a room closed when the overlapping closure follows 500 unrelated rows", async () => {
+  const t = await seededBackend();
+  const owner = await signInAs(t, "resort");
+  const tourist = await signInAs(t, "tourist");
+  const today = localDate(Date.now());
+  const tomorrow = localDate(Date.now() + DAY_MS);
+  const nextWeek = localDate(Date.now() + 7 * DAY_MS);
+  const { resort, rooms } = await owner.query(api.resorts.dashboard, { onDate: today });
+  const roomId = rooms[0]!._id;
+  const dates = { resortId: resort._id, roomId, checkIn: today, checkOut: tomorrow };
+  const request = await tourist.mutation(api.resorts.request, dates);
+  await t.run(async (ctx) => {
+    const room = (await ctx.db.get("rooms", roomId))!;
+    const fields = { tenantId: room.tenantId, resortId: room.resortId, roomId, units: room.units ?? 1, note: "" };
+    for (let i = 0; i < 500; i++) {
+      await ctx.db.insert("roomClosures", { ...fields, from: tomorrow, until: nextWeek });
+    }
+    await ctx.db.insert("roomClosures", { ...fields, from: today, until: localDate(Date.now() + 8 * DAY_MS) });
+  });
+  expect(await tourist.query(api.resorts.availability, dates)).toEqual([{ date: today, available: 0 }]);
+  await expect(owner.mutation(api.resorts.respond, { resortBookingId: request, confirm: true })).rejects.toThrow(/stay_sold_out/);
+});
+
 it("uses one chosen promotion and prevents concurrent or legacy repeat redemptions", async () => {
   const t = await seededBackend();
   const owner = await signInAs(t, "resort");

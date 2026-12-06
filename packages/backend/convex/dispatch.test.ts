@@ -1,7 +1,7 @@
 import { pesos } from "@kadao/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
+import { seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
@@ -22,7 +22,7 @@ async function setup(drivers: string[]) {
   const d: Record<string, Client> = {};
   for (const name of drivers) {
     d[name] = await signInAs(t, name);
-    await d[name].mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await d[name].mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
   }
   return { t, tourist, d };
 }
@@ -50,6 +50,38 @@ async function rideLine(t: TestBackend) {
 }
 
 describe("D-04 rotation queue and offers", () => {
+  it("keeps the driver role during an open offer and removes an idle driver when switching", async () => {
+    const { t, tourist, d } = await setup(["driver01"]);
+    const driver = d.driver01!;
+    const profile = (await driver.query(api.me.profile, {}))!;
+    await t.run((ctx) => ctx.db.patch("profiles", profile._id, { roles: ["driver", "tourist"] }));
+    const idle = await signInAs(t, "driver02");
+    const idleProfile = (await idle.query(api.me.profile, {}))!;
+    await t.run((ctx) => ctx.db.patch("profiles", idleProfile._id, { roles: ["driver", "tourist"] }));
+    await idle.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
+    await idle.mutation(api.me.switchRole, { role: "tourist" });
+    expect(await rideLine(t)).not.toContain("driver02");
+    await bookAndPay(tourist);
+    await expect(driver.mutation(api.me.switchRole, { role: "tourist" })).rejects.toThrow(/driver_role_busy/);
+    expect((await driver.query(api.me.profile, {}))?.activeRole).toBe("driver");
+  });
+
+  it("checks driver eligibility separately for each passenger in the same dispatch batch", async () => {
+    const { t, tourist } = await setup([]);
+    const other = await signUpTourist(t, "separate-passenger@example.com");
+    const driver = await signInAs(t, "driver01");
+    const profile = (await driver.query(api.me.profile, {}))!;
+    const blocked = await bookAndPay(tourist);
+    const eligible = await bookAndPay(other);
+    await t.run(async (ctx) => {
+      const booking = (await ctx.db.get("bookings", blocked))!;
+      const record = (await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", profile._id)).unique())!;
+      await ctx.db.insert("reports", { tenantId: booking.tenantId, bookingId: null, reporterId: booking.touristId, driverId: record._id, serious: true, category: "unsafe_driving", text: "", photoIds: [], status: "open" });
+    });
+    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
+    expect((await home(driver)).offer?.bookingId).toBe(eligible);
+  });
+
   it("lets a driver sign out with an offer and immediately routes it to the next driver", async () => {
     const { tourist, d } = await setup(["driver01", "driver02"]);
     const bookingId = await bookAndPay(tourist);
@@ -160,7 +192,7 @@ describe("D-04 rotation queue and offers", () => {
     expect((await tourist.query(api.bookings.get, { bookingId: second })).status).toBe("offering");
 
     const late = await signInAs(t, "driver03");
-    await late.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await late.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     expect((await home(late)).offer?.bookingId).toBe(second);
   });
 
@@ -169,7 +201,7 @@ describe("D-04 rotation queue and offers", () => {
     const bookingId = await bookAndPay(tourist);
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("offering");
     const late = await signInAs(t, "driver05");
-    await late.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await late.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     expect((await home(late)).offer?.bookingId).toBe(bookingId);
   });
 
@@ -203,7 +235,7 @@ describe("D-04 rotation queue and offers", () => {
     });
     void tourist;
     const driver = await signInAs(t, "driver02");
-    await driver.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     expect((await home(driver)).offer).toMatchObject({ bookingId, rotation: "tour", kind: "tour" });
   });
 
@@ -262,7 +294,7 @@ describe("P1-10 driver cancels an accepted trip", () => {
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
 
     // The canceller can check in again, at the back of the line.
-    await d.driver01!.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await d.driver01!.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     expect(await rideLine(t)).toEqual(["driver02", "driver01"]);
   });
 
@@ -288,7 +320,7 @@ describe("P1-10 driver cancels an accepted trip", () => {
       await d.driver01!.mutation(api.dispatch.respond, { offerId: (await home(d.driver01!)).offer!.offerId, accept: true });
       await d.driver01!.mutation(api.dispatch.cancelTrip, { bookingId });
       await tourist.mutation(api.bookings.cancel, { bookingId });
-      await d.driver01!.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+      await d.driver01!.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     }
     expect(await adminInbox()).toContain("Driver cancels to review");
   });
@@ -306,15 +338,20 @@ describe("D-04 security", () => {
     const { tourist, d } = await setup(["driver01"]);
     await bookAndPay(tourist);
     const a = await home(d.driver01!);
-    await expect(tourist.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL })).rejects.toThrow(/forbidden/);
+    await expect(tourist.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL })).rejects.toThrow(/forbidden/);
     await expect(tourist.mutation(api.dispatch.acceptForDriver, { offerId: a.offer!.offerId })).rejects.toThrow(/forbidden/);
     await expect(tourist.query(api.dispatch.board, { onDate: today() })).rejects.toThrow(/forbidden/);
   });
 
-  it("check-in needs the terminal's code", async () => {
+  it("locks terminal check-in after repeated incorrect codes", async () => {
     const { t } = await setup([]);
     const driver = await signInAs(t, "driver01");
-    await expect(driver.mutation(api.dispatch.checkIn, { terminalCode: "WRONG" })).rejects.toThrow(/wrong_terminal_code/);
+    await expect(driver.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL })).rejects.toThrow(/driver_update_required/);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await expect(driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "WRONG" })).resolves.toEqual({ code: "wrong_terminal_code" });
+    }
+    await expect(driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "WRONG" })).resolves.toEqual({ code: "terminal_code_locked" });
+    await expect(driver.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL })).resolves.toEqual({ code: "terminal_code_locked" });
   });
 
   it("a driver cannot go off duty while holding an offer", async () => {
@@ -393,7 +430,7 @@ describe("D-05 trip by code", () => {
 
   it("a driver on a trip cannot check in again until it ends", async () => {
     const { d } = await accepted();
-    await expect(d.driver01!.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL })).rejects.toThrow(/on_a_trip/);
+    await expect(d.driver01!.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL })).rejects.toThrow(/on_a_trip/);
   });
 });
 

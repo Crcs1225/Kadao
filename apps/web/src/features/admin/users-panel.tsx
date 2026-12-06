@@ -123,9 +123,9 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
             </div>
             <p className="text-sm"><span className="font-semibold">Roles</span> · {user.roles.map((role) => roleLabel[role]).join(", ")}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" aria-haspopup="dialog" className={btn.outline} disabled={revealing} onClick={() => void runReveal(async () => {
+              {user.detailsManageable && <button type="button" aria-haspopup="dialog" className={btn.outline} disabled={revealing} onClick={() => void runReveal(async () => {
                 setDetails(await reveal({ profileId: user.id }));
-              })}>{revealing ? "Opening details…" : "View or edit profile details"}</button>
+              })}>{revealing ? "Opening details…" : "View or edit profile details"}</button>}
               {user.manageable && (
                 <button type="button" aria-haspopup="dialog" className={user.suspended ? btn.primary : btn.outline} disabled={revealing} onClick={() => setRequestedSuspension(!user.suspended)}>
                   {user.suspended ? "Reactivate account" : "Suspend account"}

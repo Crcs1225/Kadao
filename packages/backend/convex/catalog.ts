@@ -161,7 +161,7 @@ export const resortDirectory = query({
   handler: async (ctx, { tenantSlug, onDate, paginationOpts }) => {
     const tenant = await tenantBySlug(ctx, tenantSlug);
     const result = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
-      .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems) });
+      .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems), maximumRowsRead: 60, maximumBytesRead: 512 * 1024 });
     const page = await Promise.all(result.page.map((resort) => presentResort(ctx, resort, onDate)));
     return { ...result, page };
   },
@@ -185,7 +185,7 @@ export const resorts = query({
     const docs = await ctx.db
       .query("resorts")
       .withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
-      .take(200);
+      .take(30);
     return rankResorts(await Promise.all(docs.map((resort) => presentResort(ctx, resort, args.onDate))));
   },
 });

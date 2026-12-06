@@ -12,7 +12,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { Button, Card, Chip, Header, Label, Screen, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 
-/** Report a driver (D-09): category, details and an optional photo. Serious reports suspend the driver until review. */
+/** Report a driver (D-09): category, details and an optional photo. Serious reports are flagged for staff review. */
 export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const booking = useQuery(api.bookings.get, { bookingId });
   const categories = useQuery(api.safety.reportCategories, {});
@@ -91,7 +91,7 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
           {selected?.serious ? (
             <View className="flex-row gap-2 rounded-2xl bg-danger-soft p-3">
               <AlertTriangle size={16} color={colors.danger} />
-              <Text className="flex-1 text-xs text-danger">Serious report: the driver is suspended from new bookings at once, until the admin reviews it. If you are in danger now, use SOS.</Text>
+              <Text className="flex-1 text-xs text-danger">Staff will review this serious report. If you are in danger now, use SOS.</Text>
             </View>
           ) : null}
         </View>

@@ -1,6 +1,7 @@
 import { api } from '@kadao/backend/api';
+import { rankResorts } from '@kadao/core';
 import { colors } from '@kadao/ui';
-import { usePaginatedQuery, useQuery } from 'convex/react';
+import { usePaginatedQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { ShieldCheck } from 'lucide-react-native';
 import { ActivityIndicator, View } from 'react-native';
@@ -15,15 +16,15 @@ const STAY_STATUS: Record<string, string> = { requested: 'Waiting for the resort
 /** Draft 03 — Resort Browse (D-08). Ranked by permit tier, then rating. Only verified resorts take online requests. */
 export function ResortsScreen() {
   const { tenantSlug, onDate } = useTenant();
-  const resorts = useQuery(api.catalog.resorts, { tenantSlug, onDate });
+  const resorts = usePaginatedQuery(api.catalog.resortDirectory, { tenantSlug, onDate }, { initialNumItems: 20 });
   const { results: mine, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
 
   return (
     <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(15) : undefined} header={<Header title="Resorts" right={<Button title="My stays" variant="ghost" onPress={() => router.push('/tourist/resorts/stays')} />} />}>
       <View className="gap-4 px-6">
         <Text className="text-sm text-muted">Verified resorts have a valid business permit on file with the LGU. Others take inquiries only.</Text>
-        {resorts === undefined ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
-        {(resorts ?? []).map((r) => (
+        {resorts.status === 'LoadingFirstPage' ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
+        {rankResorts(resorts.results).map((r) => (
           <Card key={r._id} onPress={() => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: r._id } })} className="gap-2">
             <View className="flex-row items-start justify-between gap-3">
               <Text weight="bold" className="flex-1 text-base">
@@ -40,6 +41,10 @@ export function ResortsScreen() {
             </View>
           </Card>
         ))}
+
+        {resorts.status === 'CanLoadMore' || resorts.status === 'LoadingMore' ? (
+          <Button title="Show more resorts" loading={resorts.status === 'LoadingMore'} onPress={() => resorts.loadMore(20)} />
+        ) : null}
 
         {mine.length > 0 ? (
           <View className="mt-4 gap-3">

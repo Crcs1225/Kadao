@@ -5,7 +5,7 @@ import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
-import { isStayDate, nextStayDate, roomClosuresBetween, stayAvailability } from "./lib/stayInventory";
+import { isStayDate, MAX_CLOSE_NIGHTS, nextStayDate, roomClosuresBetween, stayAvailability } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
 import { ownResort } from "./resorts";
 
@@ -16,7 +16,6 @@ import { ownResort } from "./resorts";
  */
 
 const MAX_CALENDAR_DAYS = 42;
-const MAX_CLOSE_NIGHTS = 90;
 
 async function ownRoom(ctx: QueryCtx, roomId: Id<"rooms">) {
   const { me, resort } = await ownResort(ctx);

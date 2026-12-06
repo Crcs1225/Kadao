@@ -27,7 +27,7 @@ async function onDuty(t: TestBackend, ...names: string[]) {
   const out: Client[] = [];
   for (const n of names) {
     const c = await signInAs(t, n);
-    await c.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await c.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     out.push(c);
   }
   return out;
@@ -87,7 +87,7 @@ describe("the assigned driver does not arrive", () => {
     vi.setSystemTime((await tourist.query(api.bookings.get, { bookingId })).driverLateAt!);
     expect(await tourist.mutation(api.bookings.giveUpOnDriver, { bookingId, action: "cancel" })).toEqual({ credited: pesos(10) });
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("cancelled");
-    await d1!.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await d1!.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     expect(await rideLine(t)).toEqual(["driver01"]);
   });
 

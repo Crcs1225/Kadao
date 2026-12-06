@@ -17,7 +17,7 @@ afterEach(() => {
 
 async function driverOnDuty(t: TestBackend, username = "driver01") {
   const d = await signInAs(t, username);
-  await d.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+  await d.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
   return d;
 }
 
@@ -172,6 +172,9 @@ describe("D-08 resorts", () => {
 
     await expect(owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId })).rejects.toThrow(/pickup_needs_confirmed_booking/);
     await owner.mutation(api.resorts.respond, { resortBookingId: stayId, confirm: true });
+    vi.stubEnv("DEMO_MODE", undefined);
+    await expect(owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId })).rejects.toThrow(/payment_provider_unavailable/);
+    vi.unstubAllEnvs();
     const pickupId = await owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId });
     await expect(owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId })).rejects.toThrow(/pickup_already_requested/);
 
@@ -212,34 +215,33 @@ describe("D-08 resorts", () => {
 // ───────────────────────── D-09 safety ─────────────────────────
 
 describe("D-09 safety", () => {
-  it("TC-D-09-02 a serious report suspends the driver and takes them out of the queue", async () => {
+  it("TC-D-09-02 a serious report stays open for staff review and leaves the driver in the queue", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const driver = await driverOnDuty(t);
     const bookingId = await payRide(tourist);
     await completeTrip(t, driver, tourist, bookingId);
-    await driver.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     expect(await rideLine(t)).toEqual(["driver01"]);
 
-    expect(await tourist.mutation(api.safety.createReport, { bookingId, category: "unsafe_driving", text: "Overtook on a blind curve.", photoId: null })).toEqual({ suspended: true });
-    expect(await rideLine(t)).toEqual([]);
-    await expect(driver.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL })).rejects.toThrow(/driver_not_approved/);
+    expect(await tourist.mutation(api.safety.createReport, { bookingId, category: "unsafe_driving", text: "Overtook on a blind curve.", photoId: null })).toEqual({ suspended: false });
+    expect(await rideLine(t)).toEqual(["driver01"]);
     const admin = await signInAs(t, "admin");
     expect((await admin.query(api.admin.reports, {}))[0]).toMatchObject({ serious: true, categoryLabel: "Unsafe driving", driverName: "Ricardo Del Mar", status: "open" });
   });
 
-  it("a serious report moves the driver's open offer to the next driver", async () => {
+  it("a serious report rematches the reporting passenger without suspending the driver", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const d1 = await driverOnDuty(t, "driver01");
     const first = await payRide(tourist);
     await completeTrip(t, d1, tourist, first);
-    await d1.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await d1.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     const d2 = await driverOnDuty(t, "driver02");
     const second = await payRide(tourist, "falls");
     expect((await home(d1)).offer?.bookingId).toBe(second);
     await tourist.mutation(api.safety.createReport, { bookingId: first, category: "harassment", text: "", photoId: null });
-    expect(await d1.query(api.dispatch.driverAccount, {})).toMatchObject({ status: "suspended" });
+    expect(await d1.query(api.dispatch.driverAccount, {})).toMatchObject({ status: "approved" });
     expect((await home(d2)).offer?.bookingId).toBe(second);
     const openForD1 = await t.run(async (ctx) => (await ctx.db.query("offers").collect()).filter((o) => o.response === null && o.bookingId === second).map((o) => o.driverId));
     expect(openForD1).toHaveLength(1);
@@ -252,7 +254,7 @@ describe("D-09 safety", () => {
     const bookingId = await payRide(tourist);
     await completeTrip(t, driver, tourist, bookingId);
     expect(await tourist.mutation(api.safety.createReport, { bookingId, category: "rude", text: "Loud music.", photoId: null })).toEqual({ suspended: false });
-    await driver.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     const stranger = await signUpTourist(t, "stranger@example.com");
     await expect(stranger.mutation(api.safety.createReport, { bookingId, category: "harassment", text: "", photoId: null })).rejects.toThrow(/booking_not_found/);
     expect(await rideLine(t)).toEqual(["driver01"]);
@@ -376,11 +378,11 @@ describe("D-10 admin", () => {
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");
     const applicant = await signInAs(t, "driver16");
-    await expect(applicant.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL })).rejects.toThrow(/driver_not_approved/);
+    await expect(applicant.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL })).rejects.toThrow(/driver_not_approved/);
     const row = (await admin.query(api.admin.drivers, {})).find((d) => d.username === "driver16")!;
     expect(row.status).toBe("pending");
     await admin.mutation(api.admin.setDriverStatus, { driverId: row._id, status: "approved" });
-    await applicant.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await applicant.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
 
     const cove = (await admin.query(api.admin.resorts, { onDate: today() })).find((r) => r.name === "Cove Homestay")!;
     expect(cove.tier).toBe("unverified");
@@ -526,7 +528,7 @@ describe("D-13 demo reset", () => {
     expect(await tourist.query(api.bookings.mine, {})).toHaveLength(0);
     expect((await tourist.query(api.me.profile, {}))?.name).toBe("Marc");
     expect((await home(driver)).checkedIn).toBe(false);
-    await driver.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     const tourist2 = await signInAs(t, "tourist");
     await payRide(tourist2);
     expect((await home(driver)).offer).not.toBeNull();
@@ -614,7 +616,10 @@ describe("week-3 review fixes", () => {
     const driver = await driverOnDuty(t);
     const bookingId = await payRide(tourist);
     await acceptAndStart(t, driver, tourist, bookingId);
-    expect(await tourist.mutation(api.safety.createReport, { bookingId, category: "unsafe_driving", text: "Too fast.", photoId: null })).toEqual({ suspended: true });
+    expect(await tourist.mutation(api.safety.createReport, { bookingId, category: "unsafe_driving", text: "Too fast.", photoId: null })).toEqual({ suspended: false });
+    const admin = await signInAs(t, "admin");
+    const [report] = await admin.query(api.admin.reports, {});
+    await admin.mutation(api.admin.setDriverStatus, { driverId: report!.driverId, status: "suspended" });
     expect(await driver.query(api.dispatch.driverAccount, {})).toMatchObject({ status: "suspended", finishingTrip: { bookingId } });
     const dispatcher = await signInAs(t, "dispatcher");
     const board = await dispatcher.query(api.dispatch.board, { onDate: today() });
@@ -622,7 +627,7 @@ describe("week-3 review fixes", () => {
     await dispatcher.mutation(api.dispatch.endTripForDriver, { bookingId, cashReceived: true, clientEventId: `${bookingId}:end` });
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("completed");
     const log = await t.run((ctx) => ctx.db.query("auditLog").collect());
-    expect(log).toEqual(expect.arrayContaining([expect.objectContaining({ action: "driver.auto_suspend", actorId: null })]));
+    expect(log).toEqual(expect.arrayContaining([expect.objectContaining({ action: "driver.set_status" })]));
   });
 
   it("a fare table that leaves out a priced destination is refused (it would make it unbookable)", async () => {
@@ -644,7 +649,7 @@ describe("week-3 review fixes", () => {
       const bookingId = await payRide(tourist);
       await completeTrip(t, driver, tourist, bookingId);
       await tourist.mutation(api.reviews.create, { bookingId, rating: 5, comment: "" });
-      await driver.mutation(api.dispatch.checkIn, { terminalCode: TERMINAL });
+      await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
     }
     const after = await t.run(async (ctx) => (await ctx.db.get("drivers", id))!);
     expect(after.rating).toBeGreaterThan(4.84);
@@ -746,7 +751,7 @@ describe("week-3 second review fixes", () => {
     expect(await quote()).toEqual(before);
   });
 
-  it("a retried report is refused, so it cannot suspend a reinstated driver again", async () => {
+  it("a retried report is refused and does not create a second incident", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const driver = await driverOnDuty(t);

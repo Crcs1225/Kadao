@@ -35,7 +35,7 @@ export function SiteHeader() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const signedInProfile = useQuery(api.me.profile, isAuthenticated ? {} : "skip");
   const profile = isLoading ? undefined : isAuthenticated ? signedInProfile : null;
-  const tourist = profile?.activeRole === "tourist" && !profile.suspended ? profile : null;
+  const tourist = profile?.roles.includes("tourist") && !profile.suspended ? profile : null;
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
@@ -55,7 +55,7 @@ export function SiteHeader() {
           ))}
         </div>
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-          {tourist ? <TouristAccountMenu name={tourist.name} showDashboard /> : profile !== undefined && (
+          {tourist ? <TouristAccountMenu profile={tourist} showDashboard /> : profile !== undefined && (
             <>
               <Link href="/sign-in" className={cn(btn.outline, "hidden items-center whitespace-nowrap bg-white/80 transition-colors hover:bg-white md:inline-flex md:min-h-11")}>
                 Sign in

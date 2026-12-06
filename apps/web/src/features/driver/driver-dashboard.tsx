@@ -58,7 +58,7 @@ export function DriverDashboard() {
 function DriverHome() {
   const home = useQuery(api.dispatch.driverHome, { onDate: manilaToday() });
   const activity = useQuery(api.dispatch.driverActivity, {});
-  const checkIn = useMutation(api.dispatch.checkIn);
+  const checkIn = useMutation(api.dispatch.checkInWithCode);
   const checkOut = useMutation(api.dispatch.checkOut);
   const [terminalCode, setTerminalCode] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -119,7 +119,10 @@ function DriverHome() {
                   className="mt-5 flex flex-wrap items-end gap-3"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void run("in", () => checkIn({ terminalCode }));
+                    void run("in", async () => {
+                      const result = await checkIn({ terminalCode });
+                      if (result) throw new ConvexError(result);
+                    });
                   }}
                 >
                   <label className="min-w-56 flex-1">

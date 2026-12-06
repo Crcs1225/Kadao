@@ -200,6 +200,7 @@ export default defineSchema({
     roles: v.array(role),
     activeRole: role,
     suspended: v.boolean(),
+    uploadBudget: v.optional(v.object({ until: v.number(), requests: v.number(), bytes: v.number() })),
     favoriteDriverIds: v.optional(v.array(v.id("drivers"))),
     /** Optional personal details the person manages on their account page (shown only to them and to admins). */
     photoId: v.optional(v.id("_storage")),
@@ -230,6 +231,7 @@ export default defineSchema({
     /** Offers in a row the driver left unanswered; reset by any answer or a check-in. Missing = 0. */
     missedOffers: v.optional(v.number()),
     dutyStartedAt: v.optional(v.number()),
+    terminalCodeAttempts: v.optional(v.object({ failures: v.number(), until: v.number() })),
     /** Number of tourist ratings behind `rating` (D-12). Missing = only the seeded sample value. */
     ratingCount: v.optional(v.number()),
   })
@@ -508,7 +510,8 @@ export default defineSchema({
     .index("by_tenantId", ["tenantId"])
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_tenantId_and_status_and_serious", ["tenantId", "status", "serious"])
-    .index("by_bookingId_and_reporterId", ["bookingId", "reporterId"]),
+    .index("by_bookingId_and_reporterId", ["bookingId", "reporterId"])
+    .index("by_reporterId_and_driverId_and_serious", ["reporterId", "driverId", "serious"]),
 
   /** Booking-fee payments. Demo uses a mock provider; Phase 1 uses the GCash/Maya aggregator (webhook). */
   payments: defineTable({

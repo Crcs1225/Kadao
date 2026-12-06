@@ -167,7 +167,7 @@ describe("restaurant riders", () => {
 
 
 describe("bug sweep: nothing is held or blocked forever", () => {
-  it("settles orders left open after the visit: never cooked → refunded, cooked → released", async () => {
+  it("refunds unconfirmed orders after the visit even if cooking started", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const owner = await signInAs(t, "restaurant");
@@ -189,7 +189,7 @@ describe("bug sweep: nothing is held or blocked forever", () => {
       return [o.status, (await ctx.db.get("gatewayCharges", o.chargeId!))!.status];
     });
     expect(await status(neverCooked)).toEqual(["cancelled", "refunded"]);
-    expect(await status(cooked)).toEqual(["served", "released"]);
+    expect(await status(cooked)).toEqual(["cancelled", "refunded"]);
   });
 
   it("an unpaid order too close to its visit stops counting against the unpaid limit", async () => {
