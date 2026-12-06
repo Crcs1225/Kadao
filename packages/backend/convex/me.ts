@@ -10,6 +10,7 @@ import { role, tenantSettings } from "./schema";
 import { requireProfile, signedInProfile } from "./lib/auth";
 import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
 import { localDate } from "./lib/time";
+import { activeBookingForDriver, openOfferForDriver, takeDriverOffDuty } from "./lib/dispatch";
 
 const DEFAULT_TENANT = "bolinao";
 
@@ -127,6 +128,16 @@ export const switchRole = mutation({
   handler: async (ctx, args) => {
     const p = await requireProfile(ctx);
     if (!p.roles.includes(args.role)) throw new ConvexError({ code: "role_not_held", role: args.role });
+    if (p.activeRole === args.role) return null;
+    if (p.activeRole === "driver") {
+      const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", p._id)).unique();
+      if (driver?.tenantId === p.tenantId) {
+        const trip = await activeBookingForDriver(ctx, driver._id);
+        const offer = await openOfferForDriver(ctx, driver._id);
+        if (trip || offer) throw new ConvexError({ code: "driver_role_busy" });
+        await takeDriverOffDuty(ctx, driver);
+      }
+    }
     await ctx.db.patch("profiles", p._id, { activeRole: args.role });
     return null;
   },

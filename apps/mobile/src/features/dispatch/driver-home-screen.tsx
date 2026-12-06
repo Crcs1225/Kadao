@@ -125,7 +125,7 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'book
 /** Draft 09 — TODA Driver Dashboard, adapted to rotation: one offer at a time, queue position, skips. */
 function DriverHome() {
   const home = useQuery(api.dispatch.driverHome, { onDate: manilaToday() });
-  const checkIn = useMutation(api.dispatch.checkIn);
+  const checkIn = useMutation(api.dispatch.checkInWithCode);
   const checkOut = useMutation(api.dispatch.checkOut);
   const respond = useMutation(api.dispatch.respond);
   const startTrip = useMutation(api.dispatch.startTrip);
@@ -153,6 +153,13 @@ function DriverHome() {
       pending.current = false;
       setBusy(null);
     }
+  }
+
+  function checkInAtTerminal(code: string) {
+    void run('in', async () => {
+      const result = await checkIn({ terminalCode: code });
+      if (result) throw new ConvexError(result);
+    });
   }
 
   if (!home) {
@@ -292,10 +299,10 @@ function DriverHome() {
                 {scanOpen && <TerminalQrScanner onClose={() => setScanOpen(false)} onCode={(code) => {
                   setScanOpen(false);
                   setTerminalCode(code);
-                  void run('in', () => checkIn({ terminalCode: code }));
+                  checkInAtTerminal(code);
                 }} />}
                 <Input placeholder="Terminal code (e.g. BLN-T1)" autoCapitalize="characters" autoCorrect={false} value={terminalCode} onChangeText={setTerminalCode} />
-                <Button title="Check in" loading={busy === 'in'} disabled={!terminalCode.trim()} onPress={() => void run('in', () => checkIn({ terminalCode }))} />
+                <Button title="Check in" loading={busy === 'in'} disabled={!terminalCode.trim()} onPress={() => checkInAtTerminal(terminalCode)} />
               </>
             )}
           </Card>

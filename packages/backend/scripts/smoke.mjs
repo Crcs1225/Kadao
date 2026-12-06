@@ -68,8 +68,8 @@ const d1 = (await signIn("driver01")).c;
 const d2 = (await signIn("driver02")).c;
 const dispatcher = (await signIn("dispatcher")).c;
 for (const c of [d1, d2]) { try { await c.mutation(api.dispatch.checkOut, {}); } catch {} }
-await d1.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" });
-await d2.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" });
+await d1.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
+await d2.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
 let h1 = await d1.query(api.dispatch.driverHome, { onDate: todayManila });
 ok(h1.checkedIn && h1.position.ride !== null, `driver01 checked in (#${h1.position.ride} in ride line)`);
 
@@ -118,7 +118,7 @@ ok(forbidden, "tourist cannot open the dispatcher board");
 const tours = await tourist.query(api.catalog.tours, { tenantSlug: "bolinao", onDate: todayManila });
 ok(tours.length === 3 && tours[0].stopNames.length > 0, `3 tour packages with stops (${tours[0].name}: ${tours[0].stopNames.join(" → ")})`);
 const sunset = tours.find((t) => t.name.startsWith("Sunset"));
-try { await d1.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" }); } catch {}
+try { await d1.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" }); } catch {}
 const tourBooking = await tourist.mutation(api.tours.book, { tourId: sunset._id, pickup: "Poblacion TODA Terminal", pickupAt: null });
 await tourist.mutation(api.bookings.payBookingFee, { bookingId: tourBooking, method: "maya" });
 const tourOffer = (await d1.query(api.dispatch.driverHome, { onDate: todayManila })).offer;

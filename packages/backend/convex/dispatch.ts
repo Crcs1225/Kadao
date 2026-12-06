@@ -126,14 +126,34 @@ export const serverTime = mutation({
 
 // ───────────────────────── driver ─────────────────────────
 
-/** D-05: check in at the terminal by its code (printed as a QR code at the terminal). */
 export const checkIn = mutation({
   args: { terminalCode: v.string() },
+  returns: v.null(),
+  handler: async (ctx) => {
+    await requireDriver(ctx);
+    throw new ConvexError({ code: "driver_update_required" });
+  },
+});
+
+/** Check in using the terminal code and record failed attempts transactionally. */
+export const checkInWithCode = mutation({
+  args: { terminalCode: v.string() },
+  returns: v.union(v.null(), v.object({ code: v.union(v.literal("wrong_terminal_code"), v.literal("terminal_code_locked")) })),
   handler: async (ctx, args) => {
     const { driver } = await requireDriver(ctx);
+    const now = Date.now();
+    const attempts = driver.terminalCodeAttempts;
+    const active = attempts && attempts.until > now ? attempts : undefined;
+    if (active && active.failures >= 5) return { code: "terminal_code_locked" } as const;
     const terminal = await terminalFor(ctx, driver.tenantId);
-    if (args.terminalCode.trim().toUpperCase() !== terminal.code.toUpperCase()) throw new ConvexError({ code: "wrong_terminal_code" });
-    await checkInDriver(ctx, driver, localDate(Date.now()));
+    if (args.terminalCode.length > 128 || args.terminalCode.trim().toUpperCase() !== terminal.code.toUpperCase()) {
+      const failures = (active?.failures ?? 0) + 1;
+      // Return the rejection so Convex commits the attempt counter.
+      await ctx.db.patch("drivers", driver._id, { terminalCodeAttempts: { failures, until: failures === 5 ? now + 10 * 60_000 : active?.until ?? now + 10 * 60_000 } });
+      return { code: failures === 5 ? "terminal_code_locked" : "wrong_terminal_code" } as const;
+    }
+    await checkInDriver(ctx, driver, localDate(now));
+    if (attempts) await ctx.db.patch("drivers", driver._id, { terminalCodeAttempts: undefined });
     return null;
   },
 });

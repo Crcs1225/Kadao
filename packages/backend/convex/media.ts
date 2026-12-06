@@ -2,7 +2,7 @@
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { action, internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission, requireProfile } from "./lib/auth";
 
 export const mediaPurpose = v.union(
@@ -37,10 +37,26 @@ function allowedFile(purpose: Purpose, mime: string, bytes: ArrayBuffer) {
   return /^image\/(heic|heif|avif)$/.test(mime) && head.slice(4, 8) === "ftyp";
 }
 
-export const uploadAccess = internalQuery({
-  args: { purpose: mediaPurpose },
+export const reserveUpload = internalMutation({
+  args: { purpose: v.optional(mediaPurpose), bytes: v.number() },
   returns: v.id("profiles"),
-  handler: async (ctx, { purpose }) => (await uploader(ctx, purpose))._id,
+  handler: async (ctx, { purpose, bytes }) => {
+    const person = purpose ? await uploader(ctx, purpose) : await requireProfile(ctx);
+    if (!Number.isSafeInteger(bytes) || bytes < 1) throw new ConvexError({ code: "invalid_upload_file" });
+    if (purpose) {
+      const pending = await ctx.db.query("mediaUploads").withIndex("by_profileId", (q) => q.eq("profileId", person._id)).take(MAX_PENDING);
+      if (pending.length === MAX_PENDING) throw new ConvexError({ code: "too_many_pending_uploads" });
+    }
+    const now = Date.now();
+    const budget = person.uploadBudget && person.uploadBudget.until > now
+      ? person.uploadBudget
+      : { until: now + 60_000, requests: 0, bytes: 0 };
+    if (budget.requests >= 12 || budget.bytes + bytes > 24 * 1024 * 1024) {
+      throw new ConvexError({ code: "upload_rate_limited", retryAfterMs: budget.until - now });
+    }
+    await ctx.db.patch("profiles", person._id, { uploadBudget: { ...budget, requests: budget.requests + 1, bytes: budget.bytes + bytes } });
+    return person._id;
+  },
 });
 
 export const registerUpload = internalMutation({
@@ -60,8 +76,8 @@ export const upload = action({
   args: { purpose: mediaPurpose, mime: v.string(), bytes: v.bytes() },
   returns: v.id("_storage"),
   handler: async (ctx, { purpose, mime, bytes }): Promise<Id<"_storage">> => {
-    const profileId = await ctx.runQuery(internal.media.uploadAccess, { purpose });
     if (!allowedFile(purpose, mime, bytes)) throw new ConvexError({ code: "invalid_upload_file" });
+    const profileId: Id<"profiles"> = await ctx.runMutation(internal.media.reserveUpload, { purpose, bytes: bytes.byteLength });
     const storageId = await ctx.storage.store(new Blob([bytes], { type: mime }));
     try {
       await ctx.runMutation(internal.media.registerUpload, { storageId, profileId, purpose });

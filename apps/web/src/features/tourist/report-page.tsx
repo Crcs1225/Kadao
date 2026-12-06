@@ -15,7 +15,7 @@ import { Loading } from "@/components/ui/loading";
 
 const MAX_PHOTO_BYTES = 900_000;
 
-/** D-09: report the driver of one of your trips. A serious report pauses the driver until the admin reviews it. */
+/** D-09: report the driver of one of your trips. Serious reports are flagged for staff review. */
 export function ReportPage() {
   const { bookingId } = useParams<{ bookingId: Id<"bookings"> }>();
   const booking = useQuery(api.bookings.get, { bookingId });
@@ -81,7 +81,7 @@ export function ReportPage() {
                 ))}
               </div>
             )}
-            {selected?.serious ? <p className="mt-3 rounded-2xl bg-warning-soft p-3 text-sm text-ink">This is a serious report: the driver is paused until the admin reviews it.</p> : null}
+            {selected?.serious ? <p className="mt-3 rounded-2xl bg-warning-soft p-3 text-sm text-ink">Staff will review this serious report. If you are in danger now, use SOS.</p> : null}
           </fieldset>
           <label className="block">
             <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-muted">Details (optional)</span>

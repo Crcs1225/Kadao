@@ -51,10 +51,10 @@ describe("D-03 ride booking", () => {
           entries: fareTable.entries.map((entry) => ({ ...entry, fare: pesos(75) })),
         });
       });
-      await driver.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" });
+      await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
       const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt });
       await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "maya" });
-      await driver.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" });
+      await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
       const offers = () => t.run(async (ctx) => ctx.db.query("offers").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).take(2));
 
       expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ pickupAt, dispatchScheduled: true, quote: { fare: pesos(75), fareTableVersion: 2 } });
@@ -82,7 +82,7 @@ describe("D-03 ride booking", () => {
     // Pickup time has passed, but the scheduled job has not run yet when a driver checks in.
     await t.run((ctx) => ctx.db.patch("bookings", bookingId, { pickupAt: Date.now() - 1000 }));
     const driver = await signInAs(t, "driver01");
-    await driver.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" });
+    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
     const home = () => driver.query(api.dispatch.driverHome, { onDate: localDate(Date.now()) });
     expect((await home()).offer).toBeNull();
 

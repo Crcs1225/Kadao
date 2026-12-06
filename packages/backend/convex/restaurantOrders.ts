@@ -230,23 +230,18 @@ export const expireUnanswered = internalMutation({
   },
 });
 
-/**
- * Settles an order the restaurant left open after the visit, so money is never held forever:
- * never cooked (confirmed or preparing) → full refund to the customer; cooked (cooking, ready,
- * out for delivery) → released to the restaurant as served.
- */
+/** Refund an open order whose fulfillment deadline passed. */
 export const settleAbandoned = internalMutation({
   args: { orderId: v.id("restaurantOrders") },
   handler: async (ctx, args) => {
     const o = await ctx.db.get("restaurantOrders", args.orderId);
     if (!o || !o.chargeId) return null;
-    if (o.status === "confirmed" || o.status === "preparing") {
+    if (o.status === "confirmed" || o.status === "preparing" || o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") {
       await refundInFull(ctx, o.chargeId);
-      await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", declineReason: "The restaurant did not prepare this order. You were refunded in full." });
-      await notify(ctx, o, o.touristId, "Pre-order refunded", `${o.code} was never prepared, so your payment is refunded in full.`);
-    } else if (o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") {
-      await releaseToBusiness(ctx, o.chargeId);
-      await ctx.db.patch("restaurantOrders", o._id, { status: "served", riderToken: undefined, riderLocation: undefined, phaseAt: { ...o.phaseAt, served: Date.now() } });
+      await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", declineReason: "Fulfillment was not confirmed before the deadline. You were refunded in full.", riderToken: undefined, riderLocation: undefined });
+      await notify(ctx, o, o.touristId, "Pre-order refunded", `Fulfillment of ${o.code} was not confirmed, so your payment was refunded in full.`);
+      const restaurant = await ctx.db.get("restaurants", o.restaurantId);
+      if (restaurant?.ownerId) await notify(ctx, o, restaurant.ownerId, "Pre-order expired", `${o.code} was refunded because fulfillment was not confirmed before the deadline.`);
     }
     return null;
   },

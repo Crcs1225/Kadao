@@ -78,11 +78,14 @@ export async function activeBookingForDriver(ctx: QueryCtx, driverId: Id<"driver
   return inProgress ?? accepted;
 }
 
-async function canReceiveOffers(ctx: QueryCtx, driverId: Id<"drivers">, tenantId: Id<"tenants">) {
+async function canReceiveOffers(ctx: QueryCtx, driverId: Id<"drivers">, booking: Doc<"bookings">) {
   const d = await ctx.db.get("drivers", driverId);
-  if (!d || d.tenantId !== tenantId || d.status !== "approved") return false;
+  if (!d || d.tenantId !== booking.tenantId || d.status !== "approved") return false;
   const p = await ctx.db.get("profiles", d.profileId);
-  return !!p && p.tenantId === tenantId && !p.suspended;
+  if (!p || p.tenantId !== booking.tenantId || p.suspended || p.activeRole !== "driver") return false;
+  const report = await ctx.db.query("reports").withIndex("by_reporterId_and_driverId_and_serious", (q) =>
+    q.eq("reporterId", booking.touristId).eq("driverId", driverId).eq("serious", true)).first();
+  return report === null;
 }
 
 /**
@@ -92,7 +95,6 @@ async function canReceiveOffers(ctx: QueryCtx, driverId: Id<"drivers">, tenantId
 export async function offerNext(
   ctx: MutationCtx,
   bookingId: Id<"bookings">,
-  eligibility = new Map<Id<"drivers">, boolean>(),
 ): Promise<void> {
   const booking = await ctx.db.get("bookings", bookingId);
   if (!booking || booking.status !== "offering") return;
@@ -113,6 +115,7 @@ export async function offerNext(
   const { config } = await settingsInForce(ctx, tenant, today);
   const rotation = rotationFor(booking);
   const { line } = await queueDoc(ctx, booking.terminalId, rotation);
+  const eligibility = new Map<Id<"drivers">, boolean>();
   // Rounds restart for a trip given back to the rotation; earlier passes do not count against it.
   const base = booking.reofferAfterRound ?? 0;
   const live = offers.filter((o) => o.round > base);
@@ -124,7 +127,7 @@ export async function offerNext(
     for (const driverId of line) {
       let eligible = eligibility.get(driverId);
       if (eligible === undefined) {
-        eligible = await canReceiveOffers(ctx, driverId, booking.tenantId);
+        eligible = await canReceiveOffers(ctx, driverId, booking);
         eligibility.set(driverId, eligible);
       }
       if (!eligible) continue;
@@ -175,11 +178,10 @@ export async function dispatchWaiting(ctx: MutationCtx, terminalId: Id<"terminal
     .query("bookings")
     .withIndex("by_terminalId_and_status_and_pickupAt", (q) => q.eq("terminalId", terminalId).eq("status", "offering").lte("pickupAt", Date.now()))
     .take(50);
-  const eligibility = new Map<Id<"drivers">, boolean>();
   // Scheduled rides are started by their own job (bookings.dispatchScheduledRide), which sends
   // the "Finding your driver" notice exactly once; skip them here until that job has run.
   for (const b of waiting.filter((x) => !x.dispatchScheduled).sort((a, z) => a._creationTime - z._creationTime)) {
-    await offerNext(ctx, b._id, eligibility);
+    await offerNext(ctx, b._id);
   }
 }
 
@@ -207,7 +209,7 @@ export async function acceptOffer(ctx: MutationCtx, offer: Doc<"offers">, dispat
   requireOpenOfferWindow(offer);
   const booking = await ctx.db.get("bookings", offer.bookingId);
   if (!booking || booking.status !== "offering") throw new ConvexError({ code: "offer_expired" });
-  if (!(await canReceiveOffers(ctx, offer.driverId, booking.tenantId))) throw new ConvexError({ code: "driver_not_approved" });
+  if (!(await canReceiveOffers(ctx, offer.driverId, booking))) throw new ConvexError({ code: "driver_not_approved" });
   await ctx.db.patch("offers", offer._id, { response: "accepted", acceptedByDispatcherId: dispatcherId });
   await answered(ctx, offer.driverId);
   await ctx.db.patch("bookings", booking._id, { status: "accepted", driverId: offer.driverId, assignedAt: Date.now() });

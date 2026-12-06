@@ -30,6 +30,10 @@ function canManage(actor: Doc<"profiles">, target: Doc<"profiles">) {
   return actor._id !== target._id && !target.roles.some((role) => role === "admin" || role === "super_admin");
 }
 
+function canManageDetails(actor: Doc<"profiles">, target: Doc<"profiles">) {
+  return actor._id === target._id || actor.activeRole === "super_admin" || canManage(actor, target);
+}
+
 export const list = query({
   args: { paginationOpts: paginationOptsValidator, activeRole: v.optional(role), access: v.optional(access), search: v.optional(v.string()) },
   returns: paginationResultValidator(account),
@@ -71,6 +75,7 @@ export const detail = query({
     return {
       ...accountRow(target),
       manageable: canManage(actor, target),
+      detailsManageable: canManageDetails(actor, target),
       driver: driver?.tenantId === actor.tenantId ? { status: driver.status, plate: driver.plate, todaMemberNo: driver.todaMemberNo } : null,
       guide: guide?.tenantId === actor.tenantId ? { status: guide.status, certificate: guide.certificate } : null,
       resorts: resorts.slice(0, 10).map((resort) => ({ id: resort._id, name: resort.name, status: verificationTier(resort.permit, today) })),
@@ -86,6 +91,7 @@ export const revealPersonalDetails = mutation({
     const actor = await requirePermission(ctx, "user:suspend");
     const target = await ctx.db.get("profiles", profileId);
     if (!target || target.tenantId !== actor.tenantId) throw new ConvexError({ code: "profile_missing" });
+    if (!canManageDetails(actor, target)) throw new ConvexError({ code: "forbidden" });
     await audit(ctx, {
       tenantId: actor.tenantId, actorId: actor._id, action: "user.reveal_details",
       entity: "profiles", entityId: target._id,
@@ -104,6 +110,7 @@ export const updatePersonalDetails = mutation({
     const actor = await requirePermission(ctx, "user:suspend");
     const target = await ctx.db.get("profiles", args.profileId);
     if (!target || target.tenantId !== actor.tenantId) throw new ConvexError({ code: "profile_missing" });
+    if (!canManageDetails(actor, target)) throw new ConvexError({ code: "forbidden" });
     const normalized = validatePersonalDetails(args, localDate(Date.now()));
     const fields = (Object.keys(normalized) as (keyof typeof normalized)[])
       .filter((key) => compareValues(normalized[key], target[key]) !== 0);

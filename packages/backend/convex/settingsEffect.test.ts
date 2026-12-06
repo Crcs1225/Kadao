@@ -20,7 +20,7 @@ it("one pass through the line, when the admin sets it, cancels a ride nobody tak
   await admin.mutation(api.admin.createSettingsVersion, { effectiveFrom: today(), approvalRef: "TODA-AGR-2026-60", values: { "queue.maxOfferRounds": 1 } });
   const tourist = await signInAs(t, "tourist");
   const driver = await signInAs(t, "driver01");
-  await driver.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" });
+  await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
   const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
   await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
   const { offer } = await driver.query(api.dispatch.driverHome, { onDate: today() });

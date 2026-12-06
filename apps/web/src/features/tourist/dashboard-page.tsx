@@ -52,7 +52,7 @@ export function DashboardPage() {
             <Bell size={20} aria-hidden="true" />
             {unread ? <span className="absolute top-2.5 right-2.5 size-2 rounded-full bg-primary ring-2 ring-white" /> : null}
           </Link>
-          <TouristAccountMenu name={profile?.name} />
+          {profile && <TouristAccountMenu profile={profile} />}
         </div>
       </header>
 

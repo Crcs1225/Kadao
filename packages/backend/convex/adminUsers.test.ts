@@ -23,6 +23,10 @@ it("paginates tenant accounts with search and access filters and lets authorized
 
   const { page } = await admin.query(api.adminUsers.list, { activeRole: "admin", paginationOpts: { cursor: null, numItems: 2 } });
   const adminId = page[0]!.id;
+  const { page: privileged } = await admin.query(api.adminUsers.list, { activeRole: "super_admin", paginationOpts: { cursor: null, numItems: 2 } });
+  const privilegedId = privileged[0]!.id;
+  await expect(admin.mutation(api.adminUsers.revealPersonalDetails, { profileId: privilegedId })).rejects.toThrow(/forbidden/);
+  await expect(admin.mutation(api.adminUsers.updatePersonalDetails, { profileId: privilegedId, name: "Changed" })).rejects.toThrow(/forbidden/);
   const details = { profileId: adminId, name: "Updated Admin", phone: "0917 123 4567", birthday: null, address: null, emergencyContact: null };
   await expect(viewer.mutation(api.adminUsers.updatePersonalDetails, details)).rejects.toThrow(/forbidden/);
   await expect(admin.mutation(api.adminUsers.updatePersonalDetails, { ...details, birthday: "2000-02-31" })).rejects.toThrow(/invalid_details/);
@@ -70,7 +74,7 @@ it("scopes account reads and changes and returns the linked records for each rol
   await expect(admin.query(api.adminUsers.detail, { profileId: resortId })).resolves.toMatchObject({ resorts: [{ name: "Patar Seaside Cottages" }] });
   await expect(admin.mutation(api.adminUsers.update, { profileId: adminId, suspended: true })).rejects.toThrow(/forbidden/);
 
-  await driver.mutation(api.dispatch.checkIn, { terminalCode: "BLN-T1" });
+  await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
   await admin.mutation(api.adminUsers.update, { profileId: driverId, name: " Updated Driver ", suspended: true });
   await expect(driver.query(api.dispatch.driverAccount, {})).rejects.toThrow(/suspended/);
   await admin.mutation(api.adminUsers.update, { profileId: driverId, suspended: false });

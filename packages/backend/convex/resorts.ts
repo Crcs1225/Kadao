@@ -7,10 +7,10 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission } from "./lib/auth";
-import { chargeWithSplit, releaseToBusiness } from "./lib/gateway";
+import { chargeWithSplit, demoPaymentsEnabled, releaseToBusiness } from "./lib/gateway";
 import { startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
 import { configToday, fareTableFor, settingsInForce } from "./lib/tenant";
-import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, stayAvailability, stayQuote } from "./lib/stayInventory";
+import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, PUBLIC_INVENTORY_READ_LIMIT, stayAvailability, stayQuote } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 import { latestStayRefund, openStayRefund } from "./stayRefunds";
@@ -109,7 +109,7 @@ export const get = query({
       stayType: resort.stayType ?? "resort",
       demoMedia: resort.demoMedia ?? null,
       profilePhoto: resort.profilePhotoId ? await ctx.storage.getUrl(resort.profilePhotoId) : null,
-      photos: (await Promise.all((resort.gallery ?? []).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null),
+      photos: (await Promise.all((resort.gallery ?? []).slice(0, 20).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null),
       promos: await bookingPromotions(ctx, resort, await optionalProfile(ctx)),
       location: resort.location ?? null,
       rating: resort.rating,
@@ -118,7 +118,7 @@ export const get = query({
       // Listings without an owner account on Kadao have nobody to confirm a request or read an inquiry.
       canBookOnline: canBookOnline(tier) && owner !== null,
       canInquire: owner !== null,
-      rooms: await Promise.all(rooms.map(async (r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity, units: r.units ?? 1, description: r.description ?? "", photos: (await Promise.all((r.photos ?? []).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null) }))),
+      rooms: await Promise.all(rooms.map(async (r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity, units: r.units ?? 1, description: r.description ?? "", photos: (await Promise.all((r.photos ?? []).slice(0, 4).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null) }))),
     };
   },
 });
@@ -519,6 +519,7 @@ export const requestPickup = mutation({
     // The pick-up is dispatched at once, so it is only for a guest arriving today.
     if (stay.checkIn !== localDate(Date.now())) throw new ConvexError({ code: "pickup_only_on_check_in_day", checkIn: stay.checkIn });
     if (!resort.fareDestinationSlug) throw new ConvexError({ code: "resort_has_no_fare_zone" });
+    if (!demoPaymentsEnabled()) throw new ConvexError({ code: "payment_provider_unavailable" });
 
     const tenant = await ctx.db.get("tenants", resort.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
@@ -574,7 +575,7 @@ export const availability = query({
     if (!isStayDate(args.checkIn) || !isStayDate(args.checkOut) || until <= from || until - from > 62 * DAY_MS) {
       throw new ConvexError({ code: "invalid_dates" });
     }
-    return (await stayAvailability(ctx, room, args.checkIn, args.checkOut))
+    return (await stayAvailability(ctx, room, args.checkIn, args.checkOut, PUBLIC_INVENTORY_READ_LIMIT))
       .map((day) => ({ date: day.date, available: day.date < localDate(Date.now()) ? 0 : day.available }));
   },
 });
@@ -585,7 +586,7 @@ export const quoteStay = query({
     const { resort, room } = await findStayRoom(ctx, args);
     if (!isStayDate(args.checkIn) || !isStayDate(args.checkOut) || args.checkIn < localDate(Date.now()) ||
         nights(args.checkIn, args.checkOut) < 1 || nights(args.checkIn, args.checkOut) > MAX_STAY_NIGHTS) return null;
-    const days = await stayAvailability(ctx, room, args.checkIn, args.checkOut);
+    const days = await stayAvailability(ctx, room, args.checkIn, args.checkOut, PUBLIC_INVENTORY_READ_LIMIT);
     const { price, eligiblePromoIds, promotionUnavailable } = await promotionQuote(ctx, resort, room, await optionalProfile(ctx), args);
     return { ...price, eligiblePromoIds, promotionUnavailable, available: days.every((day) => day.available > 0) };
   },
@@ -675,6 +676,9 @@ async function withStayPhotos(ctx: ActionCtx, photos: { bytes: ArrayBuffer; mime
     throw new ConvexError({ code: "invalid_stay_photos" });
   }
   const ids: Id<"_storage">[] = [];
+  if (photos.length > 0) {
+    await ctx.runMutation(internal.media.reserveUpload, { bytes: photos.reduce((total, photo) => total + photo.bytes.byteLength, 0) });
+  }
   try {
     for (const photo of photos) ids.push(await ctx.storage.store(new Blob([photo.bytes], { type: photo.mime })));
     return await commit(ids);
