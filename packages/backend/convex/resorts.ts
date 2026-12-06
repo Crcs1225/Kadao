@@ -545,7 +545,7 @@ export const requestPickup = mutation({
       tourId: null,
       quote: { fare: q.fare, bookingFee: q.bookingFee, deposit: 0, total: q.total, driverShare: q.split.driver, platformShare: q.split.platform, fareTableVersion: q.fareTableVersion, settingsVersion },
       driverId: null,
-      tripCode: await uniqueTripCode(ctx),
+      tripCode: await uniqueTripCode(ctx, tenant._id),
       requestedByResortId: resort._id,
       dropoffName: resort.name,
     });

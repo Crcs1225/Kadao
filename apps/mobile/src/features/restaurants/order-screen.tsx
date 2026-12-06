@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Badge, Button, Card, Chip, Header, Label, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
+import { useDemoPayments } from '@/lib/session';
 
 import { OrderClaim } from './order-claim';
 import { METHOD_LABEL } from './restaurants-screen';
@@ -26,6 +27,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const credit = useQuery(api.bookings.creditBalance, {}) ?? 0;
   const cancel = useMutation(api.restaurantOrders.cancel);
   const [method, setMethod] = useState<PayMethod>('gcash');
+  const demoPayments = useDemoPayments();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (o === undefined) return <Screen header={<Header title="Order" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
@@ -88,6 +90,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
             <View className="flex-row gap-2">
               {(['gcash', 'maya', 'card'] as const).map((m) => <Chip key={m} label={m === 'gcash' ? 'GCash' : m === 'maya' ? 'Maya' : 'Card'} selected={method === m} onPress={() => setMethod(m)} />)}
             </View>
+            {demoPayments ? <Text className="text-xs text-muted">Demo checkout: no real money moves.</Text> : null}
             <Button title={`Pay ${pesoExact(o.quote.total - creditApplied)}`} loading={busy} onPress={() => void run(async () => {
               const r = await pay({ orderId, method });
               if (r.status === 'failed') setError('Payment did not go through. You were not charged. Try again or use another method.');

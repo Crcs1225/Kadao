@@ -12,6 +12,7 @@ import { manilaToday, peso } from "@/lib/format";
 
 import { toCentavos } from "./money-input";
 import { useAction } from "./use-action";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 const STATUS = { pending: { label: "Waiting for the LGU", tone: "warning" }, approved: { label: "Approved", tone: "success" }, rejected: { label: "Not approved", tone: "neutral" } } as const;
 
@@ -74,13 +75,14 @@ function FeesPanelContent() {
 
 function PendingDraft({ version }: { version: number }) {
   const withdraw = useMutation(api.fees.withdraw);
+  const confirm = useConfirm();
   const { error, pending, run } = useAction();
   return (
     <Section variant="admin" title={`Draft v${version} is waiting for the LGU`}>
       <p className="text-sm text-muted">The LGU sees it in its console and approves it or sends it back. You can draft again after it is decided or withdrawn.</p>
       {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
-      <button type="button" className={`${btn.outline} mt-4`} disabled={pending} onClick={() => {
-        if (window.confirm("Withdraw this fee draft?")) void run(() => withdraw({ version }));
+      <button type="button" className={`${btn.outline} mt-4`} disabled={pending} onClick={async () => {
+        if (await confirm({ title: "Withdraw this fee draft?", confirmLabel: "Withdraw draft" })) void run(() => withdraw({ version }));
       }}>{pending ? "Withdrawing…" : "Withdraw draft"}</button>
     </Section>
   );

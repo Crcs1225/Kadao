@@ -23,6 +23,7 @@ import appPackage from "../../../package.json";
 import { DriverLocationSharing } from "./driver-location-sharing";
 import { DriverTripMap } from "./driver-trip-map";
 import { Loading, PageLoading } from "@/components/ui/loading";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHome>>>;
 type Trip = NonNullable<Home["trip"]>;
@@ -395,6 +396,7 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
   const endTrip = useMutation(api.dispatch.endTrip);
   const markNoShow = useMutation(api.dispatch.markNoShow);
   const cancelTrip = useMutation(api.dispatch.cancelTrip);
+  const confirm = useConfirm();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"start" | "end" | "no_show" | "cancel" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -457,8 +459,8 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
           <button type="submit" disabled={busy !== null || code.trim().length < 4} className={button.primary}>
             {busy === "start" ? "Starting…" : "Start trip"}
           </button>
-          <button type="button" disabled={busy !== null} className={button.outline} onClick={() => {
-            if (!window.confirm("Mark the passenger as a no-show? You must wait 15 minutes and share your pickup location.")) return;
+          <button type="button" disabled={busy !== null} className={button.outline} onClick={async () => {
+            if (!(await confirm({ title: "Mark the passenger as a no-show?", body: "You must wait 15 minutes and share your pickup location.", confirmLabel: "Mark no-show" }))) return;
             void act("no_show", async () => {
               if (!navigator.geolocation) throw new Error("Location is unavailable.");
               const { coords } = await new Promise<GeolocationPosition>((resolve, reject) => {
@@ -467,8 +469,8 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
               await markNoShow({ bookingId: trip.bookingId as Id<"bookings">, lat: coords.latitude, lng: coords.longitude });
             });
           }}>{busy === "no_show" ? "Saving..." : "Mark no-show"}</button>
-          <button type="button" disabled={busy !== null} className={button.outline} onClick={() => {
-            if (!window.confirm("Give this trip back? It goes to the next driver in line and counts as a cancel on your record.")) return;
+          <button type="button" disabled={busy !== null} className={button.outline} onClick={async () => {
+            if (!(await confirm({ title: "Give this trip back?", body: "It goes to the next driver in line and counts as a cancel on your record.", confirmLabel: "Give the trip back", danger: true }))) return;
             void act("cancel", () => cancelTrip({ bookingId: trip.bookingId as Id<"bookings"> }));
           }}>{busy === "cancel" ? "Giving back..." : "I can't make this pickup"}</button>
         </form>

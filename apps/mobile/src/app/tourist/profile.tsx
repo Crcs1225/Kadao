@@ -1,13 +1,13 @@
 import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
 import { useAuthActions } from '@convex-dev/auth/react';
-import { useQuery } from 'convex/react';
+import { useConvex, useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Bell, CalendarCheck, ChevronRight, Heart, HelpCircle, KeyRound, LogOut, Trash2, UserRound, Wallet, type LucideIcon } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { Bell, CalendarCheck, ChevronRight, Download, Heart, HelpCircle, KeyRound, LogOut, Trash2, UserRound, Wallet, type LucideIcon } from 'lucide-react-native';
+import { Alert, Pressable, Share, View } from 'react-native';
 
 import { Avatar, Badge, Card, Header, Label, Screen, Text } from '@/components/ui';
-import { pesoExact } from '@/lib/format';
+import { errorMessage, pesoExact } from '@/lib/format';
 import { useProfile } from '@/lib/session';
 
 /** Draft 19 — Profile & Settings, adapted: "Wallet" is Credit (from cancellations/promos only, no top-up). */
@@ -15,6 +15,16 @@ export default function Profile() {
   const profile = useProfile();
   const credit = useQuery(api.bookings.creditBalance, {});
   const { signOut } = useAuthActions();
+  const convex = useConvex();
+
+  async function shareMyData() {
+    try {
+      const data = await convex.query(api.me.exportData, {});
+      await Share.share({ title: 'My Kadao data', message: JSON.stringify(data, null, 2) });
+    } catch (e) {
+      Alert.alert('Could not prepare your data', errorMessage(e));
+    }
+  }
 
   return (
     <Screen header={<Header title="Profile" />}>
@@ -50,6 +60,7 @@ export default function Profile() {
         <Row Icon={Bell} label="Notifications" onPress={() => router.push('/tourist/updates')} />
         <Row Icon={KeyRound} label="Change password" onPress={() => router.push('/change-password')} />
         <Row Icon={HelpCircle} label="Help & Support" hint="Soon" />
+        <Row Icon={Download} label="Download my data" onPress={() => void shareMyData()} />
         <Row Icon={Trash2} label="Delete account" onPress={() => router.push('/tourist/delete-account')} />
         <Pressable onPress={() => void signOut().then(() => router.replace('/sign-in'))} className="mt-4 min-h-14 flex-row items-center gap-4 rounded-card bg-danger-soft px-5 active:opacity-80">
           <LogOut size={20} color={colors.danger} />

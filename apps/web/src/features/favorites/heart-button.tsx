@@ -6,6 +6,7 @@ import { Heart } from "lucide-react";
 import { useState } from "react";
 
 import { errorText } from "@/lib/errors";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export type FavoriteKind = "stay" | "restaurant" | "dish" | "tour" | "guide";
 
@@ -17,6 +18,7 @@ export function HeartButton({ kind, targetId, name, className = "" }: { kind: Fa
   const profile = useQuery(api.me.profile, {});
   const saved = useQuery(api.favorites.ids, profile?.activeRole === "tourist" ? { kind } : "skip");
   const toggle = useMutation(api.favorites.toggle);
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   if (profile?.activeRole !== "tourist" || saved === undefined) return null;
   const on = saved.includes(targetId);
@@ -26,7 +28,9 @@ export function HeartButton({ kind, targetId, name, className = "" }: { kind: Fa
         e.preventDefault();
         e.stopPropagation();
         setBusy(true);
-        toggle({ kind, targetId, favorite: !on }).catch((err: unknown) => window.alert(errorText(err))).finally(() => setBusy(false));
+        toggle({ kind, targetId, favorite: !on })
+          .catch((err: unknown) => confirm({ title: "Could not save this favorite", body: errorText(err), confirmLabel: "OK", cancelLabel: null }))
+          .finally(() => setBusy(false));
       }}
       className={`grid size-10 shrink-0 place-items-center rounded-full border border-line bg-white/95 shadow-soft transition hover:scale-105 ${on ? "text-danger" : "text-muted hover:text-danger"} ${className}`}>
       <Heart size={18} fill={on ? "currentColor" : "none"} aria-hidden />

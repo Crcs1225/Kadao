@@ -72,7 +72,7 @@ function RoomMonth({ room, first, today }: { room: Room; first: string; today: s
   return (
     <div className="rounded-2xl border border-line bg-white p-4 sm:p-5">
       <p className="mb-2 font-bold text-ink">{room.name} <span className="text-sm font-normal text-muted">· {room.units} {room.units === 1 ? "unit" : "units"}</span></p>
-      <div className="grid grid-cols-7 gap-1 text-center text-xs" role="grid" aria-label={`${room.name} availability`}>
+      <div className="grid grid-cols-7 gap-1 text-center text-xs" role="group" aria-label={`${room.name} availability`}>
         {WEEK.map((w) => <span key={w} className="py-1 font-semibold text-muted" role="columnheader">{w}</span>)}
         {Array.from({ length: lead }, (_, i) => <span key={`pad-${i}`} />)}
         {room.days.map((d) => {
@@ -80,7 +80,7 @@ function RoomMonth({ room, first, today }: { room: Room; first: string; today: s
           const tone = past ? "bg-slate-50 text-muted" : d.closed >= room.units ? "bg-slate-200 text-ink" : d.available === 0 ? "bg-danger/15 text-danger" : d.booked + d.closed > 0 ? "bg-warning-soft text-ink" : "bg-success-soft text-ink";
           const label = `${d.date}: ${d.available} free, ${d.booked} booked${d.closed ? `, ${d.closed} closed` : ""}${d.requested ? `, ${d.requested} waiting` : ""}`;
           return (
-            <span key={d.date} role="gridcell" className="min-w-0">
+            <span key={d.date} className="min-w-0">
               <button type="button" title={label} aria-label={`${room.name}, ${label}. View details`} onClick={() => { setSelectedDate(d.date); dialog.current?.showModal(); }} className={`relative flex min-h-12 w-full flex-col items-center justify-center rounded-lg transition hover:ring-2 hover:ring-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${tone}`}>
                 <span className="font-semibold">{Number(d.date.slice(8))}</span>
                 {!past ? <span className="text-[10px] leading-none">{d.available}/{room.units}</span> : null}

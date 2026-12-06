@@ -11,6 +11,7 @@ import { pesoExact } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 
 import { button, card, ErrorNote } from "./tourist-ui";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 const timeLabel = (at: number) => new Date(at).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" });
 
@@ -22,6 +23,7 @@ const timeLabel = (at: number) => new Date(at).toLocaleTimeString("en-PH", { tim
 export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<"bookings">; lateAt: number }) {
   const now = useNow(10_000);
   const giveUp = useMutation(api.bookings.giveUpOnDriver);
+  const confirm = useConfirm();
   const [busy, setBusy] = useState<"rebook" | "cancel" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -31,7 +33,7 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<"bookings"
   }
 
   async function choose(action: "rebook" | "cancel") {
-    if (action === "cancel" && !window.confirm("Cancel this ride? Your booking fee comes back as Kadao credit.")) return;
+    if (action === "cancel" && !(await confirm({ title: "Cancel this ride?", body: "Your booking fee comes back as Kadao credit.", confirmLabel: "Cancel ride", cancelLabel: "Keep waiting", danger: true }))) return;
     setBusy(action);
     setError(null);
     try {

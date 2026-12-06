@@ -178,3 +178,16 @@ describe("P2-14 restaurant refund claims", () => {
     await expect(tourist.query(api.restaurantClaims.disputes, {})).rejects.toThrow(/forbidden/);
   });
 });
+
+describe("claim escalation deadline", () => {
+  it("a declined claim can be taken to Kadao only within claimEscalateHours (7 days by default)", async () => {
+    const t = await seededBackend();
+    const { owner, tourist, orderId } = await servedOrder(t);
+    const claimId = await fileClaim(t, tourist, orderId, 20000);
+    await owner.mutation(api.restaurantClaims.answer, { claimId, kind: "decline", note: "All dishes were served.", photos: [await photo(owner)] });
+    const until = (await tourist.query(api.restaurantClaims.forOrder, { orderId })).claim!.escalateUntil!;
+    expect(until - Date.now()).toBeGreaterThan(167 * HOUR);
+    vi.useFakeTimers({ now: until + HOUR, toFake: ["Date"] });
+    await expect(tourist.mutation(api.restaurantClaims.escalate, { claimId, note: "Weeks later, please decide" })).rejects.toThrow(/claim_escalation_closed/);
+  });
+});

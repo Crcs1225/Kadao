@@ -25,6 +25,7 @@ import { TypeBadge } from "./checkout-parts";
 import { OrderClaim } from "./order-claim";
 import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.get>;
 type Method = RestaurantDetail["methods"][number];
@@ -124,6 +125,7 @@ export function RestaurantEventPage() {
   const { eventId } = useParams<{ eventId: Id<"restaurantEvents"> }>();
   const e = useQuery(api.restaurantEvents.get, { eventId, today: manilaToday() });
   const cancel = useMutation(api.restaurantEvents.cancel);
+  const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
   if (e === undefined) return <PageLoading />;
   const st = EVENT_STATUS[e.status] ?? EVENT_STATUS.requested!;
@@ -148,8 +150,8 @@ export function RestaurantEventPage() {
         {e.status === "accepted" || e.payment ? <EventDeposit eventId={e._id} deposit={e.deposit} bookingFee={e.bookingFee} depositDue={e.depositDue} payment={e.payment} placeName={e.restaurant.name} /> : null}
         {error ? <ErrorNote>{error}</ErrorNote> : null}
         {canCancel ? (
-          <button type="button" className={button.outline} onClick={() => {
-            if (!window.confirm(e.status === "accepted" ? "Cancel this event with the place?" : "Withdraw this inquiry?")) return;
+          <button type="button" className={button.outline} onClick={async () => {
+            if (!(await confirm({ title: e.status === "accepted" ? "Cancel this event with the place?" : "Withdraw this inquiry?", confirmLabel: e.status === "accepted" ? "Cancel event" : "Withdraw inquiry", cancelLabel: "Keep it", danger: true }))) return;
             setError(null);
             cancel({ eventId: e._id }).catch((err: unknown) => setError(errorText(err)));
           }}>{e.status === "accepted" ? "Cancel event" : "Withdraw inquiry"}</button>

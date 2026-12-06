@@ -20,6 +20,8 @@ const app = defineApp({
     DEMO_MODE: v.optional(v.string()),
     /** Hosted demo only: password of the admin, super admin, LGU and accountant demo logins (12+ characters, not the shared demo password). */
     DEMO_STAFF_PASSWORD: v.optional(v.string()),
+    /** Clerk Backend API key: lets "Delete my account" also delete the person's Clerk sign-in. */
+    CLERK_SECRET_KEY: v.optional(v.string()),
   },
 });
 app.use(auth);

@@ -8,10 +8,12 @@ import { Alert, btn, Section } from "@/components/ui/console-ui";
 
 import { useAction } from "./use-action";
 import { PageLoading } from "@/components/ui/loading";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export function DemoPanel() {
   const status = useQuery(api.admin.demoStatus, {});
   const reset = useMutation(api.admin.resetDemo);
+  const confirm = useConfirm();
   const { error, pending, run } = useAction();
   const [done, setDone] = useState<string | null>(null);
   if (!status) return <PageLoading />;
@@ -23,8 +25,8 @@ export function DemoPanel() {
       <button
         disabled={pending || !status.resetAllowed}
         className={`${btn.danger} mt-4`}
-        onClick={() => {
-          if (!window.confirm("Reset all demo data now? This cannot be undone.")) return;
+        onClick={async () => {
+          if (!(await confirm({ title: "Reset all demo data now?", body: "This cannot be undone.", confirmLabel: "Reset demo data", danger: true }))) return;
           setDone(null);
           void run(async () => {
             const r = await reset({});

@@ -236,7 +236,7 @@ function Calendar({ calendar }: { calendar: Dashboard["calendar"] }) {
       </div>
       <p className="mb-3 text-sm text-muted">Tap a day to open or close it. Tourists can only request open days.</p>
       {error ? <div className="mb-3"><ErrorNote>{error}</ErrorNote></div> : null}
-      <div className="grid grid-cols-7 gap-1.5 text-center text-xs" role="grid" aria-label="Next five weeks">
+      <div className="grid grid-cols-7 gap-1.5 text-center text-xs" role="group" aria-label="Next five weeks">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w) => (
           <div key={w} className="font-bold uppercase text-muted">{w}</div>
         ))}

@@ -26,8 +26,13 @@ function accountRow(profile: Doc<"profiles">) {
   };
 }
 
+/**
+ * Admins manage everyone but staff admins; the super admin also manages admins (for example to suspend a
+ * misbehaving one). Nobody manages a super admin or themselves here.
+ */
 function canManage(actor: Doc<"profiles">, target: Doc<"profiles">) {
-  return actor._id !== target._id && !target.roles.some((role) => role === "admin" || role === "super_admin");
+  if (actor._id === target._id || target.roles.includes("super_admin")) return false;
+  return actor.activeRole === "super_admin" || !target.roles.includes("admin");
 }
 
 function canManageDetails(actor: Doc<"profiles">, target: Doc<"profiles">) {

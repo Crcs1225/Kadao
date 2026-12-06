@@ -1,5 +1,6 @@
-﻿"use client";
+"use client";
 
+/* eslint-disable @next/next/no-img-element -- Convex storage links and local file previews, which next/image cannot optimize (same as the menu photos). */
 import { dialogActions, dialogContent } from "@/components/ui/dialog-styles";
 
 import { api } from "@kadao/backend/api";
