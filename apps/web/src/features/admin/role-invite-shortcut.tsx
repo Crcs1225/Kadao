@@ -11,7 +11,5 @@ import { NavigationLink } from "@/components/ui/navigation-link";
 export function RoleInviteShortcut({ role, children }: { role: Role; children: ReactNode }) {
   const profile = useQuery(api.me.profile);
   if (profile?.activeRole !== "super_admin") return null;
-  return <div className="mb-4 flex justify-end">
-    <NavigationLink href={`/admin/users?inviteRole=${encodeURIComponent(role)}`} className={btn.primary}>{children}</NavigationLink>
-  </div>;
+  return <NavigationLink href={`/admin/users?inviteRole=${encodeURIComponent(role)}`} className={`${btn.primary} inline-flex items-center`}>{children}</NavigationLink>;
 }

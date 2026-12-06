@@ -44,7 +44,7 @@ it("restricts platform health to super admins and reports setup, pauses, and inv
   });
   const missing = await admin.query(api.admin.platformHealth, args);
   expect(Object.fromEntries(missing.checks.map((check) => [check.id, check.status])))
-    .toMatchObject({ settings: "setup", fees: "blocked", fares: "setup", dispatch: "setup", restaurants: "paused" });
+    .toMatchObject({ settings: "blocked", fees: "setup", fares: "setup", dispatch: "setup", restaurants: "paused" });
 });
 
 it("lets a Super Admin recover an empty production configuration without approving a fare draft", async () => {
@@ -60,7 +60,7 @@ it("lets a Super Admin recover an empty production configuration without approvi
     for (const terminal of await ctx.db.query("terminals").take(20)) await ctx.db.delete("terminals", terminal._id);
   });
   const before = await superAdmin.query(api.admin.platformHealth, { onDate });
-  expect(before.checks.find(({ id }) => id === "fees")).toMatchObject({ status: "blocked" });
+  expect(before.checks.find(({ id }) => id === "settings")).toMatchObject({ status: "blocked" });
   expect(before.checks.find(({ id }) => id === "fares")).toMatchObject({ status: "setup", detail: expect.stringContaining("sent fare table") });
   expect(before.checks.find(({ id }) => id === "dispatch")).toMatchObject({ action: "create_terminal" });
   expect((await superAdmin.query(api.admin.settings, { onDate })).initialSettings).not.toBeNull();
@@ -68,17 +68,23 @@ it("lets a Super Admin recover an empty production configuration without approvi
   expect((await superAdmin.query(api.fees.page, {})).inForce).toBeNull();
 
   const initialFees = Object.fromEntries(FEE_SETTINGS.map(({ key }) => [key, BOLINAO_PILOT.fees[key]])) as FeeValues;
-  const args = { effectiveFrom: onDate, approvalRef: "TODA recorded agreement", values: {}, initialFees };
+  const args = { effectiveFrom: onDate, approvalRef: "TODA recorded agreement", values: {}, initial: true };
+  const lgu = await signInAs(t, "lgu");
   await expect(admin.mutation(api.admin.createSettingsVersion, args)).rejects.toThrow(/forbidden/);
-  await expect(superAdmin.mutation(api.admin.createSettingsVersion, { ...args, initialFees: undefined })).rejects.toThrow(/invalid_initial_fees/);
+  await expect(superAdmin.mutation(api.admin.createSettingsVersion, args)).rejects.toThrow(/initial_fees_need_approval/);
+  const schedule = await superAdmin.mutation(api.fees.propose, { effectiveFrom: onDate, fees: initialFees, reason: "Initial fees for the pilot" });
+  expect((await lgu.query(api.lgu.approvals, {})).fees[0]).toMatchObject({ version: schedule.version, fees: initialFees });
+  expect((await lgu.query(api.lgu.approvals, {})).fares[0]).toBeDefined();
+  await lgu.mutation(api.fees.approve, { version: schedule.version });
   expect(await superAdmin.mutation(api.admin.createSettingsVersion, args)).toEqual({ version: 1 });
   await expect(superAdmin.mutation(api.admin.createSettingsVersion, args)).rejects.toThrow(/initial_settings_already_published/);
-  expect((await superAdmin.query(api.fees.page, {})).inForce).toMatchObject({ version: null, fees: initialFees });
+  expect((await superAdmin.query(api.fees.page, {})).inForce).toMatchObject({ version: schedule.version, fees: initialFees });
 
   const terminal = { name: "New TODA terminal", code: "PILOT-01" };
   await expect(admin.mutation(api.admin.setupDispatch, { terminal })).rejects.toThrow(/forbidden/);
   await superAdmin.mutation(api.admin.setupDispatch, { terminal });
   await superAdmin.mutation(api.admin.setupDispatch, {});
+  expect(await t.query(api.catalog.launchStatus, { tenantSlug: "bolinao" })).toMatchObject({ terminalReady: true });
   const after = await superAdmin.query(api.admin.platformHealth, { onDate });
   expect(Object.fromEntries(after.checks.map(({ id, status }) => [id, status])))
     .toMatchObject({ settings: "ready", fees: "ready", dispatch: "ready", fares: "setup" });

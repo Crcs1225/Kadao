@@ -30,12 +30,12 @@ export function LguApprovals() {
               <thead className="text-xs uppercase text-muted"><tr><th className="py-1 text-left">Fee</th><th className="text-right">Now</th><th className="text-right">New</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {FEE_SETTINGS.map((s) => {
-                  const before = data.feesInForce?.[s.key] ?? 0;
+                  const before = data.feesInForce?.[s.key];
                   const after = f.fees[s.key];
                   return (
                     <tr key={s.key}>
                       <td className="py-1.5">{s.label}</td>
-                      <td className="text-right text-muted">{peso(before)}</td>
+                      <td className="text-right text-muted">{before === undefined ? "No active fee" : peso(before)}</td>
                       <td className={`text-right font-semibold ${after !== before ? "text-primary" : ""}`}>{peso(after)}</td>
                     </tr>
                   );

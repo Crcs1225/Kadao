@@ -6,8 +6,7 @@ export const metadata = { title: "Guides | Kadao" };
 
 export default function Page() {
   return (
-    <AdminPanelPage section="Guides">
-      <RoleInviteShortcut role="guide">Invite guide</RoleInviteShortcut>
+    <AdminPanelPage section="Guides" action={<RoleInviteShortcut role="guide">Invite guide</RoleInviteShortcut>}>
       <GuidesPanel />
     </AdminPanelPage>
   );

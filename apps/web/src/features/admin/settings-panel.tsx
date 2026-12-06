@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { FEE_SETTINGS, feeProblems, OPS_SETTINGS, SERVICE_LABELS, type FeeValues, type LaunchService, type OpsSetting, type TenantConfig } from "@kadao/core";
+import { OPS_SETTINGS, SERVICE_LABELS, type LaunchService, type OpsSetting, type TenantConfig } from "@kadao/core";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useState } from "react";
@@ -57,18 +57,19 @@ export function SettingsPanel() {
             <h2 id="settings-editor" className="text-lg font-bold text-ink">Operations settings</h2>
             {data.inForceVersion !== null ? <Pill tone="success">v{data.inForceVersion} in force</Pill> : <Pill tone="warning">No active version</Pill>}
           </div>
-          {config && <Link href="/admin/fees" className={btn.outline}>Kadao Fees</Link>}
+          {(config || data.initialSettings) && <Link href="/admin/fees" className={btn.outline}>{config ? "Kadao Fees" : "Set up initial fees"}</Link>}
         </CardHeader>
         <p className="mt-3 text-sm text-muted">Existing bookings keep the rules they were created with.</p>
         {scheduled && <p className="mt-3 text-sm text-muted"><Pill tone="primary">Scheduled</Pill> v{scheduled.version} takes effect on {scheduled.effectiveFrom} (Manila date).</p>}
-        {!config && <p role="status" className="mt-4 rounded-input bg-warning-soft p-3 text-sm text-warning">{data.initialSettings ? "Review the starting rules and enter the agreed fees below. Saving publishes the initial operations version." : scheduled ? `Operations become available on ${scheduled.effectiveFrom} (Manila date).` : "A Super Admin must publish the initial operations version."}</p>}
+        {!config && <p role="status" className="mt-4 rounded-input bg-warning-soft p-3 text-sm text-warning">{data.initialSettings ? (data.initialFeeSchedule === null ? "Start in Kadao Fees. An LGU reviewer must approve the initial fees before you can publish operations settings." : `LGU-approved fee schedule v${data.initialFeeSchedule} is ready. Review the starting rules and enter the TODA agreement reference to publish.`) : scheduled ? `Operations become available on ${scheduled.effectiveFrom} (Manila date).` : "A Super Admin must publish the initial operations version."}</p>}
       </Card>
 
       {saved && <Card className="p-5 text-sm sm:px-8">
         <p role="status"><Pill tone={saved.effectiveFrom > today ? "primary" : "success"}>{saved.effectiveFrom > today ? "Scheduled" : "Saved"}</Pill> Version v{saved.version} is effective from {saved.effectiveFrom} (Manila date).</p>
       </Card>}
 
-      {(config || data.initialSettings) && <SettingsEditor key={data.inForceVersion ?? "initial"} config={config ?? data.initialSettings!} initial={!config} today={today} onSave={setSaved} />}
+      {config ? <SettingsEditor key={data.inForceVersion} config={config} initial={false} today={today} onSave={setSaved} />
+        : data.initialSettings && data.initialFeeSchedule !== null && <SettingsEditor key="initial" config={data.initialSettings} initial today={today} onSave={setSaved} />}
 
       <Card as="section" aria-labelledby="settings-history" className="overflow-hidden">
         <CardHeader className="justify-between gap-3 border-b border-line px-5 py-6 sm:px-8">
@@ -140,10 +141,6 @@ function SettingsEditor({ config, initial, today, onSave }: {
   const [form, setForm] = useState<Record<string, string>>({});
   const [effectiveFrom, setEffectiveFrom] = useState(today);
   const [approvalRef, setApprovalRef] = useState("");
-  const [fees, setFees] = useState<Record<string, string>>({});
-  const initialFees = initial ? Object.fromEntries(FEE_SETTINGS.map(({ key }) => [key, toCentavos(fees[key] ?? "")])) as FeeValues : undefined;
-  const feeErrors = initialFees ? feeProblems(initialFees) : null;
-  const feesReady = !initial || (FEE_SETTINGS.every(({ key }) => fees[key]?.trim()) && !Object.keys(feeErrors ?? {}).length);
   const value = (setting: OpsSetting) => form[keyOf(setting)] ?? shown(config, setting);
   const changed = OPS_SETTINGS.filter((setting) => value(setting) !== shown(config, setting));
   const todaChanged = initial || changed.some((setting) => setting.toda);
@@ -159,10 +156,10 @@ function SettingsEditor({ config, initial, today, onSave }: {
       </Card>
       <form className="min-w-0 space-y-4" onSubmit={(event) => {
         event.preventDefault();
-        if (pending || (!initial && !changed.length) || !approvalRef.trim() || !feesReady) return;
+        if (pending || (!initial && !changed.length) || !approvalRef.trim()) return;
         void run(async () => {
           const values = Object.fromEntries(changed.map((setting) => [keyOf(setting), parsed(setting, value(setting))]));
-          const result = await create({ effectiveFrom, approvalRef, values, initialFees });
+          const result = await create({ effectiveFrom, approvalRef, values, initial: initial || undefined });
           onSave({ version: result.version, effectiveFrom });
           setForm({});
           setApprovalRef("");
@@ -200,22 +197,10 @@ function SettingsEditor({ config, initial, today, onSave }: {
           </Card>
         ))}
 
-        {initial && <Card as="section" className="space-y-4 p-5 sm:p-8">
-          <h3 className="text-base font-bold">Initial Kadao fees</h3>
-          <p className="text-sm text-muted">Enter the agreed amounts in pesos. These apply until an LGU-approved fee schedule takes effect.</p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {FEE_SETTINGS.map(({ key, label, max }) => <label key={key} className="grid content-start gap-1 text-sm font-semibold">
-              {label}
-              <input className={field} type="number" step="0.01" min={0} max={max} required disabled={pending}
-                value={fees[key] ?? ""} onChange={(event) => setFees({ ...fees, [key]: event.target.value })} />
-              {fees[key] && feeErrors?.[key] && <span className="text-xs text-danger">{feeErrors?.[key]}</span>}
-            </label>)}
-          </div>
-        </Card>}
         <Card as="section" id="review-save" className="scroll-mt-24 space-y-4 p-5 sm:p-8">
           <CardHeader className="justify-between">
             <h3 className="text-base font-bold text-ink">Review and save a new version</h3>
-            <Pill tone={changed.length ? "warning" : "neutral"}>{count}</Pill>
+            <Pill tone={changed.length ? "warning" : "neutral"}>{initial ? "Initial version" : count}</Pill>
           </CardHeader>
           {changed.length > 0 && <ul aria-label="Pending rule changes" className="divide-y divide-line rounded-input border border-line px-4 text-sm">
             {changed.map((setting) => <li key={keyOf(setting)} className="flex flex-wrap items-center justify-between gap-2 py-3">
@@ -237,7 +222,7 @@ function SettingsEditor({ config, initial, today, onSave }: {
           </div>
           {error && <Alert>{error}</Alert>}
           <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-            <button type="submit" disabled={pending || (!initial && !changed.length) || !approvalRef.trim() || !feesReady} className={btn.primary}>{pending ? "Saving…" : initial ? "Publish initial settings" : "Save as new version"}</button>
+            <button type="submit" disabled={pending || (!initial && !changed.length) || !approvalRef.trim()} className={btn.primary}>{pending ? "Saving…" : initial ? "Publish initial settings" : "Save as new version"}</button>
             {changed.length > 0 && <button type="button" className={btn.outline} disabled={pending} onClick={() => {
               setForm({});
               setApprovalRef("");

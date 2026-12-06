@@ -6,8 +6,7 @@ export const metadata = { title: "Driver Queue | Kadao" };
 
 export default function AdminDriversPage() {
   return (
-    <AdminPanelPage section="Driver Queue">
-      <RoleInviteShortcut role="driver">Invite driver</RoleInviteShortcut>
+    <AdminPanelPage section="Driver Queue" action={<RoleInviteShortcut role="driver">Invite driver</RoleInviteShortcut>}>
       <DriversPanel />
     </AdminPanelPage>
   );

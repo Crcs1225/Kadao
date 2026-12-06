@@ -7,7 +7,7 @@ import { query, type QueryCtx } from "./_generated/server";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
-import { canBrowseService, enabledServices, fareTableFor, settingsInForce, tenantBySlug } from "./lib/tenant";
+import { canBrowseService, enabledServices, fareTableFor, settingsInForce, tenantBySlug, terminalSetup } from "./lib/tenant";
 import { serviceAvailability } from "./schema";
 
 const tenantArgs = { tenantSlug: v.string(), onDate: v.string() };
@@ -22,7 +22,7 @@ export const launchStatus = query({
     const [settingsReady, faresReady, terminalReady] = tenant ? await Promise.all([
       settingsInForce(ctx, tenant, today).then(() => true, (error: unknown) => absentLaunchRecord(error, "no_settings_in_force")),
       fareTableFor(ctx, tenant._id, today).then(() => true, (error: unknown) => absentLaunchRecord(error, "no_fare_table_in_force")),
-      ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first().then(Boolean),
+      terminalSetup(ctx, tenant._id).then(({ state }) => state === "ready"),
     ]) : [false, false, false];
     return { tenantReady: tenant !== null, settingsReady, faresReady, terminalReady, demoPaymentsAvailable: demoPaymentsEnabled(), services: enabledServices(tenant) };
   },

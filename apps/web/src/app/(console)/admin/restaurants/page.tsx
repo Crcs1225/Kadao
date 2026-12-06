@@ -6,8 +6,7 @@ export const metadata = { title: "Restaurants | Kadao" };
 
 export default function Page() {
   return (
-    <AdminPanelPage section="Restaurants">
-      <RoleInviteShortcut role="restaurant">Invite restaurant owner</RoleInviteShortcut>
+    <AdminPanelPage section="Restaurants" action={<RoleInviteShortcut role="restaurant">Invite restaurant owner</RoleInviteShortcut>}>
       <RestaurantsAdminPanel />
     </AdminPanelPage>
   );

@@ -6,6 +6,7 @@ import { useMutation, useQueries } from "convex/react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import { DashboardMetric } from "@/components/ui/dashboard";
 import { Card } from "@/components/ui/card";
 import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
 import { manilaToday } from "@/lib/format";
@@ -62,7 +63,7 @@ export function PlatformHealth() {
       const status = payload && typeof payload === "object" && "status" in payload ? payload.status : null;
       if (response.ok && status === "ready") update("ready", "The web endpoint reached Convex and reports pilot readiness.");
       else if (response.status === 503 && status === "setup_required" && payload && typeof payload === "object") {
-        const missing = Object.entries({ tenantReady: "town setup", settingsReady: "operations settings", faresReady: "official fare table", terminalReady: "terminal" })
+        const missing = Object.entries({ tenantReady: "town setup", settingsReady: "operations settings", faresReady: "official fare table", terminalReady: "terminal and dispatch queues" })
           .filter(([key]) => (payload as Record<string, unknown>)[key] === false)
           .map(([, label]) => label);
         update("setup", missing.length ? `The web endpoint reached Convex. Missing: ${missing.join(", ")}.` : "The web endpoint reached Convex. Bolinao pilot setup is incomplete.");
@@ -85,7 +86,7 @@ export function PlatformHealth() {
     <div className="space-y-5">
       <Card className="space-y-3 p-5 sm:p-7">
         <h2 className="text-xl font-bold">Core services{health && !(health instanceof Error) ? ` · ${health.tenant}` : ""}</h2>
-        <p className="text-sm text-muted">Start with missing operations settings. Review fees after publishing, then check fares and dispatch. These checks do not place bookings or test live payments.</p>
+        <p className="text-sm text-muted">Review the prerequisites on blocked checks. First-time operations setup requires an LGU-approved fee schedule. These checks do not place bookings or test live payments.</p>
         {health instanceof Error && <p role="alert" className="text-sm text-danger">The admin health API could not load. Check the deployment and Convex logs.</p>}
         {health === undefined && <p role="status" className="text-sm text-muted">Checking tenant setup…</p>}
         {!endpoint && <p role="status" className="text-sm text-muted">Checking the public endpoint?</p>}
@@ -93,6 +94,11 @@ export function PlatformHealth() {
           Recheck public endpoint
         </button>
       </Card>
+      {checks.length > 0 && <section aria-label="Readiness summary" className="grid gap-3 sm:grid-cols-3">
+        <DashboardMetric label="Ready" value={checks.filter(({ status }) => status === "ready").length} />
+        <DashboardMetric label="Needs attention" value={checks.filter(({ status }) => status !== "ready" && status !== "paused").length} />
+        <DashboardMetric label="Paused" value={checks.filter(({ status }) => status === "paused").length} />
+      </section>}
       <ul className="grid gap-3 md:grid-cols-2">
         {[...checks, ...(endpoint ? [endpoint] : [])].map((check) => {
           const action = destinations[check.id];
@@ -107,7 +113,9 @@ export function PlatformHealth() {
                 <p className="text-sm text-muted">{check.detail}</p>
                 {impact[check.id] && check.status !== "ready" && check.status !== "paused" && <p className="text-sm"><span className="font-semibold">Affected</span> {impact[check.id]}</p>}
                 {check.action && <DispatchSetup key={check.action} createTerminal={check.action === "create_terminal"} />}
-                {check.status === "blocked" && <Link href="/admin/settings" className={btn.outline}>Fix Operations settings first</Link>}
+                {check.status === "blocked" && (check.id === "settings"
+                  ? <Link href="/admin/fees" className={btn.outline}>Set up and approve fees first</Link>
+                  : <Link href="/admin/settings" className={btn.outline}>Publish Operations settings</Link>)}
                 {action && (check.status === "setup" || check.status === "failed" || check.status === "unknown") && <Link href={action.href} className={btn.outline}>{action.label}</Link>}
               </Card>
             </li>

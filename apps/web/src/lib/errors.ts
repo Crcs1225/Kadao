@@ -10,7 +10,7 @@ const MESSAGES: Record<string, string> = {
   legacy_email_unavailable: "Email sign-up is not available right now. Try again later.",
   record_in_use: "This record is still used by other records, so it cannot be deleted.",
   fee_schedule_not_found: "That fee draft was not found.",
-  invalid_initial_fees: "Enter valid, agreed amounts for all initial fees.",
+  initial_fees_need_approval: "Have an LGU reviewer approve the initial fees before publishing operations settings.",
   settings_already_scheduled: "An approved operations version is already scheduled. Review the date in version history.",
   initial_settings_already_published: "Initial settings were already published. Reload before editing an existing version.",
   terminal_missing: "Create the terminal before initializing its queues.",

@@ -23,12 +23,14 @@ type Editor = { mode: "create"; table: FareTable | null } | { mode: "edit"; tabl
 
 export function FaresPanel() {
   const data = useQuery(api.admin.fareTables, { onDate: manilaToday() });
+  const profile = useQuery(api.me.profile);
   const [editor, setEditor] = useState<Editor | null>(null);
   const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.farePage, {}, { initialNumItems: 10 });
   if (!data) return <PageLoading />;
   const placeNames = new Map(data.places.map((place) => [place.id, place.name]));
   const inForce = data.tables.find((table) => table.version === data.inForceVersion);
   const draft = data.tables.find((table) => table.approvalRef === null);
+  const scheduled = data.tables.find((table) => table.approvalRef !== null && table.effectiveFrom > manilaToday());
 
   return (
     <Section variant="admin" title="Fare tables" action={
@@ -37,7 +39,7 @@ export function FaresPanel() {
           Manage draft
         </button>
       ) : (
-        <button type="button" aria-haspopup="dialog" disabled={!inForce && !data.destinations.length} className={btn.primary}
+        <button type="button" aria-haspopup="dialog" disabled={!inForce && (Boolean(scheduled) || !data.destinations.length)} className={btn.primary}
           onClick={() => setEditor({ mode: "create", table: inForce ?? null })}>
           New fare draft
         </button>
@@ -46,8 +48,10 @@ export function FaresPanel() {
       <p className="mb-4 text-sm text-muted">Quotes use the approved fare table in force on the trip date. Kadao drafts the TODA fares; an LGU account approves them in its console.</p>
       {!inForce && <div className="mb-4 space-y-2 rounded-card border border-line p-4 text-sm">
         <p className="font-semibold">Official fares are not in force</p>
-        <p className="text-muted">{draft?.lguNote ? "Review the LGU note below and correct the draft before resubmitting." : draft ? "Ask an LGU reviewer to approve the draft. Quotes become available when it takes effect." : data.destinations.length ? "Enter verified fares in a new draft and send it to the LGU." : "Add fare destinations before creating the first fare draft."}</p>
-        {!draft && !data.destinations.length && <Link href="/admin/data" className={btn.outline}>Open Data Console</Link>}
+        <p className="text-muted">{draft?.lguNote ? "Review the LGU note below and correct the draft before resubmitting." : draft ? "Ask an LGU reviewer to approve the draft. Quotes become available when it takes effect." : scheduled ? `The approved fare table v${scheduled.version} takes effect on ${scheduled.effectiveFrom}.` : data.destinations.length ? "Enter verified fares in a new draft and send it to the LGU." : "Add fare destinations before creating the first fare draft."}</p>
+        {!draft && !scheduled && !data.destinations.length && (profile?.activeRole === "super_admin"
+          ? <Link href="/admin/data" className={btn.outline}>Open Data Console</Link>
+          : <p className="text-muted">Ask a Super Admin to add the destinations in Data Console.</p>)}
       </div>}
       <RideCatalogForm />
       <div className="space-y-4">

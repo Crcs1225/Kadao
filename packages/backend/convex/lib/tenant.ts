@@ -31,6 +31,19 @@ export async function tenantBySlug(ctx: QueryCtx, slug: string): Promise<Doc<"te
   return tenant;
 }
 
+export async function terminalSetup(ctx: QueryCtx, tenantId: Id<"tenants">) {
+  const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first();
+  if (!terminal) return { state: "missing_terminal" } as const;
+  const queues = await Promise.all((["ride", "tour"] as const).map((rotation) =>
+    ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) =>
+      q.eq("terminalId", terminal._id).eq("rotation", rotation)).take(2)));
+  if (queues.some((rows) => rows.length > 1 || rows.some((queue) => queue.tenantId !== tenantId))) {
+    return { state: "invalid_queues" } as const;
+  }
+  if (queues.some((rows) => rows.length === 0)) return { state: "missing_queues" } as const;
+  return { state: "ready", name: terminal.name } as const;
+}
+
 /** Latest approved settings version effective on `onDate` (tenant-local YYYY-MM-DD). */
 export async function operationsVersionInForce(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string) {
   for await (const doc of ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId)).order("desc")) {

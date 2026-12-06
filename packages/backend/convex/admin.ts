@@ -1,4 +1,4 @@
-import { BOLINAO_PILOT, canBookOnline, feeProblems, certificateValid, guideListable, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
+import { BOLINAO_PILOT, canBookOnline, certificateValid, guideListable, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
 import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -11,8 +11,8 @@ import { notifyActiveRoles } from "./lib/notify";
 import { takeDriverOffDuty } from "./lib/dispatch";
 import { ridePlaces, routeEntries, terminalPlace } from "./lib/rideRoutes";
 import { isStayDate } from "./lib/stayInventory";
-import { enabledServices, fareTableFor, feeScheduleInForce, operationsVersionInForce, settingsInForce } from "./lib/tenant";
-import { feeValues, launchService } from "./schema";
+import { enabledServices, fareTableFor, feeScheduleInForce, operationsVersionInForce, settingsInForce, terminalSetup } from "./lib/tenant";
+import { launchService } from "./schema";
 import { localDate } from "./lib/time";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
@@ -68,12 +68,21 @@ export const platformHealth = query({
         const upcoming = await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
         return upcoming?.approvalRef && upcoming.effectiveFrom > onDate
           ? setup(`Version v${upcoming.version} is scheduled for ${upcoming.effectiveFrom}. Operations remain unavailable until then.`)
-          : setup("Publish the initial operations settings with an approval reference.");
+          : await feeScheduleInForce(ctx, tenant._id, onDate)
+            ? setup("Publish the initial operations settings with the TODA agreement reference.")
+            : { status: "blocked", detail: "The first operations version requires an effective LGU-approved fee schedule." };
       }),
       inspect("fees", "Kadao fees", async () => {
         const version = await settings;
-        if (!version) return { status: "blocked", detail: "Publish operations settings first. Checkout cannot resolve fees without an active operations version." };
         const schedule = await feeScheduleInForce(ctx, tenant._id, onDate);
+        if (!version && schedule) return { status: "blocked", detail: `Fee schedule v${schedule.version} is approved. Publish operations settings before it can apply at checkout.` };
+        if (!version) {
+          const latest = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
+          return setup(latest?.status === "pending" ? `Initial fee schedule v${latest.version} awaits LGU approval.`
+            : latest?.status === "approved" ? `Approved fee schedule v${latest.version} starts on ${latest.effectiveFrom}. Operations can be published once it takes effect.`
+            : latest?.status === "rejected" ? "The LGU sent the initial fees back. Review its note and submit a corrected draft."
+            : "Draft the initial fees and have the LGU approve them before publishing the first operations version.");
+        }
         if (schedule) return ready(`Approved fee schedule v${schedule.version} is in force.`);
         const latest = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
         const fallback = `New bookings currently use the fees saved in operations v${version.version}.`;
@@ -98,15 +107,17 @@ export const platformHealth = query({
         }
       }),
       inspect("dispatch", "Terminal and dispatch queues", async () => {
-        const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
-        if (!terminal) return setup("No TODA terminal is configured for this town.", "create_terminal");
-        const queues = await Promise.all((["ride", "tour"] as const).map((rotation) =>
-          ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", terminal._id).eq("rotation", rotation)).unique()));
-        if (queues.some((queue) => queue && queue.tenantId !== tenant._id)) {
-          return { status: "failed", detail: "A terminal queue belongs to another town. Check the Convex records before repairing it." };
+        const terminal = await terminalSetup(ctx, tenant._id);
+        switch (terminal.state) {
+          case "missing_terminal":
+            return setup("No TODA terminal is configured for this town.", "create_terminal");
+          case "missing_queues":
+            return setup("The terminal exists but is missing a ride or tour queue. Initialize the missing queues without changing existing lines.", "initialize_queues");
+          case "invalid_queues":
+            return { status: "failed", detail: "The terminal has duplicate queues or a queue assigned to another town. Check the Convex records before repair." };
+          case "ready":
+            return ready(`${terminal.name} has a ride queue and a tour queue.`);
         }
-        return queues.every(Boolean) ? ready(`${terminal.name} has a ride queue and a tour queue.`)
-          : setup("The terminal exists but is missing a ride or tour queue. Initialize the missing queues without changing existing lines.", "initialize_queues");
       }),
       inspect("drivers", "Driver dispatch setup", async () => {
         if (!services.rides && !services.tours) return paused();
@@ -165,7 +176,7 @@ export const setupDispatch = mutation({
   args: { terminal: v.optional(v.object({ name: v.string(), code: v.string() })) },
   returns: v.null(),
   handler: async (ctx, { terminal }) => {
-    const actor = await requirePermission(ctx, "data:browse");
+    const actor = await requirePermission(ctx, "data:edit");
     const current = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", actor.tenantId)).first();
     if (current && terminal) throw new ConvexError({ code: "terminal_already_configured" });
     if (!current && !terminal) throw new ConvexError({ code: "terminal_missing" });
@@ -243,7 +254,15 @@ export const settings = query({
       if (error instanceof ConvexError && error.data?.code === "no_settings_in_force") return null;
       throw error;
     });
-    return { inForceVersion: inForce?.version ?? null, inForceSettings: inForce?.config ?? null, initialSettings: !inForce && me.activeRole === "super_admin" && !versions.some((version) => version.approvalRef !== null) ? { ...BOLINAO_PILOT, id: tenant.slug, name: tenant.name } : null, versions: versions.map(settingsRow), services: enabledServices(tenant), canManageServices: me.activeRole === "super_admin" };
+    const starting = !inForce && me.activeRole === "super_admin" && !versions.some((version) => version.approvalRef !== null);
+    const initialFeeSchedule = starting ? await feeScheduleInForce(ctx, tenant._id, args.onDate) : null;
+    return {
+      inForceVersion: inForce?.version ?? null,
+      inForceSettings: inForce?.config ?? null,
+      initialSettings: starting ? { ...BOLINAO_PILOT, id: tenant.slug, name: tenant.name } : null,
+      initialFeeSchedule: initialFeeSchedule?.version ?? null,
+      versions: versions.map(settingsRow), services: enabledServices(tenant), canManageServices: me.activeRole === "super_admin",
+    };
   },
 });
 
@@ -268,7 +287,7 @@ export const createSettingsVersion = mutation({
     effectiveFrom: v.string(),
     approvalRef: v.string(),
     values: v.record(v.string(), v.union(v.number(), v.string())),
-    initialFees: v.optional(feeValues),
+    initial: v.optional(v.boolean()),
   },
   handler: async (ctx, a) => {
     const me = await requirePermission(ctx, "queue_rules:edit");
@@ -279,19 +298,21 @@ export const createSettingsVersion = mutation({
     const ref = cleanRef(a.approvalRef);
     const today = localDate(Date.now());
     const current = await operationsVersionInForce(ctx, tenant._id, today);
+    let initialSchedule = null;
     if (!current) {
       if (me.activeRole !== "super_admin") throw new ConvexError({ code: "forbidden" });
       for await (const version of ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id))) {
         if (version.approvalRef !== null) throw new ConvexError({ code: "settings_already_scheduled" });
       }
-      if (!a.initialFees || Object.keys(feeProblems(a.initialFees)).length) throw new ConvexError({ code: "invalid_initial_fees" });
-    } else if (a.initialFees) {
+      initialSchedule = await feeScheduleInForce(ctx, tenant._id, today);
+      if (!initialSchedule) throw new ConvexError({ code: "initial_fees_need_approval" });
+    } else if (a.initial) {
       throw new ConvexError({ code: "initial_settings_already_published" });
     }
     const c = current ? (await settingsInForce(ctx, tenant, today)).config : BOLINAO_PILOT;
     const next = {
       queue: { ...c.queue }, tours: { ...c.tours }, restaurants: { ...c.restaurants }, stays: { ...c.stays }, guides: { ...c.guides }, refunds: { ...c.refunds },
-      fees: { ...c.fees, ...a.initialFees },
+      fees: { ...c.fees, ...initialSchedule?.fees },
     };
     const changed: string[] = [];
     for (const [key, value] of Object.entries(a.values)) {

@@ -23,33 +23,34 @@ const STATUS = { pending: { label: "Waiting for the LGU", tone: "warning" }, app
 export function FeesPanel() {
   const data = useQuery(api.fees.page, {});
   if (data === undefined) return <PageLoading />;
+  const inForce = data.inForce;
   const pending = data.versions.find((v) => v.status === "pending");
 
   return (
     <div className="space-y-6">
-      {!data.inForce && <Section variant="admin" title="Operations settings required">
-        <p className="mb-4 text-sm text-muted">Fees cannot take effect until the initial operations settings are published. Existing fee drafts and decisions appear below.</p>
+      {!inForce && <Section variant="admin" title="Operations settings required">
+        <p className="mb-4 text-sm text-muted">Draft the initial fees below and have an LGU reviewer approve them. Then publish operations settings before these fees can apply at checkout.</p>
         <Link href="/admin/settings" className={btn.outline}>Open Operations settings</Link>
       </Section>}
-      {data.inForce && <Section variant="admin" title="Kadao fees in force">
+      {inForce && <Section variant="admin" title="Kadao fees in force">
         <p className="mb-4 text-sm text-muted">
-          {data.inForce.version !== null ? `Fee schedule v${data.inForce.version}, approved by the LGU.` : "The fees saved with the first settings (no LGU-approved schedule yet)."}
+          {inForce.version !== null ? `Fee schedule v${inForce.version}, approved by the LGU.` : "The fees saved with the first settings (no LGU-approved schedule yet)."}
           {" "}New bookings use these; bookings already made keep the fee they were quoted.
         </p>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {FEE_SETTINGS.map((f) => (
             <div key={f.key} className="rounded-card border border-line p-4">
               <dt className="text-xs font-bold uppercase tracking-widest text-muted">{f.label}</dt>
-              <dd className="mt-1 text-2xl font-extrabold text-ink">{peso(data.inForce!.fees[f.key])}</dd>
+              <dd className="mt-1 text-2xl font-extrabold text-ink">{peso(inForce.fees[f.key])}</dd>
               <dd className="text-xs text-muted">{f.hint}</dd>
             </div>
           ))}
         </dl>
       </Section>}
 
-      {data.inForce && (data.canPropose ? (pending ? <PendingDraft version={pending.version} /> : <DraftForm current={data.inForce.fees} />) : (
+      {data.canPropose ? (pending ? <PendingDraft version={pending.version} /> : <DraftForm current={inForce?.fees ?? null} />) : (
         <p className="text-sm text-muted">Only the super admin drafts new Kadao fees; the LGU approves them.</p>
-      ))}
+      )}
 
       <Section variant="admin" title="Fee history" count={data.versions.length}>
         {data.versions.length === 0 ? <p className="text-sm text-muted">No fee changes yet.</p> : (
@@ -88,20 +89,22 @@ function PendingDraft({ version }: { version: number }) {
   );
 }
 
-function DraftForm({ current }: { current: FeeValues }) {
+function DraftForm({ current }: { current: FeeValues | null }) {
   const propose = useMutation(api.fees.propose);
   const { error, pending, run } = useAction();
-  const [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, String(current[f.key] / 100)])));
+  const [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, current ? String(current[f.key] / 100) : ""])));
   const [effectiveFrom, setEffectiveFrom] = useState(manilaToday());
   const [reason, setReason] = useState("");
   const fees = Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, toCentavos(form[f.key] ?? "")])) as FeeValues;
   const problems = feeProblems(fees);
-  const changed = FEE_SETTINGS.some((f) => fees[f.key] !== current[f.key]);
+  const changed = !current || FEE_SETTINGS.some((f) => fees[f.key] !== current[f.key]);
+  const complete = FEE_SETTINGS.every(({ key }) => form[key]?.trim());
 
   return (
     <Section variant="admin" title="Draft new Kadao fees">
       <form className="space-y-4" onSubmit={(e) => {
         e.preventDefault();
+        if (pending || !complete || !changed || Object.keys(problems).length || reason.trim().length < 5) return;
         void run(async () => {
           await propose({ effectiveFrom, fees, reason });
           setReason("");
@@ -111,8 +114,8 @@ function DraftForm({ current }: { current: FeeValues }) {
           {FEE_SETTINGS.map((f) => (
             <label key={f.key} className="grid gap-1 text-sm font-semibold text-ink">
               {f.label} (₱)
-              <input className={field} type="number" min="0" max={f.max} step="0.01" value={form[f.key] ?? ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
-              <span className={`text-xs font-normal ${problems[f.key] ? "text-danger" : "text-muted"}`}>{problems[f.key] ?? `${f.hint} Now ${peso(current[f.key])}.`}</span>
+              <input className={field} type="number" min="0" max={f.max} step="0.01" required value={form[f.key] ?? ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
+              <span className={`text-xs font-normal ${problems[f.key] ? "text-danger" : "text-muted"}`}>{problems[f.key] ?? (current ? `${f.hint} Now ${peso(current[f.key])}.` : f.hint)}</span>
             </label>
           ))}
         </div>
@@ -128,7 +131,7 @@ function DraftForm({ current }: { current: FeeValues }) {
           </label>
         </div>
         {error ? <Alert>{error}</Alert> : null}
-        <button type="submit" className={btn.primary} disabled={pending || !changed || Object.keys(problems).length > 0 || reason.trim().length < 5}>
+        <button type="submit" className={btn.primary} disabled={pending || !complete || !changed || Object.keys(problems).length > 0 || reason.trim().length < 5}>
           {pending ? "Sending…" : "Send to the LGU for approval"}
         </button>
       </form>

@@ -47,13 +47,16 @@ export const approvals = query({
     const drafts = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").take(20);
     const faresInForce = await fareTableFor(ctx, tenant._id, today).catch(() => null);
     const pendingFees = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "pending")).take(5);
-    const config = (await settingsInForce(ctx, tenant, today)).config;
+    const operations = await settingsInForce(ctx, tenant, today).catch((error: unknown) => {
+      if (error instanceof ConvexError && error.data?.code === "no_settings_in_force") return null;
+      throw error;
+    });
     const feeKeys = ["bookingFee", "driverShareOfBookingFee", "tourServiceFee", "restaurantOrderFee", "eventFee", "stayFee"] as const;
     return {
       fares: drafts.filter((d) => d.lguApprovalRef === null).map((d) => ({ version: d.version, effectiveFrom: d.effectiveFrom, entries: d.entries, routes: d.routes ?? [], note: d.lguNote ?? null })),
       faresInForce: faresInForce ? { version: faresInForce.version, entries: faresInForce.entries.map((e) => ({ destinationSlug: e.destinationId, fare: e.fare })) } : null,
       fees: await Promise.all(pendingFees.map(async (s) => ({ version: s.version, effectiveFrom: s.effectiveFrom, fees: s.fees, reason: s.reason, proposedBy: (await ctx.db.get("profiles", s.proposedBy))?.name ?? "Kadao" }))),
-      feesInForce: Object.fromEntries(feeKeys.map((k) => [k, config.fees[k]])) as Record<(typeof feeKeys)[number], number>,
+      feesInForce: operations ? Object.fromEntries(feeKeys.map((k) => [k, operations.config.fees[k]])) as Record<(typeof feeKeys)[number], number> : null,
     };
   },
 });
