@@ -363,7 +363,16 @@ export const removeMenuItem = mutation({
 
 // ───────────────────────── admin ─────────────────────────
 
-/** Every restaurant of the town, for approval. */
+async function adminRestaurantRow(ctx: QueryCtx, r: Doc<"restaurants">) {
+  const ownerProfile = r.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
+  return {
+    _id: r._id, name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, status: r.status, ...restaurantServices(r),
+    owner: ownerProfile?.tenantId === r.tenantId ? { name: ownerProfile.name, username: ownerProfile.username } : null,
+    dishes: (await itemsOf(ctx, r._id)).length,
+  };
+}
+
+/** Compatibility for older admin clients during rollout. */
 export const adminList = query({
   args: {},
   handler: async (ctx) => {
@@ -371,16 +380,28 @@ export const adminList = query({
     const rows = [];
     for (const status of ["pending", "approved", "suspended"] as const) {
       const docs = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status)).take(200);
-      for (const r of docs) {
-        const ownerProfile = r.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
-        rows.push({
-          _id: r._id, name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, status: r.status, ...restaurantServices(r),
-          owner: ownerProfile ? { name: ownerProfile.name, username: ownerProfile.username } : null,
-          dishes: (await itemsOf(ctx, r._id)).length,
-        });
-      }
+      for (const r of docs) rows.push(await adminRestaurantRow(ctx, r));
     }
     return rows;
+  },
+});
+
+export const adminPage = query({
+  args: {
+    paginationOpts: paginationOptsValidator,
+    status: v.optional(v.union(v.literal("pending"), v.literal("approved"), v.literal("suspended"))),
+    search: v.optional(v.string()),
+  },
+  handler: async (ctx, { paginationOpts, status, search }) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const result = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => {
+      const tenant = q.eq("tenantId", me.tenantId);
+      return status ? tenant.eq("status", status) : tenant;
+    }).paginate({ ...paginationOpts, numItems: Math.max(1, Math.min(20, Math.floor(paginationOpts.numItems) || 10)), maximumRowsRead: 40, maximumBytesRead: 1024 * 1024 });
+    const rows = await Promise.all(result.page.map((r) => adminRestaurantRow(ctx, r)));
+    const needle = search?.trim().toLowerCase().slice(0, 160);
+    return { ...result, page: needle ? rows.filter((r) =>
+      [r.name, r.cuisine, r.address, r.owner?.name, r.owner?.username].some((value) => value?.toLowerCase().includes(needle))) : rows };
   },
 });
 

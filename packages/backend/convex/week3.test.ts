@@ -322,6 +322,12 @@ describe("D-10 admin", () => {
     await expect(admin.mutation(api.fees.approve, { version })).rejects.toThrow(/forbidden/);
     await lgu.mutation(api.fees.reject, { version, note: "Discuss the stay fee first" });
     expect((await admin.query(api.fees.page, {})).versions[0]).toMatchObject({ status: "rejected", note: "Discuss the stay fee first", decidedBy: "Demo LGU Viewer" });
+    const next = await superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Review the revised schedule" });
+    const first = await admin.query(api.fees.history, { paginationOpts: { numItems: 1, cursor: null } });
+    expect(first.page.map((fee) => fee.version)).toEqual([next.version]);
+    const second = await admin.query(api.fees.history, { paginationOpts: { numItems: 1, cursor: first.continueCursor } });
+    expect(second.page.map((fee) => fee.version)).toEqual([version]);
+    expect(await superAdmin.query(api.fees.adminSummary, {})).toMatchObject({ pendingVersion: next.version });
     const inbox = await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).map((n) => n.title));
     expect(inbox).toEqual(expect.arrayContaining(["Kadao fees to approve", "Kadao fees sent back"]));
   });

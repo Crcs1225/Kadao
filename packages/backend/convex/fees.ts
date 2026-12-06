@@ -1,3 +1,4 @@
+import { paginationOptsValidator } from "convex/server";
 import { feeProblems, FEE_SETTINGS, type Permission } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
@@ -43,26 +44,49 @@ async function row(ctx: QueryCtx, s: Doc<"feeSchedules">) {
   };
 }
 
-/** The fees in force today, the pending draft (if any) and the history. */
+async function feeSummary(ctx: QueryCtx, me: Doc<"profiles">) {
+  const tenant = await ctx.db.get("tenants", me.tenantId);
+  if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+  const today = localDate(Date.now());
+  const inForce = await settingsInForce(ctx, tenant, today).catch((error: unknown) => {
+    if (error instanceof ConvexError && error.data?.code === "no_settings_in_force") return null;
+    throw error;
+  });
+  const fees = inForce ? Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, inForce.config.fees[f.key]])) as Doc<"feeSchedules">["fees"] : null;
+  const pending = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_status", (q) =>
+    q.eq("tenantId", me.tenantId).eq("status", "pending")).first();
+  return {
+    inForce: inForce && fees ? { fees, version: inForce.feeVersion } : null,
+    pendingVersion: pending?.version ?? null,
+    canPropose: await requirePermission(ctx, "fees:edit").then(() => true, () => false),
+    canApprove: await requirePermission(ctx, "fees:approve").then(() => true, () => false),
+  };
+}
+
+/** The fees in force and pending draft are independent of history pagination. */
+export const adminSummary = query({
+  args: {},
+  handler: async (ctx) => feeSummary(ctx, await requireFeeViewer(ctx)),
+});
+
+export const history = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const me = await requireFeeViewer(ctx);
+    const result = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId))
+      .order("desc").paginate({ ...paginationOpts, numItems: Math.max(1, Math.min(30, Math.floor(paginationOpts.numItems) || 10)), maximumRowsRead: 60, maximumBytesRead: 1024 * 1024 });
+    return { ...result, page: await Promise.all(result.page.map((s) => row(ctx, s))) };
+  },
+});
+
+/** Compatibility for clients that still request the combined fee page during rollout. */
 export const page = query({
   args: {},
   handler: async (ctx) => {
     const me = await requireFeeViewer(ctx);
-    const tenant = await ctx.db.get("tenants", me.tenantId);
-    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
-    const today = localDate(Date.now());
-    const inForce = await settingsInForce(ctx, tenant, today).catch((error: unknown) => {
-      if (error instanceof ConvexError && error.data?.code === "no_settings_in_force") return null;
-      throw error;
-    });
-    const fees = inForce ? Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, inForce.config.fees[f.key]])) as Doc<"feeSchedules">["fees"] : null;
+    const current = await feeSummary(ctx, me);
     const docs = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").take(30);
-    return {
-      inForce: inForce && fees ? { fees, version: inForce.feeVersion } : null,
-      versions: await Promise.all(docs.map((d) => row(ctx, d))),
-      canPropose: await requirePermission(ctx, "fees:edit").then(() => true, () => false),
-      canApprove: await requirePermission(ctx, "fees:approve").then(() => true, () => false),
-    };
+    return { ...current, versions: await Promise.all(docs.map((d) => row(ctx, d))) };
   },
 });
 

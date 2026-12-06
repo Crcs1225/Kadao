@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { api } from "@kadao/backend/api";
 import { FEE_SETTINGS, feeProblems, type FeeValues } from "@kadao/core";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useState } from "react";
 
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { manilaToday, peso } from "@/lib/format";
 
+import { AdminLoadMore } from "./admin-pagination";
 import { toCentavos } from "./money-input";
 import { useAction } from "./use-action";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -21,10 +22,11 @@ const STATUS = { pending: { label: "Waiting for the LGU", tone: "warning" }, app
  * an LGU account approves them in its console. The admin can read them here.
  */
 export function FeesPanel() {
-  const data = useQuery(api.fees.page, {});
+  const data = useQuery(api.fees.adminSummary, {});
+  const { results: versions, status, loadMore } = usePaginatedQuery(api.fees.history, {}, { initialNumItems: 10 });
   if (data === undefined) return <PageLoading />;
   const inForce = data.inForce;
-  const pending = data.versions.find((v) => v.status === "pending");
+  const pendingVersion = data.pendingVersion;
 
   return (
     <div className="space-y-6">
@@ -48,14 +50,14 @@ export function FeesPanel() {
         </dl>
       </Section>}
 
-      {data.canPropose ? (pending ? <PendingDraft version={pending.version} /> : <DraftForm current={inForce?.fees ?? null} />) : (
+      {data.canPropose ? (pendingVersion !== null ? <PendingDraft version={pendingVersion} /> : <DraftForm current={inForce?.fees ?? null} />) : (
         <p className="text-sm text-muted">Only the super admin drafts new Kadao fees; the LGU approves them.</p>
       )}
 
-      <Section variant="admin" title="Fee history" count={data.versions.length}>
-        {data.versions.length === 0 ? <p className="text-sm text-muted">No fee changes yet.</p> : (
+      <Section variant="admin" title="Fee history" count={versions.length}>
+        {versions.length === 0 ? <p className="text-sm text-muted" role="status">{status === "LoadingFirstPage" ? "Loading fee history..." : "No fee changes yet."}</p> : (
           <ul className="space-y-3">
-            {data.versions.map((v) => (
+            {versions.map((v) => (
               <li key={v.version} className="rounded-card border border-line p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-bold">v{v.version}</span>
@@ -69,6 +71,7 @@ export function FeesPanel() {
             ))}
           </ul>
         )}
+        <AdminLoadMore status={status} loadMore={loadMore} label="fee versions" automatic={false} />
       </Section>
     </div>
   );
