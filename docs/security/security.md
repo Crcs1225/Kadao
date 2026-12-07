@@ -61,6 +61,8 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 | A changed payout account cannot redirect money quietly | `payouts.setAccount` holds payouts 48 h after a change (`payout_account_on_hold`) and notifies the owner and admins |
 | Browser hardening | Headers in `apps/web/next.config.ts`: `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`, HSTS, `nosniff`, a strict referrer policy and a permissions policy. A script-src CSP needs nonces first (Clerk, Convex, Next inline scripts) |
 
+**Script CSP trade-off (recorded 2026-12-07).** The web app sends no `script-src` policy yet. A strict one needs a fresh nonce per request (made in `middleware.ts` and passed to Next, Clerk and Convex), and in Next.js a nonce makes every page render on each request: no static pages and no CDN caching, so pages are slower and hosting costs more. Until launch traffic shows what that costs, cross-site scripting is held off by: React escaping everything it renders, no `dangerouslySetInnerHTML` anywhere in `apps/web/src`, no third-party scripts besides Clerk, and the CSP directives above (no plugins, no framing, no `<base>` or form hijacking). Revisit before the public launch, or at once if a page ever needs to render HTML from users or a new third-party script is added.
+
 ## Data protection
 
 - TLS everywhere. Database encryption at rest (provider default).

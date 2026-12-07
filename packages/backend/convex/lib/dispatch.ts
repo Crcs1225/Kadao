@@ -86,9 +86,17 @@ export async function activeBookingForDriver(ctx: QueryCtx, driverId: Id<"driver
   return inProgress ?? accepted;
 }
 
+/** Driver records call a motorcycle a "motorbike"; charters use the rate card's names. */
+const DRIVER_VEHICLE = { tricycle: "tricycle", motorcycle: "motorbike", car: "car" } as const;
+
+/** A charter goes only to a driver with the vehicle the tourist booked. */
+export function driverFitsBooking(driver: Doc<"drivers">, booking: Doc<"bookings">) {
+  return !booking.charter || driver.vehicle === DRIVER_VEHICLE[booking.charter.vehicle];
+}
+
 async function canReceiveOffers(ctx: QueryCtx, driverId: Id<"drivers">, booking: Doc<"bookings">) {
   const d = await ctx.db.get("drivers", driverId);
-  if (!d || d.tenantId !== booking.tenantId || d.status !== "approved") return false;
+  if (!d || d.tenantId !== booking.tenantId || d.status !== "approved" || !driverFitsBooking(d, booking)) return false;
   const p = await ctx.db.get("profiles", d.profileId);
   if (!p || p.tenantId !== booking.tenantId || p.suspended || p.activeRole !== "driver") return false;
   const report = await ctx.db.query("reports").withIndex("by_reporterId_and_driverId_and_serious", (q) =>

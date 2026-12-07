@@ -1,4 +1,4 @@
-import { canBookOnline, quoteRide, quoteStayTotal, verificationTier } from "@kadao/core";
+import { canBookOnline, quoteStayTotal, verificationTier } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -9,13 +9,15 @@ import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission } from "./lib/auth";
 import { chargeWithSplit, demoPaymentsEnabled, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
 import { startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
-import { canBrowseService, configToday, fareTableFor, settingsInForce, requireOpenService } from "./lib/tenant";
+import { canBrowseService, configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, PUBLIC_INVENTORY_READ_LIMIT, stayAvailability, stayQuote } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 import { latestStayRefund, openStayRefund } from "./stayRefunds";
 import { changePayoutAccount } from "./lib/payoutAccount";
 import { manualPaymentWaiting } from "./lib/manualPayment";
+import { charterBookingFields, firstBookableVehicle, priceCharter, rateCardFor } from "./rideRates";
+import { terminalPlace } from "./lib/rideRoutes";
 
 function nights(checkIn: string, checkOut: string) {
   return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
@@ -558,8 +560,8 @@ export const replyInquiry = mutation({
 });
 
 /**
- * D-08: book a TODA pick-up for a confirmed guest. Creates a ride booking (fee paid by the resort)
- * from the terminal to the resort's fare zone and offers it by rotation like any ride.
+ * D-08: book a pick-up for a confirmed guest: a private one-way ride from the terminal to the resort
+ * at Kadao's rates, paid in full by the resort, offered to drivers at once.
  */
 export const requestPickup = mutation({
   args: { resortBookingId: v.id("resortBookings") },
@@ -574,35 +576,39 @@ export const requestPickup = mutation({
     if (stay.pickupBookingId) throw new ConvexError({ code: "pickup_already_requested" });
     // The pick-up is dispatched at once, so it is only for a guest arriving today.
     if (stay.checkIn !== localDate(Date.now())) throw new ConvexError({ code: "pickup_only_on_check_in_day", checkIn: stay.checkIn });
-    if (!resort.fareDestinationSlug) throw new ConvexError({ code: "resort_has_no_fare_zone" });
+    if (!resort.location && !resort.fareDestinationSlug) throw new ConvexError({ code: "resort_has_no_fare_zone" });
     if (!demoPaymentsEnabled()) throw new ConvexError({ code: "payment_provider_unavailable" });
 
-    const tenant = await ctx.db.get("tenants", resort.tenantId);
-    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
-    const today = localDate(Date.now());
-    const table = await fareTableFor(ctx, tenant._id, today);
-    const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, today);
-    if (!table.entries.some((e) => e.destinationId === resort.fareDestinationSlug)) throw new ConvexError({ code: "resort_has_no_fare_zone" });
-    const q = quoteRide(table, resort.fareDestinationSlug, config);
-    const terminal = await terminalForTenant(ctx, tenant._id);
+    // Priced like any private ride (one way from the terminal, Kadao's rate card) and paid in full by
+    // the resort, so the driver collects no cash and is paid their share by Kadao.
+    const { card } = await rateCardFor(ctx, resort.tenantId);
+    const vehicle = firstBookableVehicle(card);
+    if (!vehicle) throw new ConvexError({ code: "vehicle_coming_soon" });
+    const to = resort.location ? `resort:${resort._id}` : resort.fareDestinationSlug!;
+    const priced = await priceCharter(ctx, resort.tenantId, { vehicle, tripType: "one_way", from: terminalPlace, to });
+    const fields = charterBookingFields(priced, { vehicle, tripType: "one_way" });
+    const terminal = await terminalForTenant(ctx, resort.tenantId);
 
     const bookingId = await ctx.db.insert("bookings", {
-      tenantId: tenant._id,
+      tenantId: resort.tenantId,
       touristId: stay.touristId,
       terminalId: terminal._id,
       kind: "ride",
       status: "offering",
-      pickup: terminal.name,
-      destinationSlug: resort.fareDestinationSlug,
+      pickup: priced.origin.name,
+      pickupPlace: priced.origin.id,
+      ...(priced.origin.location ? { pickupLocation: priced.origin.location } : {}),
+      ...(priced.destination?.location ? { dropoffLocation: priced.destination.location } : {}),
+      destinationSlug: to,
       tourId: null,
-      quote: { fare: q.fare, bookingFee: q.bookingFee, deposit: 0, total: q.total, driverShare: q.split.driver, platformShare: q.split.platform, fareTableVersion: q.fareTableVersion, settingsVersion },
+      ...fields,
       driverId: null,
-      tripCode: await uniqueTripCode(ctx, tenant._id),
+      tripCode: await uniqueTripCode(ctx, resort.tenantId),
       requestedByResortId: resort._id,
       dropoffName: resort.name,
     });
     await ctx.db.insert("payments", {
-      tenantId: tenant._id, bookingId, profileId: stay.touristId, method: "resort", amount: q.bookingFee, creditApplied: 0,
+      tenantId: resort.tenantId, bookingId, profileId: stay.touristId, method: "resort", amount: fields.quote.total, creditApplied: 0,
       reference: `DEMO-RESORT-${resort._id.slice(-6)}`, status: "paid",
     });
     await ctx.db.patch("resortBookings", stay._id, { pickupBookingId: bookingId });

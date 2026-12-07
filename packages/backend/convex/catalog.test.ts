@@ -26,15 +26,15 @@ describe("seed + catalog", () => {
     const profile = (await admin.query(api.me.profile, {}))!;
     await t.run((ctx) => ctx.db.patch("profiles", profile._id, { roles: ["admin", "super_admin"], activeRole: "super_admin" }));
     const ride = { destinationSlug: "patar", pickup: "Poblacion TODA Terminal", pickupAt: null };
-    const existing = await tourist.mutation(api.bookings.createRide, ride);
+    const existing = await tourist.mutation(internal.bookings.createRide, ride);
     await admin.mutation(api.admin.setServiceAvailability, pause);
     expect((await t.query(api.catalog.launchStatus, { tenantSlug: base.tenantSlug })).services)
       .toMatchObject({ rides: false, stays: true, restaurants: true });
-    await expect(tourist.mutation(api.bookings.createRide, ride)).rejects.toThrow(/service_coming_soon/);
+    await expect(tourist.mutation(internal.bookings.createRide, ride)).rejects.toThrow(/service_coming_soon/);
     await expect(tourist.mutation(api.bookings.payBookingFee, { bookingId: existing, method: "gcash" })).resolves.toMatchObject({ status: "paid" });
     await expect(tourist.mutation(api.bookings.cancel, { bookingId: existing })).resolves.toBeDefined();
     await admin.mutation(api.admin.setServiceAvailability, { ...pause, enabled: true });
-    await expect(tourist.mutation(api.bookings.createRide, ride)).resolves.toBeTruthy();
+    await expect(tourist.mutation(internal.bookings.createRide, ride)).resolves.toBeTruthy();
   });
   it("hides paused catalogs from old clients and blocks new requests across services", async () => {
     const t = await seededBackend();

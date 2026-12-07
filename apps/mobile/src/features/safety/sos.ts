@@ -47,7 +47,7 @@ export function sosMessage(trip: SosTrip, position: SosPosition | { lat: number;
     const link = `https://maps.google.com/?q=${position.lat.toFixed(6)},${position.lng.toFixed(6)}`;
     lines.push(position.ageMinutes ? `My last known location (about ${position.ageMinutes} min ago): ${link}` : `My location: ${link}`);
   } else lines.push('My location: not available (no GPS permission or signal).');
-  if (trip.driverName || trip.plate) lines.push(`TODA driver: ${[trip.driverName, trip.vehicle, trip.plate].filter(Boolean).join(', ')}`);
+  if (trip.driverName || trip.plate) lines.push(`Kadao driver: ${[trip.driverName, trip.vehicle, trip.plate].filter(Boolean).join(', ')}`);
   if (trip.destination) lines.push(`Going to: ${trip.destination}`);
   if (trip.tripCode) lines.push(`Trip code: ${trip.tripCode}`);
   lines.push('Emergency: call 911.');

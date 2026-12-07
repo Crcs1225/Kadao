@@ -86,7 +86,7 @@ export function SignInScreen() {
     if (mode === 'signUp') {
       const result = await signUp({ email: trimmed, password });
       if (result.success) {
-        // Shown to drivers and the TODA dispatcher instead of anything from the email address.
+        // Shown to drivers and the dispatcher instead of anything from the email address.
         await savePendingName(firstName);
         return setSentTo({ email: trimmed, purpose: 'signUp' });
       }

@@ -53,6 +53,33 @@ export async function priceCharter(ctx: QueryCtx, tenantId: Id<"tenants">, input
   }
 }
 
+/** The `quote` and `charter` fields of a booking priced by `priceCharter` (paid in full online). */
+export function charterBookingFields(priced: Awaited<ReturnType<typeof priceCharter>>, input: { vehicle: VehicleType; tripType: TripType; returnAt?: number }) {
+  const { quote, rateVersion, settingsVersion } = priced;
+  const terms = quote.terms;
+  return {
+    quote: {
+      fare: quote.fare, bookingFee: quote.bookingFee, deposit: 0, total: quote.total,
+      driverShare: quote.driverShare, platformShare: quote.platformShare,
+      fareTableVersion: rateVersion, settingsVersion, prepaid: true,
+    },
+    charter: {
+      vehicle: input.vehicle, tripType: input.tripType, rateVersion, km: terms.km,
+      ...(terms.hours !== undefined ? { hours: terms.hours } : {}),
+      ...(terms.includedKm !== undefined ? { includedKm: terms.includedKm } : {}),
+      ...(terms.waitingFreeMinutes !== undefined ? { waitingFreeMinutes: terms.waitingFreeMinutes } : {}),
+      ...(terms.waitingPerHour !== undefined ? { waitingPerHour: terms.waitingPerHour } : {}),
+      ...(terms.overtimePerHour !== undefined ? { overtimePerHour: terms.overtimePerHour } : {}),
+      ...(terms.extraKm !== undefined ? { extraKm: terms.extraKm } : {}),
+      ...(input.returnAt !== undefined ? { returnAt: input.returnAt } : {}),
+    },
+  };
+}
+
+/** The first vehicle tourists can book now (tricycles first; others "coming soon"). */
+export const firstBookableVehicle = (card: RateCard): VehicleType | undefined =>
+  (["tricycle", "motorcycle", "car"] as const).find((type) => card.vehicles[type].enabled);
+
 const charterInput = { vehicle: vehicleType, tripType, from: v.string(), to: v.optional(v.string()) };
 
 /** The rate card and booking rules tourists see (public, like the catalog). */
@@ -121,7 +148,7 @@ export const priceList = query({
     const tenant = await tenantBySlug(ctx, tenantSlug);
     if (!(await canBrowseService(ctx, tenant, "rides"))) return null;
     const { card } = await rateCardFor(ctx, tenant._id);
-    const vehicle = (["tricycle", "motorcycle", "car"] as const).find((type) => card.vehicles[type].enabled);
+    const vehicle = firstBookableVehicle(card);
     if (!vehicle) return null;
     const places = await ridePlaces(ctx, tenant._id, { allowMissingTerminal: true });
     const start = places.find((place) => place.id === terminalPlace);

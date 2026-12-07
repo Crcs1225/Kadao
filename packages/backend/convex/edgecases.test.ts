@@ -89,21 +89,21 @@ describe("booking validation", () => {
   it("rejects an empty or overly long pickup", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    await expect(tourist.mutation(api.bookings.createRide, { ...ride, pickup: "   " })).rejects.toThrow(/invalid_pickup/);
-    await expect(tourist.mutation(api.bookings.createRide, { ...ride, pickup: "x".repeat(121) })).rejects.toThrow(/invalid_pickup/);
+    await expect(tourist.mutation(internal.bookings.createRide, { ...ride, pickup: "   " })).rejects.toThrow(/invalid_pickup/);
+    await expect(tourist.mutation(internal.bookings.createRide, { ...ride, pickup: "x".repeat(121) })).rejects.toThrow(/invalid_pickup/);
   });
 
   it("rejects a destination not on the fare table", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    await expect(tourist.mutation(api.bookings.createRide, { ...ride, destinationSlug: "manila" })).rejects.toThrow(/unknown_destination/);
+    await expect(tourist.mutation(internal.bookings.createRide, { ...ride, destinationSlug: "manila" })).rejects.toThrow(/unknown_destination/);
   });
 
   it("accepts tomorrow 9:00 AM Manila and rejects a pickup in the past", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    await expect(tourist.mutation(api.bookings.createRide, { ...ride, pickupAt: manilaAt(1, 9) })).resolves.toBeTruthy();
-    await expect(tourist.mutation(api.bookings.createRide, { ...ride, pickupAt: Date.now() - 3600_000 })).rejects.toThrow(/advance_booking_unavailable/);
+    await expect(tourist.mutation(internal.bookings.createRide, { ...ride, pickupAt: manilaAt(1, 9) })).resolves.toBeTruthy();
+    await expect(tourist.mutation(internal.bookings.createRide, { ...ride, pickupAt: Date.now() - 3600_000 })).rejects.toThrow(/advance_booking_unavailable/);
   });
 
   it("a suspended tourist cannot book", async () => {
@@ -113,14 +113,14 @@ describe("booking validation", () => {
       const p = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
       await ctx.db.patch("profiles", p!._id, { suspended: true });
     });
-    await expect(tourist.mutation(api.bookings.createRide, ride)).rejects.toThrow(/suspended/);
+    await expect(tourist.mutation(internal.bookings.createRide, ride)).rejects.toThrow(/suspended/);
   });
 
   it("BUG-04 limits unpaid bookings per tourist (anti-spam)", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    for (let i = 0; i < 3; i++) await tourist.mutation(api.bookings.createRide, ride);
-    await expect(tourist.mutation(api.bookings.createRide, ride)).rejects.toThrow(/too_many_unpaid/);
+    for (let i = 0; i < 3; i++) await tourist.mutation(internal.bookings.createRide, ride);
+    await expect(tourist.mutation(internal.bookings.createRide, ride)).rejects.toThrow(/too_many_unpaid/);
   });
 
   it("BUG-05 trip codes are unique among bookings", async () => {
@@ -129,8 +129,8 @@ describe("booking validation", () => {
     const realRandom = Math.random;
     Math.random = () => 0; // force the same code every time
     try {
-      const a = await tourist.mutation(api.bookings.createRide, ride);
-      const b = await tourist.mutation(api.bookings.createRide, ride);
+      const a = await tourist.mutation(internal.bookings.createRide, ride);
+      const b = await tourist.mutation(internal.bookings.createRide, ride);
       const [ca, cb] = await Promise.all([a, b].map(async (id) => (await tourist.query(api.bookings.get, { bookingId: id })).tripCode));
       expect(ca).not.toBe(cb);
     } finally {
@@ -143,7 +143,7 @@ describe("payments and credit", () => {
   it("a booking cannot be paid twice", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const id = await tourist.mutation(api.bookings.createRide, ride);
+    const id = await tourist.mutation(internal.bookings.createRide, ride);
     await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" });
     await expect(tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" })).rejects.toThrow(/already_paid/);
   });
@@ -152,7 +152,7 @@ describe("payments and credit", () => {
     const t = await seededBackend();
     const alice = await signInAs(t, "tourist");
     const bob = await signUpTourist(t, "bob@example.com");
-    const id = await alice.mutation(api.bookings.createRide, ride);
+    const id = await alice.mutation(internal.bookings.createRide, ride);
     await expect(bob.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" })).rejects.toThrow(/booking_not_found/);
     await expect(bob.mutation(api.bookings.cancel, { bookingId: id })).rejects.toThrow(/booking_not_found/);
   });
@@ -160,10 +160,10 @@ describe("payments and credit", () => {
   it("cancelling an unpaid booking refunds nothing; cancelling twice is rejected and never refunds twice", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const unpaid = await tourist.mutation(api.bookings.createRide, ride);
+    const unpaid = await tourist.mutation(internal.bookings.createRide, ride);
     expect(await tourist.mutation(api.bookings.cancel, { bookingId: unpaid })).toMatchObject({ credited: 0, toMethod: 0 });
 
-    const paid = await tourist.mutation(api.bookings.createRide, ride);
+    const paid = await tourist.mutation(internal.bookings.createRide, ride);
     await tourist.mutation(api.bookings.payBookingFee, { bookingId: paid, method: "gcash" });
     // Decided 2026-12-06: a GCash fee goes back to GCash, not to credit.
     expect(await tourist.mutation(api.bookings.cancel, { bookingId: paid })).toMatchObject({ credited: 0, toMethod: pesos(10), method: "gcash", message: "₱10 goes back to your GCash." });
@@ -174,7 +174,7 @@ describe("payments and credit", () => {
   it("the tourist may take the refund as Kadao credit instead", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const paid = await tourist.mutation(api.bookings.createRide, ride);
+    const paid = await tourist.mutation(internal.bookings.createRide, ride);
     await tourist.mutation(api.bookings.payBookingFee, { bookingId: paid, method: "maya" });
     expect(await tourist.mutation(api.bookings.cancel, { bookingId: paid, refundTo: "credit" })).toMatchObject({ credited: pesos(10), toMethod: 0 });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(10));
@@ -187,7 +187,7 @@ describe("payments and credit", () => {
       const p = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
       await ctx.db.insert("ledgerEntries", { tenantId: p!.tenantId, profileId: p!._id, kind: "credit_promo", amount: pesos(4), ref: "promo-test" });
     });
-    const id = await tourist.mutation(api.bookings.createRide, ride);
+    const id = await tourist.mutation(internal.bookings.createRide, ride);
     expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "maya" })).toMatchObject({ charged: pesos(6), creditApplied: pesos(4) });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
   });
@@ -195,14 +195,14 @@ describe("payments and credit", () => {
   it("a failed payment never touches credit", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const first = await tourist.mutation(api.bookings.createRide, ride);
+    const first = await tourist.mutation(internal.bookings.createRide, ride);
     await tourist.mutation(api.bookings.payBookingFee, { bookingId: first, method: "gcash" });
     await tourist.mutation(api.bookings.cancel, { bookingId: first, refundTo: "credit" }); // ₱10 credit
     await t.run(async (ctx) => {
       const p = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
       await ctx.db.insert("ledgerEntries", { tenantId: p!.tenantId, profileId: p!._id, kind: "debit_checkout", amount: pesos(5), ref: "spent" });
     }); // ₱5 left, so ₱5 must be charged
-    const second = await tourist.mutation(api.bookings.createRide, ride);
+    const second = await tourist.mutation(internal.bookings.createRide, ride);
     expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId: second, method: "gcash", simulateFailure: true })).toEqual({ status: "failed" });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(5));
   });
@@ -213,7 +213,7 @@ describe("notifications", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const bob = await signUpTourist(t, "bob@example.com");
-    const id = await tourist.mutation(api.bookings.createRide, ride);
+    const id = await tourist.mutation(internal.bookings.createRide, ride);
     await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" });
     const mine = await tourist.query(api.notifications.mine, {});
     const n = mine.find((x) => x.bookingId === id)!;

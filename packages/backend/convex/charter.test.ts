@@ -103,6 +103,29 @@ describe("private charter rides", () => {
     expect(row.owed - owedBefore).toBeGreaterThanOrEqual(q.driverShare);
   });
 
+  it("is offered only to drivers with the vehicle booked", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await signInAs(t, "driver01");
+    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
+    // driver01 drives a motorbike today: a tricycle charter must not reach them.
+    await t.run(async (ctx) => {
+      const profile = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "driver01")).unique();
+      const row = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", profile!._id)).unique();
+      await ctx.db.patch("drivers", row!._id, { vehicle: "motorbike" });
+    });
+    const { bookingId } = await book(tourist, { vehicle: "tricycle", tripType: "half_day", from: "terminal" });
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+    vi.useFakeTimers({ now: Date.now() + 2 * HOUR + 5 * 60_000, toFake: ["Date"] });
+    await t.mutation(internal.bookings.dispatchScheduledRide, { bookingId });
+    const offers = await t.run((ctx) => ctx.db.query("offers").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId as Id<"bookings">)).collect());
+    const driver01 = await t.run(async (ctx) => {
+      const profile = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "driver01")).unique();
+      return (await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", profile!._id)).unique())!._id;
+    });
+    expect(offers.some((o) => o.driverId === driver01)).toBe(false);
+  });
+
   it("only the Super Admin publishes rates, checked, and new bookings use them", async () => {
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");

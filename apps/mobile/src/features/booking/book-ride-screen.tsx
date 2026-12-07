@@ -1,47 +1,83 @@
 import { api } from '@kadao/backend/api';
+import { TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Car, CircleDot, MapPin, Palmtree } from 'lucide-react-native';
+import { CircleDot, MapPin } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { Badge, Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, Header, Label, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
-import { errorMessage, pesoExact } from '@/lib/format';
+import { codeMessage, errorMessage, pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
-import { manilaAt, manilaToday } from '@/lib/time';
+import { manilaAt, pickupTimeLabel } from '@/lib/time';
 
 import { FareBreakdown } from './fare-breakdown';
 
-/** Draft 02 — Ride Booking. Dropoff is a fare-table destination; pickup is free text (terminal by default). */
-/** `to`: a destination preselected from a deep link or the home screen. */
+const TRIPS: { value: TripType; hint: string }[] = [
+  { value: 'one_way', hint: 'Pickup to drop-off' },
+  { value: 'two_way', hint: 'There and back, same driver' },
+  { value: 'half_day', hint: 'By the hours' },
+  { value: 'whole_day', hint: 'All day' },
+];
+const HOURS = Array.from({ length: 13 }, (_, i) => i + 6); // 6 AM to 6 PM
+const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? 'AM' : 'PM'}`;
+
+/**
+ * Book a private charter (decided 2026-12-07): a vehicle for you only at Kadao's set price per km,
+ * or by the half or whole day, paid online before the ride and booked ahead.
+ * `to`: a place preselected from a deep link or the home screen.
+ */
 export function BookRideScreen({ to: preselected }: { to?: string }) {
-  const { tenantSlug, onDate } = useTenant();
-  const [pickupInput, setPickupInput] = useState<string | null>(null);
-  const [to, setTo] = useState<string | null>(preselected ?? null);
-  const [when, setWhen] = useState<'now' | 'tomorrow'>('now');
+  const { tenantSlug } = useTenant();
+  const [vehicle, setVehicle] = useState<VehicleType>('tricycle');
+  const [trip, setTrip] = useState<TripType>('one_way');
+  const [fromId, setFrom] = useState('terminal');
+  const [toId, setTo] = useState<string | null>(preselected ?? null);
+  const [picking, setPicking] = useState<'from' | 'to'>('to');
+  const [day, setDay] = useState(0);
+  const [hour, setHour] = useState<number | null>(null);
+  const [returnHour, setReturnHour] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  const pickupAt = when === 'now' ? null : manilaAt(1, 9);
-  const pickupDate = pickupAt === null ? onDate : manilaToday(pickupAt);
-  const catalog = useQuery(api.catalog.destinations, { tenantSlug, onDate: pickupDate });
-  const pickup = pickupInput ?? catalog?.terminalName ?? '';
-  // Only quote destinations that exist on the fare table (a stale ?to= link must not crash the screen).
-  const validTo = to && catalog?.destinations.some((d) => d.slug === to) ? to : null;
-  const quote = useQuery(api.catalog.rideQuote, validTo ? { tenantSlug, onDate: pickupDate, destinationSlug: validTo } : 'skip');
-  const createRide = useKeyedMutation(api.bookings.createRide);
   const inFlight = useRef(false);
+  // The screen's own "now", captured once (renders must not read the clock).
+  const [openedAt] = useState(() => Date.now());
+
+  const rates = useQuery(api.rideRates.current, { tenantSlug });
+  const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
+  const from = places?.find((p) => p.id === fromId);
+  const to = places?.find((p) => p.id === toId);
+  const needsDropoff = trip === 'one_way' || trip === 'two_way';
+  const validRoute = !!from && (!needsDropoff || (!!to && from.id !== to.id));
+  const quote = useQuery(api.rideRates.quote, validRoute ? { tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}) } : 'skip');
+  const priced = quote && !('unavailable' in quote) ? quote : null;
+
+  const card = rates?.card;
+  const minLead = card?.minLeadMinutes ?? 120;
+  const days = Array.from({ length: Math.min(card?.bookAheadDays ?? 7, 7) }, (_, i) => i);
+  const pickupAt = hour === null ? NaN : manilaAt(day, hour, openedAt);
+  const returnAt = returnHour === null ? NaN : manilaAt(day, returnHour, openedAt);
+  const timeProblem = hour === null ? 'Choose a pickup time.'
+    : pickupAt < openedAt + minLead * 60_000 ? `Book at least ${Math.ceil(minLead / 60)} hour${minLead > 60 ? 's' : ''} ahead.`
+    : trip === 'two_way' && (Number.isNaN(returnAt) || returnAt <= pickupAt) ? 'Choose a later time for the way back.'
+    : null;
+  const ready = !!priced && !timeProblem;
+  const createCharter = useKeyedMutation(api.bookings.createCharter);
 
   async function book() {
-    if (!validTo || !pickup.trim() || inFlight.current) return;
+    if (!ready || !priced || !from || inFlight.current) return;
     inFlight.current = true;
     setError(null);
     setSubmitting(true);
     try {
-      const bookingId = await createRide({ destinationSlug: validTo, pickup, pickupAt });
+      const bookingId = await createCharter({
+        vehicle, tripType: trip, from: from.id, ...(needsDropoff && to ? { to: to.id } : {}),
+        pickupAt, ...(trip === 'two_way' ? { returnAt } : {}),
+        expected: { rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, total: priced.total },
+      });
       router.push({ pathname: '/tourist/checkout/[bookingId]', params: { bookingId } });
     } catch (e) {
       setError(errorMessage(e));
@@ -51,68 +87,89 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
     }
   }
 
+  const unavailable = quote && 'unavailable' in quote ? codeMessage(quote.unavailable ?? '') : null;
   return (
     <Screen
-      header={<Header title="Book Your Ride" />}
+      header={<Header title="Book a private ride" />}
       footer={
         <View className="gap-2">
-          {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-          <Button title={quote ? `Book Now · ${pesoExact(quote.total)}` : 'Choose a destination'} disabled={!quote || !pickup.trim()} loading={submitting} onPress={() => void book()} />
+          {error ?? unavailable ? <Text className="text-sm text-danger">{error ?? unavailable}</Text> : null}
+          {priced && timeProblem ? <Text className="text-sm text-muted">{timeProblem}</Text> : null}
+          <Button title={priced ? `Book · ${pesoExact(priced.total)}` : needsDropoff ? 'Choose where to' : 'Choose a pickup'} disabled={!ready} loading={submitting} onPress={() => void book()} />
         </View>
       }>
       <View className="gap-6 px-6">
-        <Card className="gap-3">
-          <Input icon={<CircleDot size={18} color={colors.primary} />} value={pickup} onChangeText={setPickupInput} placeholder="Pickup location" />
-          <View className="flex-row items-center gap-3 rounded-field bg-cream px-4 py-4">
-            <MapPin size={18} color={colors.danger} />
-            <Text weight={validTo ? 'semibold' : 'regular'} className={cn('flex-1 text-base', !validTo && 'text-faint')}>
-              {catalog?.destinations.find((d) => d.slug === validTo)?.name ?? 'Where to? Pick below'}
-            </Text>
+        <Text className="text-sm text-muted">A driver and vehicle for you only, at Kadao&apos;s set price. Pay online before the ride; your driver takes no other passengers.</Text>
+
+        <View>
+          <Label className="mb-3">Vehicle</Label>
+          <View className="flex-row flex-wrap gap-2">
+            {VEHICLE_TYPES.map((type) => {
+              const enabled = card?.vehicles[type].enabled ?? type === 'tricycle';
+              return <Chip key={type} label={enabled ? VEHICLE_LABEL[type] : `${VEHICLE_LABEL[type]} · soon`} selected={vehicle === type} disabled={!enabled} onPress={() => setVehicle(type)} />;
+            })}
           </View>
+        </View>
+
+        <View>
+          <Label className="mb-3">Trip</Label>
+          <View className="flex-row flex-wrap gap-2">
+            {TRIPS.map((t) => <Chip key={t.value} label={TRIP_LABEL[t.value]} selected={trip === t.value} onPress={() => { setTrip(t.value); if (t.value === 'half_day' || t.value === 'whole_day') setPicking('from'); }} />)}
+          </View>
+          <Text className="mt-2 text-xs text-muted">{TRIPS.find((t) => t.value === trip)?.hint}</Text>
+        </View>
+
+        <Card className="gap-3">
+          <PlaceRow icon={<CircleDot size={18} color={colors.primary} />} label={from?.name ?? 'Pickup'} active={picking === 'from'} onPress={() => setPicking('from')} />
+          {needsDropoff ? <PlaceRow icon={<MapPin size={18} color={colors.danger} />} label={to?.name ?? 'Where to?'} muted={!to} active={picking === 'to'} onPress={() => setPicking('to')} /> : null}
         </Card>
 
         <View>
-          <Label className="mb-3">Trip Type</Label>
-          <View className="flex-row gap-3">
-            <TripType icon={<Car size={22} color={colors.primary} />} title="Standard" hint="Point to point" selected />
-            <TripType icon={<Palmtree size={22} color={colors.faint} />} title="Tour" hint="Multi-stop" badge="Week 3" />
+          <Label className="mb-3">{picking === 'from' || !needsDropoff ? 'Choose the pickup' : 'Choose where to'}</Label>
+          {!places ? <ActivityIndicator color={colors.primary} /> : (
+            <View className="gap-2">
+              {places.map((p) => {
+                const selected = (picking === 'from' || !needsDropoff ? fromId : toId) === p.id;
+                return (
+                  <Pressable key={p.id} onPress={() => (picking === 'from' || !needsDropoff ? setFrom(p.id) : setTo(p.id))} accessibilityState={{ selected }}
+                    className={cn('min-h-12 justify-center rounded-input border px-4 py-3', selected ? 'border-primary bg-primary-soft' : 'border-line bg-white')}>
+                    <Text weight="semibold">{p.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        <View>
+          <Label className="mb-3">Pickup day</Label>
+          <View className="flex-row flex-wrap gap-2">
+            {days.map((d) => <Chip key={d} label={d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : pickupTimeLabel(manilaAt(d, 12, openedAt)).split(',')[0]!} selected={day === d} onPress={() => setDay(d)} />)}
           </View>
         </View>
 
         <View>
           <Label className="mb-3">Pickup time</Label>
-          <View className="flex-row gap-2">
-            <Chip label="Now" selected={when === 'now'} onPress={() => setWhen('now')} />
-            <Chip label="Tomorrow 9:00 AM" selected={when === 'tomorrow'} onPress={() => setWhen('tomorrow')} />
+          <View className="flex-row flex-wrap gap-2">
+            {HOURS.map((h) => <Chip key={h} label={hourLabel(h)} selected={hour === h} disabled={manilaAt(day, h, openedAt) < openedAt + minLead * 60_000} onPress={() => setHour(h)} />)}
           </View>
         </View>
 
-        <View>
-          <Label className="mb-3">Destination · TODA fare table v{catalog?.fareTableVersion ?? '–'}</Label>
-          {!catalog ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : (
-            <View className="gap-2">
-              {catalog.destinations.map((d) => (
-                <Pressable
-                  key={d.slug}
-                  onPress={() => setTo(d.slug)}
-                  accessibilityState={{ selected: validTo === d.slug }}
-                  className={cn('min-h-14 flex-row items-center justify-between rounded-input border px-4 py-3', validTo === d.slug ? 'border-primary bg-primary-soft' : 'border-line bg-white')}>
-                  <Text weight="semibold">{d.name}</Text>
-                  <Text weight="bold" className="text-primary">
-                    {pesoExact(d.fare)}
-                  </Text>
-                </Pressable>
-              ))}
+        {trip === 'two_way' ? (
+          <View>
+            <Label className="mb-3">Way back</Label>
+            <View className="flex-row flex-wrap gap-2">
+              {HOURS.filter((h) => hour === null || h > hour).map((h) => <Chip key={h} label={hourLabel(h)} selected={returnHour === h} onPress={() => setReturnHour(h)} />)}
             </View>
-          )}
-        </View>
+          </View>
+        ) : null}
 
-        {quote ? (
+        {priced ? (
           <Card>
-            <Label className="mb-2">Estimated Fare</Label>
-            <FareBreakdown fare={quote.fare} bookingFee={quote.bookingFee} total={quote.total} />
+            <Label className="mb-2">Price</Label>
+            <FareBreakdown prepaid fare={priced.fare} bookingFee={priced.bookingFee} total={priced.total} />
+            {priced.terms.hours ? <Text className="mt-2 text-xs text-muted">Includes {priced.terms.hours} h and {priced.terms.includedKm} km.</Text> : null}
+            {trip === 'two_way' && priced.terms.waitingFreeMinutes ? <Text className="mt-2 text-xs text-muted">The driver waits up to {priced.terms.waitingFreeMinutes} min free.</Text> : null}
           </Card>
         ) : null}
       </View>
@@ -120,15 +177,11 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
   );
 }
 
-function TripType({ icon, title, hint, selected, badge }: { icon: React.ReactNode; title: string; hint: string; selected?: boolean; badge?: string }) {
+function PlaceRow({ icon, label, muted, active, onPress }: { icon: React.ReactNode; label: string; muted?: boolean; active: boolean; onPress: () => void }) {
   return (
-    <View className={cn('flex-1 gap-2 rounded-card border p-4', selected ? 'border-primary bg-primary-soft' : 'border-line bg-white opacity-60')}>
-      <View className="flex-row items-center justify-between">
-        {icon}
-        {badge ? <Badge label={badge} tone="neutral" /> : null}
-      </View>
-      <Text weight="bold">{title}</Text>
-      <Text className="text-xs text-muted">{hint}</Text>
-    </View>
+    <Pressable onPress={onPress} className={cn('flex-row items-center gap-3 rounded-field px-4 py-4', active ? 'bg-primary-soft' : 'bg-cream')}>
+      {icon}
+      <Text weight={muted ? 'regular' : 'semibold'} className={cn('flex-1 text-base', muted && 'text-faint')}>{label}</Text>
+    </Pressable>
   );
 }

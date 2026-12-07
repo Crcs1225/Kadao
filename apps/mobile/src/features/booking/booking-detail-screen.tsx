@@ -90,7 +90,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
                 {booking.driver.name}
               </Text>
               {booking.driver.demoPortrait && !booking.driver.photoUrl ? <Text className="text-xs text-muted">Demo portrait</Text> : null}
-              <Badge label="TODA Verified" icon={<ShieldCheck size={10} color={colors.primary} />} />
+              <Badge label="Kadao Verified" icon={<ShieldCheck size={10} color={colors.primary} />} />
               <Text className="text-xs text-muted">
                 {booking.driver.vehicleDescription} • {booking.driver.plate}
               </Text>
@@ -257,12 +257,12 @@ function StatusHero({ status }: { status: string }) {
     offering: {
       icon: <Search size={36} color={colors.primary} />,
       title: 'Finding your driver',
-      body: 'Your ride is offered to affiliated TODA drivers in turn. Each driver has 30 seconds to accept.',
+      body: 'Your ride is offered to Kadao drivers in turn. Each driver has 30 seconds to accept.',
     },
-    scheduled: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Ride scheduled', body: 'We’ll look for a TODA driver at your pickup time.' },
+    scheduled: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Ride scheduled', body: 'We’ll look for a driver at your pickup time.' },
     accepted: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Booking Confirmed!', body: 'Your driver is on the way.' },
     in_progress: { icon: <CheckCircle size={36} color={colors.primary} />, title: 'On your trip', body: 'Enjoy Bolinao!' },
-    completed: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Trip completed', body: 'Thanks for riding with TODA.' },
+    completed: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Trip completed', body: 'Thanks for riding with Kadao.' },
     cancelled: { icon: <XCircle size={36} color={colors.faint} />, title: 'Booking cancelled', body: 'Any paid booking fee was added to your credit.' },
     no_show: { icon: <XCircle size={36} color={colors.danger} />, title: 'Marked as no-show', body: 'Contact support if this is wrong.' },
   };

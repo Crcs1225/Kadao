@@ -19,8 +19,8 @@ import { OfferSheet } from './offer-sheet';
 
 type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
 
-/** The fare plus overtime the tourist confirmed. */
-const cashToCollect = (trip: { fare: number; overtime: Overtime }) => trip.fare + (trip.overtime?.status === 'confirmed' ? trip.overtime.amount : 0);
+/** The fare plus overtime the tourist confirmed. A private ride is paid online: no fare in cash. */
+const cashToCollect = (trip: { fare: number; prepaid?: boolean; overtime: Overtime }) => (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === 'confirmed' ? trip.overtime.amount : 0);
 
 /** A pending application or a suspension gets an explanation instead of the dashboard. */
 export function DriverHomeScreen() {
@@ -36,10 +36,10 @@ export function DriverHomeScreen() {
   if (account && account.status === 'approved') return <DriverHome />;
   const copy =
     account?.status === 'pending'
-      ? { title: 'Application under review', body: 'The TODA and the Kadao admin are checking your documents. You can receive bookings once you are approved.' }
+      ? { title: 'Application under review', body: 'The Kadao admin is checking your license and vehicle papers. You can receive bookings once you are approved.' }
       : account?.status === 'suspended'
-        ? { title: 'Account suspended', body: 'You cannot receive bookings while a report is reviewed. Contact the TODA office.' }
-        : { title: 'Not available', body: 'This driver account cannot receive bookings. Contact the TODA office.' };
+        ? { title: 'Account suspended', body: 'You cannot receive bookings while a report is reviewed. Contact Kadao support.' }
+        : { title: 'Not available', body: 'This driver account cannot receive bookings. Contact Kadao support.' };
   return (
     <Screen className="px-6">
       <Text weight="extrabold" className="mt-24 text-2xl">
@@ -122,7 +122,7 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'book
   );
 }
 
-/** Draft 09 — TODA Driver Dashboard, adapted to rotation: one offer at a time, queue position, skips. */
+/** Draft 09 — Driver Dashboard, adapted to rotation: one offer at a time, queue position, skips. */
 function DriverHome() {
   const home = useQuery(api.dispatch.driverHome, { onDate: manilaToday() });
   const checkIn = useMutation(api.dispatch.checkInWithCode);
@@ -226,7 +226,7 @@ function DriverHome() {
             <View className="flex-row items-center gap-3 rounded-2xl bg-success-soft p-3">
               <Banknote size={20} color={colors.success} />
               <Text weight="bold" className="flex-1 text-success">
-                Collect {pesoExact(cashToCollect(trip))} cash at the end
+                {cashToCollect(trip) > 0 ? `Collect ${pesoExact(cashToCollect(trip))} cash at the end` : 'Paid online: collect no cash. Kadao pays your share weekly.'}
               </Text>
             </View>
             <TripMap key={trip.bookingId} bookingId={trip.bookingId} role="driver" />
@@ -315,11 +315,11 @@ function DriverHome() {
             <Stat label="Cash fares" value={pesoExact(home.today.cashFares)} />
             <Stat label="Fee share" value={pesoExact(home.today.feeShare)} />
           </View>
-          <Text className="text-xs text-muted">Fee share is paid out on the schedule agreed with TODA.</Text>
+          <Text className="text-xs text-muted">Kadao pays what it owes you every week.</Text>
         </Card>
 
         <Card className="gap-1">
-          <Label>Queue rules (TODA)</Label>
+          <Label>Queue rules</Label>
           <Text className="text-sm">• {home.acceptWindowSeconds} seconds to accept or decline an offer</Text>
           <Text className="text-sm">• Free skips keep your place; after that you move to the back</Text>
           <Text className="text-sm">• Tours have their own rotation · after a trip, check in again</Text>

@@ -9,7 +9,7 @@ import { Badge, Card, Header, Screen, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
 
-/** Draft 10 — Tour Packages (D-07). Fixed TODA packages; price is cash to the driver. */
+/** Draft 10 — Tour Packages (D-07). Fixed Kadao packages; price is cash to the driver. */
 export function ToursScreen() {
   const { tenantSlug, onDate } = useTenant();
   const tours = useQuery(api.catalog.tours, { tenantSlug, onDate });
@@ -25,7 +25,7 @@ export function ToursScreen() {
           </View>
           <ChevronRight size={18} color={colors.faint} />
         </Card>
-        <Text className="text-sm text-muted">Fixed routes agreed with TODA. The package price is paid in cash to your driver; only the service fee is paid online.</Text>
+        <Text className="text-sm text-muted">Fixed routes set by Kadao. The package price is paid in cash to your driver; only the service fee is paid online.</Text>
         {tours === undefined ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
         {(tours ?? []).map((t) => (
           <Card key={t._id} onPress={() => router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: t._id } })} className="gap-3">

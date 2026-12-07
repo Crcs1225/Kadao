@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { localDate } from "./lib/time";
 
 it("loads the super-admin fare catalog while the terminal is still missing", async () => {
@@ -30,7 +30,7 @@ it("uses approved directional fares and snapshots the selected pickup and drop-o
   const resort = places.find((place) => place.id.startsWith("resort:"))!;
   const route = { from: resort.id, to: "patar" };
   const getQuote = (pair = route) => tourist.query(api.catalog.oneWayRideQuote, { tenantSlug, onDate, ...pair });
-  const create = (expectedQuote?: { fareTableVersion: number; settingsVersion: number }) => tourist.mutation(api.bookings.createRide, {
+  const create = (expectedQuote?: { fareTableVersion: number; settingsVersion: number }) => tourist.mutation(internal.bookings.createRide, {
     pickup: "Ignored free text", pickupPlace: route.from, destinationSlug: route.to, pickupAt: null, expectedQuote,
   });
   const terminal = await getQuote({ from: "terminal", to: "patar" });
@@ -106,7 +106,7 @@ it("snapshots stop pins and shares only the assigned driver's latest point durin
   const driver = await signInAs(t, "driver01");
   const unrelatedDriver = await signInAs(t, "driver02");
   const driverProfile = await driver.query(api.me.profile, {});
-  const bookingId = await tourist.mutation(api.bookings.createRide, {
+  const bookingId = await tourist.mutation(internal.bookings.createRide, {
     pickup: "Terminal", pickupPlace: "terminal", destinationSlug: "patar", pickupAt: null,
   });
 

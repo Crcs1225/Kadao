@@ -2,7 +2,7 @@ import { pesos } from "@kadao/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
 /**
@@ -34,7 +34,7 @@ async function onDuty(t: TestBackend, ...names: string[]) {
 }
 
 async function bookAndPay(tourist: Client, returnAt?: number) {
-  const id = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt: null, ...(returnAt ? { returnAt } : {}) });
+  const id = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt: null, ...(returnAt ? { returnAt } : {}) });
   await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" });
   return id;
 }
@@ -96,7 +96,7 @@ describe("the assigned driver does not arrive", () => {
     const tourist = await signInAs(t, "tourist");
     const [d1] = await onDuty(t, "driver01");
     const pickupAt = Date.now() + 60 * MIN;
-    const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt });
+    const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
     vi.advanceTimersByTime(60 * MIN);
     await t.finishInProgressScheduledFunctions();
