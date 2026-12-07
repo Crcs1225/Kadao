@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { charterFare, DEFAULT_RATE_CARD, oneWayFare, quoteCharter, rateCardProblems, roadKm, RateCardError } from "./charter";
+import { charterExtrasAmount, charterFare, DEFAULT_RATE_CARD, oneWayFare, quoteCharter, rateCardProblems, roadKm, RateCardError } from "./charter";
 import { driverFeeShareOf } from "./sales";
 import { pesos } from "./money";
 
@@ -48,5 +48,16 @@ describe("private charter pricing", () => {
     bad.roadFactor = 3;
     bad.vehicles.tricycle.halfDay.hours = 9;
     expect(rateCardProblems(bad)).toHaveLength(2);
+  });
+
+  it("extras: started hours of waiting (two-way) or overtime and started km (day tours), at the booked rates", () => {
+    const twoWay = { tripType: "two_way" as const, waitingPerHour: pesos(100) };
+    expect(charterExtrasAmount(twoWay, { waitingMinutes: 61, overtimeMinutes: 0, extraKm: 0 })).toBe(pesos(200));
+    expect(() => charterExtrasAmount(twoWay, { waitingMinutes: 0, overtimeMinutes: 30, extraKm: 0 })).toThrow();
+    const day = { tripType: "half_day" as const, overtimePerHour: pesos(150), extraKm: pesos(15) };
+    expect(charterExtrasAmount(day, { waitingMinutes: 0, overtimeMinutes: 30, extraKm: 2.5 })).toBe(pesos(150 + 45));
+    expect(() => charterExtrasAmount(day, { waitingMinutes: 10, overtimeMinutes: 0, extraKm: 0 })).toThrow();
+    expect(() => charterExtrasAmount(day, { waitingMinutes: 0, overtimeMinutes: 0, extraKm: 0 })).toThrow();
+    expect(() => charterExtrasAmount({ tripType: "one_way" as const }, { waitingMinutes: 0, overtimeMinutes: 60, extraKm: 0 })).toThrow();
   });
 });

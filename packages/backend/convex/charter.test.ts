@@ -248,4 +248,32 @@ describe("private charter rides", () => {
     await expect(superAdmin.mutation(api.rideRates.publish, { card, expectedVersion: 0 })).rejects.toThrow(/rate_card_changed/);
     expect(await quoteFor(tourist, { vehicle: "tricycle", tripType: "half_day", from: "terminal" })).toMatchObject({ fare: 90_000, rateVersion: 1 });
   });
+
+  it("extras: the driver asks, the tourist confirms the exact amount, and only then is it cash to collect", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await soleDriver(t, "driver01");
+    const { bookingId, q } = await book(tourist, { vehicle: "tricycle", tripType: "half_day", from: "terminal" });
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+    const offer = (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer!;
+    await driver.mutation(api.dispatch.respond, { offerId: offer.offerId, accept: true });
+    const { tripCode } = await tourist.query(api.bookings.get, { bookingId });
+    const extras = { waitingMinutes: 0, overtimeMinutes: 70, extraKm: 3 };
+    await expect(driver.mutation(api.charterExtras.propose, { bookingId, ...extras })).rejects.toThrow(/extras_not_allowed/);
+    await driver.mutation(api.dispatch.startTrip, { bookingId, tripCode, clientEventId: `${bookingId}:start` });
+
+    await expect(driver.mutation(api.charterExtras.propose, { bookingId, ...extras, waitingMinutes: 30 })).rejects.toThrow(/invalid_extras/);
+    const { amount } = await driver.mutation(api.charterExtras.propose, { bookingId, ...extras });
+    const rates = DEFAULT_RATE_CARD.vehicles.tricycle;
+    expect(amount).toBe(2 * rates.overtimePerHour + 3 * rates.extraKm);
+    // Proposed is not owed: ending now confirms no cash.
+    expect((await driver.query(api.dispatch.driverHome, { onDate: today() })).trip).toMatchObject({ extras: { status: "proposed", amount } });
+    const proposedAt = (await tourist.query(api.bookings.get, { bookingId })).extras!.proposedAt;
+    await expect(tourist.mutation(api.charterExtras.respond, { bookingId, proposedAt: proposedAt + 1, accept: true })).rejects.toThrow(/extras_changed/);
+    await expect(driver.mutation(api.charterExtras.respond, { bookingId, proposedAt, accept: true })).rejects.toThrow();
+    await tourist.mutation(api.charterExtras.respond, { bookingId, proposedAt, accept: true });
+    await expect(driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: 0 })).rejects.toThrow(/cash_amount_changed/);
+    await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: amount });
+    expect(q.total).toBeGreaterThan(0);
+  });
 });

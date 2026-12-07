@@ -6,7 +6,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { cleanDriverDetails, driverDetailsArgs } from "./lib/driverDetails";
-import { cancelReturnLeg, notify, refundSentence } from "./lib/booking";
+import { cancelReturnLeg, confirmedExtras, notify, refundSentence } from "./lib/booking";
 import {
   acceptOffer,
   activeBookingForDriver,
@@ -86,11 +86,14 @@ async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
     touristFirstName: tourist?.name.split(" ")[0] ?? "Tourist",
     tour: tour ? { stops: tour.stops, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, durationHours: tour.durationHours } : null,
     overtime: b.overtime ?? null,
+    extras: b.extras ?? null,
+    /** The rates for extras saved with the booking. */
+    extraRates: b.charter ? { waitingFreeMinutes: b.charter.waitingFreeMinutes ?? null, waitingPerHour: b.charter.waitingPerHour ?? null, overtimePerHour: b.charter.overtimePerHour ?? null, extraKm: b.charter.extraKm ?? null, includedKm: b.charter.includedKm ?? null } : null,
   };
 }
 
-/** Cash the driver collects: the fare plus overtime the tourist confirmed. */
-export const cashFor = (b: Doc<"bookings">) => (b.quote.prepaid ? 0 : b.quote.fare) + (b.overtime?.status === "confirmed" ? b.overtime.amount : 0);
+/** Cash the driver collects: a cash fare, plus tour overtime or charter extras the tourist confirmed. */
+export const cashFor = (b: Doc<"bookings">) => (b.quote.prepaid ? 0 : b.quote.fare) + confirmedExtras(b);
 
 async function driverCard(ctx: QueryCtx, driverId: Id<"drivers">) {
   const d = await ctx.db.get("drivers", driverId);

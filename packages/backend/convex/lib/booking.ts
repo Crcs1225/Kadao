@@ -75,3 +75,7 @@ export async function withdrawOffers(ctx: MutationCtx, booking: Doc<"bookings">)
     if (offer.response === null) await ctx.db.patch("offers", offer._id, { response: "expired" });
   }
 }
+
+/** Confirmed tour overtime and charter extras: cash to the driver. */
+export const confirmedExtras = (b: Pick<Doc<"bookings">, "overtime" | "extras">) =>
+  (b.overtime?.status === "confirmed" ? b.overtime.amount : 0) + (b.extras?.status === "confirmed" ? b.extras.amount : 0);

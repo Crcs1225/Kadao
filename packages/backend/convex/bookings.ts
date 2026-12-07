@@ -514,6 +514,7 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     driver,
     tour: tour ? { _id: tour._id, stops: tour.stops, durationHours: tour.durationHours, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, returnFee: tour.returnFee } : null,
     overtime: b.overtime ?? null,
+    extras: b.extras ?? null,
     requestedByResort: b.requestedByResortId !== undefined,
     returnOf: b.returnOf ?? null,
     charter: b.charter ?? null,
