@@ -108,7 +108,7 @@ export function BookingReceipt() {
     <Receipt title={tour ? "Tour receipt" : "Ride receipt"} back={back}
       status={payment.method === "resort" ? "Resort booking" : "Payment recorded"}
       reference={payment.reference} date={manilaDateTime(payment.recordedAt)}
-      provider={booking.driver?.name ?? "Bolinao TODA"}
+      provider={booking.driver?.name ?? "Kadao driver"}
       details={[booking.destinationName, `Pickup: ${booking.pickup}`, ...(booking.tour?.stops.length ? [booking.tour.stops.join(", ")] : [])]}
       lines={[
         { label: "Cash fare to driver (separate)", amount: booking.quote.fare },

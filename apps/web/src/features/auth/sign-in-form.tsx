@@ -32,7 +32,7 @@ const DEMO_PASSWORD = SHOW_DEMO_LOGINS ? "Bolinao-Demo-2026" : "";
 const STAFF_DEMO = process.env.NODE_ENV !== "production";
 const DEMO = [
   { username: "driver01", label: "Driver (Ricardo)" },
-  { username: "dispatcher", label: "TODA dispatcher" },
+  { username: "dispatcher", label: "Dispatcher" },
   ...(STAFF_DEMO ? [
     { username: "admin", label: "Admin" },
     { username: "superadmin", label: "Super admin" },

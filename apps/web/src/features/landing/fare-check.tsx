@@ -9,20 +9,19 @@ import { useState } from "react";
 import { PublicCatalogGate } from "@/features/site/public-catalog-gate";
 import { btn } from "@/components/ui/button-styles";
 import { cn } from "@/lib/cn";
-import { manilaToday } from "@/lib/format";
 
 const TENANT = "bolinao";
 
 
 /**
- * Hero widget: the official TODA fare for a destination, read live from the fare table in force.
- * Booking itself happens in the Kadao app (pay the fee online, the fare in cash to the driver).
+ * Hero widget: the price of a private one-way tricycle from the terminal, at Kadao's set rate
+ * (private charters, 2026-12-07). Booking happens in the dashboard: the full price is paid online.
  */
 export function FareCheck() {
   return (
-    <PublicCatalogGate service="rides" needsPricing fallback={
+    <PublicCatalogGate service="rides" needsSettings fallback={
       <p className="rounded-2xl border border-line bg-white/90 p-4 text-sm font-medium text-ink">
-        Official fare quotes are currently unavailable.
+        Ride prices are currently unavailable.
       </p>
     }>
       <FareQuoteForm />
@@ -31,11 +30,10 @@ export function FareCheck() {
 }
 
 function FareQuoteForm() {
-  const onDate = manilaToday();
-  const catalog = useQuery(api.catalog.destinations, { tenantSlug: TENANT, onDate });
-  const [slug, setSlug] = useState("");
-  const selected = slug || catalog?.destinations[0]?.slug || "";
-  const quote = useQuery(api.catalog.rideQuote, selected ? { tenantSlug: TENANT, onDate, destinationSlug: selected } : "skip");
+  const list = useQuery(api.rideRates.priceList, { tenantSlug: TENANT });
+  const [id, setId] = useState("");
+  const places = list?.prices.filter((p) => p.kind === "landmark") ?? [];
+  const selected = places.find((p) => p.id === id) ?? places[0];
 
   return (
     <div className="rounded-[2rem] border border-white/40 bg-white/70 p-3 shadow-2xl shadow-primary/5 backdrop-blur-md sm:p-4">
@@ -43,7 +41,7 @@ function FareQuoteForm() {
         <div className="flex-1 rounded-2xl border border-line bg-white p-4">
           <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-faint">Pickup</p>
           <p className="flex items-center gap-2 text-sm font-medium text-ink">
-            <MapPin size={16} className="shrink-0 text-primary" aria-hidden /> {catalog?.terminalName ?? "TODA terminal"}
+            <MapPin size={16} className="shrink-0 text-primary" aria-hidden /> {list?.from ?? "Terminal"}
           </p>
         </div>
         <label className="flex-1 rounded-2xl border border-line bg-white p-4 focus-within:ring-2 focus-within:ring-primary/20">
@@ -51,14 +49,14 @@ function FareQuoteForm() {
           <span className="flex items-center gap-2">
             <Navigation size={16} className="shrink-0 text-accent" aria-hidden />
             <select
-              value={selected}
-              onChange={(e) => setSlug(e.target.value)}
-              disabled={!catalog}
+              value={selected?.id ?? ""}
+              onChange={(e) => setId(e.target.value)}
+              disabled={!list}
               className="-my-2 min-h-10 w-full bg-transparent text-sm font-medium text-ink focus:outline-none"
             >
-              {catalog ? null : <option>Loading destinations…</option>}
-              {catalog?.destinations.map((d) => (
-                <option key={d.slug} value={d.slug}>
+              {list ? null : <option>Loading destinations…</option>}
+              {places.map((d) => (
+                <option key={d.id} value={d.id}>
                   {d.name}
                 </option>
               ))}
@@ -66,20 +64,19 @@ function FareQuoteForm() {
           </span>
         </label>
         <a
-          href="#app"
+          href="/dashboard/book"
           className={cn(btn.primary, "flex min-h-14 items-center justify-center gap-2 px-6 shadow-cta transition-colors md:min-h-14")}
         >
-          Book in the app <ArrowRight size={18} aria-hidden />
+          Book a ride <ArrowRight size={18} aria-hidden />
         </a>
       </div>
       <p className="px-2 pt-3 text-sm text-muted" aria-live="polite">
-        {quote ? (
+        {selected ? (
           <>
-            Official TODA fare <b className="text-ink">{formatPeso(quote.fare)}</b>, cash to your driver · booking fee{" "}
-            <b className="text-ink">{formatPeso(quote.bookingFee)}</b> online (GCash or Maya)
+            Private tricycle, one-way: <b className="text-ink">{formatPeso(selected.fare)}</b> + Kadao booking fee, paid online. No other passengers.
           </>
         ) : (
-          "Choose a destination to see the official fare."
+          "Choose a destination to see the price."
         )}
       </p>
     </div>

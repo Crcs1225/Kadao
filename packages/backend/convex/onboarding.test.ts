@@ -14,13 +14,18 @@ async function accountWithRole(t: TestBackend, email: string, role: "driver" | "
 }
 
 describe("onboarding accounts without a record", () => {
-  it("a driver account adds its TODA details as pending; the admin is told and approves it", async () => {
+  it("a driver account adds its license and vehicle papers as pending; the admin is told and approves it", async () => {
     const t = await seededBackend();
     const driver = await accountWithRole(t, "new.driver@example.com", "driver");
     expect(await driver.query(api.dispatch.driverAccount, {})).toBeNull();
-    const driverId = await driver.mutation(api.dispatch.registerDriver, { todaMemberNo: "t-123", plate: "ab 1234", vehicle: "tricycle", hasSmartphone: true });
+    const papers = { licenseNo: "n01-23-456789", registrationNo: "or 7654321", acceptTerms: true as const };
+    // Only tricycles for now: motorcycles and cars are "coming soon".
+    await expect(driver.mutation(api.dispatch.registerDriver, { ...papers, plate: "ab 1234", vehicle: "car", hasSmartphone: true })).rejects.toThrow(/vehicle_coming_soon/);
+    await expect(driver.mutation(api.dispatch.registerDriver, { ...papers, licenseNo: "x", plate: "ab 1234", vehicle: "tricycle", hasSmartphone: true })).rejects.toThrow(/invalid_driver_account/);
+    const driverId = await driver.mutation(api.dispatch.registerDriver, { ...papers, plate: "ab 1234", vehicle: "tricycle", hasSmartphone: true });
     expect(await driver.query(api.dispatch.driverAccount, {})).toMatchObject({ status: "pending", plate: "AB 1234" });
-    await expect(driver.mutation(api.dispatch.registerDriver, { todaMemberNo: "T-9", plate: "X 1", vehicle: "motorbike", hasSmartphone: false })).rejects.toThrow(/driver_already_registered/);
+    expect(await t.run((ctx) => ctx.db.get("drivers", driverId))).toMatchObject({ licenseNo: "N01-23-456789", registrationNo: "OR 7654321", termsAcceptedAt: expect.any(Number) });
+    await expect(driver.mutation(api.dispatch.registerDriver, { ...papers, plate: "X 1", vehicle: "tricycle", hasSmartphone: false })).rejects.toThrow(/driver_already_registered/);
     const notes = await t.run((ctx) => ctx.db.query("notifications").collect());
     expect(notes.some((n) => n.title === "Driver to verify")).toBe(true);
     const admin = await signInAs(t, "admin");

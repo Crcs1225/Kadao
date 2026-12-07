@@ -16,7 +16,8 @@ type Driver = {
   _id: Id<"drivers">;
   name: string;
   username: string;
-  todaMemberNo: string;
+  licenseNo: string;
+  registrationNo?: string | null;
   plate: string;
   hasSmartphone: boolean;
 };
@@ -41,7 +42,8 @@ export function DriverVerificationActions({ driver }: { driver: Driver }) {
         <h3 className="text-lg font-bold">{name}</h3>
         <dl className="my-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           <dt className="text-muted">Account</dt><dd>{driver.username || "—"}</dd>
-          <dt className="text-muted">TODA number</dt><dd>{driver.todaMemberNo || "—"}</dd>
+          <dt className="text-muted">License</dt><dd>{driver.licenseNo || "—"}</dd>
+          <dt className="text-muted">OR/CR</dt><dd>{driver.registrationNo || "—"}</dd>
           <dt className="text-muted">Plate</dt><dd>{driver.plate || "—"}</dd>
           <dt className="text-muted">Smartphone</dt><dd>{driver.hasSmartphone ? "Yes" : "No"}</dd>
         </dl>

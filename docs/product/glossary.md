@@ -4,16 +4,19 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 
 | Term | Meaning | In code |
 | --- | --- | --- |
-| **TODA** | Tricycle Operators and Drivers' Association. Owns the physical line and agrees fares, fees and queue rules. | — |
+| **TODA** | Tricycle Operators and Drivers' Association. Since 2026-12-07 Kadao has **no TODA partnership**: its fares are only a price reference. Older code and data still say TODA (role `toda_dispatcher`, `fareTables`, `todaMemberNo`). | — |
+| **Private charter (arkila)** | Every ride since 2026-12-07: the vehicle and driver for one party only, at Kadao's price, paid in full online. Trip types `one_way`, `two_way`, `half_day`, `whole_day`. | `booking.charter`, `quote.prepaid` |
+| **Rate card** | Kadao's ride prices per vehicle (base fare and km, per km, minimum, waiting, packages, overtime, extra km), versioned, published by the Super Admin. | `rideRates`, `RateCard` |
+| **Independent driver** | A driver under contract with Kadao (license and OR/CR checked), not through a TODA. | `driver.licenseNo`, `termsAcceptedAt` |
 | **LGU** | Local Government Unit (municipal hall). Approves fares/fees and the pilot; read-only viewer role. | `lgu_viewer` |
 | **Tenant** | A municipality. Every record belongs to exactly one. Bolinao is the first. | `TenantConfig`, `tenant_id` |
-| **Terminal** | A physical TODA pick-up point where drivers queue. | `terminal_id` |
-| **Affiliated driver** | A TODA driver approved to receive app bookings. Only they are in the app queue. | `driver.status = 'approved'` |
+| **Terminal** | A driver base where drivers check in and queue (formerly a TODA terminal). | `terminal_id` |
+| **Affiliated driver** | A driver approved to receive app bookings. Only they are in the app queue. | `driver.status = 'approved'` |
 | **Rotation** | Turn-based order for offers. Separate rotations for rides, tours and advance bookings. | `Rotation` |
 | **Offer** | A booking presented to one driver with a 30-second accept window. | `Offer` |
 | **Free skip** | A decline that keeps the driver's place in line. Limited per day. | `freeSkipsPerDay` |
-| **Assisted mode** | A TODA dispatcher accepts an offer on behalf of a driver by call or SMS. | `offer:respond_for_driver` |
-| **TODA fare** | The approved fare for a destination. Paid in **cash** to the driver. | `FareEntry.fare` |
+| **Assisted mode** | A dispatcher accepts an offer on behalf of a driver by call or SMS. | `offer:respond_for_driver` |
+| **TODA fare** | Older: the approved fare for a destination, paid in **cash** to the driver. Replaced by the rate card for new rides. | `FareEntry.fare` |
 | **Booking fee** | Flat platform fee, paid **online**. Split between driver and platform. | `fees.bookingFee` |
 | **Arkila** | Hiring a tricycle exclusively for a multi-stop trip (full-service tour). | `BookingKind = 'tour'` |
 | **Cutoff time** | Time a tour ends before overtime applies (example 5 pm). | `tours.cutoffTime` |

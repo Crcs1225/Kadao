@@ -94,8 +94,8 @@ export async function startDispatch(ctx: MutationCtx, booking: Doc<"bookings">) 
     booking,
     "Finding your driver",
     booking.kind === "tour"
-      ? "Your service fee is paid. We're offering your tour to the next TODA driver in the tour line."
-      : "Your booking fee is paid. We're offering your ride to the next TODA driver in line.",
+      ? "Your service fee is paid. We're offering your tour to the next driver in the tour line."
+      : "Your booking fee is paid. We're offering your ride to the next driver in line.",
   );
   await offerNext(ctx, booking._id);
 }

@@ -55,7 +55,7 @@ export function TermsPage() {
   return (
     <LegalPage title="Terms and conditions" intro={<>These terms apply when you use Kadao, the all-in-one local travel platform operated by <strong>KBITSolutions</strong>, on the web or in the app: as a traveller, a driver, a guide, or a business such as a resort, restaurant or event place.</>} sections={[
       { id: "service", title: "What Kadao does", body: <>
-        <p>Kadao connects travellers with local services: TODA tricycle rides and tours, stays at resorts, hotels and transients, restaurant pre-orders and event places, and certified local guides. Kadao is a booking platform: the ride, the stay, the meal and the tour are provided by the driver, place or guide, who is responsible for the service itself.</p>
+        <p>Kadao connects travellers with local services: private tricycle rides, stays at resorts, hotels and transients, restaurant pre-orders and event places, and certified local guides. Kadao is a booking platform: the ride, the stay, the meal and the tour are provided by the driver, place or guide, who is responsible for the service itself.</p>
       </> },
       { id: "accounts", title: "Your account", body: <>
         <ul>
@@ -66,7 +66,7 @@ export function TermsPage() {
       </> },
       { id: "prices", title: "Prices and payments", body: <>
         <ul>
-          <li><strong>Rides and tours:</strong> the fare comes from the TODA fare table approved by the LGU and is shown before you book. You pay the fare in cash to the driver; online you pay only Kadao&apos;s small booking fee.</li>
+          <li><strong>Rides:</strong> every ride is a private charter (arkila): one-way, two-way, half-day or whole-day. Kadao sets the price (per kilometre, or per package) and shows it before you book; you pay it in full online before the ride, and Kadao pays the driver. The driver may not take other passengers on your ride. Extras (waiting, overtime, extra kilometres) are paid in cash only if you agree to them in the app. A driver or passenger who breaks these rules breaches these terms; report it in the app.</li>
           <li><strong>Stays:</strong> you pay a deposit set by the place, plus Kadao&apos;s booking fee, after the place confirms; the rest is paid at check-in.</li>
           <li><strong>Restaurant pre-orders:</strong> you pay the whole order (and the restaurant&apos;s delivery fee, if delivered) plus Kadao&apos;s booking fee.</li>
           <li><strong>Guides:</strong> you pay the guide in cash on the day.</li>
@@ -78,11 +78,11 @@ export function TermsPage() {
         <ul>
           <li>Treat drivers, riders, guides, staff and other travellers with respect. Harassment, threats or unsafe behaviour can end your account.</li>
           <li>Use SOS and reports only for real issues. False reports that harm a driver or business are not allowed.</li>
-          <li>Do not try to skip the TODA queue, avoid fees, copy listings, or misuse another person&apos;s data.</li>
+          <li>Do not try to skip the driver line, avoid fees, copy listings, or misuse another person&apos;s data.</li>
         </ul>
       </> },
       { id: "businesses", title: "Drivers, guides and businesses", body: <>
-        <p>Drivers are verified by their TODA and the Kadao admin; guides must hold a valid LGU tourism certificate; resorts, restaurants and event places are reviewed before they are listed. Businesses set their own prices, menus, rooms, deposits and terms within these rules and answer for their own service, permits, taxes and invoices. Kadao Business tools (listings, bookings, customer records) are covered by a separate business agreement.</p>
+        <p>Drivers are independent operators under contract with Kadao and are verified (license and vehicle papers) before they take rides; guides must hold a valid LGU tourism certificate; resorts, restaurants and event places are reviewed before they are listed. Businesses set their own prices, menus, rooms, deposits and terms within these rules and answer for their own service, permits, taxes and invoices. Kadao Business tools (listings, bookings, customer records) are covered by a separate business agreement.</p>
       </> },
       { id: "liability", title: "Our responsibility", body: <>
         <p>We work to keep Kadao available, accurate and safe, but listings and services come from third parties and the platform may sometimes be unavailable. To the extent the law allows, Kadao is not liable for the acts of drivers, places or guides, or for indirect losses. Nothing in these terms limits your rights under the Consumer Act of the Philippines (RA 7394) or other laws that protect you.</p>

@@ -19,12 +19,12 @@ import { button, card, ErrorNote, FareBreakdown, input, StatusPill, statusKey } 
 import { PageLoading } from "@/components/ui/loading";
 
 const HERO: Record<string, { icon: typeof Search; tone: string; title: string; body: string }> = {
-  pending_payment: { icon: CreditCard, tone: "text-warning", title: "Waiting for payment", body: "Pay the booking fee to send your request to the TODA line." },
-  offering: { icon: Search, tone: "text-primary", title: "Finding your driver", body: "Your ride is offered to TODA drivers in turn. Each driver has 30 seconds to accept." },
-  scheduled: { icon: CheckCircle2, tone: "text-success", title: "Ride scheduled", body: "We'll look for a TODA driver at your pickup time." },
+  pending_payment: { icon: CreditCard, tone: "text-warning", title: "Waiting for payment", body: "Pay to send your ride to the driver line." },
+  offering: { icon: Search, tone: "text-primary", title: "Finding your driver", body: "Your ride is offered to drivers in turn. Each driver has 30 seconds to accept." },
+  scheduled: { icon: CheckCircle2, tone: "text-success", title: "Ride scheduled", body: "We'll find your driver before your pickup time." },
   accepted: { icon: CheckCircle2, tone: "text-success", title: "Driver assigned", body: "Your driver is on the way. Show your trip code to start." },
   in_progress: { icon: CheckCircle2, tone: "text-primary", title: "On your trip", body: "Enjoy Bolinao! Use SOS if you need help." },
-  completed: { icon: CheckCircle2, tone: "text-success", title: "Trip completed", body: "Thanks for riding with the TODA." },
+  completed: { icon: CheckCircle2, tone: "text-success", title: "Trip completed", body: "Thanks for riding with Kadao." },
   cancelled: { icon: XCircle, tone: "text-faint", title: "Booking cancelled", body: "Any paid booking fee was added to your credit." },
   no_show: { icon: XCircle, tone: "text-danger", title: "Marked as no-show", body: "Contact the Kadao admin if this is wrong." },
 };
@@ -101,7 +101,7 @@ export function BookingDetailPage() {
               <div className="flex-1">
                 <p className="text-lg font-bold text-ink">{booking.driver.name}</p>
                 <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary">
-                  <ShieldCheck size={12} aria-hidden /> TODA verified
+                  <ShieldCheck size={12} aria-hidden /> Kadao verified
                 </p>
                 <p className="mt-1 text-sm text-muted">
                   {booking.driver.vehicleDescription} · {booking.driver.plate}

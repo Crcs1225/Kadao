@@ -18,22 +18,22 @@ const CATEGORY: Record<string, { icon: LucideIcon; label: string; tint: string }
   town: { icon: Store, label: "Town", tint: "from-pink to-[#fbcfe8]" },
 };
 
-/** Public Discover page: spots with the official TODA fare to each, and the tour packages. */
+/** Public Discover page: spots with the price of a private ride to each, and the tour packages. */
 export function DiscoverPage() {
   const onDate = manilaToday();
   const spots = useQuery(api.catalog.spots, { tenantSlug: TENANT });
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug: TENANT });
-  const fares = useQuery(api.catalog.destinations, launch?.faresReady && launch.services?.rides !== false ? { tenantSlug: TENANT, onDate } : "skip");
+  const prices = useQuery(api.rideRates.priceList, launch?.services?.rides !== false ? { tenantSlug: TENANT } : "skip");
   const tours = useQuery(api.catalog.tours, launch?.settingsReady && launch.services?.tours !== false ? { tenantSlug: TENANT, onDate } : "skip");
-  const fareOf = new Map(fares?.destinations.map((d) => [d.slug, d.fare]));
+  const fareOf = new Map(prices?.prices.map((p) => [p.id, p.fare]));
 
   return (
     <>
       <PageHero eyebrow="Discover Bolinao" title="Beaches, falls and caves," accent="one ride away.">
-        Find places to visit around Bolinao and check the official TODA fare from the Poblacion terminal when available.
+        Find places to visit around Bolinao and check the price of a private ride from the Poblacion terminal.
       </PageHero>
 
-      <Band title="Places to go" intro={launch?.faresReady ? "Fares come from the LGU-approved fare table in force today." : "Official fares will appear here after approval."}>
+      <Band title="Places to go" intro="Prices are for a private one-way tricycle from the Poblacion terminal, at Kadao's set rate. Book two-way, half-day or whole-day in the app.">
         {spots === undefined ? (
           <Loading label="Loading places…" />
         ) : spots.length === 0 ? (
@@ -57,7 +57,7 @@ export function DiscoverPage() {
                     <p className="mt-3 flex-1 text-sm text-muted">{s.description}</p>
                     <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
                       <div className="rounded-2xl bg-cream p-3">
-                        <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">TODA fare</dt>
+                        <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">Ride from</dt>
                         <dd className="mt-1 font-bold text-ink">{fare !== undefined ? formatPeso(fare) : "—"}</dd>
                       </div>
                       <div className="rounded-2xl bg-cream p-3">
@@ -76,7 +76,7 @@ export function DiscoverPage() {
         )}
       </Band>
 
-      <Band id="tours" tint="bg-transparent" title="Tour packages" intro="A TODA driver takes you around the stops in one trip. The package price is cash to the driver; the tour service fee is paid online.">
+      <Band id="tours" tint="bg-transparent" title="Tour packages" intro="A driver takes you around the stops in one trip. The package price is cash to the driver; the tour service fee is paid online.">
         {launch?.services?.tours === false ? (
           <p className="text-sm text-muted">Tours are coming soon.</p>
         ) : launch?.settingsReady === false ? (

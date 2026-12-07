@@ -98,6 +98,7 @@ export function FareBreakdown({
   overtime = 0,
   kind = "ride",
   note = true,
+  prepaid = false,
 }: {
   fare: number;
   bookingFee: number;
@@ -107,10 +108,12 @@ export function FareBreakdown({
   overtime?: number;
   kind?: "ride" | "tour";
   note?: boolean;
+  /** Private charter (2026-12-07): the fare is paid online with the fee, before the ride. */
+  prepaid?: boolean;
 }) {
   return (
     <div>
-      <Row label={kind === "tour" ? "Tour package" : "TODA fare"} hint="Cash to the driver after the trip" value={pesoExact(fare)} />
+      <Row label={kind === "tour" ? "Tour package" : prepaid ? "Ride fare" : "Fare"} hint={prepaid ? "Paid online now; Kadao pays your driver" : "Cash to the driver after the trip"} value={pesoExact(fare)} />
       {overtime > 0 ? <Row label="Extra time (confirmed)" hint="Cash to the driver" value={pesoExact(overtime)} /> : null}
       <Row label={kind === "tour" ? "Tour service fee" : "Booking fee"} hint="Paid online (GCash or Maya)" value={pesoExact(bookingFee)} />
       {deposit > 0 ? <Row label="Deposit" value={pesoExact(deposit)} /> : null}
@@ -119,7 +122,7 @@ export function FareBreakdown({
       <Row label={creditApplied > 0 ? "Total after credit" : "Total"} value={pesoExact(total + overtime - creditApplied)} strong />
       {note ? (
         <p className="mt-3 flex gap-2 rounded-2xl bg-primary-soft p-3 text-xs text-primary">
-          <Info size={16} className="shrink-0" aria-hidden /> Official TODA rates. Pay the booking fee online and the fare in cash to your driver.
+          <Info size={16} className="shrink-0" aria-hidden /> {prepaid ? "Kadao's set price, paid online before the ride. The ride is private: your driver takes no other passengers." : "Pay the booking fee online and the fare in cash to your driver."}
         </p>
       ) : null}
     </div>

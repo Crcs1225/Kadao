@@ -5,8 +5,8 @@ import { Band, PageHero } from "./site-parts";
 
 const WHO = [
   { icon: Users, title: "Visitors", body: "Book rides and tours at the official fare, check resorts, and keep an SOS button on every trip." },
-  { icon: Car, title: "TODA drivers", body: "Bookings go around the terminal line in turn, with free skips each day. Drivers without a smartphone are served by the TODA dispatcher." },
-  { icon: Building2, title: "Resorts and stays", body: "Receive booking requests and deposits, manage rooms and promos, and request a TODA pick-up for a guest on check-in day." },
+  { icon: Car, title: "Independent drivers", body: "Verified drivers under contract with Kadao. Bookings go around the driver line in turn, with free skips each day; drivers without a smartphone are served by a dispatcher." },
+  { icon: Building2, title: "Resorts and stays", body: "Receive booking requests and deposits, manage rooms and promos, and request a driver pick-up for a guest on check-in day." },
   { icon: UtensilsCrossed, title: "Restaurants", body: "Take paid pre-orders for dine-in, pickup or delivery with your own riders, and event-place inquiries." },
   { icon: UserCheck, title: "Local guides", body: "LGU-certified guides set their own rates and days, and get tour requests from visitors." },
   { icon: Landmark, title: "The LGU", body: "A read-only view of approved fares, resort permits, incidents and booking totals. No tourist names or contacts." },
@@ -14,13 +14,13 @@ const WHO = [
 
 const MISSION = [
   "Make local travel simple: book rides, stays, food and guides in one place, at fair and transparent prices.",
-  "Give local businesses, TODA drivers and guides modern tools to grow, starting with Bolinao.",
+  "Give local businesses, drivers and guides modern tools to grow, starting with Bolinao.",
   "Help LGUs regulate tourism with approved fares, verified businesses and clear data.",
   "Expand to more municipalities and cities, each run with its own community.",
 ] as const;
 
 const SERVICES = [
-  { icon: Car, title: "Transportation", body: "TODA tricycle rides and island tours at LGU-approved fares, one-way or two-way, with a fair driver rotation." },
+  { icon: Car, title: "Transportation", body: "Private tricycle rides at Kadao's set price per km: one-way, two-way, half-day and whole-day. Your driver takes no other passengers. Motorcycles and cars are coming." },
   { icon: BedDouble, title: "Stays", body: "Resorts, hotels and transients with real availability, promos and a deposit that secures your dates." },
   { icon: UtensilsCrossed, title: "Food", body: "Restaurant menus with prices, paid pre-orders for dine-in, pickup or delivery, and event places for groups." },
   { icon: Compass, title: "Tours and guides", body: "Tour packages and LGU-certified local guides, booked ahead and paid fairly." },
@@ -51,7 +51,7 @@ const ROADMAP = [
     title: "Pilot in Bolinao",
     when: "Jan – Feb 2027",
     status: "next",
-    items: ["Real GCash and Maya payments", "Sign-in by phone, offline trips, Android release", "One TODA terminal with 15–20 drivers for a month"],
+    items: ["Real GCash and Maya payments", "Sign-in by phone, offline trips, Android release", "One terminal with 15–20 drivers for a month"],
   },
   {
     phase: "Phase 2",
@@ -65,7 +65,7 @@ const ROADMAP = [
     title: "More towns and cities",
     when: "From Jul 2027",
     status: "later",
-    items: ["Other municipalities and cities join with their own TODA, fares and businesses", "Kadao Business: CRM and tools for partner businesses", "Tourism data and regulation tools for each LGU"],
+    items: ["Other municipalities and cities join with their own drivers, rates and businesses", "Kadao Business: CRM and tools for partner businesses", "Tourism data and regulation tools for each LGU"],
   },
 ] as const;
 
@@ -152,7 +152,7 @@ export function AboutPage() {
         </ul>
       </Band>
 
-      <Band id="roadmap" title="Roadmap" intro="Where Kadao is today and what comes next. Building is the quick part: the pilot starts once the TODA and the LGU have agreed, so these dates can move.">
+      <Band id="roadmap" title="Roadmap" intro="Where Kadao is today and what comes next. Building is the quick part: the pilot starts once the LGU permits are in place, so these dates can move.">
         <ol className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {ROADMAP.map((r) => (
             <li
@@ -184,12 +184,12 @@ export function AboutPage() {
             <p className="text-xs font-bold uppercase tracking-widest opacity-80">Status</p>
             <p className="mt-2 text-2xl font-extrabold">Working demo, pilot next</p>
             <p className="mt-3 text-white/85">
-              Everything on this site works today as a demo, with sample data and demo payments. The pilot runs one TODA terminal in Bolinao once the TODA and the LGU agree. Bolinao is the first town; the platform is built so other towns can join later.
+              Everything on this site works today as a demo, with sample data and demo payments. The pilot runs one terminal in Bolinao once the LGU permits are in place. Bolinao is the first town; the platform is built so other towns can join later.
             </p>
           </div>
           <div className="rounded-[2rem] border border-line bg-cream p-8">
             <p className="text-xs font-bold uppercase tracking-widest text-muted">For partners</p>
-            <p className="mt-2 text-2xl font-extrabold text-ink">TODA, resorts and the LGU</p>
+            <p className="mt-2 text-2xl font-extrabold text-ink">Drivers, resorts and the LGU</p>
             <p className="mt-3 text-muted">Dispatchers, resort owners, the admin and the LGU use the Kadao console on the web.</p>
             <Link href="/sign-in" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-primary px-6 font-semibold text-white">
               Sign in

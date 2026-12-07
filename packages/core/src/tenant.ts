@@ -9,7 +9,7 @@ export interface TenantConfig {
   queue: {
     /** Seconds a driver has to accept an offer. */
     acceptWindowSeconds: number;
-    /** Declines per day that keep the driver's place in line. Agreed with TODA. */
+    /** Declines per day that keep the driver's place in line. */
     freeSkipsPerDay: number;
     /** Minutes an assigned driver is expected to need to reach the pickup. */
     pickupTravelMinutes: number;
@@ -21,7 +21,7 @@ export interface TenantConfig {
     maxOfferRounds: number;
     /** Minutes a paid ride may look for a driver before it is cancelled and refunded. */
     dispatchWaitMinutes: number;
-    /** Minutes after the pickup before the driver may mark the tourist a no-show (TODA, Q15). */
+    /** Minutes after the pickup before the driver may mark the tourist a no-show. */
     noShowWaitMinutes: number;
     /** Minutes after the pickup time (or booking) an unpaid ride can still be paid. */
     payWithinMinutes: number;
@@ -34,7 +34,7 @@ export interface TenantConfig {
     driverAlertDays: number;
   };
   fees: {
-    /** Kadao's booking fee on a ride, paid online on top of the TODA fare. */
+    /** Kadao's booking fee on a ride, paid online with the fare. */
     bookingFee: Centavos;
     /** Part of the ride booking fee paid out to the driver. */
     driverShareOfBookingFee: Centavos;
@@ -115,7 +115,7 @@ export const OPS_DEFAULTS = {
 /** @deprecated use OPS_DEFAULTS.queue */
 export const QUEUE_DEFAULTS = OPS_DEFAULTS.queue;
 
-/** Example values from the business plan. Real values come from TODA and LGU approval. */
+/** Example values from the business plan. Kadao sets the real values. */
 export const BOLINAO_PILOT: TenantConfig = {
   id: "bolinao",
   name: "Bolinao, Pangasinan",

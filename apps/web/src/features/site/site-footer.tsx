@@ -30,7 +30,7 @@ export function SiteFooter() {
           <nav aria-label="For partners">
             <h2 className="mb-5 font-bold">For partners</h2>
             <ul className="space-y-3">
-              <li><Link href="/sign-in" className="text-muted transition-colors hover:text-primary">TODA dispatcher</Link></li>
+              <li><Link href="/sign-in" className="text-muted transition-colors hover:text-primary">Dispatcher</Link></li>
               <li><Link href="/sign-in" className="text-muted transition-colors hover:text-primary">Resort dashboard</Link></li>
               <li><Link href="/sign-in" className="text-muted transition-colors hover:text-primary">LGU and admin</Link></li>
             </ul>

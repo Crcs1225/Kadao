@@ -38,28 +38,43 @@ function useSubmit(run: () => Promise<unknown>) {
   };
 }
 
-/** A driver account without driver details (for example after accepting an invitation). */
+/**
+ * A driver account without driver details (for example after accepting an invitation). Drivers are
+ * independent operators under contract with Kadao (2026-12-07): tricycles for now.
+ */
 export function DriverRegistration() {
   const register = useMutation(api.dispatch.registerDriver);
-  const [toda, setToda] = useState("");
+  const [licenseNo, setLicenseNo] = useState("");
+  const [registrationNo, setRegistrationNo] = useState("");
   const [plate, setPlate] = useState("");
-  const [vehicle, setVehicle] = useState<"tricycle" | "motorbike">("tricycle");
+  const [seats, setSeats] = useState("4");
   const [smartphone, setSmartphone] = useState(true);
-  const { pending, error, onSubmit } = useSubmit(() => register({ todaMemberNo: toda, plate, vehicle, hasSmartphone: smartphone }));
+  const [accepted, setAccepted] = useState(false);
+  const { pending, error, onSubmit } = useSubmit(() => register({
+    licenseNo, registrationNo, plate, vehicle: "tricycle", seats: Number(seats), hasSmartphone: smartphone, acceptTerms: true,
+  }));
   return (
-    <Panel title="Add your driver details" intro="The Kadao admin checks them with your TODA before you can join the queue.">
+    <Panel title="Add your driver details" intro="The Kadao admin checks your driver's license and vehicle papers (OR/CR) before you can receive rides.">
       <form className="space-y-4" onSubmit={(e) => void onSubmit(e)}>
-        <label className={label}>TODA member number<input className={field} value={toda} onChange={(e) => setToda(e.target.value)} maxLength={40} required /></label>
+        <label className={label}>Driver&apos;s license number<input className={field} value={licenseNo} onChange={(e) => setLicenseNo(e.target.value)} maxLength={20} placeholder="e.g. N01-23-456789" required /></label>
+        <label className={label}>OR/CR number (vehicle registration)<input className={field} value={registrationNo} onChange={(e) => setRegistrationNo(e.target.value)} maxLength={30} required /></label>
         <label className={label}>Plate number<input className={field} value={plate} onChange={(e) => setPlate(e.target.value)} maxLength={20} required /></label>
-        <label className={label}>Vehicle
-          <select className={field} value={vehicle} onChange={(e) => setVehicle(e.target.value as "tricycle" | "motorbike")}>
-            <option value="tricycle">Tricycle</option>
-            <option value="motorbike">Motorbike</option>
-          </select>
-        </label>
+        <fieldset>
+          <legend className="mb-1 text-sm font-semibold text-ink">Vehicle</legend>
+          <div className="grid grid-cols-3 gap-2 text-sm">
+            <span className="rounded-2xl border border-primary bg-primary-soft px-3 py-2 text-center font-bold text-primary">Tricycle</span>
+            <span className="rounded-2xl border border-line px-3 py-2 text-center text-muted">Motorcycle<span className="block text-[11px]">Coming soon</span></span>
+            <span className="rounded-2xl border border-line px-3 py-2 text-center text-muted">Car<span className="block text-[11px]">Coming soon</span></span>
+          </div>
+        </fieldset>
+        <label className={label}>Passenger seats<input className={field} type="number" min={1} max={20} value={seats} onChange={(e) => setSeats(e.target.value)} required /></label>
         <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={smartphone} onChange={(e) => setSmartphone(e.target.checked)} /> I use a smartphone for trips</label>
+        <label className="flex items-start gap-2 rounded-2xl border border-line p-3 text-sm text-ink">
+          <input type="checkbox" className="mt-0.5" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+          <span>I agree to Kadao&apos;s driver terms: every ride is private, so I take no other passengers on a booked ride, I charge only the price in the app, and extras only when the passenger agrees in the app. Breaking these terms can end my contract.</span>
+        </label>
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-        <button type="submit" disabled={pending || !toda.trim() || !plate.trim()} className="min-h-11 w-full rounded-full bg-primary px-6 font-bold text-white disabled:opacity-50">
+        <button type="submit" disabled={pending || !accepted || !licenseNo.trim() || !registrationNo.trim() || !plate.trim()} className="min-h-11 w-full rounded-full bg-primary px-6 font-bold text-white disabled:opacity-50">
           {pending ? "Sending…" : "Send for verification"}
         </button>
       </form>

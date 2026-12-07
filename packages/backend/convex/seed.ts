@@ -766,7 +766,7 @@ export async function seedDemo(ctx: MutationCtx) {
       entries: destinations.map(([destinationSlug, destinationName, fare]) => ({ destinationSlug, destinationName, fare: pesos(fare) })),
     });
 
-    const terminalId = await ctx.db.insert("terminals", { tenantId, name: "Poblacion TODA Terminal", code: "BLN-T1" });
+    const terminalId = await ctx.db.insert("terminals", { tenantId, name: "Poblacion Terminal", code: "BLN-T1" });
 
     // Demo accounts: sign in with these usernames and DEMO_PASSWORD (see docs/demo).
     const profile = (username: string, name: string, roles: ("tourist" | "driver" | "guide" | "toda_dispatcher" | "admin" | "super_admin" | "lgu_viewer" | "resort" | "restaurant")[]) =>
@@ -818,8 +818,8 @@ export async function seedDemo(ctx: MutationCtx) {
       await ctx.db.insert("tours", { tenantId, name, tag, durationHours, stops, price: pesos(price), cutoffTime: pilotSettings.tours.cutoffTime, returnFee: pesos(50) });
     }
 
-    await ctx.db.insert("notifications", { tenantId, profileId: touristId, type: "system", title: "Welcome to Kadao", body: "Book TODA rides at official rates. Pay the booking fee online and the fare in cash to your driver.", bookingId: null, read: false });
-    await ctx.db.insert("notifications", { tenantId, profileId: touristId, type: "system", title: "Safety update", body: "All affiliated TODA drivers are verified by TODA and the admin before they receive bookings.", bookingId: null, read: false });
+    await ctx.db.insert("notifications", { tenantId, profileId: touristId, type: "system", title: "Welcome to Kadao", body: "Book a private tricycle at Kadao's set price. Pay online before the ride; the driver takes no other passengers.", bookingId: null, read: false });
+    await ctx.db.insert("notifications", { tenantId, profileId: touristId, type: "system", title: "Safety update", body: "Every driver is verified by Kadao (license and vehicle papers) before they receive bookings.", bookingId: null, read: false });
 
     // Every listing has an owner account, so requests and inquiries always reach someone.
     const resortOwners = [
