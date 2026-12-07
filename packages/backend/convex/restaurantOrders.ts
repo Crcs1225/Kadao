@@ -6,12 +6,13 @@ import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
-import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness } from "./lib/gateway";
+import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
 import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { presentRider } from "./restaurants";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 import { randomCodeChars } from "./lib/bookingRules";
+import { manualPaymentWaiting } from "./lib/manualPayment";
 
 /**
  * P2-13 restaurant pre-orders (docs/roadmap/phase-2-expand-bolinao.md). The tourist pays the whole
@@ -121,7 +122,7 @@ export const create = idempotentMutation("restaurantOrders.create", {
     let unpaid = 0;
     for (const old of recent.filter((o) => o.status === "pending_payment")) {
       // An unpaid order whose visit time is too close to pay is dead: close it so it stops counting.
-      if (visitAt(old.date, old.time) < now + rules.payCutoffMinutes * MIN_MS) await ctx.db.patch("restaurantOrders", old._id, { status: "cancelled" });
+      if (visitAt(old.date, old.time) < now + rules.payCutoffMinutes * MIN_MS && !(await manualPaymentWaiting(ctx, old._id))) await ctx.db.patch("restaurantOrders", old._id, { status: "cancelled" });
       else unpaid++;
     }
     if (unpaid >= MAX_UNPAID_ORDERS) throw new ConvexError({ code: "too_many_unpaid" });
@@ -163,21 +164,35 @@ export const pay = idempotentMutation("restaurantOrders.pay", {
   args: { orderId: v.id("restaurantOrders"), method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("card")), simulateFailure: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const { me, o } = await ownOrder(ctx, args.orderId);
-    if (o.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
-    // Restaurants may have been switched off since the order was made.
-    await requireOpenService(ctx, o.tenantId, "restaurants");
-    const r = await ctx.db.get("restaurants", o.restaurantId);
-    const ownerProfile = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
-    // Checked again at payment: the restaurant may have been hidden or its owner suspended since the order was made.
-    if (!r || !r.acceptsPreorders || r.status !== "approved" || !ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+    return await payOrder(ctx, me, o, args);
+  },
+});
+
+/** Checks an order can be paid now; returns the restaurant and the split. */
+export async function orderPayable(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
+  if (o.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
+  await requireOpenService(ctx, o.tenantId, "restaurants");
+  const r = await ctx.db.get("restaurants", o.restaurantId);
+  const ownerProfile = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
+  if (!r || !r.acceptsPreorders || r.status !== "approved" || !ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+  const rules = (await configToday(ctx, o.tenantId)).restaurants;
+  return { r, rules, businessShare: o.quote.itemsTotal + (o.quote.deliveryFee ?? 0), kadaoFee: o.quote.bookingFee };
+}
+
+/** Pays a pre-order: from the demo checkout, or when an admin confirms the customer's QR payment. */
+export async function payOrder(ctx: MutationCtx, me: Doc<"profiles">, o: Doc<"restaurantOrders">, args: {
+  method: GatewayMethod; simulateFailure?: boolean; manual?: ManualCharge;
+}) {
+    // Checked again at payment: restaurants may have been switched off, or the restaurant hidden or its owner suspended, since the order was made.
+    const { r, rules, businessShare, kadaoFee } = await orderPayable(ctx, o);
     const now = Date.now();
     const at = visitAt(o.date, o.time);
-    const rules = (await configToday(ctx, o.tenantId)).restaurants;
-    if (at < now + rules.payCutoffMinutes * MIN_MS) throw new ConvexError({ code: "order_too_late" });
+    // A QR payment sent in time may be confirmed a little later.
+    if (!args.manual && at < now + rules.payCutoffMinutes * MIN_MS) throw new ConvexError({ code: "order_too_late" });
     const result = await chargeWithSplit(ctx, {
       tenantId: o.tenantId, profileId: me._id, subject: { kind: "restaurantOrder", id: o._id }, business: { kind: "restaurant", id: r._id },
       // The delivery fee is the restaurant's own; it travels with the meal in the business share.
-      method: args.method, businessShare: o.quote.itemsTotal + (o.quote.deliveryFee ?? 0), kadaoFee: o.quote.bookingFee, code: o.code, simulateFailure: args.simulateFailure,
+      method: args.method, businessShare, kadaoFee, code: o.code, simulateFailure: args.simulateFailure, manual: args.manual,
     });
     if (result.status === "failed") return { status: "failed" as const };
     const respondBy = Math.min(now + rules.respondMinutes * MIN_MS, at);
@@ -188,8 +203,7 @@ export const pay = idempotentMutation("restaurantOrders.pay", {
     const how = { dine_in: `${o.pax} pax, dine-in`, pickup: "pickup", delivery: "delivery" }[o.fulfillment ?? "dine_in"];
     await notify(ctx, o, r.ownerId, "New pre-order", `${how} on ${o.date} at ${o.time}, ${o.items.reduce((n, i) => n + i.qty, 0)} dishes. Accept or decline in your restaurant dashboard.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
-  },
-});
+}
 
 /** TC-P2-13-02/03: cancel with a full refund until the kitchen starts cooking. */
 export const cancel = mutation({
@@ -197,6 +211,7 @@ export const cancel = mutation({
   handler: async (ctx, args) => {
     const { o } = await ownOrder(ctx, args.orderId);
     if (o.status === "pending_payment") {
+      if (await manualPaymentWaiting(ctx, o._id)) throw new ConvexError({ code: "manual_payment_pending" });
       await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
       return { refunded: null };
     }

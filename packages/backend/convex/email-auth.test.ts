@@ -3,7 +3,7 @@ import { sentEmails } from "@convex-dev/auth/components/email/test";
 import { describe, expect, it } from "vitest";
 
 import { DEMO_PASSWORD, seededBackend, signInAs } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 
 /** A client request (the email component rate-limits by client IP), plus the backend for reading sent emails. */
 async function backend() {
@@ -134,7 +134,7 @@ describe("account security", () => {
       await ctx.db.patch("profiles", p!._id, { suspended: true });
     });
     expect(await tourist.query(api.me.profile, {})).toMatchObject({ suspended: true });
-    await expect(tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null })).rejects.toThrow(/suspended/);
+    await expect(tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null })).rejects.toThrow(/suspended/);
   });
 
   it("forgot password for an unknown email does not send anything", async () => {
@@ -179,7 +179,7 @@ describe("display names (seen by drivers and dispatchers)", () => {
     await tourist.mutation(api.me.ensureProfile, { name: "Maria Santos" });
     const driver = await signInAs(t.base, "driver01");
     await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
-    const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
     const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
     expect((await driver.query(api.dispatch.driverHome, { onDate: today })).offer?.touristFirstName).toBe("Maria");

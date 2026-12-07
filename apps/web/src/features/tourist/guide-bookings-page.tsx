@@ -34,7 +34,7 @@ export function GuideBookingsPage() {
       <PageTitle title="Tours" actions={
         <Link href="/guides#local-guides" className={button.primary}><UserCheck size={18} aria-hidden /> Find a guide</Link>
       }>
-        Hire a TODA tricycle for a tour package, or book an LGU-certified local guide. Pay your guide in cash on the day.
+        Hire a tricycle for a tour package, or book an LGU-certified local guide. Pay your guide in cash on the day.
       </PageTitle>
       <ToursTabs />
       <h2 className="mb-3 text-lg font-bold text-ink">Your guide tours</h2>

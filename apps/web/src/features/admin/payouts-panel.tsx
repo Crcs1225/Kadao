@@ -1,7 +1,6 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
@@ -13,34 +12,34 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 import { useAction } from "./use-action";
 
 /**
- * P2-15: every restaurant's money on Kadao. Send a payout (released shares not paid yet, minus
+ * P2-15: every restaurant's and resort's money on Kadao. Send a payout (released shares not paid yet, minus
  * claim refunds owed), or pause payouts during a dispute. Demo gateway: payouts are recorded with a
  * DEMO reference; the real gateway sends them.
  */
 export function PayoutsPanel() {
   const rows = useQuery(api.payouts.overview, {});
-  const [open, setOpen] = useState<Id<"restaurants"> | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   if (rows === undefined) return <PageLoading />;
   const owed = rows.reduce((s, r) => s + Math.max(0, r.totals.pending), 0);
 
   return (
     <div className="space-y-6">
-      <Section variant="admin" title="Restaurant payouts" count={rows.length}>
+      <Section variant="admin" title="Business payouts" count={rows.length}>
         <p className="mb-4 text-sm text-muted">
-          Waiting to be paid in total: <b className="tabular-nums text-ink">{pesoExact(owed)}</b>. The payout schedule is still to agree with the restaurants;
+          Waiting to be paid in total: <b className="tabular-nums text-ink">{pesoExact(owed)}</b>. The payout schedule is still to agree with the restaurants and resorts;
           until then, send payouts here. Withholding tax is not applied yet (Q18).
         </p>
-        {rows.length === 0 ? <p className="text-sm text-muted">No restaurant has money on Kadao yet.</p> : (
-          <TableScroll label="Restaurant payouts">
+        {rows.length === 0 ? <p className="text-sm text-muted">No restaurant or resort has money on Kadao yet.</p> : (
+          <TableScroll label="Business payouts">
             <table className="w-full min-w-[48rem] text-left text-sm">
               <thead className="text-xs uppercase text-muted">
-                <tr><th className="py-2">Restaurant</th><th className="text-right">Earned</th><th className="text-right">Refunds</th><th className="text-right">Paid out</th><th className="text-right">Waiting</th><th className="text-right">Held</th><th>Last payout</th><th /></tr>
+                <tr><th className="py-2">Business</th><th className="text-right">Earned</th><th className="text-right">Refunds</th><th className="text-right">Paid out</th><th className="text-right">Waiting</th><th className="text-right">Held</th><th>Last payout</th><th /></tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((r) => (
                   <tr key={r._id} className="align-top">
                     <td className="py-2">
-                      <span className="font-semibold">{r.name}</span>
+                      <span className="font-semibold">{r.name}</span> <span className="text-xs capitalize text-muted">{r.kind}</span>
                       <span className="mt-1 flex flex-wrap gap-1">
                         {r.paused ? <Pill tone="danger">Paused</Pill> : null}
                         {r.openDisputes ? <Pill tone="warning">{r.openDisputes} open dispute{r.openDisputes === 1 ? "" : "s"}</Pill> : null}
@@ -63,13 +62,14 @@ export function PayoutsPanel() {
           </TableScroll>
         )}
       </Section>
-      {open ? <RestaurantPayout key={open} restaurantId={open} row={rows.find((r) => r._id === open)!} /> : null}
+      {open ? <BusinessPayout key={open} row={rows.find((r) => r._id === open)!} /> : null}
     </div>
   );
 }
 
-function RestaurantPayout({ restaurantId, row }: { restaurantId: Id<"restaurants">; row: NonNullable<ReturnType<typeof useQuery<typeof api.payouts.overview>>>[number] }) {
-  const s = useQuery(api.payouts.statement, { restaurantId });
+function BusinessPayout({ row }: { row: NonNullable<ReturnType<typeof useQuery<typeof api.payouts.overview>>>[number] }) {
+  const business = row.business;
+  const s = useQuery(api.payouts.statement, { business });
   const send = useMutation(api.payouts.send);
   const setPaused = useMutation(api.payouts.setPaused);
   const { error, pending, run } = useAction();
@@ -81,9 +81,9 @@ function RestaurantPayout({ restaurantId, row }: { restaurantId: Id<"restaurants
 
   return (
     <div className="space-y-6">
-      <Section variant="admin" title={`${s.restaurant.name}: payout`}>
+      <Section variant="admin" title={`${s.business.name}: payout`}>
         <div className="space-y-3">
-          <p className="text-sm">{s.account ? `Payout account: ${s.account.method.toUpperCase()} · ${s.account.accountName} · ${s.account.accountNumber}` : "The restaurant has not set a payout account yet."}</p>
+          <p className="text-sm">{s.account ? `Payout account: ${s.account.method.toUpperCase()} · ${s.account.accountName} · ${s.account.accountNumber}` : "The business has not set a payout account yet."}</p>
           {row.openDisputes ? <Alert>{`${row.openDisputes} claim${row.openDisputes === 1 ? " is" : "s are"} waiting for a decision on Disputes. Consider pausing payouts until it is decided.`}</Alert> : null}
           {error ? <Alert>{error}</Alert> : null}
           {sent ? <p role="status" className="text-sm font-semibold text-success">{sent}</p> : null}
@@ -92,7 +92,7 @@ function RestaurantPayout({ restaurantId, row }: { restaurantId: Id<"restaurants
               <>
                 <span className="text-sm">Send {pesoExact(s.totals.pending)} to {s.account?.accountNumber}?</span>
                 <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(async () => {
-                  const r = await send({ restaurantId });
+                  const r = await send({ business });
                   setSent(`Sent ${pesoExact(r.amount)} · ${r.reference}`);
                   setConfirming(false);
                 })}>{pending ? "Sending…" : "Yes, send"}</button>
@@ -106,7 +106,7 @@ function RestaurantPayout({ restaurantId, row }: { restaurantId: Id<"restaurants
             {s.paused ? (
               <>
                 <span className="text-sm">Paused: {s.paused.reason}</span>
-                <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => setPaused({ restaurantId, paused: false }))}>Resume payouts</button>
+                <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => setPaused({ business, paused: false }))}>Resume payouts</button>
               </>
             ) : (
               <>
@@ -115,7 +115,7 @@ function RestaurantPayout({ restaurantId, row }: { restaurantId: Id<"restaurants
                   <input className={field} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="e.g. Open dispute on order R-7K2Q" />
                 </label>
                 <button type="button" className={btn.danger} disabled={pending || reason.trim().length < 3} onClick={() => void run(async () => {
-                  await setPaused({ restaurantId, paused: true, reason });
+                  await setPaused({ business, paused: true, reason });
                   setReason("");
                 })}>Pause</button>
               </>
@@ -124,7 +124,7 @@ function RestaurantPayout({ restaurantId, row }: { restaurantId: Id<"restaurants
         </div>
       </Section>
       <StatementTotals s={s} />
-      <StatementLines restaurantId={restaurantId} />
+      <StatementLines business={business} />
     </div>
   );
 }

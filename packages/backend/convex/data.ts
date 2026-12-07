@@ -67,7 +67,7 @@ const TABLES = {
     defaults: { rating: 0, reviewCount: 0 },
   },
   terminals: {
-    label: "Terminals", group: "Places", description: "TODA terminals where drivers queue.",
+    label: "Terminals", group: "Places", description: "Terminals (driver bases) where drivers queue.",
     fields: [
       { name: "name", label: "Name", type: "string" },
       { name: "code", label: "Code", type: "string" },
@@ -104,7 +104,7 @@ const TABLES = {
     ],
   },
   profiles: { label: "Accounts", group: "People", description: "Everyone with a Kadao account. Suspensions happen on the driver and incident pages.", manageAt: "/admin/drivers", masked: ["phone", "birthday", "address", "emergencyContact", "photoId"] },
-  drivers: { label: "Drivers", group: "People", description: "TODA drivers.", manageAt: "/admin/drivers", masked: ["photoId"] },
+  drivers: { label: "Drivers", group: "People", description: "Independent drivers under contract with Kadao.", manageAt: "/admin/drivers", masked: ["photoId"] },
   guides: { label: "Guides", group: "People", description: "Local tour guides.", manageAt: "/admin/guides" },
   notifications: {
     label: "Notifications", group: "People", description: "Messages shown in an account's inbox.",
@@ -140,7 +140,7 @@ const TABLES = {
   stayRefundRequests: { label: "Stay refund requests", group: "Money", description: "Guests asking for a paid stay deposit back; the admin decides.", manageAt: "/admin/refunds", masked: ["reason"] },
   ledgerEntries: { label: "Credit ledger", group: "Money", description: "Append-only credit ledger. Never edited." },
   settingsVersions: { label: "Settings versions", group: "Rules & records", description: "Versioned fees and queue rules.", manageAt: "/admin/settings" },
-  fareTables: { label: "Fare tables", group: "Rules & records", description: "Versioned TODA fares. Approved versions are locked.", manageAt: "/admin/fares" },
+  fareTables: { label: "Fare tables", group: "Rules & records", description: "Older TODA fare tables (rides now use Ride Rates). Approved versions are locked.", manageAt: "/admin/fares" },
   tenants: { label: "Town", group: "Rules & records", description: "This town's settings and emergency numbers." },
   auditLog: { label: "Activity log", group: "Rules & records", description: "Append-only record of admin and system actions.", manageAt: "/admin/activity" },
 } as const satisfies Partial<Record<TableNames, TableSpec>>;

@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Activity, Banknote, ChartNoAxesColumn, Landmark, Percent, LayoutDashboard, LogOut, MessageSquare, Settings, ShieldAlert, UserCheck, Users, Building2, Database, History, Table2, Undo2, Wallet, UtensilsCrossed } from "lucide-react";
+import { Activity, Banknote, ChartNoAxesColumn, Landmark, Percent, LayoutDashboard, LogOut, MessageSquare, Settings, ShieldAlert, UserCheck, Users, Building2, Database, History, Table2, Undo2, Wallet, UtensilsCrossed, QrCode } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -19,6 +19,7 @@ const navigation = [
       { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
       { label: "Analytics", href: "/admin/analytics", icon: ChartNoAxesColumn },
       { label: "Sales", href: "/admin/sales", icon: Wallet },
+      { label: "QR Payments", href: "/admin/payments", icon: QrCode },
       { label: "Refunds", href: "/admin/refunds", icon: Undo2 },
       { label: "Payouts", href: "/admin/payouts", icon: Landmark },
     ],
@@ -27,7 +28,7 @@ const navigation = [
     title: "Operations",
     links: [
       { label: "Driver Queue", href: "/admin/drivers", icon: UserCheck },
-      { label: "Fare Management", href: "/admin/fares", icon: Banknote },
+      { label: "Ride Rates", href: "/admin/rates", icon: Banknote },
       { label: "Guides", href: "/admin/guides", icon: Users },
       { label: "Resorts", href: "/admin/resorts", icon: Building2 },
       { label: "Restaurants", href: "/admin/restaurants", icon: UtensilsCrossed },

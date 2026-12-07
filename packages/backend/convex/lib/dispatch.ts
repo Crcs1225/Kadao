@@ -30,6 +30,13 @@ export async function scheduleDispatchDeadline(ctx: MutationCtx, bookingId: Id<"
 }
 const ROTATIONS: Rotation[] = ["ride", "tour"];
 
+/** Charters are offered to drivers this long before pickup, so the tourist knows their driver ahead. */
+export const CHARTER_OFFER_AHEAD_MS = 60 * 60_000;
+
+/** When a scheduled booking may be offered to drivers: a charter an hour ahead, other rides at pickup. */
+export const offerFrom = (booking: Doc<"bookings">) =>
+  booking.pickupAt === undefined ? 0 : booking.charter ? booking.pickupAt - CHARTER_OFFER_AHEAD_MS : booking.pickupAt;
+
 export const rotationFor = (booking: Doc<"bookings">): Rotation => (booking.kind === "tour" ? "tour" : "ride");
 
 export async function queueDoc(ctx: QueryCtx, terminalId: Id<"terminals">, rotation: Rotation) {
@@ -79,9 +86,17 @@ export async function activeBookingForDriver(ctx: QueryCtx, driverId: Id<"driver
   return inProgress ?? accepted;
 }
 
+/** Driver records call a motorcycle a "motorbike"; charters use the rate card's names. */
+const DRIVER_VEHICLE = { tricycle: "tricycle", motorcycle: "motorbike", car: "car" } as const;
+
+/** A charter goes only to a driver with the vehicle the tourist booked. */
+export function driverFitsBooking(driver: Doc<"drivers">, booking: Doc<"bookings">) {
+  return !booking.charter || driver.vehicle === DRIVER_VEHICLE[booking.charter.vehicle];
+}
+
 async function canReceiveOffers(ctx: QueryCtx, driverId: Id<"drivers">, booking: Doc<"bookings">) {
   const d = await ctx.db.get("drivers", driverId);
-  if (!d || d.tenantId !== booking.tenantId || d.status !== "approved") return false;
+  if (!d || d.tenantId !== booking.tenantId || d.status !== "approved" || !driverFitsBooking(d, booking)) return false;
   const p = await ctx.db.get("profiles", d.profileId);
   if (!p || p.tenantId !== booking.tenantId || p.suspended || p.activeRole !== "driver") return false;
   const report = await ctx.db.query("reports").withIndex("by_reporterId_and_driverId_and_serious", (q) =>
@@ -100,7 +115,7 @@ export async function offerNext(
   const booking = await ctx.db.get("bookings", bookingId);
   if (!booking || booking.status !== "offering") return;
   const now = Date.now();
-  if (booking.pickupAt !== undefined && booking.pickupAt > now) return;
+  if (booking.pickupAt !== undefined && offerFrom(booking) > now) return;
   const open = await ctx.db
     .query("offers")
     .withIndex("by_bookingId_and_response", (q) => q.eq("bookingId", bookingId).eq("response", null))
@@ -167,7 +182,7 @@ export async function offerNext(
     ctx,
     booking,
     "No driver available",
-    `Sorry, no TODA driver could take your ride.${back.toMethod + back.toCredit > 0 ? " Your ride back is cancelled too." : ""} ${refundSentence(addRefunds(out, back))}`.trim(),
+    `Sorry, no driver could take your ride.${back.toMethod + back.toCredit > 0 ? " Your ride back is cancelled too." : ""} ${refundSentence(addRefunds(out, back))}`.trim(),
   );
 }
 
@@ -199,7 +214,7 @@ export async function passOffer(ctx: MutationCtx, offer: Doc<"offers">, response
   await dispatchWaiting(ctx, booking.terminalId);
 }
 
-/** Accept (by the driver or a TODA dispatcher for them). Late accepts are rejected. */
+/** Accept (by the driver or a dispatcher for them). Late accepts are rejected. */
 export function requireOpenOfferWindow(offer: Doc<"offers">) {
   if (offer.response !== null || Date.now() >= offer.expiresAt) throw new ConvexError({ code: "offer_expired" });
 }
@@ -289,7 +304,7 @@ export async function takeDriverOffDuty(ctx: MutationCtx, driver: Doc<"drivers">
     .withIndex("by_driverId_and_status", (q) => q.eq("driverId", driver._id).eq("status", "accepted"))
     .take(10);
   for (const b of notStarted) {
-    await giveTripBack(ctx, b, "Your driver can no longer take this trip. We are offering it to the next TODA driver in line.");
+    await giveTripBack(ctx, b, "Your driver can no longer take this trip. We are offering it to the next driver in line.");
   }
   const today = localDate(Date.now());
   for await (const terminal of ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", driver.tenantId))) {

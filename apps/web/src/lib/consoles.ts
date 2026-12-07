@@ -26,6 +26,7 @@ export const CONSOLES: ConsoleInfo[] = [
       { href: "/resort/reviews", title: "Guests & Reviews" },
       { href: "/resort/driver-requests", title: "Driver Requests" },
       { href: "/resort/reports", title: "Reports" },
+      { href: "/resort/payouts", title: "Payouts" },
       { href: "/resort/updates", title: "Updates" },
       { href: "/resort/settings", title: "Settings" },
     ],
@@ -62,7 +63,7 @@ export const CONSOLES: ConsoleInfo[] = [
   {
     role: "toda_dispatcher",
     href: "/dispatcher",
-    title: "TODA dispatcher",
+    title: "Dispatcher",
     summary: "Live queue and assisted mode for drivers without smartphones.",
     features: ["Live view of the queue: checked in, on a trip", "Accept an offer for a driver by call or SMS", "Record check-ins"],
   },
@@ -76,7 +77,8 @@ export const CONSOLES: ConsoleInfo[] = [
       "Edit versioned fare tables, booking fee, overtime and cutoff",
       "Set queue rules: accept window, free skips, tour rotation",
       "Reports, incidents, disputes and suspensions",
-      "Driver fee-share payouts and promo credit",
+      "Payouts to restaurants and resorts, drivers' fee shares and promo credit",
+      "Confirm customers' GCash and Maya QR payments; the Super Admin sets the QR codes",
     ],
   },
   {

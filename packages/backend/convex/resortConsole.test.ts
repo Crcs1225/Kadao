@@ -135,7 +135,7 @@ it("keeps resort payout details owner-only and validates account numbers", async
   const { owner } = await ownerSetup(t);
   const tourist = await signInAs(t, "tourist");
   await expect(tourist.mutation(api.resorts.setPayoutAccount, { method: "gcash", accountName: "Owner", accountNumber: "09171234567" })).rejects.toThrow();
-  await expect(owner.mutation(api.resorts.setPayoutAccount, { method: "gcash", accountName: "Owner", accountNumber: "bad" })).rejects.toThrow("invalid_payout_account");
+  await expect(owner.mutation(api.resorts.setPayoutAccount, { method: "gcash", accountName: "Owner", accountNumber: "bad" })).rejects.toThrow("invalid_payout");
   await owner.mutation(api.resorts.setPayoutAccount, { method: "gcash", accountName: "Owner", accountNumber: "09171234567" });
   const dashboard = await owner.query(api.resorts.dashboard, { onDate: day(0) });
   expect(dashboard.resort.payoutAccount).toMatchObject({ method: "gcash", accountName: "Owner", accountNumber: "09171234567" });

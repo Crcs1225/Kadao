@@ -47,7 +47,7 @@ export default function Home() {
             <Text weight="bold" className="text-lg leading-tight text-white">
               Book a{'\n'}Ride
             </Text>
-            <Text className="mt-1 text-xs text-white/80">Affiliated TODA drivers</Text>
+            <Text className="mt-1 text-xs text-white/80">Private rides with Kadao drivers</Text>
           </View>
         </GradientCard>
         <GradientCard variant="resort" onPress={() => router.push('/tourist/resorts')}>
@@ -70,7 +70,7 @@ export default function Home() {
           </IconBox>
           <View className="flex-1">
             <Text weight="bold">Tour packages</Text>
-            <Text className="text-xs text-muted">Fixed TODA routes · cash to your driver</Text>
+            <Text className="text-xs text-muted">Kadao tour packages · cash to your driver</Text>
           </View>
           <ChevronRight size={18} color={colors.faint} />
         </Card>
@@ -126,7 +126,7 @@ export default function Home() {
           </IconBox>
           <View className="flex-1">
             <Text weight="bold" className="text-sm">
-              TODA Verified
+              Kadao Verified
             </Text>
             <Text className="text-xs text-muted">Official rates and certified drivers for your safety.</Text>
           </View>

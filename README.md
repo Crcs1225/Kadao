@@ -82,7 +82,7 @@ npm run dev                                      # http://localhost:3000
 ```
 
 Demo accounts (password `Bolinao-Demo-2026`): `tourist`, `driver01`…`driver15`, `dispatcher`, `admin`, `lgu`, `resort` (Patar Seaside Cottages), `resort2`…`resort4` (the other resorts).
-On the mobile and web sign-in screens, tap a demo account chip. Drivers check in with the terminal code `BLN-T1`. Reset data with `npx convex run seed:run '{"force":true}'`. Smoke-test the running backend with `npm run smoke -w @kadao/backend`.
+On the mobile and web sign-in screens, tap a demo account chip. Drivers check in with the terminal code `BLN-T1`. Reset data with `npx convex run seed:run '{"force":true}'`. Test staging end to end with `npm run test:staging` (see `docs/guidelines/testing.md`).
 
 ### Email sign-up and password reset (Resend)
 

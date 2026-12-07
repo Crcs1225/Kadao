@@ -79,7 +79,7 @@ export const tenantSettings = v.object({
     claimEscalateHours: v.optional(v.number()),
     inPersonConfirmHours: v.optional(v.number()),
   })),
-  stays: v.optional(v.object({ settleDays: v.optional(v.number()) })),
+  stays: v.optional(v.object({ settleDays: v.optional(v.number()), payWithinHours: v.optional(v.number()) })),
   guides: v.optional(v.object({ bookAheadDays: v.optional(v.number()), maxGroup: v.optional(v.number()) })),
   refunds: v.optional(v.object({ cashOutsBeforeFlag: v.optional(v.number()) })),
 });
@@ -94,6 +94,46 @@ export const feeValues = v.object({
   stayFee: v.number(),
 });
 
+const money = v.number();
+const timePackage = v.object({ price: money, hours: v.number(), includedKm: v.number() });
+const vehicleRates = v.object({
+  enabled: v.boolean(), seats: v.number(), baseFare: money, baseKm: v.number(), perKm: money, minimumFare: money,
+  waitingFreeMinutes: v.number(), waitingPerHour: money, halfDay: timePackage, wholeDay: timePackage, overtimePerHour: money, extraKm: money,
+});
+/** Kadao's ride prices (private charters, 2026-12-07); see RateCard in packages/core charter.ts. */
+export const rateCard = v.object({
+  roadFactor: v.number(), minLeadMinutes: v.number(), bookAheadDays: v.number(),
+  vehicles: v.object({ tricycle: vehicleRates, motorcycle: vehicleRates, car: vehicleRates }),
+});
+export const vehicleType = v.union(v.literal("tricycle"), v.literal("motorcycle"), v.literal("car"));
+export const tripType = v.union(v.literal("one_way"), v.literal("two_way"), v.literal("half_day"), v.literal("whole_day"));
+export const charterDetails = v.object({
+  vehicle: vehicleType,
+  tripType,
+  rateVersion: v.number(),
+  /** Road km priced (one and two-way); 0 for half and whole day. */
+  km: v.number(),
+  hours: v.optional(v.number()),
+  includedKm: v.optional(v.number()),
+  waitingFreeMinutes: v.optional(v.number()),
+  waitingPerHour: v.optional(v.number()),
+  overtimePerHour: v.optional(v.number()),
+  extraKm: v.optional(v.number()),
+  /** Two-way: when the driver brings the tourist back. */
+  returnAt: v.optional(v.number()),
+});
+
+/** A wallet customers send manual payments to. */
+export const qrAccount = v.object({ qrId: v.id("_storage"), accountName: v.string(), accountNumber: v.string() });
+
+/** What a manual payment pays for. */
+export const manualPaymentSubject = v.union(
+  v.object({ kind: v.literal("booking"), id: v.id("bookings") }),
+  v.object({ kind: v.literal("stay"), id: v.id("resortBookings") }),
+  v.object({ kind: v.literal("restaurantOrder"), id: v.id("restaurantOrders") }),
+  v.object({ kind: v.literal("event"), id: v.id("restaurantEvents") }),
+);
+
 export default defineSchema({
   /** Convex Auth user ids. App data lives in `profiles` (linked by `userId`). */
   users: defineTable({}),
@@ -104,6 +144,8 @@ export default defineSchema({
     timezone: v.string(),
     services: v.optional(serviceAvailability),
     emergencyNumbers: v.array(v.object({ label: v.string(), number: v.string(), verified: v.boolean() })),
+    /** Manual payments (decided 2026-12-07): Kadao's own GCash and Maya QR codes, set by the Super Admin. */
+    qrPayments: v.optional(v.object({ gcash: v.optional(qrAccount), maya: v.optional(qrAccount) })),
   }).index("by_slug", ["slug"]),
 
   /** Versioned tenant settings. Approved versions are never edited; create a new one. */
@@ -226,19 +268,30 @@ export default defineSchema({
     emergencyContact: v.optional(v.object({ name: v.string(), relationship: v.string(), phone: v.string() })),
     /** Set when the person deleted their account: personal details were erased and the sign-in unlinked. */
     deletedAt: v.optional(v.number()),
+    /** Kadao credit balance after the latest ledger entry (kept by appendCredit), for the staff balances list. */
+    creditBalance: v.optional(v.number()),
+    creditUpdatedAt: v.optional(v.number()),
   })
     .index("by_userId", ["userId"])
     .index("by_clerkTokenIdentifier", ["clerkTokenIdentifier"])
     .index("by_username", ["username"])
     .index("by_tenantId_and_activeRole", ["tenantId", "activeRole"])
+    .index("by_tenantId_and_creditBalance", ["tenantId", "creditBalance"])
     .index("by_tenantId", ["tenantId"]),
 
   drivers: defineTable({
     tenantId: v.id("tenants"),
     profileId: v.id("profiles"),
-    todaMemberNo: v.string(),
+    /** Older drivers registered through a TODA (before 2026-12-07). */
+    todaMemberNo: v.optional(v.string()),
+    /** Independent drivers under contract with Kadao (2026-12-07): driver's license and vehicle papers (OR/CR). */
+    licenseNo: v.optional(v.string()),
+    registrationNo: v.optional(v.string()),
+    seats: v.optional(v.number()),
+    /** When the driver accepted the private-charter terms (no other passengers on a booked ride). */
+    termsAcceptedAt: v.optional(v.number()),
     plate: v.string(),
-    vehicle: v.union(v.literal("tricycle"), v.literal("motorbike")),
+    vehicle: v.union(v.literal("tricycle"), v.literal("motorbike"), v.literal("car")),
     vehicleDescription: v.string(),
     rating: v.number(),
     tripCount: v.number(),
@@ -298,7 +351,11 @@ export default defineSchema({
       platformShare: v.number(),
       fareTableVersion: v.number(),
       settingsVersion: v.number(),
+      /** Private charter (2026-12-07): the fare is paid online with the fee and paid out to the driver. */
+      prepaid: v.optional(v.boolean()),
     }),
+    /** Private charter ride (2026-12-07): vehicle, trip type and what the price covers. */
+    charter: v.optional(charterDetails),
     driverId: v.union(v.id("drivers"), v.null()),
     tripCode: v.string(),
     /** D-07: tour overtime proposed by the driver; counts only once the tourist confirms. */
@@ -329,6 +386,8 @@ export default defineSchema({
      * again: only offers in rounds after this one count. Missing = 0.
      */
     reofferAfterRound: v.optional(v.number()),
+    /** The settlement that paid the driver's share of this booking fee (driverSettlements). */
+    feeShareSettlementId: v.optional(v.id("driverSettlements")),
   })
     .index("by_returnOf", ["returnOf"])
     .index("by_tenantId_and_status", ["tenantId", "status"])
@@ -400,6 +459,10 @@ export default defineSchema({
     gallery: v.optional(v.array(v.id("_storage"))),
     profilePhotoId: v.optional(v.id("_storage")),
     payoutAccount: v.optional(v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() })),
+    /** Payouts paused by the admin (for example during a dispute), as for restaurants. */
+    payoutsPaused: v.optional(v.object({ reason: v.string(), at: v.number(), by: v.id("profiles") })),
+    /** When the owner last changed the payout account: payouts wait a while after a change. */
+    payoutAccountChangedAt: v.optional(v.number()),
     demoMedia: v.optional(v.union(v.literal("patar-cottages"), v.literal("lighthouse-inn"), v.literal("falls-garden"), v.literal("cove-homestay"))),
     promos: v.optional(v.array(v.object({ id: v.string(), name: v.string(), percent: v.number(), flatAmount: v.optional(v.number()), roomId: v.optional(v.id("rooms")), from: v.string(), through: v.string() }))),
     rating: v.number(),
@@ -476,6 +539,8 @@ export default defineSchema({
     })),
     /** The gateway charge that paid the deposit and fee. */
     chargeId: v.optional(v.id("gatewayCharges")),
+    /** When the place confirmed; the deposit is due within stays.payWithinHours. */
+    confirmedAt: v.optional(v.number()),
   })
     .index("by_touristId_and_resortId_and_status_and_checkIn", ["touristId", "resortId", "status", "checkIn"])
     .index("by_roomId_and_status_and_checkOut", ["roomId", "status", "checkOut"])
@@ -702,6 +767,24 @@ export default defineSchema({
    * P2-15: money paid out to a business's own account (demo gateway: recorded, not sent). Each payout
    * covers the released shares not paid before, minus the deductions owed; both are linked to it.
    */
+  /**
+   * The drivers' share of booking fees, paid to them outside Kadao (cash, GCash, Maya or bank) and
+   * recorded here by the admin with its reference. Each covers every unsettled completed or no-show
+   * trip of the driver at that time (bookings.feeShareSettlementId).
+   */
+  driverSettlements: defineTable({
+    tenantId: v.id("tenants"),
+    driverId: v.id("drivers"),
+    amount: v.number(),
+    trips: v.number(),
+    method: v.union(v.literal("cash"), v.literal("gcash"), v.literal("maya"), v.literal("bank")),
+    reference: v.string(),
+    note: v.optional(v.string()),
+    sentBy: v.id("profiles"),
+  })
+    .index("by_driverId", ["driverId"])
+    .index("by_tenantId", ["tenantId"]),
+
   businessPayouts: defineTable({
     tenantId: v.id("tenants"),
     business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") })),
@@ -848,7 +931,7 @@ export default defineSchema({
   mediaUploads: defineTable({
     storageId: v.id("_storage"),
     profileId: v.id("profiles"),
-    purpose: v.union(v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim")),
+    purpose: v.union(v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr")),
     expiresAt: v.number(),
   }).index("by_storageId", ["storageId"]).index("by_profileId", ["profileId"]).index("by_expiresAt", ["expiresAt"]),
 
@@ -1018,6 +1101,39 @@ export default defineSchema({
     .index("by_tenantId", ["tenantId"])
     .index("by_acceptedBy_and_role_and_status", ["acceptedBy", "role", "status"])
     .index("by_tenantId_and_email_and_status", ["tenantId", "email", "status"]),
+
+  /**
+   * Manual payments (decided 2026-12-07, until a payment gateway is connected): the customer pays
+   * Kadao's GCash or Maya QR in their own app, then sends the reference number here. An admin checks
+   * it against the wallet and confirms (the booking is then paid exactly as a gateway payment) or rejects.
+   */
+  manualPayments: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    subject: manualPaymentSubject,
+    method: v.union(v.literal("gcash"), v.literal("maya")),
+    /** What the customer was asked to send (after their Kadao credit). */
+    amount: v.number(),
+    /** The customer's wallet reference number (upper case). */
+    reference: v.string(),
+    proofId: v.optional(v.id("_storage")),
+    status: v.union(v.literal("submitted"), v.literal("confirmed"), v.literal("rejected")),
+    reviewedBy: v.optional(v.id("profiles")),
+    reviewedAt: v.optional(v.number()),
+    reason: v.optional(v.string()),
+  })
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_subjectId", ["subject.id"])
+    .index("by_tenantId_and_reference", ["tenantId", "reference"])
+    .index("by_profileId", ["profileId"]),
+
+  /** Kadao's ride rate card, versioned: the Super Admin publishes a new version; bookings keep theirs. */
+  rideRates: defineTable({
+    tenantId: v.id("tenants"),
+    version: v.number(),
+    card: rateCard,
+    publishedBy: v.id("profiles"),
+  }).index("by_tenantId_and_version", ["tenantId", "version"]),
 
   /** Append-only audit log. */
   auditLog: defineTable({

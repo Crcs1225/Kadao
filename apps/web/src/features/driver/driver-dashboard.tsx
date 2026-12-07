@@ -6,6 +6,7 @@ import type { Id } from "@kadao/backend/dataModel";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { Banknote, Check, CircleCheck, CircleX, Headphones, QrCode, Slash, X, Zap, Clock, Hash, MapPin, Power, ShieldAlert, Signal, Star } from "lucide-react";
+import { TRIP_LABEL } from "@kadao/core";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -30,7 +31,7 @@ type Trip = NonNullable<Home["trip"]>;
 type Offer = NonNullable<Home["offer"]>;
 
 /** The fare plus overtime the tourist confirmed: what the driver collects in cash. */
-const cashToCollect = (trip: Pick<Trip, "fare" | "overtime">) => trip.fare + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0);
+const cashToCollect = (trip: Pick<Trip, "fare" | "overtime" | "prepaid">) => (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0);
 
 /** A pending application or a suspension gets an explanation instead of the dashboard (as in the app). */
 export function DriverDashboard() {
@@ -39,10 +40,10 @@ export function DriverDashboard() {
   if (account?.status === "approved") return <ConsoleSetupGate terminal><DriverHome /></ConsoleSetupGate>;
   const copy =
     account?.status === "pending"
-      ? { title: "Application under review", body: "The TODA and the Kadao admin are checking your documents. You can receive bookings once you are approved." }
+      ? { title: "Application under review", body: "The Kadao admin is checking your license and vehicle papers. You can receive bookings once you are approved." }
       : account?.status === "suspended"
-        ? { title: "Account suspended", body: "You cannot receive new bookings while a report is reviewed. Contact the TODA office." }
-        : { title: "Not available", body: "This driver account cannot receive bookings. Contact the TODA office." };
+        ? { title: "Account suspended", body: "You cannot receive new bookings while a report is reviewed. Contact Kadao support." }
+        : { title: "Not available", body: "This driver account cannot receive bookings. Contact Kadao support." };
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <section className={`${card} text-center`}>
@@ -145,7 +146,7 @@ function DriverHome() {
             <p className="mt-4 text-4xl font-extrabold tracking-tight">{pesoExact(home.today.cashFares + home.today.feeShare)}</p>
             <dl className="mt-5 space-y-3 text-sm">
               <div className="flex justify-between gap-3">
-                <dt className="text-muted">TODA fares</dt>
+                <dt className="text-muted">Cash fares</dt>
                 <dd className="font-semibold">{pesoExact(home.today.cashFares)}</dd>
               </div>
               <div className="flex justify-between gap-3">
@@ -222,7 +223,7 @@ function DriverHome() {
           </section>
 
           <section className={card} aria-labelledby="rules">
-            <h2 id="rules" className="mb-3 text-lg font-bold text-ink">Queue rules (TODA)</h2>
+            <h2 id="rules" className="mb-3 text-lg font-bold text-ink">Queue rules</h2>
             <ul className="space-y-2 text-sm text-muted">
               <li>• {home.acceptWindowSeconds} seconds to accept or decline an offer.</li>
               <li>• Free skips keep your place; after that you move to the back.</li>
@@ -242,8 +243,8 @@ function DriverHome() {
           <span role="status" className="inline-flex items-center gap-1"><Signal size={14} aria-hidden className={isWebSocketConnected ? "text-green-600" : ""} /> {isWebSocketConnected ? "Connected" : "Disconnected"}</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          {home.fareTableVersion != null && <span className="text-primary">LGU Approved Fare Table v{home.fareTableVersion}</span>}
-          {driver.todaMemberNo && <span className="text-ink">Bolinao TODA Member #{driver.todaMemberNo.replace(/^TODA-/i, "")}</span>}
+          <span className="text-primary">Independent driver under contract with Kadao</span>
+          {driver.licenseNo && <span className="text-ink">License {driver.licenseNo}</span>}
         </div>
       </footer>
     </div>
@@ -427,8 +428,13 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
         <MapPin size={16} className="text-danger" aria-hidden /> {trip.destinationName}
       </p>
       {trip.tour ? <p className="mt-1 text-sm text-muted">Stops: {trip.tour.stops.join(", ")} · back by {trip.tour.cutoffTime}</p> : null}
+      {trip.charter ? (
+        <p className="mt-1 text-sm text-muted">
+          Private {TRIP_LABEL[trip.charter.tripType].toLowerCase()}{trip.charter.pickupAt ? ` · pickup ${manilaDateTime(trip.charter.pickupAt)}` : ""}{trip.charter.returnAt ? ` · way back ${manilaDateTime(trip.charter.returnAt)}` : ""}{trip.charter.hours ? ` · ${trip.charter.hours} hours` : ""}. No other passengers.
+        </p>
+      ) : null}
       <p className="mt-4 flex items-center gap-3 rounded-2xl bg-success-soft p-4 font-bold text-success">
-        <Banknote size={20} aria-hidden /> Collect {pesoExact(cash)} cash at the end
+        <Banknote size={20} aria-hidden /> {trip.prepaid ? (cash > 0 ? `Collect ${pesoExact(cash)} cash for the extras` : `Paid online: Kadao pays you ${pesoExact(trip.feeShare)}. Collect nothing.`) : `Collect ${pesoExact(cash)} cash at the end`}
       </p>
 
 
@@ -481,7 +487,7 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
           onClick={() => void act("end", () => endTrip({ bookingId: trip.bookingId as Id<"bookings">, clientEventId: `${trip.bookingId}:end`, cashShown: cash }))}
           className={`${button.primary} mt-5 w-full`}
         >
-          {busy === "end" ? "Ending…" : `End trip · ${pesoExact(cash)} received`}
+          {busy === "end" ? "Ending…" : cash > 0 ? `End trip · ${pesoExact(cash)} received` : "End trip"}
         </button>
       )}
     </section>

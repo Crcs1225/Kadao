@@ -7,8 +7,9 @@ import { requirePermission, requireProfile } from "./lib/auth";
 
 export const mediaPurpose = v.union(
   v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim"),
+  v.literal("payment_proof"), v.literal("payment_qr"),
 );
-type Purpose = "profile_photo" | "restaurant_photo" | "resort_permit" | "restaurant_claim";
+type Purpose = "profile_photo" | "restaurant_photo" | "resort_permit" | "restaurant_claim" | "payment_proof" | "payment_qr";
 
 const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PENDING = 24;
@@ -16,6 +17,8 @@ const MAX_PENDING = 24;
 async function uploader(ctx: QueryCtx, purpose: Purpose) {
   if (purpose === "resort_permit") return await requirePermission(ctx, "resort:manage_listing");
   if (purpose === "restaurant_photo") return await requirePermission(ctx, "restaurant:manage_listing");
+  if (purpose === "payment_proof") return await requirePermission(ctx, "booking:create");
+  if (purpose === "payment_qr") return await requirePermission(ctx, "payment:configure");
   if (purpose === "restaurant_claim") {
     return await requirePermission(ctx, "booking:create").catch(() => requirePermission(ctx, "restaurant:manage_listing"));
   }

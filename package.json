@@ -4,7 +4,8 @@
   "packageManager": "npm@11.6.1",
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "e2e"
   ],
   "engines": {
     "node": ">=22"
@@ -17,7 +18,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "dev:backend": "npm run dev -w @kadao/backend"
+    "dev:backend": "npm run dev -w @kadao/backend",
+    "test:staging": "npm run test:staging -w @kadao/e2e"
   },
   "devDependencies": {
     "lightningcss": "1.30.1",

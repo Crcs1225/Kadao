@@ -1,10 +1,11 @@
-import { can, remainingSkips } from "@kadao/core";
+import { can, driverFeeShareOf, remainingSkips } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
+import { cleanDriverDetails, driverDetailsArgs } from "./lib/driverDetails";
 import { cancelReturnLeg, notify, refundSentence } from "./lib/booking";
 import {
   acceptOffer,
@@ -24,6 +25,7 @@ import {
 } from "./lib/dispatch";
 import { configToday, fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
+import { notifyActiveRoles } from "./lib/notify";
 
 // ───────────────────────── helpers ─────────────────────────
 
@@ -74,7 +76,10 @@ async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
     pickup: b.pickup,
     destinationName: b.dropoffName ?? destination?.name ?? tour?.name ?? "",
     fare: b.quote.fare,
-    feeShare: b.quote.driverShare - b.quote.fare,
+    /** Private charter: the tourist paid everything online; Kadao pays the driver's share out. */
+    prepaid: b.quote.prepaid === true,
+    feeShare: driverFeeShareOf(b.quote),
+    charter: b.charter ? { vehicle: b.charter.vehicle, tripType: b.charter.tripType, km: b.charter.km, hours: b.charter.hours ?? null, returnAt: b.charter.returnAt ?? null, pickupAt: b.pickupAt ?? null } : null,
     // Drivers see the tourist's first name only (privacy).
     touristFirstName: tourist?.name.split(" ")[0] ?? "Tourist",
     tour: tour ? { stops: tour.stops, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, durationHours: tour.durationHours } : null,
@@ -83,7 +88,7 @@ async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
 }
 
 /** Cash the driver collects: the fare plus overtime the tourist confirmed. */
-export const cashFor = (b: Doc<"bookings">) => b.quote.fare + (b.overtime?.status === "confirmed" ? b.overtime.amount : 0);
+export const cashFor = (b: Doc<"bookings">) => (b.quote.prepaid ? 0 : b.quote.fare) + (b.overtime?.status === "confirmed" ? b.overtime.amount : 0);
 
 async function driverCard(ctx: QueryCtx, driverId: Id<"drivers">) {
   const d = await ctx.db.get("drivers", driverId);
@@ -281,7 +286,9 @@ async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, drive
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
   await ctx.db.patch("drivers", driver._id, { tripCount: driver.tripCount + 1 });
-  await notify(ctx, booking, "Trip completed", "Your driver confirmed receipt of the cash fare. Thanks for riding with TODA! You can now rate your trip.");
+  await notify(ctx, booking, "Trip completed", booking.quote.prepaid
+    ? "Thanks for riding with Kadao! You can now rate your trip."
+    : "Your driver confirmed receipt of the cash fare. Thanks for riding with Kadao! You can now rate your trip.");
   await dispatchWaiting(ctx, booking.terminalId);
   return null;
 }
@@ -354,7 +361,7 @@ export const markNoShowForDriver = mutation({
  */
 async function cancelAcceptedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, actorId: Id<"profiles">) {
   if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_cancel_trip", status: booking.status });
-  await giveTripBack(ctx, booking, "Your driver cancelled. We are offering your trip to the next TODA driver in line.");
+  await giveTripBack(ctx, booking, "Your driver cancelled. We are offering your trip to the next driver in line.");
   await recordDriverStrike(ctx, booking, driver, "driver_cancelled", actorId);
   await offerNext(ctx, booking._id);
   await dispatchWaiting(ctx, booking.terminalId);
@@ -483,7 +490,7 @@ export const driverHome = query({
 
     return {
       fareTableVersion,
-      driver: { name: profile.name, todaMemberNo: driver.todaMemberNo, plate: driver.plate, vehicleDescription: driver.vehicleDescription, rating: driver.rating, tripCount: driver.tripCount },
+      driver: { name: profile.name, todaMemberNo: driver.todaMemberNo ?? null, licenseNo: driver.licenseNo ?? null, plate: driver.plate, vehicleDescription: driver.vehicleDescription, rating: driver.rating, tripCount: driver.tripCount },
       terminal: { name: terminal.name },
       checkedIn: ride.line.includes(driver._id),
       dutyStartedAt: active || ride.line.includes(driver._id) ? driver.dutyStartedAt ?? null : null,
@@ -500,7 +507,7 @@ export const driverHome = query({
       today: {
         trips: todays.length,
         cashFares: todays.reduce((s, b) => s + cashFor(b), 0),
-        feeShare: todays.reduce((s, b) => s + (b.quote.driverShare - b.quote.fare), 0),
+        feeShare: todays.reduce((s, b) => s + driverFeeShareOf(b.quote), 0),
       },
     };
   },
@@ -658,7 +665,7 @@ export const dispatcherCheckOut = mutation({
   },
 });
 
-/** Assisted mode: a TODA dispatcher accepts for a driver after confirming by call or SMS. */
+/** Assisted mode: a dispatcher accepts for a driver after confirming by call or SMS. */
 export const acceptForDriver = mutation({
   args: { offerId: v.id("offers") },
   handler: async (ctx, args) => {
@@ -680,5 +687,30 @@ export const declineForDriver = mutation({
     requireOpenOfferWindow(offer);
     await passOffer(ctx, offer, "declined");
     return null;
+  },
+});
+
+// ───────────────────────── onboarding ─────────────────────────
+
+/**
+ * A driver account without a driver record (for example one that accepted a beta invitation) adds
+ * its license and vehicle details and accepts the private-charter terms. The record starts as
+ * pending: the admin checks the papers and approves it in Driver Queue.
+ */
+export const registerDriver = mutation({
+  args: { ...driverDetailsArgs, acceptTerms: v.literal(true) },
+  returns: v.id("drivers"),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "offer:respond");
+    if (me.activeRole !== "driver") throw new ConvexError({ code: "forbidden" });
+    if (await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique()) throw new ConvexError({ code: "driver_already_registered" });
+    const details = cleanDriverDetails(args);
+    const driverId = await ctx.db.insert("drivers", {
+      tenantId: me.tenantId, profileId: me._id, ...details, termsAcceptedAt: Date.now(),
+      status: "pending", hasSmartphone: args.hasSmartphone, yearsActive: 0, rating: 0, ratingCount: 0, tripCount: 0,
+    });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.registered", entity: "drivers", entityId: driverId, detail: `${details.licenseNo} ${details.plate}` });
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "Driver to verify", `${me.name} (${details.plate}, license ${details.licenseNo}) added their driver details. Check the license and OR/CR, then verify them in Driver Queue.`);
+    return driverId;
   },
 });

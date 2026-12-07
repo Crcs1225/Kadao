@@ -235,7 +235,7 @@ describe("two-way rides", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const pickupAt = Date.now() + 2 * HOUR;
-    const id = await tourist.mutation(api.bookings.createRide, { pickup: "Terminal", pickupPlace: "terminal", destinationSlug: "patar", pickupAt, returnAt: pickupAt + 3 * HOUR });
+    const id = await tourist.mutation(internal.bookings.createRide, { pickup: "Terminal", pickupPlace: "terminal", destinationSlug: "patar", pickupAt, returnAt: pickupAt + 3 * HOUR });
     const b = await tourist.query(api.bookings.get, { bookingId: id });
     expect(b.returnLeg).toMatchObject({ pickup: "Patar Beach", pickupPlace: "patar" });
     expect(b.returnLeg!.quote.fare).toBe(b.quote.fare);
@@ -247,8 +247,8 @@ describe("two-way rides", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const pickupAt = Date.now() + 2 * HOUR;
-    await expect(tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt, returnAt: pickupAt + 10 * 60 * 1000 })).rejects.toThrow(/invalid_return_time/);
-    const outboundId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt, returnAt: pickupAt + 3 * HOUR });
+    await expect(tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt, returnAt: pickupAt + 10 * 60 * 1000 })).rejects.toThrow(/invalid_return_time/);
+    const outboundId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt, returnAt: pickupAt + 3 * HOUR });
     const outbound = await tourist.query(api.bookings.get, { bookingId: outboundId });
     expect(outbound.returnLeg).toMatchObject({ pickup: "Patar Beach", destinationName: "Hotel lobby", status: "pending_payment", returnOf: outboundId });
     expect(outbound.returnLeg!.quote.fare).toBe(outbound.quote.fare);
@@ -268,7 +268,7 @@ describe("two-way rides", () => {
   it("cancels and refunds the way back when no driver takes the way there", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const outboundId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt: null, returnAt: Date.now() + 3 * HOUR });
+    const outboundId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt: null, returnAt: Date.now() + 3 * HOUR });
     const before = await tourist.query(api.bookings.creditBalance, {});
     const payment = await tourist.mutation(api.bookings.payBookingFee, { bookingId: outboundId, method: "gcash" });
     expect(payment).toMatchObject({ status: "paid", legs: 2 });

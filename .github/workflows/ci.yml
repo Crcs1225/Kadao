@@ -1,7 +1,7 @@
 # Definition of done (docs/guidelines/coding.md): typecheck, lint, tests and the web build pass.
 # Checks need no secrets: backend tests run against convex-test, and the web build only needs a
-# Convex URL string. The live smoke test (packages/backend/scripts/smoke.mjs) needs a deployment
-# and stays a manual step.
+# Convex URL string. After each staging deploy the staging tests (e2e/, staging-e2e.yml) run the
+# app end to end on kadao.vercel.app.
 name: CI
 
 # Branches: features go to `sandbox` (staging: dev Convex + dev Clerk, kadao.vercel.app) by pull
@@ -90,6 +90,8 @@ jobs:
     concurrency:
       group: staging-release
       cancel-in-progress: false
+    outputs:
+      deployed: ${{ steps.release.outputs.deployed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -126,6 +128,16 @@ jobs:
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEV_DEPLOY_KEY }}
         run: node scripts/check-deployed-functions.mjs
+
+  staging-tests:
+    name: Staging tests
+    needs: staging
+    if: needs.staging.outputs.deployed == 'true'
+    uses: ./.github/workflows/staging-e2e.yml
+    with:
+      release: ${{ github.sha }}
+    secrets:
+      STAGING_STAFF_PASSWORD: ${{ secrets.STAGING_STAFF_PASSWORD }}
 
   deploy:
     name: Deploy production

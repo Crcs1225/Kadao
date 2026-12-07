@@ -165,7 +165,7 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
                   {manilaDay(startIn)} → {manilaDay(startIn + nights)}
                 </Text>
               </View>
-              <Text className="text-xs text-faint">Pay the resort directly. Kadao only sends the request; the resort can add a TODA pick-up for you.</Text>
+              <Text className="text-xs text-faint">Pay the resort directly. Kadao only sends the request; the resort can book a pick-up for you.</Text>
             </Card>
           </>
         ) : !r.canInquire ? (

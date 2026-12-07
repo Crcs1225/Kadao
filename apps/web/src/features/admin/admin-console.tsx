@@ -12,7 +12,7 @@ import { AdminPageHeader } from "./admin-page-header";
 
 const sectionHref = {
   "Driver Queue": "/admin/drivers",
-  "Fare Management": "/admin/fares",
+  "Ride Rates": "/admin/rates",
   "Incidents": "/admin/incidents",
   "Settings": "/admin/settings",
 } as const;

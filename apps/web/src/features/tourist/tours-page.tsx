@@ -67,7 +67,7 @@ export function ToursPage() {
 
   return (
     <div className="min-w-0">
-      <PageTitle title="Tours">Hire a TODA tricycle for a tour package, or book an LGU-certified local guide.</PageTitle>
+      <PageTitle title="Tours">Hire a tricycle for a tour package, or book an LGU-certified local guide.</PageTitle>
       <ToursTabs />
 
       <div className="grid items-start gap-6 xl:grid-cols-5">

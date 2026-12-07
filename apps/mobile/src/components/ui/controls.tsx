@@ -76,13 +76,14 @@ export function Button({
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
+export function Chip({ label, selected, disabled, onPress }: { label: string; selected?: boolean; disabled?: boolean; onPress?: () => void }) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
-      className={cn('min-h-10 justify-center rounded-full px-4', selected ? 'bg-primary' : 'border border-line bg-white')}>
+      accessibilityState={{ selected, disabled }}
+      className={cn('min-h-10 justify-center rounded-full px-4', selected ? 'bg-primary' : 'border border-line bg-white', disabled && 'opacity-40')}>
       <Text weight="semibold" className={cn('text-sm', selected ? 'text-white' : 'text-muted')}>
         {label}
       </Text>

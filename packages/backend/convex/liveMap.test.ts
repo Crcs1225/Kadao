@@ -10,7 +10,7 @@ describe("both sides live on the map", () => {
     const driver = await signInAs(t, "driver01");
     const other = await signInAs(t, "driver02");
     const driverProfile = (await driver.query(api.me.profile, {}))!;
-    const bookingId = await tourist.mutation(api.bookings.createRide, { pickup: "Terminal", destinationSlug: "patar", pickupAt: null });
+    const bookingId = await tourist.mutation(internal.bookings.createRide, { pickup: "Terminal", destinationSlug: "patar", pickupAt: null });
     const here = { bookingId, lat: 16.39, lng: 119.9 };
     // Before a driver accepts there is nobody to share with.
     await expect(tourist.mutation(api.bookings.shareMyLocation, here)).rejects.toThrow("trip_location_unavailable");

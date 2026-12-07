@@ -1,7 +1,8 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission, requireProfile } from "./lib/auth";
@@ -159,28 +160,43 @@ export const overview = query({
   },
 });
 
-/** Everyone holding credit, largest balance first, with how to contact them. */
+/** Everyone holding credit, largest balance first, with how to contact them (reads profiles by balance, not the ledger). */
 export const balances = query({
   args: { search: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "refund:process");
-    // Newest entries first: the first row per account is its latest activity.
-    const entries = await ctx.db.query("ledgerEntries").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).order("desc").take(5000);
-    const lastActivity = new Map<Id<"profiles">, number>();
-    for (const e of entries) if (!lastActivity.has(e.profileId)) lastActivity.set(e.profileId, e._creationTime);
+    const holders = await ctx.db.query("profiles").withIndex("by_tenantId_and_creditBalance", (q) => q.eq("tenantId", me.tenantId).gt("creditBalance", 0))
+      .order("desc").take(MAX_LIST + 1);
     const needle = args.search?.trim().toLowerCase();
     const rows = [];
-    for (const [profileId, at] of lastActivity) {
-      const balance = await availableCredit(ctx, profileId);
-      if (balance <= 0) continue;
-      const p = await ctx.db.get("profiles", profileId);
+    for (const p of holders.slice(0, MAX_LIST)) {
       const c = contact(p);
-      if (needle && ![c.name, c.phone ?? "", c.email ?? "", p?.username ?? ""].some((x) => x.toLowerCase().includes(needle))) continue;
-      const open = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", profileId)).filter((q) => q.eq(q.field("status"), "requested")).first();
-      rows.push({ profileId, ...c, balance, lastActivity: at, openRequestId: open?._id ?? null });
-      if (rows.length >= MAX_LIST) break;
+      if (needle && ![c.name, c.phone ?? "", c.email ?? "", p.username].some((x) => x.toLowerCase().includes(needle))) continue;
+      const open = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", p._id)).filter((q) => q.eq(q.field("status"), "requested")).first();
+      rows.push({ profileId: p._id, ...c, balance: p.creditBalance ?? 0, lastActivity: p.creditUpdatedAt ?? p._creationTime, openRequestId: open?._id ?? null });
     }
-    return { rows: rows.sort((a, b) => b.balance - a.balance), total: rows.reduce((sum, r) => sum + r.balance, 0), limited: entries.length >= 5000 };
+    return { rows, total: rows.reduce((sum, r) => sum + r.balance, 0), limited: holders.length > MAX_LIST };
+  },
+});
+
+/**
+ * One-time backfill of profiles.creditBalance for accounts whose credit predates it. Run from the
+ * Convex dashboard or CLI (`npx convex run refunds:backfillCreditBalances`); it continues on its own.
+ */
+export const backfillCreditBalances = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  returns: v.null(),
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query("profiles").paginate({ numItems: 200, cursor: cursor ?? null });
+    for (const p of page.page) {
+      if (p.creditBalance !== undefined) continue;
+      const latest = await ctx.db.query("ledgerEntries").withIndex("by_profileId", (q) => q.eq("profileId", p._id)).order("desc").first();
+      if (!latest) continue;
+      const balance = await availableCredit(ctx, p._id);
+      await ctx.db.patch("profiles", p._id, { creditBalance: balance, creditUpdatedAt: latest._creationTime });
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.refunds.backfillCreditBalances, { cursor: page.continueCursor });
+    return null;
   },
 });
 
@@ -304,3 +320,33 @@ export const recordCashout = idempotentMutation("refunds.recordCashout", {
     return requestId;
   },
 });
+
+/** At most ₱1,000 of promo credit at a time. */
+const PROMO_MAX = 100_000;
+
+/**
+ * Promo credit (for example a goodwill gesture after a bad trip). Only Kadao's booking fees can be paid
+ * with credit, and it can be cashed out like any credit, so the amount is capped. Audited; the
+ * customer is told.
+ */
+export const issuePromoCredit = idempotentMutation("refunds.issuePromoCredit", {
+  permission: "credit:issue_promo",
+  args: { account: v.string(), amount: v.number(), reason: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "credit:issue_promo");
+    const handle = args.account.trim().toLowerCase();
+    const customer = handle ? await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", handle)).unique() : null;
+    if (!customer || customer.tenantId !== me.tenantId || customer.suspended || !customer.roles.includes("tourist")) throw new ConvexError({ code: "profile_missing" });
+    if (customer._id === me._id) throw new ConvexError({ code: "own_cashout" });
+    if (!Number.isInteger(args.amount) || args.amount < 100 || args.amount > PROMO_MAX) throw new ConvexError({ code: "invalid_amount" });
+    const reason = cleanText(args.reason, "invalid_reason", 300, 3);
+    await appendCredit(ctx, { tenantId: me.tenantId, profileId: customer._id, kind: "credit_promo", amount: args.amount, ref: `promo:${me._id}` });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "credit.promo", entity: "profiles", entityId: customer._id, detail: `${peso(args.amount)}: ${reason}` });
+    await ctx.db.insert("notifications", {
+      tenantId: me.tenantId, profileId: customer._id, type: "system", title: "Kadao credit added",
+      body: `${peso(args.amount)} was added to your Kadao credit: ${reason}. It pays booking fees.`, bookingId: null, read: false,
+    });
+    return null;
+  },
+});
+

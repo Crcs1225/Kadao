@@ -23,6 +23,8 @@ export type Offer = {
   destinationName: string;
   fare: number;
   feeShare: number;
+  /** Private ride paid online: no cash fare; `feeShare` is the driver's whole pay from Kadao. */
+  prepaid?: boolean;
   touristFirstName: string;
 };
 
@@ -126,17 +128,19 @@ export function OfferSheet({
           </View>
           <View className="flex-row justify-between rounded-2xl bg-cream p-4">
             <View>
-              <Label>Cash fare</Label>
+              <Label>{offer.prepaid ? 'Your pay (from Kadao)' : 'Cash fare'}</Label>
               <Text weight="extrabold" className="text-2xl text-primary">
-                {pesoExact(offer.fare)}
+                {offer.prepaid ? pesoExact(offer.feeShare) : pesoExact(offer.fare)}
               </Text>
             </View>
-            <View className="items-end">
-              <Label>+ Fee share</Label>
-              <Text weight="extrabold" className="text-2xl text-success">
-                {pesoExact(offer.feeShare)}
-              </Text>
-            </View>
+            {offer.prepaid ? null : (
+              <View className="items-end">
+                <Label>+ Fee share</Label>
+                <Text weight="extrabold" className="text-2xl text-success">
+                  {pesoExact(offer.feeShare)}
+                </Text>
+              </View>
+            )}
           </View>
         </Card>
 

@@ -1,6 +1,7 @@
 import { BOLINAO_PILOT, canBookOnline, certificateValid, guideListable, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
 import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
+import { cleanDriverDetails, driverDetailsArgs } from "./lib/driverDetails";
 
 import { components } from "./_generated/api";
 import { env, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -18,6 +19,7 @@ import { demoPaymentsEnabled } from "./lib/gateway";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
 import { REPORT_CATEGORIES } from "./safety";
 import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";
+import { privateMediaUrl } from "./lib/privateMedia";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -69,7 +71,7 @@ export const platformHealth = query({
         return upcoming?.approvalRef && upcoming.effectiveFrom > onDate
           ? setup(`Version v${upcoming.version} is scheduled for ${upcoming.effectiveFrom}. Operations remain unavailable until then.`)
           : await feeScheduleInForce(ctx, tenant._id, onDate)
-            ? setup("Publish the initial operations settings with the TODA agreement reference.")
+            ? setup("Publish the initial operations settings with an approval reference.")
             : { status: "blocked", detail: "The first operations version requires an effective published fee schedule." };
       }),
       inspect("fees", "Kadao fees", async () => {
@@ -110,7 +112,7 @@ export const platformHealth = query({
         const terminal = await terminalSetup(ctx, tenant._id);
         switch (terminal.state) {
           case "missing_terminal":
-            return setup("No TODA terminal is configured for this town.", "create_terminal");
+            return setup("No terminal (driver base) is configured for this town.", "create_terminal");
           case "missing_queues":
             return setup("The terminal exists but is missing a ride or tour queue. Initialize the missing queues without changing existing lines.", "initialize_queues");
           case "invalid_queues":
@@ -591,18 +593,15 @@ const notifyAdmins = (ctx: MutationCtx, tenantId: Id<"tenants">, title: string, 
 
 export const createDriverAccount = mutation({
   args: {
-    username: v.string(), password: v.string(), name: v.string(), todaMemberNo: v.string(),
-    plate: v.string(), vehicle: v.union(v.literal("tricycle"), v.literal("motorbike")), hasSmartphone: v.boolean(),
+    username: v.string(), password: v.string(), name: v.string(), ...driverDetailsArgs,
   },
   returns: v.id("drivers"),
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "verification:manage");
     const username = args.username.trim().toLowerCase();
     const name = args.name.trim();
-    const todaMemberNo = args.todaMemberNo.trim().toUpperCase();
-    const plate = args.plate.trim().toUpperCase();
+    const details = cleanDriverDetails(args);
     if (!/^[a-z0-9_]{3,32}$/.test(username) || !name || name.length > 80 ||
-        !todaMemberNo || todaMemberNo.length > 40 || !plate || plate.length > 20 ||
         args.password.length < 12 || args.password.length > 72) {
       throw new ConvexError({ code: "invalid_driver_account" });
     }
@@ -624,8 +623,7 @@ export const createDriverAccount = mutation({
       tenantId, userId, username, name, phone: null, roles: ["driver"], activeRole: "driver", suspended: false,
     });
     const driverId = await ctx.db.insert("drivers", {
-      tenantId, profileId, todaMemberNo, plate, vehicle: args.vehicle,
-      vehicleDescription: args.vehicle === "tricycle" ? "Tricycle" : "Motorbike",
+      tenantId, profileId, ...details,
       status: "pending", hasSmartphone: args.hasSmartphone, yearsActive: 0, rating: 0, ratingCount: 0, tripCount: 0,
     });
     await audit(ctx, { tenantId, actorId: admin._id, action: "driver.create_account", entity: "drivers", entityId: driverId });
@@ -648,7 +646,7 @@ const matches = (search: string | undefined, ...values: (string | null)[]) => {
 
 async function driverRow(ctx: QueryCtx, d: Doc<"drivers">) {
   const p = await ctx.db.get("profiles", d.profileId);
-  return { _id: d._id, name: p?.name ?? "", username: p?.username ?? "", todaMemberNo: d.todaMemberNo, plate: d.plate, status: d.status, rating: d.rating, tripCount: d.tripCount, hasSmartphone: d.hasSmartphone };
+  return { _id: d._id, name: p?.name ?? "", username: p?.username ?? "", licenseNo: d.licenseNo ?? d.todaMemberNo ?? "", registrationNo: d.registrationNo ?? null, termsAccepted: d.termsAcceptedAt !== undefined, plate: d.plate, status: d.status, rating: d.rating, tripCount: d.tripCount, hasSmartphone: d.hasSmartphone };
 }
 
 export const driverPage = query({
@@ -661,7 +659,7 @@ export const driverPage = query({
       return status ? tenant.eq("status", status) : tenant;
     }).paginate(pageOptions(args.paginationOpts));
     const rows = await Promise.all(result.page.map((row) => driverRow(ctx, row)));
-    return { ...result, page: rows.filter((row) => matches(args.search, row.name, row.username, row.todaMemberNo, row.plate)) };
+    return { ...result, page: rows.filter((row) => matches(args.search, row.name, row.username, row.licenseNo, row.plate)) };
   },
 });
 
@@ -716,7 +714,13 @@ export const resortPage = query({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const result = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).paginate(pageOptions(args.paginationOpts));
-    return { ...result, page: result.page.map((row) => resortRow(row, args.onDate)) };
+    return {
+      ...result,
+      page: await Promise.all(result.page.map(async (row) => {
+        const owner = row.ownerId ? await ctx.db.get("profiles", row.ownerId) : null;
+        return { ...resortRow(row, args.onDate), owner: owner ? { name: owner.name, username: owner.username } : null };
+      })),
+    };
   },
 });
 
@@ -726,6 +730,34 @@ export const resorts = query({
     const me = await requirePermission(ctx, "verification:manage");
     const docs = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200);
     return docs.map((r) => resortRow(r, args.onDate));
+  },
+});
+
+/**
+ * Link a resort listing to its owner's Kadao account (by email or username). The account gets the
+ * resort role if it does not hold it yet; a previous owner is unlinked. Audited; the owner is told.
+ */
+export const assignResortOwner = mutation({
+  args: { resortId: v.id("resorts"), account: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const resort = await ctx.db.get("resorts", args.resortId);
+    if (!resort || resort.tenantId !== me.tenantId) throw new ConvexError({ code: "unknown_resort" });
+    const handle = args.account.trim().toLowerCase();
+    const owner = handle ? await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", handle)).unique() : null;
+    if (!owner || owner.tenantId !== me.tenantId || owner.suspended) throw new ConvexError({ code: "owner_account_not_found" });
+    if (owner._id === resort.ownerId) return null;
+    const other = await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", owner._id)).first();
+    if (other) throw new ConvexError({ code: "owner_has_resort", resort: other.name });
+    if (!owner.roles.includes("resort")) await ctx.db.patch("profiles", owner._id, { roles: [...owner.roles, "resort"] });
+    await ctx.db.patch("resorts", resort._id, { ownerId: owner._id });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.assign_owner", entity: "resorts", entityId: resort._id, detail: `${owner.username}${resort.ownerId ? ` (replaced ${resort.ownerId})` : ""}` });
+    await ctx.db.insert("notifications", {
+      tenantId: me.tenantId, profileId: owner._id, type: "system", title: "Your resort listing is ready",
+      body: `You now manage ${resort.name} on Kadao. Switch to your resort account to set rooms, rates and photos.`, bookingId: null, read: false,
+    });
+    return null;
   },
 });
 
@@ -813,7 +845,7 @@ async function reportRow(ctx: QueryCtx, r: Doc<"reports">) {
     category: r.category, categoryLabel: REPORT_CATEGORIES[r.category as keyof typeof REPORT_CATEGORIES]?.label ?? r.category,
     driverId: r.driverId, driverName: driverProfile?.name ?? "", plate: driver?.plate ?? "", driverStatus: driver?.status ?? null,
     reporterFirstName: reporter?.name.split(" ")[0] ?? "Tourist", tripCode: booking?.tripCode ?? null,
-    photoUrls: (await Promise.all(r.photoIds.map((id) => ctx.storage.getUrl(id)))).filter((u): u is string => u !== null),
+    photoUrls: (await Promise.all(r.photoIds.map((id) => privateMediaUrl(ctx, id)))).filter((u): u is string => u !== null),
   };
 }
 

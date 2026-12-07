@@ -22,6 +22,8 @@ const app = defineApp({
     DEMO_STAFF_PASSWORD: v.optional(v.string()),
     /** Clerk Backend API key: lets "Delete my account" also delete the person's Clerk sign-in. */
     CLERK_SECRET_KEY: v.optional(v.string()),
+    /** 32+ random characters: signs short-lived links to private files (claim and report photos, permits). */
+    MEDIA_URL_SECRET: v.optional(v.string()),
   },
 });
 app.use(auth);

@@ -22,7 +22,7 @@ const dashboardLabels: Record<Role, string> = {
   resort: "Resort dashboard",
   restaurant: "Restaurant dashboard",
   guide: "Guide dashboard",
-  toda_dispatcher: "TODA dispatcher",
+  toda_dispatcher: "Dispatcher",
   lgu_viewer: "LGU dashboard",
   accountant: "Accountant dashboard",
 };

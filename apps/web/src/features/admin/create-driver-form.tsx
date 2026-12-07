@@ -34,9 +34,11 @@ function DriverAccountDialog({ onClose }: { onClose: () => void }) {
       username,
       name: String(values.get("name")),
       password: String(values.get("password")),
-      todaMemberNo: String(values.get("todaMemberNo")),
+      licenseNo: String(values.get("licenseNo")),
+      registrationNo: String(values.get("registrationNo")),
       plate: String(values.get("plate")),
-      vehicle: values.get("vehicle") === "motorbike" ? "motorbike" : "tricycle",
+      vehicle: "tricycle",
+      seats: Number(values.get("seats") ?? 4),
       hasSmartphone: values.has("hasSmartphone"),
     }))) {
       form.reset();
@@ -59,8 +61,12 @@ function DriverAccountDialog({ onClose }: { onClose: () => void }) {
             <span className="text-xs font-normal text-muted">3–32 letters, numbers, or underscores.</span>
           </label>
           <label className="grid gap-1 text-sm font-semibold">
-            TODA member number
-            <input name="todaMemberNo" className={field} maxLength={40} required />
+            Driver&apos;s license number
+            <input name="licenseNo" className={field} maxLength={20} required />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            OR/CR number
+            <input name="registrationNo" className={field} maxLength={30} required />
           </label>
           <label className="grid gap-1 text-sm font-semibold">
             Plate number
@@ -70,8 +76,13 @@ function DriverAccountDialog({ onClose }: { onClose: () => void }) {
             Vehicle
             <select name="vehicle" className={field}>
               <option value="tricycle">Tricycle</option>
-              <option value="motorbike">Motorbike</option>
+              <option value="motorbike" disabled>Motorcycle (coming soon)</option>
+              <option value="car" disabled>Car (coming soon)</option>
             </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">
+            Passenger seats
+            <input name="seats" type="number" min={1} max={20} defaultValue={4} className={field} required />
           </label>
           <label className="grid gap-1 text-sm font-semibold">
             Starter password

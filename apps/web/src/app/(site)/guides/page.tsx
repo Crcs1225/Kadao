@@ -5,7 +5,7 @@ import { GuidesPage } from "@/features/site/guides-page";
 
 export const metadata: Metadata = { alternates: { canonical: "/guides" },
   title: "Guides · Kadao",
-  description: "Book an LGU-certified local guide in Bolinao, and read how to get around with the TODA and stay safe.",
+  description: "Book an LGU-certified local guide in Bolinao, and read how to get around by private tricycle and stay safe.",
 };
 
 export default function Page() {

@@ -24,7 +24,7 @@ async function driverOnDuty(t: TestBackend, username = "driver01") {
 const home = (c: Client) => c.query(api.dispatch.driverHome, { onDate: today() });
 
 async function payRide(tourist: Client, destinationSlug = "patar") {
-  const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug, pickup: "Terminal", pickupAt: null });
+  const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug, pickup: "Terminal", pickupAt: null });
   await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
   return bookingId;
 }
@@ -179,7 +179,9 @@ describe("D-08 resorts", () => {
     await expect(owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId })).rejects.toThrow(/pickup_already_requested/);
 
     expect((await home(driver)).offer).toMatchObject({ bookingId: pickupId, rotation: "ride", destinationName: "Patar Seaside Cottages" });
-    expect(await tourist.query(api.bookings.get, { bookingId: pickupId })).toMatchObject({ status: "offering", requestedByResort: true, payment: { method: "resort" } });
+    const pickup = await tourist.query(api.bookings.get, { bookingId: pickupId });
+    // Priced at Kadao's ride rates and paid in full by the resort: no cash for the driver to collect.
+    expect(pickup).toMatchObject({ status: "offering", requestedByResort: true, quote: { prepaid: true }, charter: { tripType: "one_way" }, payment: { method: "resort", amount: pickup.quote.total } });
     // The resort paid the fee: cancelling does not turn it into the tourist's credit.
     await tourist.mutation(api.bookings.cancel, { bookingId: pickupId });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
@@ -297,13 +299,13 @@ describe("D-10 admin", () => {
     const tourist = await signInAs(t, "tourist");
     const superAdmin = await signInAs(t, "superadmin");
     const rideFee = async () => (await tourist.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate: today(), destinationSlug: "patar" })).bookingFee;
-    const old = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    const old = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     const { version } = await superAdmin.mutation(api.fees.propose, { effectiveFrom: today(), fees, reason: "Pilot review with the LGU" });
     // A draft is not used until it is published.
     expect(await rideFee()).toBe(pesos(10));
     await superAdmin.mutation(api.fees.approve, { version, resolutionRef: "SB Res. 2026-50" });
     expect(await rideFee()).toBe(pesos(15));
-    const fresh = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    const fresh = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     expect((await tourist.query(api.bookings.get, { bookingId: old })).quote.bookingFee).toBe(pesos(10));
     expect((await tourist.query(api.bookings.get, { bookingId: fresh })).quote.bookingFee).toBe(pesos(15));
   });
@@ -447,7 +449,7 @@ describe("D-11 LGU dashboard", () => {
     const tourist = await signInAs(t, "tourist");
     await driverOnDuty(t);
     await payRide(tourist);
-    await tourist.mutation(api.bookings.createRide, { destinationSlug: "falls", pickup: "Terminal", pickupAt: null }); // unpaid: not counted
+    await tourist.mutation(internal.bookings.createRide, { destinationSlug: "falls", pickup: "Terminal", pickupAt: null }); // unpaid: not counted
     const lgu = await signInAs(t, "lgu");
     const d = await lgu.query(api.lgu.dashboard, { onDate: today() });
     expect(d.fareTable).toMatchObject({ version: 1, approvalRef: "DEMO-EXAMPLE" });
@@ -503,7 +505,7 @@ describe("D-12 ratings and cancellation credit", () => {
     const first = await payRide(tourist);
     await tourist.mutation(api.bookings.cancel, { bookingId: first, refundTo: "credit" });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(10));
-    const second = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    const second = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId: second, method: "gcash" })).toMatchObject({ status: "paid", creditApplied: pesos(10), charged: 0 });
     expect((await tourist.query(api.bookings.get, { bookingId: second })).payment?.method).toBe("credit");
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
@@ -712,7 +714,7 @@ describe("week-3 second review fixes", () => {
   it("automatic credit checkout never charges the method when the credit is gone", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     await expect(tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash", creditOnly: true })).rejects.toThrow(/credit_insufficient/);
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("pending_payment");
     expect(await t.run((ctx) => ctx.db.query("payments").collect())).toEqual([]);
@@ -830,7 +832,7 @@ describe("week-3 third review fixes", () => {
   it("an unpaid booking cannot be paid long after its pickup time", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(Date.now() + 31 * 60 * 1000);

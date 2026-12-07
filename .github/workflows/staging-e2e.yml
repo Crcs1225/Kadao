@@ -1,0 +1,66 @@
+# Staging tests (e2e/): whole journeys through the staging backend as each role, and every page of
+# the web app opened in a browser by the account that uses it. Runs after each staging deploy (from
+# ci.yml), every morning, and by hand (Actions → Staging tests → Run workflow). Never against production.
+name: Staging tests
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: Commit that kadao.vercel.app must serve before the tests start
+        type: string
+        required: false
+    secrets:
+      STAGING_STAFF_PASSWORD:
+        required: true
+  workflow_dispatch:
+  schedule:
+    # 06:40 Manila time.
+    - cron: "40 22 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  # Staging and its demo accounts are shared: one run at a time.
+  group: staging-e2e
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: Staging tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+      KADAO_E2E_STAFF_PASSWORD: ${{ secrets.STAGING_STAFF_PASSWORD }}
+      KADAO_E2E_EXPECTED_RELEASE: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release || github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm install -g npm@11.6.1
+
+      - run: npm ci
+
+      - name: Install the browser
+        run: npx -w @kadao/e2e playwright install --with-deps chromium
+
+      - name: Run the staging tests
+        run: npm run test:staging
+
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-test-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 14

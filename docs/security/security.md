@@ -49,16 +49,19 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 | Restaurant owners manage only their own listing and menu | `restaurant:manage_listing`; every write looks up the owner's restaurant from the session, another restaurant's dish is reported as not found; listings are public only after admin approval (`verification:manage`, audited) |
 | Resorts cannot set their own tier | Tier is computed from `business_permits` verified by admin |
 | Only a super admin opens the data console | `data:browse` / `data:edit` (only `super_admin`); the web proxy also refuses `/admin/data` for other roles |
-| Nobody can grant themselves super admin | Granted only by the internal mutation `data:grantSuperAdmin` (dashboard or CLI); logged as `role.grant` |
+| Nobody can grant themselves super admin | Granted by the internal mutation `data:grantSuperAdmin` (dashboard or CLI; logged as `role.grant`), or by an existing super admin's email invitation (decided 2026-12-07): the invitee accepts with that verified email through Clerk, the inviter must still be an active super admin, and it is audited (`user.invite_sent`, `user.invite_accepted`). A super admin who joined by invitation can remove only the access they granted themselves |
 | Data console never edits money, trips or records | Writes only to reference tables (`data.ts` `TABLES` with `fields`); ledger, payments, audit log, bookings, offers, queues are read-only; deletes refused while a row is still used |
 | Cash-outs never edit credit directly | `refund:process` (admin, super admin, accountant); only `debit_cash_refund` ledger rows via `refunds.ts`, amount ≤ balance, transfer reference required, audited; account numbers shown only to refund staff and masked in the activity log |
 | Sales are read-only reports | `sales:view` (admin, super admin); no mutation in `convex/sales.ts`; payment references are shown shortened |
 | Admins read the activity log; nobody edits it | `audit:view` (admin, super admin); no mutation writes to `auditLog` except `audit()` |
+| Onboarding records | A driver or guide account without a record registers its own details as **pending** (`dispatch.registerDriver`, `guides.register`); only the admin approves. Resort owners are linked by the admin (`admin.assignResortOwner`, audited) |
 | Who manages whose account | Admins manage every account except admins and super admins; the super admin also manages (suspends, renames) admins; nobody manages a super admin or their own account (`canManage` in `adminUsers.ts`) |
 | Only the super admin resets demo data | `demo:reset` is a super-admin permission; the web proxy also refuses `/admin/demo` for other roles; still needs `DEMO_MODE=true` on the deployment |
 | Privileged demo logins never use the shared demo password on a hosted demo | Admin, super admin, LGU and accountant demo accounts use `DEMO_STAFF_PASSWORD` (or are not created); their one-click buttons are left out of production builds |
 | A changed payout account cannot redirect money quietly | `payouts.setAccount` holds payouts 48 h after a change (`payout_account_on_hold`) and notifies the owner and admins |
 | Browser hardening | Headers in `apps/web/next.config.ts`: `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`, HSTS, `nosniff`, a strict referrer policy and a permissions policy. A script-src CSP needs nonces first (Clerk, Convex, Next inline scripts) |
+
+**Script CSP trade-off (recorded 2026-12-07).** The web app sends no `script-src` policy yet. A strict one needs a fresh nonce per request (made in `middleware.ts` and passed to Next, Clerk and Convex), and in Next.js a nonce makes every page render on each request: no static pages and no CDN caching, so pages are slower and hosting costs more. Until launch traffic shows what that costs, cross-site scripting is held off by: React escaping everything it renders, no `dangerouslySetInnerHTML` anywhere in `apps/web/src`, no third-party scripts besides Clerk, and the CSP directives above (no plugins, no framing, no `<base>` or form hijacking). Revisit before the public launch, or at once if a page ever needs to render HTML from users or a new third-party script is added.
 
 ## Data protection
 
@@ -75,6 +78,7 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 - No card or wallet credentials touch our servers; hosted checkout only.
 - Webhooks: verify signature, check amount and currency against our `payments` row, idempotent on provider reference.
 - Refunds can only target the original payment account recorded by the provider.
+- **Manual QR payments (until a gateway, decided 2026-12-07):** customers pay Kadao's own GCash or Maya QR and send the wallet reference. Nothing is paid until an admin (`payment:confirm`) finds the money in the wallet and confirms; the server, never the client, computes the amount due, and a confirmation whose amount no longer matches is refused (`manual_payment_amount_changed`). A reference number can pay only one booking (a rejected one can be sent again). Only the Super Admin (`payment:configure`) changes the QR codes, and every change, confirmation and rejection is in the audit log. Payment screenshots are private files (signed, expiring links for the admin only). Risk to watch: a customer sending a fake reference; the admin must match the amount and reference in the wallet app, not trust the screenshot.
 
 ## Secrets
 

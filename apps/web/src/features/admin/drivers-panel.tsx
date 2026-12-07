@@ -53,7 +53,7 @@ export function DriversPanel() {
         <thead className={adminTableHeader}>
           <tr>
             <th scope="col" className="px-5 py-4 sm:px-8">Driver</th>
-            <th scope="col" className="px-4 py-4">TODA no. / plate</th>
+            <th scope="col" className="px-4 py-4">License / plate</th>
             <th scope="col" className="px-4 py-4">Status</th>
             <th scope="col" className="px-4 py-4">Rating</th>
             <th scope="col" className="px-5 py-4 text-right sm:px-8">Actions</th>
@@ -67,7 +67,7 @@ export function DriversPanel() {
                 {!d.hasSmartphone ? <span className="ml-1 text-xs text-warning">· no smartphone</span> : null}
               </td>
               <td className="px-4 py-4">
-                <span className="whitespace-nowrap">{d.todaMemberNo}</span> · <span className="whitespace-nowrap">{d.plate}</span>
+                <span className="whitespace-nowrap">{d.licenseNo}</span> · <span className="whitespace-nowrap">{d.plate}</span>
               </td>
               <td className="px-4 py-4">
                 <Pill tone={DRIVER_TONE[d.status]}>{d.status}</Pill>

@@ -26,7 +26,7 @@ describe("D-02 sign-in and profiles", () => {
   it("signed-out callers get null profile and cannot book", async () => {
     const t = await seededBackend();
     expect(await t.query(api.me.profile, {})).toBeNull();
-    await expect(t.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null })).rejects.toThrow();
+    await expect(t.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null })).rejects.toThrow();
   });
 
   it("a user cannot switch to a role they do not hold", async () => {
@@ -52,7 +52,7 @@ describe("D-03 ride booking", () => {
         });
       });
       await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
-      const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt });
+      const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt });
       await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "maya" });
       await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
       const offers = () => t.run(async (ctx) => ctx.db.query("offers").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).take(2));
@@ -76,7 +76,7 @@ describe("D-03 ride booking", () => {
   it("a scheduled ride is started only by its own job, with one 'Finding your driver' notice", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: Date.now() + 60 * 60 * 1000 });
+    const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: Date.now() + 60 * 60 * 1000 });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
 
     // Pickup time has passed, but the scheduled job has not run yet when a driver checks in.
@@ -96,16 +96,16 @@ describe("D-03 ride booking", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const args = { destinationSlug: "patar", pickup: "Terminal", pickupAt: null };
-    const bookingId = await tourist.mutation(api.bookings.createRide, args);
-    await tourist.mutation(api.bookings.createRide, args);
-    await tourist.mutation(api.bookings.createRide, args);
+    const bookingId = await tourist.mutation(internal.bookings.createRide, args);
+    await tourist.mutation(internal.bookings.createRide, args);
+    await tourist.mutation(internal.bookings.createRide, args);
     await t.run(async (ctx) => {
       const { _id, _creationTime, ...booking } = (await ctx.db.get("bookings", bookingId))!;
       for (let n = 0; n < 21; n++) {
         await ctx.db.insert("bookings", { ...booking, status: "cancelled", tripCode: `TEST-${n}` });
       }
     });
-    await expect(tourist.mutation(api.bookings.createRide, args)).rejects.toThrow(/too_many_unpaid/);
+    await expect(tourist.mutation(internal.bookings.createRide, args)).rejects.toThrow(/too_many_unpaid/);
   });
 
   it("includes more than a thousand legacy ledger entries and checkpoints the next debit", async () => {
@@ -118,7 +118,7 @@ describe("D-03 ride booking", () => {
       await ctx.db.insert("ledgerEntries", { ...entry, amount: pesos(2), ref: "past-old-limit" });
     });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(12));
-    const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" })).toMatchObject({ charged: 0, creditApplied: pesos(10) });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(2));
   });
@@ -126,7 +126,7 @@ describe("D-03 ride booking", () => {
   it("TC-D-03-01 server quote: ₱50 fare + ₱10 fee = ₱60", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const id = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Poblacion TODA Terminal", pickupAt: null });
+    const id = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Poblacion TODA Terminal", pickupAt: null });
     const b = await tourist.query(api.bookings.get, { bookingId: id });
     expect(b).toMatchObject({ status: "pending_payment", destinationName: "Patar Beach" });
     expect(b.quote).toMatchObject({ fare: pesos(50), bookingFee: pesos(10), total: pesos(60) });
@@ -136,7 +136,7 @@ describe("D-03 ride booking", () => {
   it("TC-D-03-02 a failed mock payment leaves the booking pending", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const id = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    const id = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash", simulateFailure: true })).toEqual({ status: "failed" });
     expect((await tourist.query(api.bookings.get, { bookingId: id })).status).toBe("pending_payment");
   });
@@ -144,7 +144,7 @@ describe("D-03 ride booking", () => {
   it("paying the fee moves the booking to offering and charges only the fee", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const id = await tourist.mutation(api.bookings.createRide, { destinationSlug: "falls", pickup: "Terminal", pickupAt: null });
+    const id = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "falls", pickup: "Terminal", pickupAt: null });
     const paid = await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "maya" });
     expect(paid).toMatchObject({ status: "paid", charged: pesos(10), creditApplied: 0 });
     expect((await tourist.query(api.bookings.get, { bookingId: id })).status).toBe("offering");
@@ -153,12 +153,12 @@ describe("D-03 ride booking", () => {
   it("TC-D-12-02 cancelling for credit credits the fee, and the credit pays the next booking fee", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const first = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    const first = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId: first, method: "gcash" });
     expect(await tourist.mutation(api.bookings.cancel, { bookingId: first, refundTo: "credit" })).toMatchObject({ credited: pesos(10), toMethod: 0 });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(10));
 
-    const second = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    const second = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId: second, method: "gcash" })).toMatchObject({ charged: 0, creditApplied: pesos(10) });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
   });
@@ -167,7 +167,7 @@ describe("D-03 ride booking", () => {
     const t = await seededBackend();
     const alice = await signInAs(t, "tourist");
     const bob = await signUpTourist(t, "bob@example.com");
-    const id = await alice.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+    const id = await alice.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     await expect(bob.query(api.bookings.get, { bookingId: id })).rejects.toThrow(/booking_not_found/);
     expect(await bob.query(api.bookings.mine, {})).toHaveLength(0);
   });
@@ -177,7 +177,7 @@ describe("D-03 ride booking", () => {
     const tourist = await signInAs(t, "tourist");
     const [tour] = await tourist.query(api.catalog.tours, { tenantSlug: "bolinao" });
     const pickup = { pickup: "Terminal", pickupAt: Date.now() - 30_000 };
-    await expect(tourist.mutation(api.bookings.createRide, { ...pickup, destinationSlug: "patar" })).rejects.toThrow(/advance_booking_unavailable/);
+    await expect(tourist.mutation(internal.bookings.createRide, { ...pickup, destinationSlug: "patar" })).rejects.toThrow(/advance_booking_unavailable/);
     await expect(tourist.mutation(api.tours.book, { ...pickup, tourId: tour!._id })).rejects.toThrow(/advance_booking_unavailable/);
   });
 
@@ -185,13 +185,13 @@ describe("D-03 ride booking", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     await expect(
-      tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: Date.now() + 3 * 24 * 3600 * 1000 }),
+      tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: Date.now() + 3 * 24 * 3600 * 1000 }),
     ).rejects.toThrow(/advance_booking_unavailable/);
   });
 
   it("a driver cannot create tourist bookings", async () => {
     const t = await seededBackend();
     const driver = await signInAs(t, "driver02");
-    await expect(driver.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null })).rejects.toThrow(/forbidden/);
+    await expect(driver.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null })).rejects.toThrow(/forbidden/);
   });
 });

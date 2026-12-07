@@ -57,7 +57,7 @@ export function ResortsScreen() {
                 </View>
                 <Text className="text-xs text-muted">{s.roomName ? `${s.roomName} · ${s.checkIn} → ${s.checkOut}` : s.message}</Text>
                 {s.reply ? <Text className="text-sm text-ink">Reply: “{s.reply}”</Text> : null}
-                {s.pickupBookingId ? <Text className="text-xs text-primary">The resort booked a TODA pick-up for you. See Trips.</Text> : null}
+                {s.pickupBookingId ? <Text className="text-xs text-primary">The resort booked a pick-up for you. See Trips.</Text> : null}
               </Card>
             ))}
             {status === 'CanLoadMore' || status === 'LoadingMore' ? (

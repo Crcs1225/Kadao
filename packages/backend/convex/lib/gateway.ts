@@ -23,6 +23,19 @@ export function demoPaymentsEnabled() {
   return env.DEMO_MODE === "true" || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(env.CONVEX_CLOUD_URL ?? "");
 }
 
+/** A confirmed QR payment: what the customer sent and the wallet's reference number. */
+export type ManualCharge = { amount: number; reference: string };
+
+/**
+ * The customer sent `amount` by QR. If their credit changed since, the amount due now differs and the
+ * payment cannot be matched: the admin rejects it and the customer pays again.
+ */
+export function assertManualAmount(manual: ManualCharge, due: number) {
+  if (manual.amount !== due) throw new ConvexError({ code: "manual_payment_amount_changed", due, sent: manual.amount });
+}
+
+export const manualReference = (method: string, manual: ManualCharge) => `QR-${method.toUpperCase()}-${manual.reference}`;
+
 export async function chargeWithSplit(ctx: MutationCtx, input: {
   tenantId: Id<"tenants">;
   profileId: Id<"profiles">;
@@ -33,15 +46,18 @@ export async function chargeWithSplit(ctx: MutationCtx, input: {
   kadaoFee: number;
   code: string;
   simulateFailure?: boolean;
+  /** A QR payment an admin confirmed (manualPayments.ts): the money already reached Kadao's wallet. */
+  manual?: ManualCharge;
 }) {
   const credit = await spendableCredit(ctx, input.profileId);
   const { creditApplied, charged } = splitCheckout({ businessShare: input.businessShare, kadaoFee: input.kadaoFee, credit });
-  if (charged > 0 && !demoPaymentsEnabled()) throw new ConvexError({ code: "payment_provider_unavailable" });
-  if (input.simulateFailure) return { status: "failed" as const };
+  if (input.manual) assertManualAmount(input.manual, charged);
+  else if (charged > 0 && !demoPaymentsEnabled()) throw new ConvexError({ code: "payment_provider_unavailable" });
+  if (input.simulateFailure && !input.manual) return { status: "failed" as const };
   if (creditApplied > 0) {
     await appendCredit(ctx, { tenantId: input.tenantId, profileId: input.profileId, kind: "debit_checkout", amount: creditApplied, ref: input.subject.id });
   }
-  const reference = `DEMO-${input.method.toUpperCase()}-${input.code}`;
+  const reference = input.manual ? manualReference(input.method, input.manual) : `DEMO-${input.method.toUpperCase()}-${input.code}`;
   const chargeId = await ctx.db.insert("gatewayCharges", {
     tenantId: input.tenantId, profileId: input.profileId, subject: input.subject, business: input.business, method: input.method,
     charged, creditApplied, businessShare: input.businessShare, kadaoFee: input.kadaoFee, status: "held", refunded: 0, reference,

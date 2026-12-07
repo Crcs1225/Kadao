@@ -3,6 +3,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { notify } from "./booking";
+import { manualPaymentWaiting } from "./manualPayment";
 import { offerNext, scheduleDispatchDeadline } from "./dispatch";
 import { DAY_MS, localDate } from "./time";
 
@@ -51,7 +52,11 @@ export async function assertUnpaidLimit(ctx: MutationCtx, touristId: Id<"profile
     .withIndex("by_touristId_and_status", (q) => q.eq("touristId", touristId).eq("status", "pending_payment"))
     .take(queue.maxUnpaidBookings + 20);
   const now = Date.now();
-  const expired = unpaid.filter((booking) => unpaidExpiresAt(booking, queue.payWithinMinutes) <= now);
+  const expired = [];
+  for (const booking of unpaid) {
+    // A QR payment waiting for the admin keeps the booking alive (it was paid in time).
+    if (unpaidExpiresAt(booking, queue.payWithinMinutes) <= now && !(await manualPaymentWaiting(ctx, booking._id))) expired.push(booking);
+  }
   if (unpaid.length - expired.length >= queue.maxUnpaidBookings) throw new ConvexError({ code: "too_many_unpaid" });
   for (const booking of expired) await ctx.db.patch("bookings", booking._id, { status: "cancelled" });
 }
@@ -89,8 +94,8 @@ export async function startDispatch(ctx: MutationCtx, booking: Doc<"bookings">) 
     booking,
     "Finding your driver",
     booking.kind === "tour"
-      ? "Your service fee is paid. We're offering your tour to the next TODA driver in the tour line."
-      : "Your booking fee is paid. We're offering your ride to the next TODA driver in line.",
+      ? "Your service fee is paid. We're offering your tour to the next driver in the tour line."
+      : "Your booking fee is paid. We're offering your ride to the next driver in line.",
   );
   await offerNext(ctx, booking._id);
 }

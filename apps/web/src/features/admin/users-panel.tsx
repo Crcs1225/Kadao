@@ -235,7 +235,7 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
           </Card>
           {user.roles.includes("driver") ? (
             <LinkedRecord title="Driver" href="/admin/drivers" action="Open Driver Queue">
-              {user.driver ? <p>{user.driver.todaMemberNo} · {user.driver.plate} · <span className="capitalize">{user.driver.status}</span></p> : <p>No driver record linked.</p>}
+              {user.driver ? <p>{user.driver.licenseNo} · {user.driver.plate} · <span className="capitalize">{user.driver.status}</span></p> : <p>No driver record linked.</p>}
             </LinkedRecord>
           ) : null}
           {user.roles.includes("guide") ? (

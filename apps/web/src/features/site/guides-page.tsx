@@ -15,8 +15,8 @@ import { Loading } from "@/components/ui/loading";
 const GETTING_AROUND = [
   {
     icon: Car,
-    title: "Ride with the TODA",
-    body: "Tricycles wait in line at the Poblacion TODA terminal. When you book in Kadao, the next driver in line gets your ride, so nobody skips the queue.",
+    title: "Ride privately",
+    body: "Book a private tricycle in Kadao at least two hours ahead. You see the full price first and pay online; the driver takes no other passengers.",
   },
   {
     icon: Banknote,

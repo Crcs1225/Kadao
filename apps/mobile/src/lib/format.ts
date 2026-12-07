@@ -26,6 +26,9 @@ export function shortDateTime(ms: number) {
 }
 
 const MESSAGES: Record<string, string> = {
+  driver_already_registered: "Your driver details are already on file.",
+  invalid_driver_account: "Check the license, OR/CR and plate numbers.",
+  guide_already_registered: "Your guide profile is already set up.",
   claim_escalation_closed: "It is too late to take this claim to Kadao.",
   account_needs_staff: "Driver, guide and business accounts are closed by Kadao. Contact Kadao to close yours.",
   account_has_active_bookings: "Finish or cancel your rides, orders, stays, tours and events that are still under way first.",
@@ -108,7 +111,7 @@ const MESSAGES: Record<string, string> = {
   no_restaurant_listing: "Create your restaurant listing first.",
   no_settings_in_force: "Bookings are not open yet for this day. Try again later.",
   no_show_wait: "Wait 15 minutes from pickup time or assignment, whichever is later.",
-  no_terminal: "The TODA terminal is not set up yet.",
+  no_terminal: "The terminal is not set up yet.",
   not_a_guide: "This account is not a guide account.",
   not_an_assisted_trip: "This trip is run by the driver in the app, not by the dispatcher.",
   order_not_found: "This order no longer exists.",
@@ -118,20 +121,35 @@ const MESSAGES: Record<string, string> = {
   payment_not_found: "The payment for this booking was not found.",
   payment_not_refundable: "This payment was already released or refunded.",
   payment_provider_unavailable: "Online wallet payments are currently unavailable.",
+  ride_too_soon: "Book at least two hours ahead (the time is set by Kadao). Choose a later pickup.",
+  vehicle_coming_soon: "This vehicle is coming soon. Choose a tricycle for now.",
+  invalid_rate_card: "Some rates are out of range. Check the highlighted values.",
+  rate_card_changed: "Someone published new rates meanwhile. Reload the page and make your changes again.",
+  manual_payments_unavailable: "QR payments are not set up for this wallet. Choose another wallet.",
+  invalid_payment_reference: "Enter the reference number from your wallet receipt (6 to 40 letters or numbers).",
+  manual_payment_pending: "Your QR payment is waiting for Kadao to confirm it. Wait for the confirmation first.",
+  nothing_to_pay: "Your Kadao credit covers this. Confirm with credit instead.",
+  payment_reference_used: "That reference number was already used for another payment. Check your wallet receipt.",
+  payment_already_reviewed: "This payment was already confirmed or rejected.",
+  manual_payment_not_payable: "This booking can no longer be paid (it was cancelled or already paid). Reject the payment and send the money back.",
+  manual_payment_amount_changed: "The amount due changed since the customer paid (their credit changed). Reject it so they can pay the new amount.",
+  invalid_account_name: "Enter the account name (2 to 80 characters).",
+  invalid_account_number: "Enter the wallet's mobile number.",
+  qr_code_required: "Upload the QR code image.",
   pickup_already_requested: "A pick-up was already requested for this guest.",
   pickup_needs_confirmed_booking: "Confirm the booking before requesting a pick-up.",
   pickup_only_on_check_in_day: "A pick-up can only be requested on the guest's check-in day.",
   pickup_requires_guest_account: "The guest needs a Kadao account for a pick-up request.",
-  queue_missing: "The queue is not set up yet. Ask the TODA dispatcher.",
+  queue_missing: "The queue is not set up yet. Ask the dispatcher.",
   refund_not_open: "This request was already answered.",
   report_too_long: "Keep the report under 1,000 characters.",
   request_expired: "The scheduled start time has passed.",
   request_not_found: "This request is no longer open.",
-  resort_has_no_fare_zone: "This resort has no TODA fare zone set. Ask the admin.",
+  resort_has_no_fare_zone: "This resort has no map location or area set. Ask the admin.",
   restaurant_exists: "This account already has a restaurant listing.",
   review_not_found: "Review not found.",
   ride_quote_changed: "The fare changed. Review the updated price before continuing.",
-  ride_route_unavailable: "This route has no approved fare for the selected date.",
+  ride_route_unavailable: "Rides between these places are not available. Choose other places.",
   rider_not_found: "Choose one of your active riders for this delivery.",
   role_not_held: "Your account does not have that role.",
   settings_version_not_found: "That settings version was not found.",
@@ -168,8 +186,8 @@ const MESSAGES: Record<string, string> = {
   username_missing: "This account has no email or username. Contact Kadao.",
   verified_email_required: "Verify your email address first, then sign in again.",
   invite_unavailable: "This invitation is unavailable. Ask your Kadao administrator for help.",
-  advance_booking_unavailable: 'Advance booking opens after the pilot. You can book for today or tomorrow.',
-  unknown_destination: 'That destination is not on the TODA fare table.',
+  advance_booking_unavailable: 'That day is too far ahead. Choose a closer day.',
+  unknown_destination: 'That place is not available for rides.',
   invalid_guest_contact: "Enter a valid phone number or an HTTPS Facebook or Messenger link.",
   invalid_pickup: 'Please enter where we should pick you up.',
   already_paid: 'This booking is already paid.',
@@ -202,7 +220,7 @@ const MESSAGES: Record<string, string> = {
   wrong_trip_code: 'Wrong trip code. Ask the tourist to show the code in their app.',
   cannot_start: 'This trip can no longer be started.',
   cannot_end: 'This trip is not in progress.',
-  driver_not_approved: 'Your driver account is not approved yet (TODA + admin).',
+  driver_not_approved: 'Your driver account is not approved yet. The Kadao admin is checking it.',
   not_a_driver: 'This account is not a driver account.',
   forbidden: 'This account cannot do that.',
   trip_code_locked: 'Too many wrong trip codes. Wait 10 minutes and ask the tourist to show the code in their app.',
@@ -235,6 +253,9 @@ const MESSAGES: Record<string, string> = {
 /** User-facing message for a Convex error thrown with `{ code }`. */
 /** The message for a backend error code (for codes a query returns rather than throws). */
 export const messageForCode = (code: string) => MESSAGES[code] ?? 'Something went wrong. Please try again.';
+
+/** The message for an error code the server returned as data (not thrown). */
+export const codeMessage = (code: string) => MESSAGES[code] ?? 'Something went wrong. Please try again.';
 
 export function errorMessage(e: unknown): string {
   if (e instanceof ConvexError && typeof e.data === 'object' && e.data && 'code' in e.data) {

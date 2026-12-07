@@ -107,7 +107,7 @@ export function SalesOverview({ days, compact = false }: { days: SalesRange; com
           <ChartCard title="Top destinations and tours" hint="By net booking fees.">
             {data.top.length ? <BarChart format={peso} items={data.top.map((row) => ({ label: row.label, value: row.netFees }))} /> : <p className="text-sm text-muted">No paid bookings in this range.</p>}
           </ChartCard>
-          <ChartCard title="Cash outside Kadao" hint="Paid in cash at the trip or tour. Shown for reconciliation with TODA and guides; not Kadao revenue.">
+          <ChartCard title="Cash outside Kadao" hint="Paid in cash at the trip or tour (older cash-fare rides, agreed extras, guides). Shown for reconciliation; not Kadao revenue.">
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-muted">Fares and overtime to drivers</dt><dd className="mt-1 text-xl font-bold tabular-nums">{peso(t.cashToDrivers)}</dd></div>
               <div className="rounded-2xl bg-slate-50 p-4"><dt className="text-muted">Completed guide tours</dt><dd className="mt-1 text-xl font-bold tabular-nums">{peso(data.guideCash)}</dd></div>

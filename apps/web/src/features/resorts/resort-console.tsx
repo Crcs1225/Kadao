@@ -27,7 +27,7 @@ import { StayOwnerTools } from "./stay-owner-tools";
 export type ResortSection = "bookings" | "calendar" | "rooms" | "reviews" | "listing";
 
 const PICKUP_STATUS: Record<string, string> = {
-  offering: "Finding a TODA driver",
+  offering: "Finding a driver",
   accepted: "Driver on the way",
   in_progress: "On the way to you",
   completed: "Arrived",
@@ -35,7 +35,7 @@ const PICKUP_STATUS: Record<string, string> = {
 };
 
 const HEADERS: Record<ResortSection, { title: string; summary: string }> = {
-  bookings: { title: "Bookings", summary: "Answer guest requests and inquiries, follow confirmed stays and TODA pick-ups." },
+  bookings: { title: "Bookings", summary: "Answer guest requests and inquiries, follow confirmed stays and driver pick-ups." },
   calendar: { title: "Calendar", summary: "Booked, closed and free units per room and night. Close nights for repairs or private use." },
   rooms: { title: "Rooms & Rates", summary: "Room types, rates, how many of each, and stay promotions." },
   reviews: { title: "Guests & Reviews", summary: "What guests wrote about their stay, and your public replies." },
@@ -195,13 +195,13 @@ function BookingsPage({ d }: { d: Dashboard }) {
                     <td className="px-3 py-4 font-bold text-ink">{r.guestName ?? r.guestFirstName}{r.depositPaid && <span className="block text-xs font-normal text-success">Deposit paid</span>}{r.guestPhone && <a href={`tel:${r.guestPhone.replace(/[^+0-9]/g, "")}`} className="block text-xs font-normal text-primary">{r.guestPhone}</a>}{r.guestFacebook && <a href={r.guestFacebook} target="_blank" rel="noopener noreferrer" className="block text-xs font-normal text-primary underline">Facebook or Messenger</a>}</td>
                     <td className="px-3 py-4">{r.roomName ?? "Room"}</td><td className="whitespace-nowrap px-3 py-4">{r.checkIn}</td><td className="whitespace-nowrap px-3 py-4">{r.checkOut}</td>
                     <td className="px-3 py-4"><Pill tone={r.completedAt !== null ? "success" : r.checkOut <= today ? "warning" : "primary"}>{r.completedAt !== null ? "Completed" : r.checkOut <= today ? "Ready to complete" : "Confirmed"}</Pill></td>
-                    <td className="px-3 py-4">{r.completedAt !== null ? <span className="text-muted">?</span> : r.checkOut <= today ? <button type="button" disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <button type="button" disabled={pending !== null} className={btn.soft} onClick={() => act(r._id, () => requestPickup({ resortBookingId: r._id }))}>Request TODA pick-up</button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}</td>
+                    <td className="px-3 py-4">{r.completedAt !== null ? <span className="text-muted">?</span> : r.checkOut <= today ? <button type="button" disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <button type="button" disabled={pending !== null} className={btn.soft} onClick={() => act(r._id, () => requestPickup({ resortBookingId: r._id }))}>Request a pick-up</button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}</td>
                   </tr>)}</tbody>
                 </table>
               </TableScroll>
             )}
             <LoadOlder status={confirmedPage.status} onLoad={() => confirmedPage.loadMore(15)} label="Show older stays" />
-            <p className="mt-3 text-xs text-muted">A pick-up goes to the next TODA driver in line, from the terminal to your resort. The booking fee is charged to your resort.</p>
+            <p className="mt-3 text-xs text-muted">A pick-up is a private ride from the terminal to your resort at Kadao&apos;s ride rates, offered to the next driver at once. The full price is charged to your resort; the guest and driver handle no cash.</p>
           </Section>
 
           {declined.length > 0 ? (
@@ -229,7 +229,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
               ))}
             </ol>
           </Section>
-          <Section variant="admin" title="Active TODA pick-ups" count={activePickups.length}>
+          <Section variant="admin" title="Active pick-ups" count={activePickups.length}>
             {activePickups.length === 0 ? <p className="text-sm text-muted">No pick-ups are under way.</p> : (
               <ul className="divide-y divide-line">
                 {activePickups.map((r) => (
