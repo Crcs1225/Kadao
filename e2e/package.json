@@ -1,0 +1,20 @@
+{
+  "name": "@kadao/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:staging": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kadao/backend": "*",
+    "@kadao/core": "*",
+    "convex": "^1.51.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^20",
+    "typescript": "~6.0.3"
+  }
+}

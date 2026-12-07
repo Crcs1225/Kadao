@@ -23,7 +23,7 @@ Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`. Scope = package
 
 ## Releases
 
-- Staging: a push to `sandbox` deploys the backend to dev Convex, then checks that every function the apps call is deployed (`scripts/check-deployed-functions.mjs`). Vercel builds `sandbox` (its production branch) with the dev environment.
+- Staging: a push to `sandbox` deploys the backend to dev Convex, then checks that every function the apps call is deployed (`scripts/check-deployed-functions.mjs`). Vercel builds `sandbox` (its production branch) with the dev environment. When kadao.vercel.app serves the new commit, the staging tests run (see `docs/guidelines/testing.md`).
 - Production: a push to `main` deploys production Convex, triggers the Netlify build, runs the same function check and the live smoke test. See [netlify-deploy.md](../demo/netlify-deploy.md).
 - Mobile: EAS Build; internal track for TODA testers, then production. OTA updates (EAS Update) only for JS-only fixes; anything touching native modules needs a new build.
 - Tag releases `mobile-vX.Y.Z`, `web-YYYY.MM.DD`.
