@@ -4,7 +4,7 @@ Owner: product · Last reviewed: 2026-12-06 · Status: Accepted
 
 What the app does today, by who uses it. The roadmap phase files hold the specs (AC and TCs); this page is the short map. Update it in the same PR as a feature.
 
-**Apps:** one web app (public site, tourist dashboard and every console) and one phone app for tourists, drivers and guides. The phone app is **paused** (2026-12-06): it builds and its tests run, but device checks wait in the [launch checklist §9](../roadmap/launch-checklist.md). **Payments** run on a demo gateway: GCash, Maya and card are simulated until a real provider is connected (C-08).
+**Apps:** one web app (public site, tourist dashboard and every console) and one phone app for tourists, drivers and guides. The phone app is **paused** (2026-12-06): it builds and its tests run, but device checks wait in the [launch checklist §9](../roadmap/launch-checklist.md). **Payments:** until a real provider is connected (C-08), customers pay by **Kadao's own GCash or Maya QR** (decided 2026-12-07). At checkout they scan the QR, send the exact amount, and enter the wallet's reference number (a screenshot is optional). An admin checks the wallet and confirms, which pays the booking exactly as a gateway payment would, or rejects with a reason. A booking with a QR payment waiting does not expire and cannot be cancelled until it is checked. Refunds "to the original method" are sent back by hand from Kadao's wallet. Demo deployments without QR codes still simulate GCash, Maya and card.
 
 ## Public site (no sign-in)
 
@@ -20,7 +20,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 - **Late driver:** after the expected travel time plus grace, ask for another driver or cancel.
 - **Cancel and refunds:** a cancelled ride's fee goes back to the GCash or Maya it was paid with, or to Kadao credit if the tourist chooses; credit used comes back as credit.
 - **Tours:** browse tour packages and book them (offered to drivers through the tour rotation); overtime confirmed in the app.
-- **Stays:** browse resorts, rooms and availability, request or book a stay with an online deposit, promotions, cancel, ask for a deposit refund, review after the stay, request a driver pick-up through the resort.
+- **Stays:** browse resorts, rooms and availability, request or book a stay with an online deposit (due within 24 hours of the place confirming, a tenant setting; unpaid stays are then cancelled and the dates freed), promotions, cancel, ask for a deposit refund, review after the stay, request a driver pick-up through the resort.
 - **Restaurants:** browse menus, pre-order (dine-in, pickup or delivery) and pay online, follow the kitchen phases, cancel before cooking, event inquiries with a deposit, refund claims with photos (taken to Kadao within 7 days of a decline).
 - **Guides:** browse accredited guides, request a guide for a date, see requests.
 - **Wallet:** Kadao credit balance and history; cash-out requests to GCash, Maya or bank.
@@ -56,6 +56,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 ## Admin (web console)
 
 - Dashboard, analytics and sales (net booking fees, refunds, Kadao revenue, driver fee share; exports).
+- QR payments: confirm or reject what customers say they sent (amount, wallet, reference, screenshot), with the confirmed and rejected history.
 - Refunds (cash-out queue, record cash-outs, balances, cancellations), promo credit (up to ₱1,000, audited), payouts to restaurants and resorts (send, pause), drivers' fee-share settlements (recorded with a reference), stay refund requests.
 - Driver queue and verification, guides, resorts (tiers, permits), restaurants (approval).
 - Disputes (escalated restaurant claims), incidents and safety reports, SOS log.
@@ -63,7 +64,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 
 ## Super admin (web console)
 
-- Everything the admin has, plus: publishing fare tables (with the recorded LGU approval reference for official TODA fares) and Kadao fees, beta invitations by email for any role (accepted through a verified Clerk sign-in; access can be removed), service launch controls, Platform Health (setup prerequisites and backend readiness), the data console (browse tables, edit reference data), suspending admins, and resetting demo data (demo deployments only).
+- Everything the admin has, plus: publishing fare tables (with the recorded LGU approval reference for official TODA fares) and Kadao fees, beta invitations by email for any role (accepted through a verified Clerk sign-in; access can be removed), service launch controls, Kadao's GCash and Maya QR codes (account name, number and QR image; changes are audited), Platform Health (setup prerequisites and backend readiness), the data console (browse tables, edit reference data), suspending admins, and resetting demo data (demo deployments only).
 
 ## LGU viewer (web console)
 

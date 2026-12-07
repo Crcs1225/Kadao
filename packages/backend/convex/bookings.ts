@@ -10,10 +10,11 @@ import { addRefunds, cancelReturnLeg, NO_REFUND, notify, refundRide, refundSente
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
 import { dispatchWaiting, giveTripBack, notifyDriver, offerNext, recordDriverStrike } from "./lib/dispatch";
 import { appendCredit, spendableCredit } from "./lib/ledger";
-import { demoPaymentsEnabled } from "./lib/gateway";
+import { assertManualAmount, demoPaymentsEnabled, manualReference, type ManualCharge } from "./lib/gateway";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { configToday, fareTableFor, settingsInForce, tourCutoffFor, requireOpenService } from "./lib/tenant";
 import { idempotentMutation } from "./lib/idempotency";
+import { manualPaymentWaiting } from "./lib/manualPayment";
 import { localDate } from "./lib/time";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
@@ -153,7 +154,7 @@ async function returnLegOf(ctx: QueryCtx, bookingId: Id<"bookings">) {
 /**
  * Demo checkout: pays the booking fee (never the fare — that is cash to the driver).
  * Credit is applied first. `simulateFailure` lets the demo show a failed payment.
- * Phase 1 replaces this with the payment aggregator + webhook.
+ * Without a gateway, the tourist pays by QR instead and an admin confirms (manualPayments.ts).
  */
 export const payBookingFee = idempotentMutation("bookings.payBookingFee", {
   args: {
@@ -165,23 +166,42 @@ export const payBookingFee = idempotentMutation("bookings.payBookingFee", {
   },
   handler: async (ctx, args) => {
     const { me, booking } = await ownBooking(ctx, args.bookingId);
+    return await payRideFee(ctx, me, booking, args);
+  },
+});
+
+/** What the tourist pays now for a ride or tour (both legs of a two-way ride), after their credit. */
+export async function rideAmountDue(ctx: QueryCtx, me: Doc<"profiles">, booking: Doc<"bookings">) {
+  const returnLeg = await returnLegOf(ctx, booking._id);
+  const legs = returnLeg?.status === "pending_payment" ? [booking, returnLeg] : [booking];
+  const totalFee = legs.reduce((sum, b) => sum + b.quote.bookingFee + b.quote.deposit, 0);
+  const credit = await spendableCredit(ctx, me._id);
+  return { legs, totalFee, credit, due: totalFee - Math.min(credit, totalFee) };
+}
+
+/** Pays a ride's fee(s): from the demo checkout, or when an admin confirms the tourist's QR payment. */
+export async function payRideFee(ctx: MutationCtx, me: Doc<"profiles">, booking: Doc<"bookings">, args: {
+  method: "gcash" | "maya"; simulateFailure?: boolean; creditOnly?: boolean; manual?: ManualCharge;
+}) {
     if (booking.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
     // Paying hours later would send a driver to a pickup time that is long past (and an old quote).
+    // A QR payment was sent in time (checked when it was submitted); the admin may confirm it later.
     const { queue } = await configToday(ctx, booking.tenantId);
-    if (Date.now() >= unpaidExpiresAt(booking, queue.payWithinMinutes)) throw new ConvexError({ code: "booking_expired" });
+    if (!args.manual && Date.now() >= unpaidExpiresAt(booking, queue.payWithinMinutes)) throw new ConvexError({ code: "booking_expired" });
 
-    const returnLeg = await returnLegOf(ctx, booking._id);
-    const legs = returnLeg?.status === "pending_payment" ? [booking, returnLeg] : [booking];
-    const totalFee = legs.reduce((sum, b) => sum + b.quote.bookingFee + b.quote.deposit, 0);
-    let credit = await spendableCredit(ctx, me._id);
+    const amounts = await rideAmountDue(ctx, me, booking);
+    const { legs, totalFee, due } = amounts;
+    let credit = amounts.credit;
     // The credit was spent elsewhere since the app checked: nothing is written, the tourist chooses again.
     if (args.creditOnly && credit < totalFee) throw new ConvexError({ code: "credit_insufficient" });
-    if (credit < totalFee && !demoPaymentsEnabled()) {
+    if (args.manual) assertManualAmount(args.manual, due);
+    else if (credit < totalFee && !demoPaymentsEnabled()) {
       throw new ConvexError({ code: "payment_provider_unavailable" });
     }
-    const reference = `DEMO-${args.method.toUpperCase()}-${booking.tripCode}`;
+    const referenceFor = (code: string) => args.manual ? manualReference(args.method, args.manual) : `DEMO-${args.method.toUpperCase()}-${code}`;
+    const reference = referenceFor(booking.tripCode);
 
-    if (args.simulateFailure && totalFee > credit) {
+    if (args.simulateFailure && !args.manual && totalFee > credit) {
       await ctx.db.insert("payments", { tenantId: booking.tenantId, bookingId: booking._id, profileId: me._id, method: args.method, amount: totalFee - Math.min(credit, totalFee), creditApplied: 0, reference, status: "failed" });
       return { status: "failed" as const };
     }
@@ -198,20 +218,19 @@ export const payBookingFee = idempotentMutation("bookings.payBookingFee", {
       }
       await ctx.db.insert("payments", {
         tenantId: leg.tenantId, bookingId: leg._id, profileId: me._id, method: toCharge === 0 ? "credit" : args.method,
-        amount: toCharge, creditApplied, reference: `DEMO-${args.method.toUpperCase()}-${leg.tripCode}`, status: "paid",
+        amount: toCharge, creditApplied, reference: referenceFor(leg.tripCode), status: "paid",
       });
       charged += toCharge;
       creditUsed += creditApplied;
       if (leg._id !== booking._id) {
         // The way back is always scheduled for its own pickup time.
         await ctx.db.patch("bookings", leg._id, { status: "offering", dispatchScheduled: true });
-        await ctx.scheduler.runAt(leg.pickupAt!, internal.bookings.dispatchScheduledRide, { bookingId: leg._id });
+        await ctx.scheduler.runAt(Math.max(leg.pickupAt!, Date.now()), internal.bookings.dispatchScheduledRide, { bookingId: leg._id });
       }
     }
     await dispatchPaidOutbound(ctx, booking);
     return { status: "paid" as const, reference, creditApplied: creditUsed, charged, legs: legs.length };
-  },
-});
+}
 
 async function dispatchPaidOutbound(ctx: MutationCtx, booking: Doc<"bookings">) {
 
@@ -268,6 +287,8 @@ export const cancel = mutation({
     if (booking.status !== "pending_payment" && booking.status !== "offering") {
       throw new ConvexError({ code: "cannot_cancel", status: booking.status });
     }
+    // The tourist sent a QR payment: the admin confirms (then it is refunded like any payment) or rejects it first.
+    if (booking.status === "pending_payment" && await manualPaymentWaiting(ctx, booking._id)) throw new ConvexError({ code: "manual_payment_pending" });
     let refund = NO_REFUND;
     await ctx.db.patch("bookings", booking._id, { status: "cancelled" });
     if (booking.status === "offering") {

@@ -78,6 +78,7 @@ export const CONSOLES: ConsoleInfo[] = [
       "Set queue rules: accept window, free skips, tour rotation",
       "Reports, incidents, disputes and suspensions",
       "Payouts to restaurants and resorts, drivers' fee shares and promo credit",
+      "Confirm customers' GCash and Maya QR payments; the Super Admin sets the QR codes",
     ],
   },
   {

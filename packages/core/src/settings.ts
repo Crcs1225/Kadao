@@ -58,6 +58,7 @@ export const OPS_SETTINGS: readonly OpsSetting[] = [
   { group: "restaurants", key: "claimEscalateHours", section: REST, label: "Claims: take to Kadao within", hint: "Hours after a decline (or after the restaurant's answer time ran out) that the customer can still ask Kadao to decide.", unit: "hours", min: 24, max: 720 },
   { group: "restaurants", key: "inPersonConfirmHours", section: REST, label: "Claims: refunded in person closes after", hint: "Unless the customer disputes it first.", unit: "hours", min: 1, max: 336 },
   { group: "fees", key: "depositPercent", section: "Stays", label: "Default stay deposit", hint: "For places that have not set their own deposit.", unit: "percent", min: 0, max: 100 },
+  { group: "stays", key: "payWithinHours", section: "Stays", label: "Time to pay the deposit", hint: "Hours after the place confirms; an unpaid stay is then cancelled and the dates freed.", unit: "hours", min: 1, max: 72 },
   { group: "stays", key: "settleDays", section: "Stays", label: "Release stay deposits after", hint: "Days after check-out a held deposit goes to the place.", unit: "days", min: 0, max: 14 },
   { group: "guides", key: "bookAheadDays", section: "Guides", label: "Book a guide up to", hint: "Days ahead a guide can be requested.", unit: "days", min: 7, max: 180 },
   { group: "guides", key: "maxGroup", section: "Guides", label: "Largest group", hint: "Most people on one guided tour.", unit: "count", min: 1, max: 50 },

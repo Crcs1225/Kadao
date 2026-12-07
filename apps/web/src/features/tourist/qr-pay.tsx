@@ -1,0 +1,135 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import type { Id } from "@kadao/backend/dataModel";
+import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
+import { Check, Clock, ImageUp, QrCode, XCircle } from "lucide-react";
+import { useRef, useState } from "react";
+
+import { errorText, UserFacingError } from "@/lib/errors";
+import { manilaDateTime, pesoExact } from "@/lib/format";
+
+import { button, ErrorNote } from "./tourist-ui";
+
+/** What a QR payment pays for (same shape as the backend's manualPaymentSubject). */
+export type QrSubject =
+  | { kind: "booking"; id: Id<"bookings"> }
+  | { kind: "stay"; id: Id<"resortBookings"> }
+  | { kind: "restaurantOrder"; id: Id<"restaurantOrders"> }
+  | { kind: "event"; id: Id<"restaurantEvents"> };
+
+const MAX_PROOF = 5 * 1024 * 1024;
+
+/** The wallets Kadao takes QR payments on (undefined while loading, empty when not set up). */
+export function useQrAccounts() {
+  return useQuery(api.manualPayments.options, {});
+}
+
+/**
+ * Pay by QR (decided 2026-12-07, until a gateway is connected): scan Kadao's GCash or Maya QR, pay the
+ * amount shown, then send the wallet's reference number. An admin confirms it; the page updates by itself.
+ */
+export function QrPay({ subject, amount }: { subject: QrSubject; amount: number }) {
+  const accounts = useQrAccounts();
+  const latest = useQuery(api.manualPayments.forSubject, { subject });
+  const submit = useMutation(api.manualPayments.submit);
+  const uploadMedia = useConvexAction(api.media.upload);
+  const [method, setMethod] = useState<"gcash" | "maya" | null>(null);
+  const [reference, setReference] = useState("");
+  const [proof, setProof] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  if (!accounts || latest === undefined) return null;
+  if (latest?.status === "submitted") {
+    return (
+      <div role="status" className="rounded-3xl border border-warning/40 bg-warning/10 p-5 text-sm text-ink">
+        <p className="flex items-center gap-2 font-bold"><Clock size={18} aria-hidden /> Waiting for Kadao to confirm your payment</p>
+        <p className="mt-2">{pesoExact(latest.amount)} by {latest.method === "gcash" ? "GCash" : "Maya"}, reference <strong>{latest.reference}</strong>, sent {manilaDateTime(latest.submittedAt)}.</p>
+        <p className="mt-2 text-muted">We check the wallet and confirm, usually within minutes during the day. Your booking is held while we check. This page updates by itself.</p>
+      </div>
+    );
+  }
+
+  const account = accounts.find((a) => a.method === method) ?? accounts[0]!;
+  const chosen = account.method;
+
+  async function send() {
+    if (sending) return;
+    setError(null);
+    setSending(true);
+    try {
+      let proofId: Id<"_storage"> | undefined;
+      if (proof) {
+        if (!proof.type.startsWith("image/") || proof.size > MAX_PROOF) throw new UserFacingError("Choose a screenshot (image) under 5 MB.");
+        proofId = await uploadMedia({ purpose: "payment_proof", bytes: await proof.arrayBuffer(), mime: proof.type });
+      }
+      await submit({ subject, method: chosen, reference, ...(proofId ? { proofId } : {}) });
+      setReference("");
+      setProof(null);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      {latest?.status === "rejected" ? (
+        <div role="alert" className="rounded-3xl border border-danger/30 bg-danger/5 p-4 text-sm text-ink">
+          <p className="flex items-center gap-2 font-bold text-danger"><XCircle size={18} aria-hidden /> Your last payment was not confirmed</p>
+          <p className="mt-1">{latest.reason}</p>
+          <p className="mt-1 text-muted">Check the reference number and send it again. If money left your wallet, contact us through Help with a screenshot.</p>
+        </div>
+      ) : null}
+      {accounts.length > 1 ? (
+        <fieldset className="min-w-0">
+          <legend className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">Pay with</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {accounts.map((a) => (
+              <label key={a.method} className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-3xl border bg-white px-4 focus-within:ring-2 focus-within:ring-primary ${chosen === a.method ? "border-primary ring-2 ring-primary/20" : "border-line"}`}>
+                <input type="radio" name="qr-method" value={a.method} checked={chosen === a.method} onChange={() => setMethod(a.method)} className="sr-only" />
+                <span className={`flex size-10 items-center justify-center rounded-xl font-extrabold text-white ${a.method === "gcash" ? "bg-primary" : "bg-success"}`}>{a.name[0]}</span>
+                <span className="flex-1 font-bold text-ink">{a.name}</span>
+                {chosen === a.method ? <span className="flex size-6 items-center justify-center rounded-full bg-primary text-white"><Check size={14} aria-hidden /></span> : null}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
+
+      <div className="grid items-center gap-5 rounded-3xl bg-cream p-5 sm:grid-cols-[auto_minmax(0,1fr)]">
+        {account.qrUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a Convex storage URL, not a static asset
+          <img src={account.qrUrl} alt={`Kadao ${account.name} QR code`} width={176} height={176} className="mx-auto size-44 rounded-2xl bg-white object-contain p-2" />
+        ) : (
+          <span className="mx-auto flex size-44 items-center justify-center rounded-2xl bg-white text-muted"><QrCode size={48} aria-hidden /></span>
+        )}
+        <ol className="list-decimal space-y-2 pl-5 text-sm text-ink">
+          <li>Open {account.name} and scan this QR, or send to <strong>{account.accountNumber}</strong> ({account.accountName}).</li>
+          <li>Send exactly <strong className="text-lg">{pesoExact(amount)}</strong>.</li>
+          <li>Copy the reference number from the receipt and enter it below.</li>
+        </ol>
+      </div>
+
+      <label className="block text-sm font-semibold text-ink">
+        {account.name} reference number
+        <input value={reference} onChange={(e) => setReference(e.target.value)} inputMode="text" autoComplete="off" maxLength={40} placeholder="e.g. 5012 345 678901"
+          className="mt-1 h-12 w-full rounded-2xl border border-line bg-white px-4 text-base outline-none focus:ring-2 focus:ring-primary/20" />
+      </label>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => { setProof(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+        <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-white px-4 font-semibold text-ink" onClick={() => fileInput.current?.click()}>
+          <ImageUp size={16} aria-hidden /> {proof ? proof.name.slice(0, 28) : "Add a screenshot (optional)"}
+        </button>
+        {proof ? <button type="button" className="text-muted underline" onClick={() => setProof(null)}>Remove</button> : null}
+      </div>
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      <button type="button" disabled={sending || reference.trim().length < 6} onClick={() => void send()} className={`${button.primary} w-full`}>
+        {sending ? "Sending…" : `I paid ${pesoExact(amount)}: send for confirmation`}
+      </button>
+    </div>
+  );
+}

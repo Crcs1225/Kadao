@@ -83,6 +83,8 @@ export interface TenantConfig {
   stays: {
     /** A paid stay deposit still held this many days after check-out is released to the place. */
     settleDays: number;
+    /** Hours after the place confirms that the guest has to pay the deposit (decided 2026-12-07: 24). */
+    payWithinHours: number;
   };
   guides: {
     bookAheadDays: number;
@@ -105,7 +107,7 @@ export const OPS_DEFAULTS = {
     cookWindowMinutes: 180, noShowGraceMinutes: 30, eventMaxDaysAhead: 180, eventSettleDays: 2,
     claimWindowHours: 48, claimAnswerHours: 48, claimEscalateHours: 168, inPersonConfirmHours: 72,
   },
-  stays: { settleDays: 2 },
+  stays: { settleDays: 2, payWithinHours: 24 },
   guides: { bookAheadDays: 60, maxGroup: 20 },
   refunds: { cashOutsBeforeFlag: 2 },
 } as const satisfies { [G in "queue" | "restaurants" | "stays" | "guides" | "refunds"]: Partial<TenantConfig[G]> };
