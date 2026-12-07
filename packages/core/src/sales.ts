@@ -5,15 +5,16 @@ import type { Centavos } from "./money";
  * online, fare included, and the driver's share is paid out to them; older cash-fare trips report the
  * fare only so the totals can be reconciled.
  *
- * A booking's online fee can end in four ways:
+ * A booking's online payment can end in three ways:
  * - pending: paid, the trip is still open (not earned yet);
- * - earned: the trip was completed, or the tourist did not show (the fee is kept and split);
- * - refunded: cancelled, the fee went back to the tourist (to GCash or Maya, or as credit if they chose it);
- * - kept: cancelled, but the fee was paid by a resort for its guest (never refunded to the tourist).
+ * - earned: the trip was completed, or the tourist did not show (the money is kept and split);
+ * - refunded: cancelled, the money went back to the tourist (to GCash or Maya, or as credit if they chose it).
+ * A resort pick-up is billed to the resort only once it is earned (businessDeductions), so a cancelled
+ * one was never collected and counts as unpaid.
  */
 
 export type SaleMethod = "gcash" | "maya" | "credit" | "resort";
-export type SaleState = "unpaid" | "pending" | "earned" | "refunded" | "kept";
+export type SaleState = "unpaid" | "pending" | "earned" | "refunded";
 export type SaleBookingStatus = "pending_payment" | "offering" | "accepted" | "in_progress" | "completed" | "cancelled" | "no_show";
 
 export interface SaleInput {
@@ -45,7 +46,7 @@ export const driverFeeShareOf = (q: { driverShare: Centavos; fare: Centavos; pre
 
 export function saleState(s: SaleInput): SaleState {
   if (!s.payment) return "unpaid";
-  if (s.status === "cancelled") return s.payment.method === "resort" ? "kept" : "refunded";
+  if (s.status === "cancelled") return s.payment.method === "resort" ? "unpaid" : "refunded";
   if (s.status === "completed" || s.status === "no_show") return "earned";
   return "pending";
 }
@@ -66,7 +67,7 @@ export interface SalesTotals {
   netFees: Centavos;
   /** Fees on trips still open: not earned yet. */
   pendingFees: Centavos;
-  /** Kadao's part of earned fees, plus fees kept on cancelled resort pick-ups. */
+  /** Kadao's part of earned bookings: its part of the fee plus its commission. */
   platformRevenue: Centavos;
   /** Drivers' part of earned fees (fee-share payouts). */
   driverFeeShare: Centavos;
@@ -81,16 +82,14 @@ const emptyTotals = (): SalesTotals => ({
   paidBookings: 0, feesCharged: 0, collectedOnline: 0, paidWithCredit: 0, paidByResorts: 0, refunded: 0, netFees: 0,
   pendingFees: 0, platformRevenue: 0, driverFeeShare: 0, cashToDrivers: 0,
   byMethod: { gcash: 0, maya: 0, credit: 0, resort: 0 },
-  byState: { pending: 0, earned: 0, refunded: 0, kept: 0 },
+  byState: { pending: 0, earned: 0, refunded: 0 },
   byKind: { ride: { bookings: 0, netFees: 0, platformRevenue: 0 }, tour: { bookings: 0, netFees: 0, platformRevenue: 0 } },
 });
 
 /** Revenue Kadao keeps from one sale (0 until earned). */
 export function saleRevenue(s: SaleInput): Centavos {
   const state = saleState(s);
-  if (state === "earned") return s.platformShare;
-  if (state === "kept") return feeValue(s.payment!);
-  return 0;
+  return state === "earned" ? s.platformShare : 0;
 }
 
 export function summarizeSales(sales: readonly SaleInput[]): SalesTotals {

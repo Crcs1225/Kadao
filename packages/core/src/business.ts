@@ -77,7 +77,8 @@ export interface StatementCharge {
   /** The payout that paid this charge out, if any. */
   payoutId?: string | null;
 }
-export interface StatementDeduction { chargeId: string; amount: Centavos; status: "pending" | "deducted" }
+/** A claim refund owed on a charge, or (no charge) a resort pick-up. Paid-direct deductions are left out of statements. */
+export interface StatementDeduction { chargeId?: string; amount: Centavos; status: "pending" | "deducted" }
 
 /**
  * What a business earned from one charge once it was released: its share minus what was refunded
@@ -95,7 +96,7 @@ export function chargeEarned(c: StatementCharge, deductedOnCharge: Centavos): Ce
  */
 export function businessStatement(charges: readonly StatementCharge[], deductions: readonly StatementDeduction[], payouts: readonly { amount: Centavos }[]) {
   const byCharge = new Map<string, number>();
-  for (const d of deductions) byCharge.set(d.chargeId, (byCharge.get(d.chargeId) ?? 0) + d.amount);
+  for (const d of deductions) if (d.chargeId) byCharge.set(d.chargeId, (byCharge.get(d.chargeId) ?? 0) + d.amount);
   let earned = 0, held = 0, unpaid = 0;
   for (const c of charges) {
     if (c.status === "held") held += c.businessShare;
@@ -127,7 +128,7 @@ export const addPayout = (before: PaidTotals, payout: PaidTotals): PaidTotals =>
  */
 export function runningStatement(paid: PaidTotals, unpaid: readonly StatementCharge[], pendingDeductions: readonly StatementDeduction[], held: Centavos) {
   const byCharge = new Map<string, number>();
-  for (const d of pendingDeductions) byCharge.set(d.chargeId, (byCharge.get(d.chargeId) ?? 0) + d.amount);
+  for (const d of pendingDeductions) if (d.chargeId) byCharge.set(d.chargeId, (byCharge.get(d.chargeId) ?? 0) + d.amount);
   const unpaidEarned = unpaid.reduce((s, c) => s + chargeEarned(c, byCharge.get(c.id) ?? 0), 0);
   const owed = pendingDeductions.reduce((s, d) => s + d.amount, 0);
   const earned = paid.gross + unpaidEarned;

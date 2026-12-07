@@ -177,18 +177,26 @@ export interface CharterQuote {
   fare: Centavos;
   bookingFee: Centavos;
   total: Centavos;
-  /** What the driver is paid (weekly, by Kadao): the fare plus their part of the booking fee. */
+  /** What the driver is paid (weekly, by Kadao): the fare less Kadao's commission, plus their part of the booking fee. */
   driverShare: Centavos;
   platformShare: Centavos;
   terms: CharterTerms;
 }
 
-/** The full price, paid online to Kadao before the ride (decided 2026-12-07). */
-export function quoteCharter(card: RateCard, vehicle: VehicleType, trip: TripType, km: number, fees: { bookingFee: Centavos; driverShareOfBookingFee: Centavos }): CharterQuote {
+/** Kadao's commission on a fare (rounded up to the centavo, so it always covers the gateway's percent). */
+export const rideCommission = (fare: Centavos, bps: number): Centavos => Math.ceil((fare * bps) / 10_000);
+
+/**
+ * The full price, paid online to Kadao before the ride (decided 2026-12-07). The tourist pays the fare
+ * plus the booking fee; Kadao keeps its part of the fee and its commission on the fare, and pays the
+ * driver the rest.
+ */
+export function quoteCharter(card: RateCard, vehicle: VehicleType, trip: TripType, km: number, fees: { bookingFee: Centavos; driverShareOfBookingFee: Centavos; rideCommissionBps?: number }): CharterQuote {
   const { fare, terms } = charterFare(card, vehicle, trip, km);
   const driverShareOfFee = Math.min(fees.driverShareOfBookingFee, fees.bookingFee);
+  const commission = rideCommission(fare, fees.rideCommissionBps ?? 0);
   return {
     fare, bookingFee: fees.bookingFee, total: fare + fees.bookingFee,
-    driverShare: fare + driverShareOfFee, platformShare: fees.bookingFee - driverShareOfFee, terms,
+    driverShare: fare - commission + driverShareOfFee, platformShare: fees.bookingFee - driverShareOfFee + commission, terms,
   };
 }

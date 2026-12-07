@@ -5,7 +5,8 @@ import { mutation } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
 import { notify } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
-import { fareTableFor, settingsInForce, settingsVersionOf, requireOpenService } from "./lib/tenant";
+import { settingsInForce, settingsVersionOf, requireOpenService } from "./lib/tenant";
+import { rateCardFor } from "./rideRates";
 import { localDate } from "./lib/time";
 
 /**
@@ -27,7 +28,7 @@ export const book = mutation({
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
     await assertUnpaidLimit(ctx, me._id, (await settingsInForce(ctx, tenant, localDate(now))).config.queue);
     const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, pickupDay);
-    const table = await fareTableFor(ctx, tenant._id, pickupDay);
+    const { version: rateVersion } = await rateCardFor(ctx, tenant._id);
     const fee = config.fees.tourServiceFee;
     const terminal = await terminalForTenant(ctx, tenant._id);
 
@@ -48,7 +49,7 @@ export const book = mutation({
         total: tour.price + fee,
         driverShare: tour.price,
         platformShare: fee,
-        fareTableVersion: table.version,
+        fareTableVersion: rateVersion,
         settingsVersion,
       },
       driverId: null,

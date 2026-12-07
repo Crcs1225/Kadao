@@ -37,6 +37,11 @@ describe("private charter pricing", () => {
     expect(driverFeeShareOf({ ...q, prepaid: false })).toBe(pesos(5));
   });
 
+  it("Kadao's commission comes out of the driver's pay, never the tourist's price", () => {
+    const q = quoteCharter(DEFAULT_RATE_CARD, "tricycle", "one_way", 10, { bookingFee: pesos(20), driverShareOfBookingFee: pesos(5), rideCommissionBps: 1000 });
+    expect(q).toMatchObject({ fare: pesos(170), total: pesos(190), driverShare: pesos(158), platformShare: pesos(32) });
+  });
+
   it("checks a rate card", () => {
     expect(rateCardProblems(DEFAULT_RATE_CARD)).toEqual([]);
     const bad = JSON.parse(JSON.stringify(DEFAULT_RATE_CARD)) as typeof DEFAULT_RATE_CARD;

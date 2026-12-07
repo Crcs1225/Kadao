@@ -26,6 +26,7 @@ import {
 import { configToday, fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 import { notifyActiveRoles } from "./lib/notify";
+import { chargeResortForPickup } from "./lib/resortPickup";
 
 // ───────────────────────── helpers ─────────────────────────
 
@@ -283,6 +284,7 @@ async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, drive
   if (cashShown !== undefined && cashShown !== cashFor(booking)) throw new ConvexError({ code: "cash_amount_changed", amount: cashFor(booking) });
   await recordEvent(ctx, booking, clientEventId, "trip_ended");
   await ctx.db.patch("bookings", booking._id, { status: "completed" });
+  await chargeResortForPickup(ctx, { ...booking, status: "completed" });
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
   await ctx.db.patch("drivers", driver._id, { tripCount: driver.tripCount + 1 });
@@ -320,6 +322,7 @@ async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: 
     throw new ConvexError({ code: "invalid_trip_location" });
   }
   await ctx.db.patch("bookings", booking._id, { status: "no_show", noShowLocation: { lat, lng } });
+  await chargeResortForPickup(ctx, { ...booking, status: "no_show" });
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
   await audit(ctx, { tenantId: booking.tenantId, actorId, action: "trip.no_show", entity: "bookings", entityId: booking._id });

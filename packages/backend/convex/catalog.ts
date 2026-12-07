@@ -8,6 +8,7 @@ import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
 import { canBrowseService, enabledServices, fareTableFor, settingsInForce, tenantBySlug, terminalSetup } from "./lib/tenant";
+import { rateCardFor } from "./rideRates";
 import { serviceAvailability } from "./schema";
 
 const tenantArgs = { tenantSlug: v.string(), onDate: v.string() };
@@ -21,7 +22,8 @@ export const launchStatus = query({
     const today = localDate(Date.now());
     const [settingsReady, faresReady, terminalReady] = tenant ? await Promise.all([
       settingsInForce(ctx, tenant, today).then(() => true, (error: unknown) => absentLaunchRecord(error, "no_settings_in_force")),
-      fareTableFor(ctx, tenant._id, today).then(() => true, (error: unknown) => absentLaunchRecord(error, "no_fare_table_in_force")),
+      // Private charters (2026-12-07): rides are priced from the rate card the Super Admin publishes.
+      rateCardFor(ctx, tenant._id).then(({ version }) => version > 0),
       terminalSetup(ctx, tenant._id).then(({ state }) => state === "ready"),
     ]) : [false, false, false];
     return { tenantReady: tenant !== null, settingsReady, faresReady, terminalReady, demoPaymentsAvailable: demoPaymentsEnabled(), services: enabledServices(tenant) };

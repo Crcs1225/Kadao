@@ -48,6 +48,12 @@ export interface TenantConfig {
     stayFee: Centavos;
     /** Default stay deposit, 0-100, for a place that has not set its own. */
     depositPercent: number;
+    /** Kadao's commission on a ride fare, in basis points (100 = 1%): kept from the driver's pay. */
+    rideCommissionBps: number;
+    /** What the payment gateway charges on each online payment: a percent (basis points)… */
+    gatewayFeeBps: number;
+    /** …plus a fixed amount per payment. Kadao's share must never fall below this cost. */
+    gatewayFixedFee: Centavos;
   };
   tours: {
     /** Local time, "HH:mm". */
@@ -110,7 +116,9 @@ export const OPS_DEFAULTS = {
   stays: { settleDays: 2, payWithinHours: 24 },
   guides: { bookAheadDays: 60, maxGroup: 20 },
   refunds: { cashOutsBeforeFlag: 2 },
-} as const satisfies { [G in "queue" | "restaurants" | "stays" | "guides" | "refunds"]: Partial<TenantConfig[G]> };
+  /** Fees added after the first schedules: none (QR payments confirmed by hand cost nothing). */
+  fees: { rideCommissionBps: 0, gatewayFeeBps: 0, gatewayFixedFee: 0 },
+} as const satisfies { [G in "queue" | "restaurants" | "stays" | "guides" | "refunds" | "fees"]: Partial<TenantConfig[G]> };
 
 /** @deprecated use OPS_DEFAULTS.queue */
 export const QUEUE_DEFAULTS = OPS_DEFAULTS.queue;
@@ -129,6 +137,7 @@ export const BOLINAO_PILOT: TenantConfig = {
     eventFee: pesos(10),
     stayFee: pesos(10),
     depositPercent: 30,
+    ...OPS_DEFAULTS.fees,
   },
   tours: { cutoffTime: "17:00", overtimePerHour: pesos(100) },
   restaurants: { ...OPS_DEFAULTS.restaurants },

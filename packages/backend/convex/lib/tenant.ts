@@ -57,7 +57,7 @@ export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onD
   if (!doc) throw new ConvexError({ code: "no_settings_in_force", onDate });
   const config = toConfig(tenant, doc);
   const schedule = await feeScheduleInForce(ctx, tenant._id, onDate);
-  if (schedule) config.fees = { ...config.fees, ...schedule.fees };
+  if (schedule) config.fees = { ...config.fees, ...stripUndefined(schedule.fees) };
   return { version: doc.version, config, feeVersion: schedule?.version ?? null };
 }
 
@@ -94,7 +94,7 @@ function toConfig(tenant: Doc<"tenants">, doc: Doc<"settingsVersions">): TenantC
     id: tenant.slug, name: tenant.name, timezone: tenant.timezone,
     queue: { ...OPS_DEFAULTS.queue, ...stripUndefined(s.queue) },
     // Before per-service fees, one booking fee applied to every service.
-    fees: { restaurantOrderFee: fees.bookingFee, eventFee: fees.bookingFee, stayFee: fees.bookingFee, ...fees },
+    fees: { restaurantOrderFee: fees.bookingFee, eventFee: fees.bookingFee, stayFee: fees.bookingFee, ...OPS_DEFAULTS.fees, ...fees },
     tours: s.tours,
     restaurants: { ...OPS_DEFAULTS.restaurants, ...stripUndefined(s.restaurants ?? {}) },
     stays: { ...OPS_DEFAULTS.stays, ...stripUndefined(s.stays ?? {}) },

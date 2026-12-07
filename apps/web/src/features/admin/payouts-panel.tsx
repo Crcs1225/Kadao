@@ -13,7 +13,7 @@ import { useAction } from "./use-action";
 
 /**
  * P2-15: every restaurant's and resort's money on Kadao. Send a payout (released shares not paid yet, minus
- * claim refunds owed), or pause payouts during a dispute. Demo gateway: payouts are recorded with a
+ * what the business owes: claim refunds, guest pick-ups), record a direct payment to Kadao, or pause payouts. Demo gateway: payouts are recorded with a
  * DEMO reference; the real gateway sends them.
  */
 export function PayoutsPanel() {
@@ -33,7 +33,7 @@ export function PayoutsPanel() {
           <TableScroll label="Business payouts">
             <table className="w-full min-w-[48rem] text-left text-sm">
               <thead className="text-xs uppercase text-muted">
-                <tr><th className="py-2">Business</th><th className="text-right">Earned</th><th className="text-right">Refunds</th><th className="text-right">Paid out</th><th className="text-right">Waiting</th><th className="text-right">Held</th><th>Last payout</th><th /></tr>
+                <tr><th className="py-2">Business</th><th className="text-right">Earned</th><th className="text-right">Owed to Kadao</th><th className="text-right">Paid out</th><th className="text-right">Waiting</th><th className="text-right">Held</th><th>Last payout</th><th /></tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((r) => (
@@ -72,6 +72,8 @@ function BusinessPayout({ row }: { row: NonNullable<ReturnType<typeof useQuery<t
   const s = useQuery(api.payouts.statement, { business });
   const send = useMutation(api.payouts.send);
   const setPaused = useMutation(api.payouts.setPaused);
+  const recordDirect = useMutation(api.payouts.recordDirectPayment);
+  const [direct, setDirect] = useState<{ method: "cash" | "gcash" | "maya" | "bank"; reference: string }>({ method: "gcash", reference: "" });
   const { error, pending, run } = useAction();
   const [reason, setReason] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -102,6 +104,29 @@ function BusinessPayout({ row }: { row: NonNullable<ReturnType<typeof useQuery<t
               <button type="button" className={btn.primary} disabled={!canSend} onClick={() => setConfirming(true)}>Send payout · {pesoExact(Math.max(0, s.totals.pending))}</button>
             )}
           </div>
+          {s.owedTotal > 0 ? (
+            <form className="flex flex-wrap items-end gap-2 border-t border-line pt-3" onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => {
+                await recordDirect({ business, amount: s.owedTotal, method: direct.method, reference: direct.reference });
+                setSent(`Recorded ${pesoExact(s.owedTotal)} paid to Kadao · ${direct.reference.trim()}`);
+                setDirect({ ...direct, reference: "" });
+              });
+            }}>
+              <p className="w-full text-sm">{s.business.name} owes Kadao {pesoExact(s.owedTotal)}{s.totals.pending < 0 ? ", more than it has waiting" : ""}. It is taken from the next payout, or record here that they paid Kadao directly.</p>
+              <label className="grid gap-1 text-sm font-semibold">
+                Paid by
+                <select className={field} value={direct.method} onChange={(e) => setDirect({ ...direct, method: e.target.value as typeof direct.method })}>
+                  <option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank transfer</option><option value="cash">Cash</option>
+                </select>
+              </label>
+              <label className="grid min-w-56 flex-1 gap-1 text-sm font-semibold">
+                Reference
+                <input className={field} value={direct.reference} onChange={(e) => setDirect({ ...direct, reference: e.target.value })} maxLength={80} placeholder="e.g. GCash ref 1234 5678 9012" />
+              </label>
+              <button type="submit" className={btn.outline} disabled={pending || direct.reference.trim().length < 3}>Record payment · {pesoExact(s.owedTotal)}</button>
+            </form>
+          ) : null}
           <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
             {s.paused ? (
               <>
