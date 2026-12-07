@@ -32,6 +32,12 @@ export interface TenantConfig {
     /** Driver cancels and late arrivals in the window that alert the admins. */
     driverAlertStrikes: number;
     driverAlertDays: number;
+    /** Minutes a driver has to answer an offer for a charter booked more than 3 hours ahead. */
+    advanceAcceptMinutes: number;
+    /** A booked charter can be cancelled for free until this many hours before pickup. */
+    freeCancelHours: number;
+    /** Cancelled later: the driver keeps this percent of the fare. */
+    lateCancelPercent: number;
   };
   fees: {
     /** Kadao's booking fee on a ride, paid online with the fare. */
@@ -107,6 +113,7 @@ export const OPS_DEFAULTS = {
   queue: {
     pickupTravelMinutes: 15, pickupGraceMinutes: 10, missedOffersBeforeCheckout: 3, maxOfferRounds: 2, dispatchWaitMinutes: 30,
     noShowWaitMinutes: 15, payWithinMinutes: 30, maxUnpaidBookings: 3, returnGapMinutes: 30, driverAlertStrikes: 3, driverAlertDays: 7,
+    advanceAcceptMinutes: 15, freeCancelHours: 24, lateCancelPercent: 50,
   },
   restaurants: {
     orderLeadMinutes: 60, orderMaxDaysAhead: 14, respondMinutes: 120, payCutoffMinutes: 15, settleAfterHours: 12,

@@ -31,6 +31,20 @@ async function book(c: Client, input: Parameters<typeof quoteFor>[1], pickupAt =
 
 afterEach(() => vi.useRealTimers());
 
+const today = () => new Date(Date.now() + 8 * HOUR).toISOString().slice(0, 10);
+
+/** Only this demo driver is approved, so who gets a booked ride's offer is known. */
+async function soleDriver(t: Awaited<ReturnType<typeof seededBackend>>, username: string) {
+  await t.run(async (ctx) => {
+    const profile = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", username)).unique();
+    for (const d of await ctx.db.query("drivers").collect()) {
+      if (d.profileId === profile!._id) await ctx.db.patch("drivers", d._id, { status: "approved", vehicle: "tricycle" });
+      else if (d.status === "approved") await ctx.db.patch("drivers", d._id, { status: "pending" });
+    }
+  });
+  return await signInAs(t, username);
+}
+
 describe("private charter rides", () => {
   it("prices one-way by road distance from the rate card, and two-way as both ways", async () => {
     const t = await seededBackend();
@@ -71,36 +85,131 @@ describe("private charter rides", () => {
     expect(booking).toMatchObject({ status: "pending_payment", returnLeg: null, charter: { vehicle: "tricycle", tripType: "two_way", returnAt: pickupAt + 3 * HOUR }, quote: { prepaid: true } });
   });
 
-  it("is paid in full online, offered to drivers ahead, and its driver is owed the whole share (no cash)", async () => {
+  it("is paid in full online, matched to a driver at once, and its driver is owed the whole share (no cash)", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    const driver = await signInAs(t, "driver01");
+    const driver = await soleDriver(t, "driver01");
     const admin = await signInAs(t, "admin");
     await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
-    const { bookingId, q } = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" });
+    const pickupAt = Date.now() + 5 * HOUR;
+    const { bookingId, q } = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, pickupAt);
 
     const paid = await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
     expect(paid).toMatchObject({ status: "paid", charged: q.total });
-    // Scheduled about an hour before pickup, not at once.
-    expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ status: "offering", dispatchScheduled: true });
-    // The scheduled time comes (an hour before pickup): the ride goes to the driver line.
-    vi.useFakeTimers({ now: Date.now() + 2 * HOUR + 5 * 60_000, toFake: ["Date"] });
-    await t.mutation(internal.bookings.dispatchScheduledRide, { bookingId });
-
-    const home = await driver.query(api.dispatch.driverHome, { onDate: new Date(Date.now() + 8 * HOUR).toISOString().slice(0, 10) });
+    // Offered at once (days ahead too), with longer to answer than a ride at the terminal.
+    expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ status: "offering", dispatchScheduled: false });
+    const home = await driver.query(api.dispatch.driverHome, { onDate: today() });
     expect(home.offer).toMatchObject({ bookingId, prepaid: true, feeShare: q.driverShare, charter: { tripType: "one_way" } });
+    expect(Math.round((home.offer!.expiresAt - home.offer!.createdAt) / 1000)).toBe(15 * 60);
     await driver.mutation(api.dispatch.respond, { offerId: home.offer!.offerId, accept: true });
+    // Accepted for later: the driver stays in line for other trips and sees it under booked rides.
+    const after = await driver.query(api.dispatch.driverHome, { onDate: today() });
+    expect(after).toMatchObject({ checkedIn: true, trip: null, upcoming: [{ bookingId }] });
+    expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ status: "accepted", charterCancel: { free: false } });
+
+    // An hour before pickup it is due: the driver leaves the line and both are reminded.
+    vi.useFakeTimers({ now: pickupAt - 55 * 60_000, toFake: ["Date"] });
+    const driverId = (await t.run((ctx) => ctx.db.get("bookings", bookingId as Id<"bookings">)))!.driverId!;
+    await t.mutation(internal.bookings.bookedCharterDue, { bookingId, driverId });
+    const due = await driver.query(api.dispatch.driverHome, { onDate: today() });
+    expect(due).toMatchObject({ checkedIn: false, trip: { bookingId }, upcoming: [] });
     const { tripCode } = await tourist.query(api.bookings.get, { bookingId });
     await driver.mutation(api.dispatch.startTrip, { bookingId, tripCode, clientEventId: `${bookingId}:start` });
     // No cash changes hands: the amount the driver confirms is zero.
     await expect(driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: q.fare })).rejects.toThrow(/cash_amount_changed/);
     await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: 0 });
 
-    const driverId = (await t.run((ctx) => ctx.db.get("bookings", bookingId as Id<"bookings">)))!.driverId!;
-    const owedBefore = 0;
     const row = (await admin.query(api.driverSettlements.overview, {})).find((r) => r.driverId === driverId)!;
-    // The whole driver share (fare included) is owed by Kadao, on top of anything owed before.
-    expect(row.owed - owedBefore).toBeGreaterThanOrEqual(q.driverShare);
+    // The whole driver share (fare included) is owed by Kadao.
+    expect(row.owed).toBeGreaterThanOrEqual(q.driverShare);
+  });
+
+  it("a driver is not offered a booked ride that clashes with one they already have", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await soleDriver(t, "driver01");
+    const pickupAt = Date.now() + 26 * HOUR;
+    const first = await book(tourist, { vehicle: "tricycle", tripType: "half_day", from: "terminal" }, pickupAt);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId: first.bookingId, method: "gcash" });
+    const offer = (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer!;
+    await driver.mutation(api.dispatch.respond, { offerId: offer.offerId, accept: true });
+
+    // Two hours into the four-hour tour: no offer for that driver.
+    const clash = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, pickupAt + 2 * HOUR);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId: clash.bookingId, method: "gcash" });
+    expect((await driver.query(api.dispatch.driverHome, { onDate: today() })).offer).toBeNull();
+    // The next day fits.
+    const later = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, pickupAt + 24 * HOUR);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId: later.bookingId, method: "gcash" });
+    expect((await driver.query(api.dispatch.driverHome, { onDate: today() })).offer).toMatchObject({ bookingId: later.bookingId });
+  });
+
+  it("passing or missing a booked-ride offer costs no place in line, and it is offered again later", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await soleDriver(t, "driver01");
+    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
+    const { bookingId } = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, Date.now() + 30 * HOUR);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+    const offer = (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer!;
+    await driver.mutation(api.dispatch.respond, { offerId: offer.offerId, accept: false });
+    const home = await driver.query(api.dispatch.driverHome, { onDate: today() });
+    expect(home).toMatchObject({ checkedIn: true, skipsLeft: 3 });
+    // Everyone (the one driver) passed every round: still looking, offered again two hours later.
+    for (let i = 0; i < 3 && (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer; i++) {
+      const again = (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer!;
+      await t.mutation(internal.dispatch.expireOffer, { offerId: again.offerId as Id<"offers"> }).catch(() => undefined);
+      await t.run((ctx) => ctx.db.patch("offers", again.offerId as Id<"offers">, { response: "expired" }));
+    }
+    expect((await driver.query(api.dispatch.driverHome, { onDate: today() })).checkedIn).toBe(true);
+    expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("offering");
+    await t.mutation(internal.bookings.retryBookedCharter, { bookingId });
+    expect((await driver.query(api.dispatch.driverHome, { onDate: today() })).offer).toMatchObject({ bookingId });
+  });
+
+  it("the tourist cancels for free until 24 hours before pickup; later the driver and Kadao keep their part", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await soleDriver(t, "driver01");
+    const admin = await signInAs(t, "admin");
+    const accept = async (pickupAt: number) => {
+      const { bookingId, q } = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, pickupAt);
+      await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+      const offer = (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer!;
+      await driver.mutation(api.dispatch.respond, { offerId: offer.offerId, accept: true });
+      return { bookingId, q };
+    };
+
+    const early = await accept(Date.now() + 48 * HOUR);
+    expect((await tourist.query(api.bookings.get, { bookingId: early.bookingId })).charterCancel).toMatchObject({ free: true, kept: 0 });
+    expect(await tourist.mutation(api.bookings.cancel, { bookingId: early.bookingId })).toMatchObject({ toMethod: early.q.total });
+
+    const late = await accept(Date.now() + 5 * HOUR);
+    const terms = (await tourist.query(api.bookings.get, { bookingId: late.bookingId })).charterCancel!;
+    expect(terms).toMatchObject({ free: false, driverFee: Math.ceil(late.q.fare / 2), kadaoKeeps: late.q.bookingFee });
+    expect(await tourist.mutation(api.bookings.cancel, { bookingId: late.bookingId })).toMatchObject({ toMethod: late.q.total - terms.kept });
+    const driverId = (await t.run((ctx) => ctx.db.get("bookings", late.bookingId as Id<"bookings">)))!.driverId!;
+    expect((await admin.query(api.driverSettlements.overview, {})).find((r) => r.driverId === driverId)).toMatchObject({ owed: terms.driverFee, trips: 1 });
+  });
+
+  it("a driver giving back a booked ride long before pickup gets no strike; close to it they do", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await soleDriver(t, "driver01");
+    const strikes = () => t.run(async (ctx) => (await ctx.db.query("tripEvents").collect()).filter((e) => e.type === "driver_cancelled").length);
+    for (const [hours, expected] of [[48, 0], [5, 1]] as const) {
+      const { bookingId } = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, Date.now() + hours * HOUR);
+      await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+      const offer = (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer!;
+      await driver.mutation(api.dispatch.respond, { offerId: offer.offerId, accept: true });
+      await driver.mutation(api.dispatch.cancelTrip, { bookingId });
+      expect(await strikes()).toBe(expected);
+      expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("offering");
+      await t.run(async (ctx) => {
+        for (const o of await ctx.db.query("offers").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId as Id<"bookings">)).collect()) await ctx.db.patch("offers", o._id, { response: "expired" });
+      });
+      await tourist.mutation(api.bookings.cancel, { bookingId });
+    }
   });
 
   it("is offered only to drivers with the vehicle booked", async () => {
@@ -116,8 +225,6 @@ describe("private charter rides", () => {
     });
     const { bookingId } = await book(tourist, { vehicle: "tricycle", tripType: "half_day", from: "terminal" });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
-    vi.useFakeTimers({ now: Date.now() + 2 * HOUR + 5 * 60_000, toFake: ["Date"] });
-    await t.mutation(internal.bookings.dispatchScheduledRide, { bookingId });
     const offers = await t.run((ctx) => ctx.db.query("offers").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId as Id<"bookings">)).collect());
     const driver01 = await t.run(async (ctx) => {
       const profile = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "driver01")).unique();

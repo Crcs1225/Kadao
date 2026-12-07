@@ -25,6 +25,8 @@ function toSale(b: Doc<"bookings">, payment: Doc<"payments"> | null): SaleInput 
     status: b.status,
     bookingFee: b.quote.bookingFee,
     fare: b.quote.fare,
+    ...(b.quote.prepaid ? { prepaid: true } : {}),
+    ...(b.lateCancel ? { lateCancel: { driverFee: b.lateCancel.driverFee, kadaoKeeps: b.lateCancel.kadaoKeeps } } : {}),
     driverShare: b.quote.driverShare,
     platformShare: b.quote.platformShare,
     overtime: b.overtime?.status === "confirmed" ? b.overtime.amount : 0,

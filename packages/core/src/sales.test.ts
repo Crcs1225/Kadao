@@ -75,4 +75,12 @@ describe("sales", () => {
       { date: "2026-12-02", netFees: 0, platformRevenue: 0, bookings: 1 },
     ]);
   });
+
+  it("a prepaid charter pays the driver from Kadao, and a late cancellation keeps the driver's and Kadao's part", () => {
+    const charter = ride({ fare: pesos(170), bookingFee: pesos(10), prepaid: true, driverShare: pesos(175), platformShare: pesos(5), payment: { method: "gcash", amount: pesos(180), creditApplied: 0 } });
+    const done = summarizeSales([charter]);
+    expect(done).toMatchObject({ driverFeeShare: pesos(175), cashToDrivers: 0, platformRevenue: pesos(5) });
+    const late = summarizeSales([{ ...charter, status: "cancelled", lateCancel: { driverFee: pesos(85), kadaoKeeps: pesos(10) } }]);
+    expect(late).toMatchObject({ refunded: pesos(85), netFees: pesos(95), driverFeeShare: pesos(85), platformRevenue: pesos(10) });
+  });
 });

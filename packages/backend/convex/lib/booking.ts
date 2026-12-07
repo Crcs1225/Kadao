@@ -37,16 +37,19 @@ export function refundSentence(r: RideRefund): string {
  * credit goes back as credit. The tourist may ask for credit instead (`prefer: "credit"`). A fee a resort
  * paid for its guest is not the tourist's money and is not refunded. Runs once per payment.
  */
-export async function refundRide(ctx: MutationCtx, booking: Doc<"bookings">, prefer: RefundTo = "method"): Promise<RideRefund> {
+export async function refundRide(ctx: MutationCtx, booking: Doc<"bookings">, prefer: RefundTo = "method", keep = 0): Promise<RideRefund> {
   const payment = await ctx.db
     .query("payments")
     .withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id))
     .filter((q) => q.eq(q.field("status"), "paid"))
     .first();
   if (!payment || payment.method === "resort" || payment.refund) return NO_REFUND;
-  const byMethod = payment.method === "gcash" || payment.method === "maya" ? payment.amount : 0;
+  // `keep` (a late cancellation) comes out of the money paid by GCash or Maya first, then the credit used.
+  const paidByMethod = payment.method === "gcash" || payment.method === "maya" ? payment.amount : 0;
+  const byMethod = Math.max(0, paidByMethod - keep);
+  const creditBack = Math.max(0, payment.creditApplied - Math.max(0, keep - paidByMethod));
   const toMethod = prefer === "credit" ? 0 : byMethod;
-  const toCredit = payment.creditApplied + (byMethod - toMethod);
+  const toCredit = creditBack + (byMethod - toMethod);
   if (toCredit > 0) {
     await appendCredit(ctx, { tenantId: booking.tenantId, profileId: booking.touristId, kind: "credit_cancellation", amount: toCredit, ref: booking._id });
   }

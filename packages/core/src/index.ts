@@ -14,6 +14,7 @@ export * from "./restaurants";
 export * from "./checkout";
 export * from "./business";
 export * from "./charter";
+export * from "./charterDispatch";
 
 export * from "./tripTracking";
 export * from "./terminalQr";

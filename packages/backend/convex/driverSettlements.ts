@@ -9,24 +9,28 @@ import { requirePermission } from "./lib/auth";
 /**
  * What Kadao owes each driver, on completed and no-show trips: for a private charter paid online, the
  * fare less Kadao's commission plus their part of the booking fee; for an older cash-fare trip, only
- * their part of the fee (driverFeeShareOf). Kadao pays drivers weekly outside the app (cash, GCash,
+ * their part of the fee (driverFeeShareOf). A booked ride the tourist cancelled late pays the driver
+ * their part of the fare (bookings.lateCancel). Kadao pays drivers weekly outside the app (cash, GCash,
  * Maya or bank) and the admin records each payment with its reference; a settlement covers every
  * unsettled trip of the driver at that moment.
  */
 
-const EARNED = ["completed", "no_show"] as const;
+const EARNED = ["completed", "no_show", "cancelled"] as const;
 const MAX_TRIPS = 1000;
 const METHOD_LABEL = { cash: "cash", gcash: "GCash", maya: "Maya", bank: "bank transfer" } as const;
 
-/** Trips whose fee share is earned and not settled yet, with the amount owed. */
+/** What Kadao owes the driver for one trip: done or no-show, or their part of a late cancellation. */
+export const owedForTrip = (b: Doc<"bookings">) =>
+  b.status === "cancelled" ? b.lateCancel?.driverFee ?? 0 : driverFeeShareOf(b.quote);
+
+/** Trips whose pay is earned and not settled yet, with the amount owed. */
 async function unsettled(ctx: QueryCtx, driverId: Id<"drivers">) {
   const trips: Doc<"bookings">[] = [];
   for (const status of EARNED) {
     const rows = await ctx.db.query("bookings").withIndex("by_driverId_and_status", (q) => q.eq("driverId", driverId).eq("status", status)).take(MAX_TRIPS);
-    trips.push(...rows.filter((b) => b.feeShareSettlementId === undefined));
+    trips.push(...rows.filter((b) => b.feeShareSettlementId === undefined && owedForTrip(b) > 0));
   }
-  const owed = trips.reduce((sum, b) => sum + driverFeeShareOf(b.quote), 0);
-  return { trips: trips.filter((b) => driverFeeShareOf(b.quote) > 0), owed };
+  return { trips, owed: trips.reduce((sum, b) => sum + owedForTrip(b), 0) };
 }
 
 async function settledTotal(ctx: QueryCtx, driverId: Id<"drivers">) {

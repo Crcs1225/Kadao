@@ -43,11 +43,15 @@ Then Kadao's share of every ride, short or a whole day, covers what the gateway 
 | Case | Tourist | Driver | Kadao |
 | --- | --- | --- | --- |
 | No driver takes the ride | Full refund (to GCash/Maya, or Kadao credit if they choose) | — | — |
-| The driver cancels | Ride offered to the next driver; the tourist keeps their booking | A strike on their record (3 in 7 days alert the admins) | — |
+| The tourist cancels before a driver accepted, or until 24 hours before pickup | Full refund | — | — |
+| **The tourist cancels later** (less than 24 hours before pickup, driver already assigned) | Refund of the rest | Keeps 50% of the fare (paid weekly) | Keeps its booking fee |
+| The driver cancels | Ride offered to another driver; the tourist keeps their booking | A strike on their record if less than 24 hours before pickup (3 in 7 days alert the admins) | — |
 | **The tourist does not show** (the driver waited the no-show time at the pickup, location recorded) | **No refund** | Paid as if the trip was done | Keeps its share |
 | The driver is late past travel + grace time | May ask for another driver, or cancel with a full refund | A strike | — |
 
 The no-show rule protects drivers who blocked their time for a booked ride. A tourist who was at the pickup contacts Kadao support; the recorded location helps decide.
+
+Both the 24 hours and the 50% are settings (Admin → Settings: *Free cancellation until*, *Late cancellation: driver keeps*). A booked ride is matched to a driver as soon as it is paid, even days ahead, so drivers can plan their days (see `docs/architecture/dispatch-engine.md`, "Booked charters").
 
 **Resort pick-ups.** A resort can book a pick-up for a confirmed guest arriving today. It is priced like any one-way ride and **paid by the resort**: once the trip is completed (or the guest does not show) the full price is added to what the resort owes Kadao. It is taken from the resort's next payout (stay deposits), or the resort pays Kadao directly and an admin records it (Admin → Payouts). A pick-up cancelled before the trip costs the resort nothing. The driver is paid like any prepaid ride.
 
@@ -105,6 +109,7 @@ During the 6 free months the subscription earns nothing; it starts adding up aft
 ## Risks
 
 - **Gateway cost on money Kadao only passes through.** Stay and event deposits and restaurant meal totals are paid online with a flat Kadao fee. A percent gateway fee on a large deposit can cost more than that fee; decide before a gateway is connected whether to pass the gateway cost on, or charge a percent fee for these.
+- **Full refunds still cost the gateway fee** once a gateway is connected (most do not return their fee on a refund): free cancellations and rides nobody takes are a small cost to Kadao.
 - **Unpaid resort pick-ups** → a resort with no deposits to take them from pays directly; the admin sees what each resort owes on Payouts.
 
 - **Too few businesses pay** after the free months → keep the free listing valuable on its own, show each business what Kadao brought them (bookings, new customers) before the first bill.

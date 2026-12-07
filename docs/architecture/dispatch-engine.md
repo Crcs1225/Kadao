@@ -1,6 +1,6 @@
 # Dispatch engine
 
-Owner: @Marc · Status: Accepted · Last reviewed: 2026-11-28
+Owner: @Marc · Status: Accepted · Last reviewed: 2026-12-08
 Code: rules `packages/core/src/queue.ts` · engine `packages/backend/convex/lib/dispatch.ts` · API `packages/backend/convex/dispatch.ts`
 
 ## Rules (from the TODA agreement draft)
@@ -21,6 +21,19 @@ Code: rules `packages/core/src/queue.ts` · engine `packages/backend/convex/lib/
 12. **Where a refunded ride fee goes (decided 2026-12-06):** to the GCash or Maya it was paid with (the demo gateway records it on the payment as `refund`); the part paid with Kadao credit goes back as credit. When the tourist cancels, they may choose Kadao credit for all of it instead (`refundTo: "credit"`). System cancellations (no driver found, dispatch window over, a way back cancelled with its way there) always use the original method. A fee a resort paid for its guest's pick-up is never refunded to the tourist. Each payment is refunded at most once (`refundRide` in `lib/booking.ts`).
 13. **Live trip location (decided 2026-12-06):** shared only while Kadao is open on screen (foreground). The screen is kept awake while a phone shares GPS (`expo-keep-awake`; the Screen Wake Lock API on the web), the other party sees "location updated X min ago", and drivers get an "Open the pickup / destination in Maps" link. Background tracking during active trips (Google Play background-location declaration) comes only if pilot data shows frozen driver pins (backlog M-07).
 12. On paid arkila/full-service trips the driver takes no other passengers unless the tourist agrees.
+
+## Booked charters (decided 2026-12-08)
+
+Private charters (2026-12-07) are booked ahead and paid in full. So that drivers can plan their days, a booked charter is matched to a driver **as soon as it is paid**, even days before the ride. Rules (`packages/core/src/charterDispatch.ts`, engine `offerBookedCharter` in `lib/dispatch.ts`):
+
+1. **Who is asked:** every approved driver with the booked vehicle, whether or not they are at the terminal, whose other booked rides leave room for it (each ride's busy time, from pickup to its expected end, plus a 30-minute gap). Order: fewer upcoming booked rides first, then whoever last got a charter longest ago, then the longest on Kadao. One driver at a time; each driver once per round, `maxOfferRounds` rounds.
+2. **Time to answer:** `advanceAcceptMinutes` (15) for a ride more than 3 hours away, the usual accept window otherwise. A driver gets a notification with the date. Passing or missing such an offer costs no place in the terminal line and does not count toward being checked out.
+3. **Nobody accepts:** the admins are told, and the ride is offered again every 2 hours. An hour before pickup it becomes a normal ride for the terminal line; still without a driver half an hour before pickup, it is cancelled, refunded in full, and the admins are told.
+4. **Accepted for later:** the driver keeps working (stays in line, takes trips that fit around it) and sees it under *Booked rides*. The tourist is told who is coming and when. **An hour before pickup** it is due: the driver leaves the line, and both are reminded.
+5. **The driver gives it back:** it is offered to other drivers again. Long before pickup (more than `freeCancelHours`, 24 h) it is not counted against the driver; later it is a `driver_cancelled` strike like any give-back.
+6. **The tourist cancels after a driver accepted:** free, with everything back, until `freeCancelHours` (24 h) before pickup. Later, the driver keeps `lateCancelPercent` (50%) of the fare, paid with their weekly earnings; Kadao keeps its booking fee; the rest is refunded (`bookings.lateCancel`). Before a driver accepts, cancelling is always free.
+
+Resort pick-ups are charters for right now: they go to the terminal line like any ride.
 
 ## Offer lifecycle
 
