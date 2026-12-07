@@ -7,10 +7,11 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 
 /**
- * Drivers' share of booking fees (the quote's driver share beyond the cash fare), owed on completed
- * and no-show trips. Kadao pays it outside the app (cash at the terminal, GCash, Maya or bank) and the
- * admin records each payment with its reference; a settlement covers every unsettled trip of the
- * driver at that moment. The schedule and who hands it over are decided with the TODA.
+ * What Kadao owes each driver, on completed and no-show trips: for a private charter paid online, the
+ * fare less Kadao's commission plus their part of the booking fee; for an older cash-fare trip, only
+ * their part of the fee (driverFeeShareOf). Kadao pays drivers weekly outside the app (cash, GCash,
+ * Maya or bank) and the admin records each payment with its reference; a settlement covers every
+ * unsettled trip of the driver at that moment.
  */
 
 const EARNED = ["completed", "no_show"] as const;
@@ -82,7 +83,7 @@ export const record = mutation({
     for (const b of trips) await ctx.db.patch("bookings", b._id, { feeShareSettlementId: id });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.fee_share_settled", entity: "driverSettlements", entityId: id, detail: `${formatPeso(owed)} for ${trips.length} trips by ${args.method}, ref ${reference}` });
     await ctx.db.insert("notifications", {
-      tenantId: me.tenantId, profileId: driver.profileId, type: "system", title: "Booking-fee share paid",
+      tenantId: me.tenantId, profileId: driver.profileId, type: "system", title: "Trip earnings paid",
       body: `${formatPeso(owed)} for ${trips.length} trip${trips.length === 1 ? "" : "s"} was paid to you by ${METHOD_LABEL[args.method]}. Reference ${reference}.`,
       bookingId: null, read: false,
     });

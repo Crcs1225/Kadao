@@ -25,7 +25,7 @@ describe("sales", () => {
     expect(saleState(ride())).toBe("earned");
     expect(saleState(ride({ status: "no_show" }))).toBe("earned");
     expect(saleState(ride({ status: "cancelled" }))).toBe("refunded");
-    expect(saleState(ride({ status: "cancelled", payment: { method: "resort", amount: pesos(10), creditApplied: 0 } }))).toBe("kept");
+    expect(saleState(ride({ status: "cancelled", payment: { method: "resort", amount: pesos(10), creditApplied: 0 } }))).toBe("unpaid");
   });
 
   it("splits earned fees between Kadao and drivers and never counts cash fares as revenue", () => {
@@ -39,22 +39,22 @@ describe("sales", () => {
     expect(t.byKind.tour).toEqual({ bookings: 1, netFees: pesos(50), platformRevenue: pesos(50) });
   });
 
-  it("refunds cancelled fees as credit, keeps resort-paid ones and does not earn open trips", () => {
+  it("refunds cancelled fees, ignores cancelled resort pick-ups (never billed) and does not earn open trips", () => {
     const t = summarizeSales([
       ride({ status: "cancelled" }),
       ride({ status: "cancelled", payment: { method: "resort", amount: pesos(10), creditApplied: 0 } }),
       ride({ status: "offering" }),
       ride({ payment: null, status: "pending_payment" }),
     ]);
-    expect(t.paidBookings).toBe(3);
-    expect(t.feesCharged).toBe(pesos(30));
+    expect(t.paidBookings).toBe(2);
+    expect(t.feesCharged).toBe(pesos(20));
     expect(t.refunded).toBe(pesos(10));
-    expect(t.netFees).toBe(pesos(20));
+    expect(t.netFees).toBe(pesos(10));
     expect(t.pendingFees).toBe(pesos(10));
-    expect(t.platformRevenue).toBe(pesos(10));
+    expect(t.platformRevenue).toBe(0);
     expect(t.driverFeeShare).toBe(0);
     expect(t.cashToDrivers).toBe(0);
-    expect(t.byState).toEqual({ pending: 1, earned: 0, refunded: 1, kept: 1 });
+    expect(t.byState).toEqual({ pending: 1, earned: 0, refunded: 1 });
   });
 
   it("counts credit used separately from new money, including credit-only payments", () => {

@@ -172,9 +172,6 @@ describe("D-08 resorts", () => {
 
     await expect(owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId })).rejects.toThrow(/pickup_needs_confirmed_booking/);
     await owner.mutation(api.resorts.respond, { resortBookingId: stayId, confirm: true });
-    vi.stubEnv("DEMO_MODE", undefined);
-    await expect(owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId })).rejects.toThrow(/payment_provider_unavailable/);
-    vi.unstubAllEnvs();
     const pickupId = await owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId });
     await expect(owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId })).rejects.toThrow(/pickup_already_requested/);
 
@@ -182,9 +179,44 @@ describe("D-08 resorts", () => {
     const pickup = await tourist.query(api.bookings.get, { bookingId: pickupId });
     // Priced at Kadao's ride rates and paid in full by the resort: no cash for the driver to collect.
     expect(pickup).toMatchObject({ status: "offering", requestedByResort: true, quote: { prepaid: true }, charter: { tripType: "one_way" }, payment: { method: "resort", amount: pickup.quote.total } });
-    // The resort paid the fee: cancelling does not turn it into the tourist's credit.
+    // The resort pays, not the tourist: cancelling gives the tourist no credit, and the resort is not billed.
     await tourist.mutation(api.bookings.cancel, { bookingId: pickupId });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);
+    expect((await owner.query(api.payouts.mine, {})).owedTotal).toBe(0);
+  });
+
+  it("a completed pick-up is billed to the resort: taken from payouts, or paid to Kadao directly", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const owner = await signInAs(t, "resort");
+    const admin = await signInAs(t, "admin");
+    const driver = await driverOnDuty(t);
+    const patar = await resortNamed(tourist, "Patar Seaside Cottages");
+    const room = (await tourist.query(api.resorts.get, { resortId: patar._id, onDate: today() }))!.rooms[0]!;
+    const stayId = await tourist.mutation(api.resorts.request, { resortId: patar._id, roomId: room._id, checkIn: today(), checkOut: plusDays(1) });
+    await owner.mutation(api.resorts.respond, { resortBookingId: stayId, confirm: true });
+    const pickupId = await owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId });
+    const { offer } = await home(driver);
+    await driver.mutation(api.dispatch.respond, { offerId: offer!.offerId, accept: true });
+    const pickup = await tourist.query(api.bookings.get, { bookingId: pickupId });
+    await driver.mutation(api.dispatch.startTrip, { bookingId: pickupId, tripCode: pickup.tripCode, clientEventId: "pickup-start" });
+    await driver.mutation(api.dispatch.endTrip, { bookingId: pickupId, clientEventId: "pickup-end", cashShown: 0 });
+
+    const statement = await owner.query(api.payouts.mine, {});
+    expect(statement.owedTotal).toBe(pickup.quote.total);
+    expect(statement.pendingDeductions).toMatchObject([{ amount: pickup.quote.total, pickup: true }]);
+    expect(statement.totals).toMatchObject({ deductions: pickup.quote.total, pending: -pickup.quote.total, reconciles: true });
+    // Ending the trip again bills nothing twice.
+    await driver.mutation(api.dispatch.endTrip, { bookingId: pickupId, clientEventId: "pickup-end-2", cashShown: 0 });
+    expect((await owner.query(api.payouts.mine, {})).owedTotal).toBe(pickup.quote.total);
+
+    const business = { kind: "resort" as const, id: patar._id };
+    expect((await admin.query(api.payouts.overview, {})).map((r) => r._id)).toContain(patar._id);
+    await expect(admin.mutation(api.payouts.recordDirectPayment, { business, amount: pickup.quote.total - 1, method: "gcash", reference: "GC-77" })).rejects.toThrow(/settlement_amount_changed/);
+    await expect(owner.mutation(api.payouts.recordDirectPayment, { business, amount: pickup.quote.total, method: "gcash", reference: "GC-77" })).rejects.toThrow(/forbidden/);
+    await admin.mutation(api.payouts.recordDirectPayment, { business, amount: pickup.quote.total, method: "gcash", reference: "GC-77" });
+    expect(await owner.query(api.payouts.mine, {})).toMatchObject({ owedTotal: 0, totals: { deductions: 0, pending: 0, reconciles: true } });
+    await expect(admin.mutation(api.payouts.recordDirectPayment, { business, amount: 0, method: "gcash", reference: "GC-78" })).rejects.toThrow(/nothing_to_settle/);
   });
 
   it("the owner sees only their resort; others cannot answer its requests", async () => {

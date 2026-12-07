@@ -150,7 +150,7 @@ function DriverHome() {
                 <dd className="font-semibold">{pesoExact(home.today.cashFares)}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted">Kadao fee share</dt>
+                <dt className="text-muted">Paid by Kadao (weekly)</dt>
                 <dd className="font-semibold text-[#7359ce]">{pesoExact(home.today.feeShare)}</dd>
               </div>
               <div className="flex justify-between gap-3 border-t border-line pt-3">
@@ -373,7 +373,7 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
           <dl className="space-y-3 rounded-3xl border border-line bg-slate-50 p-5 text-sm">
             <div className="flex justify-between gap-3"><dt className="text-muted">Passenger</dt><dd className="font-bold text-ink">{offer.touristFirstName}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted">Trip type</dt><dd className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold uppercase text-primary">{offer.kind === "tour" ? "Tour" : "Ride"}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-muted">Kadao fee share</dt><dd className="font-bold text-ink">{pesoExact(offer.feeShare)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">{offer.prepaid ? "You earn (paid by Kadao)" : "Kadao fee share"}</dt><dd className="font-bold text-ink">{pesoExact(offer.feeShare)}</dd></div>
           </dl>
         </div>
         {error ? <div className="mb-4"><ErrorNote>{error}</ErrorNote></div> : null}

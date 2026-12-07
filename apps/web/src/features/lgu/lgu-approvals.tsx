@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { FEE_SETTINGS } from "@kadao/core";
+import { FEE_SETTINGS, formatFee } from "@kadao/core";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import { useState } from "react";
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
@@ -33,8 +33,8 @@ export function LguApprovals() {
     <Section title="Kadao fee schedules">
       {fees.results.map((row) => <PricingVersion key={row.version} kind="fee" version={row.version} effectiveFrom={row.effectiveFrom} published={row.status === "approved"} inactive={row.status === "rejected"}>
         <dl className="space-y-1 text-sm">
-          {FEE_SETTINGS.map(({ key, label }) => <div key={key} className="flex justify-between gap-2">
-            <dt>{label}</dt><dd className="font-semibold">{peso(row.fees[key])}</dd>
+          {FEE_SETTINGS.map((f) => <div key={f.key} className="flex justify-between gap-2">
+            <dt>{f.label}</dt><dd className="font-semibold">{formatFee(f, row.fees[f.key])}</dd>
           </div>)}
         </dl>
       </PricingVersion>)}

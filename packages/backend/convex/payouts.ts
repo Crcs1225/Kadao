@@ -60,7 +60,7 @@ async function ledger(ctx: QueryCtx, businessId: BusinessRef["id"]) {
   const statement = runningStatement(
     paid.totals,
     unpaid.map((c) => ({ id: c._id, status: c.status, businessShare: c.businessShare, refunded: c.refunded })),
-    owed.map((d) => ({ chargeId: d.chargeId, amount: d.amount, status: d.status })),
+    owed.map((d) => ({ ...(d.chargeId ? { chargeId: d.chargeId } : {}), amount: d.amount, status: "pending" as const })),
     held.reduce((sum, c) => sum + c.businessShare, 0),
   );
   return { unpaid, owed, paid, statement, truncated: unpaid.length === MAX_OPEN_ROWS || owed.length === MAX_OPEN_ROWS };
@@ -88,7 +88,9 @@ async function statementView(ctx: QueryCtx, b: Business) {
     account: r.payoutAccount ? masked(r.payoutAccount) : null,
     paused: r.payoutsPaused ? { reason: r.payoutsPaused.reason, at: r.payoutsPaused.at } : null,
     accountOnHoldUntil: accountHoldUntil(r),
-    pendingDeductions: owed.map((d) => ({ amount: d.amount, reason: d.reason, at: d._creationTime })),
+    pendingDeductions: owed.map((d) => ({ amount: d.amount, reason: d.reason, at: d._creationTime, pickup: d.bookingId !== undefined })),
+    /** Pick-ups and refunds owed to Kadao not settled yet: taken from the next payout, or paid directly. */
+    owedTotal: owed.reduce((sum, d) => sum + d.amount, 0),
   };
 }
 
@@ -198,7 +200,7 @@ export const overview = query({
       const r = b.doc;
       const { statement, paid } = await ledger(ctx, r._id);
       const last = paid.latest;
-      if (statement.earned === 0 && statement.held === 0 && !last) continue;
+      if (statement.earned === 0 && statement.held === 0 && statement.deductions === 0 && !last) continue;
       const disputes = b.kind === "restaurant"
         ? (await ctx.db.query("restaurantClaims").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", b.doc._id).eq("status", "escalated")).take(20)).length
         : 0;
@@ -242,7 +244,7 @@ export const send = mutation({
     if (holdUntil !== null) throw new ConvexError({ code: "payout_account_on_hold", until: holdUntil });
     const { unpaid, owed, paid } = await ledger(ctx, r._id);
     const dedByCharge = new Map<string, number>();
-    for (const d of owed) dedByCharge.set(d.chargeId, (dedByCharge.get(d.chargeId) ?? 0) + d.amount);
+    for (const d of owed) if (d.chargeId) dedByCharge.set(d.chargeId, (dedByCharge.get(d.chargeId) ?? 0) + d.amount);
     const gross = unpaid.reduce((s, c) => s + chargeEarned({ id: c._id, status: c.status, businessShare: c.businessShare, refunded: c.refunded }, dedByCharge.get(c._id) ?? 0), 0);
     const owedTotal = owed.reduce((s, d) => s + d.amount, 0);
     const amount = gross - owedTotal;
@@ -268,6 +270,42 @@ export const send = mutation({
       });
     }
     return { amount, reference };
+  },
+});
+
+const directMethod = v.union(v.literal("cash"), v.literal("gcash"), v.literal("maya"), v.literal("bank"));
+const DIRECT_LABEL = { cash: "cash", gcash: "GCash", maya: "Maya", bank: "bank transfer" } as const;
+
+/**
+ * The business paid Kadao what it owes directly (pick-ups a resort booked, refunds it owes back) because
+ * its payouts do not cover it. Settles every pending deduction; the amount must match what is owed now,
+ * so nothing is counted twice.
+ */
+export const recordDirectPayment = mutation({
+  args: { business: businessRef, amount: v.number(), method: directMethod, reference: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "payout:manage");
+    const b = await businessFor(ctx, me.tenantId, args.business);
+    const reference = args.reference.trim();
+    if (reference.length < 3 || reference.length > 80) throw new ConvexError({ code: "invalid_reference" });
+    const owed = await ctx.db.query("businessDeductions").withIndex("by_businessId_and_status", (q) => q.eq("business.id", b.doc._id).eq("status", "pending")).take(MAX_OPEN_ROWS);
+    const total = owed.reduce((sum, d) => sum + d.amount, 0);
+    if (total <= 0) throw new ConvexError({ code: "nothing_to_settle" });
+    if (args.amount !== total) throw new ConvexError({ code: "settlement_amount_changed", owed: total });
+    const at = Date.now();
+    for (const d of owed) await ctx.db.patch("businessDeductions", d._id, { status: "paid_direct", paidDirect: { method: args.method, reference, at, by: me._id } });
+    await audit(ctx, {
+      tenantId: me.tenantId, actorId: me._id, action: "payout.direct_payment", entity: b.kind === "restaurant" ? "restaurants" : "resorts", entityId: b.doc._id,
+      detail: `${b.doc.name} paid ${peso(total)} for ${owed.length} item${owed.length === 1 ? "" : "s"} by ${DIRECT_LABEL[args.method]}, ref ${reference}`,
+    });
+    if (b.doc.ownerId) {
+      await ctx.db.insert("notifications", {
+        tenantId: me.tenantId, profileId: b.doc.ownerId, type: "system", title: "Payment to Kadao recorded",
+        body: `Kadao recorded your payment of ${peso(total)} by ${DIRECT_LABEL[args.method]} (reference ${reference}). Your statement is settled.`, bookingId: null, read: false,
+      });
+    }
+    return null;
   },
 });
 

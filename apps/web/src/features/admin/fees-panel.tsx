@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { api } from "@kadao/backend/api";
-import { FEE_SETTINGS, feeProblems, type FeeValues } from "@kadao/core";
+import { FEE_SETTINGS, feeProblems, formatFee, type FeeSetting, type FeeValues } from "@kadao/core";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useState } from "react";
 
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
-import { manilaToday, peso } from "@/lib/format";
+import { manilaToday } from "@/lib/format";
 
 import { PricingRequests } from "./pricing-requests";
 import { AdminLoadMore } from "./admin-pagination";
@@ -44,7 +44,7 @@ export function FeesPanel() {
           {FEE_SETTINGS.map((f) => (
             <div key={f.key} className="rounded-card border border-line p-4">
               <dt className="text-xs font-bold uppercase tracking-widest text-muted">{f.label}</dt>
-              <dd className="mt-1 text-2xl font-extrabold text-ink">{peso(inForce.fees[f.key])}</dd>
+              <dd className="mt-1 text-2xl font-extrabold text-ink">{formatFee(f, inForce.fees[f.key])}</dd>
               <dd className="text-xs text-muted">{f.hint}</dd>
             </div>
           ))}
@@ -65,7 +65,7 @@ export function FeesPanel() {
                   <Pill tone={STATUS[v.status].tone}>{STATUS[v.status].label}</Pill>
                   <span className="text-sm text-muted">From {v.effectiveFrom} · drafted by {v.proposedBy}{v.decidedBy ? ` · decided by ${v.decidedBy}` : ""}</span>
                 </div>
-                <p className="mt-2 text-sm">{FEE_SETTINGS.map((f) => `${f.label} ${peso(v.fees[f.key])}`).join(" · ")}</p>
+                <p className="mt-2 text-sm">{FEE_SETTINGS.map((f) => `${f.label} ${formatFee(f, v.fees[f.key])}`).join(" · ")}</p>
                 <p className="mt-1 text-sm text-muted">Reason: {v.reason}</p>
                 {v.note ? <p className="mt-1 text-sm text-muted">{v.status === "approved" ? "LGU reference" : "LGU note"}: {v.note}</p> : null}
               </li>
@@ -88,8 +88,8 @@ function PendingDraft({ version, canPublish, draft }: { version: number; canPubl
     <Section variant="admin" title={`Fee draft v${version}`}>
       <p className="text-sm text-muted">A Super Admin can publish this draft after reviewing the amounts. LGU change requests are advisory.</p>
       {draft && <dl className="mt-3 space-y-1 text-sm">
-        {FEE_SETTINGS.map(({ key, label }) => <div key={key} className="flex justify-between gap-2">
-          <dt>{label}</dt><dd className="font-semibold">{peso(draft.fees[key])}</dd>
+        {FEE_SETTINGS.map((f) => <div key={f.key} className="flex justify-between gap-2">
+          <dt>{f.label}</dt><dd className="font-semibold">{formatFee(f, draft.fees[f.key])}</dd>
         </div>)}
       </dl>}
       {canPublish && draft && <button className={`${btn.primary} mt-4 mr-2`} type="button" disabled={pending} onClick={async () => {
@@ -105,13 +105,16 @@ function PendingDraft({ version, canPublish, draft }: { version: number; canPubl
   );
 }
 
+/** Typed pesos to centavos, or a typed percent to basis points (both two decimals). */
+const fromInput = (f: FeeSetting, typed: string) => (f.unit === "percent" ? Math.round(Number(typed) * 100) : toCentavos(typed));
+
 function DraftForm({ current }: { current: FeeValues | null }) {
   const propose = useMutation(api.fees.propose);
   const { error, pending, run } = useAction();
-  const [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, current ? String(current[f.key] / 100) : ""])));
+  const [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, current ? String((current[f.key] ?? 0) / 100) : ""])));
   const [effectiveFrom, setEffectiveFrom] = useState(manilaToday());
   const [reason, setReason] = useState("");
-  const fees = Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, toCentavos(form[f.key] ?? "")])) as FeeValues;
+  const fees = Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, fromInput(f, form[f.key] ?? "")])) as FeeValues;
   const problems = feeProblems(fees);
   const changed = !current || FEE_SETTINGS.some((f) => fees[f.key] !== current[f.key]);
   const complete = FEE_SETTINGS.every(({ key }) => form[key]?.trim());
@@ -129,9 +132,9 @@ function DraftForm({ current }: { current: FeeValues | null }) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEE_SETTINGS.map((f) => (
             <label key={f.key} className="grid gap-1 text-sm font-semibold text-ink">
-              {f.label} (₱)
+              {f.label} ({f.unit === "percent" ? "%" : "₱"})
               <input className={field} type="number" min="0" max={f.max} step="0.01" required value={form[f.key] ?? ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
-              <span className={`text-xs font-normal ${problems[f.key] ? "text-danger" : "text-muted"}`}>{problems[f.key] ?? (current ? `${f.hint} Now ${peso(current[f.key])}.` : f.hint)}</span>
+              <span className={`text-xs font-normal ${problems[f.key] ? "text-danger" : "text-muted"}`}>{problems[f.key] ?? (current ? `${f.hint} Now ${formatFee(f, current[f.key])}.` : f.hint)}</span>
             </label>
           ))}
         </div>

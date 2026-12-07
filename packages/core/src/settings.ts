@@ -64,24 +64,41 @@ export const OPS_SETTINGS: readonly OpsSetting[] = [
 ];
 
 export interface FeeSetting {
-  key: keyof Pick<TenantConfig["fees"], "bookingFee" | "driverShareOfBookingFee" | "tourServiceFee" | "restaurantOrderFee" | "eventFee" | "stayFee">;
+  key: keyof Pick<TenantConfig["fees"], "bookingFee" | "driverShareOfBookingFee" | "rideCommissionBps" | "tourServiceFee" | "restaurantOrderFee" | "eventFee" | "stayFee" | "gatewayFeeBps" | "gatewayFixedFee">;
   label: string;
   hint: string;
-  /** Pesos. */
+  /** Pesos (stored in centavos) or a percent (stored in basis points: 100 = 1%). */
+  unit: "pesos" | "percent";
+  /** In the unit: pesos or percent. */
   max: number;
 }
 
 /** Kadao's own fees: an admin drafts, a Super Admin publishes. */
 export const FEE_SETTINGS: readonly FeeSetting[] = [
-  { key: "bookingFee", label: "Ride booking fee", hint: "Kadao's fee on each ride, paid online with the fare.", max: 100 },
-  { key: "driverShareOfBookingFee", label: "Driver's share of the ride fee", hint: "Paid out to the driver. At most the ride booking fee.", max: 100 },
-  { key: "tourServiceFee", label: "Tour service fee", hint: "Paid online for a tour package.", max: 1000 },
-  { key: "restaurantOrderFee", label: "Restaurant pre-order fee", hint: "Added to the meal total.", max: 200 },
-  { key: "eventFee", label: "Event deposit fee", hint: "Added to an event-place deposit.", max: 500 },
-  { key: "stayFee", label: "Stay deposit fee", hint: "Added to a stay deposit.", max: 500 },
+  { key: "bookingFee", label: "Ride booking fee", hint: "Kadao's fee on each ride, paid online with the fare.", unit: "pesos", max: 100 },
+  { key: "driverShareOfBookingFee", label: "Driver's share of the ride fee", hint: "Paid out to the driver. At most the ride booking fee.", unit: "pesos", max: 100 },
+  { key: "rideCommissionBps", label: "Kadao commission on ride fares", hint: "Percent of each ride fare Kadao keeps; the driver is paid the rest.", unit: "percent", max: 30 },
+  { key: "tourServiceFee", label: "Tour service fee", hint: "Paid online for a tour package.", unit: "pesos", max: 1000 },
+  { key: "restaurantOrderFee", label: "Restaurant pre-order fee", hint: "Added to the meal total.", unit: "pesos", max: 200 },
+  { key: "eventFee", label: "Event deposit fee", hint: "Added to an event-place deposit.", unit: "pesos", max: 500 },
+  { key: "stayFee", label: "Stay deposit fee", hint: "Added to a stay deposit.", unit: "pesos", max: 500 },
+  { key: "gatewayFeeBps", label: "Payment gateway: percent", hint: "What the payment provider charges on each online payment. 0 while QR payments are confirmed by hand.", unit: "percent", max: 10 },
+  { key: "gatewayFixedFee", label: "Payment gateway: fixed fee", hint: "What the payment provider charges per payment, on top of its percent.", unit: "pesos", max: 50 },
 ];
 
 export type FeeValues = { [K in FeeSetting["key"]]: number };
+
+/** A fee as people read it: ₱12.50 or 2.5%. */
+export function formatFee(setting: Pick<FeeSetting, "unit">, value: number | undefined): string {
+  const v = value ?? 0;
+  if (setting.unit === "percent") return `${(v / 100).toLocaleString("en-PH", { maximumFractionDigits: 2 })}%`;
+  return `₱${(v / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** What the payment gateway keeps from an online payment of `amount` centavos (0 when nothing is paid online). */
+export function gatewayCost(amount: number, fees: Pick<FeeValues, "gatewayFeeBps" | "gatewayFixedFee">): number {
+  return amount > 0 ? Math.ceil((amount * fees.gatewayFeeBps) / 10_000) + fees.gatewayFixedFee : 0;
+}
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -93,13 +110,32 @@ export function opsSettingProblem(s: OpsSetting, value: number | string): string
   return value < min || value > max ? `Between ${s.min} and ${s.max}.` : null;
 }
 
-/** Problems with a fee schedule (centavos), by fee key. */
+/**
+ * Problems with a fee schedule (centavos and basis points), by fee key. Besides the limits, Kadao's
+ * share of every payment must cover what the payment gateway keeps, so no booking runs at a loss:
+ *  - a ride: Kadao keeps its part of the booking fee plus the commission on the fare, and the gateway
+ *    charges on the fare plus the fee. That holds for every fare when the commission is at least the
+ *    gateway percent and Kadao's part of the fee covers the gateway's cost on the fee alone;
+ *  - a tour: the service fee is paid online alone, so it must cover the gateway's cost on itself.
+ */
 export function feeProblems(fees: FeeValues): Partial<Record<FeeSetting["key"], string>> {
   const out: Partial<Record<FeeSetting["key"], string>> = {};
   for (const f of FEE_SETTINGS) {
     const v = fees[f.key];
-    if (!Number.isInteger(v) || v < 0 || v > f.max * 100) out[f.key] = `Between ₱0 and ₱${f.max}.`;
+    if (!Number.isInteger(v) || v < 0 || v > f.max * 100) out[f.key] = f.unit === "percent" ? `Between 0% and ${f.max}% (up to 2 decimals).` : `Between ₱0 and ₱${f.max}.`;
   }
-  if (!out.driverShareOfBookingFee && fees.driverShareOfBookingFee > fees.bookingFee) out.driverShareOfBookingFee = "At most the ride booking fee.";
+  if (Object.keys(out).length) return out;
+  if (fees.driverShareOfBookingFee > fees.bookingFee) out.driverShareOfBookingFee = "At most the ride booking fee.";
+  const kadaoFeePart = fees.bookingFee - fees.driverShareOfBookingFee;
+  if (fees.rideCommissionBps < fees.gatewayFeeBps) {
+    out.rideCommissionBps = `At least the gateway's ${formatFee({ unit: "percent" }, fees.gatewayFeeBps)}, or Kadao loses money on longer rides.`;
+  }
+  const rideCost = gatewayCost(fees.bookingFee, fees) || fees.gatewayFixedFee;
+  if (!out.driverShareOfBookingFee && kadaoFeePart < rideCost) {
+    out.driverShareOfBookingFee = `Kadao's part of the ride fee (${formatFee({ unit: "pesos" }, kadaoFeePart)}) must cover the gateway's ${formatFee({ unit: "pesos" }, rideCost)} per ride.`;
+  }
+  if (fees.tourServiceFee > 0 && fees.tourServiceFee < gatewayCost(fees.tourServiceFee, fees)) {
+    out.tourServiceFee = `Must cover the gateway's ${formatFee({ unit: "pesos" }, gatewayCost(fees.tourServiceFee, fees))} on it.`;
+  }
   return out;
 }

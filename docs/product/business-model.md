@@ -1,21 +1,55 @@
 # Business model
 
-Owner: @Marc · Last reviewed: 2026-11-30 · Status: proposal, prices to be validated (Q19)
+Owner: @Marc · Last reviewed: 2026-12-08 · Status: rides decided (private charters, 2026-12-07); business prices to be validated (Q19)
 
-Kadao earns from **bookings** (a small fee on each one) and from **businesses** (a monthly subscription for business tools). Rides bring tourists into the app; tours, restaurants, resorts and the business subscription carry the income. Over time several small, independent streams add up, and the subscription is steady even in the low season.
+Kadao earns from **bookings** (its part of the booking fee and a commission on ride fares) and from **businesses** (a monthly subscription for business tools). Rides bring tourists into the app; tours, restaurants, resorts and the business subscription add more income. Over time several small, independent streams add up, and the subscription is steady even in the low season.
 
 ## Income streams
 
 | # | Stream | Who pays | How much (current or proposed) | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Ride booking fee (Kadao's share) | Tourist | ₱10 fee, ₱5 to Kadao, ₱5 to the driver (`BOLINAO_PILOT.fees`) | Built (demo) |
-| 2 | Tour service fee | Tourist | Flat fee per tour (`tourServiceFee`) | Built (demo) |
-| 3 | Restaurant booking fee | Tourist | Flat fee per pre-order | Spec P2-13 |
-| 4 | Commission on resort, hotel and transient bookings | Business | % or flat per confirmed booking, launch discount first | Roadmap P2-11 |
-| 5 | **Kadao Business subscription** (CRM and business tools) | Restaurant, resort, hotel, transient | **₱200 / month**, first 6 months free at launch; larger places possibly more (Q19) | New: P2-16, P2-17 |
-| 6 | Featured placement / paid listings | Business | Later | Later (Phase 3) |
+| 1 | Ride booking fee (Kadao's part) | Tourist | ₱10 fee on each ride, ₱5 kept by Kadao, ₱5 to the driver | Built, Super Admin sets it |
+| 2 | **Commission on ride fares** | Driver (kept from their pay) | A percent of the fare, 0% at launch; never below the gateway's percent | Built, Super Admin sets it |
+| 3 | Tour service fee | Tourist | Flat fee per tour (`tourServiceFee`) | Built |
+| 4 | Restaurant booking fee | Tourist | Flat fee per pre-order | Built |
+| 5 | Commission on resort, hotel and transient bookings | Business | % or flat per confirmed booking, launch discount first | Roadmap P2-11 |
+| 6 | **Kadao Business subscription** (CRM and business tools) | Restaurant, resort, hotel, transient | **₱200 / month**, first 6 months free at launch; larger places possibly more (Q19) | New: P2-16, P2-17 |
+| 7 | Featured placement / paid listings | Business | Later | Later (Phase 3) |
 
-Fares, tour prices, meals and room rates are **never** Kadao income: they belong to the driver or the business (for restaurant meals, see "Money flow" in the Phase 2 roadmap: Kadao never holds meal money).
+Tour prices, meals and room rates are **never** Kadao income: they belong to the driver or the business (for restaurant meals, see "Money flow" in the Phase 2 roadmap). Ride fares belong to the driver, less Kadao's commission.
+
+## Rides: private charters (decided 2026-12-07)
+
+Drivers are independent operators under contract with Kadao (no TODA partnership). Every ride is private ("arkila"): one-way, two-way, half-day or whole-day, at Kadao's rate card (Super Admin → Ride Rates).
+
+**Money flow of one ride**
+
+1. The tourist pays the **whole price online, before the ride**: the fare plus the booking fee (GCash or Maya QR, confirmed by an admin until a payment gateway is connected).
+2. Kadao keeps its part of the booking fee plus its **commission** on the fare.
+3. Kadao owes the driver the rest: **fare − commission + the driver's part of the booking fee**. The driver collects no cash for the booked trip.
+4. Kadao pays drivers **weekly**, outside the app (cash, GCash, Maya or bank); the admin records each payment with its reference (Admin → Driver earnings), and the driver sees what is owed and what was paid.
+5. Extras agreed on the spot (two-way waiting past the free time, day-tour overtime, extra kilometres) are paid in **cash to the driver**, only after the tourist confirms them in the app. Kadao takes nothing from extras.
+
+Example (tricycle, one-way 10 km, ₱10 fee with ₱5 to the driver, 10% commission): the tourist pays ₱170 + ₱10 = ₱180; Kadao keeps ₱5 + ₱17 = ₱22; the driver is paid ₱170 − ₱17 + ₱5 = ₱158.
+
+**Kadao never runs a booking at a loss.** The Super Admin also enters what the payment gateway charges (a percent plus a fixed fee per payment; 0 while QR payments are confirmed by hand). A fee schedule is refused when:
+- the ride commission is below the gateway's percent (longer rides would lose money), or
+- Kadao's part of the ride booking fee does not cover the gateway's cost on the fee plus its fixed fee, or
+- the tour service fee does not cover the gateway's cost on itself.
+Then Kadao's share of every ride, short or a whole day, covers what the gateway keeps.
+
+**When a ride does not happen**
+
+| Case | Tourist | Driver | Kadao |
+| --- | --- | --- | --- |
+| No driver takes the ride | Full refund (to GCash/Maya, or Kadao credit if they choose) | — | — |
+| The driver cancels | Ride offered to the next driver; the tourist keeps their booking | A strike on their record (3 in 7 days alert the admins) | — |
+| **The tourist does not show** (the driver waited the no-show time at the pickup, location recorded) | **No refund** | Paid as if the trip was done | Keeps its share |
+| The driver is late past travel + grace time | May ask for another driver, or cancel with a full refund | A strike | — |
+
+The no-show rule protects drivers who blocked their time for a booked ride. A tourist who was at the pickup contacts Kadao support; the recorded location helps decide.
+
+**Resort pick-ups.** A resort can book a pick-up for a confirmed guest arriving today. It is priced like any one-way ride and **paid by the resort**: once the trip is completed (or the guest does not show) the full price is added to what the resort owes Kadao. It is taken from the resort's next payout (stay deposits), or the resort pays Kadao directly and an admin records it (Admin → Payouts). A pick-up cancelled before the trip costs the resort nothing. The driver is paid like any prepaid ride.
 
 ## Free listing vs Kadao Business
 
@@ -43,7 +77,7 @@ A marketplace only works if many places are listed, so **being listed and taking
 ## Billing (MVP: manual)
 
 - Kadao sends a monthly invoice; the business pays by GCash, Maya or bank transfer; an admin records the payment reference (same pattern as cash-outs). Automatic recurring charges through the payment gateway can come later.
-- Subscription fees, booking fees and commissions are Kadao's income: **Kadao issues the BIR invoice** for each. VAT registration is required once yearly gross sales pass the VAT threshold (₱3,000,000 at the time of writing): confirm with the tax adviser (Q21).
+- Subscription fees, booking fees and commissions are Kadao's income: **Kadao issues the BIR invoice** for each. Ride fares pass through Kadao to the drivers: confirm with the tax adviser how to record them and whether to withhold (Q21). VAT registration is required once yearly gross sales pass the VAT threshold (₱3,000,000 at the time of writing): confirm with the tax adviser (Q21).
 
 ## Customer data and privacy
 
@@ -60,7 +94,8 @@ Simple multiplication to show how the streams combine. Real numbers depend on pr
 
 | Stream | Example volume | Per month |
 | --- | --- | --- |
-| Ride fee share | ₱5 × 30 rides a day × 30 days | ₱4,500 |
+| Ride fee part | ₱5 × 30 rides a day × 30 days | ₱4,500 |
+| Ride commission (if set to 10%) | ₱15 average × 30 rides a day × 30 days | ₱13,500 |
 | Kadao Business | 20 businesses × ₱200 | ₱4,000 |
 | Kadao Business | 50 businesses × ₱200 | ₱10,000 |
 | Kadao Business | 200 businesses × ₱200 (several towns) | ₱40,000 |
@@ -68,6 +103,9 @@ Simple multiplication to show how the streams combine. Real numbers depend on pr
 During the 6 free months the subscription earns nothing; it starts adding up after launch, which is why booking fees carry the early months.
 
 ## Risks
+
+- **Gateway cost on money Kadao only passes through.** Stay and event deposits and restaurant meal totals are paid online with a flat Kadao fee. A percent gateway fee on a large deposit can cost more than that fee; decide before a gateway is connected whether to pass the gateway cost on, or charge a percent fee for these.
+- **Unpaid resort pick-ups** → a resort with no deposits to take them from pays directly; the admin sees what each resort owes on Payouts.
 
 - **Too few businesses pay** after the free months → keep the free listing valuable on its own, show each business what Kadao brought them (bookings, new customers) before the first bill.
 - **Price too high for small places** → validate ₱200 with 5–10 Bolinao businesses before launch (Q19); consider a lower tier for carinderias and transients.

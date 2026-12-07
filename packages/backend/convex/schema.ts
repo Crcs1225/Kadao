@@ -62,6 +62,9 @@ export const tenantSettings = v.object({
     restaurantOrderFee: v.optional(v.number()),
     eventFee: v.optional(v.number()),
     stayFee: v.optional(v.number()),
+    rideCommissionBps: v.optional(v.number()),
+    gatewayFeeBps: v.optional(v.number()),
+    gatewayFixedFee: v.optional(v.number()),
   }),
   tours: v.object({ cutoffTime: v.string(), overtimePerHour: v.number() }),
   restaurants: v.optional(v.object({
@@ -92,6 +95,10 @@ export const feeValues = v.object({
   restaurantOrderFee: v.number(),
   eventFee: v.number(),
   stayFee: v.number(),
+  /** Added 2026-12-08: schedules published before have none (OPS_DEFAULTS.fees). Basis points and centavos. */
+  rideCommissionBps: v.optional(v.number()),
+  gatewayFeeBps: v.optional(v.number()),
+  gatewayFixedFee: v.optional(v.number()),
 });
 
 const money = v.number();
@@ -744,22 +751,30 @@ export default defineSchema({
     .index("by_tenantId", ["tenantId"]),
 
   /**
-   * Money owed back by a business after its share was released (P2-14 claim refunds). Taken out of
-   * its next payout (P2-15); until then it is "pending".
+   * Money a business owes Kadao: a claim refund after its share was released (P2-14), or a pick-up a
+   * resort booked for its guest (paid by the resort, 2026-12-08). Taken out of its next payout (P2-15);
+   * until then it is "pending". A business with no payouts to take it from pays Kadao directly and
+   * an admin records it ("paid_direct").
    */
   businessDeductions: defineTable({
     tenantId: v.id("tenants"),
     business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") })),
-    chargeId: v.id("gatewayCharges"),
+    /** The charge a claim refund belongs to (none for a pick-up). */
+    chargeId: v.optional(v.id("gatewayCharges")),
     claimId: v.optional(v.id("restaurantClaims")),
+    /** The resort pick-up this charges for. */
+    bookingId: v.optional(v.id("bookings")),
     amount: v.number(),
     reason: v.string(),
-    status: v.union(v.literal("pending"), v.literal("deducted")),
+    status: v.union(v.literal("pending"), v.literal("deducted"), v.literal("paid_direct")),
     /** The payout it was taken from. */
     payoutId: v.optional(v.id("businessPayouts")),
+    /** Paid to Kadao directly (GCash, Maya, bank or cash), recorded by an admin. */
+    paidDirect: v.optional(v.object({ method: v.union(v.literal("cash"), v.literal("gcash"), v.literal("maya"), v.literal("bank")), reference: v.string(), at: v.number(), by: v.id("profiles") })),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_chargeId", ["chargeId"])
+    .index("by_bookingId", ["bookingId"])
     .index("by_businessId", ["business.id"])
     .index("by_businessId_and_status", ["business.id", "status"]),
 
