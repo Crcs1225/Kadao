@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,6 +21,19 @@ export const STATIC_ROUTES: string[] = pages(APP_DIR)
   .map((dir) => `/${dir.split(sep).filter((part) => !/^\(.*\)$/.test(part)).join("/")}`)
   .filter((route) => !route.includes("["))
   .sort();
+
+/**
+ * Pages that only forward to another page (`redirect("/somewhere")` in their page.tsx), with the path
+ * they land on: opening them must end there, not on the page itself.
+ */
+export const REDIRECTS: Map<string, string> = new Map(
+  pages(APP_DIR).flatMap((dir) => {
+    const source = readFileSync(join(APP_DIR, dir, "page.tsx"), "utf8");
+    const target = /\bredirect\(\s*["'`](\/[^"'`#?]*)/.exec(source)?.[1];
+    const route = `/${dir.split(sep).filter((part) => !/^\(.*\)$/.test(part)).join("/")}`;
+    return target && !route.includes("[") ? [[route, target] as const] : [];
+  }),
+);
 
 /** Pages that need a link from an email or invite; they only show "link expired" without one. */
 const NEEDS_TOKEN = new Set(["/accept-invite", "/reset-password", "/validate-email"]);

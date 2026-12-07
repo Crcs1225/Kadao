@@ -2,7 +2,7 @@ import { test, type Page } from "@playwright/test";
 
 import { anonymous, api } from "../lib/convex";
 import { manilaDate, TENANT } from "../lib/env";
-import { ADMIN_ALSO_OPENS, PUBLIC_ROUTES, ROUTES_BY_ACCOUNT } from "../lib/routes";
+import { ADMIN_ALSO_OPENS, PUBLIC_ROUTES, REDIRECTS, ROUTES_BY_ACCOUNT } from "../lib/routes";
 import { expectPageWorks, signedInPage, unavailable } from "./pages";
 
 /** Every page of the web app, opened in a browser by the account that uses it. */
@@ -10,7 +10,7 @@ import { expectPageWorks, signedInPage, unavailable } from "./pages";
 test.describe("public pages", () => {
   for (const route of PUBLIC_ROUTES) {
     test(`${route} works`, async ({ page }) => {
-      await expectPageWorks(page, route);
+      await expectPageWorks(page, route, { landOn: REDIRECTS.get(route) });
     });
   }
 
@@ -53,7 +53,10 @@ for (const [username, routes] of ROUTES_BY_ACCOUNT) {
     for (const route of username === "superadmin" ? [...routes, ...ADMIN_ALSO_OPENS] : routes) {
       test(`${route} works`, async () => {
         test.skip(!page, reason ?? `${username} could not sign in`);
-        await expectPageWorks(page!, route, { stay: route !== "/console" });
+        // A page that only forwards must end where it points (and wait for it: it may forward after loading).
+        const target = REDIRECTS.get(route);
+        if (target) await page!.waitForURL((url) => url.pathname === target, { timeout: 30_000 }).catch(() => undefined);
+        await expectPageWorks(page!, route, { stay: route !== "/console", landOn: target });
       });
     }
   });

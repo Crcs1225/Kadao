@@ -30,7 +30,7 @@ const BROKEN = /This page could not load|Kadao could not load|Page not found|Som
  * Open a page and check it really works: it answers, renders without a crash screen or an uncaught
  * error, finishes loading its data, and stays on the page (no bounce to sign-in or another area).
  */
-export async function expectPageWorks(page: Page, route: string, { stay = true } = {}) {
+export async function expectPageWorks(page: Page, route: string, { stay = true, landOn = route }: { stay?: boolean; landOn?: string } = {}) {
   const crashes: string[] = [];
   const onError = (error: Error) => crashes.push(error.message);
   page.on("pageerror", onError);
@@ -46,7 +46,7 @@ export async function expectPageWorks(page: Page, route: string, { stay = true }
     await expect(page.locator("main, body").first(), `${route} has content`).not.toBeEmpty();
     await expect(page.getByText(BROKEN).first(), `${route} shows no error screen`).toBeHidden();
     await refreshed;
-    if (stay) expect(new URL(page.url()).pathname, `${route} did not redirect`).toBe(route);
+    if (stay) expect(new URL(page.url()).pathname, landOn === route ? `${route} did not redirect` : `${route} forwards to ${landOn}`).toBe(landOn);
     expect(crashes, `${route} threw no errors`).toEqual([]);
   } finally {
     page.off("pageerror", onError);
