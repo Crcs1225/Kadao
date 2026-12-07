@@ -80,7 +80,7 @@ export function SettingsPanel() {
         <p className="mt-3 text-sm text-muted">Existing bookings keep the rules they were created with.</p>
         {scheduled && <p className="mt-3 text-sm text-muted"><Pill tone="primary">Scheduled</Pill> v{scheduled.version} takes effect on {scheduled.effectiveFrom} (Manila date).</p>}
         {!config && scheduled && data.canManageServices && <ActivateInitialSettings key={scheduled.version} version={scheduled.version} />}
-        {!config && <p role="status" className="mt-4 rounded-input bg-warning-soft p-3 text-sm text-warning">{data.initialSettings ? (data.initialFeeSchedule === null ? "Start in Kadao Fees. A Super Admin must publish the initial fees before you can publish operations settings." : `Published fee schedule v${data.initialFeeSchedule} is ready. Review the starting rules and enter the TODA agreement reference to publish.`) : scheduled ? `Operations become available on ${scheduled.effectiveFrom} (Manila date).` : "A Super Admin must publish the initial operations version."}</p>}
+        {!config && <p role="status" className="mt-4 rounded-input bg-warning-soft p-3 text-sm text-warning">{data.initialSettings ? (data.initialFeeSchedule === null ? "Start in Kadao Fees. A Super Admin must publish the initial fees before you can publish operations settings." : `Published fee schedule v${data.initialFeeSchedule} is ready. Review the starting rules and enter a reference to publish.`) : scheduled ? `Operations become available on ${scheduled.effectiveFrom} (Manila date).` : "A Super Admin must publish the initial operations version."}</p>}
       </Card>
 
       {saved && savedFrom && <Card className="p-5 text-sm sm:px-8">
@@ -163,7 +163,6 @@ function SettingsEditor({ config, initial, canEditDeposit, today, onSave }: {
   const [approvalRef, setApprovalRef] = useState("");
   const value = (setting: OpsSetting) => form[keyOf(setting)] ?? shown(config, setting);
   const changed = OPS_SETTINGS.filter((setting) => value(setting) !== shown(config, setting));
-  const todaChanged = initial || changed.some((setting) => setting.toda);
   const count = `${changed.length} unsaved change${changed.length === 1 ? "" : "s"}`;
 
   return (
@@ -193,7 +192,6 @@ function SettingsEditor({ config, initial, canEditDeposit, today, onSave }: {
                 <label key={keyOf(setting)} className="grid min-w-0 content-start gap-1 text-sm font-semibold text-ink">
                   <span className="flex flex-wrap items-center gap-2">
                     {setting.label}{UNIT[setting.unit] ? ` (${UNIT[setting.unit]})` : ""}
-                    {setting.toda && <Pill tone="primary">TODA</Pill>}
                     {!canEditDeposit && keyOf(setting) === "fees.depositPercent" && <Pill>Super Admin only</Pill>}
                     {value(setting) !== shown(config, setting) && <Pill tone="warning">Edited</Pill>}
                   </span>
@@ -225,7 +223,7 @@ function SettingsEditor({ config, initial, canEditDeposit, today, onSave }: {
           </CardHeader>
           {changed.length > 0 && <ul aria-label="Pending rule changes" className="divide-y divide-line rounded-input border border-line px-4 text-sm">
             {changed.map((setting) => <li key={keyOf(setting)} className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <span className="flex flex-wrap items-center gap-2 font-semibold text-ink">{setting.label}{setting.toda && <Pill tone="primary">TODA</Pill>}</span>
+              <span className="flex flex-wrap items-center gap-2 font-semibold text-ink">{setting.label}</span>
               <span className="tabular-nums text-muted"><span className="sr-only">Before </span>{shown(config, setting) || "—"} <span aria-hidden>→</span><span className="sr-only"> after </span> <strong className="text-ink">{value(setting) || "—"}</strong> {UNIT[setting.unit]}</span>
             </li>)}
           </ul>}
@@ -236,9 +234,9 @@ function SettingsEditor({ config, initial, canEditDeposit, today, onSave }: {
               <span className="text-xs font-normal text-muted">Today or later, Manila time.</span>
             </label>
             <label className="grid gap-1 text-sm font-semibold text-ink">
-              {todaChanged ? "TODA agreement reference" : "Reference"}
-              <input className={field} required disabled={pending} maxLength={80} placeholder={todaChanged ? "e.g. TODA resolution 2026-04" : "e.g. Ops review 2026-12"} value={approvalRef} onChange={(event) => setApprovalRef(event.target.value)} />
-              <span className="text-xs font-normal text-muted">{todaChanged ? "Enter the TODA agreement reference to enable saving." : "Record why this changed for the Activity Log."}</span>
+              Reference
+              <input className={field} required disabled={pending} maxLength={80} placeholder="e.g. Ops review 2026-12" value={approvalRef} onChange={(event) => setApprovalRef(event.target.value)} />
+              <span className="text-xs font-normal text-muted">Record why this changed for the Activity Log.</span>
             </label>
           </div>
           {error && <Alert>{error}</Alert>}

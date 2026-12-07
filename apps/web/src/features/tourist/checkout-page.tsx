@@ -2,6 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
+import { TRIP_LABEL, VEHICLE_LABEL } from "@kadao/core";
 import { useQuery } from "convex/react";
 import { Banknote, Check, Lock, MapPin, Navigation, Wallet } from "lucide-react";
 import Link from "next/link";
@@ -19,7 +20,10 @@ import { PageLoading } from "@/components/ui/loading";
 
 type Method = "gcash" | "maya";
 
-/** Pay the booking fee (demo provider). Credit is applied first; the TODA fare is cash to the driver. */
+/**
+ * Pay for a ride or tour. A private charter (2026-12-07) is paid in full here, fare included; older
+ * cash-fare rides pay only the booking fee online. Credit is applied first.
+ */
 export function CheckoutPage() {
   const { bookingId } = useParams<{ bookingId: Id<"bookings"> }>();
   const router = useRouter();
@@ -36,7 +40,9 @@ export function CheckoutPage() {
 
   // Two-way ride: the way back is a linked ride paid in the same checkout.
   const returnLeg = booking?.returnLeg?.status === "pending_payment" ? booking.returnLeg : null;
-  const fee = booking ? booking.quote.bookingFee + booking.quote.deposit + (returnLeg ? returnLeg.quote.bookingFee + returnLeg.quote.deposit : 0) : 0;
+  const onlineFor = (q: { prepaid?: boolean; total: number; bookingFee: number; deposit: number }) => (q.prepaid ? q.total : q.bookingFee + q.deposit);
+  const fee = booking ? onlineFor(booking.quote) + (returnLeg ? onlineFor(returnLeg.quote) : 0) : 0;
+  const prepaid = booking?.quote.prepaid === true;
   const pending = booking?.status === "pending_payment";
 
   async function submit(simulateFailure = false, creditOnly = false) {
@@ -68,8 +74,8 @@ export function CheckoutPage() {
   // Kadao's own QR codes take precedence once the Super Admin has set them up.
   const qrMode = toPay > 0 && (qrAccounts?.length ?? 0) > 0;
   const paymentUnavailable = toPay > 0 && !demoPaymentsAvailable && !qrMode;
-  const feeName = booking.kind === "tour" ? "service" : "booking";
-  const feeWord = returnLeg ? "fees" : "fee";
+  const feeName = prepaid ? "ride" : booking.kind === "tour" ? "service" : "booking";
+  const feeWord = prepaid ? "price" : returnLeg ? "fees" : "fee";
 
   return (
     <div className="min-w-0">
@@ -78,9 +84,9 @@ export function CheckoutPage() {
         <li aria-current="step" className="rounded-full bg-primary px-4 py-2 text-white">2. Payment</li>
       </ol>
       <PageTitle title="Checkout">
-        {returnLeg ? "Both booking fees are paid online now. Each fare goes to that ride's driver in cash." : `Only the ${feeName} fee is paid online. The fare goes to your driver in cash.`}
+        {prepaid ? "Pay the full price online now. Kadao pays your driver; no cash on the day." : returnLeg ? "Both booking fees are paid online now. Each fare goes to that ride's driver in cash." : `Only the ${feeName} fee is paid online. The fare goes to your driver in cash.`}
       </PageTitle>
-      <div className="-mt-4 mb-6"><TypeBadge type={booking.kind === "tour" ? { kind: "tour" } : { kind: "ride", twoWay: !!returnLeg }} /></div>
+      <div className="-mt-4 mb-6"><TypeBadge type={booking.kind === "tour" ? { kind: "tour" } : { kind: "ride", twoWay: !!returnLeg || booking.charter?.tripType === "two_way" }} /></div>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section className={card}>
@@ -88,6 +94,12 @@ export function CheckoutPage() {
           <div className="mb-6 space-y-4">
             <p className="flex items-start gap-3"><MapPin size={20} className="shrink-0 text-primary" aria-hidden /><span><span className="block text-xs font-bold text-muted">Pickup</span>{booking.pickup}</span></p>
             <p className="flex items-start gap-3"><Navigation size={20} className="shrink-0 text-primary" aria-hidden /><span><span className="block text-xs font-bold text-muted">Destination</span>{booking.destinationName}</span></p>
+            {booking.charter ? (
+              <p className="rounded-2xl bg-primary-soft/60 p-3 text-sm text-ink">
+                <strong>{TRIP_LABEL[booking.charter.tripType]}</strong> · {VEHICLE_LABEL[booking.charter.vehicle]} · private
+                {booking.pickupAt ? <span className="block text-muted">Pickup {manilaDateTime(booking.pickupAt)}{booking.charter.returnAt ? `, way back ${manilaDateTime(booking.charter.returnAt)}` : ""}</span> : null}
+              </p>
+            ) : null}
             {returnLeg ? (
               <div className="rounded-2xl bg-primary-soft/60 p-4 text-sm">
                 <p className="text-xs font-bold uppercase tracking-wider text-primary">Way back</p>
@@ -100,11 +112,11 @@ export function CheckoutPage() {
             <p className="text-xs font-bold uppercase tracking-wider text-muted">Booked by</p>
             <p className="mt-1 font-bold text-ink">{profile.name}</p>
           </div>}
-          <FareBreakdown kind={booking.kind} fare={booking.quote.fare} bookingFee={booking.quote.bookingFee} deposit={booking.quote.deposit} total={booking.quote.total} creditApplied={creditApplied} note={false} />
-          <div className="mt-5 flex items-start gap-3 rounded-2xl bg-cream p-4 text-sm text-muted">
+          <FareBreakdown kind={booking.kind} fare={booking.quote.fare} bookingFee={booking.quote.bookingFee} deposit={booking.quote.deposit} total={booking.quote.total} creditApplied={creditApplied} note={false} prepaid={prepaid} />
+          {prepaid ? null : <div className="mt-5 flex items-start gap-3 rounded-2xl bg-cream p-4 text-sm text-muted">
             <Banknote size={20} className="shrink-0 text-success" aria-hidden />
             <p><strong className="text-ink">{pesoExact(booking.quote.fare + (returnLeg?.quote.fare ?? 0))} cash {returnLeg ? "fares" : "fare"}.</strong> {returnLeg ? "Pay each driver at the end of their ride." : "Pay the driver at the end of the trip."}</p>
-          </div>
+          </div>}
         </section>
 
         <section className="min-w-0 space-y-6 rounded-[2.5rem] border border-line bg-white p-5 shadow-soft sm:p-8">

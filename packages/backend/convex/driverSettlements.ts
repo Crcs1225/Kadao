@@ -45,7 +45,7 @@ export const overview = query({
       if (owed === 0 && settled.count === 0) continue;
       const profile = await ctx.db.get("profiles", d.profileId);
       rows.push({
-        driverId: d._id, name: profile?.name ?? "Driver", plate: d.plate, todaMemberNo: d.todaMemberNo, status: d.status,
+        driverId: d._id, name: profile?.name ?? "Driver", plate: d.plate, licenseNo: d.licenseNo ?? d.todaMemberNo ?? "", status: d.status,
         owed, trips: trips.length, settled: settled.total,
         last: settled.last ? { at: settled.last._creationTime, amount: settled.last.amount, reference: settled.last.reference, method: settled.last.method } : null,
       });

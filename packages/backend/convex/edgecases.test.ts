@@ -23,7 +23,7 @@ describe("demo accounts", () => {
     const driver = await signInAs(t, "driver01");
     const account = {
       username: "New_Driver", password: "Patar-starter-42", name: "New Driver",
-      todaMemberNo: "TODA-400", plate: "BLN 1400", vehicle: "tricycle" as const, hasSmartphone: false,
+      licenseNo: "N01-23-456789", registrationNo: "OR 1234567", plate: "BLN 1400", vehicle: "tricycle" as const, hasSmartphone: false,
     };
 
     await expect(driver.mutation(api.admin.createDriverAccount, account)).rejects.toThrow(/forbidden/);

@@ -30,15 +30,15 @@ export function DashboardPage() {
   const launch = useQuery(api.catalog.launchStatus, tenantSlug ? { tenantSlug } : "skip");
   const ridesPaused = launch?.services?.rides === false;
   const toursPaused = launch?.services?.tours === false;
-  const fares = useQuery(api.catalog.destinations, tenantSlug && launch?.faresReady && !ridesPaused ? { tenantSlug, onDate } : "skip");
+  const prices = useQuery(api.rideRates.priceList, tenantSlug && !ridesPaused ? { tenantSlug } : "skip");
   const tours = useQuery(api.catalog.tours, tenantSlug && launch?.settingsReady && !toursPaused ? { tenantSlug, onDate } : "skip");
 
   const firstName = profile?.name.split(" ")[0] ?? "";
   const active = bookings?.find((b) => ACTIVE.has(b.status));
   const history = (bookings ?? []).filter((b) => !ACTIVE.has(b.status)).slice(0, 4);
-  const minFare = fares?.destinations.length ? Math.min(...fares.destinations.map((d) => d.fare)) : null;
+  const minFare = prices?.prices.length ? Math.min(...prices.prices.map((d) => d.fare)) : null;
   const minTour = tours?.length ? Math.min(...tours.map((t) => t.price)) : null;
-  const slugOf = new Map(fares?.destinations.map((d) => [d.name, d.slug]));
+  const slugOf = new Map(prices?.prices.map((d) => [d.name, d.id]));
   const promos = updates?.filter((update) => update.type === "promotion").slice(0, 3);
 
   return (
@@ -61,7 +61,7 @@ export function DashboardPage() {
       <DashboardColumns columns="xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <div className="min-w-0 space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <QuickAction href={ridesPaused ? undefined : "/dashboard/book"} icon={Car} title="Book a ride" body="A TODA tricycle at the official fare." price={minFare !== null ? `From ${pesoExact(minFare)}` : null} tone="bg-primary" />
+            <QuickAction href={ridesPaused ? undefined : "/dashboard/book"} icon={Car} title="Book a ride" body="A private tricycle at Kadao's set price." price={minFare !== null ? `From ${pesoExact(minFare)}` : null} tone="bg-primary" />
             <QuickAction href={toursPaused ? undefined : "/dashboard/tours"} icon={MapIcon} title="Tours & arkila" body="Reserve a driver for a set itinerary and duration." price={minTour !== null ? `From ${pesoExact(minTour)}` : null} tone="bg-accent" />
           </div>
 

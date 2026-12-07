@@ -9,7 +9,7 @@ const TABS = [
   { href: "/dashboard/guides", label: "Local guides", icon: UserCheck },
 ] as const;
 
-/** One Tours section: TODA tricycle packages (a driver takes you around) and LGU-certified local guides. */
+/** One Tours section: Tricycle packages (a driver takes you around) and LGU-certified local guides. */
 export function ToursTabs() {
   const pathname = usePathname();
   return (

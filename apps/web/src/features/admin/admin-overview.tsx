@@ -1,7 +1,7 @@
 import { useConsoleReadiness } from "@/features/auth/console-readiness";
 import { api } from "@kadao/backend/api";
 import { usePaginatedQuery, useQuery } from "convex/react";
-import { ArrowRight, Banknote, CalendarCheck, Pencil, Settings, ShieldAlert, TrendingUp, UserCheck, Users, Wallet } from "lucide-react";
+import { ArrowRight, Banknote, CalendarCheck, Settings, ShieldAlert, TrendingUp, UserCheck, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -9,6 +9,7 @@ import { btn } from "@/components/ui/console-ui";
 import { dashboardCard, DashboardColumns, DashboardHeading, DashboardMetric } from "@/components/ui/dashboard";
 import { cn } from "@/lib/cn";
 import { manilaToday, peso } from "@/lib/format";
+import { VEHICLE_LABEL, VEHICLE_TYPES } from "@kadao/core";
 
 import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
@@ -16,21 +17,21 @@ import { DriverVerificationActions } from "./driver-verification-actions";
 import { ReportDetailDialog, type AdminReport } from "./report-detail-dialog";
 import { Loading } from "@/components/ui/loading";
 
-type Section = "Driver Queue" | "Fare Management" | "Incidents" | "Settings";
+type Section = "Driver Queue" | "Ride Rates" | "Incidents" | "Settings";
 const action = "inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-primary hover:bg-primary-soft";
 const incidentTime = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit", hour12: true });
 
 const quickControls = [
   { label: "Drivers", section: "Driver Queue", Icon: UserCheck, tone: "bg-primary-soft text-primary hover:bg-primary/20" },
   { label: "Incidents", section: "Incidents", Icon: ShieldAlert, tone: "bg-pink/45 text-danger hover:bg-pink/65" },
-  { label: "Fares", section: "Fare Management", Icon: Banknote, tone: "bg-accent/25 text-ink hover:bg-accent/40" },
+  { label: "Rates", section: "Ride Rates", Icon: Banknote, tone: "bg-accent/25 text-ink hover:bg-accent/40" },
   { label: "Settings", section: "Settings", Icon: Settings, tone: "bg-slate-50 text-muted hover:bg-slate-100" },
 ] as const;
 
 export function AdminOverview({ openSection, search }: { openSection: (section: Section) => void; search: string }) {
   const [openedReportId, setOpenedReportId] = useState<AdminReport["_id"] | null>(null);
   const onDate = manilaToday();
-  const fares = useQuery(api.admin.fareTables, { onDate });
+  const rates = useQuery(api.rideRates.current, { tenantSlug: "bolinao" });
   const readiness = useConsoleReadiness();
   const operations = useQuery(api.dispatch.board, readiness?.settingsReady && readiness.terminalReady ? { onDate } : "skip");
   const metrics = useQuery(api.lgu.dashboard, readiness?.settingsReady ? { onDate } : "skip");
@@ -44,16 +45,13 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
     : null;
   const weekTotal = metrics?.bookingsPerDay.reduce((sum, day) => sum + day.ride + day.tour, 0);
   const acceptance = metrics?.metrics.acceptedInWindowPct;
-  const activeTable = fares?.tables.find((table) => table.version === fares.inForceVersion);
   const query = search.trim().toLowerCase();
-  const matches = (...fields: string[]) => fields.join(" ").toLowerCase().includes(query);
   const { results: rows, status: driverPageStatus, loadMore: loadDrivers } = usePaginatedQuery(api.admin.driverPage, {
     status: "pending", search: query || undefined,
   }, { initialNumItems: 5 });
   const { results: incidents, status: reportPageStatus, loadMore: loadReports } = usePaginatedQuery(api.admin.reportPage, {
     status: "open", search: query || undefined,
   }, { initialNumItems: 10 });
-  const entries = activeTable?.entries.filter((entry) => matches(entry.destinationName, entry.destinationSlug));
   const activeIds = operations ? new Set([...operations.rideLine, ...operations.tourLine, ...operations.onTrip].map((driver) => driver.driverId)) : undefined;
   const capacity = useQuery(api.admin.driverCapacity, activeIds ? { activeDrivers: [...activeIds] } : "skip") ?? null;
   const todayShare = weekTotal && today ? Math.round((today.ride + today.tour) / weekTotal * 100) : null;
@@ -75,13 +73,13 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
               <DashboardHeading title="Driver Verification Queue" icon={<UserCheck className="text-primary" />} action={<button type="button" className={action} onClick={() => openSection("Driver Queue")}>View All Queue</button>} />
             </div>
             <AdminTable label="Driver verification queue" className="min-w-[29rem]">
-                <thead className={adminTableHeader}><tr><th scope="col" className="px-5 py-4 sm:px-8">Driver Info</th><th scope="col" className="px-4 py-4">Document Status</th><th scope="col" className="px-4 py-4">TODA Number</th><th scope="col" className="w-40 px-4 py-4 text-center">Action</th></tr></thead>
+                <thead className={adminTableHeader}><tr><th scope="col" className="px-5 py-4 sm:px-8">Driver Info</th><th scope="col" className="px-4 py-4">Document Status</th><th scope="col" className="px-4 py-4">License</th><th scope="col" className="w-40 px-4 py-4 text-center">Action</th></tr></thead>
                 <tbody className={adminTableRows}>
                   {rows?.map((driver) => (
                     <tr key={driver._id} className="hover:bg-slate-50">
                       <td className="px-5 py-4 sm:px-8"><span className="font-bold">{driver.name || driver.username}</span><span className="block text-xs text-muted">{driver.plate}</span></td>
                       <td className="px-4 py-4"><span className="inline-flex items-center gap-2 text-xs"><span className="size-2 rounded-full bg-warning" /> Pending review</span></td>
-                      <td className="px-4 py-4">{driver.todaMemberNo || "—"}</td>
+                      <td className="px-4 py-4">{driver.licenseNo || "—"}</td>
                       <td className="px-4 py-4"><DriverVerificationActions driver={driver} /></td>
                     </tr>
                   ))}
@@ -93,21 +91,20 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
 
           <section className={`${dashboardCard} overflow-hidden`}>
             <div className="border-b border-slate-100 px-5 py-5 sm:px-8">
-              <DashboardHeading title="Active Fare Table" icon={<Banknote className="text-success" />} action={<button type="button" className={btn.primary} onClick={() => openSection("Fare Management")}>Manage Fares</button>} />
+              <DashboardHeading title="Ride rates" icon={<Banknote className="text-success" />} action={<button type="button" className={btn.primary} onClick={() => openSection("Ride Rates")}>View rates</button>} />
             </div>
-            <AdminTable label="Active fare table" className="min-w-[28rem]">
-                <thead className={adminTableHeader}><tr><th scope="col" className="px-5 py-4 sm:px-8">Destination</th><th scope="col" className="px-4 py-4">TODA Fare</th><th scope="col" className="px-4 py-4">Booking Fee</th><th scope="col" className="px-4 py-4">LGU Status</th><th scope="col" className="px-4 py-4">Edit</th></tr></thead>
-                <tbody className={adminTableRows}>
-                  {entries?.slice(0, 5).map((entry) => (
-                    <tr key={entry.destinationSlug} className="hover:bg-slate-50">
-                      <td className="px-5 py-4 font-bold sm:px-8">{entry.destinationName}</td><td className="px-4 py-4">{peso(entry.fare)}</td><td className="px-4 py-4">{metrics?.settings ? peso(metrics.settings.bookingFee) : "—"}</td>
-                      <td className="px-4 py-4"><span className="rounded-full bg-success-soft px-2 py-1 text-xs font-bold text-success">Approved</span></td>
-                      <td className="px-4 py-4"><button type="button" className={action} aria-label={`Manage fare for ${entry.destinationName}`} onClick={() => openSection("Fare Management")}><Pencil size={16} /></button></td>
-                    </tr>
-                  ))}
-                  {!entries?.length ? <tr><td colSpan={5} className="px-5 py-7 text-muted sm:px-8">{fares ? "No matching approved fares." : "Loading fare table…"}</td></tr> : null}
-                </tbody>
-              </AdminTable>
+            <div className="space-y-2 px-5 py-5 text-sm sm:px-8">
+              {rates ? VEHICLE_TYPES.map((type) => {
+                const r = rates.card.vehicles[type];
+                return (
+                  <p key={type} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-ink">{VEHICLE_LABEL[type]}</span>
+                    <span className="text-muted">{r.enabled ? `${peso(r.baseFare)} first ${r.baseKm} km · ${peso(r.perKm)}/km · half day ${peso(r.halfDay.price)} · whole day ${peso(r.wholeDay.price)}` : "Coming soon"}</span>
+                  </p>
+                );
+              }) : <p className="text-muted">Loading rates…</p>}
+              <p className="pt-2 text-xs text-muted">Private rides, paid in full online. Only the Super Admin changes rates.</p>
+            </div>
           </section>
         </div>
 

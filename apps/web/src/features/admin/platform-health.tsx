@@ -27,7 +27,7 @@ const badges = {
 const destinations: Record<string, { href: string; label: string }> = {
   settings: { href: "/admin/settings", label: "Operations settings" },
   fees: { href: "/admin/fees", label: "Kadao Fees" },
-  fares: { href: "/admin/fares", label: "Fare Management" },
+  fares: { href: "/admin/fares", label: "Older TODA fares" },
   drivers: { href: "/admin/drivers", label: "Driver Queue" },
   stays: { href: "/admin/resorts", label: "Resorts" },
   restaurants: { href: "/admin/restaurants", label: "Restaurants" },
@@ -38,7 +38,7 @@ const impact: Record<string, string> = {
   settings: "Checkout fees, dispatch timers, and services that read operations rules.",
   fees: "Fee amounts shown and charged at checkout.",
   fares: "Official ride quotes and ride booking.",
-  dispatch: "TODA check-ins, ride matching, and tour dispatch.",
+  dispatch: "Driver check-ins, ride matching, and tour dispatch.",
   drivers: "Driver availability for rides and tours.",
   stays: "Online stay requests and room bookings.",
   payments: "Online checkout for payments that require a live gateway.",
@@ -142,7 +142,7 @@ function DispatchSetup({ createTerminal }: { createTerminal: boolean }) {
       void run(() => setup(terminal ? { terminal } : {}));
     }}>
       {createTerminal && <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-semibold">TODA terminal name
+        <label className="text-sm font-semibold">Terminal (driver base) name
           <input required maxLength={80} className={field} value={name} onChange={(event) => setName(event.target.value)} />
         </label>
         <label className="text-sm font-semibold">Terminal check-in code

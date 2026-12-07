@@ -61,7 +61,7 @@ export type Permission =
   | "data:edit"
   /** Draft Kadao's own fees. */
   | "fees:edit"
-  /** Super Admin: publish Kadao fees and TODA fare tables. */
+  /** Super Admin: publish Kadao fees and ride rates. */
   | "fees:approve"
   | "fares:approve";
 

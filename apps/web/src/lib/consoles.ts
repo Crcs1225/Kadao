@@ -63,7 +63,7 @@ export const CONSOLES: ConsoleInfo[] = [
   {
     role: "toda_dispatcher",
     href: "/dispatcher",
-    title: "TODA dispatcher",
+    title: "Dispatcher",
     summary: "Live queue and assisted mode for drivers without smartphones.",
     features: ["Live view of the queue: checked in, on a trip", "Accept an offer for a driver by call or SMS", "Record check-ins"],
   },

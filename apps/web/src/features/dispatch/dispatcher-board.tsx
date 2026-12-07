@@ -134,7 +134,7 @@ function OfferCell({ row, now, onAction }: { row: LineRow; now: number | null; o
   );
 }
 
-/** D-06: live TODA queue board with assisted mode. Updates in real time via Convex. */
+/** D-06: live driver queue board with assisted mode. Updates in real time via Convex. */
 export function DispatcherBoard() {
   return <ConsoleSetupGate terminal><DispatcherBoardContent /></ConsoleSetupGate>;
 }
@@ -190,7 +190,7 @@ function DispatcherBoardContent() {
   return (
     <div className="max-w-5xl space-y-5">
       <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-ink">TODA dispatcher · {board.terminal.name}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-ink">Dispatcher · {board.terminal.name}</h1>
         <p className="text-sm text-muted">
           Live queue. Offers last {board.acceptWindowSeconds} s; {board.freeSkipsPerDay} free skips per driver per day. Terminal code: <b>{board.terminal.code}</b>
         </p>

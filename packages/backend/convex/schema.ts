@@ -94,6 +94,35 @@ export const feeValues = v.object({
   stayFee: v.number(),
 });
 
+const money = v.number();
+const timePackage = v.object({ price: money, hours: v.number(), includedKm: v.number() });
+const vehicleRates = v.object({
+  enabled: v.boolean(), seats: v.number(), baseFare: money, baseKm: v.number(), perKm: money, minimumFare: money,
+  waitingFreeMinutes: v.number(), waitingPerHour: money, halfDay: timePackage, wholeDay: timePackage, overtimePerHour: money, extraKm: money,
+});
+/** Kadao's ride prices (private charters, 2026-12-07); see RateCard in packages/core charter.ts. */
+export const rateCard = v.object({
+  roadFactor: v.number(), minLeadMinutes: v.number(), bookAheadDays: v.number(),
+  vehicles: v.object({ tricycle: vehicleRates, motorcycle: vehicleRates, car: vehicleRates }),
+});
+export const vehicleType = v.union(v.literal("tricycle"), v.literal("motorcycle"), v.literal("car"));
+export const tripType = v.union(v.literal("one_way"), v.literal("two_way"), v.literal("half_day"), v.literal("whole_day"));
+export const charterDetails = v.object({
+  vehicle: vehicleType,
+  tripType,
+  rateVersion: v.number(),
+  /** Road km priced (one and two-way); 0 for half and whole day. */
+  km: v.number(),
+  hours: v.optional(v.number()),
+  includedKm: v.optional(v.number()),
+  waitingFreeMinutes: v.optional(v.number()),
+  waitingPerHour: v.optional(v.number()),
+  overtimePerHour: v.optional(v.number()),
+  extraKm: v.optional(v.number()),
+  /** Two-way: when the driver brings the tourist back. */
+  returnAt: v.optional(v.number()),
+});
+
 /** A wallet customers send manual payments to. */
 export const qrAccount = v.object({ qrId: v.id("_storage"), accountName: v.string(), accountNumber: v.string() });
 
@@ -253,9 +282,16 @@ export default defineSchema({
   drivers: defineTable({
     tenantId: v.id("tenants"),
     profileId: v.id("profiles"),
-    todaMemberNo: v.string(),
+    /** Older drivers registered through a TODA (before 2026-12-07). */
+    todaMemberNo: v.optional(v.string()),
+    /** Independent drivers under contract with Kadao (2026-12-07): driver's license and vehicle papers (OR/CR). */
+    licenseNo: v.optional(v.string()),
+    registrationNo: v.optional(v.string()),
+    seats: v.optional(v.number()),
+    /** When the driver accepted the private-charter terms (no other passengers on a booked ride). */
+    termsAcceptedAt: v.optional(v.number()),
     plate: v.string(),
-    vehicle: v.union(v.literal("tricycle"), v.literal("motorbike")),
+    vehicle: v.union(v.literal("tricycle"), v.literal("motorbike"), v.literal("car")),
     vehicleDescription: v.string(),
     rating: v.number(),
     tripCount: v.number(),
@@ -315,7 +351,11 @@ export default defineSchema({
       platformShare: v.number(),
       fareTableVersion: v.number(),
       settingsVersion: v.number(),
+      /** Private charter (2026-12-07): the fare is paid online with the fee and paid out to the driver. */
+      prepaid: v.optional(v.boolean()),
     }),
+    /** Private charter ride (2026-12-07): vehicle, trip type and what the price covers. */
+    charter: v.optional(charterDetails),
     driverId: v.union(v.id("drivers"), v.null()),
     tripCode: v.string(),
     /** D-07: tour overtime proposed by the driver; counts only once the tourist confirms. */
@@ -1086,6 +1126,14 @@ export default defineSchema({
     .index("by_subjectId", ["subject.id"])
     .index("by_tenantId_and_reference", ["tenantId", "reference"])
     .index("by_profileId", ["profileId"]),
+
+  /** Kadao's ride rate card, versioned: the Super Admin publishes a new version; bookings keep theirs. */
+  rideRates: defineTable({
+    tenantId: v.id("tenants"),
+    version: v.number(),
+    card: rateCard,
+    publishedBy: v.id("profiles"),
+  }).index("by_tenantId_and_version", ["tenantId", "version"]),
 
   /** Append-only audit log. */
   auditLog: defineTable({

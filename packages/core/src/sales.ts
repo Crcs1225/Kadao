@@ -1,8 +1,9 @@
 import type { Centavos } from "./money";
 
 /**
- * Sales: what Kadao collects online and what it keeps. Fares are paid in cash to the driver and
- * never pass through Kadao; they are reported only so the totals can be reconciled with TODA.
+ * Sales: what Kadao collects online and what it keeps. Private charters (2026-12-07) are paid in full
+ * online, fare included, and the driver's share is paid out to them; older cash-fare trips report the
+ * fare only so the totals can be reconciled.
  *
  * A booking's online fee can end in four ways:
  * - pending: paid, the trip is still open (not earned yet);
@@ -21,8 +22,10 @@ export interface SaleInput {
   kind: "ride" | "tour";
   status: SaleBookingStatus;
   bookingFee: Centavos;
-  /** TODA fare or tour price: cash to the driver. */
+  /** The driver's fare: cash to the driver, or paid online with the booking when `prepaid`. */
   fare: Centavos;
+  /** Private charter (2026-12-07): the fare was paid online to Kadao and is paid out to the driver. */
+  prepaid?: boolean;
   /** Fare plus the driver's part of the booking fee. */
   driverShare: Centavos;
   platformShare: Centavos;
@@ -32,8 +35,13 @@ export interface SaleInput {
   payment: { method: SaleMethod; amount: Centavos; creditApplied: Centavos } | null;
 }
 
-/** The driver's part of a trip's booking fee (the quote's driver share beyond the cash fare). */
-export const driverFeeShareOf = (q: { driverShare: Centavos; fare: Centavos }): Centavos => Math.max(0, q.driverShare - q.fare);
+/**
+ * What Kadao owes the driver for a trip. A cash-fare trip (older TODA model): only their part of the
+ * booking fee (the fare went to them in cash). A prepaid private charter (2026-12-07): the whole
+ * driver share, fare included, since the tourist paid everything to Kadao.
+ */
+export const driverFeeShareOf = (q: { driverShare: Centavos; fare: Centavos; prepaid?: boolean }): Centavos =>
+  q.prepaid ? q.driverShare : Math.max(0, q.driverShare - q.fare);
 
 export function saleState(s: SaleInput): SaleState {
   if (!s.payment) return "unpaid";
@@ -108,7 +116,7 @@ export function summarizeSales(sales: readonly SaleInput[]): SalesTotals {
     if (state === "pending") t.pendingFees += fee;
     t.platformRevenue += revenue;
     if (state === "earned") t.driverFeeShare += driverFeeShareOf(s);
-    if (s.status === "completed") t.cashToDrivers += s.fare + s.overtime;
+    if (s.status === "completed") t.cashToDrivers += (s.prepaid ? 0 : s.fare) + s.overtime;
 
     const k = t.byKind[s.kind];
     k.bookings++;

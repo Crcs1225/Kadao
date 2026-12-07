@@ -82,7 +82,7 @@ export const detail = query({
       ...accountRow(target),
       manageable: canManage(actor, target),
       detailsManageable: canManageDetails(actor, target),
-      driver: driver?.tenantId === actor.tenantId ? { status: driver.status, plate: driver.plate, todaMemberNo: driver.todaMemberNo } : null,
+      driver: driver?.tenantId === actor.tenantId ? { status: driver.status, plate: driver.plate, licenseNo: driver.licenseNo ?? driver.todaMemberNo ?? "" } : null,
       guide: guide?.tenantId === actor.tenantId ? { status: guide.status, certificate: guide.certificate } : null,
       resorts: resorts.slice(0, 10).map((resort) => ({ id: resort._id, name: resort.name, status: verificationTier(resort.permit, today) })),
       moreResorts: resorts.length > 10,

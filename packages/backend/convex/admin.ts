@@ -1,6 +1,7 @@
 import { BOLINAO_PILOT, canBookOnline, certificateValid, guideListable, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
 import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
+import { cleanDriverDetails, driverDetailsArgs } from "./lib/driverDetails";
 
 import { components } from "./_generated/api";
 import { env, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -70,7 +71,7 @@ export const platformHealth = query({
         return upcoming?.approvalRef && upcoming.effectiveFrom > onDate
           ? setup(`Version v${upcoming.version} is scheduled for ${upcoming.effectiveFrom}. Operations remain unavailable until then.`)
           : await feeScheduleInForce(ctx, tenant._id, onDate)
-            ? setup("Publish the initial operations settings with the TODA agreement reference.")
+            ? setup("Publish the initial operations settings with an approval reference.")
             : { status: "blocked", detail: "The first operations version requires an effective published fee schedule." };
       }),
       inspect("fees", "Kadao fees", async () => {
@@ -111,7 +112,7 @@ export const platformHealth = query({
         const terminal = await terminalSetup(ctx, tenant._id);
         switch (terminal.state) {
           case "missing_terminal":
-            return setup("No TODA terminal is configured for this town.", "create_terminal");
+            return setup("No terminal (driver base) is configured for this town.", "create_terminal");
           case "missing_queues":
             return setup("The terminal exists but is missing a ride or tour queue. Initialize the missing queues without changing existing lines.", "initialize_queues");
           case "invalid_queues":
@@ -592,18 +593,15 @@ const notifyAdmins = (ctx: MutationCtx, tenantId: Id<"tenants">, title: string, 
 
 export const createDriverAccount = mutation({
   args: {
-    username: v.string(), password: v.string(), name: v.string(), todaMemberNo: v.string(),
-    plate: v.string(), vehicle: v.union(v.literal("tricycle"), v.literal("motorbike")), hasSmartphone: v.boolean(),
+    username: v.string(), password: v.string(), name: v.string(), ...driverDetailsArgs,
   },
   returns: v.id("drivers"),
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "verification:manage");
     const username = args.username.trim().toLowerCase();
     const name = args.name.trim();
-    const todaMemberNo = args.todaMemberNo.trim().toUpperCase();
-    const plate = args.plate.trim().toUpperCase();
+    const details = cleanDriverDetails(args);
     if (!/^[a-z0-9_]{3,32}$/.test(username) || !name || name.length > 80 ||
-        !todaMemberNo || todaMemberNo.length > 40 || !plate || plate.length > 20 ||
         args.password.length < 12 || args.password.length > 72) {
       throw new ConvexError({ code: "invalid_driver_account" });
     }
@@ -625,8 +623,7 @@ export const createDriverAccount = mutation({
       tenantId, userId, username, name, phone: null, roles: ["driver"], activeRole: "driver", suspended: false,
     });
     const driverId = await ctx.db.insert("drivers", {
-      tenantId, profileId, todaMemberNo, plate, vehicle: args.vehicle,
-      vehicleDescription: args.vehicle === "tricycle" ? "Tricycle" : "Motorbike",
+      tenantId, profileId, ...details,
       status: "pending", hasSmartphone: args.hasSmartphone, yearsActive: 0, rating: 0, ratingCount: 0, tripCount: 0,
     });
     await audit(ctx, { tenantId, actorId: admin._id, action: "driver.create_account", entity: "drivers", entityId: driverId });
@@ -649,7 +646,7 @@ const matches = (search: string | undefined, ...values: (string | null)[]) => {
 
 async function driverRow(ctx: QueryCtx, d: Doc<"drivers">) {
   const p = await ctx.db.get("profiles", d.profileId);
-  return { _id: d._id, name: p?.name ?? "", username: p?.username ?? "", todaMemberNo: d.todaMemberNo, plate: d.plate, status: d.status, rating: d.rating, tripCount: d.tripCount, hasSmartphone: d.hasSmartphone };
+  return { _id: d._id, name: p?.name ?? "", username: p?.username ?? "", licenseNo: d.licenseNo ?? d.todaMemberNo ?? "", registrationNo: d.registrationNo ?? null, termsAccepted: d.termsAcceptedAt !== undefined, plate: d.plate, status: d.status, rating: d.rating, tripCount: d.tripCount, hasSmartphone: d.hasSmartphone };
 }
 
 export const driverPage = query({
@@ -662,7 +659,7 @@ export const driverPage = query({
       return status ? tenant.eq("status", status) : tenant;
     }).paginate(pageOptions(args.paginationOpts));
     const rows = await Promise.all(result.page.map((row) => driverRow(ctx, row)));
-    return { ...result, page: rows.filter((row) => matches(args.search, row.name, row.username, row.todaMemberNo, row.plate)) };
+    return { ...result, page: rows.filter((row) => matches(args.search, row.name, row.username, row.licenseNo, row.plate)) };
   },
 });
 

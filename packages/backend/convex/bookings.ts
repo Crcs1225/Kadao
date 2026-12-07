@@ -1,4 +1,4 @@
-import { driverLateAt, inServiceArea, quoteRide } from "@kadao/core";
+import { driverLateAt, inServiceArea, quoteRide, TRIP_LABEL } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -8,14 +8,16 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { addRefunds, cancelReturnLeg, NO_REFUND, notify, refundRide, refundSentence, withdrawOffers, type RideRefund } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
-import { dispatchWaiting, giveTripBack, notifyDriver, offerNext, recordDriverStrike } from "./lib/dispatch";
+import { dispatchWaiting, giveTripBack, notifyDriver, offerFrom, offerNext, recordDriverStrike } from "./lib/dispatch";
 import { appendCredit, spendableCredit } from "./lib/ledger";
 import { assertManualAmount, demoPaymentsEnabled, manualReference, type ManualCharge } from "./lib/gateway";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { configToday, fareTableFor, settingsInForce, tourCutoffFor, requireOpenService } from "./lib/tenant";
 import { idempotentMutation } from "./lib/idempotency";
+import { priceCharter } from "./rideRates";
+import { tripType, vehicleType } from "./schema";
 import { manualPaymentWaiting } from "./lib/manualPayment";
-import { localDate } from "./lib/time";
+import { DAY_MS, localDate } from "./lib/time";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
   const me = await requireProfile(ctx);
@@ -146,6 +148,86 @@ export const createRide = idempotentMutation("bookings.createRide", {
   },
 });
 
+/**
+ * Private charter ride (decided 2026-12-07): Kadao's own price per km (or a half or whole day), paid
+ * in full online before the ride. Booked ahead only (rate card minLeadMinutes) while payments are
+ * confirmed by hand. A two-way ride is one booking: the same driver waits and brings the tourist back.
+ */
+export const createCharter = idempotentMutation("bookings.createCharter", {
+  permission: "booking:create",
+  args: {
+    vehicle: vehicleType,
+    tripType,
+    from: v.string(),
+    to: v.optional(v.string()),
+    pickupAt: v.number(),
+    returnAt: v.optional(v.number()),
+    expected: v.object({ rateVersion: v.number(), settingsVersion: v.number(), total: v.number() }),
+  },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "booking:create");
+    await requireOpenService(ctx, me.tenantId, "rides");
+    const now = Date.now();
+    const priced = await priceCharter(ctx, me.tenantId, { vehicle: args.vehicle, tripType: args.tripType, from: args.from, to: args.to });
+    const { quote, card, origin, destination } = priced;
+    if (args.expected.rateVersion !== priced.rateVersion || args.expected.settingsVersion !== priced.settingsVersion || args.expected.total !== quote.total) {
+      throw new ConvexError({ code: "ride_quote_changed" });
+    }
+    if (!Number.isSafeInteger(args.pickupAt) || args.pickupAt < now + card.minLeadMinutes * 60_000) {
+      throw new ConvexError({ code: "ride_too_soon", minutes: card.minLeadMinutes });
+    }
+    if (args.pickupAt > now + card.bookAheadDays * DAY_MS) throw new ConvexError({ code: "advance_booking_unavailable" });
+    const tenant = await ctx.db.get("tenants", me.tenantId);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    const { queue } = (await settingsInForce(ctx, tenant, localDate(now))).config;
+    let returnAt: number | undefined;
+    if (args.tripType === "two_way") {
+      returnAt = args.returnAt;
+      if (returnAt === undefined || !Number.isSafeInteger(returnAt) || returnAt < args.pickupAt + queue.returnGapMinutes * 60_000 || returnAt > args.pickupAt + 16 * 3_600_000) {
+        throw new ConvexError({ code: "invalid_return_time" });
+      }
+    }
+    await assertUnpaidLimit(ctx, me._id, queue);
+    const terminal = await terminalForTenant(ctx, tenant._id);
+    const timed = args.tripType === "half_day" || args.tripType === "whole_day";
+    return await ctx.db.insert("bookings", {
+      tenantId: tenant._id,
+      touristId: me._id,
+      terminalId: terminal._id,
+      kind: "ride",
+      status: "pending_payment",
+      pickup: origin.name,
+      pickupPlace: origin.id,
+      ...(origin.location ? { pickupLocation: origin.location } : {}),
+      dropoffName: destination?.name ?? (timed ? `${TRIP_LABEL[args.tripType]} from ${origin.name}` : origin.name),
+      ...(destination?.location ? { dropoffLocation: destination.location } : {}),
+      pickupAt: args.pickupAt,
+      destinationSlug: destination?.id ?? null,
+      tourId: null,
+      quote: {
+        fare: quote.fare, bookingFee: quote.bookingFee, deposit: 0, total: quote.total,
+        driverShare: quote.driverShare, platformShare: quote.platformShare,
+        fareTableVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, prepaid: true,
+      },
+      charter: {
+        vehicle: args.vehicle, tripType: args.tripType, rateVersion: priced.rateVersion, km: quote.terms.km,
+        ...(quote.terms.hours !== undefined ? { hours: quote.terms.hours } : {}),
+        ...(quote.terms.includedKm !== undefined ? { includedKm: quote.terms.includedKm } : {}),
+        ...(quote.terms.waitingFreeMinutes !== undefined ? { waitingFreeMinutes: quote.terms.waitingFreeMinutes } : {}),
+        ...(quote.terms.waitingPerHour !== undefined ? { waitingPerHour: quote.terms.waitingPerHour } : {}),
+        ...(quote.terms.overtimePerHour !== undefined ? { overtimePerHour: quote.terms.overtimePerHour } : {}),
+        ...(quote.terms.extraKm !== undefined ? { extraKm: quote.terms.extraKm } : {}),
+        ...(returnAt !== undefined ? { returnAt } : {}),
+      },
+      driverId: null,
+      tripCode: await uniqueTripCode(ctx, tenant._id),
+    });
+  },
+});
+
+/** What the tourist pays online for a booking: the full price for a charter, else the fee (and deposit). */
+export const paidOnline = (q: Doc<"bookings">["quote"]) => q.prepaid ? q.total : q.bookingFee + q.deposit;
+
 /** The unpaid return leg of a two-way ride, if any. */
 async function returnLegOf(ctx: QueryCtx, bookingId: Id<"bookings">) {
   return await ctx.db.query("bookings").withIndex("by_returnOf", (q) => q.eq("returnOf", bookingId)).first();
@@ -174,7 +256,7 @@ export const payBookingFee = idempotentMutation("bookings.payBookingFee", {
 export async function rideAmountDue(ctx: QueryCtx, me: Doc<"profiles">, booking: Doc<"bookings">) {
   const returnLeg = await returnLegOf(ctx, booking._id);
   const legs = returnLeg?.status === "pending_payment" ? [booking, returnLeg] : [booking];
-  const totalFee = legs.reduce((sum, b) => sum + b.quote.bookingFee + b.quote.deposit, 0);
+  const totalFee = legs.reduce((sum, b) => sum + paidOnline(b.quote), 0);
   const credit = await spendableCredit(ctx, me._id);
   return { legs, totalFee, credit, due: totalFee - Math.min(credit, totalFee) };
 }
@@ -209,7 +291,7 @@ export async function payRideFee(ctx: MutationCtx, me: Doc<"profiles">, booking:
     let charged = 0;
     let creditUsed = 0;
     for (const leg of legs) {
-      const fee = leg.quote.bookingFee + leg.quote.deposit;
+      const fee = paidOnline(leg.quote);
       const creditApplied = Math.min(credit, fee);
       const toCharge = fee - creditApplied;
       if (creditApplied > 0) {
@@ -234,10 +316,14 @@ export async function payRideFee(ctx: MutationCtx, me: Doc<"profiles">, booking:
 
 async function dispatchPaidOutbound(ctx: MutationCtx, booking: Doc<"bookings">) {
 
-    if (booking.pickupAt !== undefined && booking.pickupAt > Date.now()) {
+    // A charter is offered to drivers ahead of its pickup, so the tourist knows their driver in advance.
+    const offerAt = booking.pickupAt === undefined ? undefined : offerFrom(booking);
+    if (offerAt !== undefined && offerAt > Date.now()) {
       await ctx.db.patch("bookings", booking._id, { status: "offering", dispatchScheduled: true });
-      await ctx.scheduler.runAt(booking.pickupAt, internal.bookings.dispatchScheduledRide, { bookingId: booking._id });
-      await notify(ctx, booking, "Ride scheduled", "Your booking fee is paid. We'll look for a TODA driver at your scheduled pickup time.");
+      await ctx.scheduler.runAt(offerAt, internal.bookings.dispatchScheduledRide, { bookingId: booking._id });
+      await notify(ctx, booking, "Ride scheduled", booking.charter
+        ? "Your ride is paid. We'll find your driver about an hour before pickup and tell you who is coming."
+        : "Your booking fee is paid. We'll look for a driver at your scheduled pickup time.");
     } else {
       await ctx.db.patch("bookings", booking._id, { status: "offering" });
       await startDispatch(ctx, booking);
@@ -328,7 +414,7 @@ export const giveUpOnDriver = mutation({
     if (!driver) throw new ConvexError({ code: "booking_not_found" });
     let refund = NO_REFUND;
     if (action === "rebook") {
-      await giveTripBack(ctx, booking, "We are offering your trip to the next TODA driver in line. Your booking fee stays paid.");
+      await giveTripBack(ctx, booking, "We are offering your trip to the next driver in line. Your booking fee stays paid.");
     } else {
       await ctx.db.patch("bookings", booking._id, { status: "cancelled", driverId: null });
       const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
@@ -381,6 +467,7 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     overtime: b.overtime ?? null,
     requestedByResort: b.requestedByResortId !== undefined,
     returnOf: b.returnOf ?? null,
+    charter: b.charter ?? null,
     driverLateAt: await lateAtFor(ctx, b),
   };
 }

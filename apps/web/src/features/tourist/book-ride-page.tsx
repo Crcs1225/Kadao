@@ -1,19 +1,18 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
+import { TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from "@kadao/core";
 import { useQuery } from "convex/react";
-import { ArrowLeftRight, ArrowRight, CarFront, CircleDot, MapPin } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Bike, CarFront, CircleDot, MapPin, ShieldCheck } from "lucide-react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 
 import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@/lib/keyed-mutation";
-import { pesoExact } from "@/lib/format";
+import { manilaToday, pesoExact } from "@/lib/format";
 
-import { PickupSchedule, usePickupSchedule } from "./pickup-schedule";
 import { RidePlacePicker } from "./ride-place-picker";
 import { button, card, ErrorNote, FareBreakdown, input, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
@@ -23,18 +22,34 @@ const RidePlaceMap = dynamic(() => import("./ride-place-map").then((module) => m
   loading: () => <Loading label="Loading map…" />,
 });
 
+const TRIPS: { value: TripType; hint: string }[] = [
+  { value: "one_way", hint: "Pickup to drop-off" },
+  { value: "two_way", hint: "There and back, same driver" },
+  { value: "half_day", hint: "Driver and vehicle by the hours" },
+  { value: "whole_day", hint: "Driver and vehicle all day" },
+];
+const VEHICLE_ICON = { tricycle: CarFront, motorcycle: Bike, car: CarFront } as const;
+const MIN = 60_000;
+
+const at = (date: string, time: string) => (/^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time) ? Date.parse(`${date}T${time}:00+08:00`) : NaN);
+
+/**
+ * Book a private charter (decided 2026-12-07): a tricycle for you only, at Kadao's set price per km
+ * (or by the half or whole day), paid online before the ride, booked ahead.
+ */
 export function BookRidePage() {
   const tenantSlug = useCatalogTenant();
   const router = useRouter();
   const params = useSearchParams();
+  const [vehicle, setVehicle] = useState<VehicleType>("tricycle");
+  const [trip, setTrip] = useState<TripType>((TRIPS.find((t) => t.value === params.get("trip"))?.value) ?? "one_way");
   const [fromId, setFrom] = useState(params.get("from") ?? "terminal");
   const [toId, setTo] = useState(params.get("to") ?? "");
+  const [date, setDate] = useState(() => manilaToday());
+  const [time, setTime] = useState("");
+  const [returnTime, setReturnTime] = useState("");
   const [activePicker, setActivePicker] = useState<"pickup" | "dropoff">("dropoff");
   const [showMap, setShowMap] = useState(false);
-  const schedule = usePickupSchedule();
-  const { pickupAt, validTime, onDate } = schedule;
-  const [tripType, setTripType] = useState<"one_way" | "two_way">(params.get("trip") === "two_way" ? "two_way" : "one_way");
-  const [returnTime, setReturnTime] = useState("16:00");
   // The page's own "now", captured once (React renders must not read the clock).
   const [openedAt] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
@@ -43,36 +58,38 @@ export function BookRidePage() {
   const selectPickup = useCallback((id: string) => { setFrom(id); setError(null); }, []);
   const selectDropoff = useCallback((id: string) => { setTo(id); setError(null); }, []);
 
+  const rates = useQuery(api.rideRates.current, { tenantSlug });
   const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
   const from = places?.find((place) => place.id === fromId);
   const to = places?.find((place) => place.id === toId);
-  const validRoute = from && to && from.id !== to.id;
-  const quote = useQuery(api.catalog.oneWayRideQuote, validRoute && validTime ? { tenantSlug, onDate, from: from.id, to: to.id } : "skip");
-  const twoWay = tripType === "two_way";
-  const backQuote = useQuery(api.catalog.returnRideQuote, validRoute && validTime && twoWay ? { tenantSlug, onDate, from: from.id, to: to.id } : "skip");
-  // The way back is on the same Manila day as the pickup, at least 30 minutes later.
-  const returnAt = twoWay && /^\d{2}:\d{2}$/.test(returnTime) ? Date.parse(`${onDate}T${returnTime}:00+08:00`) : null;
-  const returnTooEarly = returnAt !== null && returnAt < (pickupAt ?? openedAt) + 30 * 60 * 1000;
-  const ready = !!quote && (!twoWay || (!!backQuote && returnAt !== null && !returnTooEarly));
-  const createRide = useKeyedMutation(api.bookings.createRide);
+  const needsDropoff = trip === "one_way" || trip === "two_way";
+  const validRoute = !!from && (!needsDropoff || (!!to && from.id !== to.id));
+  const quote = useQuery(api.rideRates.quote, validRoute ? { tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}) } : "skip");
+  const priced = quote && !("unavailable" in quote) ? quote : null;
+
+  const card_ = rates?.card;
+  const minLead = card_?.minLeadMinutes ?? 120;
+  const pickupAt = at(date, time);
+  const returnAt = trip === "two_way" ? at(date, returnTime) : NaN;
+  const lastDay = card_ ? new Date(openedAt + 8 * 3_600_000 + card_.bookAheadDays * 86_400_000).toISOString().slice(0, 10) : undefined;
+  const timeProblem = !time ? "Choose a pickup time."
+    : Number.isNaN(pickupAt) ? "Enter a valid pickup date and time."
+    : pickupAt < openedAt + minLead * MIN ? `Book at least ${minLead >= 60 ? `${minLead / 60} hour${minLead === 60 ? "" : "s"}` : `${minLead} minutes`} ahead.`
+    : trip === "two_way" && (!returnTime || Number.isNaN(returnAt) || returnAt < pickupAt + 30 * MIN) ? "Choose a return time at least 30 minutes after the pickup, the same day."
+    : null;
+  const ready = !!priced && !timeProblem;
+  const createCharter = useKeyedMutation(api.bookings.createCharter);
 
   async function book() {
-    if (!validRoute || !ready || inFlight.current) return;
-    if (pickupAt !== null && pickupAt <= Date.now()) {
-      setError("Choose a pickup time that is still in the future.");
-      return;
-    }
+    if (!ready || !priced || !from || inFlight.current) return;
     inFlight.current = true;
     setError(null);
     setSubmitting(true);
     try {
-      const bookingId = await createRide({
-        pickup: from.name,
-        pickupPlace: from.id,
-        destinationSlug: to.id,
-        pickupAt,
-        returnAt: twoWay ? returnAt : null,
-        expectedQuote: { fareTableVersion: quote!.fareTableVersion, settingsVersion: quote!.settingsVersion },
+      const bookingId = await createCharter({
+        vehicle, tripType: trip, from: from.id, ...(needsDropoff && to ? { to: to.id } : {}),
+        pickupAt, ...(trip === "two_way" ? { returnAt } : {}),
+        expected: { rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, total: priced.total },
       });
       router.push(`/dashboard/checkout/${bookingId}`);
     } catch (e) {
@@ -82,110 +99,147 @@ export function BookRidePage() {
     }
   }
 
+  const terms = priced?.terms;
   return (
     <div className="min-w-0">
-      <PageTitle title={twoWay ? "Book a two-way ride" : "Book a one-way ride"} actions={<Link href="/dashboard/tours" className={button.outline}>Browse tours &amp; arkila</Link>}>
-        Choose a pickup and drop-off in Bolinao. Kadao assigns a driver through the TODA queue.{twoWay ? " The way back is its own ride, picked up at your return time." : ""}
+      <PageTitle title="Book a private ride">
+        A driver and vehicle for you only, at Kadao&apos;s set price. Pay online before the ride; your driver takes no other passengers on the way.
       </PageTitle>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <section className={`${card} space-y-5`} aria-labelledby="trip-heading">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="trip-heading" className="text-xl font-extrabold text-ink">Where are you going?</h2>
-            <button type="button" className={button.outline} aria-expanded={showMap} aria-controls="ride-map-panel"
-              onClick={() => setShowMap((visible) => !visible)}>
-              <MapPin size={16} aria-hidden /> {showMap ? "Hide map" : "Browse map"}
-            </button>
+            <h2 id="trip-heading" className="text-xl font-extrabold text-ink">Your ride</h2>
+            {needsDropoff ? (
+              <button type="button" className={button.outline} aria-expanded={showMap} aria-controls="ride-map-panel" onClick={() => setShowMap((visible) => !visible)}>
+                <MapPin size={16} aria-hidden /> {showMap ? "Hide map" : "Browse map"}
+              </button>
+            ) : null}
           </div>
-          {places ? (
+          {places && rates !== undefined ? (
             <fieldset disabled={submitting} className="space-y-5">
-              <legend className="sr-only">Pickup, drop-off, and time</legend>
-              <div role="group" aria-label="Trip type" className="grid grid-cols-2 gap-2">
-                {([["one_way", "One-way"], ["two_way", "Two-way (go and come back)"]] as const).map(([value, label]) => (
-                  <button key={value} type="button" aria-pressed={tripType === value} onClick={() => { setTripType(value); setError(null); }}
-                    className={`min-h-11 rounded-2xl border px-3 text-sm font-bold ${tripType === value ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-bold text-ink">Pickup and drop-off</p>
-                <button type="button" className={button.outline} disabled={!from || !to} onClick={() => {
-                  if (!from || !to) return;
-                  selectPickup(to.id);
-                  selectDropoff(from.id);
-                }}><ArrowLeftRight size={15} aria-hidden /> Swap stops</button>
-              </div>
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 rounded-3xl bg-cream p-3 sm:p-4">
-                <div className="relative flex flex-col items-center pt-2" aria-hidden="true">
-                  <CircleDot size={17} className="text-primary" />
-                  <span className="mt-1 flex-1 border-l border-dashed border-primary/35" />
+              <legend className="sr-only">Vehicle, trip, places and time</legend>
+              <div>
+                <p className="mb-2 text-sm font-bold text-ink">Vehicle</p>
+                <div role="radiogroup" aria-label="Vehicle" className="grid grid-cols-3 gap-2">
+                  {VEHICLE_TYPES.map((type) => {
+                    const enabled = card_?.vehicles[type].enabled ?? type === "tricycle";
+                    const Icon = VEHICLE_ICON[type];
+                    return (
+                      <button key={type} type="button" role="radio" aria-checked={vehicle === type} disabled={!enabled} onClick={() => { setVehicle(type); setError(null); }}
+                        className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border px-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60 ${vehicle === type ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>
+                        <Icon size={18} aria-hidden />
+                        {VEHICLE_LABEL[type]}
+                        {!enabled ? <span className="text-[11px] font-semibold text-muted">Coming soon</span> : card_ ? <span className="text-[11px] font-semibold text-muted">Up to {card_.vehicles[type].seats} seats</span> : null}
+                      </button>
+                    );
+                  })}
                 </div>
-                <RidePlacePicker label="Pickup" active={!showMap && activePicker === "pickup"} places={places} selected={from} onSelect={selectPickup} onSearch={() => { setActivePicker("pickup"); setShowMap(false); }} />
-                <MapPin size={17} className="mt-2 text-primary" aria-hidden />
-                <RidePlacePicker label="Drop-off" active={!showMap && activePicker === "dropoff"} places={places} selected={to} onSelect={selectDropoff} onSearch={() => { setActivePicker("dropoff"); setShowMap(false); }} />
               </div>
-              <PickupSchedule schedule={schedule} onChange={() => setError(null)} />
-              {twoWay ? (
-                <label className="grid gap-2 text-sm font-bold text-ink">
-                  Pickup time for the way back {to ? `(from ${to.name})` : ""}
-                  <input type="time" className={input} value={returnTime} onChange={(event) => { setReturnTime(event.target.value); setError(null); }} />
-                  {returnTooEarly ? <span className="text-xs font-semibold text-danger">Pick a time at least 30 minutes after the first pickup, the same day.</span> : null}
+              <div>
+                <p className="mb-2 text-sm font-bold text-ink">Trip</p>
+                <div role="radiogroup" aria-label="Trip type" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {TRIPS.map(({ value, hint }) => (
+                    <button key={value} type="button" role="radio" aria-checked={trip === value} onClick={() => { setTrip(value); setError(null); }}
+                      className={`min-h-16 rounded-2xl border px-3 py-2 text-left text-sm font-bold ${trip === value ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>
+                      {TRIP_LABEL[value]}
+                      <span className="block text-[11px] font-semibold text-muted">{hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-bold text-ink">{needsDropoff ? "Pickup and drop-off" : "Pickup"}</p>
+                  {needsDropoff ? (
+                    <button type="button" className={button.outline} disabled={!from || !to} onClick={() => { if (from && to) { selectPickup(to.id); selectDropoff(from.id); } }}>
+                      <ArrowLeftRight size={15} aria-hidden /> Swap
+                    </button>
+                  ) : null}
+                </div>
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 rounded-3xl bg-cream p-3 sm:p-4">
+                  <CircleDot size={17} className="mt-2 text-primary" aria-hidden />
+                  <RidePlacePicker label="Pickup" active={!showMap && activePicker === "pickup"} places={places} selected={from} onSelect={selectPickup} onSearch={() => { setActivePicker("pickup"); setShowMap(false); }} />
+                  {needsDropoff ? (
+                    <>
+                      <MapPin size={17} className="mt-2 text-primary" aria-hidden />
+                      <RidePlacePicker label="Drop-off" active={!showMap && activePicker === "dropoff"} places={places} selected={to} onSelect={selectDropoff} onSearch={() => { setActivePicker("dropoff"); setShowMap(false); }} />
+                    </>
+                  ) : null}
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
+                  Date
+                  <input type="date" className={input} value={date} min={manilaToday()} max={lastDay} onChange={(e) => { setDate(e.target.value); setError(null); }} />
                 </label>
-              ) : null}
+                <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
+                  Pickup time
+                  <input type="time" className={input} value={time} onChange={(e) => { setTime(e.target.value); setError(null); }} />
+                </label>
+                {trip === "two_way" ? (
+                  <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
+                    Way back at
+                    <input type="time" className={input} value={returnTime} onChange={(e) => { setReturnTime(e.target.value); setError(null); }} />
+                  </label>
+                ) : null}
+              </div>
+              <p className="text-sm text-muted">Manila time. Book at least {minLead >= 60 ? `${minLead / 60} hour${minLead === 60 ? "" : "s"}` : `${minLead} minutes`} ahead{card_ ? `, up to ${card_.bookAheadDays} days` : ""}. We find your driver about an hour before pickup.</p>
             </fieldset>
-          ) : <Loading label="Loading places…" />}
+          ) : <Loading label="Loading…" />}
         </section>
 
         <section className={`${card} space-y-4 xl:sticky xl:top-8`} aria-labelledby="fare-heading">
           <div className="flex items-center gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><CarFront size={21} aria-hidden /></span>
             <div>
-              <h2 id="fare-heading" className="text-xl font-extrabold text-ink">Booking results</h2>
-              {quote && <p className="text-xs font-semibold text-muted">{twoWay ? "Two-way TODA ride" : "One-way TODA ride"} · Queue assigned</p>}
+              <h2 id="fare-heading" className="text-xl font-extrabold text-ink">Price</h2>
+              <p className="text-xs font-semibold text-muted">{VEHICLE_LABEL[vehicle]} · {TRIP_LABEL[trip]} · private</p>
             </div>
           </div>
           <div aria-live="polite" className="space-y-4">
-            {from && to && (
+            {from && (
               <div className="space-y-2 rounded-2xl bg-cream p-4 text-sm font-bold text-ink">
                 <p className="flex items-center gap-2 break-words"><CircleDot size={16} className="shrink-0 text-primary" aria-hidden /> {from.name}</p>
-                <p className="flex items-center gap-2 break-words"><MapPin size={16} className="shrink-0 text-primary" aria-hidden /> {to.name}</p>
+                {needsDropoff && to ? <p className="flex items-center gap-2 break-words"><MapPin size={16} className="shrink-0 text-primary" aria-hidden /> {to.name}{trip === "two_way" ? " and back" : ""}</p> : null}
               </div>
             )}
-            {quote ? (
+            {priced && terms ? (
               <>
-                {twoWay ? <p className="text-xs font-bold uppercase tracking-wider text-muted">Going</p> : null}
-                <FareBreakdown fare={quote.fare} bookingFee={quote.bookingFee} total={quote.total} />
-                {twoWay && backQuote ? (
-                  <>
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted">Coming back at {returnTime}</p>
-                    <FareBreakdown fare={backQuote.fare} bookingFee={backQuote.bookingFee} total={backQuote.total} />
-                    <p className="rounded-2xl bg-primary-soft p-3 text-sm font-semibold text-ink">
-                      Pay online now: {pesoExact(quote.bookingFee + backQuote.bookingFee)} in booking fees. Each fare is paid in cash to that ride&apos;s driver.
-                    </p>
-                  </>
-                ) : twoWay ? <p className="text-sm text-muted">{backQuote === null ? "The way back has no approved fare: book it as a one-way ride later." : "Checking the fare for the way back..."}</p> : null}
+                <FareBreakdown fare={priced.fare} bookingFee={priced.bookingFee} total={priced.total} prepaid />
+                <ul className="space-y-1 text-xs text-muted">
+                  {terms.km > 0 ? <li>About {terms.km.toFixed(1)} km by road{trip === "two_way" ? " each way" : ""}.</li> : null}
+                  {terms.waitingFreeMinutes !== undefined ? <li>Your driver waits up to {terms.waitingFreeMinutes / 60} hours for free; after that {pesoExact(terms.waitingPerHour ?? 0)} per started hour, in cash, only if you agree in the app.</li> : null}
+                  {terms.hours !== undefined ? <li>{terms.hours} hours and up to {terms.includedKm} km. Extra time {pesoExact(terms.overtimePerHour ?? 0)} per started hour and {pesoExact(terms.extraKm ?? 0)} per extra km, in cash, only if you agree in the app.</li> : null}
+                </ul>
               </>
             ) : (
               <p className="text-sm text-muted">
-                {!from || !to ? "Select both places to see the fare." : !validRoute ? "Choose a different drop-off." :
-                  !validTime ? "Choose a valid pickup time to see the fare." : quote === undefined ? "Checking the fare..." : "This route has no approved fare for the selected date and is unavailable for online booking."}
+                {!from || (needsDropoff && !to) ? "Choose the places to see the price." : !validRoute ? "Choose a different drop-off."
+                  : quote === undefined ? "Checking the price…"
+                  : quote && "unavailable" in quote ? (quote.unavailable === "vehicle_coming_soon" ? `${VEHICLE_LABEL[vehicle]} rides are coming soon.` : "This trip can't be priced online. Choose other places.")
+                  : "Rides are not open in this town yet."}
               </p>
             )}
           </div>
-          {quote && <p className="text-xs text-muted">Kadao offers your ride to the next eligible driver in the TODA queue. Their name and vehicle appear after they accept.</p>}
+          <p className="flex gap-2 rounded-2xl bg-success-soft p-3 text-xs text-ink">
+            <ShieldCheck size={16} className="shrink-0 text-success" aria-hidden /> Verified drivers under contract with Kadao. A driver who takes other passengers on your ride breaks the terms; report it in the app.
+          </p>
+          {priced && timeProblem ? <p className="text-sm font-semibold text-warning">{timeProblem}</p> : null}
           {error && <ErrorNote>{error}</ErrorNote>}
           <button type="button" disabled={!ready || submitting} onClick={() => void book()} className={`${button.primary} w-full`}>
-            {submitting ? "Creating booking..." : "Continue to checkout"} <ArrowRight size={16} aria-hidden />
+            {submitting ? "Creating booking…" : priced ? `Continue to pay ${pesoExact(priced.total)}` : "Continue"} <ArrowRight size={16} aria-hidden />
           </button>
         </section>
       </div>
 
-      <section hidden={!showMap} className={`${card} mx-auto mt-5 w-full max-w-[min(56rem,85svh)] space-y-3`} aria-labelledby="ride-map-heading">
-        <h2 id="ride-map-heading" className="text-xl font-extrabold text-ink">Bolinao map</h2>
-        <div id="ride-map-panel" hidden={!showMap} className="space-y-2">
-          {showMap && <RidePlaceMap pickup={from?.id} dropoff={to?.id} onPickup={selectPickup} onDropoff={selectDropoff} disabled={submitting} />}
-        </div>
-      </section>
+      {needsDropoff ? (
+        <section hidden={!showMap} className={`${card} mx-auto mt-5 w-full max-w-[min(56rem,85svh)] space-y-3`} aria-labelledby="ride-map-heading">
+          <h2 id="ride-map-heading" className="text-xl font-extrabold text-ink">Map</h2>
+          <div id="ride-map-panel" hidden={!showMap} className="space-y-2">
+            {showMap && <RidePlaceMap pickup={from?.id} dropoff={to?.id} onPickup={selectPickup} onDropoff={selectDropoff} disabled={submitting} />}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

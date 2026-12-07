@@ -1,0 +1,194 @@
+import type { Centavos } from "./money";
+import { pesos } from "./money";
+
+/**
+ * Private charter rides ("arkila", decided 2026-12-07). Kadao sets its own prices (TODA fares are only
+ * a reference); drivers are independent operators under contract with Kadao. Every ride is private:
+ * the driver takes no other passenger on the way, and a breach by either side breaks the terms.
+ *
+ * Trip types:
+ * - one_way: pickup to drop-off, priced by road distance;
+ * - two_way: there and back with the same driver, who waits (free up to `waitingFreeMinutes`);
+ * - half_day / whole_day: the vehicle and driver for a block of hours, up to `includedKm`.
+ *
+ * Extras beyond what was booked (waiting, overtime, extra km) are agreed on the spot and paid in cash
+ * to the driver, only once the tourist confirms them in the app.
+ */
+
+export type VehicleType = "tricycle" | "motorcycle" | "car";
+export type TripType = "one_way" | "two_way" | "half_day" | "whole_day";
+
+export const VEHICLE_TYPES: readonly VehicleType[] = ["tricycle", "motorcycle", "car"];
+export const TRIP_TYPES: readonly TripType[] = ["one_way", "two_way", "half_day", "whole_day"];
+export const VEHICLE_LABEL: Record<VehicleType, string> = { tricycle: "Tricycle", motorcycle: "Motorcycle", car: "Car" };
+export const TRIP_LABEL: Record<TripType, string> = { one_way: "One-way", two_way: "Two-way", half_day: "Half-day tour", whole_day: "Whole-day tour" };
+
+export interface TimePackage {
+  price: Centavos;
+  hours: number;
+  /** Kilometres included in the package. */
+  includedKm: number;
+}
+
+export interface VehicleRates {
+  /** Bookable now. A disabled vehicle is shown as "coming soon". */
+  enabled: boolean;
+  seats: number;
+  /** Covers the first `baseKm` kilometres. */
+  baseFare: Centavos;
+  baseKm: number;
+  /** Per kilometre after `baseKm` (centavos). */
+  perKm: Centavos;
+  minimumFare: Centavos;
+  /** Two-way: the driver waits this long for free. */
+  waitingFreeMinutes: number;
+  /** Two-way: per started hour of waiting beyond the free time (cash, once the tourist confirms). */
+  waitingPerHour: Centavos;
+  halfDay: TimePackage;
+  wholeDay: TimePackage;
+  /** Half and whole day: per started hour past the package. */
+  overtimePerHour: Centavos;
+  /** Half and whole day: per kilometre past the included distance. */
+  extraKm: Centavos;
+}
+
+export interface RateCard {
+  /** Road distance ≈ straight-line distance × this factor (roads wind; 1.0–2.0). */
+  roadFactor: number;
+  /** Rides are booked at least this long ahead (no "ride now" while payments are confirmed by hand). */
+  minLeadMinutes: number;
+  /** Rides can be booked up to this many days ahead. */
+  bookAheadDays: number;
+  vehicles: Record<VehicleType, VehicleRates>;
+}
+
+/**
+ * Starting prices (decided 2026-12-07: tricycles first; motorcycles and cars shown as "coming soon").
+ * The Super Admin changes every number on the Ride Rates page; each change is a new version.
+ */
+export const DEFAULT_RATE_CARD: RateCard = {
+  roadFactor: 1.3,
+  minLeadMinutes: 120,
+  bookAheadDays: 14,
+  vehicles: {
+    tricycle: {
+      enabled: true, seats: 4, baseFare: pesos(50), baseKm: 2, perKm: pesos(15), minimumFare: pesos(50),
+      waitingFreeMinutes: 120, waitingPerHour: pesos(100),
+      halfDay: { price: pesos(800), hours: 4, includedKm: 30 }, wholeDay: { price: pesos(1500), hours: 8, includedKm: 60 },
+      overtimePerHour: pesos(150), extraKm: pesos(15),
+    },
+    motorcycle: {
+      enabled: false, seats: 1, baseFare: pesos(40), baseKm: 2, perKm: pesos(10), minimumFare: pesos(40),
+      waitingFreeMinutes: 120, waitingPerHour: pesos(80),
+      halfDay: { price: pesos(500), hours: 4, includedKm: 40 }, wholeDay: { price: pesos(900), hours: 8, includedKm: 80 },
+      overtimePerHour: pesos(100), extraKm: pesos(10),
+    },
+    car: {
+      enabled: false, seats: 4, baseFare: pesos(150), baseKm: 3, perKm: pesos(25), minimumFare: pesos(150),
+      waitingFreeMinutes: 120, waitingPerHour: pesos(200),
+      halfDay: { price: pesos(2000), hours: 4, includedKm: 60 }, wholeDay: { price: pesos(3500), hours: 8, includedKm: 120 },
+      overtimePerHour: pesos(300), extraKm: pesos(25),
+    },
+  },
+};
+
+export class RateCardError extends Error {}
+
+/** Checks a rate card a Super Admin sends; returns the problems (empty when valid). */
+export function rateCardProblems(card: RateCard): string[] {
+  const problems: string[] = [];
+  const int = (n: number) => Number.isSafeInteger(n) && n >= 0;
+  if (!(card.roadFactor >= 1 && card.roadFactor <= 2)) problems.push("Road factor must be between 1 and 2.");
+  if (!int(card.minLeadMinutes) || card.minLeadMinutes > 24 * 60) problems.push("Book-ahead time must be 0 to 1,440 minutes.");
+  if (!int(card.bookAheadDays) || card.bookAheadDays < 1 || card.bookAheadDays > 90) problems.push("Booking window must be 1 to 90 days.");
+  if (!VEHICLE_TYPES.some((type) => card.vehicles[type].enabled)) problems.push("Turn on at least one vehicle.");
+  for (const type of VEHICLE_TYPES) {
+    const r = card.vehicles[type];
+    const label = VEHICLE_LABEL[type];
+    const money = [r.baseFare, r.perKm, r.minimumFare, r.waitingPerHour, r.halfDay.price, r.wholeDay.price, r.overtimePerHour, r.extraKm];
+    if (!money.every((m) => int(m) && m <= pesos(100_000))) problems.push(`${label}: prices must be whole centavos up to ₱100,000.`);
+    if (!int(r.seats) || r.seats < 1 || r.seats > 20) problems.push(`${label}: seats must be 1 to 20.`);
+    if (!(r.baseKm >= 0 && r.baseKm <= 50)) problems.push(`${label}: base distance must be 0 to 50 km.`);
+    if (!int(r.waitingFreeMinutes) || r.waitingFreeMinutes > 24 * 60) problems.push(`${label}: free waiting must be 0 to 1,440 minutes.`);
+    for (const [name, p] of [["Half day", r.halfDay], ["Whole day", r.wholeDay]] as const) {
+      if (!(int(p.hours) && p.hours >= 1 && p.hours <= 24 && int(p.includedKm) && p.includedKm <= 1000)) problems.push(`${label}: ${name.toLowerCase()} hours (1–24) and km (0–1,000) are whole numbers.`);
+    }
+    if (r.halfDay.hours >= r.wholeDay.hours) problems.push(`${label}: a whole day must be longer than a half day.`);
+  }
+  return problems;
+}
+
+const EARTH_KM = 6371;
+
+/** Straight-line distance in km between two points. */
+export function straightKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_KM * Math.asin(Math.sqrt(h));
+}
+
+/** Road distance used for pricing: straight line × road factor, rounded up to 0.1 km. */
+export function roadKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }, roadFactor: number): number {
+  return Math.ceil(straightKm(a, b) * roadFactor * 10) / 10;
+}
+
+/** Rounded up to the whole peso, so prices read cleanly. */
+const wholePeso = (c: Centavos): Centavos => Math.ceil(c / 100) * 100;
+
+/** One-way fare for `km` road kilometres. */
+export function oneWayFare(r: VehicleRates, km: number): Centavos {
+  return wholePeso(Math.max(r.minimumFare, r.baseFare + Math.max(0, km - r.baseKm) * r.perKm));
+}
+
+export interface CharterTerms {
+  /** Road km priced (one and two-way), or 0 for time packages. */
+  km: number;
+  /** Package length (half and whole day). */
+  hours?: number;
+  includedKm?: number;
+  /** Two-way: free waiting before the way back. */
+  waitingFreeMinutes?: number;
+  waitingPerHour?: Centavos;
+  overtimePerHour?: Centavos;
+  extraKm?: Centavos;
+}
+
+/** The driver's fare for a charter, and the terms the tourist sees (what the price covers). */
+export function charterFare(card: RateCard, vehicle: VehicleType, trip: TripType, km: number): { fare: Centavos; terms: CharterTerms } {
+  const r = card.vehicles[vehicle];
+  if (!r.enabled) throw new RateCardError(`${VEHICLE_LABEL[vehicle]} rides are not available yet`);
+  if ((trip === "one_way" || trip === "two_way") && !(km > 0 && km <= 500)) throw new RateCardError("Pick two different places");
+  switch (trip) {
+    case "one_way":
+      return { fare: oneWayFare(r, km), terms: { km } };
+    case "two_way":
+      return { fare: 2 * oneWayFare(r, km), terms: { km, waitingFreeMinutes: r.waitingFreeMinutes, waitingPerHour: r.waitingPerHour } };
+    case "half_day":
+    case "whole_day": {
+      const p = trip === "half_day" ? r.halfDay : r.wholeDay;
+      return { fare: p.price, terms: { km: 0, hours: p.hours, includedKm: p.includedKm, overtimePerHour: r.overtimePerHour, extraKm: r.extraKm } };
+    }
+  }
+}
+
+export interface CharterQuote {
+  fare: Centavos;
+  bookingFee: Centavos;
+  total: Centavos;
+  /** What the driver is paid (weekly, by Kadao): the fare plus their part of the booking fee. */
+  driverShare: Centavos;
+  platformShare: Centavos;
+  terms: CharterTerms;
+}
+
+/** The full price, paid online to Kadao before the ride (decided 2026-12-07). */
+export function quoteCharter(card: RateCard, vehicle: VehicleType, trip: TripType, km: number, fees: { bookingFee: Centavos; driverShareOfBookingFee: Centavos }): CharterQuote {
+  const { fare, terms } = charterFare(card, vehicle, trip, km);
+  const driverShareOfFee = Math.min(fees.driverShareOfBookingFee, fees.bookingFee);
+  return {
+    fare, bookingFee: fees.bookingFee, total: fare + fees.bookingFee,
+    driverShare: fare + driverShareOfFee, platformShare: fees.bookingFee - driverShareOfFee, terms,
+  };
+}

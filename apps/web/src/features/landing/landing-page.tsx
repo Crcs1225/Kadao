@@ -30,7 +30,7 @@ export function LandingPage() {
       <Hero />
       <section id="fares" className="bg-cream px-4 py-10 sm:px-6" aria-labelledby="fare-heading">
         <div className="mx-auto max-w-4xl">
-          <h2 id="fare-heading" className="mb-4 text-2xl font-extrabold tracking-tight text-ink">Check your TODA fare</h2>
+          <h2 id="fare-heading" className="mb-4 text-2xl font-extrabold tracking-tight text-ink">Check a ride price</h2>
           <FareCheck />
         </div>
       </section>
@@ -83,7 +83,7 @@ const SERVICES = [
     id: "rides",
     icon: Car,
     title: "Quick rides",
-    body: "The next TODA driver in line takes your ride. You see the official fare before you book.",
+    body: "A verified driver takes you, and only you. You see Kadao's set price before you book.",
     tint: "bg-cream",
     href: "/discover",
     cta: "See destinations and fares",
@@ -110,7 +110,7 @@ const SERVICES = [
     id: "drivers",
     icon: Users,
     title: "Fair for drivers",
-    body: "Bookings go around the terminal line in turn. Drivers without a smartphone get offers through the TODA dispatcher.",
+    body: "Bookings go around the terminal line in turn. Drivers without a smartphone get offers through the dispatcher.",
     tint: "bg-[#FFE8EE]",
     href: "/about",
     cta: "How Kadao works",
@@ -125,7 +125,7 @@ function Services() {
           <h2 className="mb-6 text-3xl font-extrabold tracking-tight sm:text-4xl">
             Everything you need <br /> to explore the town
           </h2>
-          <p className="text-muted">From a quick ride across town to a full day of beaches and caves, Kadao connects you with Bolinao&apos;s TODA drivers and resorts.</p>
+          <p className="text-muted">From a quick ride across town to a full day of beaches and caves, Kadao connects you with Bolinao&apos;s verified drivers and resorts.</p>
         </div>
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           {SERVICES.map((s) => (
@@ -150,7 +150,7 @@ function Services() {
 }
 
 const SAFETY = [
-  { icon: ShieldCheck, tone: "text-success", title: "TODA-verified drivers", body: "Drivers are approved by the TODA and the Kadao admin before they receive bookings." },
+  { icon: ShieldCheck, tone: "text-success", title: "Verified drivers", body: "Every driver is checked by Kadao (license and vehicle papers) and under contract before they receive bookings." },
   { icon: AlertTriangle, tone: "text-danger", title: "SOS on every trip", body: "Share your location in one tap, or call 911 and local emergency numbers from the app." },
   { icon: Hash, tone: "text-primary", title: "Trip codes", body: "Your trip starts only when you show your code, so you always ride with the driver assigned to you." },
   { icon: Star, tone: "text-star", title: "Real ratings", body: "Only tourists who completed a trip can rate it. Serious reports pause the driver until the admin reviews them." },
@@ -212,7 +212,7 @@ function Safety() {
 }
 
 const STEPS = [
-  { title: "Pick where you're going", body: "See the official TODA fare and the booking fee before you book." },
+  { title: "Pick where you're going", body: "See the full price before you book, and pay it online." },
   { title: "Pay the booking fee", body: "Online with GCash or Maya. Credit from a cancelled trip is used first." },
   { title: "Your driver accepts", body: "The next driver in the terminal line gets your ride, and you see who is coming." },
   { title: "Ride and pay the fare", body: "Show your trip code to start. Pay the fare in cash when you arrive." },

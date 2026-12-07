@@ -32,7 +32,7 @@ export function DriverFeeShares() {
     <Section variant="admin" title="Driver fee shares" count={rows.length}>
       <p className="mb-4 text-sm text-muted">
         Each driver&apos;s part of the booking fees on completed and no-show trips, owed in total: <b className="tabular-nums text-ink">{pesoExact(owed)}</b>.
-        Pay it outside Kadao (cash at the terminal, GCash, Maya or bank), then record it here with its reference. The schedule is decided with the TODA.
+        Pay it outside Kadao (cash at the terminal, GCash, Maya or bank), then record it here with its reference. Drivers are paid weekly.
       </p>
       {error ? <Alert>{error}</Alert> : null}
       {done ? <p role="status" className="mb-3 text-sm font-semibold text-success">{done}</p> : null}
@@ -45,7 +45,7 @@ export function DriverFeeShares() {
             <tbody className="divide-y divide-line">
               {rows.map((r) => (
                 <tr key={r.driverId} className="align-top">
-                  <td className="py-2"><span className="font-semibold">{r.name}</span> <span className="text-xs text-muted">{r.plate} · TODA {r.todaMemberNo}</span>
+                  <td className="py-2"><span className="font-semibold">{r.name}</span> <span className="text-xs text-muted">{r.plate} · license {r.licenseNo}</span>
                     {r.status !== "approved" ? <span className="ml-1"><Pill>{r.status}</Pill></span> : null}
                   </td>
                   <td className="text-right font-bold tabular-nums">{pesoExact(r.owed)}</td>

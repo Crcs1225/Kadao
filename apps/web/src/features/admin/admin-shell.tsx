@@ -28,7 +28,7 @@ const navigation = [
     title: "Operations",
     links: [
       { label: "Driver Queue", href: "/admin/drivers", icon: UserCheck },
-      { label: "Fare Management", href: "/admin/fares", icon: Banknote },
+      { label: "Ride Rates", href: "/admin/rates", icon: Banknote },
       { label: "Guides", href: "/admin/guides", icon: Users },
       { label: "Resorts", href: "/admin/resorts", icon: Building2 },
       { label: "Restaurants", href: "/admin/restaurants", icon: UtensilsCrossed },
