@@ -1,0 +1,54 @@
+import { expect, type Browser, type Page } from "@playwright/test";
+
+import { anonymous, api } from "../lib/convex";
+import { passwordFor, STAFF_PASSWORD, STAFF_USERNAMES } from "../lib/env";
+
+/** Why this demo account cannot be used on this deployment, or null if it can. */
+export async function unavailable(username: string): Promise<string | null> {
+  if (STAFF_USERNAMES.has(username) && !STAFF_PASSWORD) return "KADAO_E2E_STAFF_PASSWORD is not set";
+  const result = await anonymous().mutation(api.auth.signInWithUsernamePassword, { username, password: passwordFor(username) });
+  if (result.status === "complete") return null;
+  if (result.userError.error === "USER_NOT_FOUND") return `There is no ${username} demo login on this deployment (npx convex run seed:demoAccounts)`;
+  throw new Error(`Sign-in as ${username} failed: ${JSON.stringify(result.userError)}`);
+}
+
+/** A browser page signed in through the real sign-in page (the staff form takes usernames). */
+export async function signedInPage(browser: Browser, username: string): Promise<Page> {
+  const page = await browser.newPage();
+  await page.goto("/sign-in?staff=1");
+  await page.getByLabel("Email or username").fill(username);
+  await page.getByLabel("Password", { exact: true }).fill(passwordFor(username));
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/sign-in/, { timeout: 45_000 });
+  return page;
+}
+
+/** Screens that mean the page broke (apps/web/src/app/error.tsx, global-error.tsx, not-found.tsx). */
+const BROKEN = /This page could not load|Kadao could not load|Page not found|Something went wrong/;
+
+/**
+ * Open a page and check it really works: it answers, renders without a crash screen or an uncaught
+ * error, finishes loading its data, and stays on the page (no bounce to sign-in or another area).
+ */
+export async function expectPageWorks(page: Page, route: string, { stay = true } = {}) {
+  const crashes: string[] = [];
+  const onError = (error: Error) => crashes.push(error.message);
+  page.on("pageerror", onError);
+  // Each page load refreshes the session (POST /auth/refresh, which rotates the refresh token). Leaving
+  // before its answer arrives loses the new token, and a few lost answers in a row end the session,
+  // so wait for it like a person reading the page would.
+  const refreshed = page.waitForResponse((r) => new URL(r.url()).pathname === "/auth/refresh", { timeout: 15_000 }).catch(() => null);
+  try {
+    const response = await page.goto(route, { waitUntil: "domcontentloaded" });
+    expect(response?.status(), `${route} answered`).toBeLessThan(400);
+    // Convex data arrives over a websocket after the HTML: wait until no loading indicator is left.
+    await expect(page.getByText(/^Loading\b/).first(), `${route} finished loading`).toBeHidden({ timeout: 30_000 });
+    await expect(page.locator("main, body").first(), `${route} has content`).not.toBeEmpty();
+    await expect(page.getByText(BROKEN).first(), `${route} shows no error screen`).toBeHidden();
+    await refreshed;
+    if (stay) expect(new URL(page.url()).pathname, `${route} did not redirect`).toBe(route);
+    expect(crashes, `${route} threw no errors`).toEqual([]);
+  } finally {
+    page.off("pageerror", onError);
+  }
+}

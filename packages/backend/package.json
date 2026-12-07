@@ -7,8 +7,7 @@
     "dev": "convex dev",
     "deploy": "convex deploy",
     "typecheck": "tsc --noEmit -p convex",
-    "test": "vitest run",
-    "smoke": "node scripts/smoke.mjs"
+    "test": "vitest run"
   },
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
