@@ -44,6 +44,10 @@ export type Permission =
   | "payout:manage"
   | "refund:process"
   | "credit:issue_promo"
+  /** Confirm or reject a QR payment the customer says they sent (manual payments, decided 2026-12-07). */
+  | "payment:confirm"
+  /** Super Admin: set the GCash and Maya QR codes customers pay to. */
+  | "payment:configure"
   | "report:view_lgu"
   /** Wipe and re-seed demo data (only where the deployment allows it). */
   | "demo:reset"
@@ -71,6 +75,7 @@ const ADMIN_PERMISSIONS: readonly Permission[] = [
   "dispute:resolve",
   "payout:manage",
   "credit:issue_promo",
+  "payment:confirm",
   "report:view_lgu",
   "audit:view",
   "sales:view",
@@ -86,7 +91,7 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
   toda_dispatcher: ["queue:view", "queue:check_in", "offer:respond_for_driver"],
   admin: ADMIN_PERMISSIONS,
   /** Only the super admin may wipe and re-seed demo data: an ordinary admin account must never erase a town. */
-  super_admin: [...ADMIN_PERMISSIONS, "data:browse", "data:edit", "fees:approve", "fares:approve", "demo:reset"],
+  super_admin: [...ADMIN_PERMISSIONS, "data:browse", "data:edit", "fees:approve", "fares:approve", "payment:configure", "demo:reset"],
   lgu_viewer: ["report:view_lgu"],
   accountant: ["refund:process"],
 };

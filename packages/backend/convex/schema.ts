@@ -79,7 +79,7 @@ export const tenantSettings = v.object({
     claimEscalateHours: v.optional(v.number()),
     inPersonConfirmHours: v.optional(v.number()),
   })),
-  stays: v.optional(v.object({ settleDays: v.optional(v.number()) })),
+  stays: v.optional(v.object({ settleDays: v.optional(v.number()), payWithinHours: v.optional(v.number()) })),
   guides: v.optional(v.object({ bookAheadDays: v.optional(v.number()), maxGroup: v.optional(v.number()) })),
   refunds: v.optional(v.object({ cashOutsBeforeFlag: v.optional(v.number()) })),
 });
@@ -94,6 +94,17 @@ export const feeValues = v.object({
   stayFee: v.number(),
 });
 
+/** A wallet customers send manual payments to. */
+export const qrAccount = v.object({ qrId: v.id("_storage"), accountName: v.string(), accountNumber: v.string() });
+
+/** What a manual payment pays for. */
+export const manualPaymentSubject = v.union(
+  v.object({ kind: v.literal("booking"), id: v.id("bookings") }),
+  v.object({ kind: v.literal("stay"), id: v.id("resortBookings") }),
+  v.object({ kind: v.literal("restaurantOrder"), id: v.id("restaurantOrders") }),
+  v.object({ kind: v.literal("event"), id: v.id("restaurantEvents") }),
+);
+
 export default defineSchema({
   /** Convex Auth user ids. App data lives in `profiles` (linked by `userId`). */
   users: defineTable({}),
@@ -104,6 +115,8 @@ export default defineSchema({
     timezone: v.string(),
     services: v.optional(serviceAvailability),
     emergencyNumbers: v.array(v.object({ label: v.string(), number: v.string(), verified: v.boolean() })),
+    /** Manual payments (decided 2026-12-07): Kadao's own GCash and Maya QR codes, set by the Super Admin. */
+    qrPayments: v.optional(v.object({ gcash: v.optional(qrAccount), maya: v.optional(qrAccount) })),
   }).index("by_slug", ["slug"]),
 
   /** Versioned tenant settings. Approved versions are never edited; create a new one. */
@@ -486,6 +499,8 @@ export default defineSchema({
     })),
     /** The gateway charge that paid the deposit and fee. */
     chargeId: v.optional(v.id("gatewayCharges")),
+    /** When the place confirmed; the deposit is due within stays.payWithinHours. */
+    confirmedAt: v.optional(v.number()),
   })
     .index("by_touristId_and_resortId_and_status_and_checkIn", ["touristId", "resortId", "status", "checkIn"])
     .index("by_roomId_and_status_and_checkOut", ["roomId", "status", "checkOut"])
@@ -876,7 +891,7 @@ export default defineSchema({
   mediaUploads: defineTable({
     storageId: v.id("_storage"),
     profileId: v.id("profiles"),
-    purpose: v.union(v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim")),
+    purpose: v.union(v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr")),
     expiresAt: v.number(),
   }).index("by_storageId", ["storageId"]).index("by_profileId", ["profileId"]).index("by_expiresAt", ["expiresAt"]),
 
@@ -1046,6 +1061,31 @@ export default defineSchema({
     .index("by_tenantId", ["tenantId"])
     .index("by_acceptedBy_and_role_and_status", ["acceptedBy", "role", "status"])
     .index("by_tenantId_and_email_and_status", ["tenantId", "email", "status"]),
+
+  /**
+   * Manual payments (decided 2026-12-07, until a payment gateway is connected): the customer pays
+   * Kadao's GCash or Maya QR in their own app, then sends the reference number here. An admin checks
+   * it against the wallet and confirms (the booking is then paid exactly as a gateway payment) or rejects.
+   */
+  manualPayments: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    subject: manualPaymentSubject,
+    method: v.union(v.literal("gcash"), v.literal("maya")),
+    /** What the customer was asked to send (after their Kadao credit). */
+    amount: v.number(),
+    /** The customer's wallet reference number (upper case). */
+    reference: v.string(),
+    proofId: v.optional(v.id("_storage")),
+    status: v.union(v.literal("submitted"), v.literal("confirmed"), v.literal("rejected")),
+    reviewedBy: v.optional(v.id("profiles")),
+    reviewedAt: v.optional(v.number()),
+    reason: v.optional(v.string()),
+  })
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_subjectId", ["subject.id"])
+    .index("by_tenantId_and_reference", ["tenantId", "reference"])
+    .index("by_profileId", ["profileId"]),
 
   /** Append-only audit log. */
   auditLog: defineTable({

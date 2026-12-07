@@ -76,6 +76,7 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 - No card or wallet credentials touch our servers; hosted checkout only.
 - Webhooks: verify signature, check amount and currency against our `payments` row, idempotent on provider reference.
 - Refunds can only target the original payment account recorded by the provider.
+- **Manual QR payments (until a gateway, decided 2026-12-07):** customers pay Kadao's own GCash or Maya QR and send the wallet reference. Nothing is paid until an admin (`payment:confirm`) finds the money in the wallet and confirms; the server, never the client, computes the amount due, and a confirmation whose amount no longer matches is refused (`manual_payment_amount_changed`). A reference number can pay only one booking (a rejected one can be sent again). Only the Super Admin (`payment:configure`) changes the QR codes, and every change, confirmation and rejection is in the audit log. Payment screenshots are private files (signed, expiring links for the admin only). Risk to watch: a customer sending a fake reference; the admin must match the amount and reference in the wallet app, not trust the screenshot.
 
 ## Secrets
 

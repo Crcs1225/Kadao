@@ -7,7 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission } from "./lib/auth";
-import { chargeWithSplit, demoPaymentsEnabled, releaseToBusiness } from "./lib/gateway";
+import { chargeWithSplit, demoPaymentsEnabled, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
 import { startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
 import { canBrowseService, configToday, fareTableFor, settingsInForce, requireOpenService } from "./lib/tenant";
 import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, PUBLIC_INVENTORY_READ_LIMIT, stayAvailability, stayQuote } from "./lib/stayInventory";
@@ -15,6 +15,7 @@ import { DAY_MS, localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 import { latestStayRefund, openStayRefund } from "./stayRefunds";
 import { changePayoutAccount } from "./lib/payoutAccount";
+import { manualPaymentWaiting } from "./lib/manualPayment";
 
 function nights(checkIn: string, checkOut: string) {
   return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
@@ -247,7 +248,8 @@ export const getStay = query({
     const b = await ctx.db.get("resortBookings", args.resortBookingId);
     if (!b || b.touristId !== me._id) throw new ConvexError({ code: "stay_not_found" });
     const charge = b.chargeId ? await ctx.db.get("gatewayCharges", b.chargeId) : null;
-    return { ...(await presentStay(ctx, b)), payment: charge ? { method: charge.method, reference: charge.reference, charged: charge.charged, creditApplied: charge.creditApplied } : null };
+    const payBy = charge ? null : stayPayBy(b, (await configToday(ctx, b.tenantId)).stays.payWithinHours);
+    return { ...(await presentStay(ctx, b)), payBy, payment: charge ? { method: charge.method, reference: charge.reference, charged: charge.charged, creditApplied: charge.creditApplied } : null };
   },
 });
 
@@ -262,17 +264,38 @@ export const payStayDeposit = idempotentMutation("resorts.payStayDeposit", {
     const me = await requirePermission(ctx, "booking:create");
     const b = await ctx.db.get("resortBookings", args.resortBookingId);
     if (!b || b.touristId !== me._id) throw new ConvexError({ code: "stay_not_found" });
-    if (b.chargeId) throw new ConvexError({ code: "already_paid" });
-    if (b.status !== "confirmed" || !b.stayQuote) throw new ConvexError({ code: "deposit_not_due" });
-    // Past check-in (or completed), the guest pays the place directly.
-    if (b.completedAt !== undefined || b.checkIn < localDate(Date.now())) throw new ConvexError({ code: "deposit_window_closed" });
-    const resort = (await ctx.db.get("resorts", b.resortId))!;
-    // The place must still be on Kadao (owner active) to take the guest's money.
-    if (!(await availableResortOwner(ctx, resort))) throw new ConvexError({ code: "resort_not_on_kadao" });
+    return await payStay(ctx, me, b, args);
+  },
+});
+
+/** When an unpaid confirmed stay stops waiting for its deposit (older stays without confirmedAt: check-in). */
+export const stayPayBy = (b: Doc<"resortBookings">, payWithinHours: number) =>
+  b.confirmedAt === undefined ? null : b.confirmedAt + payWithinHours * 3_600_000;
+
+/** Checks a stay deposit can be paid now; returns the place and what is due. */
+export async function stayPayable(ctx: QueryCtx, b: Doc<"resortBookings">, opts: { submittedInTime?: boolean } = {}) {
+  if (b.chargeId) throw new ConvexError({ code: "already_paid" });
+  if (b.status !== "confirmed" || !b.stayQuote) throw new ConvexError({ code: "deposit_not_due" });
+  // Past check-in (or completed), the guest pays the place directly.
+  if (b.completedAt !== undefined || b.checkIn < localDate(Date.now())) throw new ConvexError({ code: "deposit_window_closed" });
+  const { stays } = await configToday(ctx, b.tenantId);
+  const payBy = stayPayBy(b, stays.payWithinHours);
+  if (!opts.submittedInTime && payBy !== null && Date.now() >= payBy) throw new ConvexError({ code: "deposit_window_closed" });
+  const resort = (await ctx.db.get("resorts", b.resortId))!;
+  // The place must still be on Kadao (owner active) to take the guest's money.
+  if (!(await availableResortOwner(ctx, resort))) throw new ConvexError({ code: "resort_not_on_kadao" });
+  return { resort, businessShare: b.stayQuote.deposit, kadaoFee: b.stayQuote.bookingFee };
+}
+
+/** Pays a stay deposit: from the demo checkout, or when an admin confirms the guest's QR payment. */
+export async function payStay(ctx: MutationCtx, me: Doc<"profiles">, b: Doc<"resortBookings">, args: {
+  method: GatewayMethod; simulateFailure?: boolean; manual?: ManualCharge;
+}) {
+    const { resort, businessShare, kadaoFee } = await stayPayable(ctx, b, { submittedInTime: args.manual !== undefined });
     const result = await chargeWithSplit(ctx, {
       tenantId: b.tenantId, profileId: me._id, subject: { kind: "stay", id: b._id }, business: { kind: "resort", id: resort._id },
-      method: args.method, businessShare: b.stayQuote.deposit, kadaoFee: b.stayQuote.bookingFee, code: b._id.slice(-6).toUpperCase(),
-      simulateFailure: args.simulateFailure,
+      method: args.method, businessShare, kadaoFee, code: b._id.slice(-6).toUpperCase(),
+      simulateFailure: args.simulateFailure, manual: args.manual,
     });
     if (result.status === "failed") return { status: "failed" as const };
     // Q22: the deposit is held until the stay is completed, so a refund the admin approves can still
@@ -283,6 +306,31 @@ export const payStayDeposit = idempotentMutation("resorts.payStayDeposit", {
     await ctx.scheduler.runAt(Date.parse(`${b.checkOut}T12:00:00+08:00`) + stays.settleDays * DAY_MS, internal.resorts.settleStayDeposit, { resortBookingId: b._id });
     if (resort.ownerId) await notifyProfile(ctx, resort.ownerId, resort.tenantId, "Deposit paid", `The guest paid the deposit for ${b.checkIn} to ${b.checkOut}. The rest is paid at check-in.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
+}
+
+/**
+ * A confirmed stay whose deposit was not paid in time is cancelled and its dates freed. A QR payment
+ * still waiting for the admin keeps it (the guest paid in time).
+ */
+export const expireUnpaidStay = internalMutation({
+  args: { resortBookingId: v.id("resortBookings") },
+  returns: v.null(),
+  handler: async (ctx, { resortBookingId }) => {
+    const b = await ctx.db.get("resortBookings", resortBookingId);
+    if (!b || b.status !== "confirmed" || b.chargeId || b.completedAt !== undefined || !b.stayQuote || b.manualGuest) return null;
+    if (await manualPaymentWaiting(ctx, b._id)) return null;
+    const { stays } = await configToday(ctx, b.tenantId);
+    const payBy = stayPayBy(b, stays.payWithinHours);
+    if (payBy === null) return null;
+    if (Date.now() < payBy) {
+      await ctx.scheduler.runAt(payBy, internal.resorts.expireUnpaidStay, { resortBookingId });
+      return null;
+    }
+    await ctx.db.patch("resortBookings", b._id, { status: "cancelled" });
+    const resort = await ctx.db.get("resorts", b.resortId);
+    if (b.touristId) await notifyProfile(ctx, b.touristId, b.tenantId, "Stay cancelled: deposit not paid", `${resort?.name ?? "The place"}, ${b.checkIn} to ${b.checkOut}. The deposit was not paid in time, so the dates were freed. You can request them again.`);
+    if (resort?.ownerId) await notifyProfile(ctx, resort.ownerId, b.tenantId, "Unpaid stay cancelled", `${b.checkIn} to ${b.checkOut}: the guest did not pay the deposit in time. The dates are free again.`);
+    return null;
   },
 });
 
@@ -418,7 +466,12 @@ export const respond = mutation({
         throw new ConvexError({ code: "stay_sold_out" });
       }
     }
-    await ctx.db.patch("resortBookings", b._id, { status: args.confirm ? "confirmed" : "declined" });
+    const confirmedAt = Date.now();
+    await ctx.db.patch("resortBookings", b._id, args.confirm ? { status: "confirmed", confirmedAt } : { status: "declined" });
+    if (args.confirm && b.touristId && !b.manualGuest && b.stayQuote) {
+      const { stays } = await configToday(ctx, b.tenantId);
+      await ctx.scheduler.runAt(confirmedAt + stays.payWithinHours * 3_600_000, internal.resorts.expireUnpaidStay, { resortBookingId: b._id });
+    }
     if (b.touristId) await notifyProfile(ctx, b.touristId, b.tenantId, args.confirm ? `${resort.name} confirmed your stay` : `${resort.name} cannot take your booking`, `${b.checkIn} to ${b.checkOut}.`);
     return null;
   },
@@ -440,6 +493,7 @@ export const cancelStay = mutation({
     }
     // A paid deposit is cancelled only through a refund request the admin approves (Q22, stayRefunds.ts).
     if (stay.chargeId !== undefined) throw new ConvexError({ code: "stay_deposit_paid" });
+    if (await manualPaymentWaiting(ctx, stay._id)) throw new ConvexError({ code: "manual_payment_pending" });
     const resort = await ctx.db.get("resorts", stay.resortId);
     await ctx.db.patch("resortBookings", stay._id, { status: "cancelled" });
     if (resort?.ownerId) {

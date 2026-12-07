@@ -6,7 +6,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import type { Doc, Id } from "./_generated/dataModel";
 import { eventDepositValid, unansweredAfter } from "@kadao/core";
 import { requirePermission } from "./lib/auth";
-import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness } from "./lib/gateway";
+import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
 import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
@@ -213,16 +213,30 @@ export const payDeposit = idempotentMutation("restaurantEvents.payDeposit", {
     const me = await requirePermission(ctx, "booking:create");
     const e = await ctx.db.get("restaurantEvents", args.eventId);
     if (!e || e.touristId !== me._id) throw new ConvexError({ code: "request_not_found" });
-    if (e.chargeId) throw new ConvexError({ code: "already_paid" });
-    if (e.status !== "accepted" || !e.deposit) throw new ConvexError({ code: "deposit_not_due" });
-    if (e.date <= localDate(Date.now())) throw new ConvexError({ code: "event_deposit_closed" });
-    const r = await ctx.db.get("restaurants", e.restaurantId);
-    const owner = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
-    // The place must still be on Kadao to take the customer's money.
-    if (!r || r.status !== "approved" || !owner || owner.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+    return await payEvent(ctx, me, e, args);
+  },
+});
+
+/** Checks an event deposit can be paid now; returns the place and the split. */
+export async function eventPayable(ctx: QueryCtx, e: Doc<"restaurantEvents">, opts: { submittedInTime?: boolean } = {}) {
+  if (e.chargeId) throw new ConvexError({ code: "already_paid" });
+  if (e.status !== "accepted" || !e.deposit) throw new ConvexError({ code: "deposit_not_due" });
+  if (!opts.submittedInTime && e.date <= localDate(Date.now())) throw new ConvexError({ code: "event_deposit_closed" });
+  const r = await ctx.db.get("restaurants", e.restaurantId);
+  const owner = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
+  // The place must still be on Kadao to take the customer's money.
+  if (!r || r.status !== "approved" || !owner || owner.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+  return { r, businessShare: e.deposit, kadaoFee: e.bookingFee ?? 0 };
+}
+
+/** Pays an event deposit: from the demo checkout, or when an admin confirms the customer's QR payment. */
+export async function payEvent(ctx: MutationCtx, me: Doc<"profiles">, e: Doc<"restaurantEvents">, args: {
+  method: GatewayMethod; simulateFailure?: boolean; manual?: ManualCharge;
+}) {
+    const { r, businessShare, kadaoFee } = await eventPayable(ctx, e, { submittedInTime: args.manual !== undefined });
     const result = await chargeWithSplit(ctx, {
       tenantId: e.tenantId, profileId: me._id, subject: { kind: "event", id: e._id }, business: { kind: "restaurant", id: r._id },
-      method: args.method, businessShare: e.deposit, kadaoFee: e.bookingFee ?? 0, code: `E${e._id.slice(-6).toUpperCase()}`, simulateFailure: args.simulateFailure,
+      method: args.method, businessShare, kadaoFee, code: `E${e._id.slice(-6).toUpperCase()}`, simulateFailure: args.simulateFailure, manual: args.manual,
     });
     if (result.status === "failed") return { status: "failed" as const };
     await ctx.db.patch("restaurantEvents", e._id, { chargeId: result.chargeId });
@@ -230,8 +244,7 @@ export const payDeposit = idempotentMutation("restaurantEvents.payDeposit", {
     await ctx.scheduler.runAt(Date.parse(`${e.date}T23:59:00+08:00`) + restaurants.eventSettleDays * DAY_MS, internal.restaurantEvents.settleDeposit, { eventId: e._id });
     await notify(ctx, e, r.ownerId, "Event deposit paid", `${e.occasion} on ${e.date} at ${e.time}: the deposit is paid. It is released to you once the event is done.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
-  },
-});
+}
 
 async function ownEvent(ctx: QueryCtx, eventId: Id<"restaurantEvents">) {
   const me = await requirePermission(ctx, "restaurant:manage_listing");

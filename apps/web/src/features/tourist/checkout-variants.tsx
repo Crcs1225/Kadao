@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@/lib/keyed-mutation";
-import { pesoExact } from "@/lib/format";
+import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { CheckoutSteps, creditNote, PayMethods, PayPanel, SummaryCard, type PayMethod } from "./checkout-parts";
 import { OrderLines } from "./restaurant-pages";
@@ -86,6 +86,7 @@ export function RestaurantCheckoutPage() {
           onFail={() => void submit(true)}
           backHref="/dashboard/restaurants"
           backLabel="Back to restaurants"
+          qr={{ kind: "restaurantOrder", id: orderId }}
           note={<span>{usesCredit ? <><strong className="text-ink">{usesCredit}</strong> </> : null}Demo checkout: no real money moves.</span>}
           accept={{
             checked: accepted, onChange: setAccepted,
@@ -121,7 +122,7 @@ export function StayCheckoutPage() {
   return (
     <div className="min-w-0">
       <CheckoutSteps first="Request confirmed" />
-      <PageTitle title="Secure your stay">{stay.resortName} confirmed your dates. Pay the deposit and Kadao&apos;s fee now; the rest is paid at check-in.</PageTitle>
+      <PageTitle title="Secure your stay">{stay.resortName} confirmed your dates. Pay the deposit and Kadao&apos;s fee{stay.payBy ? ` by ${manilaDateTime(stay.payBy)}` : " now"}; the rest is paid at check-in.</PageTitle>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <SummaryCard title={stay.resortName} type={{ kind: "stay", place: stay.resortKind }}>
           <p className="flex items-center gap-2 text-sm text-ink"><BedDouble size={16} className="text-primary" aria-hidden />{stay.roomName} · {q.nights} {q.nights === 1 ? "night" : "nights"}</p>
@@ -148,6 +149,7 @@ export function StayCheckoutPage() {
           onFail={() => void submit(true)}
           backHref="/dashboard/stays"
           backLabel="Back to stays"
+          qr={{ kind: "stay", id: stayId }}
           note={<span>{usesCredit ? <><strong className="text-ink">{usesCredit}</strong> </> : null}Demo checkout: no real money moves. Cancelling after paying follows the place&apos;s own terms; contact them first.</span>}
         />
       </div>

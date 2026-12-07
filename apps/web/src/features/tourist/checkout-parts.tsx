@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 
 import { pesoExact } from "@/lib/format";
 
+import { QrPay, useQrAccounts, type QrSubject } from "./qr-pay";
 import { button, ErrorNote } from "./tourist-ui";
 
 /**
@@ -102,7 +103,7 @@ export function useDemoPaymentsAvailable() {
 /** One line of the "what you pay" box. */
 export type PayLine = { label: string; amount: number; hint?: string; tone?: "credit" | "later" };
 
-export function PayPanel({ title = "Payment", methods, lines, dueNow, later, error, paying, payLabel, onPay, onFail, backHref, backLabel, note, accept }: {
+export function PayPanel({ title = "Payment", methods, lines, dueNow, later, error, paying, payLabel, onPay, onFail, backHref, backLabel, note, accept, qr }: {
   title?: string;
   methods: ReactNode;
   lines: PayLine[];
@@ -119,13 +120,18 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
   note?: ReactNode;
   /** Rules the customer must accept before paying (shown as a checkbox). */
   accept?: { label: ReactNode; checked: boolean; onChange: (checked: boolean) => void };
+  /** What this checkout pays for: lets the customer pay by Kadao's QR when no gateway is connected. */
+  qr?: QrSubject;
 }) {
   const demoPaymentsAvailable = useDemoPaymentsAvailable();
-  const paymentUnavailable = dueNow > 0 && !demoPaymentsAvailable;
+  const qrAccounts = useQrAccounts();
+  // Kadao's own QR codes take precedence once the Super Admin has set them up (also on the demo).
+  const qrMode = qr !== undefined && dueNow > 0 && (qrAccounts?.length ?? 0) > 0;
+  const paymentUnavailable = dueNow > 0 && !demoPaymentsAvailable && !qrMode;
   return (
     <section className="min-w-0 space-y-6 rounded-[2.5rem] border border-line bg-white p-5 shadow-soft sm:p-8">
       <h2 className="text-2xl font-extrabold text-ink">{title}</h2>
-      {dueNow > 0 && demoPaymentsAvailable ? methods : null}
+      {dueNow > 0 && demoPaymentsAvailable && !qrMode ? methods : null}
       <dl className="space-y-2 rounded-3xl bg-cream p-5 text-sm">
         {lines.map((l) => (
           <div key={l.label} className="flex items-start justify-between gap-4">
@@ -139,7 +145,7 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
           </div>
         ))}
       </dl>
-      {note && !paymentUnavailable ? <div className="flex items-start gap-2 text-sm text-muted"><Wallet size={18} className="mt-0.5 shrink-0" aria-hidden />{note}</div> : null}
+      {note && !paymentUnavailable && !qrMode ? <div className="flex items-start gap-2 text-sm text-muted"><Wallet size={18} className="mt-0.5 shrink-0" aria-hidden />{note}</div> : null}
       <div className="space-y-1 border-t border-line pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-medium text-muted">Pay online now</span>
@@ -157,12 +163,20 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
           <span>{accept.label}</span>
         </label>
       ) : null}
-      {paymentUnavailable ? <ErrorNote>Online payments are currently unavailable.</ErrorNote> : error ? <ErrorNote>{error}</ErrorNote> : null}
-      <div className="flex flex-col items-center gap-3">
-        <button type="button" disabled={paymentUnavailable || paying || (accept !== undefined && !accept.checked)} onClick={onPay} className={`${button.primary} w-full`}>
-          <Lock size={16} aria-hidden /> {paymentUnavailable ? "Payment unavailable" : paying ? "Paying…" : dueNow === 0 ? "Confirm with credit" : payLabel}
-        </button>
-        {onFail && dueNow > 0 && demoPaymentsAvailable ? <button type="button" disabled={paying || (accept !== undefined && !accept.checked)} onClick={onFail} className="min-h-9 text-xs text-faint hover:text-muted">Demo: simulate a failed payment</button> : null}
+      {qrMode && qr ? (
+        accept && !accept.checked ? <p className="text-sm text-muted">Accept the rules above to see how to pay.</p> : <QrPay subject={qr} amount={dueNow} />
+      ) : (
+        <>
+          {paymentUnavailable ? <ErrorNote>Online payments are currently unavailable.</ErrorNote> : error ? <ErrorNote>{error}</ErrorNote> : null}
+          <div className="flex flex-col items-center gap-3">
+            <button type="button" disabled={paymentUnavailable || paying || (accept !== undefined && !accept.checked)} onClick={onPay} className={`${button.primary} w-full`}>
+              <Lock size={16} aria-hidden /> {paymentUnavailable ? "Payment unavailable" : paying ? "Paying…" : dueNow === 0 ? "Confirm with credit" : payLabel}
+            </button>
+            {onFail && dueNow > 0 && demoPaymentsAvailable ? <button type="button" disabled={paying || (accept !== undefined && !accept.checked)} onClick={onFail} className="min-h-9 text-xs text-faint hover:text-muted">Demo: simulate a failed payment</button> : null}
+          </div>
+        </>
+      )}
+      <div className="flex justify-center">
         <Link href={backHref} className="py-2 text-sm font-bold text-danger">{backLabel}</Link>
       </div>
     </section>
