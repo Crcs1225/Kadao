@@ -183,7 +183,7 @@ export function BookRidePage() {
                   </label>
                 ) : null}
               </div>
-              <p className="text-sm text-muted">Manila time. Book at least {minLead >= 60 ? `${minLead / 60} hour${minLead === 60 ? "" : "s"}` : `${minLead} minutes`} ahead{card_ ? `, up to ${card_.bookAheadDays} days` : ""}. We find your driver about an hour before pickup.</p>
+              <p className="text-sm text-muted">Manila time. Book at least {minLead >= 60 ? `${minLead / 60} hour${minLead === 60 ? "" : "s"}` : `${minLead} minutes`} ahead{card_ ? `, up to ${card_.bookAheadDays} days` : ""}. We find your driver as soon as you pay and tell you who is coming.</p>
             </fieldset>
           ) : <Loading label="Loading…" />}
         </section>

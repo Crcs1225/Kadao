@@ -52,6 +52,9 @@ export const tenantSettings = v.object({
     returnGapMinutes: v.optional(v.number()),
     driverAlertStrikes: v.optional(v.number()),
     driverAlertDays: v.optional(v.number()),
+    advanceAcceptMinutes: v.optional(v.number()),
+    freeCancelHours: v.optional(v.number()),
+    lateCancelPercent: v.optional(v.number()),
   }),
   /** Kadao fees as first saved with the settings; approved fee schedules (feeSchedules) take precedence. */
   fees: v.object({
@@ -313,6 +316,8 @@ export default defineSchema({
     terminalCodeAttempts: v.optional(v.object({ failures: v.number(), until: v.number() })),
     /** Number of tourist ratings behind `rating` (D-12). Missing = only the seeded sample value. */
     ratingCount: v.optional(v.number()),
+    /** When the driver last accepted a booked charter (who is asked first, lib/dispatch.ts). */
+    lastCharterAt: v.optional(v.number()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_tenantId_and_status_and_rating", ["tenantId", "status", "rating"])
@@ -395,6 +400,8 @@ export default defineSchema({
     reofferAfterRound: v.optional(v.number()),
     /** The settlement that paid the driver's share of this booking fee (driverSettlements). */
     feeShareSettlementId: v.optional(v.id("driverSettlements")),
+    /** The tourist cancelled a booked charter late (after the free time): what the driver and Kadao kept. */
+    lateCancel: v.optional(v.object({ driverFee: v.number(), kadaoKeeps: v.number(), at: v.number() })),
   })
     .index("by_returnOf", ["returnOf"])
     .index("by_tenantId_and_status", ["tenantId", "status"])
@@ -415,6 +422,8 @@ export default defineSchema({
     expiresAt: v.number(),
     response: v.union(v.literal("accepted"), v.literal("declined"), v.literal("expired"), v.null()),
     acceptedByDispatcherId: v.union(v.id("profiles"), v.null()),
+    /** A booked charter offered to every fitting driver, not from the terminal line: passing it costs no place in line. */
+    advance: v.optional(v.boolean()),
   })
     .index("by_bookingId", ["bookingId"])
     .index("by_bookingId_and_response", ["bookingId", "response"])

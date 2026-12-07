@@ -1,4 +1,4 @@
-import { driverLateAt, inServiceArea, quoteRide, TRIP_LABEL } from "@kadao/core";
+import { charterCancellation, driverLateAt, inServiceArea, quoteRide, TRIP_LABEL } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -6,9 +6,10 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
+import { audit } from "./lib/audit";
 import { addRefunds, cancelReturnLeg, NO_REFUND, notify, refundRide, refundSentence, withdrawOffers, type RideRefund } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
-import { dispatchWaiting, giveTripBack, notifyDriver, offerFrom, offerNext, recordDriverStrike } from "./lib/dispatch";
+import { dispatchWaiting, giveTripBack, isBookedCharter, leaveLines, manilaWhen, notifyDriver, offerFrom, offerNext, recordDriverStrike } from "./lib/dispatch";
 import { appendCredit, spendableCredit } from "./lib/ledger";
 import { assertManualAmount, demoPaymentsEnabled, manualReference, type ManualCharge } from "./lib/gateway";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
@@ -308,9 +309,7 @@ async function dispatchPaidOutbound(ctx: MutationCtx, booking: Doc<"bookings">) 
     if (offerAt !== undefined && offerAt > Date.now()) {
       await ctx.db.patch("bookings", booking._id, { status: "offering", dispatchScheduled: true });
       await ctx.scheduler.runAt(offerAt, internal.bookings.dispatchScheduledRide, { bookingId: booking._id });
-      await notify(ctx, booking, "Ride scheduled", booking.charter
-        ? "Your ride is paid. We'll find your driver about an hour before pickup and tell you who is coming."
-        : "Your booking fee is paid. We'll look for a driver at your scheduled pickup time.");
+      await notify(ctx, booking, "Ride scheduled", "Your booking fee is paid. We'll look for a driver at your scheduled pickup time.");
     } else {
       await ctx.db.patch("bookings", booking._id, { status: "offering" });
       await startDispatch(ctx, booking);
@@ -329,6 +328,45 @@ export const dispatchScheduledRide = internalMutation({
     return null;
   },
 });
+
+/** A booked charter whose drivers all passed, or whose fitting driver was answering another offer: ask again. */
+export const retryBookedCharter = internalMutation({
+  args: { bookingId: v.id("bookings") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    const booking = await ctx.db.get("bookings", bookingId);
+    if (booking?.status === "offering" && !booking.dispatchScheduled) await offerNext(ctx, bookingId);
+    return null;
+  },
+});
+
+/**
+ * An hour before a booked charter: the driver leaves the terminal line to get ready, and both sides are
+ * reminded. Does nothing if the ride was cancelled or went to another driver meanwhile.
+ */
+export const bookedCharterDue = internalMutation({
+  args: { bookingId: v.id("bookings"), driverId: v.id("drivers") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId, driverId }) => {
+    const booking = await ctx.db.get("bookings", bookingId);
+    if (!booking || booking.status !== "accepted" || booking.driverId !== driverId || !isBookedCharter(booking)) return null;
+    const driver = await ctx.db.get("drivers", driverId);
+    if (!driver) return null;
+    await leaveLines(ctx, booking.terminalId, driverId, localDate(Date.now()));
+    await notifyDriver(ctx, driver, "Booked ride in an hour", `Pick up at ${booking.pickup} at ${manilaWhen(booking.pickupAt)}. Ask for trip code to start.`, booking._id);
+    await notify(ctx, booking, "Your driver is coming", `Your driver (${driver.vehicleDescription}, ${driver.plate}) picks you up at ${booking.pickup}, ${manilaWhen(booking.pickupAt)}.`);
+    await dispatchWaiting(ctx, booking.terminalId);
+    return null;
+  },
+});
+
+/** A booked charter a driver accepted: what cancelling now costs (null when the tourist cannot cancel it). */
+async function charterCancelTerms(ctx: QueryCtx, b: Doc<"bookings">) {
+  if (b.status !== "accepted" || !isBookedCharter(b) || b.requestedByResortId) return null;
+  const { queue } = await configToday(ctx, b.tenantId);
+  const terms = charterCancellation({ pickupAt: b.pickupAt, now: Date.now(), fare: b.quote.fare, bookingFee: b.quote.bookingFee }, queue);
+  return { ...terms, freeUntil: b.pickupAt - queue.freeCancelHours * 3_600_000 };
+}
 
 /** Tourist cancels before a driver accepts: the paid fee becomes in-app credit. */
 export const expireUnassigned = internalMutation({
@@ -356,7 +394,9 @@ const refundTo = v.optional(v.union(v.literal("method"), v.literal("credit")));
 export const cancel = mutation({
   args: { bookingId: v.id("bookings"), refundTo },
   handler: async (ctx, args) => {
-    const { booking } = await ownBooking(ctx, args.bookingId);
+    const { me, booking } = await ownBooking(ctx, args.bookingId);
+    const charterTerms = await charterCancelTerms(ctx, booking);
+    if (charterTerms) return await cancelAcceptedCharter(ctx, me, booking, charterTerms, args.refundTo);
     if (booking.status !== "pending_payment" && booking.status !== "offering") {
       throw new ConvexError({ code: "cannot_cancel", status: booking.status });
     }
@@ -374,6 +414,28 @@ export const cancel = mutation({
     return refundResult(refund);
   },
 });
+
+/**
+ * The tourist cancels a booked charter a driver already accepted (decided 2026-12-08): free until
+ * queue.freeCancelHours before pickup; later, the driver keeps queue.lateCancelPercent of the fare
+ * (paid with their weekly earnings), Kadao keeps its booking fee, and the rest is refunded.
+ */
+async function cancelAcceptedCharter(ctx: MutationCtx, me: Doc<"profiles">, booking: Doc<"bookings">, terms: NonNullable<Awaited<ReturnType<typeof charterCancelTerms>>>, prefer: "method" | "credit" | undefined) {
+  const driver = booking.driverId ? await ctx.db.get("drivers", booking.driverId) : null;
+  const now = Date.now();
+  await ctx.db.patch("bookings", booking._id, {
+    status: "cancelled",
+    ...(terms.free ? { driverId: null } : { lateCancel: { driverFee: terms.driverFee, kadaoKeeps: terms.kadaoKeeps, at: now } }),
+  });
+  const refund = await refundRide(ctx, booking, prefer, terms.kept);
+  if (driver) {
+    await notifyDriver(ctx, driver, "Booked ride cancelled", terms.free
+      ? `The passenger cancelled the ride on ${manilaWhen(booking.pickupAt!)}. Your time is free again.`
+      : `The passenger cancelled the ride on ${manilaWhen(booking.pickupAt!)} late. You are paid ₱${(terms.driverFee / 100).toFixed(2)} with your weekly earnings.`, booking._id);
+  }
+  await audit(ctx, { tenantId: booking.tenantId, actorId: me._id, action: terms.free ? "booking.cancel" : "booking.cancel_late", entity: "bookings", entityId: booking._id, detail: terms.free ? undefined : `driver keeps ${terms.driverFee}, Kadao keeps ${terms.kadaoKeeps}` });
+  return refundResult(refund);
+}
 
 /** When the tourist may give up on the assigned driver (null when no driver is on the way). */
 async function lateAtFor(ctx: QueryCtx, b: Doc<"bookings">) {
@@ -456,6 +518,9 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     returnOf: b.returnOf ?? null,
     charter: b.charter ?? null,
     driverLateAt: await lateAtFor(ctx, b),
+    /** A booked charter with a driver: cancelling is free until `freeUntil`, then costs `kept`. */
+    charterCancel: await charterCancelTerms(ctx, b),
+    lateCancel: b.lateCancel ?? null,
   };
 }
 

@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 import { DriverPhoto } from "./driver-photo";
 import { LateDriverCard } from "./late-driver-card";
@@ -38,13 +39,15 @@ export function BookingDetailPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [refundToCredit, setRefundToCredit] = useState(false);
+  const confirm = useConfirm();
   const [sos, setSos] = useState<{ pending: boolean; note: string | null }>({ pending: false, note: null });
 
   if (booking === undefined) return <PageLoading />;
 
   const key = statusKey(booking);
   const hero = HERO[key] ?? HERO.offering!;
-  const canCancel = booking.status === "pending_payment" || booking.status === "offering";
+  const charterCancel = booking.charterCancel;
+  const canCancel = booking.status === "pending_payment" || booking.status === "offering" || charterCancel !== null;
   const onTrip = booking.status === "accepted" || booking.status === "in_progress";
 
   async function onCancel() {
@@ -199,13 +202,23 @@ export function BookingDetailPage() {
                   Pay {pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee
                 </Link>
               ) : null}
-              {booking.status === "offering" && (booking.payment?.method === "gcash" || booking.payment?.method === "maya") ? (
+              {charterCancel ? (
+                <p className="text-sm text-muted">
+                  {charterCancel.free
+                    ? `Free cancellation until ${manilaDateTime(charterCancel.freeUntil)}: you get everything back.`
+                    : `Cancelling now: your driver keeps ${pesoExact(charterCancel.driverFee)} for the time they kept free and Kadao keeps its ${pesoExact(charterCancel.kadaoKeeps)} fee. The rest goes back to you.`}
+                </p>
+              ) : null}
+              {(booking.status === "offering" || charterCancel) && (booking.payment?.method === "gcash" || booking.payment?.method === "maya") ? (
                 <label className="flex items-start gap-2 text-sm text-muted">
                   <input type="checkbox" className="mt-1" checked={refundToCredit} onChange={(e) => setRefundToCredit(e.target.checked)} />
-                  <span>If I cancel, keep the fee as Kadao credit instead of sending it back to my {booking.payment.method === "maya" ? "Maya" : "GCash"}.</span>
+                  <span>If I cancel, keep the refund as Kadao credit instead of sending it back to my {booking.payment.method === "maya" ? "Maya" : "GCash"}.</span>
                 </label>
               ) : null}
-              <button type="button" disabled={cancelling} onClick={() => void onCancel()} className={`${button.outline} w-full`}>
+              <button type="button" disabled={cancelling} onClick={async () => {
+                if (charterCancel && !charterCancel.free && !(await confirm({ title: "Cancel this ride?", body: `${pesoExact(charterCancel.kept)} is kept (driver and Kadao fee); the rest is refunded.`, confirmLabel: "Cancel ride", danger: true }))) return;
+                void onCancel();
+              }} className={`${button.outline} w-full`}>
                 {cancelling ? "Cancelling…" : "Cancel booking"}
               </button>
               {message ? <p className="text-sm text-muted">{message}</p> : null}

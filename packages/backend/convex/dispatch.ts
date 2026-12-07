@@ -1,4 +1,4 @@
-import { can, driverFeeShareOf, remainingSkips } from "@kadao/core";
+import { can, driverCancelCounts, driverFeeShareOf, remainingSkips } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -22,6 +22,7 @@ import {
   queueDoc,
   recordDriverStrike,
   requireOpenOfferWindow,
+  upcomingCharters,
 } from "./lib/dispatch";
 import { configToday, fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
@@ -195,7 +196,8 @@ export const expireOffer = internalMutation({
   handler: async (ctx, args) => {
     const offer = await ctx.db.get("offers", args.offerId);
     if (!offer || offer.response !== null) return null;
-    await checkOutIfAway(ctx, offer);
+    // A booked ride offered outside the line may come while the driver is off: no check-out for missing it.
+    if (!offer.advance) await checkOutIfAway(ctx, offer);
     await passOffer(ctx, offer, "expired");
     return null;
   },
@@ -364,8 +366,14 @@ export const markNoShowForDriver = mutation({
  */
 async function cancelAcceptedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, actorId: Id<"profiles">) {
   if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_cancel_trip", status: booking.status });
-  await giveTripBack(ctx, booking, "Your driver cancelled. We are offering your trip to the next driver in line.");
-  await recordDriverStrike(ctx, booking, driver, "driver_cancelled", actorId);
+  await giveTripBack(ctx, booking, booking.charter && booking.pickupAt !== undefined
+    ? "Your driver can no longer take your ride. We are finding you another driver."
+    : "Your driver cancelled. We are offering your trip to the next driver in line.");
+  // Giving back a booked ride long before pickup (the same free time tourists have) is not held against the driver.
+  const { queue } = await configToday(ctx, booking.tenantId);
+  if (driverCancelCounts(booking.charter ? booking.pickupAt : undefined, Date.now(), queue.freeCancelHours)) {
+    await recordDriverStrike(ctx, booking, driver, "driver_cancelled", actorId);
+  }
   await offerNext(ctx, booking._id);
   await dispatchWaiting(ctx, booking.terminalId);
   return null;
@@ -507,6 +515,8 @@ export const driverHome = query({
           ? { offerId: offerDoc._id, createdAt: offerDoc._creationTime, expiresAt: offerDoc.expiresAt, rotation: offerDoc.rotation, ...(await bookingSummary(ctx, offerBooking)) }
           : null,
       trip: active ? { ...(await bookingSummary(ctx, active)), tripCodeLength: active.tripCode.length } : null,
+      /** Booked rides this driver accepted for later (not due yet), soonest first. */
+      upcoming: await Promise.all((await upcomingCharters(ctx, driver._id)).slice(0, 20).map((b) => bookingSummary(ctx, b))),
       today: {
         trips: todays.length,
         cashFares: todays.reduce((s, b) => s + cashFor(b), 0),

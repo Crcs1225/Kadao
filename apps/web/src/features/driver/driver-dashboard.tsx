@@ -103,6 +103,7 @@ function DriverHome() {
             </a>
           </header>
           {offer ? <OfferCard key={offer.offerId} offer={offer} skipsLeft={home.skipsLeft} /> : null}
+          {home.upcoming.length ? <UpcomingRides rides={home.upcoming} /> : null}
 
           {trip ? (
             <TripCard key={trip.bookingId} trip={trip} />
@@ -490,6 +491,41 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
           {busy === "end" ? "Ending…" : cash > 0 ? `End trip · ${pesoExact(cash)} received` : "End trip"}
         </button>
       )}
+    </section>
+  );
+}
+
+/**
+ * Booked rides this driver accepted for later (decided 2026-12-08). They become the current trip an hour
+ * before pickup; until then the driver can keep taking trips that fit around them, or give one back.
+ */
+function UpcomingRides({ rides }: { rides: Home["upcoming"] }) {
+  const cancelTrip = useMutation(api.dispatch.cancelTrip);
+  const confirm = useConfirm();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  return (
+    <section className={card} aria-labelledby="upcoming-title">
+      <h2 id="upcoming-title" className="text-lg font-bold text-ink">Booked rides</h2>
+      <p className="mt-1 text-sm text-muted">You accepted these. Each becomes your current trip an hour before pickup.</p>
+      {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
+      <ul className="mt-4 space-y-3">
+        {rides.map((r) => (
+          <li key={r.bookingId} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line p-4">
+            <div className="text-sm">
+              <p className="font-bold text-ink">{r.charter?.pickupAt ? manilaDateTime(r.charter.pickupAt) : ""} · {r.charter ? TRIP_LABEL[r.charter.tripType] : "Ride"}</p>
+              <p className="text-muted">{r.touristFirstName} · {r.pickup}{r.destinationName ? ` to ${r.destinationName}` : ""}</p>
+              <p className="text-muted">Kadao pays you {pesoExact(r.feeShare)}</p>
+            </div>
+            <button type="button" className={button.outline} disabled={busy !== null} onClick={async () => {
+              if (!(await confirm({ title: "Give this booked ride back?", body: "It goes to another driver. Close to pickup it counts as a cancel on your record.", confirmLabel: "Give it back", danger: true }))) return;
+              setBusy(r.bookingId);
+              setError(null);
+              try { await cancelTrip({ bookingId: r.bookingId as Id<"bookings"> }); } catch (e) { setError(errorText(e)); } finally { setBusy(null); }
+            }}>{busy === r.bookingId ? "Giving back…" : "Give back"}</button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
