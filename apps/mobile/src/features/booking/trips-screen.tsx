@@ -46,7 +46,7 @@ export function TripsScreen() {
       {!bookings ? (
         <ActivityIndicator color={colors.primary} />
       ) : rows.length === 0 ? (
-        <EmptyState title="No trips here yet" body="Book a TODA ride from Home." />
+        <EmptyState title="No trips here yet" body="Book a private ride from Home." />
       ) : (
         <View className="gap-4 px-6">
           {rows.map((b) => {

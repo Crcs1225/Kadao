@@ -201,7 +201,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
               </TableScroll>
             )}
             <LoadOlder status={confirmedPage.status} onLoad={() => confirmedPage.loadMore(15)} label="Show older stays" />
-            <p className="mt-3 text-xs text-muted">A pick-up goes to the next driver in line, from the terminal to your resort. The booking fee is charged to your resort.</p>
+            <p className="mt-3 text-xs text-muted">A pick-up is a private ride from the terminal to your resort at Kadao&apos;s ride rates, offered to the next driver at once. The full price is charged to your resort; the guest and driver handle no cash.</p>
           </Section>
 
           {declined.length > 0 ? (

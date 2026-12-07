@@ -124,7 +124,7 @@ it("a pending cash-out holds its amount: checkout cannot spend it, so staff can 
 
   // Only the ₱5 not asked for in cash can pay a booking fee.
   expect(await tourist.query(api.bookings.creditBalance, {})).toBe(500);
-  const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+  const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
   await expect(tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash", creditOnly: true })).rejects.toThrow(/credit_insufficient/);
   expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" })).toMatchObject({ creditApplied: 500, charged: 500 });
 

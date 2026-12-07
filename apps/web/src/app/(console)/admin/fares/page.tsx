@@ -3,7 +3,7 @@ import { FaresPanel } from "@/features/admin/fares-panel";
 
 export const metadata = { title: "Older TODA Fares | Kadao" };
 
-/** Older TODA fare tables (before private charters, 2026-12-07); kept for past bookings and resort pick-ups. */
+/** Older TODA fare tables (before private charters, 2026-12-07); kept for past bookings and tour records. */
 
 export default function Page() {
   return (

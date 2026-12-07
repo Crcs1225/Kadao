@@ -14,7 +14,7 @@ import { assertManualAmount, demoPaymentsEnabled, manualReference, type ManualCh
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { configToday, fareTableFor, settingsInForce, tourCutoffFor, requireOpenService } from "./lib/tenant";
 import { idempotentMutation } from "./lib/idempotency";
-import { priceCharter } from "./rideRates";
+import { charterBookingFields, priceCharter } from "./rideRates";
 import { tripType, vehicleType } from "./schema";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { DAY_MS, localDate } from "./lib/time";
@@ -29,11 +29,12 @@ async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ m
 
 
 /**
- * D-03: create a ride booking. The quote is computed here from the fare table and settings in force;
- * the client sends only where and when. Pilot: same-day or next-day only (advance booking is Phase 2).
+ * D-03 (before 2026-12-07): a ride at the old TODA fare, paid as a booking fee online plus the fare in
+ * cash to the driver. Rides are now private charters (createCharter); no app can call this any more.
+ * It stays internal so tests can make a plain cash-fare ride, the shape older bookings in the database
+ * still have, and check the dispatch, refund and settlement rules that apply to them.
  */
-export const createRide = idempotentMutation("bookings.createRide", {
-  permission: "booking:create",
+export const createRide = internalMutation({
   args: {
     destinationSlug: v.string(),
     pickup: v.string(),
@@ -204,21 +205,7 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
       pickupAt: args.pickupAt,
       destinationSlug: destination?.id ?? null,
       tourId: null,
-      quote: {
-        fare: quote.fare, bookingFee: quote.bookingFee, deposit: 0, total: quote.total,
-        driverShare: quote.driverShare, platformShare: quote.platformShare,
-        fareTableVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, prepaid: true,
-      },
-      charter: {
-        vehicle: args.vehicle, tripType: args.tripType, rateVersion: priced.rateVersion, km: quote.terms.km,
-        ...(quote.terms.hours !== undefined ? { hours: quote.terms.hours } : {}),
-        ...(quote.terms.includedKm !== undefined ? { includedKm: quote.terms.includedKm } : {}),
-        ...(quote.terms.waitingFreeMinutes !== undefined ? { waitingFreeMinutes: quote.terms.waitingFreeMinutes } : {}),
-        ...(quote.terms.waitingPerHour !== undefined ? { waitingPerHour: quote.terms.waitingPerHour } : {}),
-        ...(quote.terms.overtimePerHour !== undefined ? { overtimePerHour: quote.terms.overtimePerHour } : {}),
-        ...(quote.terms.extraKm !== undefined ? { extraKm: quote.terms.extraKm } : {}),
-        ...(returnAt !== undefined ? { returnAt } : {}),
-      },
+      ...charterBookingFields(priced, { vehicle: args.vehicle, tripType: args.tripType, returnAt }),
       driverId: null,
       tripCode: await uniqueTripCode(ctx, tenant._id),
     });

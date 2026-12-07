@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { localDate } from "./lib/time";
 import { seedTouristShowcase } from "./seed";
 
@@ -9,7 +9,7 @@ describe("all my bookings in one list", () => {
   it("lists rides, stays, restaurant orders, events and guide tours, current and upcoming first", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
-    await tourist.mutation(api.bookings.createRide, { pickup: "Terminal", destinationSlug: "patar", pickupAt: null });
+    await tourist.mutation(internal.bookings.createRide, { pickup: "Terminal", destinationSlug: "patar", pickupAt: null });
     const all = await tourist.query(api.myBookings.list, { type: "all", today: localDate(Date.now()) });
     const types = new Set(all.rows.map((r) => r.type));
     for (const type of ["ride", "restaurant", "event"]) expect(types.has(type as never)).toBe(true);

@@ -17,8 +17,9 @@ import { FareBreakdown } from './fare-breakdown';
 type Method = 'gcash' | 'maya';
 
 /**
- * Draft 07 — Payment Checkout, adapted: only the booking fee is paid online.
- * The TODA fare is cash to the driver. Demo uses a mock provider.
+ * Draft 07 — Payment Checkout. A private ride (charter) is paid in full online; a tour pays only its
+ * service fee online and the package in cash to the driver. Demo uses a mock provider (the web app
+ * also takes QR payments that an admin confirms; the mobile app is paused).
  */
 export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const booking = useQuery(api.bookings.get, { bookingId });
@@ -42,7 +43,8 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
     return <Redirect href={{ pathname: '/tourist/booking/[bookingId]', params: { bookingId } }} />;
   }
 
-  const fee = booking.quote.bookingFee + booking.quote.deposit;
+  const prepaid = booking.quote.prepaid === true;
+  const fee = prepaid ? booking.quote.total : booking.quote.bookingFee + booking.quote.deposit;
   const creditApplied = Math.min(credit, fee);
   const toPay = fee - creditApplied;
 
@@ -65,7 +67,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
     }
   }
 
-  const feeName = booking.kind === 'tour' ? 'service fee' : 'booking fee';
+  const feeName = prepaid ? 'ride' : booking.kind === 'tour' ? 'service fee' : 'booking fee';
   const usesCredit = creditNote(credit, creditApplied, `the ${feeName}`);
 
   return (
@@ -75,7 +77,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
         <View className="gap-2">
           {error ? <Text className="text-sm text-danger">{error}</Text> : null}
           <Button
-            title={toPay === 0 ? 'Confirm with credit' : `Pay ${pesoExact(toPay)} ${booking.kind === "tour" ? "service" : "booking"} fee`}
+            title={toPay === 0 ? 'Confirm with credit' : prepaid ? `Pay ${pesoExact(toPay)}` : `Pay ${pesoExact(toPay)} ${booking.kind === "tour" ? "service" : "booking"} fee`}
             icon={<Lock size={16} color={colors.white} />}
             loading={paying}
             onPress={() => void submit(false, toPay === 0)}
@@ -90,7 +92,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
       <View className="gap-6 px-6">
         <Card>
           <Label className="mb-2">Payment Summary · {booking.destinationName}</Label>
-          <FareBreakdown kind={booking.kind} fare={booking.quote.fare} bookingFee={booking.quote.bookingFee} total={booking.quote.total} creditApplied={creditApplied} note={false} />
+          <FareBreakdown kind={booking.kind} prepaid={prepaid} fare={booking.quote.fare} bookingFee={booking.quote.bookingFee} total={booking.quote.total} creditApplied={creditApplied} note={false} />
         </Card>
 
         {usesCredit ? (
@@ -101,22 +103,24 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
         ) : null}
 
         {toPay > 0 ? (<View>
-          <Label className="mb-3">Pay {booking.kind === "tour" ? "service" : "booking"} fee with</Label>
+          <Label className="mb-3">{prepaid ? 'Pay with' : `Pay ${booking.kind === "tour" ? "service" : "booking"} fee with`}</Label>
           <View className="gap-3">
             <MethodRow name="GCash" detail="Demo wallet" selected={method === 'gcash'} onPress={() => setMethod('gcash')} />
             <MethodRow name="Maya" detail="Demo wallet" selected={method === 'maya'} onPress={() => setMethod('maya')} />
           </View>
         </View>) : null}
 
-        <Card className="flex-row items-center gap-4 bg-cream">
-          <Banknote size={22} color={colors.success} />
-          <View className="flex-1">
-            <Text weight="bold" className="text-sm">
-              {pesoExact(booking.quote.fare)} cash to your driver
-            </Text>
-            <Text className="text-xs text-muted">Pay the TODA fare directly to the driver at the end of the trip.</Text>
-          </View>
-        </Card>
+        {prepaid ? null : (
+          <Card className="flex-row items-center gap-4 bg-cream">
+            <Banknote size={22} color={colors.success} />
+            <View className="flex-1">
+              <Text weight="bold" className="text-sm">
+                {pesoExact(booking.quote.fare)} cash to your driver
+              </Text>
+              <Text className="text-xs text-muted">Pay the {booking.kind === 'tour' ? 'package price' : 'fare'} directly to the driver at the end of the trip.</Text>
+            </View>
+          </Card>
+        )}
 
         <View className="flex-row items-center justify-center gap-2">
           <Lock size={12} color={colors.faint} />

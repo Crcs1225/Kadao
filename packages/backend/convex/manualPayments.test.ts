@@ -27,7 +27,7 @@ async function qrTown() {
 }
 
 async function bookRide(tourist: Awaited<ReturnType<typeof signInAs>>) {
-  return await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: Date.now() + 3 * HOUR });
+  return await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: Date.now() + 3 * HOUR });
 }
 
 describe("manual QR payments", () => {

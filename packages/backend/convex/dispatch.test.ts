@@ -2,7 +2,7 @@ import { pesos } from "@kadao/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
 const TERMINAL = "BLN-T1";
@@ -28,7 +28,7 @@ async function setup(drivers: string[]) {
 }
 
 async function bookAndPay(tourist: Client, destinationSlug = "patar") {
-  const id = await tourist.mutation(api.bookings.createRide, { destinationSlug, pickup: "Poblacion TODA Terminal", pickupAt: null });
+  const id = await tourist.mutation(internal.bookings.createRide, { destinationSlug, pickup: "Poblacion TODA Terminal", pickupAt: null });
   await tourist.mutation(api.bookings.payBookingFee, { bookingId: id, method: "gcash" });
   return id;
 }

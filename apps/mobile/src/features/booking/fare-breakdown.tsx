@@ -22,8 +22,8 @@ function Row({ label, hint, value, strong }: { label: string; hint?: string; val
 }
 
 /**
- * The money rule made visible: TODA fare is cash to the driver, the booking fee is paid online.
- * Amounts always come from the server quote.
+ * The money rule made visible. A private ride (`prepaid`) is paid in full online; a tour package is
+ * cash to the driver with the service fee online. Amounts always come from the server quote.
  */
 export function FareBreakdown({
   fare,
@@ -32,6 +32,7 @@ export function FareBreakdown({
   creditApplied = 0,
   overtime = 0,
   kind = 'ride',
+  prepaid = false,
   note = true,
 }: {
   fare: number;
@@ -41,20 +42,22 @@ export function FareBreakdown({
   /** Confirmed tour overtime, cash to the driver. */
   overtime?: number;
   kind?: 'ride' | 'tour';
+  /** Private ride: the whole price is paid online, nothing in cash. */
+  prepaid?: boolean;
   note?: boolean;
 }) {
   return (
     <View>
-      <Row label={kind === 'tour' ? 'Tour package' : 'TODA Base Fare'} hint="Cash to driver after the trip" value={pesoExact(fare)} />
+      <Row label={kind === 'tour' ? 'Tour package' : 'Ride fare'} hint={prepaid ? 'Paid online, before the ride' : 'Cash to driver after the trip'} value={pesoExact(fare)} />
       {overtime > 0 ? <Row label="Overtime (confirmed)" hint="Cash to driver" value={pesoExact(overtime)} /> : null}
-      <Row label={kind === 'tour' ? 'Tour service fee' : 'Booking Fee'} hint="Paid online (GCash / Maya)" value={pesoExact(bookingFee)} />
+      <Row label={kind === 'tour' ? 'Tour service fee' : 'Booking fee'} hint="Paid online (GCash / Maya)" value={pesoExact(bookingFee)} />
       {creditApplied > 0 ? <Row label="Credit applied" value={`−${pesoExact(creditApplied)}`} /> : null}
       <Divider />
       <Row label={creditApplied > 0 ? 'Total after credit' : 'Total'} value={pesoExact(total + overtime - creditApplied)} strong />
       {note ? (
         <View className="mt-3 flex-row gap-2 rounded-2xl bg-primary-soft p-3">
           <Info size={16} color={colors.primary} />
-          <Text className="flex-1 text-xs text-primary">TODA official rates applied. Pay the booking fee online and the fare in cash to your driver.</Text>
+          <Text className="flex-1 text-xs text-primary">{prepaid ? "Kadao's set price. Pay it all online; your driver takes no other passengers and collects no cash." : 'Pay the service fee online and the package price in cash to your driver.'}</Text>
         </View>
       ) : null}
     </View>

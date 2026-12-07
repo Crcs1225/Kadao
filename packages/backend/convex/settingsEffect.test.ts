@@ -2,7 +2,7 @@ import { pesos } from "@kadao/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 
 /** Settings that used to be hardcoded now come from the version in force (decided 2026-12-01). */
 
@@ -21,7 +21,7 @@ it("one pass through the line, when the admin sets it, cancels a ride nobody tak
   const tourist = await signInAs(t, "tourist");
   const driver = await signInAs(t, "driver01");
   await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
-  const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+  const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
   await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
   const { offer } = await driver.query(api.dispatch.driverHome, { onDate: today() });
   await driver.mutation(api.dispatch.respond, { offerId: offer!.offerId, accept: false });
@@ -33,8 +33,8 @@ it("the unpaid-bookings limit and the stay fee follow the settings and fee sched
   const admin = await signInAs(t, "admin");
   await admin.mutation(api.admin.createSettingsVersion, { effectiveFrom: today(), approvalRef: "KADAO-OPS-1", values: { "queue.maxUnpaidBookings": 1 } });
   const tourist = await signInAs(t, "tourist");
-  await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
-  await expect(tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null })).rejects.toThrow(/too_many_unpaid/);
+  await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+  await expect(tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null })).rejects.toThrow(/too_many_unpaid/);
 
   const superAdmin = await signInAs(t, "superadmin");
   const { version } = await superAdmin.mutation(api.fees.propose, {

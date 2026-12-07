@@ -51,7 +51,7 @@ export default function Index() {
         <Text weight="extrabold" className="mt-24 text-2xl">
           Account suspended
         </Text>
-        <Text className="mt-2 text-muted">This account ({profile!.username}) cannot be used right now. Contact the TODA office or Kadao support.</Text>
+        <Text className="mt-2 text-muted">This account ({profile!.username}) cannot be used right now. Contact Kadao support.</Text>
         <Button title="Sign out" variant="outline" className="mt-8" onPress={() => void signOut()} />
       </Screen>
     );
@@ -71,7 +71,7 @@ export default function Index() {
             Use the web console
           </Text>
           <Text className="mt-2 text-muted">
-            This account ({profile!.username}) is for the resort, TODA, admin or LGU console on the web.
+            This account ({profile!.username}) is for the resort, dispatcher, admin or LGU console on the web.
           </Text>
           <Button title="Sign out" variant="outline" className="mt-8" onPress={() => void signOut()} />
         </Screen>
