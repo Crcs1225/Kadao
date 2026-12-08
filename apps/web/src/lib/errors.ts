@@ -89,6 +89,8 @@ const MESSAGES: Record<string, string> = {
   invalid_pickup: "Enter where the driver should pick you up.",
   already_paid: "This booking is already paid.",
   cannot_cancel: "This booking can no longer be cancelled.",
+  cannot_change_driver: "You can ask for a different driver only once, until 24 hours before pickup.",
+  driver_not_requestable: "That driver can't be asked for this ride. Choose any available driver.",
   payouts_paused: "Payouts to this restaurant are paused. Resume them first.",
   no_payout_account: "The restaurant has not set a payout account yet.",
   nothing_to_pay_out: "Nothing is waiting to be paid to this restaurant.",

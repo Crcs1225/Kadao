@@ -1,4 +1,4 @@
-import { charterCancellation, driverLateAt, inServiceArea, quoteRide, TRIP_LABEL } from "@kadao/core";
+import { charterCancellation, driverLateAt, inServiceArea, quoteRide, TRIP_LABEL, type VehicleType } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -9,7 +9,7 @@ import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { addRefunds, cancelReturnLeg, NO_REFUND, notify, refundRide, refundSentence, withdrawOffers, type RideRefund } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
-import { dispatchWaiting, giveTripBack, isBookedCharter, leaveLines, manilaWhen, notifyDriver, offerFrom, offerNext, recordDriverStrike } from "./lib/dispatch";
+import { dispatchWaiting, DRIVER_VEHICLE, giveTripBack, isBookedCharter, leaveLines, manilaWhen, notifyDriver, offerFrom, offerNext, recordDriverStrike } from "./lib/dispatch";
 import { appendCredit, spendableCredit } from "./lib/ledger";
 import { assertManualAmount, demoPaymentsEnabled, manualReference, type ManualCharge } from "./lib/gateway";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
@@ -165,6 +165,8 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
     pickupAt: v.number(),
     returnAt: v.optional(v.number()),
     expected: v.object({ rateVersion: v.number(), settingsVersion: v.number(), total: v.number() }),
+    /** A driver the tourist rode with before (pastDrivers), asked first. */
+    requestDriverId: v.optional(v.id("drivers")),
   },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
@@ -190,6 +192,9 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
       }
     }
     await assertUnpaidLimit(ctx, me._id, queue);
+    if (args.requestDriverId !== undefined && !(await pastDriversOf(ctx, me, args.vehicle)).some((d) => d.driverId === args.requestDriverId)) {
+      throw new ConvexError({ code: "driver_not_requestable" });
+    }
     const terminal = await terminalForTenant(ctx, tenant._id);
     const timed = args.tripType === "half_day" || args.tripType === "whole_day";
     return await ctx.db.insert("bookings", {
@@ -208,8 +213,39 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
       tourId: null,
       ...charterBookingFields(priced, { vehicle: args.vehicle, tripType: args.tripType, returnAt }),
       driverId: null,
+      ...(args.requestDriverId !== undefined ? { requestedDriverId: args.requestDriverId } : {}),
       tripCode: await uniqueTripCode(ctx, tenant._id),
     });
+  },
+});
+
+/**
+ * Drivers the tourist rode with before (completed rides) who can drive this vehicle now: the ones they
+ * may ask for when booking (decided 2026-12-08). Never a driver they seriously reported.
+ */
+async function pastDriversOf(ctx: QueryCtx, me: Doc<"profiles">, vehicle: VehicleType) {
+  const rides = await ctx.db.query("bookings").withIndex("by_touristId_and_status", (q) => q.eq("touristId", me._id).eq("status", "completed")).order("desc").take(100);
+  const lastRide = new Map<Id<"drivers">, number>();
+  for (const b of rides) if (b.driverId && !lastRide.has(b.driverId)) lastRide.set(b.driverId, b.pickupAt ?? b._creationTime);
+  const drivers = [];
+  for (const [driverId, lastRideAt] of lastRide) {
+    const d = await ctx.db.get("drivers", driverId);
+    if (!d || d.tenantId !== me.tenantId || d.status !== "approved" || d.vehicle !== DRIVER_VEHICLE[vehicle]) continue;
+    const p = await ctx.db.get("profiles", d.profileId);
+    if (!p || p.suspended || p.activeRole !== "driver") continue;
+    const reported = await ctx.db.query("reports").withIndex("by_reporterId_and_driverId_and_serious", (q) =>
+      q.eq("reporterId", me._id).eq("driverId", driverId).eq("serious", true)).first();
+    if (reported) continue;
+    drivers.push({ driverId, name: p.name.split(/\s+/)[0] || p.name, lastRideAt });
+  }
+  return drivers;
+}
+
+export const pastDrivers = query({
+  args: { vehicle: vehicleType },
+  handler: async (ctx, { vehicle }) => {
+    const me = await requirePermission(ctx, "booking:create");
+    return await pastDriversOf(ctx, me, vehicle);
   },
 });
 
@@ -368,6 +404,40 @@ async function charterCancelTerms(ctx: QueryCtx, b: Doc<"bookings">) {
   return { ...terms, freeUntil: b.pickupAt - queue.freeCancelHours * 3_600_000 };
 }
 
+/**
+ * A booked charter with a driver: the tourist may ask once, free, for a different driver until
+ * queue.freeCancelHours before pickup (decided 2026-12-08). Null when it does not apply.
+ */
+async function otherDriverTerms(ctx: QueryCtx, b: Doc<"bookings">) {
+  if (b.status !== "accepted" || !isBookedCharter(b) || b.requestedByResortId || !b.driverId) return null;
+  const { queue } = await configToday(ctx, b.tenantId);
+  const until = b.pickupAt - queue.freeCancelHours * 3_600_000;
+  const used = (b.notDriverIds?.length ?? 0) > 0;
+  return { allowed: !used && Date.now() <= until, used, until };
+}
+
+export const askOtherDriver = mutation({
+  args: { bookingId: v.id("bookings") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    const { me, booking } = await ownBooking(ctx, bookingId);
+    const terms = await otherDriverTerms(ctx, booking);
+    if (!terms?.allowed || !booking.driverId || booking.pickupAt === undefined) throw new ConvexError({ code: "cannot_change_driver" });
+    const driver = await ctx.db.get("drivers", booking.driverId);
+    await ctx.db.patch("bookings", booking._id, {
+      notDriverIds: [...(booking.notDriverIds ?? []), booking.driverId],
+      ...(booking.requestedDriverId === booking.driverId ? { requestedDriverId: undefined } : {}),
+    });
+    await giveTripBack(ctx, booking, "We are finding you another driver for your ride. What you paid stays the same.");
+    if (driver) {
+      await notifyDriver(ctx, driver, "Booked ride reassigned", `The passenger asked for a different driver for the ride on ${manilaWhen(booking.pickupAt)}. It is not counted against you, and your time is free again.`, booking._id);
+    }
+    await audit(ctx, { tenantId: booking.tenantId, actorId: me._id, action: "booking.change_driver", entity: "bookings", entityId: booking._id });
+    await offerNext(ctx, booking._id);
+    return null;
+  },
+});
+
 /** Tourist cancels before a driver accepts: the paid fee becomes in-app credit. */
 export const expireUnassigned = internalMutation({
   args: { bookingId: v.id("bookings") },
@@ -522,6 +592,9 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     /** A booked charter with a driver: cancelling is free until `freeUntil`, then costs `kept`. */
     charterCancel: await charterCancelTerms(ctx, b),
     lateCancel: b.lateCancel ?? null,
+    /** The one free switch to a different driver (booked charters): allowed until `until`. */
+    otherDriver: await otherDriverTerms(ctx, b),
+    requestedDriver: b.requestedDriverId !== undefined,
   };
 }
 
