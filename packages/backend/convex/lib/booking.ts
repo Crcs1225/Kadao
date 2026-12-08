@@ -3,9 +3,10 @@ import type { MutationCtx } from "../_generated/server";
 import { formatPeso } from "@kadao/core";
 
 import { appendCredit } from "./ledger";
+import { addNotification } from "./notifications";
 
 export async function notify(ctx: MutationCtx, booking: Doc<"bookings">, title: string, body: string) {
-  await ctx.db.insert("notifications", {
+  await addNotification(ctx, {
     tenantId: booking.tenantId,
     profileId: booking.touristId,
     type: "booking",

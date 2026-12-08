@@ -7,6 +7,7 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { METHOD_LABEL, refundInFull, refundPart } from "./lib/gateway";
 import { idempotentMutation } from "./lib/idempotency";
+import { addNotification } from "./lib/notifications";
 
 /**
  * Q22 (decided 2026-11-30): a paid stay deposit goes back to the guest only when the guest asks
@@ -38,7 +39,7 @@ export async function latestStayRefund(ctx: QueryCtx, stayId: Id<"resortBookings
 }
 
 async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"profiles"> | undefined | null, title: string, body: string) {
-  if (profileId) await ctx.db.insert("notifications", { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
 /** The guest asks for the paid deposit back, with a reason. One open request per stay. */

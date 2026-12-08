@@ -24,6 +24,8 @@ const app = defineApp({
     CLERK_SECRET_KEY: v.optional(v.string()),
     /** 32+ random characters: signs short-lived links to private files (claim and report photos, permits). */
     MEDIA_URL_SECRET: v.optional(v.string()),
+    /** Optional: Expo access token, only if "enhanced push security" is turned on for the Kadao app in Expo. */
+    EXPO_ACCESS_TOKEN: v.optional(v.string()),
   },
 });
 app.use(auth);

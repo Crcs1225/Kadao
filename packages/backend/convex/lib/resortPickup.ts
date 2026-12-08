@@ -2,6 +2,7 @@ import { formatPeso } from "@kadao/core";
 
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { addNotification } from "./notifications";
 
 /**
  * A pick-up a resort booked for its guest (resorts.requestPickup) is paid by the resort: once it is
@@ -24,7 +25,7 @@ export async function chargeResortForPickup(ctx: MutationCtx, booking: Doc<"book
     status: "pending",
   });
   if (resort.ownerId) {
-    await ctx.db.insert("notifications", {
+    await addNotification(ctx, {
       tenantId: booking.tenantId, profileId: resort.ownerId, type: "system", title: "Guest pick-up charged",
       body: `${formatPeso(booking.quote.total)} for pick-up ${booking.tripCode} was added to your Kadao statement. It is taken from your next payout, or you can pay Kadao directly.`,
       bookingId: null, read: false,

@@ -414,6 +414,8 @@ export default defineSchema({
     requestedDriverId: v.optional(v.id("drivers")),
     /** Booked charter: drivers the tourist asked not to drive this ride (the one free "another driver"). */
     notDriverIds: v.optional(v.array(v.id("drivers"))),
+    /** When the driver said they are at the pickup (the tourist is alerted). */
+    arrivedAt: v.optional(v.number()),
     /** The settlement that paid the driver's share of this booking fee (driverSettlements). */
     feeShareSettlementId: v.optional(v.id("driverSettlements")),
     /** The tourist cancelled a booked charter late (after the free time): what the driver and Kadao kept. */
@@ -1041,6 +1043,14 @@ export default defineSchema({
     bookingId: v.union(v.id("bookings"), v.null()),
     read: v.boolean(),
   }).index("by_profileId", ["profileId"]).index("by_profileId_and_read", ["profileId", "read"]),
+
+  /** Phones with the Kadao app that get alerts for this person's notices (Expo push tokens). */
+  pushTokens: defineTable({
+    profileId: v.id("profiles"),
+    token: v.string(),
+    platform: v.union(v.literal("ios"), v.literal("android")),
+    updatedAt: v.number(),
+  }).index("by_profileId", ["profileId"]).index("by_token", ["token"]),
 
   /** D-09: SOS presses (location shared by the phone). Counted as incidents for the LGU. */
   sosEvents: defineTable({

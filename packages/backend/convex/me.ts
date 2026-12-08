@@ -14,6 +14,7 @@ import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDe
 import { availableCredit } from "./lib/ledger";
 import { localDate } from "./lib/time";
 import { activeBookingForDriver, openOfferForDriver, takeDriverOffDuty } from "./lib/dispatch";
+import { addNotification } from "./lib/notifications";
 
 const DEFAULT_TENANT = "bolinao";
 
@@ -53,7 +54,7 @@ export const ensureProfile = mutation({
         if (!linkable) throw new ConvexError({ code: "profile_reserved" });
         await ctx.db.patch("profiles", reserved._id, { clerkTokenIdentifier: identity.tokenIdentifier });
         await audit(ctx, { tenantId: reserved.tenantId, actorId: reserved._id, action: "account.clerk_linked", entity: "profiles", entityId: reserved._id });
-        await ctx.db.insert("notifications", {
+        await addNotification(ctx, {
           tenantId: reserved.tenantId, profileId: reserved._id, type: "system", title: "New sign-in linked",
           body: "Your new sign-in method is now linked to your Kadao account, with your bookings and credit. If this was not you, contact Kadao now.",
           bookingId: null, read: false,
@@ -249,6 +250,18 @@ export const updateDetails = mutation({
   handler: async (ctx, args) => {
     const me = await requireProfile(ctx);
     await ctx.db.patch("profiles", me._id, validatePersonalDetails(args, localDate(Date.now())));
+    return null;
+  },
+});
+
+/** Save just the mobile number (asked for when booking a ride: the driver calls or texts it). */
+export const setPhone = mutation({
+  args: { phone: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { phone }) => {
+    const me = await requireProfile(ctx);
+    if (!phone.trim()) throw new ConvexError({ code: "invalid_details", fields: ["phone"] });
+    await ctx.db.patch("profiles", me._id, validatePersonalDetails({ phone }, localDate(Date.now())));
     return null;
   },
 });

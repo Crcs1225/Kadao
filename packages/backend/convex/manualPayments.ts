@@ -18,6 +18,7 @@ import { payRideFee, rideAmountDue } from "./bookings";
 import { payStay, stayPayable } from "./resorts";
 import { orderPayable, payOrder } from "./restaurantOrders";
 import { eventPayable, payEvent } from "./restaurantEvents";
+import { addNotification } from "./lib/notifications";
 
 /**
  * Manual QR payments (decided 2026-12-07, until a payment gateway is connected).
@@ -110,7 +111,7 @@ async function subjectLabel(ctx: QueryCtx, subject: Subject) {
 }
 
 async function tellCustomer(ctx: MutationCtx, row: Doc<"manualPayments">, title: string, body: string) {
-  await ctx.db.insert("notifications", {
+  await addNotification(ctx, {
     tenantId: row.tenantId, profileId: row.profileId, type: row.subject.kind === "booking" ? "booking" : "system", title, body,
     bookingId: row.subject.kind === "booking" ? row.subject.id : null, read: false,
   });

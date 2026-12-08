@@ -10,6 +10,7 @@ import { canBrowseService, configToday, tenantBySlug, requireOpenService } from 
 import { DAY_MS, localDate } from "./lib/time";
 import { notifyActiveRoles } from "./lib/notify";
 import { audit } from "./lib/audit";
+import { addNotification } from "./lib/notifications";
 
 /**
  * P2-01 / P2-02: local tour guides. A guide is listed only when the admin has verified a valid
@@ -41,7 +42,7 @@ async function assertPlanningDate(ctx: QueryCtx, tenantId: Id<"tenants">, date: 
 }
 
 async function notifyProfile(ctx: MutationCtx, profileId: Id<"profiles">, tenantId: Id<"tenants">, title: string, body: string) {
-  await ctx.db.insert("notifications", { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
 const firstName = (p: Doc<"profiles"> | null) => p?.name.split(" ")[0] ?? "Tourist";

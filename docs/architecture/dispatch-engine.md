@@ -38,6 +38,10 @@ Private charters (2026-12-07) are booked ahead and paid in full. So that drivers
 
 Rides are booked ahead only for now (decided 2026-12-08). "Ride now" with nearby drivers by GPS waits until payments confirm automatically.
 
+**Contact and arrival (decided 2026-12-08):** a ride needs the tourist's mobile number (`phone_required`; the booking form asks for it). While a ride is accepted or under way, the driver sees the tourist's number and the tourist sees the driver's, with Call and Text buttons; before and after, neither. When the driver is at the pickup they tap "I've arrived" (`dispatch.markArrived`, only for the ride they are serving now): the tourist is alerted once.
+
+**Phone alerts:** every notice (`lib/notifications.ts`) is also sent to the person's phones that have the Kadao app (Expo push tokens, `push.register`); a notice to someone without the app schedules nothing.
+
 Resort pick-ups are charters for right now: they go to the terminal line like any ride.
 
 ## Offer lifecycle

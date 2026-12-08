@@ -84,6 +84,9 @@ async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
     charter: b.charter ? { vehicle: b.charter.vehicle, tripType: b.charter.tripType, km: b.charter.km, hours: b.charter.hours ?? null, returnAt: b.charter.returnAt ?? null, pickupAt: b.pickupAt ?? null } : null,
     // Drivers see the tourist's first name only (privacy).
     touristFirstName: tourist?.name.split(" ")[0] ?? "Tourist",
+    /** The tourist's mobile, for the assigned driver to call or text, only while the ride is on (decided 2026-12-08). */
+    touristPhone: b.status === "accepted" || b.status === "in_progress" ? tourist?.phone ?? null : null,
+    arrivedAt: b.arrivedAt ?? null,
     tour: tour ? { stops: tour.stops, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, durationHours: tour.durationHours } : null,
     overtime: b.overtime ?? null,
     extras: b.extras ?? null,
@@ -299,6 +302,26 @@ async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, drive
   await dispatchWaiting(ctx, booking.terminalId);
   return null;
 }
+
+/**
+ * The driver is at the pickup: the tourist is alerted (on their phone when they have the app). Only for
+ * the ride the driver is serving now (a booked ride from an hour before pickup); saying it twice does nothing.
+ */
+export const markArrived = mutation({
+  args: { bookingId: v.id("bookings") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    const { booking, driver } = await ownTrip(ctx, bookingId);
+    if (booking.arrivedAt !== undefined) return null;
+    const active = await activeBookingForDriver(ctx, driver._id);
+    if (booking.status !== "accepted" || active?._id !== booking._id) throw new ConvexError({ code: "cannot_mark_arrived" });
+    await ctx.db.patch("bookings", booking._id, { arrivedAt: Date.now() });
+    const profile = await ctx.db.get("profiles", driver.profileId);
+    const who = profile ? profile.name.split(/\s+/)[0] : "Your driver";
+    await notify(ctx, booking, "Your driver has arrived", `${who} is waiting at ${booking.pickup}${driver.plate ? ` (plate ${driver.plate})` : ""}. Show your trip code ${booking.tripCode} to start the ride.`);
+    return null;
+  },
+});
 
 /** Start the trip by entering (or scanning) the tourist's trip code. */
 export const startTrip = mutation({

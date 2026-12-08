@@ -20,6 +20,7 @@ import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
 import { REPORT_CATEGORIES } from "./safety";
 import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";
 import { privateMediaUrl } from "./lib/privateMedia";
+import { addNotification } from "./lib/notifications";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -753,7 +754,7 @@ export const assignResortOwner = mutation({
     if (!owner.roles.includes("resort")) await ctx.db.patch("profiles", owner._id, { roles: [...owner.roles, "resort"] });
     await ctx.db.patch("resorts", resort._id, { ownerId: owner._id });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.assign_owner", entity: "resorts", entityId: resort._id, detail: `${owner.username}${resort.ownerId ? ` (replaced ${resort.ownerId})` : ""}` });
-    await ctx.db.insert("notifications", {
+    await addNotification(ctx, {
       tenantId: me.tenantId, profileId: owner._id, type: "system", title: "Your resort listing is ready",
       body: `You now manage ${resort.name} on Kadao. Switch to your resort account to set rooms, rates and photos.`, bookingId: null, read: false,
     });
@@ -827,7 +828,7 @@ export const setGuideStatus = mutation({
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "guide.set_status", entity: "guides", entityId: g._id, detail: `${g.status} -> ${args.status}${g.certificate ? `, cert ${g.certificate.number} until ${g.certificate.expiresOn}` : ""}` });
     const title = args.status === "approved" ? "You are verified as a Kadao guide" : args.status === "suspended" ? "Your guide profile is paused" : "Your guide application was not approved";
     const body = args.status === "approved" ? "Tourists can now find and book you on the days you mark available." : "Contact the Kadao admin or the LGU tourism office.";
-    await ctx.db.insert("notifications", { tenantId: g.tenantId, profileId: g.profileId, type: "system", title, body, bookingId: null, read: false });
+    await addNotification(ctx, { tenantId: g.tenantId, profileId: g.profileId, type: "system", title, body, bookingId: null, read: false });
     return null;
   },
 });

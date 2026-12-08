@@ -18,6 +18,7 @@ import { changePayoutAccount } from "./lib/payoutAccount";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { charterBookingFields, firstBookableVehicle, priceCharter, rateCardFor } from "./rideRates";
 import { terminalPlace } from "./lib/rideRoutes";
+import { addNotification } from "./lib/notifications";
 
 function nights(checkIn: string, checkOut: string) {
   return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
@@ -87,7 +88,7 @@ async function assertFewOpenRequests(ctx: QueryCtx, touristId: Id<"profiles">, r
 }
 
 async function notifyProfile(ctx: MutationCtx, profileId: Id<"profiles">, tenantId: Id<"tenants">, title: string, body: string) {
-  await ctx.db.insert("notifications", { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
 /** Public resort page: tier, rooms and whether it can be booked online. */

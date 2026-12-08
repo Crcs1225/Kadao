@@ -5,6 +5,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
+import { addNotification } from "./lib/notifications";
 
 /**
  * What Kadao owes each driver, on completed and no-show trips: for a private charter paid online, the
@@ -86,7 +87,7 @@ export const record = mutation({
     });
     for (const b of trips) await ctx.db.patch("bookings", b._id, { feeShareSettlementId: id });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.fee_share_settled", entity: "driverSettlements", entityId: id, detail: `${formatPeso(owed)} for ${trips.length} trips by ${args.method}, ref ${reference}` });
-    await ctx.db.insert("notifications", {
+    await addNotification(ctx, {
       tenantId: me.tenantId, profileId: driver.profileId, type: "system", title: "Trip earnings paid",
       body: `${formatPeso(owed)} for ${trips.length} trip${trips.length === 1 ? "" : "s"} was paid to you by ${METHOD_LABEL[args.method]}. Reference ${reference}.`,
       bookingId: null, read: false,
