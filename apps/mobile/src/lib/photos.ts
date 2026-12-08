@@ -15,4 +15,17 @@ const SPOT_PHOTOS: Record<string, string> = {
 };
 
 export const spotPhoto = (key: string, width?: number) =>
-  width ? SPOT_PHOTOS[key]?.replace(/w=\d+/, `w=${width}`) : SPOT_PHOTOS[key] ?? SPOT_PHOTOS.patar;
+  (SPOT_PHOTOS[key] ?? SPOT_PHOTOS.patar!).replace(/w=\d+/, `w=${width ?? 800}`);
+
+/** Seeded demo stays use sample photos (they don't show the actual places; same as the web app). */
+const STAY_DEMO_SPOT: Record<string, string> = { 'patar-cottages': 'patar', 'lighthouse-inn': 'lighthouse', 'falls-garden': 'falls', 'cove-homestay': 'poblacion' };
+
+export const stayCover = (cover: string | null, demoMedia: string | null, width?: number) =>
+  cover ?? (demoMedia && STAY_DEMO_SPOT[demoMedia] ? spotPhoto(STAY_DEMO_SPOT[demoMedia]!, width) : null);
+
+/**
+ * The backend gives some photos as web-app paths (e.g. the demo restaurants' "/restaurant-demo/…").
+ * The phone has no such origin: load them from the Kadao web app.
+ */
+const WEB_ORIGIN = (process.env.EXPO_PUBLIC_WEB_URL || 'https://kadao.vercel.app').replace(/\/$/, '');
+export const imageUri = (src: string | null | undefined) => (src ? (src.startsWith('/') ? `${WEB_ORIGIN}${src}` : src) : null);

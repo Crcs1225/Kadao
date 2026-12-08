@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Badge, Button, Card, Chip, Header, Label, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
-import { useDemoPayments } from '@/lib/session';
+import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 
 import { OrderClaim } from './order-claim';
 import { METHOD_LABEL } from './restaurants-screen';
@@ -27,13 +27,15 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const credit = useQuery(api.bookings.creditBalance, {}) ?? 0;
   const cancel = useMutation(api.restaurantOrders.cancel);
   const [method, setMethod] = useState<PayMethod>('gcash');
-  const demoPayments = useDemoPayments();
+  const payOptions = usePayOptions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (o === undefined) return <Screen header={<Header title="Order" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
 
   // Credit is used first, on Kadao's fee only (never on the meal).
   const creditApplied = o ? Math.min(credit, o.quote.bookingFee) : 0;
+  const dueNow = o ? o.quote.total - creditApplied : 0;
+  const mode = payMode(payOptions, dueNow);
   const usesCredit = o ? creditNote(credit, creditApplied, "Kadao's booking fee (credit never pays the meal)") : null;
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -86,15 +88,24 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
         {o.status === 'pending_payment' ? (
           <View className="gap-3">
             {usesCredit ? <Card className="bg-cream"><Text weight="bold" className="text-sm">{usesCredit}</Text></Card> : null}
-            <Label>Pay with</Label>
-            <View className="flex-row gap-2">
-              {(['gcash', 'maya', 'card'] as const).map((m) => <Chip key={m} label={m === 'gcash' ? 'GCash' : m === 'maya' ? 'Maya' : 'Card'} selected={method === m} onPress={() => setMethod(m)} />)}
-            </View>
-            {demoPayments ? <Text className="text-xs text-muted">Demo checkout: no real money moves.</Text> : null}
-            <Button title={`Pay ${pesoExact(o.quote.total - creditApplied)}`} loading={busy} onPress={() => void run(async () => {
-              const r = await pay({ orderId, method });
-              if (r.status === 'failed') setError('Payment did not go through. You were not charged. Try again or use another method.');
-            })} />
+            {mode === 'qr' ? <QrPay subject={{ kind: 'restaurantOrder', id: orderId }} amount={dueNow} /> : (
+              <>
+                {mode === 'demo' ? (
+                  <>
+                    <Label>Pay with</Label>
+                    <View className="flex-row gap-2">
+                      {(['gcash', 'maya', 'card'] as const).map((m) => <Chip key={m} label={m === 'gcash' ? 'GCash' : m === 'maya' ? 'Maya' : 'Card'} selected={method === m} onPress={() => setMethod(m)} />)}
+                    </View>
+                    <Text className="text-xs text-muted">Demo checkout: no real money moves.</Text>
+                  </>
+                ) : null}
+                {mode === 'unavailable' ? <Text className="text-sm text-danger">Online payments are currently unavailable.</Text> : null}
+                <Button title={mode === 'unavailable' ? 'Payment unavailable' : dueNow === 0 ? 'Confirm with credit' : `Pay ${pesoExact(dueNow)}`} loading={busy || mode === 'loading'} disabled={mode === 'unavailable'} onPress={() => void run(async () => {
+                  const r = await pay({ orderId, method });
+                  if (r.status === 'failed') setError('Payment did not go through. You were not charged. Try again or use another method.');
+                })} />
+              </>
+            )}
           </View>
         ) : null}
         {o.canCancel || o.status === 'pending_payment' ? (

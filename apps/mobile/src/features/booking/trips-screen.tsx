@@ -1,4 +1,5 @@
 import { api } from '@kadao/backend/api';
+import { TRIP_LABEL } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
@@ -59,7 +60,7 @@ export function TripsScreen() {
                       <Car size={20} color={colors.primary} />
                     </View>
                     <View className="flex-1">
-                      <Text weight="bold">{b.kind === 'tour' ? 'Tour' : 'One-Way Ride'}</Text>
+                      <Text weight="bold">{b.kind === 'tour' ? 'Tour package' : b.charter ? `${TRIP_LABEL[b.charter.tripType]}${b.charter.tripType.endsWith('_way') ? ' ride' : ''}` : 'Ride'}</Text>
                       <Text className="text-xs text-muted">{b.pickupAt != null ? pickupTimeLabel(b.pickupAt) : shortDateTime(b._creationTime)}</Text>
                     </View>
                   </View>

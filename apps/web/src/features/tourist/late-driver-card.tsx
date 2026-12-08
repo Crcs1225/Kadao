@@ -56,7 +56,7 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<"bookings"
             {busy === "rebook" ? "Finding…" : "Find another driver"}
           </button>
           <button type="button" disabled={busy !== null} onClick={() => void choose("cancel")} className={button.outline}>
-            {busy === "cancel" ? "Cancelling…" : "Cancel and get credit"}
+            {busy === "cancel" ? "Cancelling…" : "Cancel and get a refund"}
           </button>
         </div>
       )}

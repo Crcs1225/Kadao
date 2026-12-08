@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, View } from 'react-native';
 
 import { PayMethodChips, payMethodName, type PayMethod } from '@/components/pay-method-chips';
+import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 import { Badge, Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
@@ -70,6 +71,7 @@ function EventDeposit({ e }: { e: Event }) {
   const [method, setMethod] = useState<PayMethod>('gcash');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const payOptions = usePayOptions();
   if (e.deposit <= 0) return null;
   if (e.payment) {
     const p = e.payment;
@@ -83,21 +85,26 @@ function EventDeposit({ e }: { e: Event }) {
   const creditApplied = Math.min(credit, e.bookingFee);
   const toPay = e.deposit + e.bookingFee - creditApplied;
   const usesCredit = creditNote(credit, creditApplied, "Kadao's fee (credit never pays the deposit)");
+  const mode = payMode(payOptions, toPay);
   return (
     <Card className="gap-3">
       <Text weight="bold">Pay the deposit to hold the date</Text>
       <Text className="text-sm">{pesoExact(e.deposit)} for {e.restaurant.name} + {pesoExact(e.bookingFee)} Kadao fee</Text>
       {usesCredit ? <Text weight="semibold" className="text-sm">{usesCredit}</Text> : null}
       <Text className="text-xs text-muted">Kept safe until the event is done, then given to the place. If the place cancels, everything comes back to you. After paying, ask the place if you need to cancel.</Text>
-      <PayMethodChips value={method} onChange={setMethod} />
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-      <Button title={`Pay ${pesoExact(toPay)}`} loading={busy} onPress={() => {
-        setBusy(true);
-        setError(null);
-        pay({ eventId: e._id, method })
-          .then((r) => { if (r.status === 'failed') setError('The payment did not go through. Try again or use another method.'); }, (err: unknown) => setError(errorMessage(err)))
-          .finally(() => setBusy(false));
-      }} />
+      {mode === 'qr' ? <QrPay subject={{ kind: 'event', id: e._id }} amount={toPay} /> : (
+        <>
+          {mode === 'demo' ? <PayMethodChips value={method} onChange={setMethod} /> : null}
+          {mode === 'unavailable' ? <Text className="text-sm text-danger">Online payments are currently unavailable.</Text> : error ? <Text className="text-sm text-danger">{error}</Text> : null}
+          <Button title={mode === 'unavailable' ? 'Payment unavailable' : `Pay ${pesoExact(toPay)}`} loading={busy || mode === 'loading'} disabled={mode === 'unavailable'} onPress={() => {
+            setBusy(true);
+            setError(null);
+            pay({ eventId: e._id, method })
+              .then((r) => { if (r.status === 'failed') setError('The payment did not go through. Try again or use another method.'); }, (err: unknown) => setError(errorMessage(err)))
+              .finally(() => setBusy(false));
+          }} />
+        </>
+      )}
     </Card>
   );
 }
