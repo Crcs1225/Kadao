@@ -12,6 +12,7 @@ import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 
 import { OrderClaim } from './order-claim';
 import { METHOD_LABEL } from './restaurants-screen';
+import { ChatButton } from '@/features/chat/chat-button';
 
 const STATUS: Record<string, string> = {
   pending_payment: 'Waiting for payment', requested: 'Waiting for the restaurant', confirmed: 'Accepted', preparing: 'Preparing',
@@ -112,6 +113,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
           <Button title={o.status === 'pending_payment' ? 'Cancel order' : 'Cancel for a full refund'} variant="outline" disabled={busy} onPress={() => void run(() => cancel({ orderId }))} />
         ) : null}
         {o.status === 'served' ? <OrderClaim orderId={orderId} /> : null}
+        {o.status !== 'pending_payment' ? <ChatButton thread={{ kind: 'order', id: orderId }} label="Message the restaurant" /> : null}
         {o.restaurant.phone ? <Button title="Call the restaurant" variant="ghost" onPress={() => void Linking.openURL(`tel:${o.restaurant.phone!.replace(/\s/g, '')}`)} /> : null}
       </View>
     </Screen>

@@ -12,6 +12,7 @@ import { Badge, Button, Card, Chip, Header, Input, Label, Screen, Text } from '@
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { manilaToday } from '@/lib/time';
+import { ChatButton } from '@/features/chat/chat-button';
 
 const STATUS: Record<string, { label: string; tone: 'warning' | 'success' | 'neutral' }> = {
   requested: { label: 'Waiting for the place', tone: 'warning' },
@@ -57,6 +58,7 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
             ])}
           />
         ) : null}
+        <ChatButton thread={{ kind: 'event', id: e._id }} label="Message the place" />
         {e.restaurant.phone ? <Button title="Call the place" variant="ghost" onPress={() => void Linking.openURL(`tel:${e.restaurant.phone!.replace(/\s/g, '')}`)} /> : null}
       </View>
     </Screen>

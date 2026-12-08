@@ -17,6 +17,7 @@ import { useNow } from "@/lib/use-now";
 import { pinMapsUrl } from "@/lib/maps";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { RestaurantClaims } from "./restaurant-claims";
+import { ChatToggle } from "@/features/chat/chat-panel";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.inboxPage>["page"][number];
 type EventRow = FunctionReturnType<typeof api.restaurantEvents.inboxPage>["page"][number];
@@ -133,6 +134,7 @@ function OrderCard({ o }: { o: Order }) {
         {(o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") && canRecordNoShow(visit, now, graceMs) ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</button> : null}
         {(o.status === "cooking" || o.status === "ready") && !canRecordNoShow(visit, now, graceMs) ? <span className="text-xs text-muted">&ldquo;Customer did not come&rdquo; is available from {manilaDateTime(noShowFrom)}.</span> : null}
       </div>
+      <div className="mt-3"><ChatToggle thread={{ kind: "order", id: o._id }} label="Message the customer" /></div>
     </li>
   );
 }
@@ -225,6 +227,7 @@ function EventCard({ e }: { e: EventRow }) {
         </div>
       ) : null}
       {e.completedAt ? <p className="mt-2 text-xs text-muted">Event done.</p> : null}
+      <div className="mt-3"><ChatToggle thread={{ kind: "event", id: e._id }} label="Message the customer" /></div>
     </li>
   );
 }

@@ -10,6 +10,7 @@ import { ActivityIndicator, Alert, View } from 'react-native';
 import { Badge, Button, Card, Chip, EmptyState, Header, Input, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
+import { ChatButton } from '@/features/chat/chat-button';
 
 type Stay = FunctionReturnType<typeof api.resorts.myStayPage>['page'][number];
 
@@ -69,6 +70,7 @@ function StayCard({ s }: { s: Stay }) {
           }}
         />
       ) : null}
+      {s.status !== 'declined' && s.status !== 'cancelled' ? <ChatButton thread={{ kind: 'stay', id: s._id }} label={`Message ${s.resortName}`} /> : null}
       {s.canReview ? <StayReview stayId={s._id} /> : null}
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
     </Card>

@@ -13,6 +13,7 @@ import { manilaToday, pesoExact } from "@/lib/format";
 import { selectedPhotos } from "./stay-photos";
 import { Loading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ChatToggle } from "@/features/chat/chat-panel";
 
 export function StayRequestsPage() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
@@ -32,6 +33,7 @@ export function StayRequestsPage() {
             {stay.depositPaid && stay.status === "confirmed" && stay.completedAt === null ? <p className="text-sm text-success">Deposit paid. Pay the rest ({stay.stayQuote ? pesoExact(stay.stayQuote.dueAtCheckIn) : ""}) at check-in.</p> : null}
             {stay.depositPaid ? <StayRefund stayId={stay._id} refund={stay.refund} canAsk={stay.status === "confirmed" && stay.completedAt === null && stay.checkOut >= manilaToday()} /> : null}
             {stay.canCancel && <CancelStay stayId={stay._id} confirmed={stay.status === "confirmed"} />}
+            {stay.status !== "declined" && stay.status !== "cancelled" ? <ChatToggle thread={{ kind: "stay", id: stay._id }} label={`Message ${stay.resortName}`} /> : null}
             {stay.canReview && <StayReviewForm stayId={stay._id} />}
           </li>)}
         </ul>

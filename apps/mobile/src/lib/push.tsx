@@ -73,7 +73,12 @@ export function PushSetup() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const open = (response: Notifications.NotificationResponse | null) => {
-      const bookingId = response?.notification.request.content.data?.bookingId;
+      const data = response?.notification.request.content.data;
+      if (typeof data?.chatKind === 'string' && typeof data.chatId === 'string') {
+        router.push({ pathname: '/chat/[kind]/[id]', params: { kind: data.chatKind, id: data.chatId } });
+        return;
+      }
+      const bookingId = data?.bookingId;
       if (typeof bookingId !== 'string') return;
       if (roleRef.current === 'driver') router.push('/driver');
       else router.push({ pathname: '/tourist/booking/[bookingId]', params: { bookingId } });

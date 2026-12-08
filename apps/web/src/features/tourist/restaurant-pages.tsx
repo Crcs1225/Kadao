@@ -26,6 +26,7 @@ import { OrderClaim } from "./order-claim";
 import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ChatToggle } from "@/features/chat/chat-panel";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.get>;
 type Method = RestaurantDetail["methods"][number];
@@ -146,6 +147,7 @@ export function RestaurantEventPage() {
         </p>
         {e.message ? <p className="text-sm text-ink"><span className="font-semibold">Your message:</span> {e.message}</p> : null}
         {e.reply ? <p className="rounded-2xl bg-cream p-3 text-sm text-ink">{e.restaurant.name}: {e.reply}</p> : null}
+        <ChatToggle thread={{ kind: "event", id: e._id }} label="Message the place" />
         {e.status === "requested" ? <p className="text-sm text-muted">Waiting for {e.restaurant.name} to answer. You are told as soon as they do.</p> : null}
         {e.status === "accepted" || e.payment ? <EventDeposit eventId={e._id} deposit={e.deposit} bookingFee={e.bookingFee} depositDue={e.depositDue} payment={e.payment} placeName={e.restaurant.name} /> : null}
         {error ? <ErrorNote>{error}</ErrorNote> : null}
@@ -366,6 +368,7 @@ export function RestaurantOrderDetailPage() {
           {o.restaurant.phone ? <a href={`tel:${o.restaurant.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-primary underline"><Phone size={14} aria-hidden />{o.restaurant.phone}</a> : null}
         </p>
         {o.phases.includes(o.status) ? <OrderTracker o={o} /> : null}
+        {o.status !== "pending_payment" ? <ChatToggle thread={{ kind: "order", id: o._id }} label="Message the restaurant" /> : null}
         {o.rider && o.status === "out_for_delivery" ? <RiderCard rider={o.rider} pin={o.deliveryPin} /> : null}
         <OrderLines o={o} />
         {o.declineReason ? <p className="rounded-2xl bg-cream p-3 text-sm text-ink">Restaurant&apos;s reason: {o.declineReason}</p> : null}

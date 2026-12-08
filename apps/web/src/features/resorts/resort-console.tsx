@@ -23,6 +23,7 @@ import { ResortCalendar } from "./resort-calendar";
 import { ResortLocationForm } from "./resort-location-form";
 import { ResortReviews } from "./resort-reviews";
 import { StayOwnerTools } from "./stay-owner-tools";
+import { ChatToggle } from "@/features/chat/chat-panel";
 
 export type ResortSection = "bookings" | "calendar" | "rooms" | "reviews" | "listing";
 
@@ -145,6 +146,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
                       {r.stayPrice && <Badge className="bg-slate-100 text-ink">{peso(r.stayPrice.total)} total</Badge>}
                     </div>
                     {r.message && !/^DEMO-(OWNER|STAY)-/.test(r.message) && <p className="text-muted">{r.message}</p>}
+                    {!r.isManual ? <ChatToggle thread={{ kind: "stay", id: r._id }} label={`Message ${r.guestFirstName}`} /> : null}
                   </div>
                   {r.status === "requested" ? (
                     <span className="flex flex-wrap gap-2 sm:justify-end">
@@ -192,7 +194,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
                 <table className="w-full min-w-[760px] text-left text-sm">
                   <thead className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted"><tr><th className="px-3 py-3">Guest</th><th className="px-3 py-3">Room</th><th className="px-3 py-3">Check-in</th><th className="px-3 py-3">Check-out</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Action</th></tr></thead>
                   <tbody className="divide-y divide-line">{visibleStays.map((r) => <tr id={`booking-${r._id}`} key={r._id} className="scroll-mt-24">
-                    <td className="px-3 py-4 font-bold text-ink">{r.guestName ?? r.guestFirstName}{r.depositPaid && <span className="block text-xs font-normal text-success">Deposit paid</span>}{r.guestPhone && <a href={`tel:${r.guestPhone.replace(/[^+0-9]/g, "")}`} className="block text-xs font-normal text-primary">{r.guestPhone}</a>}{r.guestFacebook && <a href={r.guestFacebook} target="_blank" rel="noopener noreferrer" className="block text-xs font-normal text-primary underline">Facebook or Messenger</a>}</td>
+                    <td className="px-3 py-4 font-bold text-ink">{r.guestName ?? r.guestFirstName}{r.depositPaid && <span className="block text-xs font-normal text-success">Deposit paid</span>}{r.guestPhone && <a href={`tel:${r.guestPhone.replace(/[^+0-9]/g, "")}`} className="block text-xs font-normal text-primary">{r.guestPhone}</a>}{r.guestFacebook && <a href={r.guestFacebook} target="_blank" rel="noopener noreferrer" className="block text-xs font-normal text-primary underline">Facebook or Messenger</a>}{!r.isManual ? <div className="mt-2 min-w-72 font-normal"><ChatToggle thread={{ kind: "stay", id: r._id }} label="Message" /></div> : null}</td>
                     <td className="px-3 py-4">{r.roomName ?? "Room"}</td><td className="whitespace-nowrap px-3 py-4">{r.checkIn}</td><td className="whitespace-nowrap px-3 py-4">{r.checkOut}</td>
                     <td className="px-3 py-4"><Pill tone={r.completedAt !== null ? "success" : r.checkOut <= today ? "warning" : "primary"}>{r.completedAt !== null ? "Completed" : r.checkOut <= today ? "Ready to complete" : "Confirmed"}</Pill></td>
                     <td className="px-3 py-4">{r.completedAt !== null ? <span className="text-muted">?</span> : r.checkOut <= today ? <button type="button" disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <button type="button" disabled={pending !== null} className={btn.soft} onClick={() => act(r._id, () => requestPickup({ resortBookingId: r._id }))}>Request a pick-up</button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}</td>

@@ -106,6 +106,7 @@ export function PrivacyPage() {
           <li><strong>Bookings:</strong> pickup and drop-off, dates, stays, orders, delivery address, notes, ratings and reports.</li>
           <li><strong>Payments:</strong> amounts, method, the wallet or provider reference, and the receipt screenshot if you add one to a QR payment. Card and wallet log-ins stay with your wallet or the payment provider; Kadao never sees them.</li>
           <li><strong>Location:</strong> only when you use it: your SOS position, a driver&apos;s position during a trip (on the driver&apos;s phone this continues with the screen off, shown by a &quot;sharing your location&quot; notice, until the trip ends), a rider&apos;s position during a delivery.</li>
+          <li><strong>Messages:</strong> what you write in a booking chat with your driver, resort or restaurant.</li>
           <li><strong>Phone alerts:</strong> if you allow notifications in the app, a push token for your phone, so we can send your booking updates. It is removed when you sign out.</li>
         </ul>
       </> },
@@ -121,12 +122,13 @@ export function PrivacyPage() {
         <ul>
           <li>Drivers, riders and places see your first name and what they need for your booking (for delivery, your address).</li>
           <li>On a ride, you and your driver see each other&apos;s mobile number while the ride is accepted or under way, so you can call or text. It is hidden again when the ride ends.</li>
+          <li>A booking chat is seen only by you and the other side of that booking. Kadao staff read it only if one of you reports it, and each look is logged.</li>
           <li>Businesses using Kadao Business see your contact details only for their own bookings, and for promotions only if you agree.</li>
           <li>Kadao staff see account details to help you and to keep the platform safe. Every look at hidden data in our admin tools is logged.</li>
           <li>Service providers who run Kadao for us (hosting, payments, email, and Expo and Google or Apple for phone alerts) process data only on our instructions.</li>
         </ul>
       </> },
-      { id: "keep", title: "How long we keep it", body: <p>Precise SOS locations are deleted after 30 days. Live trip and delivery positions are deleted when the trip ends. Booking and payment records, including payment screenshots, are kept as long as tax and accounting rules require. You can delete optional details from your account at any time.</p> },
+      { id: "keep", title: "How long we keep it", body: <p>Precise SOS locations are deleted after 30 days. Live trip and delivery positions are deleted when the trip ends. Chat messages are deleted after 90 days. Booking and payment records, including payment screenshots, are kept as long as tax and accounting rules require. You can delete optional details from your account at any time.</p> },
       { id: "rights", title: "Your rights", body: <p>You can ask to see, correct, download or delete your personal data, object to its use, and withdraw consent. You can also file a complaint with the National Privacy Commission. Many details can be changed directly on your <Link href="/dashboard/account" className="font-semibold text-primary underline">account page</Link>; for anything else, email <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary underline">{SUPPORT_EMAIL}</a>.</p> },
       { id: "security", title: "Security", body: <p>Data is encrypted in transit, access is limited by role, sensitive fields are hidden in admin tools, and payments go only through the licensed provider. If a breach affects you, we tell you and the National Privacy Commission as the law requires.</p> },
     ]} />

@@ -1,0 +1,310 @@
+import { paginationOptsValidator } from "convex/server";
+import { ConvexError, v, type Infer } from "convex/values";
+
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { audit } from "./lib/audit";
+import { requirePermission, requireProfile } from "./lib/auth";
+import { addNotification } from "./lib/notifications";
+import { notifyActiveRoles } from "./lib/notify";
+import { chatThread } from "./schema";
+
+/**
+ * Booking chat (decided 2026-12-09). Each chat belongs to one booking and has two people: the tourist
+ * and the other side (the ride's driver, the resort's owner, the restaurant's owner). It opens when
+ * there is someone on the other side and closes about a day after the booking ends; it can always be
+ * read by its two people. Messages are deleted after 90 days. Kadao staff can read a chat only after
+ * one of the two reports it, and each look is written to the audit log.
+ */
+
+export type ChatThread = Infer<typeof chatThread>;
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+export const CHAT_MAX_LENGTH = 1000;
+export const CHAT_RETENTION_DAYS = 90;
+const SHOWN = 100;
+/** A burst guard: at most this many messages per person per chat in a minute. */
+const MAX_PER_MINUTE = 10;
+/** No new phone alert while the other side keeps typing (one per burst). */
+const ALERT_QUIET_MS = 5 * 60_000;
+
+export const threadKey = (t: ChatThread) => `${t.kind}:${t.id}`;
+
+/** Midnight that ends a Manila calendar day (YYYY-MM-DD), in ms. */
+const endOfManilaDay = (day: string) => Date.parse(`${day}T00:00:00+08:00`) + DAY;
+
+type Party = { profileId: Id<"profiles">; name: string };
+type Resolved = {
+  tenantId: Id<"tenants">;
+  title: string;
+  tourist: Party;
+  other: Party | null;
+  otherRole: "driver" | "resort" | "restaurant";
+  open: boolean;
+  closedReason: string | null;
+  bookingId: Id<"bookings"> | null;
+};
+
+const firstName = (p: Doc<"profiles"> | null) => p?.name.split(" ")[0] || "Guest";
+
+async function resolve(ctx: QueryCtx, t: ChatThread, now: number): Promise<Resolved | null> {
+  switch (t.kind) {
+    case "ride": {
+      const b = await ctx.db.get("bookings", t.id);
+      if (!b) return null;
+      const driver = b.driverId ? await ctx.db.get("drivers", b.driverId) : null;
+      const driverProfile = driver ? await ctx.db.get("profiles", driver.profileId) : null;
+      const touristProfile = await ctx.db.get("profiles", b.touristId);
+      const rideDay = b.pickupAt ?? b.assignedAt ?? b._creationTime;
+      const live = b.status === "accepted" || b.status === "in_progress";
+      const recentlyDone = b.status === "completed" && now < rideDay + 36 * HOUR;
+      const open = driverProfile !== null && (live || recentlyDone);
+      return {
+        tenantId: b.tenantId, title: b.dropoffName ?? b.destinationSlug ?? "Your ride", bookingId: b._id,
+        tourist: { profileId: b.touristId, name: firstName(touristProfile) },
+        other: driverProfile ? { profileId: driverProfile._id, name: firstName(driverProfile) } : null,
+        otherRole: "driver", open,
+        closedReason: open ? null : !driverProfile ? "Chat opens when a driver accepts your ride." : "This ride has ended, so the chat is closed.",
+      };
+    }
+    case "stay": {
+      const s = await ctx.db.get("resortBookings", t.id);
+      if (!s || !s.touristId) return null;
+      const resort = await ctx.db.get("resorts", s.resortId);
+      const touristProfile = await ctx.db.get("profiles", s.touristId);
+      const owner = resort?.ownerId ? await ctx.db.get("profiles", resort.ownerId) : null;
+      const active = s.status === "requested" || s.status === "confirmed" || s.status === "inquiry";
+      const until = s.completedAt !== undefined ? s.completedAt + DAY : endOfManilaDay(s.checkOut) + DAY;
+      const open = owner !== null && active && now < until;
+      return {
+        tenantId: s.tenantId, title: resort?.name ?? "Your stay", bookingId: null,
+        tourist: { profileId: s.touristId, name: firstName(touristProfile) },
+        other: owner && resort ? { profileId: owner._id, name: resort.name } : null,
+        otherRole: "resort", open,
+        closedReason: open ? null : !owner ? "This place has no account on Kadao." : !active ? "This request is closed, so the chat is closed." : "This stay has ended, so the chat is closed.",
+      };
+    }
+    case "order": {
+      const o = await ctx.db.get("restaurantOrders", t.id);
+      if (!o) return null;
+      const r = await ctx.db.get("restaurants", o.restaurantId);
+      const touristProfile = await ctx.db.get("profiles", o.touristId);
+      const owner = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
+      const active = !["declined", "expired", "cancelled"].includes(o.status);
+      const open = owner !== null && active && now < endOfManilaDay(o.date) + DAY;
+      return {
+        tenantId: o.tenantId, title: `${r?.name ?? "Restaurant"} · order ${o.code}`, bookingId: null,
+        tourist: { profileId: o.touristId, name: firstName(touristProfile) },
+        other: owner && r ? { profileId: owner._id, name: r.name } : null,
+        otherRole: "restaurant", open,
+        closedReason: open ? null : !owner ? "This restaurant has no account on Kadao." : !active ? "This order is closed, so the chat is closed." : "This order is done, so the chat is closed.",
+      };
+    }
+    case "event": {
+      const e = await ctx.db.get("restaurantEvents", t.id);
+      if (!e) return null;
+      const r = await ctx.db.get("restaurants", e.restaurantId);
+      const touristProfile = await ctx.db.get("profiles", e.touristId);
+      const owner = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
+      const active = e.status === "requested" || e.status === "accepted";
+      const open = owner !== null && active && now < endOfManilaDay(e.date) + DAY;
+      return {
+        tenantId: e.tenantId, title: `${r?.name ?? "Restaurant"} · ${e.occasion}`, bookingId: null,
+        tourist: { profileId: e.touristId, name: firstName(touristProfile) },
+        other: owner && r ? { profileId: owner._id, name: r.name } : null,
+        otherRole: "restaurant", open,
+        closedReason: open ? null : !owner ? "This place has no account on Kadao." : !active ? "This inquiry is closed, so the chat is closed." : "This event is over, so the chat is closed.",
+      };
+    }
+  }
+}
+
+/** The chat and which side the signed-in person is on; throws unless they are one of its two people. */
+async function myChat(ctx: QueryCtx, t: ChatThread, now: number) {
+  const me = await requireProfile(ctx);
+  if (me.suspended) throw new ConvexError({ code: "forbidden" });
+  const chat = await resolve(ctx, t, now);
+  if (!chat || chat.tenantId !== me.tenantId) throw new ConvexError({ code: "chat_not_found" });
+  const side = chat.tourist.profileId === me._id ? "tourist" : chat.other?.profileId === me._id ? "other" : null;
+  if (!side) throw new ConvexError({ code: "chat_not_found" });
+  return { me, chat, side } as const;
+}
+
+async function lastReadAt(ctx: QueryCtx, key: string, profileId: Id<"profiles">) {
+  const row = await ctx.db.query("chatReads").withIndex("by_threadKey_and_profileId", (q) => q.eq("threadKey", key).eq("profileId", profileId)).unique();
+  return row?.readAt ?? 0;
+}
+
+/** The chat with its latest messages (oldest first). `now` is passed by the client so the result stays cacheable. */
+export const thread = query({
+  args: { thread: chatThread, now: v.number() },
+  handler: async (ctx, args) => {
+    const { me, chat, side } = await myChat(ctx, args.thread, args.now);
+    const key = threadKey(args.thread);
+    const recent = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).order("desc").take(SHOWN);
+    const counterpart = side === "tourist" ? chat.other : chat.tourist;
+    return {
+      title: chat.title,
+      withName: counterpart?.name ?? null,
+      withRole: side === "tourist" ? chat.otherRole : ("tourist" as const),
+      open: chat.open,
+      closedReason: chat.closedReason,
+      messages: recent.reverse().map((m) => ({ _id: m._id, mine: m.senderId === me._id, body: m.body, at: m._creationTime })),
+      theyReadAt: counterpart ? await lastReadAt(ctx, key, counterpart.profileId) : 0,
+    };
+  },
+});
+
+/** Unread messages in one chat for the signed-in person (for the chat button's badge). */
+export const unread = query({
+  args: { thread: chatThread },
+  handler: async (ctx, args) => {
+    const me = await requireProfile(ctx);
+    const key = threadKey(args.thread);
+    const readAt = await lastReadAt(ctx, key, me._id);
+    const recent = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key).gt("_creationTime", readAt)).take(20);
+    const theirs = recent.filter((m) => m.senderId !== me._id);
+    if (theirs.length === 0) return 0;
+    // Only the chat's own people get a count (no error: the button just shows no badge).
+    const chat = await resolve(ctx, args.thread, 0);
+    if (!chat || (chat.tourist.profileId !== me._id && chat.other?.profileId !== me._id)) return 0;
+    return theirs.length;
+  },
+});
+
+export const send = mutation({
+  args: { thread: chatThread, body: v.string() },
+  returns: v.id("chatMessages"),
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const { me, chat, side } = await myChat(ctx, args.thread, now);
+    if (!chat.open) throw new ConvexError({ code: "chat_closed" });
+    const body = args.body.trim();
+    if (body.length === 0 || body.length > CHAT_MAX_LENGTH) throw new ConvexError({ code: "invalid_chat_message" });
+    const key = threadKey(args.thread);
+    const recent = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key).gt("_creationTime", now - 60_000)).take(50);
+    if (recent.filter((m) => m.senderId === me._id).length >= MAX_PER_MINUTE) throw new ConvexError({ code: "chat_too_fast" });
+    const previous = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).order("desc").first();
+    const id = await ctx.db.insert("chatMessages", { tenantId: chat.tenantId, threadKey: key, senderId: me._id, body });
+    await markRead(ctx, key, me._id, now);
+    const to = side === "tourist" ? chat.other : chat.tourist;
+    // One alert per burst: skip it when my previous message here was moments ago.
+    const burst = previous !== null && previous.senderId === me._id && now - previous._creationTime < ALERT_QUIET_MS;
+    if (to && !burst) {
+      const from = side === "tourist" ? chat.tourist.name : chat.other!.name;
+      await addNotification(ctx, {
+        tenantId: chat.tenantId, profileId: to.profileId, type: "booking", read: false,
+        title: `Message from ${from}`, body: body.length > 120 ? `${body.slice(0, 117)}…` : body,
+        bookingId: chat.bookingId, chat: args.thread,
+      });
+    }
+    return id;
+  },
+});
+
+async function markRead(ctx: MutationCtx, key: string, profileId: Id<"profiles">, at: number) {
+  const row = await ctx.db.query("chatReads").withIndex("by_threadKey_and_profileId", (q) => q.eq("threadKey", key).eq("profileId", profileId)).unique();
+  if (row) {
+    if (row.readAt < at) await ctx.db.patch("chatReads", row._id, { readAt: at });
+  } else await ctx.db.insert("chatReads", { threadKey: key, profileId, readAt: at });
+}
+
+/** Called when the chat is on screen and a new message arrives. */
+export const markThreadRead = mutation({
+  args: { thread: chatThread },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const { me } = await myChat(ctx, args.thread, now);
+    await markRead(ctx, threadKey(args.thread), me._id, now);
+    return null;
+  },
+});
+
+/** Report a chat (harassment, a request to pay outside Kadao…): Kadao staff can then read it. */
+export const report = mutation({
+  args: { thread: chatThread, reason: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { me, chat } = await myChat(ctx, args.thread, Date.now());
+    const reason = args.reason.trim();
+    if (reason.length < 5 || reason.length > 500) throw new ConvexError({ code: "invalid_chat_report" });
+    const key = threadKey(args.thread);
+    const open = await ctx.db.query("chatReports").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).take(20);
+    if (open.some((r) => r.status === "open" && r.reporterId === me._id)) throw new ConvexError({ code: "chat_already_reported" });
+    const id = await ctx.db.insert("chatReports", { tenantId: chat.tenantId, thread: args.thread, threadKey: key, reporterId: me._id, reason, status: "open" });
+    await audit(ctx, { tenantId: chat.tenantId, actorId: me._id, action: "chat.report", entity: "chatReports", entityId: id, detail: key });
+    await notifyActiveRoles(ctx, chat.tenantId, ["admin", "super_admin"], "Chat reported", `${chat.title}: ${reason.slice(0, 120)}`);
+    return null;
+  },
+});
+
+// ───────────────────────── staff ─────────────────────────
+
+/** Reported chats waiting for a decision (newest first). The messages are opened one report at a time. */
+export const reportsPage = query({
+  args: { status: v.union(v.literal("open"), v.literal("closed")), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { status, paginationOpts }) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const result = await ctx.db.query("chatReports").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status))
+      .order("desc").paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, 25) });
+    const page = await Promise.all(result.page.map(async (r) => {
+      const chat = await resolve(ctx, r.thread, Date.now());
+      const reporter = await ctx.db.get("profiles", r.reporterId);
+      return { _id: r._id, at: r._creationTime, title: chat?.title ?? r.threadKey, kind: r.thread.kind, reason: r.reason, reporter: reporter?.name ?? "Deleted account", resolution: r.resolution ?? null };
+    }));
+    return { ...result, page };
+  },
+});
+
+/** Open a reported chat's messages. A mutation so every look is written to the audit log. */
+export const readReported = mutation({
+  args: { reportId: v.id("chatReports") },
+  handler: async (ctx, { reportId }) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const report = await ctx.db.get("chatReports", reportId);
+    if (!report || report.tenantId !== me.tenantId) throw new ConvexError({ code: "chat_not_found" });
+    const chat = await resolve(ctx, report.thread, Date.now());
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "chat.read_reported", entity: "chatReports", entityId: reportId, detail: report.threadKey });
+    const rows = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", report.threadKey)).order("desc").take(300);
+    const names = new Map<Id<"profiles">, string>();
+    if (chat) {
+      names.set(chat.tourist.profileId, `${chat.tourist.name} (tourist)`);
+      if (chat.other) names.set(chat.other.profileId, `${chat.other.name} (${chat.otherRole})`);
+    }
+    return {
+      title: chat?.title ?? report.threadKey,
+      messages: rows.reverse().map((m) => ({ _id: m._id, from: names.get(m.senderId) ?? "Unknown", body: m.body, at: m._creationTime, reporter: m.senderId === report.reporterId })),
+    };
+  },
+});
+
+export const closeReport = mutation({
+  args: { reportId: v.id("chatReports"), resolution: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { reportId, resolution }) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const report = await ctx.db.get("chatReports", reportId);
+    if (!report || report.tenantId !== me.tenantId) throw new ConvexError({ code: "chat_not_found" });
+    const text = resolution.trim();
+    if (text.length < 3 || text.length > 500) throw new ConvexError({ code: "invalid_chat_report" });
+    await ctx.db.patch("chatReports", reportId, { status: "closed", resolution: text, closedBy: me._id });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "chat.close_report", entity: "chatReports", entityId: reportId, detail: text });
+    return null;
+  },
+});
+
+/** Daily: delete chat messages older than 90 days, a batch at a time. */
+export const purgeOldMessages = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const cutoff = Date.now() - CHAT_RETENTION_DAYS * DAY;
+    const old = await ctx.db.query("chatMessages").withIndex("by_creation_time", (q) => q.lt("_creationTime", cutoff)).take(500);
+    for (const m of old) await ctx.db.delete("chatMessages", m._id);
+    if (old.length === 500) await ctx.scheduler.runAfter(0, internal.chat.purgeOldMessages, {});
+    return null;
+  },
+});
