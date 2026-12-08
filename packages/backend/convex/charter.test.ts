@@ -290,6 +290,8 @@ describe("private charter rides", () => {
     await acceptBy(soon.bookingId);
     expect((await tourist.query(api.bookings.get, { bookingId: soon.bookingId })).otherDriver).toMatchObject({ allowed: false });
     await expect(tourist.mutation(api.bookings.askOtherDriver, { bookingId: soon.bookingId })).rejects.toThrow(/cannot_change_driver/);
+  });
+
   it("driver and tourist see each other's mobile only while the ride is on, and the tourist is told the driver arrived", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
