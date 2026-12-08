@@ -9,6 +9,7 @@ import { notifyActiveRoles } from "./lib/notify";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { ownResort } from "./resorts";
 import { ACCOUNT_CHANGE_HOLD_MS, ACCOUNT_LABEL, changePayoutAccount, patchBusiness, type Business, type BusinessDoc, type BusinessRef } from "./lib/payoutAccount";
+import { addNotification } from "./lib/notifications";
 
 /**
  * P2-15 business payouts and statements (docs/roadmap/phase-2-expand-bolinao.md): restaurants
@@ -263,7 +264,7 @@ export const send = mutation({
       detail: `${r.name}: ${peso(amount)} (${peso(gross)} earned − ${peso(owedTotal)} refunds) to ${ACCOUNT_LABEL[r.payoutAccount.method]} ••••${r.payoutAccount.accountNumber.slice(-4)}, ref ${reference}`,
     });
     if (r.ownerId) {
-      await ctx.db.insert("notifications", {
+      await addNotification(ctx, {
         tenantId: r.tenantId, profileId: r.ownerId, type: "system", title: "Payout sent",
         body: `${peso(amount)} was sent to your ${ACCOUNT_LABEL[r.payoutAccount.method]} (${peso(gross)} earned${owedTotal ? ` − ${peso(owedTotal)} refunds` : ""}). Reference ${reference}.`,
         bookingId: null, read: false,
@@ -300,7 +301,7 @@ export const recordDirectPayment = mutation({
       detail: `${b.doc.name} paid ${peso(total)} for ${owed.length} item${owed.length === 1 ? "" : "s"} by ${DIRECT_LABEL[args.method]}, ref ${reference}`,
     });
     if (b.doc.ownerId) {
-      await ctx.db.insert("notifications", {
+      await addNotification(ctx, {
         tenantId: me.tenantId, profileId: b.doc.ownerId, type: "system", title: "Payment to Kadao recorded",
         body: `Kadao recorded your payment of ${peso(total)} by ${DIRECT_LABEL[args.method]} (reference ${reference}). Your statement is settled.`, bookingId: null, read: false,
       });

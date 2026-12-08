@@ -18,6 +18,7 @@ import { addRefunds, cancelReturnLeg, notify, refundRide, refundSentence } from 
 import { configToday, settingsInForce } from "./tenant";
 import { DAY_MS, localDate } from "./time";
 import { notifyActiveRoles } from "./notify";
+import { addNotification } from "./notifications";
 
 /**
  * Offer rounds and the dispatch window are tenant settings (queue.maxOfferRounds, dispatchWaitMinutes).
@@ -398,7 +399,7 @@ export async function recordDriverStrike(ctx: MutationCtx, booking: Doc<"booking
 
 /** Tell a driver something about their own trip or place in line. */
 export async function notifyDriver(ctx: MutationCtx, driver: Doc<"drivers">, title: string, body: string, bookingId: Id<"bookings"> | null = null) {
-  await ctx.db.insert("notifications", { tenantId: driver.tenantId, profileId: driver.profileId, type: "booking", title, body, bookingId, read: false });
+  await addNotification(ctx, { tenantId: driver.tenantId, profileId: driver.profileId, type: "booking", title, body, bookingId, read: false });
 }
 
 /**

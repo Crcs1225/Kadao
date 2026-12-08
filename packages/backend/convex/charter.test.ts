@@ -292,6 +292,71 @@ describe("private charter rides", () => {
     await expect(tourist.mutation(api.bookings.askOtherDriver, { bookingId: soon.bookingId })).rejects.toThrow(/cannot_change_driver/);
   });
 
+  it("driver and tourist see each other's mobile only while the ride is on, and the tourist is told the driver arrived", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await soleDriver(t, "driver01");
+    const pickupAt = Date.now() + 3 * HOUR;
+    const { bookingId } = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, pickupAt);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+    // An offer shows no number.
+    expect((await driver.query(api.dispatch.driverHome, { onDate: today() })).offer).not.toHaveProperty("touristPhone", expect.any(String));
+    const offer = (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer!;
+    await driver.mutation(api.dispatch.respond, { offerId: offer.offerId, accept: true });
+    expect((await tourist.query(api.bookings.get, { bookingId })).driver?.phone).toMatch(/^09/);
+    // Not due yet (more than an hour before pickup): too early to say "arrived".
+    await expect(driver.mutation(api.dispatch.markArrived, { bookingId })).rejects.toThrow(/cannot_mark_arrived/);
+
+    vi.useFakeTimers({ now: pickupAt - 30 * 60_000, toFake: ["Date"] });
+    const driverId = (await t.run((ctx) => ctx.db.get("bookings", bookingId as Id<"bookings">)))!.driverId!;
+    await t.mutation(internal.bookings.bookedCharterDue, { bookingId, driverId });
+    const home = await driver.query(api.dispatch.driverHome, { onDate: today() });
+    expect(home.trip).toMatchObject({ bookingId, touristPhone: expect.stringMatching(/^09/), arrivedAt: null });
+    await driver.mutation(api.dispatch.markArrived, { bookingId });
+    await driver.mutation(api.dispatch.markArrived, { bookingId }); // saying it twice does nothing
+    const notices = await t.run((ctx) => ctx.db.query("notifications").collect());
+    expect(notices.filter((n) => n.title === "Your driver has arrived")).toHaveLength(1);
+    expect((await tourist.query(api.bookings.get, { bookingId })).arrivedAt).not.toBeNull();
+
+    // Once the ride is over, the numbers are hidden again.
+    await tourist.mutation(api.bookings.cancel, { bookingId });
+    expect((await tourist.query(api.bookings.get, { bookingId })).driver?.phone ?? null).toBeNull();
+  });
+
+  it("a ride needs the tourist's mobile number", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    await t.run(async (ctx) => {
+      const p = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique();
+      await ctx.db.patch("profiles", p!._id, { phone: null });
+    });
+    await expect(book(tourist, { vehicle: "tricycle", tripType: "half_day", from: "terminal" })).rejects.toThrow(/phone_required/);
+    await expect(tourist.mutation(api.me.setPhone, { phone: "12345" })).rejects.toThrow(/invalid_details/);
+    await tourist.mutation(api.me.setPhone, { phone: "0917 123 4567" });
+    await book(tourist, { vehicle: "tricycle", tripType: "half_day", from: "terminal" });
+  });
+
+  it("a phone registered for alerts gets each notice; one without the app schedules nothing", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await soleDriver(t, "driver01");
+    const scheduled = () => t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.includes("push")).length);
+    const accept = async () => {
+      const { bookingId } = await book(tourist, { vehicle: "tricycle", tripType: "half_day", from: "terminal" }, Date.now() + 30 * HOUR);
+      await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+      const offer = (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer!;
+      await driver.mutation(api.dispatch.respond, { offerId: offer.offerId, accept: true });
+      return bookingId;
+    };
+    const first = await accept();
+    expect(await scheduled()).toBe(0);
+    await tourist.mutation(api.bookings.cancel, { bookingId: first });
+    await expect(tourist.mutation(api.push.register, { token: "not-a-token", platform: "android" })).rejects.toThrow(/invalid_push_token/);
+    await tourist.mutation(api.push.register, { token: "ExponentPushToken[abcdefghijklmnop]", platform: "android" });
+    await accept();
+    expect(await scheduled()).toBeGreaterThan(0);
+  });
+
   it("is offered only to drivers with the vehicle booked", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");

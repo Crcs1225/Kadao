@@ -11,6 +11,7 @@ import { useState } from "react";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ContactButtons } from "@/components/ui/contact-buttons";
 
 import { DriverPhoto } from "./driver-photo";
 import { LateDriverCard } from "./late-driver-card";
@@ -115,8 +116,16 @@ export function BookingDetailPage() {
 
           {onTrip && <TripTrackingCard key={bookingId} bookingId={bookingId} />}
 
+          {booking.status === "accepted" && booking.arrivedAt !== null ? (
+            <section role="status" className={`${card} border-success bg-success-soft`}>
+              <p className="flex items-center gap-2 text-lg font-extrabold text-ink"><CheckCircle2 size={20} className="text-success" aria-hidden /> Your driver has arrived</p>
+              <p className="mt-1 text-sm text-ink">{booking.driver?.name.split(/\s+/)[0] ?? "Your driver"} is waiting at {booking.pickup} since {manilaDateTime(booking.arrivedAt)}. Show your trip code to start the ride.</p>
+            </section>
+          ) : null}
+
           {booking.driver ? (
-            <section className={`${card} flex items-center gap-4`}>
+            <section className={`${card} space-y-3`}>
+            <div className="flex items-center gap-4">
               <DriverPhoto driver={booking.driver} />
               <div className="flex-1">
                 <p className="text-lg font-bold text-ink">{booking.driver.name}</p>
@@ -134,6 +143,8 @@ export function BookingDetailPage() {
                   <span className="block text-xs font-normal text-muted">{booking.driver.tripCount} trips</span>
                 </p>
               ) : null}
+            </div>
+            {onTrip ? <ContactButtons phone={booking.driver.phone} who={booking.driver.name.split(/\s+/)[0] ?? "your driver"} /> : null}
             </section>
           ) : null}
 

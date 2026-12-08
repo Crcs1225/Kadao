@@ -195,6 +195,8 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
     if (args.requestDriverId !== undefined && !(await pastDriversOf(ctx, me, args.vehicle)).some((d) => d.driverId === args.requestDriverId)) {
       throw new ConvexError({ code: "driver_not_requestable" });
     }
+    // The driver must be able to reach the tourist (decided 2026-12-08).
+    if (!me.phone) throw new ConvexError({ code: "phone_required" });
     const terminal = await terminalForTenant(ctx, tenant._id);
     const timed = args.tripType === "half_day" || args.tripType === "whole_day";
     return await ctx.db.insert("bookings", {
@@ -563,6 +565,8 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     if (d && p) {
       driver = {
         _id: d._id, name: p.name, plate: d.plate, vehicleDescription: d.vehicleDescription,
+        /** For the tourist to call or text their driver, only while the ride is on (decided 2026-12-08). */
+        phone: b.status === "accepted" || b.status === "in_progress" ? p.phone : null,
         rating: d.rating, tripCount: d.tripCount, demoPortrait: d.demoPortrait ?? false,
         photoUrl: d.photoId ? await ctx.storage.getUrl(d.photoId) : null,
       };
@@ -595,6 +599,7 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     /** The one free switch to a different driver (booked charters): allowed until `until`. */
     otherDriver: await otherDriverTerms(ctx, b),
     requestedDriver: b.requestedDriverId !== undefined,
+    arrivedAt: b.arrivedAt ?? null,
   };
 }
 

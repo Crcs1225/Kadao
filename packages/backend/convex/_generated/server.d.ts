@@ -35,6 +35,7 @@ type Env = {
   readonly CLERK_SECRET_KEY: string | undefined;
   readonly DEMO_MODE: string | undefined;
   readonly DEMO_STAFF_PASSWORD: string | undefined;
+  readonly EXPO_ACCESS_TOKEN: string | undefined;
   readonly KADAO_LEGACY_EMAIL_DISABLED: string | undefined;
   readonly MEDIA_URL_SECRET: string | undefined;
   readonly RESEND_API_KEY: string | undefined;

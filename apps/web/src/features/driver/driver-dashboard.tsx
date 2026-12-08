@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { Card } from "@/components/ui/card";
+import { ContactButtons } from "@/components/ui/contact-buttons";
 import { DashboardColumns, dashboardCard } from "@/components/ui/dashboard";
 
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
@@ -399,13 +400,14 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
   const endTrip = useMutation(api.dispatch.endTrip);
   const markNoShow = useMutation(api.dispatch.markNoShow);
   const cancelTrip = useMutation(api.dispatch.cancelTrip);
+  const markArrived = useMutation(api.dispatch.markArrived);
   const confirm = useConfirm();
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState<"start" | "end" | "no_show" | "cancel" | null>(null);
+  const [busy, setBusy] = useState<"start" | "end" | "no_show" | "cancel" | "arrived" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cash = cashToCollect(trip);
 
-  async function act(label: "start" | "end" | "no_show" | "cancel", fn: () => Promise<unknown>) {
+  async function act(label: "start" | "end" | "no_show" | "cancel" | "arrived", fn: () => Promise<unknown>) {
     setBusy(label);
     setError(null);
     try {
@@ -434,6 +436,15 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
         <p className="mt-1 text-sm text-muted">
           Private {TRIP_LABEL[trip.charter.tripType].toLowerCase()}{trip.charter.pickupAt ? ` · pickup ${manilaDateTime(trip.charter.pickupAt)}` : ""}{trip.charter.returnAt ? ` · way back ${manilaDateTime(trip.charter.returnAt)}` : ""}{trip.charter.hours ? ` · ${trip.charter.hours} hours` : ""}. No other passengers.
         </p>
+      ) : null}
+      <div className="mt-4"><ContactButtons phone={trip.touristPhone} who={trip.touristFirstName} /></div>
+      {!finishOnly && trip.status === "accepted" ? (
+        trip.arrivedAt !== null
+          ? <p role="status" className="mt-3 flex items-center gap-2 text-sm font-bold text-success"><CircleCheck size={16} aria-hidden /> {trip.touristFirstName} was told you arrived ({manilaDateTime(trip.arrivedAt)}).</p>
+          : <button type="button" disabled={busy !== null} className={`${button.outline} mt-3 w-full`}
+              onClick={() => void act("arrived", () => markArrived({ bookingId: trip.bookingId as Id<"bookings"> }))}>
+              <MapPin size={16} aria-hidden /> {busy === "arrived" ? "Telling the passenger…" : "I've arrived at the pickup"}
+            </button>
       ) : null}
       <p className="mt-4 flex items-center gap-3 rounded-2xl bg-success-soft p-4 font-bold text-success">
         <Banknote size={20} aria-hidden /> {trip.prepaid ? (cash > 0 ? `Collect ${pesoExact(cash)} cash for the extras` : `Paid online: Kadao pays you ${pesoExact(trip.feeShare)}. Collect nothing.`) : `Collect ${pesoExact(cash)} cash at the end`}
