@@ -46,7 +46,8 @@ export async function expectPageWorks(page: Page, route: string, { stay = true, 
     await expect(page.locator("main, body").first(), `${route} has content`).not.toBeEmpty();
     await expect(page.getByText(BROKEN).first(), `${route} shows no error screen`).toBeHidden();
     await refreshed;
-    if (stay) expect(new URL(page.url()).pathname, landOn === route ? `${route} did not redirect` : `${route} forwards to ${landOn}`).toBe(landOn);
+    // A redirect during streaming happens in the browser a moment after the HTML: wait for it.
+    if (stay) await expect.poll(() => new URL(page.url()).pathname, { message: landOn === route ? `${route} did not redirect` : `${route} forwards to ${landOn}`, timeout: 15_000 }).toBe(landOn);
     expect(crashes, `${route} threw no errors`).toEqual([]);
   } finally {
     page.off("pageerror", onError);
