@@ -30,8 +30,9 @@ type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHom
 type Trip = NonNullable<Home["trip"]>;
 type Offer = NonNullable<Home["offer"]>;
 
-/** The fare plus overtime the tourist confirmed: what the driver collects in cash. */
-const cashToCollect = (trip: Pick<Trip, "fare" | "overtime" | "prepaid">) => (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0);
+/** A cash fare plus overtime or extras the tourist confirmed: what the driver collects in cash. */
+const cashToCollect = (trip: Pick<Trip, "fare" | "overtime" | "extras" | "prepaid">) =>
+  (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0) + (trip.extras?.status === "confirmed" ? trip.extras.amount : 0);
 
 /** A pending application or a suspension gets an explanation instead of the dashboard (as in the app). */
 export function DriverDashboard() {
@@ -440,6 +441,7 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
 
 
       {!finishOnly && trip.kind === "tour" && trip.status === "in_progress" && trip.tour ? <OvertimeControls bookingId={trip.bookingId as Id<"bookings">} overtime={trip.overtime} cutoff={trip.tour.cutoffTime} /> : null}
+      {!finishOnly && trip.charter && trip.status === "in_progress" && trip.extraRates && trip.charter.tripType !== "one_way" ? <ExtrasControls bookingId={trip.bookingId as Id<"bookings">} tripType={trip.charter.tripType} extras={trip.extras} rates={trip.extraRates} /> : null}
 
       {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
 
@@ -527,6 +529,70 @@ function UpcomingRides({ rides }: { rides: Home["upcoming"] }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * Charter extras: waiting past the free time (two-way), or overtime and extra km (day tours), at the
+ * rates saved with the booking. The tourist must confirm the exact amount before it is cash to collect.
+ */
+function ExtrasControls({ bookingId, tripType, extras, rates }: { bookingId: Id<"bookings">; tripType: "two_way" | "half_day" | "whole_day"; extras: Trip["extras"]; rates: NonNullable<Trip["extraRates"]> }) {
+  const propose = useMutation(api.charterExtras.propose);
+  const [open, setOpen] = useState(false);
+  const [minutes, setMinutes] = useState("60");
+  const [km, setKm] = useState("0");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const twoWay = tripType === "two_way";
+
+  if (extras?.status === "confirmed") return <p className="mt-4 rounded-2xl bg-primary-soft p-3 font-bold text-primary">Extras confirmed: {pesoExact(extras.amount)} cash</p>;
+  if (extras?.status === "proposed" && !open) {
+    return (
+      <div className="mt-4 rounded-2xl bg-warning-soft p-3">
+        <p className="font-bold text-warning">Waiting for the passenger to confirm {pesoExact(extras.amount)}</p>
+        <p className="text-xs text-muted">Collect it only after they confirm in their app.</p>
+      </div>
+    );
+  }
+  if (!open) {
+    return (
+      <div className="mt-4 space-y-2">
+        {extras?.status === "declined" ? <p className="text-sm text-danger">The passenger declined the extras.</p> : null}
+        <button type="button" onClick={() => setOpen(true)} className={button.outline}>
+          <Clock size={16} aria-hidden /> {twoWay ? "Ask for waiting time" : "Ask for overtime or extra km"}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form className="mt-4 space-y-3 rounded-2xl border border-line p-4" onSubmit={(e) => {
+      e.preventDefault();
+      setPending(true);
+      setError(null);
+      const m = Number(minutes) || 0;
+      propose({ bookingId, waitingMinutes: twoWay ? m : 0, overtimeMinutes: twoWay ? 0 : m, extraKm: twoWay ? 0 : Number(km) || 0 })
+        .then(() => setOpen(false))
+        .catch((err: unknown) => setError(errorText(err)))
+        .finally(() => setPending(false));
+    }}>
+      <label className="grid gap-1 text-sm font-semibold text-ink">
+        {twoWay ? `Minutes waited past the free ${rates.waitingFreeMinutes ?? 0} min` : "Minutes past the package"}
+        <input className={input} type="number" min="0" max="720" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+        <span className="text-xs font-normal text-muted">{pesoExact((twoWay ? rates.waitingPerHour : rates.overtimePerHour) ?? 0)} per started hour</span>
+      </label>
+      {twoWay ? null : (
+        <label className="grid gap-1 text-sm font-semibold text-ink">
+          Kilometres past the included {rates.includedKm ?? 0} km
+          <input className={input} type="number" min="0" max="300" step="0.1" inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} />
+          <span className="text-xs font-normal text-muted">{pesoExact(rates.extraKm ?? 0)} per started km</span>
+        </label>
+      )}
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => setOpen(false)} className={button.outline}>Cancel</button>
+        <button type="submit" disabled={pending} className={button.primary}>{pending ? "Sending…" : "Ask the passenger"}</button>
+      </div>
+    </form>
   );
 }
 

@@ -200,3 +200,37 @@ export function quoteCharter(card: RateCard, vehicle: VehicleType, trip: TripTyp
     driverShare: fare - commission + driverShareOfFee, platformShare: fees.bookingFee - driverShareOfFee + commission, terms,
   };
 }
+
+/** What the driver asks for on the spot, beyond what was booked. */
+export interface CharterExtrasInput {
+  /** Two-way: minutes waited beyond the free waiting time. */
+  waitingMinutes: number;
+  /** Half and whole day: minutes past the package hours. */
+  overtimeMinutes: number;
+  /** Half and whole day: kilometres past the included distance. */
+  extraKm: number;
+}
+
+export class CharterExtrasError extends Error {}
+
+/**
+ * The cash a driver may ask for extras on a charter, at the rates saved with the booking: each started
+ * hour of waiting (two-way) or overtime (half and whole day), and each started kilometre past the
+ * included distance. Paid in cash to the driver, only once the tourist confirms in the app.
+ */
+export function charterExtrasAmount(
+  charter: { tripType: TripType; waitingPerHour?: Centavos; overtimePerHour?: Centavos; extraKm?: Centavos },
+  input: CharterExtrasInput,
+): Centavos {
+  const { waitingMinutes, overtimeMinutes, extraKm } = input;
+  const whole = (n: number, max: number) => Number.isFinite(n) && n >= 0 && n <= max;
+  if (!whole(waitingMinutes, 12 * 60) || !whole(overtimeMinutes, 12 * 60) || !whole(extraKm, 300)) throw new CharterExtrasError("Out of range");
+  const dayTour = charter.tripType === "half_day" || charter.tripType === "whole_day";
+  if (waitingMinutes > 0 && charter.tripType !== "two_way") throw new CharterExtrasError("Waiting is charged on two-way rides only");
+  if ((overtimeMinutes > 0 || extraKm > 0) && !dayTour) throw new CharterExtrasError("Overtime and extra km are charged on day tours only");
+  const amount = Math.ceil(waitingMinutes / 60) * (charter.waitingPerHour ?? 0)
+    + Math.ceil(overtimeMinutes / 60) * (charter.overtimePerHour ?? 0)
+    + Math.ceil(extraKm) * (charter.extraKm ?? 0);
+  if (amount <= 0) throw new CharterExtrasError("Nothing to charge");
+  return amount;
+}

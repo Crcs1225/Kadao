@@ -130,6 +130,9 @@ export function BookingDetailPage() {
           {booking.overtime?.status === "proposed" && booking.status === "in_progress" ? (
             <OvertimeCard key={booking.overtime.proposedAt} bookingId={bookingId} overtime={booking.overtime} cutoff={booking.tour?.cutoffTime ?? ""} />
           ) : null}
+          {booking.extras?.status === "proposed" && booking.status === "in_progress" ? (
+            <ExtrasCard key={booking.extras.proposedAt} bookingId={bookingId} extras={booking.extras} />
+          ) : null}
 
           {onTrip ? (
             <section className="rounded-[2rem] border border-danger/20 bg-danger-soft p-6">
@@ -235,6 +238,40 @@ export function BookingDetailPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Charter extras the driver asked for: nothing is owed unless the tourist confirms this exact amount. */
+function ExtrasCard({ bookingId, extras }: { bookingId: Id<"bookings">; extras: { waitingMinutes: number; overtimeMinutes: number; extraKm: number; amount: number; proposedAt: number } }) {
+  const respond = useMutation(api.charterExtras.respond);
+  const [pending, setPending] = useState<"yes" | "no" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const what = [
+    extras.waitingMinutes > 0 ? `${extras.waitingMinutes} min of waiting past the free time` : null,
+    extras.overtimeMinutes > 0 ? `${extras.overtimeMinutes} min past your package` : null,
+    extras.extraKm > 0 ? `${extras.extraKm} km past the included distance` : null,
+  ].filter(Boolean).join(", ");
+  const answer = (accept: boolean) => {
+    setPending(accept ? "yes" : "no");
+    setError(null);
+    respond({ bookingId, proposedAt: extras.proposedAt, accept })
+      .catch((e: unknown) => setError(errorText(e)))
+      .finally(() => setPending(null));
+  };
+  return (
+    <section className="rounded-[2rem] border-2 border-warning/40 bg-warning-soft p-6">
+      <p className="text-xs font-bold uppercase tracking-widest text-warning">Your driver asks for extras</p>
+      <p className="mt-2 font-semibold text-ink">{what}</p>
+      <p className="mt-1 text-2xl font-extrabold text-primary">
+        {pesoExact(extras.amount)} <span className="text-sm font-normal text-muted">cash to your driver</span>
+      </p>
+      <p className="mt-1 text-xs text-muted">At the rates shown when you booked, per started hour or km. If you decline, nothing is added.</p>
+      {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <button type="button" disabled={pending !== null} onClick={() => answer(false)} className={button.outline}>{pending === "no" ? "…" : "Decline"}</button>
+        <button type="button" disabled={pending !== null} onClick={() => answer(true)} className={button.primary}>{pending === "yes" ? "…" : "Confirm"}</button>
+      </div>
+    </section>
   );
 }
 

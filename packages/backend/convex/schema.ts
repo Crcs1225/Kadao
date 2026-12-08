@@ -380,6 +380,18 @@ export default defineSchema({
         proposedAt: v.number(),
       }),
     ),
+    /**
+     * Charter extras (2026-12-08): waiting on a two-way ride, overtime or extra km on a day tour, at the
+     * booked rates. The driver asks; cash to the driver only once the tourist confirms this exact amount.
+     */
+    extras: v.optional(v.object({
+      waitingMinutes: v.number(),
+      overtimeMinutes: v.number(),
+      extraKm: v.number(),
+      amount: v.number(),
+      status: v.union(v.literal("proposed"), v.literal("confirmed"), v.literal("declined")),
+      proposedAt: v.number(),
+    })),
     /** D-08: a pick-up requested by a resort for its confirmed guest. */
     requestedByResortId: v.optional(v.id("resorts")),
     /** Where the driver actually goes when it differs from the fare zone (e.g. the resort itself). */
