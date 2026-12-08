@@ -1,3 +1,5 @@
+import { webUrl } from './web';
+
 /**
  * Spot photos for the demo, from the Superdesign drafts (Unsplash).
  * Before launch: check each photo's license, replace with own photos, and bundle them in
@@ -27,5 +29,4 @@ export const stayCover = (cover: string | null, demoMedia: string | null, width?
  * The backend gives some photos as web-app paths (e.g. the demo restaurants' "/restaurant-demo/…").
  * The phone has no such origin: load them from the Kadao web app.
  */
-const WEB_ORIGIN = (process.env.EXPO_PUBLIC_WEB_URL || 'https://kadao.vercel.app').replace(/\/$/, '');
-export const imageUri = (src: string | null | undefined) => (src ? (src.startsWith('/') ? `${WEB_ORIGIN}${src}` : src) : null);
+export const imageUri = (src: string | null | undefined) => (src ? (src.startsWith('/') ? webUrl(src) : src) : null);

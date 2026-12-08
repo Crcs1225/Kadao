@@ -71,10 +71,10 @@ export function Header({ title, right, onBack }: { title: string; right?: ReactN
         className="h-11 w-11 items-center justify-center rounded-full border border-line bg-white active:opacity-70">
         <ChevronLeft size={22} color={colors.ink} />
       </Pressable>
-      <Text weight="bold" className="text-lg">
+      <Text weight="bold" className="mx-3 flex-1 text-center text-lg" numberOfLines={1}>
         {title}
       </Text>
-      <View className="h-11 w-11 items-center justify-center">{right}</View>
+      <View className="h-11 min-w-11 items-center justify-center">{right}</View>
     </View>
   );
 }
