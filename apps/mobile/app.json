@@ -53,7 +53,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Kadao uses your location while the app is open during a ride you are on, so your driver or passenger can find you, and when you press SOS, so your contact can find you."
+          "locationWhenInUsePermission": "Kadao uses your location while the app is open during a ride you are on, so your driver or passenger can find you, and when you press SOS, so your contact can find you.",
+          "locationAlwaysAndWhenInUsePermission": "Drivers: Kadao shares your location with your passenger during a ride, also when the screen is off or Maps is open, and stops when the ride ends.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       [
@@ -61,6 +65,13 @@
         {
           "photosPermission": "Kadao uses only the photos you choose: for your profile, a safety report or a refund claim.",
           "cameraPermission": "Kadao uses your camera to scan the TODA terminal check-in QR code."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#3A86FF",
+          "defaultChannel": "default"
         }
       ]
     ],

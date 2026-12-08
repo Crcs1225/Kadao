@@ -6,16 +6,23 @@ import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
 import { Banknote, Clock, Hash, KeyRound, LogOut, MapPin, Power, ShieldCheck } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
 import { Avatar, Badge, Button, Card, Chip, Input, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { ContactButtons } from '@/features/booking/contact-buttons';
 import { TripMap } from '@/features/booking/trip-map';
+import { forgetThisPhone } from '@/lib/push';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
+import { TRIP_LABEL } from '@kadao/core';
 
 import { TerminalQrScanner } from './terminal-qr-scanner';
+import { startDriverTracking, stopDriverTracking, type TrackingState } from './driver-tracking';
 import { OfferSheet } from './offer-sheet';
+
+/** "Sat, Dec 12, 9:00 AM" in Manila time. */
+const manilaWhen = (at: number) => new Date(at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
 
@@ -131,7 +138,20 @@ function DriverHome() {
   const startTrip = useMutation(api.dispatch.startTrip);
   const endTrip = useMutation(api.dispatch.endTrip);
   const cancelTrip = useMutation(api.dispatch.cancelTrip);
+  const markArrived = useMutation(api.dispatch.markArrived);
   const { signOut } = useAuthActions();
+  const [tracking, setTracking] = useState<TrackingState>('off');
+  const sharingFor = home?.trip?.bookingId ?? null;
+  const loaded = home !== undefined;
+
+  // Share GPS for the ride being served, also with the screen off; stop when it ends (decided 2026-12-08).
+  useEffect(() => {
+    if (!loaded) return;
+    let cancelled = false;
+    if (sharingFor) void startDriverTracking(sharingFor).then((s) => { if (!cancelled) setTracking(s); }).catch(() => { if (!cancelled) setTracking('unavailable'); });
+    else void stopDriverTracking().then(() => { if (!cancelled) setTracking('off'); });
+    return () => { cancelled = true; };
+  }, [loaded, sharingFor]);
 
   const [terminalCode, setTerminalCode] = useState('');
   const [scanOpen, setScanOpen] = useState(false);
@@ -223,13 +243,24 @@ function DriverHome() {
                 <Text weight="semibold">{trip.destinationName}</Text>
               </View>
             </View>
+            <ContactButtons phone={trip.touristPhone} who={trip.touristFirstName} />
+            {trip.status === 'accepted' ? (
+              trip.arrivedAt !== null
+                ? <Text className="text-sm text-success" weight="bold">{trip.touristFirstName} was told you arrived.</Text>
+                : <Button title="I've arrived at the pickup" variant="outline" icon={<MapPin size={16} color={colors.ink} />} loading={busy === 'arrived'}
+                    onPress={() => void run('arrived', () => markArrived({ bookingId: trip.bookingId }))} />
+            ) : null}
+            {tracking === 'on' ? <Text className="text-xs text-muted">Your passenger sees your location, also with the screen off, until the ride ends.</Text>
+              : tracking === 'foreground_only' ? <Text className="text-xs text-warning">Allow location “All the time” for Kadao in your phone settings, so your passenger sees you while you use Maps. Until then, keep Kadao open.</Text>
+              : tracking === 'denied' ? <Text className="text-xs text-danger">Allow location for Kadao in your phone settings so your passenger can see you coming.</Text>
+              : null}
             <View className="flex-row items-center gap-3 rounded-2xl bg-success-soft p-3">
               <Banknote size={20} color={colors.success} />
               <Text weight="bold" className="flex-1 text-success">
                 {cashToCollect(trip) > 0 ? `Collect ${pesoExact(cashToCollect(trip))} cash at the end` : 'Paid online: collect no cash. Kadao pays your share weekly.'}
               </Text>
             </View>
-            <TripMap key={trip.bookingId} bookingId={trip.bookingId} role="driver" />
+            <TripMap key={trip.bookingId} bookingId={trip.bookingId} role="driver" autoSharing={tracking === 'on'} />
             {trip.kind === 'tour' && trip.status === 'in_progress' ? <OvertimeControls bookingId={trip.bookingId} overtime={trip.overtime} cutoff={trip.tour?.cutoffTime ?? ''} /> : null}
             {trip.status === 'accepted' ? (
               <>
@@ -308,6 +339,24 @@ function DriverHome() {
           </Card>
         )}
 
+        {home.upcoming.length > 0 ? (
+          <Card className="gap-3">
+            <Label>Booked rides</Label>
+            {home.upcoming.map((r) => (
+              <View key={r.bookingId} className="gap-2 rounded-2xl bg-cream p-3">
+                <Text weight="bold">{r.charter?.pickupAt ? manilaWhen(r.charter.pickupAt) : 'Booked'} · {r.charter ? TRIP_LABEL[r.charter.tripType] : 'Ride'}</Text>
+                <Text className="text-sm text-muted">{r.touristFirstName} · {r.pickup}{r.destinationName ? ` to ${r.destinationName}` : ''}</Text>
+                <Text className="text-xs text-muted">Kadao pays you {pesoExact(r.feeShare)}. An hour before pickup it becomes your current trip.</Text>
+                <Button title="Give back" variant="ghost" loading={busy === `give-${r.bookingId}`}
+                  onPress={() => Alert.alert('Give this booked ride back?', 'It is offered to other drivers. More than 24 hours before pickup it does not count against you; later it counts as a cancel.', [
+                    { text: 'Keep it', style: 'cancel' },
+                    { text: 'Give it back', style: 'destructive', onPress: () => void run(`give-${r.bookingId}`, () => cancelTrip({ bookingId: r.bookingId })) },
+                  ])} />
+              </View>
+            ))}
+          </Card>
+        ) : null}
+
         <Card className="gap-3">
           <Label>Today</Label>
           <View className="flex-row gap-3">
@@ -336,6 +385,8 @@ function DriverHome() {
               // A signed-out phone cannot answer offers: leave the line first, so the rotation
               // skips this driver instead of timing out on them and using their free skips.
               if (home.checkedIn) await checkOut({});
+              await stopDriverTracking();
+              await forgetThisPhone();
               await signOut();
               router.replace('/sign-in');
             })

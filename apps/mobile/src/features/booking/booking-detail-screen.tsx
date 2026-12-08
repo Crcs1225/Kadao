@@ -14,6 +14,7 @@ import { OvertimeCard } from '@/features/tours/overtime-card';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { pickupTimeLabel } from '@/lib/time';
 
+import { ContactButtons } from './contact-buttons';
 import { FareBreakdown } from './fare-breakdown';
 import { LateDriverCard } from './late-driver-card';
 import { TripMap } from './trip-map';
@@ -82,8 +83,19 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
       <View className="gap-5 px-6">
         <StatusHero status={booking.dispatchScheduled ? 'scheduled' : booking.status} />
 
+        {booking.status === 'accepted' && booking.arrivedAt !== null ? (
+          <Card className="gap-1 border-success bg-success-soft">
+            <View className="flex-row items-center gap-2">
+              <CheckCircle size={18} color={colors.success} />
+              <Text accessibilityRole="alert" weight="extrabold" className="text-base">Your driver has arrived</Text>
+            </View>
+            <Text className="text-sm">{booking.driver?.name.split(/\s+/)[0] ?? 'Your driver'} is waiting at {booking.pickup}. Show your trip code to start the ride.</Text>
+          </Card>
+        ) : null}
+
         {booking.driver ? (
-          <Card className="flex-row items-center gap-4">
+          <Card className="gap-3">
+          <View className="flex-row items-center gap-4">
             <DriverPortrait driver={booking.driver} />
             <View className="flex-1 gap-1">
               <Text weight="bold" className="text-base">
@@ -96,6 +108,9 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
               </Text>
             </View>
             <RatingPill value={booking.driver.rating} count={booking.driver.tripCount} />
+          </View>
+          {booking.status === 'accepted' || booking.status === 'in_progress'
+            ? <ContactButtons phone={booking.driver.phone} who={booking.driver.name.split(/\s+/)[0] ?? 'your driver'} /> : null}
           </Card>
         ) : null}
 
