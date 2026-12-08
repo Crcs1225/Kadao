@@ -1,7 +1,7 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 
-import { LEGAL_LINKS } from "./legal-pages";
+import { LEGAL_LINKS, SUPPORT_EMAIL } from "./legal-pages";
 import { Logo, SITE_NAV } from "./site-nav";
 
 export function SiteFooter() {
@@ -14,6 +14,7 @@ export function SiteFooter() {
               <Logo />
             </div>
             <p className="max-w-xs text-muted">The all-in-one local travel platform: rides, stays, food and guides. A brand of KBITSolutions, started in Bolinao, Pangasinan.</p>
+            <p className="mt-4 text-sm text-muted">Help: <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary hover:underline">{SUPPORT_EMAIL}</a></p>
           </div>
           <nav aria-label="Explore">
             <h2 className="mb-5 font-bold">Explore</h2>

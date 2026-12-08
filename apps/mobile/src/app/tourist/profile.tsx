@@ -48,7 +48,7 @@ export default function Profile() {
             <Text weight="extrabold" className="text-2xl">
               {pesoExact(credit ?? 0)}
             </Text>
-            <Text className="text-xs text-muted">From cancelled bookings and promos. Pays for rides and tours.</Text>
+            <Text className="text-xs text-muted">From cancelled bookings and promos. Pays for rides, and Kadao’s fee on tours, stays and orders.</Text>
           </View>
         </Card>
       </View>
