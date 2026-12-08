@@ -5,6 +5,7 @@ import { KeyRound, LogOut } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { Card, Header, Screen, Text } from '@/components/ui';
+import { forgetThisPhone } from '@/lib/push';
 
 /** Guides are on the web for now (/guide on the Kadao web app); mobile guide screens come later (P2-01, P2-02). */
 export default function GuideHome() {
@@ -20,7 +21,7 @@ export default function GuideHome() {
           <KeyRound size={20} color={colors.muted} />
           <Text weight="semibold">Change password</Text>
         </Pressable>
-        <Pressable onPress={() => void signOut().then(() => router.replace('/sign-in'))} className="min-h-14 flex-row items-center gap-4 rounded-card bg-danger-soft px-5 active:opacity-80">
+        <Pressable onPress={() => void forgetThisPhone().then(() => signOut()).then(() => router.replace('/sign-in'))} className="min-h-14 flex-row items-center gap-4 rounded-card bg-danger-soft px-5 active:opacity-80">
           <LogOut size={20} color={colors.danger} />
           <Text weight="bold" className="text-danger">
             Sign out

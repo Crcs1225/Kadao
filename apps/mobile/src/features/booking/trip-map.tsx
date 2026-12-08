@@ -14,7 +14,8 @@ import { TripMapView, type TripPin } from './trip-map-view';
 
 type Point = { lat: number; lng: number };
 
-export function TripMap({ bookingId, role }: { bookingId: Id<'bookings'>; role: 'driver' | 'passenger' }) {
+/** `autoSharing`: the driver's phone already shares in the background (driver-tracking.ts), so no share button. */
+export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: Id<'bookings'>; role: 'driver' | 'passenger'; autoSharing?: boolean }) {
   const driver = role === 'driver';
   const passengerMap = useQuery(api.bookings.tripMap, driver ? 'skip' : { bookingId });
   const driverMap = useQuery(api.bookings.driverTripMap, driver ? { bookingId } : 'skip');
@@ -154,9 +155,9 @@ export function TripMap({ bookingId, role }: { bookingId: Id<'bookings'>; role: 
     {other && updated !== undefined ? <Text className="text-xs text-muted">{`${driver ? 'Passenger' : "Driver's"} location updated ${agoLabel(now - updated)}.`}</Text> : null}
     {state === 'on' && !currentPosition ? <Text className="text-sm text-muted">Waiting for a GPS fix.</Text> : null}
     {message ? <Text accessibilityRole="alert" className="text-sm text-danger">{message}</Text> : null}
-    <Button title={state === 'on' || state === 'stopping' ? 'Stop sharing GPS' : 'Share my GPS'}
+    {autoSharing ? null : <Button title={state === 'on' || state === 'stopping' ? 'Stop sharing GPS' : 'Share my GPS'}
       variant="outline" loading={state === 'starting' || state === 'stopping'}
-      onPress={() => void (state === 'on' ? stop() : start())} />
+      onPress={() => void (state === 'on' ? stop() : start())} />}
     {driver && navTarget ? (
       <Button title={trip?.status === 'in_progress' ? 'Open the destination in Maps' : 'Open the pickup in Maps'} variant="ghost"
         onPress={() => void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${navTarget.lat},${navTarget.lng}`)} />

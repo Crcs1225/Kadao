@@ -1,0 +1,87 @@
+import { api } from '@kadao/backend/api';
+import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import Constants from 'expo-constants';
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
+
+import { convex } from './convex';
+
+/**
+ * Phone alerts (decided 2026-12-08): every Kadao notice for the signed-in person (driver assigned,
+ * driver arrived, booked ride offers, refunds) also arrives as a phone notification. Needs a
+ * development or store build linked to an EAS project (extra.eas.projectId); Expo Go cannot.
+ */
+
+if (Platform.OS !== 'web') {
+  // Show alerts while the app is open too (the in-app list updates as well).
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({ shouldPlaySound: true, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }),
+  });
+}
+
+let registeredToken: string | null = null;
+
+async function pushToken(): Promise<string | null> {
+  if (Platform.OS === 'web' || !Device.isDevice) return null;
+  // Android 13+ asks for permission only once a channel exists.
+  if (Platform.OS === 'android') {
+    // eslint-disable-next-line import/namespace -- exported through a re-export the lint resolver misses
+    await Notifications.setNotificationChannelAsync('default', { name: 'Ride updates', importance: Notifications.AndroidImportance.HIGH });
+  }
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+  if (!projectId) return null;
+  let { status } = await Notifications.getPermissionsAsync();
+  if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
+  if (status !== 'granted') return null;
+  return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+}
+
+/** Before signing out: this phone stops getting the person's alerts. */
+export async function forgetThisPhone() {
+  const token = registeredToken;
+  registeredToken = null;
+  if (token) await convex.mutation(api.push.unregister, { token }).catch(() => undefined);
+}
+
+/** Registers this phone for alerts once signed in, and opens the ride when an alert is tapped. */
+export function PushSetup() {
+  const { isAuthenticated } = useConvexAuth();
+  const profile = useQuery(api.me.profile, isAuthenticated ? {} : 'skip');
+  const register = useMutation(api.push.register);
+  const role = profile?.activeRole;
+  const roleRef = useRef(role);
+  useEffect(() => { roleRef.current = role; }, [role]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !profile) return;
+    let cancelled = false;
+    void pushToken()
+      .then(async (token) => {
+        if (!token || cancelled) return;
+        await register({ token, platform: Platform.OS === 'ios' ? 'ios' : 'android' });
+        registeredToken = token;
+      })
+      .catch(() => undefined); // alerts are a convenience: the in-app list still has every notice
+    return () => { cancelled = true; };
+    // Once per signed-in profile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, profile?._id]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const open = (response: Notifications.NotificationResponse | null) => {
+      const bookingId = response?.notification.request.content.data?.bookingId;
+      if (typeof bookingId !== 'string') return;
+      if (roleRef.current === 'driver') router.push('/driver');
+      else router.push({ pathname: '/tourist/booking/[bookingId]', params: { bookingId } });
+    };
+    void Notifications.getLastNotificationResponseAsync().then(open).catch(() => undefined);
+    const subscription = Notifications.addNotificationResponseReceivedListener(open);
+    return () => subscription.remove();
+  }, []);
+
+  return null;
+}
