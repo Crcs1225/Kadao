@@ -30,7 +30,6 @@ const STATE: Record<string, { label: string; tone: Tone }> = {
   earned: { label: "Earned", tone: "success" },
   pending: { label: "Open trip", tone: "primary" },
   refunded: { label: "Refunded", tone: "warning" },
-  kept: { label: "Kept (resort)", tone: "neutral" },
   failed: { label: "Failed", tone: "danger" },
 };
 

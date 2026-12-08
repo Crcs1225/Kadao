@@ -32,7 +32,7 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<"bookings"
   }
 
   async function choose(action: "rebook" | "cancel") {
-    if (action === "cancel" && !(await confirm({ title: "Cancel this ride?", body: "Your booking fee goes back to how you paid it.", confirmLabel: "Cancel ride", cancelLabel: "Keep waiting", danger: true }))) return;
+    if (action === "cancel" && !(await confirm({ title: "Cancel this ride?", body: "What you paid goes back to how you paid it.", confirmLabel: "Cancel ride", cancelLabel: "Keep waiting", danger: true }))) return;
     setBusy(action);
     setError(null);
     try {
@@ -56,7 +56,7 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<"bookings"
             {busy === "rebook" ? "Finding…" : "Find another driver"}
           </button>
           <button type="button" disabled={busy !== null} onClick={() => void choose("cancel")} className={button.outline}>
-            {busy === "cancel" ? "Cancelling…" : "Cancel and get credit"}
+            {busy === "cancel" ? "Cancelling…" : "Cancel and get a refund"}
           </button>
         </div>
       )}

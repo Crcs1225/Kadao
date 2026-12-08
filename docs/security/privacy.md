@@ -8,7 +8,8 @@ The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm 
 
 | Data | Who | Purpose | Visible to | Retention (proposed) |
 | --- | --- | --- | --- | --- |
-| Name, phone | All users | Account, contact | Self; counterpart on active booking (first name only) | Account life + 1 year |
+| Name, phone | All users | Account, contact | Self; counterpart on active booking: first name, and on a ride the mobile number while the ride is accepted or under way (decided 2026-12-08, so driver and tourist can call or text) | Account life + 1 year |
+| Push token | People who use the phone app | Phone alerts for their notices | Kadao only (sent to Expo to deliver) | Until sign-out or the app is uninstalled |
 | Emergency contacts | Tourists, drivers | SOS | Self; SOS recipients | Account life |
 | Driver license, OR/CR, franchise, TODA ID | Drivers | Verification | Admin; LGU viewer if agreed | While active + 3 years |
 | Guide certificate | Guides | Verification | Admin | While active + 3 years |

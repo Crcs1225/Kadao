@@ -5,27 +5,33 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
+import { addNotification } from "./lib/notifications";
 
 /**
- * Drivers' share of booking fees (the quote's driver share beyond the cash fare), owed on completed
- * and no-show trips. Kadao pays it outside the app (cash at the terminal, GCash, Maya or bank) and the
- * admin records each payment with its reference; a settlement covers every unsettled trip of the
- * driver at that moment. The schedule and who hands it over are decided with the TODA.
+ * What Kadao owes each driver, on completed and no-show trips: for a private charter paid online, the
+ * fare less Kadao's commission plus their part of the booking fee; for an older cash-fare trip, only
+ * their part of the fee (driverFeeShareOf). A booked ride the tourist cancelled late pays the driver
+ * their part of the fare (bookings.lateCancel). Kadao pays drivers weekly outside the app (cash, GCash,
+ * Maya or bank) and the admin records each payment with its reference; a settlement covers every
+ * unsettled trip of the driver at that moment.
  */
 
-const EARNED = ["completed", "no_show"] as const;
+const EARNED = ["completed", "no_show", "cancelled"] as const;
 const MAX_TRIPS = 1000;
 const METHOD_LABEL = { cash: "cash", gcash: "GCash", maya: "Maya", bank: "bank transfer" } as const;
 
-/** Trips whose fee share is earned and not settled yet, with the amount owed. */
+/** What Kadao owes the driver for one trip: done or no-show, or their part of a late cancellation. */
+export const owedForTrip = (b: Doc<"bookings">) =>
+  b.status === "cancelled" ? b.lateCancel?.driverFee ?? 0 : driverFeeShareOf(b.quote);
+
+/** Trips whose pay is earned and not settled yet, with the amount owed. */
 async function unsettled(ctx: QueryCtx, driverId: Id<"drivers">) {
   const trips: Doc<"bookings">[] = [];
   for (const status of EARNED) {
     const rows = await ctx.db.query("bookings").withIndex("by_driverId_and_status", (q) => q.eq("driverId", driverId).eq("status", status)).take(MAX_TRIPS);
-    trips.push(...rows.filter((b) => b.feeShareSettlementId === undefined));
+    trips.push(...rows.filter((b) => b.feeShareSettlementId === undefined && owedForTrip(b) > 0));
   }
-  const owed = trips.reduce((sum, b) => sum + driverFeeShareOf(b.quote), 0);
-  return { trips: trips.filter((b) => driverFeeShareOf(b.quote) > 0), owed };
+  return { trips, owed: trips.reduce((sum, b) => sum + owedForTrip(b), 0) };
 }
 
 async function settledTotal(ctx: QueryCtx, driverId: Id<"drivers">) {
@@ -81,8 +87,8 @@ export const record = mutation({
     });
     for (const b of trips) await ctx.db.patch("bookings", b._id, { feeShareSettlementId: id });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.fee_share_settled", entity: "driverSettlements", entityId: id, detail: `${formatPeso(owed)} for ${trips.length} trips by ${args.method}, ref ${reference}` });
-    await ctx.db.insert("notifications", {
-      tenantId: me.tenantId, profileId: driver.profileId, type: "system", title: "Booking-fee share paid",
+    await addNotification(ctx, {
+      tenantId: me.tenantId, profileId: driver.profileId, type: "system", title: "Trip earnings paid",
       body: `${formatPeso(owed)} for ${trips.length} trip${trips.length === 1 ? "" : "s"} was paid to you by ${METHOD_LABEL[args.method]}. Reference ${reference}.`,
       bookingId: null, read: false,
     });

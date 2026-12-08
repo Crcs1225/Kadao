@@ -1,4 +1,4 @@
-import { can, driverFeeShareOf, remainingSkips } from "@kadao/core";
+import { can, driverCancelCounts, driverFeeShareOf, remainingSkips } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -6,7 +6,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { cleanDriverDetails, driverDetailsArgs } from "./lib/driverDetails";
-import { cancelReturnLeg, notify, refundSentence } from "./lib/booking";
+import { cancelReturnLeg, confirmedExtras, notify, refundSentence } from "./lib/booking";
 import {
   acceptOffer,
   activeBookingForDriver,
@@ -22,10 +22,12 @@ import {
   queueDoc,
   recordDriverStrike,
   requireOpenOfferWindow,
+  upcomingCharters,
 } from "./lib/dispatch";
 import { configToday, fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 import { notifyActiveRoles } from "./lib/notify";
+import { chargeResortForPickup } from "./lib/resortPickup";
 
 // ───────────────────────── helpers ─────────────────────────
 
@@ -82,13 +84,19 @@ async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
     charter: b.charter ? { vehicle: b.charter.vehicle, tripType: b.charter.tripType, km: b.charter.km, hours: b.charter.hours ?? null, returnAt: b.charter.returnAt ?? null, pickupAt: b.pickupAt ?? null } : null,
     // Drivers see the tourist's first name only (privacy).
     touristFirstName: tourist?.name.split(" ")[0] ?? "Tourist",
+    /** The tourist's mobile, for the assigned driver to call or text, only while the ride is on (decided 2026-12-08). */
+    touristPhone: b.status === "accepted" || b.status === "in_progress" ? tourist?.phone ?? null : null,
+    arrivedAt: b.arrivedAt ?? null,
     tour: tour ? { stops: tour.stops, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, durationHours: tour.durationHours } : null,
     overtime: b.overtime ?? null,
+    extras: b.extras ?? null,
+    /** The rates for extras saved with the booking. */
+    extraRates: b.charter ? { waitingFreeMinutes: b.charter.waitingFreeMinutes ?? null, waitingPerHour: b.charter.waitingPerHour ?? null, overtimePerHour: b.charter.overtimePerHour ?? null, extraKm: b.charter.extraKm ?? null, includedKm: b.charter.includedKm ?? null } : null,
   };
 }
 
-/** Cash the driver collects: the fare plus overtime the tourist confirmed. */
-export const cashFor = (b: Doc<"bookings">) => (b.quote.prepaid ? 0 : b.quote.fare) + (b.overtime?.status === "confirmed" ? b.overtime.amount : 0);
+/** Cash the driver collects: a cash fare, plus tour overtime or charter extras the tourist confirmed. */
+export const cashFor = (b: Doc<"bookings">) => (b.quote.prepaid ? 0 : b.quote.fare) + confirmedExtras(b);
 
 async function driverCard(ctx: QueryCtx, driverId: Id<"drivers">) {
   const d = await ctx.db.get("drivers", driverId);
@@ -194,7 +202,8 @@ export const expireOffer = internalMutation({
   handler: async (ctx, args) => {
     const offer = await ctx.db.get("offers", args.offerId);
     if (!offer || offer.response !== null) return null;
-    await checkOutIfAway(ctx, offer);
+    // A booked ride offered outside the line may come while the driver is off: no check-out for missing it.
+    if (!offer.advance) await checkOutIfAway(ctx, offer);
     await passOffer(ctx, offer, "expired");
     return null;
   },
@@ -283,6 +292,7 @@ async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, drive
   if (cashShown !== undefined && cashShown !== cashFor(booking)) throw new ConvexError({ code: "cash_amount_changed", amount: cashFor(booking) });
   await recordEvent(ctx, booking, clientEventId, "trip_ended");
   await ctx.db.patch("bookings", booking._id, { status: "completed" });
+  await chargeResortForPickup(ctx, { ...booking, status: "completed" });
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
   await ctx.db.patch("drivers", driver._id, { tripCount: driver.tripCount + 1 });
@@ -292,6 +302,26 @@ async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, drive
   await dispatchWaiting(ctx, booking.terminalId);
   return null;
 }
+
+/**
+ * The driver is at the pickup: the tourist is alerted (on their phone when they have the app). Only for
+ * the ride the driver is serving now (a booked ride from an hour before pickup); saying it twice does nothing.
+ */
+export const markArrived = mutation({
+  args: { bookingId: v.id("bookings") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    const { booking, driver } = await ownTrip(ctx, bookingId);
+    if (booking.arrivedAt !== undefined) return null;
+    const active = await activeBookingForDriver(ctx, driver._id);
+    if (booking.status !== "accepted" || active?._id !== booking._id) throw new ConvexError({ code: "cannot_mark_arrived" });
+    await ctx.db.patch("bookings", booking._id, { arrivedAt: Date.now() });
+    const profile = await ctx.db.get("profiles", driver.profileId);
+    const who = profile ? profile.name.split(/\s+/)[0] : "Your driver";
+    await notify(ctx, booking, "Your driver has arrived", `${who} is waiting at ${booking.pickup}${driver.plate ? ` (plate ${driver.plate})` : ""}. Show your trip code ${booking.tripCode} to start the ride.`);
+    return null;
+  },
+});
 
 /** Start the trip by entering (or scanning) the tourist's trip code. */
 export const startTrip = mutation({
@@ -320,6 +350,7 @@ async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: 
     throw new ConvexError({ code: "invalid_trip_location" });
   }
   await ctx.db.patch("bookings", booking._id, { status: "no_show", noShowLocation: { lat, lng } });
+  await chargeResortForPickup(ctx, { ...booking, status: "no_show" });
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
   await audit(ctx, { tenantId: booking.tenantId, actorId, action: "trip.no_show", entity: "bookings", entityId: booking._id });
@@ -361,8 +392,14 @@ export const markNoShowForDriver = mutation({
  */
 async function cancelAcceptedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, actorId: Id<"profiles">) {
   if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_cancel_trip", status: booking.status });
-  await giveTripBack(ctx, booking, "Your driver cancelled. We are offering your trip to the next driver in line.");
-  await recordDriverStrike(ctx, booking, driver, "driver_cancelled", actorId);
+  await giveTripBack(ctx, booking, booking.charter && booking.pickupAt !== undefined
+    ? "Your driver can no longer take your ride. We are finding you another driver."
+    : "Your driver cancelled. We are offering your trip to the next driver in line.");
+  // Giving back a booked ride long before pickup (the same free time tourists have) is not held against the driver.
+  const { queue } = await configToday(ctx, booking.tenantId);
+  if (driverCancelCounts(booking.charter ? booking.pickupAt : undefined, Date.now(), queue.freeCancelHours)) {
+    await recordDriverStrike(ctx, booking, driver, "driver_cancelled", actorId);
+  }
   await offerNext(ctx, booking._id);
   await dispatchWaiting(ctx, booking.terminalId);
   return null;
@@ -504,6 +541,8 @@ export const driverHome = query({
           ? { offerId: offerDoc._id, createdAt: offerDoc._creationTime, expiresAt: offerDoc.expiresAt, rotation: offerDoc.rotation, ...(await bookingSummary(ctx, offerBooking)) }
           : null,
       trip: active ? { ...(await bookingSummary(ctx, active)), tripCodeLength: active.tripCode.length } : null,
+      /** Booked rides this driver accepted for later (not due yet), soonest first. */
+      upcoming: await Promise.all((await upcomingCharters(ctx, driver._id)).slice(0, 20).map((b) => bookingSummary(ctx, b))),
       today: {
         trips: todays.length,
         cashFares: todays.reduce((s, b) => s + cashFor(b), 0),

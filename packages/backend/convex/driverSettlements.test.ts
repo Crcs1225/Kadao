@@ -35,7 +35,7 @@ describe("drivers' booking-fee share", () => {
     expect(await driver.query(api.driverSettlements.mine, {})).toMatchObject({ owed: 0, trips: 0, history: [{ amount: share, trips: 1, reference: "GC-123456" }] });
     await expect(admin.mutation(api.driverSettlements.record, { driverId: booking.driverId!, amount: 0, method: "cash", reference: "again" })).rejects.toThrow(/nothing_to_settle/);
     const notes = await t.run((ctx) => ctx.db.query("notifications").collect());
-    expect(notes.some((n) => n.title === "Booking-fee share paid")).toBe(true);
+    expect(notes.some((n) => n.title === "Trip earnings paid")).toBe(true);
     await expect(driver.mutation(api.driverSettlements.record, { driverId: booking.driverId!, amount: share, method: "cash", reference: "self" })).rejects.toThrow(/forbidden/);
   });
 });

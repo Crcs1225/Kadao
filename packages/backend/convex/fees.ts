@@ -1,5 +1,5 @@
 import { paginationOptsValidator } from "convex/server";
-import { feeProblems, FEE_SETTINGS, type Permission } from "@kadao/core";
+import { feeProblems, FEE_SETTINGS, formatFee, OPS_DEFAULTS, type FeeValues, type Permission } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -11,14 +11,13 @@ import { isStayDate } from "./lib/stayInventory";
 import { settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { feeValues } from "./schema";
+import { addNotification } from "./lib/notifications";
 
 /**
  * Kadao's own fees per service (decided 2026-12-01). The super admin drafts a new schedule with a
  * reason; a Super Admin publishes it. From its effective
  * date it applies to new bookings; bookings already made keep the fee they were quoted.
  */
-
-const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** The super admin (drafts), the LGU (approves) and the admin (reads) see the fee schedules. */
 async function requireFeeViewer(ctx: QueryCtx) {
@@ -34,12 +33,15 @@ async function requireFeeViewer(ctx: QueryCtx) {
 const notifyRole = (ctx: MutationCtx, tenantId: Id<"tenants">, role: Doc<"profiles">["activeRole"], title: string, body: string) =>
   notifyActiveRoles(ctx, tenantId, [role], title, body);
 
-const summary = (fees: Doc<"feeSchedules">["fees"]) => FEE_SETTINGS.map((f) => `${f.label} ${peso(fees[f.key])}`).join(", ");
+/** Every fee, with the ones added later filled in for schedules saved before them. */
+const complete = (fees: Doc<"feeSchedules">["fees"]): FeeValues => ({ ...OPS_DEFAULTS.fees, ...Object.fromEntries(Object.entries(fees).filter(([, v]) => v !== undefined)) } as FeeValues);
+
+const summary = (fees: FeeValues) => FEE_SETTINGS.map((f) => `${f.label} ${formatFee(f, fees[f.key])}`).join(", ");
 
 async function row(ctx: QueryCtx, s: Doc<"feeSchedules">) {
   const [by, decider] = await Promise.all([ctx.db.get("profiles", s.proposedBy), s.decidedBy ? ctx.db.get("profiles", s.decidedBy) : null]);
   return {
-    version: s.version, effectiveFrom: s.effectiveFrom, fees: s.fees, status: s.status, reason: s.reason, note: s.note ?? null,
+    version: s.version, effectiveFrom: s.effectiveFrom, fees: complete(s.fees), status: s.status, reason: s.reason, note: s.note ?? null,
     proposedBy: by?.name ?? "Unknown", proposedAt: s._creationTime, decidedBy: decider?.name ?? null, decidedAt: s.decidedAt ?? null,
   };
 }
@@ -52,13 +54,13 @@ async function feeSummary(ctx: QueryCtx, me: Doc<"profiles">) {
     if (error instanceof ConvexError && error.data?.code === "no_settings_in_force") return null;
     throw error;
   });
-  const fees = inForce ? Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, inForce.config.fees[f.key]])) as Doc<"feeSchedules">["fees"] : null;
+  const fees = inForce ? Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, inForce.config.fees[f.key]])) as FeeValues : null;
   const pending = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_status", (q) =>
     q.eq("tenantId", me.tenantId).eq("status", "pending")).first();
   return {
     inForce: inForce && fees ? { fees, version: inForce.feeVersion } : null,
     pendingVersion: pending?.version ?? null,
-    pending: pending ? { fees: pending.fees, effectiveFrom: pending.effectiveFrom } : null,
+    pending: pending ? { fees: complete(pending.fees), effectiveFrom: pending.effectiveFrom } : null,
     canPropose: await requirePermission(ctx, "fees:edit").then(() => true, () => false),
     canApprove: await requirePermission(ctx, "fees:approve").then(() => true, () => false),
   };
@@ -100,7 +102,8 @@ export const propose = mutation({
     const me = await requirePermission(ctx, "fees:edit");
     if (!isStayDate(args.effectiveFrom)) throw new ConvexError({ code: "invalid_date" });
     if (args.effectiveFrom < localDate(Date.now())) throw new ConvexError({ code: "effective_date_in_past" });
-    const problems = feeProblems(args.fees);
+    const fees = complete(args.fees);
+    const problems = feeProblems(fees);
     const first = Object.keys(problems)[0];
     if (first) throw new ConvexError({ code: "invalid_setting", setting: first, problem: problems[first as keyof typeof problems] });
     const reason = args.reason.trim();
@@ -109,9 +112,9 @@ export const propose = mutation({
     if (pending) throw new ConvexError({ code: "fee_change_pending", version: pending.version });
     const latest = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").first();
     const version = (latest?.version ?? 0) + 1;
-    await ctx.db.insert("feeSchedules", { tenantId: me.tenantId, version, effectiveFrom: args.effectiveFrom, fees: args.fees, status: "pending", reason, proposedBy: me._id });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fees.propose", entity: "feeSchedules", entityId: String(version), detail: `from ${args.effectiveFrom}: ${summary(args.fees)}. ${reason}` });
-    await notifyRole(ctx, me.tenantId, "super_admin", "Kadao fees to publish", `New Kadao fees from ${args.effectiveFrom} wait for publication: ${summary(args.fees)}.`);
+    await ctx.db.insert("feeSchedules", { tenantId: me.tenantId, version, effectiveFrom: args.effectiveFrom, fees, status: "pending", reason, proposedBy: me._id });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fees.propose", entity: "feeSchedules", entityId: String(version), detail: `from ${args.effectiveFrom}: ${summary(fees)}. ${reason}` });
+    await notifyRole(ctx, me.tenantId, "super_admin", "Kadao fees to publish", `New Kadao fees from ${args.effectiveFrom} wait for publication: ${summary(fees)}.`);
     return { version };
   },
 });
@@ -136,7 +139,7 @@ export const approve = mutation({
     const effectiveFrom = s.effectiveFrom < today ? today : s.effectiveFrom;
     await ctx.db.patch("feeSchedules", s._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), effectiveFrom, ...(ref ? { note: ref } : {}) });
     await audit(ctx, { tenantId: s.tenantId, actorId: me._id, action: "fees.publish", entity: "feeSchedules", entityId: String(s.version), detail: `from ${effectiveFrom}${ref ? `, ref ${ref}` : ""}` });
-    await ctx.db.insert("notifications", { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fees published", body: `A Super Admin published the fees from ${effectiveFrom}: ${summary(s.fees)}.`, bookingId: null, read: false });
+    await addNotification(ctx, { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fees published", body: `A Super Admin published the fees from ${effectiveFrom}: ${summary(complete(s.fees))}.`, bookingId: null, read: false });
     return null;
   },
 });
@@ -151,7 +154,7 @@ export const reject = mutation({
     if (note.length < 3 || note.length > 500) throw new ConvexError({ code: "invalid_reason" });
     await ctx.db.patch("feeSchedules", s._id, { status: "rejected", decidedBy: me._id, decidedAt: Date.now(), note });
     await audit(ctx, { tenantId: s.tenantId, actorId: me._id, action: "fees.reject", entity: "feeSchedules", entityId: String(s.version), detail: note });
-    await ctx.db.insert("notifications", { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fee draft sent back", body: `The fee draft was sent back from ${s.effectiveFrom}: ${note}`, bookingId: null, read: false });
+    await addNotification(ctx, { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fee draft sent back", body: `The fee draft was sent back from ${s.effectiveFrom}: ${note}`, bookingId: null, read: false });
     return null;
   },
 });

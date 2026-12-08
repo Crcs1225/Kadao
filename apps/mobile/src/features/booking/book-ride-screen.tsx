@@ -1,13 +1,13 @@
 import { api } from '@kadao/backend/api';
 import { TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from '@kadao/core';
 import { colors } from '@kadao/ui';
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { CircleDot, MapPin } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { Button, Card, Chip, Header, Label, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { codeMessage, errorMessage, pesoExact } from '@/lib/format';
@@ -64,7 +64,17 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
     : pickupAt < openedAt + minLead * 60_000 ? `Book at least ${Math.ceil(minLead / 60)} hour${minLead > 60 ? 's' : ''} ahead.`
     : trip === 'two_way' && (Number.isNaN(returnAt) || returnAt <= pickupAt) ? 'Choose a later time for the way back.'
     : null;
-  const ready = !!priced && !timeProblem;
+  // The driver calls or texts the tourist (decided 2026-12-08): ask for a mobile number if none is saved.
+  const details = useQuery(api.me.details, {});
+  const needsPhone = details !== undefined && details !== null && !details.phone;
+  const [phone, setPhone] = useState('');
+  // Drivers the tourist rode with before: they may ask for one, who is asked first (decided 2026-12-08).
+  const pastDrivers = useQuery(api.bookings.pastDrivers, { vehicle });
+  const [askFor, setAskFor] = useState<string | null>(null);
+  const requested = pastDrivers?.find((d) => d.driverId === askFor);
+  const savePhone = useMutation(api.me.setPhone);
+  const phoneOk = !needsPhone || /^(\+639|09)\d{9}$/.test(phone.replace(/[\s()-]/g, ''));
+  const ready = !!priced && !timeProblem && phoneOk;
   const createCharter = useKeyedMutation(api.bookings.createCharter);
 
   async function book() {
@@ -73,9 +83,11 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
     setError(null);
     setSubmitting(true);
     try {
+      if (needsPhone) await savePhone({ phone });
       const bookingId = await createCharter({
         vehicle, tripType: trip, from: from.id, ...(needsDropoff && to ? { to: to.id } : {}),
         pickupAt, ...(trip === 'two_way' ? { returnAt } : {}),
+        ...(requested ? { requestDriverId: requested.driverId } : {}),
         expected: { rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, total: priced.total },
       });
       router.push({ pathname: '/tourist/checkout/[bookingId]', params: { bookingId } });
@@ -162,6 +174,25 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
               {HOURS.filter((h) => hour === null || h > hour).map((h) => <Chip key={h} label={hourLabel(h)} selected={returnHour === h} onPress={() => setReturnHour(h)} />)}
             </View>
           </View>
+        ) : null}
+
+        {pastDrivers && pastDrivers.length > 0 ? (
+          <View>
+            <Label className="mb-3">Driver</Label>
+            <View className="flex-row flex-wrap gap-2">
+              <Chip label="Any available" selected={!requested} onPress={() => setAskFor(null)} />
+              {pastDrivers.map((d) => <Chip key={d.driverId} label={d.name} selected={requested?.driverId === d.driverId} onPress={() => setAskFor(d.driverId)} />)}
+            </View>
+            <Text className="mt-2 text-xs text-muted">{requested ? `${requested.name} is asked first. If they can't make it, the next available driver takes your ride.` : 'You can ask for a driver you rode with before.'}</Text>
+          </View>
+        ) : null}
+
+        {needsPhone ? (
+          <Card className="gap-2">
+            <Label>Your mobile number</Label>
+            <Input placeholder="09XX XXX XXXX" keyboardType="phone-pad" autoComplete="tel" value={phone} onChangeText={setPhone} />
+            <Text className="text-xs text-muted">Your driver calls or texts you on it. It is shown to them only while your ride is on.</Text>
+          </Card>
         ) : null}
 
         {priced ? (

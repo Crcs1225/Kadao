@@ -41,7 +41,7 @@ export function SalesOverview({ days, compact = false }: { days: SalesRange; com
           icon={<Wallet className="size-12 rounded-2xl bg-primary-soft p-3 text-primary" aria-hidden="true" />} />
         <DashboardMetric label="Kadao revenue" value={peso(t.platformRevenue)} hint={`Earned on completed trips · ${peso(t.pendingFees)} still open`}
           icon={<Banknote className="size-12 rounded-2xl bg-success-soft p-3 text-success" aria-hidden="true" />} />
-        <DashboardMetric label="Driver fee share" value={peso(t.driverFeeShare)} hint="Owed to drivers from earned fees"
+        <DashboardMetric label="Driver earnings" value={peso(t.driverFeeShare)} hint="Owed to drivers for earned trips (paid weekly)"
           icon={<HandCoins className="size-12 rounded-2xl bg-accent/25 p-3 text-ink" aria-hidden="true" />} />
         <DashboardMetric label="Refunded" value={peso(t.refunded)} hint={`${count.format(t.byState.refunded)} cancelled after payment`}
           icon={<Undo2 className="size-12 rounded-2xl bg-pink/40 p-3 text-ink" aria-hidden="true" />} />
@@ -79,7 +79,6 @@ export function SalesOverview({ days, compact = false }: { days: SalesRange; com
               { label: "Earned", value: t.byState.earned },
               { label: "Open trip", value: t.byState.pending },
               { label: "Refunded", value: t.byState.refunded },
-              { label: "Kept (resort)", value: t.byState.kept },
             ]} />
           </ChartCard>
           <ChartCard title="Rides and tours" hint="Net fees and Kadao revenue by booking type.">

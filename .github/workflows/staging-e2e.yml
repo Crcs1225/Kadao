@@ -20,6 +20,8 @@ on:
 
 permissions:
   contents: read
+  # The staging tests read Vercel's commit status (a skipped deploy).
+  statuses: read
 
 concurrency:
   # Staging and its demo accounts are shared: one run at a time.
@@ -35,10 +37,13 @@ jobs:
       TURBO_TELEMETRY_DISABLED: "1"
       KADAO_E2E_STAFF_PASSWORD: ${{ secrets.STAGING_STAFF_PASSWORD }}
       KADAO_E2E_EXPECTED_RELEASE: ${{ inputs.release }}
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release || github.sha }}
+          # Enough history to tell whether the commits since the served release touch the web app.
+          fetch-depth: 50
 
       - uses: actions/setup-node@v4
         with:

@@ -8,6 +8,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { canBrowseService, tenantBySlug } from "./lib/tenant";
+import { addNotification } from "./lib/notifications";
 
 /**
  * P2-12: restaurants and menus. Owners (role `restaurant`) manage their listing; the admin approves
@@ -418,7 +419,7 @@ export const setStatus = mutation({
     if (r.ownerId) {
       const title = args.status === "approved" ? "Your restaurant is listed" : args.status === "suspended" ? "Your restaurant is hidden" : "Your restaurant is under review";
       const body = args.status === "approved" ? `${r.name} is now visible to tourists on Kadao.` : args.status === "suspended" ? `${r.name} is hidden from tourists. Contact the Kadao admin.` : `${r.name} is waiting for the Kadao admin's review.`;
-      await ctx.db.insert("notifications", { tenantId: r.tenantId, profileId: r.ownerId, type: "system", title, body, bookingId: null, read: false });
+      await addNotification(ctx, { tenantId: r.tenantId, profileId: r.ownerId, type: "system", title, body, bookingId: null, read: false });
     }
     return null;
   },

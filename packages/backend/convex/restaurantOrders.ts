@@ -13,6 +13,7 @@ import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 import { randomCodeChars } from "./lib/bookingRules";
 import { manualPaymentWaiting } from "./lib/manualPayment";
+import { addNotification } from "./lib/notifications";
 
 /**
  * P2-13 restaurant pre-orders (docs/roadmap/phase-2-expand-bolinao.md). The tourist pays the whole
@@ -47,7 +48,7 @@ async function orderCode(ctx: QueryCtx, tenantId: Id<"tenants">) {
 }
 
 async function notify(ctx: MutationCtx, o: Doc<"restaurantOrders">, profileId: Id<"profiles"> | null, title: string, body: string) {
-  if (profileId) await ctx.db.insert("notifications", { tenantId: o.tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  if (profileId) await addNotification(ctx, { tenantId: o.tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
 

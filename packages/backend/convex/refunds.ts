@@ -9,6 +9,7 @@ import { requirePermission, requireProfile } from "./lib/auth";
 import { appendCredit, availableCredit } from "./lib/ledger";
 import { idempotentMutation } from "./lib/idempotency";
 import { configToday } from "./lib/tenant";
+import { addNotification } from "./lib/notifications";
 
 /**
  * P1-15: refunds and cash-outs of in-app credit (docs/architecture/payments.md).
@@ -63,7 +64,7 @@ const contact = (p: Doc<"profiles"> | null) => ({
 });
 
 async function notifyCustomer(ctx: MutationCtx, r: Doc<"refundRequests">, title: string, body: string) {
-  await ctx.db.insert("notifications", { tenantId: r.tenantId, profileId: r.profileId, type: "system", title, body, bookingId: null, read: false });
+  await addNotification(ctx, { tenantId: r.tenantId, profileId: r.profileId, type: "system", title, body, bookingId: null, read: false });
 }
 
 const peso = (centavos: number) => `₱${(centavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -342,7 +343,7 @@ export const issuePromoCredit = idempotentMutation("refunds.issuePromoCredit", {
     const reason = cleanText(args.reason, "invalid_reason", 300, 3);
     await appendCredit(ctx, { tenantId: me.tenantId, profileId: customer._id, kind: "credit_promo", amount: args.amount, ref: `promo:${me._id}` });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "credit.promo", entity: "profiles", entityId: customer._id, detail: `${peso(args.amount)}: ${reason}` });
-    await ctx.db.insert("notifications", {
+    await addNotification(ctx, {
       tenantId: me.tenantId, profileId: customer._id, type: "system", title: "Kadao credit added",
       body: `${peso(args.amount)} was added to your Kadao credit: ${reason}. It pays booking fees.`, bookingId: null, read: false,
     });

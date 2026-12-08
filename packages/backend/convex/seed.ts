@@ -769,8 +769,13 @@ export async function seedDemo(ctx: MutationCtx) {
     const terminalId = await ctx.db.insert("terminals", { tenantId, name: "Poblacion Terminal", code: "BLN-T1" });
 
     // Demo accounts: sign in with these usernames and DEMO_PASSWORD (see docs/demo).
+    // Tourists and drivers get a made-up mobile number: rides need one so they can call each other.
+    let demoPhones = 0;
     const profile = (username: string, name: string, roles: ("tourist" | "driver" | "guide" | "toda_dispatcher" | "admin" | "super_admin" | "lgu_viewer" | "resort" | "restaurant")[]) =>
-      ctx.db.insert("profiles", { tenantId, userId: null, username, name, phone: null, roles, activeRole: roles[0]!, suspended: false });
+      ctx.db.insert("profiles", {
+        tenantId, userId: null, username, name, roles, activeRole: roles[0]!, suspended: false,
+        phone: roles[0] === "tourist" || roles[0] === "driver" ? `0917000${String(++demoPhones).padStart(4, "0")}` : null,
+      });
 
     const touristId = await profile("tourist", "Marc", ["tourist"]);
     for (const s of STAFF_PROFILES) await profile(s.username, s.name, [s.role]);

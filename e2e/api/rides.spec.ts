@@ -88,8 +88,8 @@ test.describe("rides (tourist)", () => {
 
     const paid = await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash", idempotencyKey: retryKey("e2e-pay") });
     expect(paid).toMatchObject({ status: "paid" });
-    // Offered to drivers an hour before pickup, not now.
-    expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ status: "offering", dispatchScheduled: true });
+    // Offered to drivers at once, however far ahead, so a driver can plan their day.
+    expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ status: "offering", dispatchScheduled: false });
 
     await tourist.mutation(api.bookings.cancel, { bookingId, refundTo: "method" });
     expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ status: "cancelled" });

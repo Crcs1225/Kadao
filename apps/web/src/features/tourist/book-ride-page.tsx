@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from "@kadao/core";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { ArrowLeftRight, ArrowRight, Bike, CarFront, CircleDot, MapPin, ShieldCheck } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -48,6 +48,8 @@ export function BookRidePage() {
   const [date, setDate] = useState(() => manilaToday());
   const [time, setTime] = useState("");
   const [returnTime, setReturnTime] = useState("");
+  const [askFor, setAskFor] = useState("");
+  const [phone, setPhone] = useState("");
   const [activePicker, setActivePicker] = useState<"pickup" | "dropoff">("dropoff");
   const [showMap, setShowMap] = useState(false);
   // The page's own "now", captured once (React renders must not read the clock).
@@ -66,6 +68,9 @@ export function BookRidePage() {
   const validRoute = !!from && (!needsDropoff || (!!to && from.id !== to.id));
   const quote = useQuery(api.rideRates.quote, validRoute ? { tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}) } : "skip");
   const priced = quote && !("unavailable" in quote) ? quote : null;
+  // Drivers the tourist rode with before: they may ask for one, who is asked first (decided 2026-12-08).
+  const pastDrivers = useQuery(api.bookings.pastDrivers, { vehicle });
+  const requested = pastDrivers?.find((d) => d.driverId === askFor);
 
   const card_ = rates?.card;
   const minLead = card_?.minLeadMinutes ?? 120;
@@ -77,7 +82,11 @@ export function BookRidePage() {
     : pickupAt < openedAt + minLead * MIN ? `Book at least ${minLead >= 60 ? `${minLead / 60} hour${minLead === 60 ? "" : "s"}` : `${minLead} minutes`} ahead.`
     : trip === "two_way" && (!returnTime || Number.isNaN(returnAt) || returnAt < pickupAt + 30 * MIN) ? "Choose a return time at least 30 minutes after the pickup, the same day."
     : null;
-  const ready = !!priced && !timeProblem;
+  // The driver calls or texts the tourist (decided 2026-12-08): ask for a mobile number if none is saved.
+  const details = useQuery(api.me.details, {});
+  const needsPhone = details !== undefined && details !== null && !details.phone;
+  const savePhone = useMutation(api.me.setPhone);
+  const ready = !!priced && !timeProblem && !(needsPhone && !/^(\+639|09)\d{9}$/.test(phone.replace(/[\s()-]/g, "")));
   const createCharter = useKeyedMutation(api.bookings.createCharter);
 
   async function book() {
@@ -86,9 +95,11 @@ export function BookRidePage() {
     setError(null);
     setSubmitting(true);
     try {
+      if (needsPhone) await savePhone({ phone });
       const bookingId = await createCharter({
         vehicle, tripType: trip, from: from.id, ...(needsDropoff && to ? { to: to.id } : {}),
         pickupAt, ...(trip === "two_way" ? { returnAt } : {}),
+        ...(requested ? { requestDriverId: requested.driverId } : {}),
         expected: { rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, total: priced.total },
       });
       router.push(`/dashboard/checkout/${bookingId}`);
@@ -183,7 +194,26 @@ export function BookRidePage() {
                   </label>
                 ) : null}
               </div>
-              <p className="text-sm text-muted">Manila time. Book at least {minLead >= 60 ? `${minLead / 60} hour${minLead === 60 ? "" : "s"}` : `${minLead} minutes`} ahead{card_ ? `, up to ${card_.bookAheadDays} days` : ""}. We find your driver about an hour before pickup.</p>
+              {pastDrivers && pastDrivers.length > 0 ? (
+                <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
+                  Driver
+                  <select className={input} value={requested ? askFor : ""} onChange={(e) => setAskFor(e.target.value)}>
+                    <option value="">Any available driver</option>
+                    {pastDrivers.map((d) => (
+                      <option key={d.driverId} value={d.driverId}>{d.name}, your driver on {new Date(d.lastRideAt).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric" })}</option>
+                    ))}
+                  </select>
+                  <span className="text-xs font-semibold text-muted">{requested ? `${requested.name} is asked first. If they can't make it, the next available driver takes your ride.` : "You can ask for a driver you rode with before."}</span>
+                </label>
+              ) : null}
+              {needsPhone ? (
+                <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
+                  Your mobile number
+                  <input type="tel" inputMode="tel" autoComplete="tel" placeholder="09XX XXX XXXX" className={input} value={phone} onChange={(e) => { setPhone(e.target.value); setError(null); }} />
+                  <span className="text-xs font-semibold text-muted">Your driver calls or texts you on it. It is shown to them only while your ride is on.</span>
+                </label>
+              ) : null}
+              <p className="text-sm text-muted">Manila time. Book at least {minLead >= 60 ? `${minLead / 60} hour${minLead === 60 ? "" : "s"}` : `${minLead} minutes`} ahead{card_ ? `, up to ${card_.bookAheadDays} days` : ""}. We find your driver as soon as you pay and tell you who is coming.</p>
             </fieldset>
           ) : <Loading label="Loading…" />}
         </section>

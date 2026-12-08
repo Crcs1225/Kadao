@@ -9,6 +9,7 @@ import { Alert, Pressable, Share, View } from 'react-native';
 import { Avatar, Badge, Card, Header, Label, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useProfile } from '@/lib/session';
+import { forgetThisPhone } from '@/lib/push';
 
 /** Draft 19 — Profile & Settings, adapted: "Wallet" is Credit (from cancellations/promos only, no top-up). */
 export default function Profile() {
@@ -46,7 +47,7 @@ export default function Profile() {
             <Text weight="extrabold" className="text-2xl">
               {pesoExact(credit ?? 0)}
             </Text>
-            <Text className="text-xs text-muted">From cancelled bookings and promos. Used for booking fees.</Text>
+            <Text className="text-xs text-muted">From cancelled bookings and promos. Pays for rides and tours.</Text>
           </View>
         </Card>
       </View>
@@ -62,7 +63,7 @@ export default function Profile() {
         <Row Icon={HelpCircle} label="Help & Support" hint="Soon" />
         <Row Icon={Download} label="Download my data" onPress={() => void shareMyData()} />
         <Row Icon={Trash2} label="Delete account" onPress={() => router.push('/tourist/delete-account')} />
-        <Pressable onPress={() => void signOut().then(() => router.replace('/sign-in'))} className="mt-4 min-h-14 flex-row items-center gap-4 rounded-card bg-danger-soft px-5 active:opacity-80">
+        <Pressable onPress={() => void forgetThisPhone().then(() => signOut()).then(() => router.replace('/sign-in'))} className="mt-4 min-h-14 flex-row items-center gap-4 rounded-card bg-danger-soft px-5 active:opacity-80">
           <LogOut size={20} color={colors.danger} />
           <Text weight="bold" className="text-danger">
             Log Out

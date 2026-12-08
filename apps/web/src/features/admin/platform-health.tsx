@@ -63,7 +63,7 @@ export function PlatformHealth() {
       const status = payload && typeof payload === "object" && "status" in payload ? payload.status : null;
       if (response.ok && status === "ready") update("ready", "The web endpoint reached Convex and reports pilot readiness.");
       else if (response.status === 503 && status === "setup_required" && payload && typeof payload === "object") {
-        const missing = Object.entries({ tenantReady: "town setup", settingsReady: "operations settings", faresReady: "official fare table", terminalReady: "terminal and dispatch queues" })
+        const missing = Object.entries({ tenantReady: "town setup", settingsReady: "operations settings", faresReady: "published ride rates", terminalReady: "terminal and dispatch queues" })
           .filter(([key]) => (payload as Record<string, unknown>)[key] === false)
           .map(([, label]) => label);
         update("setup", missing.length ? `The web endpoint reached Convex. Missing: ${missing.join(", ")}.` : "The web endpoint reached Convex. Bolinao pilot setup is incomplete.");

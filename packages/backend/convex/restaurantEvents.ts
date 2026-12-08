@@ -10,6 +10,7 @@ import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness, type Ga
 import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
+import { addNotification } from "./lib/notifications";
 
 /**
  * P2-16: event-space inquiries (birthdays, reunions, team dinners). The customer sends the date,
@@ -35,7 +36,7 @@ function eventAt(date: string, time: string) {
 }
 
 async function notify(ctx: MutationCtx, e: Doc<"restaurantEvents">, profileId: Id<"profiles"> | null, title: string, body: string) {
-  if (profileId) await ctx.db.insert("notifications", { tenantId: e.tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  if (profileId) await addNotification(ctx, { tenantId: e.tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
 async function paymentOf(ctx: QueryCtx, e: Doc<"restaurantEvents">) {

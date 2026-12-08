@@ -10,6 +10,8 @@ import { useState } from "react";
 
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ContactButtons } from "@/components/ui/contact-buttons";
 
 import { DriverPhoto } from "./driver-photo";
 import { LateDriverCard } from "./late-driver-card";
@@ -25,7 +27,7 @@ const HERO: Record<string, { icon: typeof Search; tone: string; title: string; b
   accepted: { icon: CheckCircle2, tone: "text-success", title: "Driver assigned", body: "Your driver is on the way. Show your trip code to start." },
   in_progress: { icon: CheckCircle2, tone: "text-primary", title: "On your trip", body: "Enjoy Bolinao! Use SOS if you need help." },
   completed: { icon: CheckCircle2, tone: "text-success", title: "Trip completed", body: "Thanks for riding with Kadao." },
-  cancelled: { icon: XCircle, tone: "text-faint", title: "Booking cancelled", body: "Any paid booking fee was added to your credit." },
+  cancelled: { icon: XCircle, tone: "text-faint", title: "Booking cancelled", body: "Anything you paid went back to how you paid it, or to your Kadao credit if you chose that." },
   no_show: { icon: XCircle, tone: "text-danger", title: "Marked as no-show", body: "Contact the Kadao admin if this is wrong." },
 };
 
@@ -34,17 +36,21 @@ export function BookingDetailPage() {
   const { bookingId } = useParams<{ bookingId: Id<"bookings"> }>();
   const booking = useQuery(api.bookings.get, { bookingId });
   const cancel = useMutation(api.bookings.cancel);
+  const askOtherDriver = useMutation(api.bookings.askOtherDriver);
+  const [changing, setChanging] = useState(false);
   const logSos = useMutation(api.safety.logSos);
   const [message, setMessage] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [refundToCredit, setRefundToCredit] = useState(false);
+  const confirm = useConfirm();
   const [sos, setSos] = useState<{ pending: boolean; note: string | null }>({ pending: false, note: null });
 
   if (booking === undefined) return <PageLoading />;
 
   const key = statusKey(booking);
   const hero = HERO[key] ?? HERO.offering!;
-  const canCancel = booking.status === "pending_payment" || booking.status === "offering";
+  const charterCancel = booking.charterCancel;
+  const canCancel = booking.status === "pending_payment" || booking.status === "offering" || charterCancel !== null;
   const onTrip = booking.status === "accepted" || booking.status === "in_progress";
 
   async function onCancel() {
@@ -57,6 +63,21 @@ export function BookingDetailPage() {
       setMessage(errorText(e));
     } finally {
       setCancelling(false);
+    }
+  }
+
+  /** The one free switch to a different driver (booked rides, until 24 hours before pickup). */
+  async function onOtherDriver() {
+    if (!(await confirm({ title: "Ask for a different driver?", body: "Your driver is told, it is not held against them, and we find you another driver. You can do this once for this ride.", confirmLabel: "Find another driver" }))) return;
+    setChanging(true);
+    setMessage(null);
+    try {
+      await askOtherDriver({ bookingId });
+      setMessage("We are finding you another driver. What you paid stays the same.");
+    } catch (e) {
+      setMessage(errorText(e));
+    } finally {
+      setChanging(false);
     }
   }
 
@@ -95,8 +116,16 @@ export function BookingDetailPage() {
 
           {onTrip && <TripTrackingCard key={bookingId} bookingId={bookingId} />}
 
+          {booking.status === "accepted" && booking.arrivedAt !== null ? (
+            <section role="status" className={`${card} border-success bg-success-soft`}>
+              <p className="flex items-center gap-2 text-lg font-extrabold text-ink"><CheckCircle2 size={20} className="text-success" aria-hidden /> Your driver has arrived</p>
+              <p className="mt-1 text-sm text-ink">{booking.driver?.name.split(/\s+/)[0] ?? "Your driver"} is waiting at {booking.pickup} since {manilaDateTime(booking.arrivedAt)}. Show your trip code to start the ride.</p>
+            </section>
+          ) : null}
+
           {booking.driver ? (
-            <section className={`${card} flex items-center gap-4`}>
+            <section className={`${card} space-y-3`}>
+            <div className="flex items-center gap-4">
               <DriverPhoto driver={booking.driver} />
               <div className="flex-1">
                 <p className="text-lg font-bold text-ink">{booking.driver.name}</p>
@@ -114,6 +143,8 @@ export function BookingDetailPage() {
                   <span className="block text-xs font-normal text-muted">{booking.driver.tripCount} trips</span>
                 </p>
               ) : null}
+            </div>
+            {onTrip ? <ContactButtons phone={booking.driver.phone} who={booking.driver.name.split(/\s+/)[0] ?? "your driver"} /> : null}
             </section>
           ) : null}
 
@@ -126,6 +157,9 @@ export function BookingDetailPage() {
 
           {booking.overtime?.status === "proposed" && booking.status === "in_progress" ? (
             <OvertimeCard key={booking.overtime.proposedAt} bookingId={bookingId} overtime={booking.overtime} cutoff={booking.tour?.cutoffTime ?? ""} />
+          ) : null}
+          {booking.extras?.status === "proposed" && booking.status === "in_progress" ? (
+            <ExtrasCard key={booking.extras.proposedAt} bookingId={bookingId} extras={booking.extras} />
           ) : null}
 
           {onTrip ? (
@@ -175,7 +209,8 @@ export function BookingDetailPage() {
               fare={booking.quote.fare}
               bookingFee={booking.quote.bookingFee}
               total={booking.quote.total}
-              overtime={booking.overtime?.status === "confirmed" ? booking.overtime.amount : 0}
+              overtime={(booking.overtime?.status === "confirmed" ? booking.overtime.amount : 0) + (booking.extras?.status === "confirmed" ? booking.extras.amount : 0)}
+              prepaid={booking.quote.prepaid === true}
               note={false}
             />
             {booking.payment && booking.status !== "cancelled" ? (
@@ -186,7 +221,7 @@ export function BookingDetailPage() {
                 <CreditCard size={16} className="shrink-0" aria-hidden />
                 {booking.payment.method === "resort"
                   ? "Pick-up booked and paid by your resort"
-                  : `Booking fee paid${booking.payment.method === "credit" ? " with credit" : ` via ${booking.payment.method === "gcash" ? "GCash" : "Maya"}`}`}{" "}
+                  : `${booking.quote.prepaid ? "Paid in full" : "Booking fee paid"}${booking.payment.method === "credit" ? " with credit" : ` via ${booking.payment.method === "gcash" ? "GCash" : "Maya"}`}`}{" "}
                 · Ref {booking.payment.reference}
               </p>
             ) : null}
@@ -196,16 +231,34 @@ export function BookingDetailPage() {
             <section className={`${card} space-y-3`}>
               {booking.status === "pending_payment" ? (
                 <Link href={`/dashboard/checkout/${bookingId}`} className={`${button.primary} w-full`}>
-                  Pay {pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee
+                  {booking.quote.prepaid ? `Pay ${pesoExact(booking.quote.total)}` : `Pay ${pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee`}
                 </Link>
               ) : null}
-              {booking.status === "offering" && (booking.payment?.method === "gcash" || booking.payment?.method === "maya") ? (
+              {booking.otherDriver?.allowed ? (
+                <div className="space-y-2">
+                  <button type="button" disabled={changing} onClick={() => void onOtherDriver()} className={`${button.outline} w-full`}>
+                    {changing ? "Asking…" : "Ask for a different driver"}
+                  </button>
+                  <p className="text-xs text-muted">Free, once, until {manilaDateTime(booking.otherDriver.until)}.</p>
+                </div>
+              ) : null}
+              {charterCancel ? (
+                <p className="text-sm text-muted">
+                  {charterCancel.free
+                    ? `Free cancellation until ${manilaDateTime(charterCancel.freeUntil)}: you get everything back.`
+                    : `Cancelling now: your driver keeps ${pesoExact(charterCancel.driverFee)} for the time they kept free and Kadao keeps its ${pesoExact(charterCancel.kadaoKeeps)} fee. The rest goes back to you.`}
+                </p>
+              ) : null}
+              {(booking.status === "offering" || charterCancel) && (booking.payment?.method === "gcash" || booking.payment?.method === "maya") ? (
                 <label className="flex items-start gap-2 text-sm text-muted">
                   <input type="checkbox" className="mt-1" checked={refundToCredit} onChange={(e) => setRefundToCredit(e.target.checked)} />
-                  <span>If I cancel, keep the fee as Kadao credit instead of sending it back to my {booking.payment.method === "maya" ? "Maya" : "GCash"}.</span>
+                  <span>If I cancel, keep the refund as Kadao credit instead of sending it back to my {booking.payment.method === "maya" ? "Maya" : "GCash"}.</span>
                 </label>
               ) : null}
-              <button type="button" disabled={cancelling} onClick={() => void onCancel()} className={`${button.outline} w-full`}>
+              <button type="button" disabled={cancelling} onClick={async () => {
+                if (charterCancel && !charterCancel.free && !(await confirm({ title: "Cancel this ride?", body: `${pesoExact(charterCancel.kept)} is kept (driver and Kadao fee); the rest is refunded.`, confirmLabel: "Cancel ride", danger: true }))) return;
+                void onCancel();
+              }} className={`${button.outline} w-full`}>
                 {cancelling ? "Cancelling…" : "Cancel booking"}
               </button>
               {message ? <p className="text-sm text-muted">{message}</p> : null}
@@ -222,6 +275,40 @@ export function BookingDetailPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Charter extras the driver asked for: nothing is owed unless the tourist confirms this exact amount. */
+function ExtrasCard({ bookingId, extras }: { bookingId: Id<"bookings">; extras: { waitingMinutes: number; overtimeMinutes: number; extraKm: number; amount: number; proposedAt: number } }) {
+  const respond = useMutation(api.charterExtras.respond);
+  const [pending, setPending] = useState<"yes" | "no" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const what = [
+    extras.waitingMinutes > 0 ? `${extras.waitingMinutes} min of waiting past the free time` : null,
+    extras.overtimeMinutes > 0 ? `${extras.overtimeMinutes} min past your package` : null,
+    extras.extraKm > 0 ? `${extras.extraKm} km past the included distance` : null,
+  ].filter(Boolean).join(", ");
+  const answer = (accept: boolean) => {
+    setPending(accept ? "yes" : "no");
+    setError(null);
+    respond({ bookingId, proposedAt: extras.proposedAt, accept })
+      .catch((e: unknown) => setError(errorText(e)))
+      .finally(() => setPending(null));
+  };
+  return (
+    <section className="rounded-[2rem] border-2 border-warning/40 bg-warning-soft p-6">
+      <p className="text-xs font-bold uppercase tracking-widest text-warning">Your driver asks for extras</p>
+      <p className="mt-2 font-semibold text-ink">{what}</p>
+      <p className="mt-1 text-2xl font-extrabold text-primary">
+        {pesoExact(extras.amount)} <span className="text-sm font-normal text-muted">cash to your driver</span>
+      </p>
+      <p className="mt-1 text-xs text-muted">At the rates shown when you booked, per started hour or km. If you decline, nothing is added.</p>
+      {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <button type="button" disabled={pending !== null} onClick={() => answer(false)} className={button.outline}>{pending === "no" ? "…" : "Decline"}</button>
+        <button type="button" disabled={pending !== null} onClick={() => answer(true)} className={button.primary}>{pending === "yes" ? "…" : "Confirm"}</button>
+      </div>
+    </section>
   );
 }
 

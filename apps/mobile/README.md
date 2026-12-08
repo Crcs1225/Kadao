@@ -2,6 +2,13 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## Kadao: live driver location and phone alerts (2026-12-08)
+
+These need a **development or store build** (`npx eas-cli@latest build --profile development`); Expo Go cannot run them.
+
+- **Phone alerts** (driver assigned, driver arrived, booked ride offers): the app registers an Expo push token after sign-in. This needs the app linked to an EAS project once: run `npx eas-cli@latest init` here, which writes `extra.eas.projectId` into `app.json`. Without it the app runs normally and simply skips alerts. Android alerts also need FCM credentials uploaded with `npx eas-cli@latest credentials`.
+- **Driver location with the screen off**: while a driver has a ride to serve, the app shares GPS in the background (Android shows a "Kadao is sharing your location" notice) and stops when the ride ends. The driver must allow location "All the time". Google Play asks for a background-location declaration and a short video before approving the app.
+
 ## Get started
 
 1. Install dependencies

@@ -52,6 +52,9 @@ export const tenantSettings = v.object({
     returnGapMinutes: v.optional(v.number()),
     driverAlertStrikes: v.optional(v.number()),
     driverAlertDays: v.optional(v.number()),
+    advanceAcceptMinutes: v.optional(v.number()),
+    freeCancelHours: v.optional(v.number()),
+    lateCancelPercent: v.optional(v.number()),
   }),
   /** Kadao fees as first saved with the settings; approved fee schedules (feeSchedules) take precedence. */
   fees: v.object({
@@ -62,6 +65,9 @@ export const tenantSettings = v.object({
     restaurantOrderFee: v.optional(v.number()),
     eventFee: v.optional(v.number()),
     stayFee: v.optional(v.number()),
+    rideCommissionBps: v.optional(v.number()),
+    gatewayFeeBps: v.optional(v.number()),
+    gatewayFixedFee: v.optional(v.number()),
   }),
   tours: v.object({ cutoffTime: v.string(), overtimePerHour: v.number() }),
   restaurants: v.optional(v.object({
@@ -92,6 +98,10 @@ export const feeValues = v.object({
   restaurantOrderFee: v.number(),
   eventFee: v.number(),
   stayFee: v.number(),
+  /** Added 2026-12-08: schedules published before have none (OPS_DEFAULTS.fees). Basis points and centavos. */
+  rideCommissionBps: v.optional(v.number()),
+  gatewayFeeBps: v.optional(v.number()),
+  gatewayFixedFee: v.optional(v.number()),
 });
 
 const money = v.number();
@@ -306,6 +316,8 @@ export default defineSchema({
     terminalCodeAttempts: v.optional(v.object({ failures: v.number(), until: v.number() })),
     /** Number of tourist ratings behind `rating` (D-12). Missing = only the seeded sample value. */
     ratingCount: v.optional(v.number()),
+    /** When the driver last accepted a booked charter (who is asked first, lib/dispatch.ts). */
+    lastCharterAt: v.optional(v.number()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_tenantId_and_status_and_rating", ["tenantId", "status", "rating"])
@@ -368,6 +380,18 @@ export default defineSchema({
         proposedAt: v.number(),
       }),
     ),
+    /**
+     * Charter extras (2026-12-08): waiting on a two-way ride, overtime or extra km on a day tour, at the
+     * booked rates. The driver asks; cash to the driver only once the tourist confirms this exact amount.
+     */
+    extras: v.optional(v.object({
+      waitingMinutes: v.number(),
+      overtimeMinutes: v.number(),
+      extraKm: v.number(),
+      amount: v.number(),
+      status: v.union(v.literal("proposed"), v.literal("confirmed"), v.literal("declined")),
+      proposedAt: v.number(),
+    })),
     /** D-08: a pick-up requested by a resort for its confirmed guest. */
     requestedByResortId: v.optional(v.id("resorts")),
     /** Where the driver actually goes when it differs from the fare zone (e.g. the resort itself). */
@@ -386,8 +410,16 @@ export default defineSchema({
      * again: only offers in rounds after this one count. Missing = 0.
      */
     reofferAfterRound: v.optional(v.number()),
+    /** Booked charter: a driver the tourist rode with before, asked first (decided 2026-12-08). */
+    requestedDriverId: v.optional(v.id("drivers")),
+    /** Booked charter: drivers the tourist asked not to drive this ride (the one free "another driver"). */
+    notDriverIds: v.optional(v.array(v.id("drivers"))),
+    /** When the driver said they are at the pickup (the tourist is alerted). */
+    arrivedAt: v.optional(v.number()),
     /** The settlement that paid the driver's share of this booking fee (driverSettlements). */
     feeShareSettlementId: v.optional(v.id("driverSettlements")),
+    /** The tourist cancelled a booked charter late (after the free time): what the driver and Kadao kept. */
+    lateCancel: v.optional(v.object({ driverFee: v.number(), kadaoKeeps: v.number(), at: v.number() })),
   })
     .index("by_returnOf", ["returnOf"])
     .index("by_tenantId_and_status", ["tenantId", "status"])
@@ -408,6 +440,8 @@ export default defineSchema({
     expiresAt: v.number(),
     response: v.union(v.literal("accepted"), v.literal("declined"), v.literal("expired"), v.null()),
     acceptedByDispatcherId: v.union(v.id("profiles"), v.null()),
+    /** A booked charter offered to every fitting driver, not from the terminal line: passing it costs no place in line. */
+    advance: v.optional(v.boolean()),
   })
     .index("by_bookingId", ["bookingId"])
     .index("by_bookingId_and_response", ["bookingId", "response"])
@@ -744,22 +778,30 @@ export default defineSchema({
     .index("by_tenantId", ["tenantId"]),
 
   /**
-   * Money owed back by a business after its share was released (P2-14 claim refunds). Taken out of
-   * its next payout (P2-15); until then it is "pending".
+   * Money a business owes Kadao: a claim refund after its share was released (P2-14), or a pick-up a
+   * resort booked for its guest (paid by the resort, 2026-12-08). Taken out of its next payout (P2-15);
+   * until then it is "pending". A business with no payouts to take it from pays Kadao directly and
+   * an admin records it ("paid_direct").
    */
   businessDeductions: defineTable({
     tenantId: v.id("tenants"),
     business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") })),
-    chargeId: v.id("gatewayCharges"),
+    /** The charge a claim refund belongs to (none for a pick-up). */
+    chargeId: v.optional(v.id("gatewayCharges")),
     claimId: v.optional(v.id("restaurantClaims")),
+    /** The resort pick-up this charges for. */
+    bookingId: v.optional(v.id("bookings")),
     amount: v.number(),
     reason: v.string(),
-    status: v.union(v.literal("pending"), v.literal("deducted")),
+    status: v.union(v.literal("pending"), v.literal("deducted"), v.literal("paid_direct")),
     /** The payout it was taken from. */
     payoutId: v.optional(v.id("businessPayouts")),
+    /** Paid to Kadao directly (GCash, Maya, bank or cash), recorded by an admin. */
+    paidDirect: v.optional(v.object({ method: v.union(v.literal("cash"), v.literal("gcash"), v.literal("maya"), v.literal("bank")), reference: v.string(), at: v.number(), by: v.id("profiles") })),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_chargeId", ["chargeId"])
+    .index("by_bookingId", ["bookingId"])
     .index("by_businessId", ["business.id"])
     .index("by_businessId_and_status", ["business.id", "status"]),
 
@@ -1001,6 +1043,14 @@ export default defineSchema({
     bookingId: v.union(v.id("bookings"), v.null()),
     read: v.boolean(),
   }).index("by_profileId", ["profileId"]).index("by_profileId_and_read", ["profileId", "read"]),
+
+  /** Phones with the Kadao app that get alerts for this person's notices (Expo push tokens). */
+  pushTokens: defineTable({
+    profileId: v.id("profiles"),
+    token: v.string(),
+    platform: v.union(v.literal("ios"), v.literal("android")),
+    updatedAt: v.number(),
+  }).index("by_profileId", ["profileId"]).index("by_token", ["token"]),
 
   /** D-09: SOS presses (location shared by the phone). Counted as incidents for the LGU. */
   sosEvents: defineTable({

@@ -88,7 +88,7 @@ function Row({ label, hint, value, strong }: { label: string; hint?: string; val
   );
 }
 
-/** The money rule made visible: the fare is cash to the driver, only the booking fee is paid online. Amounts come from the server quote. */
+/** The money rule made visible: a private ride is paid in full online; older rides and tours pay the fare in cash. Amounts come from the server quote. */
 export function FareBreakdown({
   fare,
   bookingFee,
@@ -114,7 +114,7 @@ export function FareBreakdown({
   return (
     <div>
       <Row label={kind === "tour" ? "Tour package" : prepaid ? "Ride fare" : "Fare"} hint={prepaid ? "Paid online now; Kadao pays your driver" : "Cash to the driver after the trip"} value={pesoExact(fare)} />
-      {overtime > 0 ? <Row label="Extra time (confirmed)" hint="Cash to the driver" value={pesoExact(overtime)} /> : null}
+      {overtime > 0 ? <Row label={prepaid ? "Extras (confirmed)" : "Extra time (confirmed)"} hint="Cash to the driver" value={pesoExact(overtime)} /> : null}
       <Row label={kind === "tour" ? "Tour service fee" : "Booking fee"} hint="Paid online (GCash or Maya)" value={pesoExact(bookingFee)} />
       {deposit > 0 ? <Row label="Deposit" value={pesoExact(deposit)} /> : null}
       {creditApplied > 0 ? <Row label="Credit applied" value={`−${pesoExact(creditApplied)}`} /> : null}

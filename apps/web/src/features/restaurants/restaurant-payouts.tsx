@@ -34,9 +34,9 @@ export function StatementTotals({ s }: { s: Statement }) {
   const t = s.totals;
   const tiles = [
     { label: "Earned", value: t.earned, hint: s.business.kind === "resort" ? "Deposits of completed stays" : "Served and no-show orders, event deposits" },
-    { label: "Refunds owed", value: t.deductions, hint: "Claim refunds taken from payouts" },
+    { label: "Owed to Kadao", value: t.deductions, hint: s.business.kind === "resort" ? "Guest pick-ups, taken from payouts" : "Claim refunds taken from payouts" },
     { label: "Paid out", value: t.paidOut, hint: `${s.payoutCount} payout${s.payoutCount === 1 ? "" : "s"}` },
-    { label: "Waiting to be paid", value: t.pending, hint: t.pending < 0 ? "You owe this; it comes off your next earnings" : "Goes out with the next payout" },
+    { label: "Waiting to be paid", value: t.pending, hint: t.pending < 0 ? "You owe this: it comes off your next earnings, or pay Kadao directly" : "Goes out with the next payout" },
     { label: "Held", value: t.held, hint: s.business.kind === "resort" ? "Paid deposits of stays not completed yet (not earned)" : "Paid orders not served yet (not earned)" },
   ];
   return (
@@ -50,8 +50,18 @@ export function StatementTotals({ s }: { s: Statement }) {
           </div>
         ))}
       </dl>
+      {s.pendingDeductions.length ? (
+        <div className="mt-4">
+          <h3 className="text-sm font-bold text-ink">Owed to Kadao, not settled yet · {pesoExact(s.owedTotal)}</h3>
+          <ul className="mt-2 space-y-1 text-sm">
+            {s.pendingDeductions.map((d, i) => (
+              <li key={i} className="flex flex-wrap justify-between gap-2"><span>{d.reason} · {manilaDateTime(d.at)}</span><span className="tabular-nums">−{pesoExact(d.amount)}</span></li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <p className={`mt-3 text-xs ${t.reconciles ? "text-muted" : "text-danger"}`}>
-        {t.reconciles ? `Earned ${pesoExact(t.earned)} − refunds ${pesoExact(t.deductions)} = paid out ${pesoExact(t.paidOut)} + waiting ${pesoExact(t.pending)}.` : "These totals do not balance. Kadao has been told to check them."}
+        {t.reconciles ? `Earned ${pesoExact(t.earned)} − owed ${pesoExact(t.deductions)} = paid out ${pesoExact(t.paidOut)} + waiting ${pesoExact(t.pending)}.` : "These totals do not balance. Kadao has been told to check them."}
         {" "}Withholding tax is not applied yet; Kadao will tell you before it is.
       </p>
     </Section>

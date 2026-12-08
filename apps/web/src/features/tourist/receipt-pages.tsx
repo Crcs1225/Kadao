@@ -103,7 +103,10 @@ export function BookingReceipt() {
   const rebook = tour ? "/dashboard/tours" : booking.pickupPlace && booking.destinationSlug
     ? `/dashboard/book?${new URLSearchParams({ from: booking.pickupPlace, to: booking.destinationSlug })}`
     : "/dashboard/book";
-  const method = { gcash: "GCash demo", maya: "Maya demo", credit: "Kadao credits", resort: "Resort settlement" }[payment.method];
+  // Demo-gateway payments carry a DEMO- reference; QR payments an admin confirmed are real.
+  const demo = payment.reference.startsWith("DEMO-") ? " demo" : "";
+  const method = { gcash: `GCash${demo}`, maya: `Maya${demo}`, credit: "Kadao credits", resort: "Billed to the resort" }[payment.method];
+  const prepaid = booking.quote.prepaid === true;
   return (
     <Receipt title={tour ? "Tour receipt" : "Ride receipt"} back={back}
       status={payment.method === "resort" ? "Resort booking" : "Payment recorded"}
@@ -111,13 +114,13 @@ export function BookingReceipt() {
       provider={booking.driver?.name ?? "Kadao driver"}
       details={[booking.destinationName, `Pickup: ${booking.pickup}`, ...(booking.tour?.stops.length ? [booking.tour.stops.join(", ")] : [])]}
       lines={[
-        { label: "Cash fare to driver (separate)", amount: booking.quote.fare },
+        { label: prepaid ? "Ride fare" : "Cash fare to driver (separate)", amount: booking.quote.fare },
         { label: tour ? "Service fee" : "Booking fee", amount: booking.quote.bookingFee },
         ...(booking.quote.deposit ? [{ label: "Deposit", amount: booking.quote.deposit }] : []),
       ]}
-      total={payment.amount + payment.creditApplied} totalLabel="Booking payment recorded"
-      method={payment.creditApplied && payment.amount ? `${method}: ${pesoExact(payment.amount)} ? Kadao credits: ${pesoExact(payment.creditApplied)}` : method}
-      note="The driver collects the fare separately. This receipt records the booking payment only."
+      total={payment.amount + payment.creditApplied} totalLabel={prepaid ? "Paid" : "Booking payment recorded"}
+      method={payment.creditApplied && payment.amount ? `${method}: ${pesoExact(payment.amount)} + Kadao credits: ${pesoExact(payment.creditApplied)}` : method}
+      note={prepaid ? "Paid in full to Kadao before the ride; Kadao pays your driver. Extras you confirmed during the ride are paid in cash to the driver." : "The driver collects the fare separately. This receipt records the booking payment only."}
       rebook={rebook}
     />
   );

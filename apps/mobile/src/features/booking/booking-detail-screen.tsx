@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { CheckCircle, CreditCard, Flag, Search, Share2, ShieldCheck, Star, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, TextInput, View } from 'react-native';
 
 import { Avatar, Badge, Button, Card, Chip, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
 import { shareSos, SOS_FALLBACK_ERROR } from '@/features/safety/sos';
@@ -14,6 +14,7 @@ import { OvertimeCard } from '@/features/tours/overtime-card';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { pickupTimeLabel } from '@/lib/time';
 
+import { ContactButtons } from './contact-buttons';
 import { FareBreakdown } from './fare-breakdown';
 import { LateDriverCard } from './late-driver-card';
 import { TripMap } from './trip-map';
@@ -24,6 +25,8 @@ const demoPortrait = require('../../../assets/images/demo-driver.jpg');
 export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const booking = useQuery(api.bookings.get, { bookingId });
   const cancel = useMutation(api.bookings.cancel);
+  const askOtherDriver = useMutation(api.bookings.askOtherDriver);
+  const [changing, setChanging] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [refundToCredit, setRefundToCredit] = useState(false);
@@ -51,7 +54,30 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
     }
   }
 
-  const canCancel = booking.status === 'pending_payment' || booking.status === 'offering';
+  // A booked ride with a driver can still be cancelled: free until 24 h before pickup, then partly kept.
+  const charterCancel = booking.charterCancel;
+  const canCancel = booking.status === 'pending_payment' || booking.status === 'offering' || charterCancel !== null;
+
+  function confirmCancel() {
+    if (!charterCancel || charterCancel.free) return void onCancel();
+    Alert.alert('Cancel this ride?', `${pesoExact(charterCancel.kept)} is kept (your driver's part and Kadao's fee); the rest is refunded.`, [
+      { text: 'Keep the ride', style: 'cancel' },
+      { text: 'Cancel ride', style: 'destructive', onPress: () => void onCancel() },
+    ]);
+  }
+
+  function confirmOtherDriver() {
+    Alert.alert('Ask for a different driver?', 'Your driver is told, it is not held against them, and we find you another driver. You can do this once for this ride.', [
+      { text: 'Keep this driver', style: 'cancel' },
+      { text: 'Find another driver', onPress: () => {
+        setChanging(true);
+        void askOtherDriver({ bookingId })
+          .then(() => setMessage('We are finding you another driver. What you paid stays the same.'))
+          .catch((e: unknown) => setMessage(errorMessage(e)))
+          .finally(() => setChanging(false));
+      } },
+    ]);
+  }
 
   return (
     <Screen
@@ -62,18 +88,28 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
             {message ? <Text className="text-sm text-muted">{message}</Text> : null}
             {booking.status === 'pending_payment' ? (
               <Button
-                title={`Pay ${pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee`}
+                title={booking.quote.prepaid ? `Pay ${pesoExact(booking.quote.total)}` : `Pay ${pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee`}
                 onPress={() => router.push({ pathname: '/tourist/checkout/[bookingId]', params: { bookingId } })}
               />
             ) : null}
-            {booking.status === 'offering' && (booking.payment?.method === 'gcash' || booking.payment?.method === 'maya') ? (
+            {booking.otherDriver?.allowed ? (
+              <Button title="Ask for a different driver" variant="outline" loading={changing} onPress={confirmOtherDriver} />
+            ) : null}
+            {charterCancel ? (
+              <Text className="text-xs text-muted">
+                {charterCancel.free
+                  ? `Free cancellation until ${pickupTimeLabel(charterCancel.freeUntil)}: you get everything back.`
+                  : `Cancelling now: your driver keeps ${pesoExact(charterCancel.driverFee)} and Kadao keeps its ${pesoExact(charterCancel.kadaoKeeps)} fee. The rest goes back to you.`}
+              </Text>
+            ) : null}
+            {(booking.status === 'offering' || charterCancel) && (booking.payment?.method === 'gcash' || booking.payment?.method === 'maya') ? (
               <Chip
                 label={refundToCredit ? 'Refund as Kadao credit' : `Refund to my ${booking.payment.method === 'maya' ? 'Maya' : 'GCash'}`}
                 selected={refundToCredit}
                 onPress={() => setRefundToCredit(!refundToCredit)}
               />
             ) : null}
-            <Button title="Cancel booking" variant="outline" loading={cancelling} onPress={() => void onCancel()} />
+            <Button title="Cancel booking" variant="outline" loading={cancelling} onPress={confirmCancel} />
           </View>
         ) : (
           <Button title="Back to Home" variant="secondary" onPress={() => router.replace('/tourist')} />
@@ -82,8 +118,19 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
       <View className="gap-5 px-6">
         <StatusHero status={booking.dispatchScheduled ? 'scheduled' : booking.status} />
 
+        {booking.status === 'accepted' && booking.arrivedAt !== null ? (
+          <Card className="gap-1 border-success bg-success-soft">
+            <View className="flex-row items-center gap-2">
+              <CheckCircle size={18} color={colors.success} />
+              <Text accessibilityRole="alert" weight="extrabold" className="text-base">Your driver has arrived</Text>
+            </View>
+            <Text className="text-sm">{booking.driver?.name.split(/\s+/)[0] ?? 'Your driver'} is waiting at {booking.pickup}. Show your trip code to start the ride.</Text>
+          </Card>
+        ) : null}
+
         {booking.driver ? (
-          <Card className="flex-row items-center gap-4">
+          <Card className="gap-3">
+          <View className="flex-row items-center gap-4">
             <DriverPortrait driver={booking.driver} />
             <View className="flex-1 gap-1">
               <Text weight="bold" className="text-base">
@@ -96,6 +143,9 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
               </Text>
             </View>
             <RatingPill value={booking.driver.rating} count={booking.driver.tripCount} />
+          </View>
+          {booking.status === 'accepted' || booking.status === 'in_progress'
+            ? <ContactButtons phone={booking.driver.phone} who={booking.driver.name.split(/\s+/)[0] ?? 'your driver'} /> : null}
           </Card>
         ) : null}
 
@@ -162,7 +212,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
               <Text className="flex-1 text-xs text-success">
                 {booking.payment.method === 'resort'
                   ? 'Pick-up booked and paid by your resort'
-                  : `Booking fee paid${booking.payment.method === 'credit' ? ' with credit' : ` via ${booking.payment.method === 'gcash' ? 'GCash' : 'Maya'}`}`}{' '}
+                  : `${booking.quote.prepaid ? 'Paid in full' : 'Booking fee paid'}${booking.payment.method === 'credit' ? ' with credit' : ` via ${booking.payment.method === 'gcash' ? 'GCash' : 'Maya'}`}`}{' '}
                 · Ref: {booking.payment.reference}
               </Text>
             </View>
@@ -253,18 +303,18 @@ function DriverPortrait({ driver }: { driver: { name: string; photoUrl: string |
 
 function StatusHero({ status }: { status: string }) {
   const content: Record<string, { icon: React.ReactNode; title: string; body: string }> = {
-    pending_payment: { icon: <CreditCard size={36} color={colors.warning} />, title: 'Waiting for payment', body: 'Pay the booking fee to confirm your pickup request.' },
+    pending_payment: { icon: <CreditCard size={36} color={colors.warning} />, title: 'Waiting for payment', body: 'Pay to send your ride to the driver line.' },
     offering: {
       icon: <Search size={36} color={colors.primary} />,
       title: 'Finding your driver',
       body: 'Your ride is offered to Kadao drivers in turn. Each driver has 30 seconds to accept.',
     },
-    scheduled: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Ride scheduled', body: 'We’ll look for a driver at your pickup time.' },
-    accepted: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Booking Confirmed!', body: 'Your driver is on the way.' },
-    in_progress: { icon: <CheckCircle size={36} color={colors.primary} />, title: 'On your trip', body: 'Enjoy Bolinao!' },
+    scheduled: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Ride scheduled', body: 'We’ll find your driver before your pickup time.' },
+    accepted: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Driver assigned', body: 'Your driver is on the way. Show your trip code to start.' },
+    in_progress: { icon: <CheckCircle size={36} color={colors.primary} />, title: 'On your trip', body: 'Enjoy Bolinao! Use SOS if you need help.' },
     completed: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Trip completed', body: 'Thanks for riding with Kadao.' },
-    cancelled: { icon: <XCircle size={36} color={colors.faint} />, title: 'Booking cancelled', body: 'Any paid booking fee was added to your credit.' },
-    no_show: { icon: <XCircle size={36} color={colors.danger} />, title: 'Marked as no-show', body: 'Contact support if this is wrong.' },
+    cancelled: { icon: <XCircle size={36} color={colors.faint} />, title: 'Booking cancelled', body: 'Anything you paid went back to how you paid it, or to your Kadao credit if you chose that.' },
+    no_show: { icon: <XCircle size={36} color={colors.danger} />, title: 'Marked as no-show', body: 'Contact the Kadao admin if this is wrong.' },
   };
   const c = content[status] ?? content.offering!;
   return (

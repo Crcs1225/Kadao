@@ -29,15 +29,15 @@ export function DriverFeeShares() {
   const owed = rows.reduce((s, r) => s + r.owed, 0);
 
   return (
-    <Section variant="admin" title="Driver fee shares" count={rows.length}>
+    <Section variant="admin" title="Driver earnings" count={rows.length}>
       <p className="mb-4 text-sm text-muted">
-        Each driver&apos;s part of the booking fees on completed and no-show trips, owed in total: <b className="tabular-nums text-ink">{pesoExact(owed)}</b>.
+        What Kadao owes drivers for completed and no-show trips (fare less commission, plus their part of the fee; pay weekly), in total: <b className="tabular-nums text-ink">{pesoExact(owed)}</b>.
         Pay it outside Kadao (cash at the terminal, GCash, Maya or bank), then record it here with its reference. Drivers are paid weekly.
       </p>
       {error ? <Alert>{error}</Alert> : null}
       {done ? <p role="status" className="mb-3 text-sm font-semibold text-success">{done}</p> : null}
-      {rows.length === 0 ? <p className="text-sm text-muted">No driver has a fee share yet.</p> : (
-        <TableScroll label="Driver fee shares">
+      {rows.length === 0 ? <p className="text-sm text-muted">No driver has earnings yet.</p> : (
+        <TableScroll label="Driver earnings">
           <table className="w-full min-w-[40rem] text-left text-sm">
             <thead className="text-xs uppercase text-muted">
               <tr><th className="py-2">Driver</th><th className="text-right">Owed</th><th className="text-right">Trips</th><th className="text-right">Paid so far</th><th>Last payment</th><th /></tr>

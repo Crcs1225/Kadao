@@ -5,6 +5,7 @@ import { ConvexError, v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
+import { confirmedExtras } from "./lib/booking";
 import { DAY_MS, localDate } from "./lib/time";
 
 /**
@@ -25,9 +26,11 @@ function toSale(b: Doc<"bookings">, payment: Doc<"payments"> | null): SaleInput 
     status: b.status,
     bookingFee: b.quote.bookingFee,
     fare: b.quote.fare,
+    ...(b.quote.prepaid ? { prepaid: true } : {}),
+    ...(b.lateCancel ? { lateCancel: { driverFee: b.lateCancel.driverFee, kadaoKeeps: b.lateCancel.kadaoKeeps } } : {}),
     driverShare: b.quote.driverShare,
     platformShare: b.quote.platformShare,
-    overtime: b.overtime?.status === "confirmed" ? b.overtime.amount : 0,
+    overtime: confirmedExtras(b),
     payment: payment ? { method: payment.method, amount: payment.amount, creditApplied: payment.creditApplied } : null,
   };
 }

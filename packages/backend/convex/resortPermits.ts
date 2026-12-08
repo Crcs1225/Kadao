@@ -10,6 +10,7 @@ import { isStayDate } from "./lib/stayInventory";
 import { localDate } from "./lib/time";
 import { ownResort } from "./resorts";
 import { privateMediaUrl } from "./lib/privateMedia";
+import { addNotification } from "./lib/notifications";
 
 /**
  * P1-13 AC1 and AC6: the resort owner uploads the business permit (photo or PDF) with its expiry
@@ -20,7 +21,7 @@ import { privateMediaUrl } from "./lib/privateMedia";
 const MAX_PERMIT_BYTES = 10 * 1024 * 1024;
 
 async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"profiles"> | null, title: string, body: string) {
-  if (profileId) await ctx.db.insert("notifications", { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
 async function deleteFile(ctx: MutationCtx, id: Id<"_storage"> | undefined) {

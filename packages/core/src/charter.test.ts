@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { charterFare, DEFAULT_RATE_CARD, oneWayFare, quoteCharter, rateCardProblems, roadKm, RateCardError } from "./charter";
+import { charterExtrasAmount, charterFare, DEFAULT_RATE_CARD, oneWayFare, quoteCharter, rateCardProblems, roadKm, RateCardError } from "./charter";
+import { requestedFirst } from "./charterDispatch";
 import { driverFeeShareOf } from "./sales";
 import { pesos } from "./money";
 
@@ -37,6 +38,11 @@ describe("private charter pricing", () => {
     expect(driverFeeShareOf({ ...q, prepaid: false })).toBe(pesos(5));
   });
 
+  it("Kadao's commission comes out of the driver's pay, never the tourist's price", () => {
+    const q = quoteCharter(DEFAULT_RATE_CARD, "tricycle", "one_way", 10, { bookingFee: pesos(20), driverShareOfBookingFee: pesos(5), rideCommissionBps: 1000 });
+    expect(q).toMatchObject({ fare: pesos(170), total: pesos(190), driverShare: pesos(158), platformShare: pesos(32) });
+  });
+
   it("checks a rate card", () => {
     expect(rateCardProblems(DEFAULT_RATE_CARD)).toEqual([]);
     const bad = JSON.parse(JSON.stringify(DEFAULT_RATE_CARD)) as typeof DEFAULT_RATE_CARD;
@@ -44,4 +50,22 @@ describe("private charter pricing", () => {
     bad.vehicles.tricycle.halfDay.hours = 9;
     expect(rateCardProblems(bad)).toHaveLength(2);
   });
+
+  it("extras: started hours of waiting (two-way) or overtime and started km (day tours), at the booked rates", () => {
+    const twoWay = { tripType: "two_way" as const, waitingPerHour: pesos(100) };
+    expect(charterExtrasAmount(twoWay, { waitingMinutes: 61, overtimeMinutes: 0, extraKm: 0 })).toBe(pesos(200));
+    expect(() => charterExtrasAmount(twoWay, { waitingMinutes: 0, overtimeMinutes: 30, extraKm: 0 })).toThrow();
+    const day = { tripType: "half_day" as const, overtimePerHour: pesos(150), extraKm: pesos(15) };
+    expect(charterExtrasAmount(day, { waitingMinutes: 0, overtimeMinutes: 30, extraKm: 2.5 })).toBe(pesos(150 + 45));
+    expect(() => charterExtrasAmount(day, { waitingMinutes: 10, overtimeMinutes: 0, extraKm: 0 })).toThrow();
+    expect(() => charterExtrasAmount(day, { waitingMinutes: 0, overtimeMinutes: 0, extraKm: 0 })).toThrow();
+    expect(() => charterExtrasAmount({ tripType: "one_way" as const }, { waitingMinutes: 0, overtimeMinutes: 60, extraKm: 0 })).toThrow();
+  });
+});
+
+it("puts a driver the tourist asked for first, keeping fair order for the rest", () => {
+  const order = [{ driver: { _id: "a" } }, { driver: { _id: "b" } }, { driver: { _id: "c" } }];
+  expect(requestedFirst(order, "c").map((x) => x.driver._id)).toEqual(["c", "a", "b"]);
+  expect(requestedFirst(order, undefined).map((x) => x.driver._id)).toEqual(["a", "b", "c"]);
+  expect(requestedFirst(order, "gone").map((x) => x.driver._id)).toEqual(["a", "b", "c"]);
 });

@@ -7,7 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission } from "./lib/auth";
-import { chargeWithSplit, demoPaymentsEnabled, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
+import { chargeWithSplit, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
 import { startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
 import { canBrowseService, configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, PUBLIC_INVENTORY_READ_LIMIT, stayAvailability, stayQuote } from "./lib/stayInventory";
@@ -18,6 +18,7 @@ import { changePayoutAccount } from "./lib/payoutAccount";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { charterBookingFields, firstBookableVehicle, priceCharter, rateCardFor } from "./rideRates";
 import { terminalPlace } from "./lib/rideRoutes";
+import { addNotification } from "./lib/notifications";
 
 function nights(checkIn: string, checkOut: string) {
   return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
@@ -87,7 +88,7 @@ async function assertFewOpenRequests(ctx: QueryCtx, touristId: Id<"profiles">, r
 }
 
 async function notifyProfile(ctx: MutationCtx, profileId: Id<"profiles">, tenantId: Id<"tenants">, title: string, body: string) {
-  await ctx.db.insert("notifications", { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
 /** Public resort page: tier, rooms and whether it can be booked online. */
@@ -561,7 +562,8 @@ export const replyInquiry = mutation({
 
 /**
  * D-08: book a pick-up for a confirmed guest: a private one-way ride from the terminal to the resort
- * at Kadao's rates, paid in full by the resort, offered to drivers at once.
+ * at Kadao's rates, offered to drivers at once. The resort pays the full price: it is added to what the
+ * resort owes Kadao once the trip is done (lib/resortPickup.ts).
  */
 export const requestPickup = mutation({
   args: { resortBookingId: v.id("resortBookings") },
@@ -577,7 +579,6 @@ export const requestPickup = mutation({
     // The pick-up is dispatched at once, so it is only for a guest arriving today.
     if (stay.checkIn !== localDate(Date.now())) throw new ConvexError({ code: "pickup_only_on_check_in_day", checkIn: stay.checkIn });
     if (!resort.location && !resort.fareDestinationSlug) throw new ConvexError({ code: "resort_has_no_fare_zone" });
-    if (!demoPaymentsEnabled()) throw new ConvexError({ code: "payment_provider_unavailable" });
 
     // Priced like any private ride (one way from the terminal, Kadao's rate card) and paid in full by
     // the resort, so the driver collects no cash and is paid their share by Kadao.
@@ -609,7 +610,8 @@ export const requestPickup = mutation({
     });
     await ctx.db.insert("payments", {
       tenantId: resort.tenantId, bookingId, profileId: stay.touristId, method: "resort", amount: fields.quote.total, creditApplied: 0,
-      reference: `DEMO-RESORT-${resort._id.slice(-6)}`, status: "paid",
+      // Billed to the resort once the pick-up is earned (lib/resortPickup.ts), not charged now.
+      reference: `RESORT-${resort._id.slice(-6).toUpperCase()}`, status: "paid",
     });
     await ctx.db.patch("resortBookings", stay._id, { pickupBookingId: bookingId });
     const booking = await ctx.db.get("bookings", bookingId);

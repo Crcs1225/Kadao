@@ -2,6 +2,7 @@ import type { Role } from "@kadao/core";
 
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { addNotification } from "./notifications";
 
 const MAX_STAFF_PER_ROLE = 200;
 
@@ -15,7 +16,7 @@ export async function notifyActiveRoles(ctx: MutationCtx, tenantId: Id<"tenants"
       .withIndex("by_tenantId_and_activeRole", (q) => q.eq("tenantId", tenantId).eq("activeRole", role))
       .take(MAX_STAFF_PER_ROLE);
     for (const p of staff) {
-      if (!p.suspended) await ctx.db.insert("notifications", { tenantId, profileId: p._id, type: "system", title, body, bookingId: null, read: false });
+      if (!p.suspended) await addNotification(ctx, { tenantId, profileId: p._id, type: "system", title, body, bookingId: null, read: false });
     }
   }
 }

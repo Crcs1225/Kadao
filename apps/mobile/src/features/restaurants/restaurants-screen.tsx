@@ -9,6 +9,7 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { Badge, Button, Card, Chip, EmptyState, Header, Input, Screen, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
+import { imageUri } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 
 type Method = 'any' | 'dine_in' | 'pickup' | 'delivery';
@@ -49,7 +50,7 @@ export function RestaurantsScreen() {
         {results.map((r) => (
           <Card key={r._id} onPress={() => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: r._id } })} className="flex-row gap-4">
             {r.photoUrl ? (
-              <Image source={{ uri: r.photoUrl }} style={{ width: 80, height: 80, borderRadius: 16 }} contentFit="cover" />
+              <Image source={{ uri: imageUri(r.photoUrl)! }} style={{ width: 80, height: 80, borderRadius: 16 }} contentFit="cover" />
             ) : (
               <View className="h-20 w-20 items-center justify-center rounded-2xl bg-primary-soft"><UtensilsCrossed size={24} color={colors.primary} /></View>
             )}

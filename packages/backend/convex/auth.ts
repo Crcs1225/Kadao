@@ -14,7 +14,16 @@ import { emailSettingsProblems } from "./lib/emailSettings";
  * - username + password: seeded demo and staff accounts (driver01, dispatcher, admin, …)
  * - email + password: tourists. Resend sends the email check and password-reset links.
  */
-const auth = setupConvexAuth({ component: components.auth });
+/**
+ * Access tokens last 10 minutes (the library default is 1 minute). The web app gets a fresh token
+ * with each page it renders, so with a 1-minute token nearly every page load also refreshed the
+ * session from the browser, rotating the refresh token. Leaving a page before that answer arrived
+ * lost the new token, and three lost in a row read as a stolen token and signed the person out.
+ * Suspensions and roles are still checked on every call (requireProfile). Trade-off: after sign-out
+ * the browser drops its token and the session cannot be refreshed, but a copied access token keeps
+ * working until it expires, now up to 10 minutes instead of 1.
+ */
+const auth = setupConvexAuth({ component: components.auth, accessTokenTtlSeconds: 10 * 60 });
 export const { signOut, refreshSession, isAuthenticated } = auth;
 
 const { signUpWithUsernamePassword: usernameSignup, signInWithUsernamePassword, changePassword } = setupUsernamePassword(auth, {

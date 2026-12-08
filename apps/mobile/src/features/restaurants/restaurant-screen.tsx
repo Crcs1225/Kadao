@@ -14,6 +14,7 @@ import { errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { useTenant } from '@/lib/session';
 import { manilaToday } from '@/lib/time';
+import { imageUri } from '@/lib/photos';
 
 import { EventInquiryForm } from './event-screen';
 import { METHOD_LABEL } from './restaurants-screen';
@@ -82,7 +83,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
   return (
     <Screen header={<Header title={r.name} />} footer={footer}>
       <View className="gap-4 px-6">
-        {r.photoUrl ? <Image source={{ uri: r.photoUrl }} style={{ width: '100%', height: 180, borderRadius: 24 }} contentFit="cover" /> : null}
+        {r.photoUrl ? <Image source={{ uri: imageUri(r.photoUrl)! }} style={{ width: '100%', height: 180, borderRadius: 24 }} contentFit="cover" /> : null}
         <Text className="text-sm text-muted">{r.cuisine} · {r.address} · {r.openingHours}</Text>
         {r.acceptsEvents && r.methods.length > 0 ? (
           <View className="flex-row gap-2">
@@ -96,7 +97,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
         {showEvent ? null : <Label>Menu</Label>}
         {(showEvent ? [] : r.menu).map((d) => (
           <Card key={d._id} className="flex-row items-center gap-3">
-            {d.photoUrl ? <Image source={{ uri: d.photoUrl }} style={{ width: 56, height: 56, borderRadius: 12 }} contentFit="cover" /> : null}
+            {d.photoUrl ? <Image source={{ uri: imageUri(d.photoUrl)! }} style={{ width: 56, height: 56, borderRadius: 12 }} contentFit="cover" /> : null}
             <View className="flex-1">
               <Text weight="bold">{d.name}</Text>
               {d.description ? <Text className="text-xs text-muted" numberOfLines={2}>{d.description}</Text> : null}

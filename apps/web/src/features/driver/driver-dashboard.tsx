@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { Card } from "@/components/ui/card";
+import { ContactButtons } from "@/components/ui/contact-buttons";
 import { DashboardColumns, dashboardCard } from "@/components/ui/dashboard";
 
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
@@ -30,8 +31,9 @@ type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHom
 type Trip = NonNullable<Home["trip"]>;
 type Offer = NonNullable<Home["offer"]>;
 
-/** The fare plus overtime the tourist confirmed: what the driver collects in cash. */
-const cashToCollect = (trip: Pick<Trip, "fare" | "overtime" | "prepaid">) => (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0);
+/** A cash fare plus overtime or extras the tourist confirmed: what the driver collects in cash. */
+const cashToCollect = (trip: Pick<Trip, "fare" | "overtime" | "extras" | "prepaid">) =>
+  (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0) + (trip.extras?.status === "confirmed" ? trip.extras.amount : 0);
 
 /** A pending application or a suspension gets an explanation instead of the dashboard (as in the app). */
 export function DriverDashboard() {
@@ -103,6 +105,7 @@ function DriverHome() {
             </a>
           </header>
           {offer ? <OfferCard key={offer.offerId} offer={offer} skipsLeft={home.skipsLeft} /> : null}
+          {home.upcoming.length ? <UpcomingRides rides={home.upcoming} /> : null}
 
           {trip ? (
             <TripCard key={trip.bookingId} trip={trip} />
@@ -150,7 +153,7 @@ function DriverHome() {
                 <dd className="font-semibold">{pesoExact(home.today.cashFares)}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted">Kadao fee share</dt>
+                <dt className="text-muted">Paid by Kadao (weekly)</dt>
                 <dd className="font-semibold text-[#7359ce]">{pesoExact(home.today.feeShare)}</dd>
               </div>
               <div className="flex justify-between gap-3 border-t border-line pt-3">
@@ -373,7 +376,7 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
           <dl className="space-y-3 rounded-3xl border border-line bg-slate-50 p-5 text-sm">
             <div className="flex justify-between gap-3"><dt className="text-muted">Passenger</dt><dd className="font-bold text-ink">{offer.touristFirstName}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted">Trip type</dt><dd className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold uppercase text-primary">{offer.kind === "tour" ? "Tour" : "Ride"}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-muted">Kadao fee share</dt><dd className="font-bold text-ink">{pesoExact(offer.feeShare)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">{offer.prepaid ? "You earn (paid by Kadao)" : "Kadao fee share"}</dt><dd className="font-bold text-ink">{pesoExact(offer.feeShare)}</dd></div>
           </dl>
         </div>
         {error ? <div className="mb-4"><ErrorNote>{error}</ErrorNote></div> : null}
@@ -397,13 +400,14 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
   const endTrip = useMutation(api.dispatch.endTrip);
   const markNoShow = useMutation(api.dispatch.markNoShow);
   const cancelTrip = useMutation(api.dispatch.cancelTrip);
+  const markArrived = useMutation(api.dispatch.markArrived);
   const confirm = useConfirm();
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState<"start" | "end" | "no_show" | "cancel" | null>(null);
+  const [busy, setBusy] = useState<"start" | "end" | "no_show" | "cancel" | "arrived" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cash = cashToCollect(trip);
 
-  async function act(label: "start" | "end" | "no_show" | "cancel", fn: () => Promise<unknown>) {
+  async function act(label: "start" | "end" | "no_show" | "cancel" | "arrived", fn: () => Promise<unknown>) {
     setBusy(label);
     setError(null);
     try {
@@ -433,12 +437,22 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
           Private {TRIP_LABEL[trip.charter.tripType].toLowerCase()}{trip.charter.pickupAt ? ` · pickup ${manilaDateTime(trip.charter.pickupAt)}` : ""}{trip.charter.returnAt ? ` · way back ${manilaDateTime(trip.charter.returnAt)}` : ""}{trip.charter.hours ? ` · ${trip.charter.hours} hours` : ""}. No other passengers.
         </p>
       ) : null}
+      <div className="mt-4"><ContactButtons phone={trip.touristPhone} who={trip.touristFirstName} /></div>
+      {!finishOnly && trip.status === "accepted" ? (
+        trip.arrivedAt !== null
+          ? <p role="status" className="mt-3 flex items-center gap-2 text-sm font-bold text-success"><CircleCheck size={16} aria-hidden /> {trip.touristFirstName} was told you arrived ({manilaDateTime(trip.arrivedAt)}).</p>
+          : <button type="button" disabled={busy !== null} className={`${button.outline} mt-3 w-full`}
+              onClick={() => void act("arrived", () => markArrived({ bookingId: trip.bookingId as Id<"bookings"> }))}>
+              <MapPin size={16} aria-hidden /> {busy === "arrived" ? "Telling the passenger…" : "I've arrived at the pickup"}
+            </button>
+      ) : null}
       <p className="mt-4 flex items-center gap-3 rounded-2xl bg-success-soft p-4 font-bold text-success">
         <Banknote size={20} aria-hidden /> {trip.prepaid ? (cash > 0 ? `Collect ${pesoExact(cash)} cash for the extras` : `Paid online: Kadao pays you ${pesoExact(trip.feeShare)}. Collect nothing.`) : `Collect ${pesoExact(cash)} cash at the end`}
       </p>
 
 
       {!finishOnly && trip.kind === "tour" && trip.status === "in_progress" && trip.tour ? <OvertimeControls bookingId={trip.bookingId as Id<"bookings">} overtime={trip.overtime} cutoff={trip.tour.cutoffTime} /> : null}
+      {!finishOnly && trip.charter && trip.status === "in_progress" && trip.extraRates && trip.charter.tripType !== "one_way" ? <ExtrasControls bookingId={trip.bookingId as Id<"bookings">} tripType={trip.charter.tripType} extras={trip.extras} rates={trip.extraRates} /> : null}
 
       {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
 
@@ -491,6 +505,105 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
         </button>
       )}
     </section>
+  );
+}
+
+/**
+ * Booked rides this driver accepted for later (decided 2026-12-08). They become the current trip an hour
+ * before pickup; until then the driver can keep taking trips that fit around them, or give one back.
+ */
+function UpcomingRides({ rides }: { rides: Home["upcoming"] }) {
+  const cancelTrip = useMutation(api.dispatch.cancelTrip);
+  const confirm = useConfirm();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  return (
+    <section className={card} aria-labelledby="upcoming-title">
+      <h2 id="upcoming-title" className="text-lg font-bold text-ink">Booked rides</h2>
+      <p className="mt-1 text-sm text-muted">You accepted these. Each becomes your current trip an hour before pickup.</p>
+      {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
+      <ul className="mt-4 space-y-3">
+        {rides.map((r) => (
+          <li key={r.bookingId} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line p-4">
+            <div className="text-sm">
+              <p className="font-bold text-ink">{r.charter?.pickupAt ? manilaDateTime(r.charter.pickupAt) : ""} · {r.charter ? TRIP_LABEL[r.charter.tripType] : "Ride"}</p>
+              <p className="text-muted">{r.touristFirstName} · {r.pickup}{r.destinationName ? ` to ${r.destinationName}` : ""}</p>
+              <p className="text-muted">Kadao pays you {pesoExact(r.feeShare)}</p>
+            </div>
+            <button type="button" className={button.outline} disabled={busy !== null} onClick={async () => {
+              if (!(await confirm({ title: "Give this booked ride back?", body: "It goes to another driver. Close to pickup it counts as a cancel on your record.", confirmLabel: "Give it back", danger: true }))) return;
+              setBusy(r.bookingId);
+              setError(null);
+              try { await cancelTrip({ bookingId: r.bookingId as Id<"bookings"> }); } catch (e) { setError(errorText(e)); } finally { setBusy(null); }
+            }}>{busy === r.bookingId ? "Giving back…" : "Give back"}</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Charter extras: waiting past the free time (two-way), or overtime and extra km (day tours), at the
+ * rates saved with the booking. The tourist must confirm the exact amount before it is cash to collect.
+ */
+function ExtrasControls({ bookingId, tripType, extras, rates }: { bookingId: Id<"bookings">; tripType: "two_way" | "half_day" | "whole_day"; extras: Trip["extras"]; rates: NonNullable<Trip["extraRates"]> }) {
+  const propose = useMutation(api.charterExtras.propose);
+  const [open, setOpen] = useState(false);
+  const [minutes, setMinutes] = useState("60");
+  const [km, setKm] = useState("0");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const twoWay = tripType === "two_way";
+
+  if (extras?.status === "confirmed") return <p className="mt-4 rounded-2xl bg-primary-soft p-3 font-bold text-primary">Extras confirmed: {pesoExact(extras.amount)} cash</p>;
+  if (extras?.status === "proposed" && !open) {
+    return (
+      <div className="mt-4 rounded-2xl bg-warning-soft p-3">
+        <p className="font-bold text-warning">Waiting for the passenger to confirm {pesoExact(extras.amount)}</p>
+        <p className="text-xs text-muted">Collect it only after they confirm in their app.</p>
+      </div>
+    );
+  }
+  if (!open) {
+    return (
+      <div className="mt-4 space-y-2">
+        {extras?.status === "declined" ? <p className="text-sm text-danger">The passenger declined the extras.</p> : null}
+        <button type="button" onClick={() => setOpen(true)} className={button.outline}>
+          <Clock size={16} aria-hidden /> {twoWay ? "Ask for waiting time" : "Ask for overtime or extra km"}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form className="mt-4 space-y-3 rounded-2xl border border-line p-4" onSubmit={(e) => {
+      e.preventDefault();
+      setPending(true);
+      setError(null);
+      const m = Number(minutes) || 0;
+      propose({ bookingId, waitingMinutes: twoWay ? m : 0, overtimeMinutes: twoWay ? 0 : m, extraKm: twoWay ? 0 : Number(km) || 0 })
+        .then(() => setOpen(false))
+        .catch((err: unknown) => setError(errorText(err)))
+        .finally(() => setPending(false));
+    }}>
+      <label className="grid gap-1 text-sm font-semibold text-ink">
+        {twoWay ? `Minutes waited past the free ${rates.waitingFreeMinutes ?? 0} min` : "Minutes past the package"}
+        <input className={input} type="number" min="0" max="720" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+        <span className="text-xs font-normal text-muted">{pesoExact((twoWay ? rates.waitingPerHour : rates.overtimePerHour) ?? 0)} per started hour</span>
+      </label>
+      {twoWay ? null : (
+        <label className="grid gap-1 text-sm font-semibold text-ink">
+          Kilometres past the included {rates.includedKm ?? 0} km
+          <input className={input} type="number" min="0" max="300" step="0.1" inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} />
+          <span className="text-xs font-normal text-muted">{pesoExact(rates.extraKm ?? 0)} per started km</span>
+        </label>
+      )}
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => setOpen(false)} className={button.outline}>Cancel</button>
+        <button type="submit" disabled={pending} className={button.primary}>{pending ? "Sending…" : "Ask the passenger"}</button>
+      </div>
+    </form>
   );
 }
 

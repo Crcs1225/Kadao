@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { newLocationSession } from "@kadao/core";
+import { newLocationSession, shouldSendLocation } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation } from "convex/react";
@@ -16,6 +16,7 @@ export function DriverLocationSharing({ bookingId, onPosition }: { bookingId: Id
   const generation = useRef(0);
   const sending = useRef<Promise<unknown> | null>(null);
   const reading = useRef(false);
+  const lastSent = useRef<{ lat: number; lng: number; at: number } | null>(null);
   const [sharing, setSharing] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [message, setMessage] = useState("");
@@ -79,6 +80,7 @@ export function DriverLocationSharing({ bookingId, onPosition }: { bookingId: Id
     const session = ++generation.current;
     const sessionId = newLocationSession();
     activeSession.current = sessionId;
+    lastSent.current = null;
     setSharing(true);
     setMessage("Waiting for GPS permission and a location fix...");
 
@@ -89,7 +91,11 @@ export function DriverLocationSharing({ bookingId, onPosition }: { bookingId: Id
         if (session !== generation.current) return;
         reading.current = false;
         const position = { lat: coords.latitude, lng: coords.longitude };
-        onPosition({ ...position, at: Date.now() });
+        const now = Date.now();
+        onPosition({ ...position, at: now });
+        // A still phone sends only a heartbeat: every send is a Convex call.
+        if (!shouldSendLocation(lastSent.current, position, now)) return;
+        lastSent.current = { ...position, at: now };
         const request = updateLocation({ bookingId, sessionId, ...position });
         sending.current = request;
         try {

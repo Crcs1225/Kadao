@@ -12,6 +12,7 @@ import { notifyActiveRoles } from "./lib/notify";
 import { METHOD_LABEL, refundAfterRelease } from "./lib/gateway";
 import { configToday } from "./lib/tenant";
 import { privateMediaUrl } from "./lib/privateMedia";
+import { addNotification } from "./lib/notifications";
 
 /**
  * P2-14 refund claims on served restaurant orders (docs/roadmap/phase-2-expand-bolinao.md).
@@ -30,7 +31,7 @@ const reason = v.union(v.literal("missing_item"), v.literal("wrong_item"), v.lit
 const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"profiles"> | null | undefined, title: string, body: string) {
-  if (profileId) await ctx.db.insert("notifications", { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
 }
 
 const notifyAdmins = (ctx: MutationCtx, tenantId: Id<"tenants">, title: string, body: string) =>
