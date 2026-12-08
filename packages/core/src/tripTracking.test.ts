@@ -1,6 +1,6 @@
 ﻿import { expect, it } from "vitest";
 
-import { freshRidePoint, RIDE_LOCATION_FRESH_MS, tripTrackingLeg } from "./tripTracking";
+import { freshRidePoint, LOCATION_SEND, RIDE_LOCATION_FRESH_MS, shouldSendLocation, tripTrackingLeg } from "./tripTracking";
 
 it("switches from the driver approaching pickup to a fresh device position toward the destination", () => {
   const now = 100_000;
@@ -14,4 +14,17 @@ it("switches from the driver approaching pickup to a fresh device position towar
   expect(tripTrackingLeg("accepted", pickup, destination, driver, fresh).direction).toEqual([driver, pickup]);
   expect(tripTrackingLeg("in_progress", pickup, destination, driver, fresh).direction).toEqual([passenger, destination]);
   expect(tripTrackingLeg("in_progress", pickup, destination, driver, stale).direction).toEqual([driver, destination]);
+});
+
+it("sends a GPS point only when the phone moved, with a heartbeat while it stands still", () => {
+  const here = { lat: 16.38, lng: 119.89 };
+  const near = { lat: 16.38005, lng: 119.89 }; // about 6 m
+  const far = { lat: 16.381, lng: 119.89 }; // about 110 m
+  const last = { ...here, at: 0 };
+  expect(shouldSendLocation(null, here, 0)).toBe(true);
+  expect(shouldSendLocation(last, far, LOCATION_SEND.minMs - 1)).toBe(false);
+  expect(shouldSendLocation(last, far, LOCATION_SEND.minMs)).toBe(true);
+  expect(shouldSendLocation(last, near, LOCATION_SEND.minMs)).toBe(false);
+  expect(shouldSendLocation(last, near, LOCATION_SEND.heartbeatMs)).toBe(true);
+  expect(LOCATION_SEND.heartbeatMs).toBeLessThan(RIDE_LOCATION_FRESH_MS);
 });

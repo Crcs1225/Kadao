@@ -1,5 +1,6 @@
 "use client";
 
+import { shouldSendLocation } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
 import { Bike, LocateFixed, MapPin, Package } from "lucide-react";
@@ -23,6 +24,7 @@ export function RiderPage() {
   const [share, setShare] = useState<Share>("off");
   const [lastSent, setLastSent] = useState<number | null>(null);
   const watch = useRef<number | null>(null);
+  const sent = useRef<{ lat: number; lng: number; at: number } | null>(null);
 
   useEffect(() => () => {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
@@ -42,7 +44,11 @@ export function RiderPage() {
     watch.current = navigator.geolocation.watchPosition(
       (pos) => {
         setShare("on");
-        ping({ token, lat: pos.coords.latitude, lng: pos.coords.longitude })
+        const point = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        // The phone reports every small move; send only real moves and a heartbeat (each send is a Convex call).
+        if (!shouldSendLocation(sent.current, point, Date.now())) return;
+        sent.current = { ...point, at: Date.now() };
+        ping({ token, ...point })
           .then((r) => { if (r.ok) setLastSent(pos.timestamp); })
           .catch(() => setShare("error"));
       },
