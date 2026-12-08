@@ -30,7 +30,7 @@ Owner: @Marc · Status: Proposed · Last reviewed: 2026-11-28
 - **Accepted risk (library behavior):** the sign-up, sign-in and recovery API responses reveal whether an email has an account (`EMAIL_TAKEN`, `USER_NOT_FOUND`, `EMAIL_NOT_FOUND`). The app's screens show neutral messages, and attempts are rate-limited per IP and per account.
 - **Deploy requirement:** set `SITE_URL` on every cloud deployment. Without it, emailed links point to `http://localhost:3000`.
 
-- Sessions: short-lived access token (≤ 1 h), refresh token rotation; revoke all sessions on suspension.
+- Sessions: short-lived access token (10 min since 2026-12-08: with 1 min, page loads raced the refresh-token rotation and signed people out), refresh token rotation; revoke all sessions on suspension. A copied access token stays valid until it expires; every call still checks suspension and role.
 - OTP rate limits: 5 requests / phone / hour; lockout after 5 failed codes.
 - New roles (driver, guide, resort, dispatcher, admin, LGU, accountant) are **granted by an approver**, never self-assigned. Self sign-up only creates `tourist`.
 
