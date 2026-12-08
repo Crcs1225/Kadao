@@ -212,7 +212,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
               <Text className="flex-1 text-xs text-success">
                 {booking.payment.method === 'resort'
                   ? 'Pick-up booked and paid by your resort'
-                  : `Booking fee paid${booking.payment.method === 'credit' ? ' with credit' : ` via ${booking.payment.method === 'gcash' ? 'GCash' : 'Maya'}`}`}{' '}
+                  : `${booking.quote.prepaid ? 'Paid in full' : 'Booking fee paid'}${booking.payment.method === 'credit' ? ' with credit' : ` via ${booking.payment.method === 'gcash' ? 'GCash' : 'Maya'}`}`}{' '}
                 · Ref: {booking.payment.reference}
               </Text>
             </View>
@@ -303,18 +303,18 @@ function DriverPortrait({ driver }: { driver: { name: string; photoUrl: string |
 
 function StatusHero({ status }: { status: string }) {
   const content: Record<string, { icon: React.ReactNode; title: string; body: string }> = {
-    pending_payment: { icon: <CreditCard size={36} color={colors.warning} />, title: 'Waiting for payment', body: 'Pay the booking fee to confirm your pickup request.' },
+    pending_payment: { icon: <CreditCard size={36} color={colors.warning} />, title: 'Waiting for payment', body: 'Pay to send your ride to the driver line.' },
     offering: {
       icon: <Search size={36} color={colors.primary} />,
       title: 'Finding your driver',
       body: 'Your ride is offered to Kadao drivers in turn. Each driver has 30 seconds to accept.',
     },
-    scheduled: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Ride scheduled', body: 'We’ll look for a driver at your pickup time.' },
-    accepted: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Booking Confirmed!', body: 'Your driver is on the way.' },
-    in_progress: { icon: <CheckCircle size={36} color={colors.primary} />, title: 'On your trip', body: 'Enjoy Bolinao!' },
+    scheduled: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Ride scheduled', body: 'We’ll find your driver before your pickup time.' },
+    accepted: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Driver assigned', body: 'Your driver is on the way. Show your trip code to start.' },
+    in_progress: { icon: <CheckCircle size={36} color={colors.primary} />, title: 'On your trip', body: 'Enjoy Bolinao! Use SOS if you need help.' },
     completed: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Trip completed', body: 'Thanks for riding with Kadao.' },
-    cancelled: { icon: <XCircle size={36} color={colors.faint} />, title: 'Booking cancelled', body: 'Any paid booking fee was added to your credit.' },
-    no_show: { icon: <XCircle size={36} color={colors.danger} />, title: 'Marked as no-show', body: 'Contact support if this is wrong.' },
+    cancelled: { icon: <XCircle size={36} color={colors.faint} />, title: 'Booking cancelled', body: 'Anything you paid went back to how you paid it, or to your Kadao credit if you chose that.' },
+    no_show: { icon: <XCircle size={36} color={colors.danger} />, title: 'Marked as no-show', body: 'Contact the Kadao admin if this is wrong.' },
   };
   const c = content[status] ?? content.offering!;
   return (

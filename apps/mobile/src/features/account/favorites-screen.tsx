@@ -9,6 +9,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Card, EmptyState, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { mobileRoute } from '@/lib/routes';
+import { imageUri } from '@/lib/photos';
 
 const KIND = { stay: 'Stays', restaurant: 'Restaurants', dish: 'Dishes', tour: 'Tours', guide: 'Guides' } as const;
 
@@ -30,7 +31,7 @@ export function FavoritesScreen() {
               const to = mobileRoute(i.href);
               return (
                 <Card key={`${i.kind}:${i.targetId}`} onPress={to ? () => router.push(to) : undefined} className="flex-row items-center gap-3">
-                  {i.image ? <Image source={{ uri: i.image }} style={{ width: 52, height: 52, borderRadius: 12 }} contentFit="cover" /> : null}
+                  {i.image ? <Image source={{ uri: imageUri(i.image)! }} style={{ width: 52, height: 52, borderRadius: 12 }} contentFit="cover" /> : null}
                   <View className="flex-1">
                     <Text weight="bold">{i.title}</Text>
                     <Text className="text-xs text-muted" numberOfLines={1}>{i.subtitle}</Text>
@@ -49,7 +50,7 @@ export function FavoritesScreen() {
             <Label>Favorite drivers</Label>
             {data.drivers.map((d) => (
               <Card key={d.driverId} className="flex-row items-center gap-3">
-                {d.photoUrl ? <Image source={{ uri: d.photoUrl }} style={{ width: 44, height: 44, borderRadius: 22 }} contentFit="cover" /> : null}
+                {d.photoUrl ? <Image source={{ uri: imageUri(d.photoUrl)! }} style={{ width: 44, height: 44, borderRadius: 22 }} contentFit="cover" /> : null}
                 <View className="flex-1">
                   <Text weight="bold">{d.name}</Text>
                   <Text className="text-xs text-muted">{d.vehicle}</Text>

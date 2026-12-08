@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
+import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 import { Button, Card, Header, Label, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
@@ -21,6 +22,7 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
+  const payOptions = usePayOptions();
 
   if (stay === undefined || credit === undefined) {
     return <Screen header={<Header title="Pay the deposit" />}><ActivityIndicator className="mt-16" color={colors.primary} /></Screen>;
@@ -31,6 +33,7 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
   // Credit is used first, on Kadao's fee only (never on the place's deposit).
   const creditApplied = Math.min(credit, q.bookingFee);
   const dueNow = q.dueNow - creditApplied;
+  const mode = payMode(payOptions, dueNow);
   const usesCredit = creditNote(credit, creditApplied, "Kadao's booking fee (credit never pays the deposit)");
 
   async function submit(simulateFailure = false) {
@@ -53,11 +56,11 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
   return (
     <Screen
       header={<Header title="Pay the deposit" />}
-      footer={
+      footer={mode === 'qr' ? undefined :
         <View className="gap-2">
-          {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-          <Button title={`Pay ${pesoExact(dueNow)}`} icon={<Lock size={16} color={colors.white} />} loading={busy} onPress={() => void submit()} />
-          <Text className="text-center text-xs text-faint" onPress={() => void submit(true)}>Demo: simulate a failed payment</Text>
+          {mode === 'unavailable' ? <Text className="text-sm text-danger">Online payments are currently unavailable.</Text> : error ? <Text className="text-sm text-danger">{error}</Text> : null}
+          <Button title={mode === 'unavailable' ? 'Payment unavailable' : dueNow === 0 ? 'Confirm with credit' : `Pay ${pesoExact(dueNow)}`} icon={<Lock size={16} color={colors.white} />} loading={busy || mode === 'loading'} disabled={mode === 'unavailable'} onPress={() => void submit()} />
+          {mode === 'demo' ? <Text className="text-center text-xs text-faint" onPress={() => void submit(true)}>Demo: simulate a failed payment</Text> : null}
         </View>
       }>
       <View className="gap-5 px-6">
@@ -74,8 +77,9 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
           <Row label="Pay at check-in" amount={q.dueAtCheckIn} muted />
         </Card>
         {usesCredit ? <Card className="bg-cream"><Text weight="bold" className="text-sm">{usesCredit}</Text></Card> : null}
-        <PayMethodChips value={method} onChange={setMethod} />
-        <Text className="text-xs text-muted">{"Demo checkout: no real money moves. Cancelling after paying follows the place's own terms; ask Kadao for a refund from My stays."}</Text>
+        {mode === 'demo' ? <PayMethodChips value={method} onChange={setMethod} /> : null}
+        {mode === 'qr' ? <QrPay subject={{ kind: 'stay', id: stayId }} amount={dueNow} /> : null}
+        <Text className="text-xs text-muted">{`${mode === 'demo' ? 'Demo checkout: no real money moves. ' : ''}Cancelling after paying follows the place's own terms; ask Kadao for a refund from My stays.`}</Text>
       </View>
     </Screen>
   );

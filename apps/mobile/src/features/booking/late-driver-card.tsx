@@ -57,11 +57,11 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<'bookings'
         <>
           <Button title="Find another driver" loading={busy === 'rebook'} disabled={busy !== null} onPress={() => choose('rebook')} />
           <Button
-            title="Cancel and get credit"
+            title="Cancel and get a refund"
             variant="outline"
             loading={busy === 'cancel'}
             disabled={busy !== null}
-            onPress={() => Alert.alert('Cancel this ride?', 'Your booking fee goes back to how you paid it.', [
+            onPress={() => Alert.alert('Cancel this ride?', 'Everything you paid goes back to how you paid it.', [
               { text: 'Keep waiting', style: 'cancel' },
               { text: 'Cancel ride', style: 'destructive', onPress: () => choose('cancel') },
             ])}

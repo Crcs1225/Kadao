@@ -59,7 +59,7 @@ export function WalletScreen() {
           <View className="flex-1">
             <Label>Kadao credit</Label>
             <Text weight="extrabold" className="text-2xl">{pesoExact(w.balance)}</Text>
-            <Text className="text-xs text-muted">From cancelled bookings and promos. Pays booking fees, or cash it out.</Text>
+            <Text className="text-xs text-muted">From cancelled bookings and promos. Pays for rides and tours, or cash it out.</Text>
           </View>
         </Card>
 

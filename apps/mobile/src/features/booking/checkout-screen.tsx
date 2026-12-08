@@ -12,14 +12,16 @@ import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 
+import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
+
 import { FareBreakdown } from './fare-breakdown';
 
 type Method = 'gcash' | 'maya';
 
 /**
  * Draft 07 — Payment Checkout. A private ride (charter) is paid in full online; a tour pays only its
- * service fee online and the package in cash to the driver. Demo uses a mock provider (the web app
- * also takes QR payments that an admin confirms; the mobile app is paused).
+ * service fee online and the package in cash to the driver. Paid by Kadao's QR (an admin confirms)
+ * once set up, else by the demo wallet on the demo deployment.
  */
 export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const booking = useQuery(api.bookings.get, { bookingId });
@@ -29,6 +31,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
   const inFlight = useRef(false);
+  const payOptions = usePayOptions();
 
   if (!booking || credit === undefined) {
     return (
@@ -47,6 +50,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const fee = prepaid ? booking.quote.total : booking.quote.bookingFee + booking.quote.deposit;
   const creditApplied = Math.min(credit, fee);
   const toPay = fee - creditApplied;
+  const mode = payMode(payOptions, toPay);
 
   /** creditOnly: credit covers everything. If the credit is gone meanwhile, nothing is charged and the methods show. */
   async function submit(simulateFailure = false, creditOnly = false) {
@@ -73,16 +77,17 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   return (
     <Screen
       header={<Header title="Checkout" />}
-      footer={
+      footer={mode === 'qr' ? undefined :
         <View className="gap-2">
-          {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+          {mode === 'unavailable' ? <Text className="text-sm text-danger">Online payments are currently unavailable.</Text> : error ? <Text className="text-sm text-danger">{error}</Text> : null}
           <Button
-            title={toPay === 0 ? 'Confirm with credit' : prepaid ? `Pay ${pesoExact(toPay)}` : `Pay ${pesoExact(toPay)} ${booking.kind === "tour" ? "service" : "booking"} fee`}
+            title={mode === 'unavailable' ? 'Payment unavailable' : toPay === 0 ? 'Confirm with credit' : prepaid ? `Pay ${pesoExact(toPay)}` : `Pay ${pesoExact(toPay)} ${booking.kind === "tour" ? "service" : "booking"} fee`}
             icon={<Lock size={16} color={colors.white} />}
-            loading={paying}
+            loading={paying || mode === 'loading'}
+            disabled={mode === 'unavailable'}
             onPress={() => void submit(false, toPay === 0)}
           />
-          {toPay > 0 ? (
+          {mode === 'demo' ? (
             <Pressable onPress={() => void submit(true)} className="items-center py-1">
               <Text className="text-xs text-faint">Demo: simulate a failed payment</Text>
             </Pressable>
@@ -102,7 +107,9 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
           </Card>
         ) : null}
 
-        {toPay > 0 ? (<View>
+        {mode === 'qr' ? <QrPay subject={{ kind: 'booking', id: bookingId }} amount={toPay} /> : null}
+
+        {mode === 'demo' ? (<View>
           <Label className="mb-3">{prepaid ? 'Pay with' : `Pay ${booking.kind === "tour" ? "service" : "booking"} fee with`}</Label>
           <View className="gap-3">
             <MethodRow name="GCash" detail="Demo wallet" selected={method === 'gcash'} onPress={() => setMethod('gcash')} />
@@ -122,10 +129,12 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
           </Card>
         )}
 
-        <View className="flex-row items-center justify-center gap-2">
-          <Lock size={12} color={colors.faint} />
-          <Text className="text-xs text-faint">Demo checkout · no real money is charged</Text>
-        </View>
+        {mode === 'demo' ? (
+          <View className="flex-row items-center justify-center gap-2">
+            <Lock size={12} color={colors.faint} />
+            <Text className="text-xs text-faint">Demo checkout · no real money is charged</Text>
+          </View>
+        ) : null}
       </View>
     </Screen>
   );
