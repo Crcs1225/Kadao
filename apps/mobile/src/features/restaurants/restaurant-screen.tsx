@@ -5,9 +5,11 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Minus, Plus } from 'lucide-react-native';
+import { Clock3, MapPin, Minus, Phone, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
+
+import { FavoriteButton } from '@/components/favorite-button';
 
 import { Button, Card, Chip, EmptyState, Header, Input, Label, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -81,10 +83,20 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
   ) : undefined;
 
   return (
-    <Screen header={<Header title={r.name} />} footer={footer}>
+    <Screen header={<Header title={r.name} right={<FavoriteButton kind="restaurant" targetId={r._id} label={r.name} />} />} footer={footer}>
       <View className="gap-4 px-6">
         {r.photoUrl ? <Image source={{ uri: imageUri(r.photoUrl)! }} style={{ width: '100%', height: 180, borderRadius: 24 }} contentFit="cover" /> : null}
-        <Text className="text-sm text-muted">{r.cuisine} · {r.address} · {r.openingHours}</Text>
+        <Card className="gap-2">
+          <Text weight="semibold" className="text-sm text-primary">{r.cuisine}</Text>
+          {r.description ? <Text className="text-sm text-muted">{r.description}</Text> : null}
+          <View className="flex-row items-center gap-2"><MapPin size={14} color={colors.muted} /><Text className="flex-1 text-sm">{r.address}</Text></View>
+          <View className="flex-row items-center gap-2"><Clock3 size={14} color={colors.muted} /><Text className="flex-1 text-sm">{r.openingHours}</Text></View>
+          {r.phone ? (
+            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`tel:${r.phone!.replace(/\s/g, '')}`)} className="flex-row items-center gap-2 active:opacity-70">
+              <Phone size={14} color={colors.primary} /><Text weight="semibold" className="text-sm text-primary">Call {r.phone}</Text>
+            </Pressable>
+          ) : null}
+        </Card>
         {r.acceptsEvents && r.methods.length > 0 ? (
           <View className="flex-row gap-2">
             <Chip label="Meal pre-order" selected={!showEvent} onPress={() => setTab('order')} />
@@ -95,22 +107,26 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
         {!showEvent && r.methods.length === 0 ? <Card><Text className="text-sm text-muted">Not taking pre-orders right now. You can still see the menu.</Text></Card> : null}
 
         {showEvent ? null : <Label>Menu</Label>}
-        {(showEvent ? [] : r.menu).map((d) => (
-          <Card key={d._id} className="flex-row items-center gap-3">
-            {d.photoUrl ? <Image source={{ uri: imageUri(d.photoUrl)! }} style={{ width: 56, height: 56, borderRadius: 12 }} contentFit="cover" /> : null}
-            <View className="flex-1">
-              <Text weight="bold">{d.name}</Text>
-              {d.description ? <Text className="text-xs text-muted" numberOfLines={2}>{d.description}</Text> : null}
-              <Text weight="semibold" className="mt-1 text-sm">{pesoExact(d.price)}{d.serves ? ` · good for ${d.serves}` : ''}</Text>
-            </View>
-            {d.orderable && r.methods.length > 0 ? (
-              <View className="flex-row items-center gap-2">
-                <Pressable accessibilityLabel={`One less ${d.name}`} onPress={() => change(d._id, -1)} className="h-9 w-9 items-center justify-center rounded-full border border-line bg-white"><Minus size={16} color={colors.ink} /></Pressable>
-                <Text weight="bold" className="w-5 text-center">{qty[d._id] ?? 0}</Text>
-                <Pressable accessibilityLabel={`One more ${d.name}`} onPress={() => change(d._id, 1)} className="h-9 w-9 items-center justify-center rounded-full bg-primary"><Plus size={16} color={colors.white} /></Pressable>
+        {!showEvent && r.menu.length === 0 ? <Text className="text-sm text-muted">No dishes listed yet.</Text> : null}
+        {(showEvent ? [] : r.menu).map((d, i, all) => (
+          <View key={d._id} className="gap-2">
+            {i === 0 || all[i - 1]!.category !== d.category ? <Text weight="bold" className={i === 0 ? 'text-base' : 'mt-3 text-base'}>{d.category}</Text> : null}
+            <Card className="flex-row items-center gap-3">
+              {d.photoUrl ? <Image source={{ uri: imageUri(d.photoUrl)! }} style={{ width: 56, height: 56, borderRadius: 12 }} contentFit="cover" /> : null}
+              <View className="flex-1">
+                <Text weight="bold">{d.name}</Text>
+                {d.description ? <Text className="text-xs text-muted" numberOfLines={2}>{d.description}</Text> : null}
+                <Text weight="semibold" className="mt-1 text-sm">{pesoExact(d.price)}{d.serves ? ` · good for ${d.serves}` : ''}</Text>
               </View>
-            ) : <Text className="text-xs text-faint">{d.available ? '' : 'Not today'}</Text>}
-          </Card>
+              {d.orderable && r.methods.length > 0 ? (
+                <View className="flex-row items-center gap-2">
+                  <Pressable accessibilityLabel={`One less ${d.name}`} onPress={() => change(d._id, -1)} className="h-9 w-9 items-center justify-center rounded-full border border-line bg-white"><Minus size={16} color={colors.ink} /></Pressable>
+                  <Text weight="bold" className="w-5 text-center">{qty[d._id] ?? 0}</Text>
+                  <Pressable accessibilityLabel={`One more ${d.name}`} onPress={() => change(d._id, 1)} className="h-9 w-9 items-center justify-center rounded-full bg-primary"><Plus size={16} color={colors.white} /></Pressable>
+                </View>
+              ) : <Text className="text-xs text-faint">{d.available ? '' : 'Not today'}</Text>}
+            </Card>
+          </View>
         ))}
 
         {!showEvent && r.methods.length > 0 && lines.length > 0 ? (

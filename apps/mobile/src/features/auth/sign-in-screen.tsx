@@ -16,6 +16,7 @@ import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 
 import { Button, Card, Chip, Input, Label, Screen, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
+import { openWebPage } from '@/lib/web';
 
 import { PasswordInput, PasswordStrength } from './password-field';
 import { describeAuthError } from './auth-errors';
@@ -181,6 +182,13 @@ export function SignInScreen() {
                 disabled={!canSubmit}
                 onPress={() => void submit()}
               />
+              {mode === 'signUp' ? (
+                <Text className="text-center text-xs text-muted">
+                  By creating an account you agree to the{' '}
+                  <Text weight="semibold" className="text-xs text-primary" onPress={() => void openWebPage('/terms')}>Terms</Text> and{' '}
+                  <Text weight="semibold" className="text-xs text-primary" onPress={() => void openWebPage('/privacy')}>Privacy policy</Text>.
+                </Text>
+              ) : null}
               {mode === 'signIn' && emailAvailable ? (
                 <Pressable onPress={() => switchMode('forgot')} className="items-center py-1">
                   <Text weight="semibold" className="text-sm text-muted">
