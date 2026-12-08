@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { CheckCircle, CreditCard, Flag, Search, Share2, ShieldCheck, Star, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, TextInput, View } from 'react-native';
 
 import { Avatar, Badge, Button, Card, Chip, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
 import { shareSos, SOS_FALLBACK_ERROR } from '@/features/safety/sos';
@@ -25,6 +25,8 @@ const demoPortrait = require('../../../assets/images/demo-driver.jpg');
 export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const booking = useQuery(api.bookings.get, { bookingId });
   const cancel = useMutation(api.bookings.cancel);
+  const askOtherDriver = useMutation(api.bookings.askOtherDriver);
+  const [changing, setChanging] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [refundToCredit, setRefundToCredit] = useState(false);
@@ -52,7 +54,30 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
     }
   }
 
-  const canCancel = booking.status === 'pending_payment' || booking.status === 'offering';
+  // A booked ride with a driver can still be cancelled: free until 24 h before pickup, then partly kept.
+  const charterCancel = booking.charterCancel;
+  const canCancel = booking.status === 'pending_payment' || booking.status === 'offering' || charterCancel !== null;
+
+  function confirmCancel() {
+    if (!charterCancel || charterCancel.free) return void onCancel();
+    Alert.alert('Cancel this ride?', `${pesoExact(charterCancel.kept)} is kept (your driver's part and Kadao's fee); the rest is refunded.`, [
+      { text: 'Keep the ride', style: 'cancel' },
+      { text: 'Cancel ride', style: 'destructive', onPress: () => void onCancel() },
+    ]);
+  }
+
+  function confirmOtherDriver() {
+    Alert.alert('Ask for a different driver?', 'Your driver is told, it is not held against them, and we find you another driver. You can do this once for this ride.', [
+      { text: 'Keep this driver', style: 'cancel' },
+      { text: 'Find another driver', onPress: () => {
+        setChanging(true);
+        void askOtherDriver({ bookingId })
+          .then(() => setMessage('We are finding you another driver. What you paid stays the same.'))
+          .catch((e: unknown) => setMessage(errorMessage(e)))
+          .finally(() => setChanging(false));
+      } },
+    ]);
+  }
 
   return (
     <Screen
@@ -63,18 +88,28 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
             {message ? <Text className="text-sm text-muted">{message}</Text> : null}
             {booking.status === 'pending_payment' ? (
               <Button
-                title={`Pay ${pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee`}
+                title={booking.quote.prepaid ? `Pay ${pesoExact(booking.quote.total)}` : `Pay ${pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee`}
                 onPress={() => router.push({ pathname: '/tourist/checkout/[bookingId]', params: { bookingId } })}
               />
             ) : null}
-            {booking.status === 'offering' && (booking.payment?.method === 'gcash' || booking.payment?.method === 'maya') ? (
+            {booking.otherDriver?.allowed ? (
+              <Button title="Ask for a different driver" variant="outline" loading={changing} onPress={confirmOtherDriver} />
+            ) : null}
+            {charterCancel ? (
+              <Text className="text-xs text-muted">
+                {charterCancel.free
+                  ? `Free cancellation until ${pickupTimeLabel(charterCancel.freeUntil)}: you get everything back.`
+                  : `Cancelling now: your driver keeps ${pesoExact(charterCancel.driverFee)} and Kadao keeps its ${pesoExact(charterCancel.kadaoKeeps)} fee. The rest goes back to you.`}
+              </Text>
+            ) : null}
+            {(booking.status === 'offering' || charterCancel) && (booking.payment?.method === 'gcash' || booking.payment?.method === 'maya') ? (
               <Chip
                 label={refundToCredit ? 'Refund as Kadao credit' : `Refund to my ${booking.payment.method === 'maya' ? 'Maya' : 'GCash'}`}
                 selected={refundToCredit}
                 onPress={() => setRefundToCredit(!refundToCredit)}
               />
             ) : null}
-            <Button title="Cancel booking" variant="outline" loading={cancelling} onPress={() => void onCancel()} />
+            <Button title="Cancel booking" variant="outline" loading={cancelling} onPress={confirmCancel} />
           </View>
         ) : (
           <Button title="Back to Home" variant="secondary" onPress={() => router.replace('/tourist')} />

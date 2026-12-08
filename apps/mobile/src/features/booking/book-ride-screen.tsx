@@ -68,6 +68,10 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
   const details = useQuery(api.me.details, {});
   const needsPhone = details !== undefined && details !== null && !details.phone;
   const [phone, setPhone] = useState('');
+  // Drivers the tourist rode with before: they may ask for one, who is asked first (decided 2026-12-08).
+  const pastDrivers = useQuery(api.bookings.pastDrivers, { vehicle });
+  const [askFor, setAskFor] = useState<string | null>(null);
+  const requested = pastDrivers?.find((d) => d.driverId === askFor);
   const savePhone = useMutation(api.me.setPhone);
   const phoneOk = !needsPhone || /^(\+639|09)\d{9}$/.test(phone.replace(/[\s()-]/g, ''));
   const ready = !!priced && !timeProblem && phoneOk;
@@ -83,6 +87,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
       const bookingId = await createCharter({
         vehicle, tripType: trip, from: from.id, ...(needsDropoff && to ? { to: to.id } : {}),
         pickupAt, ...(trip === 'two_way' ? { returnAt } : {}),
+        ...(requested ? { requestDriverId: requested.driverId } : {}),
         expected: { rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, total: priced.total },
       });
       router.push({ pathname: '/tourist/checkout/[bookingId]', params: { bookingId } });
@@ -168,6 +173,17 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
             <View className="flex-row flex-wrap gap-2">
               {HOURS.filter((h) => hour === null || h > hour).map((h) => <Chip key={h} label={hourLabel(h)} selected={returnHour === h} onPress={() => setReturnHour(h)} />)}
             </View>
+          </View>
+        ) : null}
+
+        {pastDrivers && pastDrivers.length > 0 ? (
+          <View>
+            <Label className="mb-3">Driver</Label>
+            <View className="flex-row flex-wrap gap-2">
+              <Chip label="Any available" selected={!requested} onPress={() => setAskFor(null)} />
+              {pastDrivers.map((d) => <Chip key={d.driverId} label={d.name} selected={requested?.driverId === d.driverId} onPress={() => setAskFor(d.driverId)} />)}
+            </View>
+            <Text className="mt-2 text-xs text-muted">{requested ? `${requested.name} is asked first. If they can't make it, the next available driver takes your ride.` : 'You can ask for a driver you rode with before.'}</Text>
           </View>
         ) : null}
 
