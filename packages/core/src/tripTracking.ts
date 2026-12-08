@@ -29,3 +29,23 @@ export function freshRidePoint<T extends TripPoint>(point: T | null | undefined,
 export function newLocationSession(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
+
+/**
+ * When a phone sharing its GPS sends a new point. Every send is a paid Convex call and re-runs every
+ * open screen that shows the point, so a phone sends only when it moved, and a still phone sends a
+ * heartbeat often enough that its point never looks stale (RIDE_LOCATION_FRESH_MS).
+ */
+export const LOCATION_SEND = { minMs: 15_000, heartbeatMs: 30_000, minMoveMeters: 30 } as const;
+
+export function shouldSendLocation(last: (TripPoint & { at: number }) | null, next: TripPoint, now: number): boolean {
+  if (!last) return true;
+  const elapsed = now - last.at;
+  if (elapsed >= LOCATION_SEND.heartbeatMs) return true;
+  return elapsed >= LOCATION_SEND.minMs && metersBetween(last, next) >= LOCATION_SEND.minMoveMeters;
+}
+
+function metersBetween(a: TripPoint, b: TripPoint): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+}
