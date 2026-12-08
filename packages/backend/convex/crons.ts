@@ -22,5 +22,7 @@ crons.hourly("purge unused media uploads", { minuteUTC: 13 }, internal.media.exp
 
 // Privacy: refund-claim photos are deleted a year after the claim ended (docs/security/privacy.md).
 crons.daily("purge old claim photos", { hourUTC: 19, minuteUTC: 0 }, internal.restaurantClaims.purgeOldClaimPhotos, {});
+// Booking chat messages are kept 90 days (privacy policy, decided 2026-12-09).
+crons.daily("purge old chat messages", { hourUTC: 19, minuteUTC: 30 }, internal.chat.purgeOldMessages, {});
 
 export default crons;

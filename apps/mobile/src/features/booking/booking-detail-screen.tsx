@@ -18,6 +18,7 @@ import { ContactButtons } from './contact-buttons';
 import { FareBreakdown } from './fare-breakdown';
 import { LateDriverCard } from './late-driver-card';
 import { TripMap } from './trip-map';
+import { ChatButton } from '@/features/chat/chat-button';
 
 const demoPortrait = require('../../../assets/images/demo-driver.jpg');
 
@@ -146,6 +147,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
           </View>
           {booking.status === 'accepted' || booking.status === 'in_progress'
             ? <ContactButtons phone={booking.driver.phone} who={booking.driver.name.split(/\s+/)[0] ?? 'your driver'} /> : null}
+          {booking.status !== 'cancelled' ? <ChatButton thread={{ kind: 'ride', id: bookingId }} label={`Message ${booking.driver.name.split(/\s+/)[0] ?? 'your driver'}`} className="mt-3" /> : null}
           </Card>
         ) : null}
 

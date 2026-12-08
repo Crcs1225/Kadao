@@ -117,6 +117,14 @@ export const rateCard = v.object({
 });
 export const vehicleType = v.union(v.literal("tricycle"), v.literal("motorcycle"), v.literal("car"));
 export const tripType = v.union(v.literal("one_way"), v.literal("two_way"), v.literal("half_day"), v.literal("whole_day"));
+/** What a booking chat belongs to: a ride, a stay, a restaurant order or an event inquiry. */
+export const chatThread = v.union(
+  v.object({ kind: v.literal("ride"), id: v.id("bookings") }),
+  v.object({ kind: v.literal("stay"), id: v.id("resortBookings") }),
+  v.object({ kind: v.literal("order"), id: v.id("restaurantOrders") }),
+  v.object({ kind: v.literal("event"), id: v.id("restaurantEvents") }),
+);
+
 export const charterDetails = v.object({
   vehicle: vehicleType,
   tripType,
@@ -1034,6 +1042,37 @@ export default defineSchema({
     .index("by_guideId", ["guideId"])
     .index("by_guideBookingId", ["guideBookingId"]),
 
+  /**
+   * Booking chat (decided 2026-12-09): the tourist and the other side of one booking (driver, resort or
+   * restaurant). Text only; deleted after 90 days (daily job). Staff read a chat only when it is reported.
+   */
+  chatMessages: defineTable({
+    tenantId: v.id("tenants"),
+    /** "<kind>:<id>" of the booking (see chatThread). */
+    threadKey: v.string(),
+    senderId: v.id("profiles"),
+    body: v.string(),
+  }).index("by_threadKey", ["threadKey"]),
+
+  /** When each person last read a chat (for the unread count). */
+  chatReads: defineTable({
+    threadKey: v.string(),
+    profileId: v.id("profiles"),
+    readAt: v.number(),
+  }).index("by_threadKey_and_profileId", ["threadKey", "profileId"]),
+
+  /** A chat someone reported: only then can staff read it (logged in the audit log). */
+  chatReports: defineTable({
+    tenantId: v.id("tenants"),
+    thread: chatThread,
+    threadKey: v.string(),
+    reporterId: v.id("profiles"),
+    reason: v.string(),
+    status: v.union(v.literal("open"), v.literal("closed")),
+    resolution: v.optional(v.string()),
+    closedBy: v.optional(v.id("profiles")),
+  }).index("by_tenantId_and_status", ["tenantId", "status"]).index("by_threadKey", ["threadKey"]),
+
   notifications: defineTable({
     tenantId: v.id("tenants"),
     profileId: v.id("profiles"),
@@ -1041,6 +1080,8 @@ export default defineSchema({
     title: v.string(),
     body: v.string(),
     bookingId: v.union(v.id("bookings"), v.null()),
+    /** A new chat message: the phone opens that chat when the alert is tapped. */
+    chat: v.optional(chatThread),
     read: v.boolean(),
   }).index("by_profileId", ["profileId"]).index("by_profileId_and_read", ["profileId", "read"]),
 

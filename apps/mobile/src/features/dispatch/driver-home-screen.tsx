@@ -20,6 +20,7 @@ import { TRIP_LABEL } from '@kadao/core';
 import { TerminalQrScanner } from './terminal-qr-scanner';
 import { startDriverTracking, stopDriverTracking, type TrackingState } from './driver-tracking';
 import { OfferSheet } from './offer-sheet';
+import { ChatButton } from '@/features/chat/chat-button';
 
 /** "Sat, Dec 12, 9:00 AM" in Manila time. */
 const manilaWhen = (at: number) => new Date(at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -244,6 +245,7 @@ function DriverHome() {
               </View>
             </View>
             <ContactButtons phone={trip.touristPhone} who={trip.touristFirstName} />
+            <ChatButton thread={{ kind: 'ride', id: trip.bookingId }} label={`Message ${trip.touristFirstName}`} />
             {trip.status === 'accepted' ? (
               trip.arrivedAt !== null
                 ? <Text className="text-sm text-success" weight="bold">{trip.touristFirstName} was told you arrived.</Text>
@@ -347,6 +349,7 @@ function DriverHome() {
                 <Text weight="bold">{r.charter?.pickupAt ? manilaWhen(r.charter.pickupAt) : 'Booked'} · {r.charter ? TRIP_LABEL[r.charter.tripType] : 'Ride'}</Text>
                 <Text className="text-sm text-muted">{r.touristFirstName} · {r.pickup}{r.destinationName ? ` to ${r.destinationName}` : ''}</Text>
                 <Text className="text-xs text-muted">Kadao pays you {pesoExact(r.feeShare)}. An hour before pickup it becomes your current trip.</Text>
+                <ChatButton thread={{ kind: 'ride', id: r.bookingId }} label={`Message ${r.touristFirstName}`} />
                 <Button title="Give back" variant="ghost" loading={busy === `give-${r.bookingId}`}
                   onPress={() => Alert.alert('Give this booked ride back?', 'It is offered to other drivers. More than 24 hours before pickup it does not count against you; later it counts as a cancel.', [
                     { text: 'Keep it', style: 'cancel' },

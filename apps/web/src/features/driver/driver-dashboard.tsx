@@ -26,6 +26,7 @@ import { DriverLocationSharing } from "./driver-location-sharing";
 import { DriverTripMap } from "./driver-trip-map";
 import { Loading, PageLoading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ChatToggle } from "@/features/chat/chat-panel";
 
 type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHome>>>;
 type Trip = NonNullable<Home["trip"]>;
@@ -438,6 +439,7 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
         </p>
       ) : null}
       <div className="mt-4"><ContactButtons phone={trip.touristPhone} who={trip.touristFirstName} /></div>
+      <div className="mt-3"><ChatToggle thread={{ kind: "ride", id: trip.bookingId }} label={`Message ${trip.touristFirstName}`} /></div>
       {!finishOnly && trip.status === "accepted" ? (
         trip.arrivedAt !== null
           ? <p role="status" className="mt-3 flex items-center gap-2 text-sm font-bold text-success"><CircleCheck size={16} aria-hidden /> {trip.touristFirstName} was told you arrived ({manilaDateTime(trip.arrivedAt)}).</p>

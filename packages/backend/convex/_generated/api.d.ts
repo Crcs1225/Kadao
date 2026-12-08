@@ -17,6 +17,7 @@ import type * as bookings from "../bookings.js";
 import type * as businessDashboard from "../businessDashboard.js";
 import type * as catalog from "../catalog.js";
 import type * as charterExtras from "../charterExtras.js";
+import type * as chat from "../chat.js";
 import type * as crons from "../crons.js";
 import type * as data from "../data.js";
 import type * as dispatch from "../dispatch.js";
@@ -92,6 +93,7 @@ declare const fullApi: ApiFromModules<{
   businessDashboard: typeof businessDashboard;
   catalog: typeof catalog;
   charterExtras: typeof charterExtras;
+  chat: typeof chat;
   crons: typeof crons;
   data: typeof data;
   dispatch: typeof dispatch;
