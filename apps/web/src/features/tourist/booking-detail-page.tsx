@@ -35,6 +35,8 @@ export function BookingDetailPage() {
   const { bookingId } = useParams<{ bookingId: Id<"bookings"> }>();
   const booking = useQuery(api.bookings.get, { bookingId });
   const cancel = useMutation(api.bookings.cancel);
+  const askOtherDriver = useMutation(api.bookings.askOtherDriver);
+  const [changing, setChanging] = useState(false);
   const logSos = useMutation(api.safety.logSos);
   const [message, setMessage] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -60,6 +62,21 @@ export function BookingDetailPage() {
       setMessage(errorText(e));
     } finally {
       setCancelling(false);
+    }
+  }
+
+  /** The one free switch to a different driver (booked rides, until 24 hours before pickup). */
+  async function onOtherDriver() {
+    if (!(await confirm({ title: "Ask for a different driver?", body: "Your driver is told, it is not held against them, and we find you another driver. You can do this once for this ride.", confirmLabel: "Find another driver" }))) return;
+    setChanging(true);
+    setMessage(null);
+    try {
+      await askOtherDriver({ bookingId });
+      setMessage("We are finding you another driver. What you paid stays the same.");
+    } catch (e) {
+      setMessage(errorText(e));
+    } finally {
+      setChanging(false);
     }
   }
 
@@ -204,6 +221,14 @@ export function BookingDetailPage() {
                 <Link href={`/dashboard/checkout/${bookingId}`} className={`${button.primary} w-full`}>
                   Pay {pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee
                 </Link>
+              ) : null}
+              {booking.otherDriver?.allowed ? (
+                <div className="space-y-2">
+                  <button type="button" disabled={changing} onClick={() => void onOtherDriver()} className={`${button.outline} w-full`}>
+                    {changing ? "Asking…" : "Ask for a different driver"}
+                  </button>
+                  <p className="text-xs text-muted">Free, once, until {manilaDateTime(booking.otherDriver.until)}.</p>
+                </div>
               ) : null}
               {charterCancel ? (
                 <p className="text-sm text-muted">

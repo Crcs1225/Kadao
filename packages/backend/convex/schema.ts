@@ -410,6 +410,10 @@ export default defineSchema({
      * again: only offers in rounds after this one count. Missing = 0.
      */
     reofferAfterRound: v.optional(v.number()),
+    /** Booked charter: a driver the tourist rode with before, asked first (decided 2026-12-08). */
+    requestedDriverId: v.optional(v.id("drivers")),
+    /** Booked charter: drivers the tourist asked not to drive this ride (the one free "another driver"). */
+    notDriverIds: v.optional(v.array(v.id("drivers"))),
     /** The settlement that paid the driver's share of this booking fee (driverSettlements). */
     feeShareSettlementId: v.optional(v.id("driverSettlements")),
     /** The tourist cancelled a booked charter late (after the free time): what the driver and Kadao kept. */

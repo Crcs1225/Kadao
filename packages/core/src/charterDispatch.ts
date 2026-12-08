@@ -56,6 +56,15 @@ export function charterOrder<T extends { upcoming: number; lastCharterAt: number
   return [...drivers].sort((a, b) => a.upcoming - b.upcoming || (a.lastCharterAt ?? 0) - (b.lastCharterAt ?? 0) || a.joinedAt - b.joinedAt);
 }
 
+/**
+ * The tourist may ask for a driver they rode with before (decided 2026-12-08): that driver is asked
+ * first, and fair order follows if they pass or do not fit.
+ */
+export function requestedFirst<T extends { driver: { _id: string } }>(order: readonly T[], requestedId: string | undefined): T[] {
+  const i = requestedId === undefined ? -1 : order.findIndex((c) => c.driver._id === requestedId);
+  return i < 0 ? [...order] : [order[i]!, ...order.slice(0, i), ...order.slice(i + 1)];
+}
+
 /** How long a driver has to answer: the short window for a ride soon, longer for one booked ahead. */
 export function charterAcceptWindowMs(pickupAt: number, now: number, queue: { acceptWindowSeconds: number; advanceAcceptMinutes: number }): number {
   return pickupAt - now > 3 * HOUR ? queue.advanceAcceptMinutes * MIN : queue.acceptWindowSeconds * 1000;

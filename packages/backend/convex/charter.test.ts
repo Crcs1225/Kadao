@@ -45,6 +45,24 @@ async function soleDriver(t: Awaited<ReturnType<typeof seededBackend>>, username
   return await signInAs(t, username);
 }
 
+/** Only these demo drivers are approved (tricycles), oldest account first in fair order. */
+async function onlyDrivers(t: Awaited<ReturnType<typeof seededBackend>>, usernames: string[]) {
+  return await t.run(async (ctx) => {
+    const ids: Record<string, Id<"drivers">> = {};
+    for (const d of await ctx.db.query("drivers").collect()) {
+      const profile = await ctx.db.get("profiles", d.profileId);
+      if (profile?.username && usernames.includes(profile.username)) {
+        await ctx.db.patch("drivers", d._id, { status: "approved", vehicle: "tricycle" });
+        ids[profile.username] = d._id;
+      } else if (d.status === "approved") await ctx.db.patch("drivers", d._id, { status: "pending" });
+    }
+    return ids;
+  });
+}
+
+const openOfferFor = (t: Awaited<ReturnType<typeof seededBackend>>, bookingId: string) =>
+  t.run(async (ctx) => (await ctx.db.query("offers").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId as Id<"bookings">)).collect()).find((o) => o.response === null) ?? null);
+
 describe("private charter rides", () => {
   it("prices one-way by road distance from the rate card, and two-way as both ways", async () => {
     const t = await seededBackend();
@@ -210,6 +228,68 @@ describe("private charter rides", () => {
       });
       await tourist.mutation(api.bookings.cancel, { bookingId });
     }
+  });
+
+  it("the tourist may ask for a driver they rode with before, who is asked first", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const ids = await onlyDrivers(t, ["driver01", "driver02"]);
+    // Never rode with driver02: cannot ask for them.
+    const input = { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" } as const;
+    const q = await quoteFor(tourist, input);
+    const args = { ...input, pickupAt: Date.now() + 30 * HOUR, expected: { rateVersion: q.rateVersion, settingsVersion: q.settingsVersion, total: q.total } };
+    expect(await tourist.query(api.bookings.pastDrivers, { vehicle: "tricycle" })).toEqual([]);
+    await expect(tourist.mutation(api.bookings.createCharter, { ...args, requestDriverId: ids.driver02 })).rejects.toThrow(/driver_not_requestable/);
+
+    // A completed ride with driver02: now they can be asked for, and get the first offer.
+    const past = await book(tourist, input);
+    await t.run((ctx) => ctx.db.patch("bookings", past.bookingId as Id<"bookings">, { status: "completed", driverId: ids.driver02 }));
+    expect(await tourist.query(api.bookings.pastDrivers, { vehicle: "tricycle" })).toMatchObject([{ driverId: ids.driver02 }]);
+    expect(await tourist.query(api.bookings.pastDrivers, { vehicle: "car" })).toEqual([]);
+    const bookingId = await tourist.mutation(api.bookings.createCharter, { ...args, requestDriverId: ids.driver02 });
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+    expect(await openOfferFor(t, bookingId)).toMatchObject({ driverId: ids.driver02 });
+    // driver02 passes: fair order follows.
+    const driver02 = await signInAs(t, "driver02");
+    const offer = (await driver02.query(api.dispatch.driverHome, { onDate: today() })).offer!;
+    await driver02.mutation(api.dispatch.respond, { offerId: offer.offerId, accept: false });
+    expect(await openOfferFor(t, bookingId)).toMatchObject({ driverId: ids.driver01 });
+  });
+
+  it("the tourist may ask once, free, for a different driver until 24 hours before pickup", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const ids = await onlyDrivers(t, ["driver01", "driver02"]);
+    const strikes = () => t.run(async (ctx) => (await ctx.db.query("tripEvents").collect()).filter((e) => e.type === "driver_cancelled").length);
+    const acceptBy = async (bookingId: string) => {
+      const offer = (await openOfferFor(t, bookingId))!;
+      const name = offer.driverId === ids.driver01 ? "driver01" : "driver02";
+      const driver = await signInAs(t, name);
+      await driver.mutation(api.dispatch.respond, { offerId: offer._id, accept: true });
+      return offer.driverId;
+    };
+
+    const { bookingId } = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, Date.now() + 48 * HOUR);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+    const first = await acceptBy(bookingId);
+    expect((await tourist.query(api.bookings.get, { bookingId })).otherDriver).toMatchObject({ allowed: true, used: false });
+    await tourist.mutation(api.bookings.askOtherDriver, { bookingId });
+    expect(await strikes()).toBe(0);
+    expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("offering");
+    // The first driver is never asked again for this ride; the other one is.
+    const next = (await openOfferFor(t, bookingId))!;
+    expect(next.driverId).not.toBe(first);
+    await acceptBy(bookingId);
+    // Only once.
+    expect((await tourist.query(api.bookings.get, { bookingId })).otherDriver).toMatchObject({ allowed: false, used: true });
+    await expect(tourist.mutation(api.bookings.askOtherDriver, { bookingId })).rejects.toThrow(/cannot_change_driver/);
+
+    // Within 24 hours of pickup it is not offered.
+    const soon = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, Date.now() + 5 * HOUR);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId: soon.bookingId, method: "gcash" });
+    await acceptBy(soon.bookingId);
+    expect((await tourist.query(api.bookings.get, { bookingId: soon.bookingId })).otherDriver).toMatchObject({ allowed: false });
+    await expect(tourist.mutation(api.bookings.askOtherDriver, { bookingId: soon.bookingId })).rejects.toThrow(/cannot_change_driver/);
   });
 
   it("is offered only to drivers with the vehicle booked", async () => {

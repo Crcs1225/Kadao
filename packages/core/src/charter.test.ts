@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { charterExtrasAmount, charterFare, DEFAULT_RATE_CARD, oneWayFare, quoteCharter, rateCardProblems, roadKm, RateCardError } from "./charter";
+import { requestedFirst } from "./charterDispatch";
 import { driverFeeShareOf } from "./sales";
 import { pesos } from "./money";
 
@@ -60,4 +61,11 @@ describe("private charter pricing", () => {
     expect(() => charterExtrasAmount(day, { waitingMinutes: 0, overtimeMinutes: 0, extraKm: 0 })).toThrow();
     expect(() => charterExtrasAmount({ tripType: "one_way" as const }, { waitingMinutes: 0, overtimeMinutes: 60, extraKm: 0 })).toThrow();
   });
+});
+
+it("puts a driver the tourist asked for first, keeping fair order for the rest", () => {
+  const order = [{ driver: { _id: "a" } }, { driver: { _id: "b" } }, { driver: { _id: "c" } }];
+  expect(requestedFirst(order, "c").map((x) => x.driver._id)).toEqual(["c", "a", "b"]);
+  expect(requestedFirst(order, undefined).map((x) => x.driver._id)).toEqual(["a", "b", "c"]);
+  expect(requestedFirst(order, "gone").map((x) => x.driver._id)).toEqual(["a", "b", "c"]);
 });

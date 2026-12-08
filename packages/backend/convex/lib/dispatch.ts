@@ -7,7 +7,7 @@
  *   - nobody is offered the same booking twice in a round; after queue.maxOfferRounds the
  *     booking is cancelled and the fee becomes credit
  */
-import { busyClash, CHARTER_DUE_MS, charterAcceptWindowMs, charterBusy, charterOrder, checkIn, decline, driverCancelsNeedReview, leave, resetSkips, type QueueState, type Rotation } from "@kadao/core";
+import { busyClash, CHARTER_DUE_MS, charterAcceptWindowMs, charterBusy, charterOrder, checkIn, requestedFirst, decline, driverCancelsNeedReview, leave, resetSkips, type QueueState, type Rotation } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import { internal } from "../_generated/api";
@@ -126,7 +126,7 @@ export async function activeBookingForDriver(ctx: QueryCtx, driverId: Id<"driver
 }
 
 /** Driver records call a motorcycle a "motorbike"; charters use the rate card's names. */
-const DRIVER_VEHICLE = { tricycle: "tricycle", motorcycle: "motorbike", car: "car" } as const;
+export const DRIVER_VEHICLE = { tricycle: "tricycle", motorcycle: "motorbike", car: "car" } as const;
 
 /** A charter goes only to a driver with the vehicle the tourist booked. */
 export function driverFitsBooking(driver: Doc<"drivers">, booking: Doc<"bookings">) {
@@ -136,6 +136,7 @@ export function driverFitsBooking(driver: Doc<"drivers">, booking: Doc<"bookings
 async function canReceiveOffers(ctx: QueryCtx, driverId: Id<"drivers">, booking: Doc<"bookings">) {
   const d = await ctx.db.get("drivers", driverId);
   if (!d || d.tenantId !== booking.tenantId || d.status !== "approved" || !driverFitsBooking(d, booking)) return false;
+  if (booking.notDriverIds?.includes(driverId)) return false;
   const p = await ctx.db.get("profiles", d.profileId);
   if (!p || p.tenantId !== booking.tenantId || p.suspended || p.activeRole !== "driver") return false;
   const report = await ctx.db.query("reports").withIndex("by_reporterId_and_driverId_and_serious", (q) =>
@@ -263,7 +264,8 @@ async function offerBookedCharter(ctx: MutationCtx, booking: BookedCharter, now:
     if (!(await canReceiveOffers(ctx, d._id, booking))) continue;
     candidates.push({ driver: d, upcoming: (await upcomingCharters(ctx, d._id, now)).length, lastCharterAt: d.lastCharterAt ?? null, joinedAt: d._creationTime });
   }
-  const order = charterOrder(candidates);
+  // A driver the tourist asked for goes first; fair order follows (decided 2026-12-08).
+  const order = requestedFirst(charterOrder(candidates), booking.requestedDriverId);
   let round = live.reduce((m, o) => Math.max(m, o.round), base + 1);
   for (; round <= base + config.queue.maxOfferRounds; round++) {
     const asked = new Set<string>(live.filter((o) => o.round === round).map((o) => o.driverId));
@@ -280,7 +282,8 @@ async function offerBookedCharter(ctx: MutationCtx, booking: BookedCharter, now:
         expiresAt: now + window, response: null, acceptedByDispatcherId: null, advance: true,
       });
       await ctx.scheduler.runAfter(window, internal.dispatch.expireOffer, { offerId });
-      await notifyDriver(ctx, driver, "Booked ride for you", `A ${booking.charter.tripType.replace("_", "-")} ride on ${manilaWhen(booking.pickupAt)}. Answer within ${Math.round(window / 60_000) || 1} min.`, booking._id);
+      const askedForYou = driver._id === booking.requestedDriverId ? " A passenger you drove before asked for you." : "";
+      await notifyDriver(ctx, driver, "Booked ride for you", `A ${booking.charter.tripType.replace("_", "-")} ride on ${manilaWhen(booking.pickupAt)}. Answer within ${Math.round(window / 60_000) || 1} min.${askedForYou}`, booking._id);
       return;
     }
     // A fitting driver is answering another offer: ask again when that offer has run out.

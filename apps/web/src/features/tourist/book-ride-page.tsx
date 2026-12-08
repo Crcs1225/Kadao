@@ -48,6 +48,7 @@ export function BookRidePage() {
   const [date, setDate] = useState(() => manilaToday());
   const [time, setTime] = useState("");
   const [returnTime, setReturnTime] = useState("");
+  const [askFor, setAskFor] = useState("");
   const [activePicker, setActivePicker] = useState<"pickup" | "dropoff">("dropoff");
   const [showMap, setShowMap] = useState(false);
   // The page's own "now", captured once (React renders must not read the clock).
@@ -66,6 +67,9 @@ export function BookRidePage() {
   const validRoute = !!from && (!needsDropoff || (!!to && from.id !== to.id));
   const quote = useQuery(api.rideRates.quote, validRoute ? { tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}) } : "skip");
   const priced = quote && !("unavailable" in quote) ? quote : null;
+  // Drivers the tourist rode with before: they may ask for one, who is asked first (decided 2026-12-08).
+  const pastDrivers = useQuery(api.bookings.pastDrivers, { vehicle });
+  const requested = pastDrivers?.find((d) => d.driverId === askFor);
 
   const card_ = rates?.card;
   const minLead = card_?.minLeadMinutes ?? 120;
@@ -89,6 +93,7 @@ export function BookRidePage() {
       const bookingId = await createCharter({
         vehicle, tripType: trip, from: from.id, ...(needsDropoff && to ? { to: to.id } : {}),
         pickupAt, ...(trip === "two_way" ? { returnAt } : {}),
+        ...(requested ? { requestDriverId: requested.driverId } : {}),
         expected: { rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, total: priced.total },
       });
       router.push(`/dashboard/checkout/${bookingId}`);
@@ -183,6 +188,18 @@ export function BookRidePage() {
                   </label>
                 ) : null}
               </div>
+              {pastDrivers && pastDrivers.length > 0 ? (
+                <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
+                  Driver
+                  <select className={input} value={requested ? askFor : ""} onChange={(e) => setAskFor(e.target.value)}>
+                    <option value="">Any available driver</option>
+                    {pastDrivers.map((d) => (
+                      <option key={d.driverId} value={d.driverId}>{d.name}, your driver on {new Date(d.lastRideAt).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric" })}</option>
+                    ))}
+                  </select>
+                  <span className="text-xs font-semibold text-muted">{requested ? `${requested.name} is asked first. If they can't make it, the next available driver takes your ride.` : "You can ask for a driver you rode with before."}</span>
+                </label>
+              ) : null}
               <p className="text-sm text-muted">Manila time. Book at least {minLead >= 60 ? `${minLead / 60} hour${minLead === 60 ? "" : "s"}` : `${minLead} minutes`} ahead{card_ ? `, up to ${card_.bookAheadDays} days` : ""}. We find your driver as soon as you pay and tell you who is coming.</p>
             </fieldset>
           ) : <Loading label="Loading…" />}

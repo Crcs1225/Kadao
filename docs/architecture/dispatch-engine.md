@@ -33,6 +33,11 @@ Private charters (2026-12-07) are booked ahead and paid in full. So that drivers
 5. **The driver gives it back:** it is offered to other drivers again. Long before pickup (more than `freeCancelHours`, 24 h) it is not counted against the driver; later it is a `driver_cancelled` strike like any give-back.
 6. **The tourist cancels after a driver accepted:** free, with everything back, until `freeCancelHours` (24 h) before pickup. Later, the driver keeps `lateCancelPercent` (50%) of the fare, paid with their weekly earnings; Kadao keeps its booking fee; the rest is refunded (`bookings.lateCancel`). Before a driver accepts, cancelling is always free.
 
+7. **Asking for a driver (decided 2026-12-08):** when booking, the tourist may pick a driver they rode with before (a completed ride, same vehicle, not seriously reported by them; `bookings.pastDrivers`). That driver is asked first (`requestedFirst`); if they pass or do not fit, fair order follows. The driver is told a past passenger asked for them. Tourists never pick from a list of all drivers, so work is not piled onto a few.
+8. **A different driver:** once per ride, until `freeCancelHours` (24 h) before pickup, the tourist may ask for a different driver for free (`bookings.askOtherDriver`). The ride is offered again with fresh rounds, never to that driver (`notDriverIds`), and it is not counted against the driver.
+
+Rides are booked ahead only for now (decided 2026-12-08). "Ride now" with nearby drivers by GPS waits until payments confirm automatically.
+
 Resort pick-ups are charters for right now: they go to the terminal line like any ride.
 
 ## Offer lifecycle
