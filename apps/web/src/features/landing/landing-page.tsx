@@ -201,8 +201,8 @@ function Safety() {
               </div>
             </div>
             <div className="relative mt-4 max-w-[220px] -rotate-3 rounded-3xl bg-primary p-5 text-white shadow-2xl sm:absolute sm:-bottom-2 sm:-left-10 sm:mt-0">
-              <p className="mb-1 text-xs font-bold uppercase tracking-widest opacity-80">Fare</p>
-              <p className="text-lg font-bold">Cash to the driver, at the official rate</p>
+              <p className="mb-1 text-xs font-bold uppercase tracking-widest opacity-80">Price</p>
+              <p className="text-lg font-bold">Set by Kadao, paid online before the ride</p>
             </div>
           </div>
         </div>
@@ -213,9 +213,9 @@ function Safety() {
 
 const STEPS = [
   { title: "Pick where you're going", body: "See the full price before you book, and pay it online." },
-  { title: "Pay the booking fee", body: "Online with GCash or Maya. Credit from a cancelled trip is used first." },
-  { title: "Your driver accepts", body: "The next driver in the terminal line gets your ride, and you see who is coming." },
-  { title: "Ride and pay the fare", body: "Show your trip code to start. Pay the fare in cash when you arrive." },
+  { title: "Pay online", body: "The whole price with GCash or Maya. Credit from a cancelled trip is used first." },
+  { title: "Your driver accepts", body: "A driver takes your ride, even days ahead, and you see who is coming." },
+  { title: "Ride, no cash needed", body: "Show your trip code to start. The ride is private: no other passengers." },
 ] as const;
 
 function HowItWorks() {
@@ -224,7 +224,7 @@ function HowItWorks() {
       <div className="mx-auto max-w-7xl">
         <div className="mb-14 max-w-xl">
           <h2 className="mb-4 text-3xl font-extrabold tracking-tight sm:text-4xl">How a ride works</h2>
-          <p className="text-muted">Four steps, with the money rule kept simple: only the booking fee is paid online.</p>
+          <p className="text-muted">Four steps, with the money rule kept simple: you pay Kadao online, the driver collects nothing.</p>
         </div>
         <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           {STEPS.map((s, i) => (

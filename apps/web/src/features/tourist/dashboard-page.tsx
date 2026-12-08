@@ -161,7 +161,7 @@ export function DashboardPage() {
             <div className="rounded-[1.75rem] bg-gradient-to-br from-blue-700 to-violet-700 p-5 text-white sm:p-6">
               <p className="text-xs font-bold uppercase tracking-widest text-white/90">Total credits</p>
               <p className="mt-1 break-words text-3xl font-extrabold tabular-nums">{credit === undefined ? "…" : pesoExact(credit)}</p>
-              <p className="mt-4 text-xs text-white/90">Applied to your next booking fee.</p>
+              <p className="mt-4 text-xs text-white/90">Used first on your next booking.</p>
               <Link href="/dashboard/wallet" className="mt-3 inline-flex min-h-11 items-center rounded-2xl bg-white/20 px-4 text-sm font-bold text-white hover:bg-white/30">Open wallet: history and cash-out</Link>
             </div>
             <section aria-labelledby="wallet-promos">

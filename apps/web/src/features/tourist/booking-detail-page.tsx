@@ -27,7 +27,7 @@ const HERO: Record<string, { icon: typeof Search; tone: string; title: string; b
   accepted: { icon: CheckCircle2, tone: "text-success", title: "Driver assigned", body: "Your driver is on the way. Show your trip code to start." },
   in_progress: { icon: CheckCircle2, tone: "text-primary", title: "On your trip", body: "Enjoy Bolinao! Use SOS if you need help." },
   completed: { icon: CheckCircle2, tone: "text-success", title: "Trip completed", body: "Thanks for riding with Kadao." },
-  cancelled: { icon: XCircle, tone: "text-faint", title: "Booking cancelled", body: "Any paid booking fee was added to your credit." },
+  cancelled: { icon: XCircle, tone: "text-faint", title: "Booking cancelled", body: "Anything you paid went back to how you paid it, or to your Kadao credit if you chose that." },
   no_show: { icon: XCircle, tone: "text-danger", title: "Marked as no-show", body: "Contact the Kadao admin if this is wrong." },
 };
 
@@ -209,7 +209,8 @@ export function BookingDetailPage() {
               fare={booking.quote.fare}
               bookingFee={booking.quote.bookingFee}
               total={booking.quote.total}
-              overtime={booking.overtime?.status === "confirmed" ? booking.overtime.amount : 0}
+              overtime={(booking.overtime?.status === "confirmed" ? booking.overtime.amount : 0) + (booking.extras?.status === "confirmed" ? booking.extras.amount : 0)}
+              prepaid={booking.quote.prepaid === true}
               note={false}
             />
             {booking.payment && booking.status !== "cancelled" ? (
@@ -220,7 +221,7 @@ export function BookingDetailPage() {
                 <CreditCard size={16} className="shrink-0" aria-hidden />
                 {booking.payment.method === "resort"
                   ? "Pick-up booked and paid by your resort"
-                  : `Booking fee paid${booking.payment.method === "credit" ? " with credit" : ` via ${booking.payment.method === "gcash" ? "GCash" : "Maya"}`}`}{" "}
+                  : `${booking.quote.prepaid ? "Paid in full" : "Booking fee paid"}${booking.payment.method === "credit" ? " with credit" : ` via ${booking.payment.method === "gcash" ? "GCash" : "Maya"}`}`}{" "}
                 · Ref {booking.payment.reference}
               </p>
             ) : null}
@@ -230,7 +231,7 @@ export function BookingDetailPage() {
             <section className={`${card} space-y-3`}>
               {booking.status === "pending_payment" ? (
                 <Link href={`/dashboard/checkout/${bookingId}`} className={`${button.primary} w-full`}>
-                  Pay {pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee
+                  {booking.quote.prepaid ? `Pay ${pesoExact(booking.quote.total)}` : `Pay ${pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee`}
                 </Link>
               ) : null}
               {booking.otherDriver?.allowed ? (
