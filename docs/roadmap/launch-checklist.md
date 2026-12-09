@@ -165,7 +165,7 @@ What Kadao still needs besides the payment gateway (C-08). Code items are built 
 | R-11 | Guide screens and SOS on guided tours in the phone app | P2-01, P2-02 | ✅ 2026-12-10: guide home (requests, upcoming tours, open days, earnings) and SOS; profile, rates and certificate stay on the web |
 | R-12 | Filipino translation, the driver app first | P2-09 | ☐ |
 | R-13 | `https://` app links for sign-in and shared bookings | D-06, SEC-08 | ☐ |
-| R-14 | Weekly pilot report: rides, cancellations, ratings, driver earnings, complaints | P1-18 | ☐ |
+| R-14 | Weekly pilot report: rides, cancellations, ratings, driver earnings, complaints | P1-18 | ✅ 2026-12-10: Admin → Weekly Report (Gate 1 measures vs targets, trips, driver earnings, reports, SOS; CSV and print) |
 | R-15 | Security review before money and personal data grow | P1-19, SEC-07 | ☐ |
 
 **Later:** iPhone App Store (C-07), vehicle rentals and open driver sign-up, more towns, the accountant console page, restaurant console styling.

@@ -298,6 +298,8 @@ Goal: find what breaks before building more.
 - TC-P1-18-01 [auto] Given seeded offers (8 accepted in window of 10), then acceptance rate shows 80 %.
 - TC-P1-18-02 [manual] Given week 1 data, then the report is produced in < 10 minutes.
 
+**Status (2026-12-10).** Done: Admin → **Weekly Report** (`/admin/weekly-report`, `convex/weeklyReport.ts`) shows one pay week (Monday to Sunday) against the Gate 1 targets: offers accepted in the window (TC-P1-18-01 via `pilotMetrics`), completion, rating, returning tourists, complaints confirmed and open serious incidents; plus trips, Kadao revenue, driver earnings per active driver (to compare with the drivers' own baseline, AC3), reports by category and SOS. CSV download and print.
+
 ## P1-19 Launch readiness
 
 **AC**
