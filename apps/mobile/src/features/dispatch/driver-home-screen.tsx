@@ -13,7 +13,7 @@ import { Avatar, Badge, Button, Card, Chip, Input, Label, RatingPill, Screen, Te
 import { ContactButtons } from '@/features/booking/contact-buttons';
 import { TripMap } from '@/features/booking/trip-map';
 import { forgetThisPhone } from '@/lib/push';
-import { errorMessage, pesoExact } from '@/lib/format';
+import { errorMessage, peso, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 import { TRIP_LABEL } from '@kadao/core';
 
@@ -364,8 +364,8 @@ function DriverHome() {
           <Label>Today</Label>
           <View className="flex-row gap-3">
             <Stat label="Trips" value={String(home.today.trips)} />
-            <Stat label="Cash fares" value={pesoExact(home.today.cashFares)} />
-            <Stat label="Fee share" value={pesoExact(home.today.feeShare)} />
+            <Stat label="Cash fares" value={peso(home.today.cashFares)} />
+            <Stat label="Fee share" value={peso(home.today.feeShare)} />
           </View>
           <Text className="text-xs text-muted">Kadao pays what it owes you every week.</Text>
         </Card>
@@ -409,7 +409,8 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View className="flex-1 rounded-2xl bg-cream p-3">
       <Label>{label}</Label>
-      <Text weight="extrabold" className="mt-1 text-lg">
+      {/* One line: three tiles share a phone's width, so a long amount shrinks instead of wrapping. */}
+      <Text weight="extrabold" className="mt-1 text-lg" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
         {value}
       </Text>
     </View>
