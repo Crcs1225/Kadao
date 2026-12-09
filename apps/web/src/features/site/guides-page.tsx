@@ -20,13 +20,13 @@ const GETTING_AROUND = [
   },
   {
     icon: Banknote,
-    title: "Know the fare first",
-    body: "Fares come from the table the LGU approved. You see the fare before you book, and you pay exactly that in cash when you arrive.",
+    title: "Know the price first",
+    body: "Kadao sets one price per kilometre for everyone. You see the full price before you book, and a booked ride keeps that price.",
   },
   {
     icon: Wallet,
-    title: "Only the fee is online",
-    body: "The small booking fee is paid with GCash or Maya. If you cancel before a driver accepts, it goes back to your GCash or Maya (or to Kadao credit, if you prefer).",
+    title: "Pay online, no cash",
+    body: "You pay the whole ride with GCash or Maya when you book, so there is no haggling or change to count. Cancel in time and it goes back to your GCash or Maya (or to Kadao credit, if you prefer).",
   },
   {
     icon: Hash,

@@ -8,7 +8,7 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 | ID | Task | Depends | Status |
 | --- | --- | --- | --- |
 | P2-01 | Guides: onboarding, certificate verification, profile | Gate 1 | **Done early (web, demo)**: guide dashboard `/guide`, admin Guides tab, daily expiry notice. Mobile app screens still Todo |
-| P2-02 | Guide booking, availability, photographer-assistant | P2-01 | **Done early (web, demo)**: availability calendar, rates, requests with itinerary, ratings and replies. Mobile (tourist, 2026-12-01): guide directory, profile and request, your guide tours with cancel and rating. Todo: reports and SOS for guided tours, guide-side mobile screens |
+| P2-02 | Guide booking, availability, photographer-assistant | P2-01 | **Done early (web, demo)**: availability calendar, rates, requests with itinerary, ratings and replies. Mobile (tourist, 2026-12-01): guide directory, profile and request, your guide tours with cancel and rating. Guide-side mobile screens and guide SOS done 2026-12-10 (requests, upcoming tours, open days, earnings). Todo: reports for guided tours |
 | P2-03 | Advance bookings with deposit and advance rotation | Gate 1 | Todo |
 | P2-04 | Online resort booking and deposits (verified only) | P2-03 | **Partly done early (web, demo)**: request, the place confirms, then the guest pays the place's own deposit % plus Kadao's fee (mock gateway). Decision (2026-11-30): request-then-confirm instead of instant booking until availability is trusted. Cancellation after the deposit waits for Q22 |
 | P2-05 | Cancellation fallback: reopen, tourist picks, nearest near pick-up | Gate 1 | Todo |

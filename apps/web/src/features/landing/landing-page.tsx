@@ -110,7 +110,7 @@ const SERVICES = [
     id: "drivers",
     icon: Users,
     title: "Fair for drivers",
-    body: "Bookings go around the terminal line in turn. Drivers without a smartphone get offers through the dispatcher.",
+    body: "Bookings go to online drivers in turn. Drivers without a smartphone get offers through the dispatcher.",
     tint: "bg-[#FFE8EE]",
     href: "/about",
     cta: "How Kadao works",

@@ -5,18 +5,18 @@ import { commonsUrl, SPOT_PHOTO_CREDITS } from "./photo-credits";
 import { Band, PageHero } from "./site-parts";
 
 const WHO = [
-  { icon: Users, title: "Visitors", body: "Book rides and tours at the official fare, check resorts, and keep an SOS button on every trip." },
+  { icon: Users, title: "Visitors", body: "Book private rides and tours at a clear price, check resorts, and keep an SOS button on every trip." },
   { icon: Car, title: "Independent drivers", body: "Verified drivers under contract with Kadao. Bookings go around the driver line in turn, with free skips each day; drivers without a smartphone are served by a dispatcher." },
   { icon: Building2, title: "Resorts and stays", body: "Receive booking requests and deposits, manage rooms and promos, and request a driver pick-up for a guest on check-in day." },
   { icon: UtensilsCrossed, title: "Restaurants", body: "Take paid pre-orders for dine-in, pickup or delivery with your own riders, and event-place inquiries." },
   { icon: UserCheck, title: "Local guides", body: "LGU-certified guides set their own rates and days, and get tour requests from visitors." },
-  { icon: Landmark, title: "The LGU", body: "A read-only view of approved fares, resort permits, incidents and booking totals. No tourist names or contacts." },
+  { icon: Landmark, title: "The LGU", body: "A read-only view of ride rates, Kadao fees, resort permits, incidents and booking totals. No tourist names or contacts." },
 ] as const;
 
 const MISSION = [
   "Make local travel simple: book rides, stays, food and guides in one place, at fair and transparent prices.",
   "Give local businesses, drivers and guides modern tools to grow, starting with Bolinao.",
-  "Help LGUs regulate tourism with approved fares, verified businesses and clear data.",
+  "Help LGUs oversee tourism with published prices, verified businesses and clear data.",
   "Expand to more municipalities and cities, each run with its own community.",
 ] as const;
 
@@ -33,8 +33,8 @@ const AUDIENCES = [
 ] as const;
 
 const PRINCIPLES = [
-  { icon: Scale, title: "Official fares only", body: "Fares come from versioned tables with an LGU approval reference. Every booking keeps the fare it was quoted." },
-  { icon: Users, title: "Fair to every driver", body: "The rotation is enforced on the server. No driver can jump the line, and timeouts move the booking to the next driver." },
+  { icon: Scale, title: "Clear prices", body: "Kadao publishes one per-kilometre rate card for each kind of vehicle. Every booking keeps the price it was quoted." },
+  { icon: Users, title: "Fair to every driver", body: "The rotation is enforced on the server. No driver can jump the turn order, and timeouts move the booking to the next driver." },
   { icon: ShieldCheck, title: "Safety first", body: "Verified drivers, trip codes, SOS, and reports that pause a driver until reviewed." },
   { icon: Lock, title: "Privacy by default", body: "Drivers and resorts see only a first name. Precise SOS locations are deleted after 30 days." },
 ] as const;
@@ -52,7 +52,7 @@ const ROADMAP = [
     title: "Pilot in Bolinao",
     when: "Jan – Feb 2027",
     status: "next",
-    items: ["Real GCash and Maya payments", "Sign-in by phone, offline trips, Android release", "One terminal with 15–20 drivers for a month"],
+    items: ["Real GCash and Maya payments", "Sign-in by phone, offline trips, Android release", "15–20 drivers in Bolinao for a month"],
   },
   {
     phase: "Phase 2",
@@ -185,7 +185,7 @@ export function AboutPage() {
             <p className="text-xs font-bold uppercase tracking-widest opacity-80">Status</p>
             <p className="mt-2 text-2xl font-extrabold">Working demo, pilot next</p>
             <p className="mt-3 text-white/85">
-              Everything on this site works today as a demo, with sample data and demo payments. The pilot runs one terminal in Bolinao once the LGU permits are in place. Bolinao is the first town; the platform is built so other towns can join later.
+              Everything on this site works today as a demo, with sample data and demo payments. The pilot runs in Bolinao once the LGU permits are in place. Bolinao is the first town; the platform is built so other towns can join later.
             </p>
           </div>
           <div className="rounded-[2rem] border border-line bg-cream p-8">

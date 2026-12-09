@@ -87,7 +87,7 @@ export function LivePage() {
               <p className="text-sm text-muted">From {r.pickupName}{r.dropoffName ? ` to ${r.dropoffName}` : ""}</p>
               {r.driverName ? <p className="text-sm text-ink">{r.driverName} · {r.vehicle} · plate <span className="font-mono font-bold">{r.plate}</span></p> : null}
               {r.tripCode ? <p className="rounded-2xl bg-primary-soft p-3 text-sm font-bold text-ink">Trip code: <span className="font-mono text-lg tracking-widest text-primary">{r.tripCode}</span> · give it to your driver to start</p> : null}
-              <p className="text-xs text-muted">{r.status === "offering" ? "Drivers in the line are being asked in turn." : isFreshPoint(r.driver, now) ? "Driver location is live on the map." : "Waiting for the driver's location."}</p>
+              <p className="text-xs text-muted">{r.status === "offering" ? "Online drivers are being asked in turn." : isFreshPoint(r.driver, now) ? "Driver location is live on the map." : "Waiting for the driver's location."}</p>
               <Link href={`/dashboard/bookings/${r.bookingId}`} className="text-sm font-bold text-primary underline">Trip details</Link>
             </li>
           ))}

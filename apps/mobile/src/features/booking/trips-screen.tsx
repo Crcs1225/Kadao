@@ -10,6 +10,7 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { Badge, Card, Chip, EmptyState, Screen, Text } from '@/components/ui';
 import { pesoExact, shortDateTime } from '@/lib/format';
 import { pickupTimeLabel } from '@/lib/time';
+import { useT } from '@/lib/i18n';
 
 type Tab = 'all' | 'upcoming' | 'completed' | 'cancelled';
 const UPCOMING = new Set(['pending_payment', 'offering', 'accepted', 'in_progress']);
@@ -27,6 +28,7 @@ const STATUS: Record<string, { label: string; tone: 'primary' | 'success' | 'war
 
 /** Draft 06 — Trip History. */
 export function TripsScreen() {
+  const t = useT();
   const bookings = useQuery(api.bookings.mine, {});
   const [tab, setTab] = useState<Tab>('all');
 
@@ -37,7 +39,7 @@ export function TripsScreen() {
   return (
     <Screen>
       <Text weight="extrabold" className="px-6 pt-6 text-2xl tracking-tight">
-        Trip History
+        {t("Trip History")}
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-6 py-5">
         {(['all', 'upcoming', 'completed', 'cancelled'] as const).map((t) => (
@@ -47,7 +49,7 @@ export function TripsScreen() {
       {!bookings ? (
         <ActivityIndicator color={colors.primary} />
       ) : rows.length === 0 ? (
-        <EmptyState title="No trips here yet" body="Book a private ride from Home." />
+        <EmptyState title={t("No trips here yet")} body="Book a private ride from Home." />
       ) : (
         <View className="gap-4 px-6">
           {rows.map((b) => {

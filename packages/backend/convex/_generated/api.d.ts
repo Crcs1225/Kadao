@@ -21,6 +21,7 @@ import type * as chat from "../chat.js";
 import type * as crons from "../crons.js";
 import type * as data from "../data.js";
 import type * as dispatch from "../dispatch.js";
+import type * as driverPapers from "../driverPapers.js";
 import type * as driverSettlements from "../driverSettlements.js";
 import type * as favorites from "../favorites.js";
 import type * as fees from "../fees.js";
@@ -56,6 +57,7 @@ import type * as me from "../me.js";
 import type * as media from "../media.js";
 import type * as myBookings from "../myBookings.js";
 import type * as notifications from "../notifications.js";
+import type * as opsWatch from "../opsWatch.js";
 import type * as payouts from "../payouts.js";
 import type * as push from "../push.js";
 import type * as refunds from "../refunds.js";
@@ -72,10 +74,12 @@ import type * as rideRates from "../rideRates.js";
 import type * as safety from "../safety.js";
 import type * as sales from "../sales.js";
 import type * as seed from "../seed.js";
+import type * as sms from "../sms.js";
 import type * as stayRefunds from "../stayRefunds.js";
 import type * as touristDrivers from "../touristDrivers.js";
 import type * as tours from "../tours.js";
 import type * as users from "../users.js";
+import type * as weeklyReport from "../weeklyReport.js";
 
 import type {
   ApiFromModules,
@@ -97,6 +101,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   data: typeof data;
   dispatch: typeof dispatch;
+  driverPapers: typeof driverPapers;
   driverSettlements: typeof driverSettlements;
   favorites: typeof favorites;
   fees: typeof fees;
@@ -132,6 +137,7 @@ declare const fullApi: ApiFromModules<{
   media: typeof media;
   myBookings: typeof myBookings;
   notifications: typeof notifications;
+  opsWatch: typeof opsWatch;
   payouts: typeof payouts;
   push: typeof push;
   refunds: typeof refunds;
@@ -148,10 +154,12 @@ declare const fullApi: ApiFromModules<{
   safety: typeof safety;
   sales: typeof sales;
   seed: typeof seed;
+  sms: typeof sms;
   stayRefunds: typeof stayRefunds;
   touristDrivers: typeof touristDrivers;
   tours: typeof tours;
   users: typeof users;
+  weeklyReport: typeof weeklyReport;
 }>;
 
 /**

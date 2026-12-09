@@ -41,7 +41,7 @@ function FareQuoteForm() {
         <div className="flex-1 rounded-2xl border border-line bg-white p-4">
           <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-faint">Pickup</p>
           <p className="flex items-center gap-2 text-sm font-medium text-ink">
-            <MapPin size={16} className="shrink-0 text-primary" aria-hidden /> {list?.from ?? "Terminal"}
+            <MapPin size={16} className="shrink-0 text-primary" aria-hidden /> {list?.from ?? "Town center"}
           </p>
         </div>
         <label className="flex-1 rounded-2xl border border-line bg-white p-4 focus-within:ring-2 focus-within:ring-primary/20">

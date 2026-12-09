@@ -293,6 +293,32 @@ describe("D-09 safety", () => {
     expect(await rideLine(t)).toEqual(["driver01"]);
   });
 
+  it("R-06 a lost item tells the driver and the admins; the admin's reply reaches the tourist on the booking", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await driverOnDuty(t);
+    const bookingId = await payRide(tourist);
+    await completeTrip(t, driver, tourist, bookingId);
+    await tourist.mutation(api.safety.createReport, { bookingId, category: "lost_item", text: "Black umbrella on the back seat.", photoId: null });
+    expect((await tourist.query(api.bookings.get, { bookingId })).myReport).toMatchObject({ category: "lost_item", status: "open", reply: null });
+    const titles = async () => await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).map((n) => n.title));
+    expect(await titles()).toEqual(expect.arrayContaining(["A passenger left something", "New report"]));
+    const admin = await signInAs(t, "admin");
+    const page = await admin.query(api.admin.reportPage, { paginationOpts: { numItems: 10, cursor: null }, kind: "incident" });
+    const report = page.page.find((r) => r.category === "lost_item")!;
+    expect(report).toMatchObject({ categoryLabel: "I left something in the vehicle", reply: null });
+    await expect(tourist.mutation(api.admin.resolveReport, { reportId: report._id, reply: "x" })).rejects.toThrow(/forbidden/);
+    await admin.mutation(api.admin.resolveReport, { reportId: report._id, reply: "The driver has it. He will bring it to your hotel at 6 PM." });
+    expect((await tourist.query(api.bookings.get, { bookingId })).myReport).toMatchObject({ status: "resolved", reply: "The driver has it. He will bring it to your hotel at 6 PM." });
+    expect(await titles()).toContain("Your report was reviewed");
+    // Money problems go to Disputes, not Incidents.
+    const second = await payRide(tourist, "falls");
+    await t.run(async (ctx) => { await ctx.db.patch("bookings", second, { status: "completed", driverId: (await ctx.db.get("bookings", bookingId))!.driverId }); });
+    await tourist.mutation(api.safety.createReport, { bookingId: second, category: "charge", text: "Charged twice.", photoId: null });
+    const disputes = await admin.query(api.admin.reportPage, { paginationOpts: { numItems: 10, cursor: null }, kind: "dispute" });
+    expect(disputes.page.map((r) => r.category)).toEqual(["charge"]);
+  });
+
   it("SOS is logged for the LGU even without a booking or location; a stranger's booking is not attached", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");

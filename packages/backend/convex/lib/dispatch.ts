@@ -7,7 +7,7 @@
  *   - nobody is offered the same booking twice in a round; after queue.maxOfferRounds the
  *     booking is cancelled and the fee becomes credit
  */
-import { busyClash, CHARTER_DUE_MS, charterAcceptWindowMs, charterBusy, charterOrder, checkIn, requestedFirst, decline, driverCancelsNeedReview, leave, resetSkips, type QueueState, type Rotation } from "@kadao/core";
+import { busyClash, CHARTER_DUE_MS, charterAcceptWindowMs, charterBusy, charterOrder, checkIn, requestedFirst, decline, driverCancelsNeedReview, leave, papersAllowOffers, resetSkips, type QueueState, type Rotation } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import { internal } from "../_generated/api";
@@ -137,6 +137,8 @@ export function driverFitsBooking(driver: Doc<"drivers">, booking: Doc<"bookings
 async function canReceiveOffers(ctx: QueryCtx, driverId: Id<"drivers">, booking: Doc<"bookings">) {
   const d = await ctx.db.get("drivers", driverId);
   if (!d || d.tenantId !== booking.tenantId || d.status !== "approved" || !driverFitsBooking(d, booking)) return false;
+  // R-07: a driver whose license or OR/CR expired gets no offers.
+  if (!papersAllowOffers(d.papers, localDate(Date.now()))) return false;
   if (booking.notDriverIds?.includes(driverId)) return false;
   const p = await ctx.db.get("profiles", d.profileId);
   if (!p || p.tenantId !== booking.tenantId || p.suspended || p.activeRole !== "driver") return false;

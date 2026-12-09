@@ -17,6 +17,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Defines the driver's background location task at load (expo-task-manager needs it in global scope).
 import '@/features/dispatch/driver-tracking';
 import { BackendProvider } from '@/lib/convex';
+import { LanguageProvider } from '@/lib/i18n';
 import { PushSetup } from '@/lib/push';
 
 SplashScreen.preventAutoHideAsync();
@@ -38,11 +39,13 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <LanguageProvider>
       <BackendProvider>
         <PushSetup />
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFF4F4' } }} />
       </BackendProvider>
+      </LanguageProvider>
     </SafeAreaProvider>
   );
 }

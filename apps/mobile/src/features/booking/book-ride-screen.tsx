@@ -15,6 +15,7 @@ import { useTenant } from '@/lib/session';
 import { manilaAt, pickupTimeLabel } from '@/lib/time';
 
 import { FareBreakdown } from './fare-breakdown';
+import { useT } from '@/lib/i18n';
 
 const TRIPS: { value: TripType; hint: string }[] = [
   { value: 'one_way', hint: 'Pickup to drop-off' },
@@ -31,6 +32,7 @@ const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? 'A
  * `to`: a place preselected from a deep link or the home screen.
  */
 export function BookRideScreen({ to: preselected }: { to?: string }) {
+  const t = useT();
   const { tenantSlug } = useTenant();
   const [vehicle, setVehicle] = useState<VehicleType>('tricycle');
   const [trip, setTrip] = useState<TripType>('one_way');
@@ -102,7 +104,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
   const unavailable = quote && 'unavailable' in quote ? codeMessage(quote.unavailable ?? '') : null;
   return (
     <Screen
-      header={<Header title="Book a private ride" />}
+      header={<Header title={t("Book a private ride")} />}
       footer={
         <View className="gap-2">
           {error ?? unavailable ? <Text className="text-sm text-danger">{error ?? unavailable}</Text> : null}
@@ -114,7 +116,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
         <Text className="text-sm text-muted">A driver and vehicle for you only, at Kadao&apos;s set price. Pay online before the ride; your driver takes no other passengers.</Text>
 
         <View>
-          <Label className="mb-3">Vehicle</Label>
+          <Label className="mb-3">{t("Vehicle")}</Label>
           <View className="flex-row flex-wrap gap-2">
             {VEHICLE_TYPES.map((type) => {
               const enabled = card?.vehicles[type].enabled ?? type === 'tricycle';
@@ -124,7 +126,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
         </View>
 
         <View>
-          <Label className="mb-3">Trip</Label>
+          <Label className="mb-3">{t("Trip")}</Label>
           <View className="flex-row flex-wrap gap-2">
             {TRIPS.map((t) => <Chip key={t.value} label={TRIP_LABEL[t.value]} selected={trip === t.value} onPress={() => { setTrip(t.value); if (t.value === 'half_day' || t.value === 'whole_day') setPicking('from'); }} />)}
           </View>
@@ -154,14 +156,14 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
         </View>
 
         <View>
-          <Label className="mb-3">Pickup day</Label>
+          <Label className="mb-3">{t("Pickup day")}</Label>
           <View className="flex-row flex-wrap gap-2">
             {days.map((d) => <Chip key={d} label={d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : pickupTimeLabel(manilaAt(d, 12, openedAt)).split(',')[0]!} selected={day === d} onPress={() => setDay(d)} />)}
           </View>
         </View>
 
         <View>
-          <Label className="mb-3">Pickup time</Label>
+          <Label className="mb-3">{t("Pickup time")}</Label>
           <View className="flex-row flex-wrap gap-2">
             {HOURS.map((h) => <Chip key={h} label={hourLabel(h)} selected={hour === h} disabled={manilaAt(day, h, openedAt) < openedAt + minLead * 60_000} onPress={() => setHour(h)} />)}
           </View>
@@ -169,7 +171,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
 
         {trip === 'two_way' ? (
           <View>
-            <Label className="mb-3">Way back</Label>
+            <Label className="mb-3">{t("Way back")}</Label>
             <View className="flex-row flex-wrap gap-2">
               {HOURS.filter((h) => hour === null || h > hour).map((h) => <Chip key={h} label={hourLabel(h)} selected={returnHour === h} onPress={() => setReturnHour(h)} />)}
             </View>
@@ -178,9 +180,9 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
 
         {pastDrivers && pastDrivers.length > 0 ? (
           <View>
-            <Label className="mb-3">Driver</Label>
+            <Label className="mb-3">{t("Driver")}</Label>
             <View className="flex-row flex-wrap gap-2">
-              <Chip label="Any available" selected={!requested} onPress={() => setAskFor(null)} />
+              <Chip label={t("Any available")} selected={!requested} onPress={() => setAskFor(null)} />
               {pastDrivers.map((d) => <Chip key={d.driverId} label={d.name} selected={requested?.driverId === d.driverId} onPress={() => setAskFor(d.driverId)} />)}
             </View>
             <Text className="mt-2 text-xs text-muted">{requested ? `${requested.name} is asked first. If they can't make it, the next available driver takes your ride.` : 'You can ask for a driver you rode with before.'}</Text>
@@ -189,15 +191,15 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
 
         {needsPhone ? (
           <Card className="gap-2">
-            <Label>Your mobile number</Label>
-            <Input placeholder="09XX XXX XXXX" keyboardType="phone-pad" autoComplete="tel" value={phone} onChangeText={setPhone} />
-            <Text className="text-xs text-muted">Your driver calls or texts you on it. It is shown to them only while your ride is on.</Text>
+            <Label>{t("Your mobile number")}</Label>
+            <Input placeholder={t("09XX XXX XXXX")} keyboardType="phone-pad" autoComplete="tel" value={phone} onChangeText={setPhone} />
+            <Text className="text-xs text-muted">{t("Your driver calls or texts you on it. It is shown to them only while your ride is on.")}</Text>
           </Card>
         ) : null}
 
         {priced ? (
           <Card>
-            <Label className="mb-2">Price</Label>
+            <Label className="mb-2">{t("Price")}</Label>
             <FareBreakdown prepaid fare={priced.fare} bookingFee={priced.bookingFee} total={priced.total} />
             {priced.terms.hours ? <Text className="mt-2 text-xs text-muted">Includes {priced.terms.hours} h and {priced.terms.includedKm} km.</Text> : null}
             {trip === 'two_way' && priced.terms.waitingFreeMinutes ? <Text className="mt-2 text-xs text-muted">The driver waits up to {priced.terms.waitingFreeMinutes} min free.</Text> : null}
