@@ -65,6 +65,7 @@ const MESSAGES: Record<string, string> = {
   invalid_certificate: "Enter the certificate number and a future expiry date.",
   invalid_clerk_identity: "We could not check your sign-in. Sign in again.",
   invalid_date: "Enter a valid date.",
+  papers_expired: "Your driver's license or OR/CR has expired. Show the renewed papers to Kadao to get offers again.",
   invalid_dates: "Check the dates and try again.",
   invalid_deposit_percent: "Use a whole number from 0 to 100.",
   invalid_event_deposit: "Enter the deposit in pesos (₱0 to ₱100,000).",

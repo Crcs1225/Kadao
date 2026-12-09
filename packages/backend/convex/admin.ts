@@ -1,4 +1,4 @@
-import { BOLINAO_PILOT, canBookOnline, certificateValid, guideListable, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
+import { BOLINAO_PILOT, canBookOnline, certificateValid, guideListable, isPapersDate, papersAllowOffers, papersStatus, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
 import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { cleanDriverDetails, driverDetailsArgs } from "./lib/driverDetails";
@@ -392,7 +392,8 @@ const matches = (search: string | undefined, ...values: (string | null)[]) => {
 
 async function driverRow(ctx: QueryCtx, d: Doc<"drivers">) {
   const p = await ctx.db.get("profiles", d.profileId);
-  return { _id: d._id, name: p?.name ?? "", username: p?.username ?? "", licenseNo: d.licenseNo ?? "", registrationNo: d.registrationNo ?? null, termsAccepted: d.termsAcceptedAt !== undefined, plate: d.plate, status: d.status, rating: d.rating, tripCount: d.tripCount, hasSmartphone: d.hasSmartphone };
+  return { papers: d.papers ? { licenseExpiresOn: d.papers.licenseExpiresOn, registrationExpiresOn: d.papers.registrationExpiresOn } : null, papersState: papersStatus(d.papers, localDate(Date.now())).state,
+    _id: d._id, name: p?.name ?? "", username: p?.username ?? "", licenseNo: d.licenseNo ?? "", registrationNo: d.registrationNo ?? null, termsAccepted: d.termsAcceptedAt !== undefined, plate: d.plate, status: d.status, rating: d.rating, tripCount: d.tripCount, hasSmartphone: d.hasSmartphone };
 }
 
 export const driverPage = query({
@@ -449,6 +450,26 @@ export const setDriverStatus = mutation({
     await ctx.db.patch("drivers", driver._id, { status: args.status });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.set_status", entity: "drivers", entityId: driver._id, detail: `${driver.status} -> ${args.status}` });
     if (args.status !== "approved") await takeDriverOffDuty(ctx, { ...driver, status: args.status });
+    return null;
+  },
+});
+
+/**
+ * R-07: record the license and OR/CR expiry dates after checking the papers. Renewed papers clear the
+ * reminders; expired ones take the driver offline at once.
+ */
+export const setDriverPapers = mutation({
+  args: { driverId: v.id("drivers"), licenseExpiresOn: v.string(), registrationExpiresOn: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const driver = await ctx.db.get("drivers", args.driverId);
+    if (!driver || driver.tenantId !== me.tenantId) throw new ConvexError({ code: "driver_not_found" });
+    if (!isPapersDate(args.licenseExpiresOn) || !isPapersDate(args.registrationExpiresOn)) throw new ConvexError({ code: "invalid_date" });
+    const papers = { licenseExpiresOn: args.licenseExpiresOn, registrationExpiresOn: args.registrationExpiresOn, checkedBy: me._id, checkedAt: Date.now() };
+    await ctx.db.patch("drivers", driver._id, { papers, papersReminder: undefined });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.set_papers", entity: "drivers", entityId: driver._id, detail: `license until ${args.licenseExpiresOn}, OR/CR until ${args.registrationExpiresOn}` });
+    if (!papersAllowOffers(papers, localDate(Date.now()))) await takeDriverOffDuty(ctx, driver);
     return null;
   },
 });

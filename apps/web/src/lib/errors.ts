@@ -169,6 +169,7 @@ const MESSAGES: Record<string, string> = {
   driver_username_taken: "That username is already in use. Choose another username.",
   effective_date_in_past: "The effective date cannot be in the past.",
   invalid_date: "Enter a valid date.",
+  papers_expired: "Your driver's license or OR/CR has expired. Show the renewed papers to Kadao to get offers again.",
   stay_guest_capacity: "Choose a guest count within the room capacity.",
   stay_sold_out: "This room type is full for one or more nights.",
   stay_price_changed: "The stay price changed. Review the updated quote before requesting.",

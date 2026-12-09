@@ -1,4 +1,4 @@
-import { can, driverCancelCounts, driverFeeShareOf, remainingSkips } from "@kadao/core";
+import { can, driverCancelCounts, driverFeeShareOf, papersAllowOffers, papersStatus, remainingSkips } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -109,6 +109,8 @@ async function driverCard(ctx: QueryCtx, driverId: Id<"drivers">) {
 
 async function checkInDriver(ctx: MutationCtx, driver: Doc<"drivers">, today: string) {
   if (await activeBookingForDriver(ctx, driver._id)) throw new ConvexError({ code: "on_a_trip" });
+  // R-07: expired license or OR/CR: show the renewed papers to Kadao first.
+  if (!papersAllowOffers(driver.papers, today)) throw new ConvexError({ code: "papers_expired" });
   const terminal = await dispatchAreaFor(ctx, driver.tenantId);
   const ride = await queueDoc(ctx, terminal._id, "ride");
   if (!ride.line.includes(driver._id) || driver.dutyStartedAt === undefined) {
@@ -522,6 +524,8 @@ export const driverHome = query({
     const todays = await completedOnDate(ctx, driver, args.onDate);
 
     return {
+      /** R-07: license and OR/CR expiry, so the app can warn before they lapse. */
+      papers: { ...papersStatus(driver.papers, args.onDate), licenseExpiresOn: driver.papers?.licenseExpiresOn ?? null, registrationExpiresOn: driver.papers?.registrationExpiresOn ?? null },
       driver: { name: profile.name, licenseNo: driver.licenseNo ?? null, plate: driver.plate, vehicleDescription: driver.vehicleDescription, rating: driver.rating, tripCount: driver.tripCount },
       /** Online: in the rotation for rides due now (replaces the terminal check-in). */
       checkedIn: ride.line.includes(driver._id),
