@@ -239,8 +239,6 @@ describe("two-way rides", () => {
     const b = await tourist.query(api.bookings.get, { bookingId: id });
     expect(b.returnLeg).toMatchObject({ pickup: "Patar Beach", pickupPlace: "patar" });
     expect(b.returnLeg!.quote.fare).toBe(b.quote.fare);
-    const quote = await t.query(api.catalog.returnRideQuote, { tenantSlug: "bolinao", onDate: localDate(pickupAt), from: "terminal", to: "patar" });
-    expect(quote?.fare).toBe(b.quote.fare);
   });
 
   it("creates two linked rides with their own fees, pays both in one checkout and cancels the way back with the outbound", async () => {

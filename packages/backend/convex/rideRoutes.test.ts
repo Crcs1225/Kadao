@@ -4,58 +4,16 @@ import { seededBackend, signInAs } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import { localDate } from "./lib/time";
 
-it("loads the super-admin fare catalog before the dispatch area exists, listing the town center", async () => {
+it("lists ride places before the dispatch area exists, including the town center", async () => {
   const t = await seededBackend();
-  const admin = await signInAs(t, "admin");
-  const profile = (await admin.query(api.me.profile, {}))!;
   await t.run(async (ctx) => {
-    await ctx.db.patch("profiles", profile._id, { roles: ["tourist", "super_admin"], activeRole: "tourist" });
     const terminal = (await ctx.db.query("terminals").first())!;
     await ctx.db.delete("terminals", terminal._id);
   });
-  const onDate = localDate(Date.now());
-  await admin.mutation(api.me.switchRole, { role: "super_admin" });
-  const catalog = await admin.query(api.admin.fareTables, { onDate });
-  expect(catalog.places.map(({ id }) => id)).toContain("patar");
+  const places = await t.query(api.catalog.ridePlacesForTenant, { tenantSlug: "bolinao" });
+  expect(places.map(({ id }) => id)).toContain("patar");
   // The town center is listed by the name the auto-created dispatch area will get.
-  expect(catalog.places.find(({ id }) => id === "terminal")?.name).toMatch(/town center$/);
-});
-
-it("uses approved directional fares and snapshots the selected pickup and drop-off", async () => {
-  const t = await seededBackend();
-  const admin = await signInAs(t, "admin");
-  const tourist = await signInAs(t, "tourist");
-  const onDate = localDate(Date.now());
-  const tenantSlug = "bolinao";
-  const places = await tourist.query(api.catalog.ridePlacesForTenant, { tenantSlug });
-  const resort = places.find((place) => place.id.startsWith("resort:"))!;
-  const route = { from: resort.id, to: "patar" };
-  const getQuote = (pair = route) => tourist.query(api.catalog.oneWayRideQuote, { tenantSlug, onDate, ...pair });
-  const create = (expectedQuote?: { fareTableVersion: number; settingsVersion: number }) => tourist.mutation(internal.bookings.createRide, {
-    pickup: "Ignored free text", pickupPlace: route.from, destinationSlug: route.to, pickupAt: null, expectedQuote,
-  });
-  const terminal = await getQuote({ from: "terminal", to: "patar" });
-  expect(terminal?.fare).toBe(5000);
-  expect(await getQuote()).toBeNull();
-  await expect(create()).rejects.toThrow("ride_route_unavailable");
-
-  const data = await admin.query(api.admin.fareTables, { onDate });
-  const table = data.tables.find(({ version }) => version === data.inForceVersion)!;
-  const entries = table.entries.map(({ destinationSlug, fare }) => ({ destinationSlug, fare }));
-  const { version } = await admin.mutation(api.admin.createFareDraft, {
-    effectiveFrom: onDate, entries, routes: [{ ...route, fare: 12500 }],
-  });
-  expect(await getQuote()).toBeNull();
-  await (await signInAs(t, "superadmin")).mutation(api.admin.approveFareTable, { version, revision: 0, approvalRef: "Test approval" });
-
-  const quote = await getQuote();
-  expect(quote).toMatchObject({ fare: 12500, fareTableVersion: version });
-  expect(await getQuote({ from: route.to, to: route.from })).toBeNull();
-  await expect(create({ fareTableVersion: terminal!.fareTableVersion, settingsVersion: terminal!.settingsVersion })).rejects.toThrow("ride_quote_changed");
-  const bookingId = await create({ fareTableVersion: quote!.fareTableVersion, settingsVersion: quote!.settingsVersion });
-  expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({
-    pickup: resort.name, pickupPlace: resort.id, destinationName: "Patar Beach", quote: { fare: 12500 },
-  });
+  expect(places.find(({ id }) => id === "terminal")?.name).toMatch(/town center$/);
 });
 
 it("publishes an owner's resort pin to the ride catalog and supports clearing it", async () => {
@@ -77,28 +35,19 @@ it("publishes an owner's resort pin to the ride catalog and supports clearing it
   expect((await listPlaces()).find((place) => place.id === `resort:${resort._id}`)?.location).toBeUndefined();
 });
 
-it("lets an admin add a local business and price it as a route", async () => {
+it("lets an admin add a local business that tourists can book a ride to", async () => {
   const t = await seededBackend();
   const admin = await signInAs(t, "admin");
   const tourist = await signInAs(t, "tourist");
-  const onDate = localDate(Date.now());
   const tenantSlug = "bolinao";
-  const place = { name: "Test restaurant", category: "restaurant" } as const;
+  const place = { name: "Test restaurant", category: "restaurant", location: { lat: 16.3801, lng: 119.8902 } } as const;
   await expect(tourist.mutation(api.admin.addRideCatalogPlace, place)).rejects.toThrow("forbidden");
   await admin.mutation(api.admin.addRideCatalogPlace, place);
   const places = await tourist.query(api.catalog.ridePlacesForTenant, { tenantSlug });
   const local = places.find((row) => row.name === place.name);
   expect(local).toMatchObject({ name: place.name, kind: "restaurant" });
-  const params = { tenantSlug, onDate, from: "terminal", to: local!.id };
-  expect(await tourist.query(api.catalog.oneWayRideQuote, params)).toBeNull();
-  const fares = await admin.query(api.admin.fareTables, { onDate });
-  const entries = fares.tables.find((row) => row.version === fares.inForceVersion)!.entries
-    .map(({ destinationSlug, fare }) => ({ destinationSlug, fare }));
-  const { version } = await admin.mutation(api.admin.createFareDraft, {
-    effectiveFrom: onDate, entries, routes: [{ from: params.from, to: params.to, fare: 9000 }],
-  });
-  await (await signInAs(t, "superadmin")).mutation(api.admin.approveFareTable, { version, revision: 0, approvalRef: "Test approval" });
-  expect(await tourist.query(api.catalog.oneWayRideQuote, params)).toMatchObject({ fare: 9000 });
+  const quote = await tourist.query(api.rideRates.quote, { tenantSlug, vehicle: "tricycle", tripType: "one_way", from: "patar", to: local!.id });
+  expect(quote).toMatchObject({ fare: expect.any(Number) });
 });
 
 it("snapshots stop pins and shares only the assigned driver's latest point during the trip", async () => {

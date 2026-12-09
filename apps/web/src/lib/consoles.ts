@@ -71,10 +71,10 @@ export const CONSOLES: ConsoleInfo[] = [
     role: "admin",
     href: "/admin",
     title: "Admin",
-    summary: "Verification, fares, fees, queue rules, disputes and payouts.",
+    summary: "Verification, ride rates, fees, queue rules, disputes and payouts.",
     features: [
       "Verify drivers, guides and resorts; track document expiry",
-      "Edit versioned fare tables, booking fee, overtime and cutoff",
+      "Publish ride rates, booking fee, overtime and cutoff",
       "Set queue rules: accept window, free skips, tour rotation",
       "Reports, incidents, disputes and suspensions",
       "Payouts to restaurants and resorts, drivers' fee shares and promo credit",
@@ -85,8 +85,8 @@ export const CONSOLES: ConsoleInfo[] = [
     role: "lgu_viewer",
     href: "/lgu",
     title: "LGU viewer",
-    summary: "Read-only view of approved fares, permits, incidents and booking totals.",
-    features: ["Approved fare table versions", "Resort permit status", "Incident log", "Booking totals"],
+    summary: "Read-only view of ride rates, Kadao fees, permits, incidents and booking totals.",
+    features: ["Ride rates and Kadao fees", "Resort permit status", "Incident log", "Booking totals"],
   },
   {
     role: "accountant",

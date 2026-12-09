@@ -4,16 +4,15 @@ import { ConvexError, v } from "convex/values";
 import { cleanDriverDetails, driverDetailsArgs } from "./lib/driverDetails";
 
 import { components } from "./_generated/api";
-import { env, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { env, mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
-import { notifyActiveRoles } from "./lib/notify";
 import { takeDriverOffDuty } from "./lib/dispatch";
-import { ridePlaces, routeEntries, terminalPlace } from "./lib/rideRoutes";
 import { isStayDate } from "./lib/stayInventory";
-import { enabledServices, fareTableFor, feeScheduleInForce, operationsVersionInForce, settingsInForce, terminalSetup } from "./lib/tenant";
+import { enabledServices, feeScheduleInForce, operationsVersionInForce, settingsInForce, terminalSetup } from "./lib/tenant";
 import { launchService } from "./schema";
+import { rateCardFor } from "./rideRates";
 import { localDate } from "./lib/time";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
@@ -24,7 +23,6 @@ import { addNotification } from "./lib/notifications";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const PESO = 100;
 
 const healthCheck = v.object({
   id: v.string(), label: v.string(),
@@ -93,20 +91,11 @@ export const platformHealth = query({
         if (latest?.status === "approved") return ready(`Fee schedule v${latest.version} starts on ${latest.effectiveFrom}. ${fallback}`);
         return ready(`No separate fee schedule is required. ${fallback}`);
       }),
-      inspect("fares", "Official fares", async () => {
-        try {
-          const table = await fareTableFor(ctx, tenant._id, onDate);
-          return table.entries.length ? ready(`Approved fare table v${table.version} has ${table.entries.length} destinations.`) : setup("Add destinations to the approved fare table.");
-        } catch (error) {
-          if (!(error instanceof ConvexError) || error.data?.code !== "no_fare_table_in_force") throw error;
-          const latest = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
-          if (latest?.lguApprovalRef && latest.effectiveFrom > onDate) {
-            return setup(`Approved fare table v${latest.version} takes effect on ${latest.effectiveFrom}.`);
-          }
-          if (latest?.lguNote) return setup(`The LGU sent fare table v${latest.version} back. Review its note, correct the draft, and submit it for publication.`);
-          if (latest) return setup(`Fare table v${latest.version} is awaiting Super Admin publication. Official fare quotes are unavailable until it takes effect.`);
-          return setup("Create a fare draft for Super Admin publication.");
-        }
+      inspect("rates", "Ride rates", async () => {
+        if (!services.rides && !services.tours) return paused();
+        // Private charters (2026-12-07): rides are priced from Kadao's rate card, published by the Super Admin.
+        const { version } = await rateCardFor(ctx, tenant._id);
+        return version > 0 ? ready(`Ride rate card v${version} is in force.`) : setup("Publish the first ride rate card in Ride Rates. Until then tourists see the starting prices and production stays in setup.");
       }),
       inspect("dispatch", "Dispatch area", async () => {
         // Private charters (2026-12-07): no physical terminal. The area and its rotations are created on first use.
@@ -200,17 +189,9 @@ function assertDate(d: string) {
   if (!DATE.test(d) || Number.isNaN(Date.parse(d))) throw new ConvexError({ code: "invalid_date" });
 }
 
-function assertRange(name: string, value: number, min: number, max: number) {
-  if (!Number.isInteger(value) || value < min || value > max) throw new ConvexError({ code: "invalid_setting", setting: name, min, max });
-}
-
 // ───────────────────────── settings (versioned) ─────────────────────────
 
 const settingsRow = (s: Doc<"settingsVersions">) => ({ version: s.version, effectiveFrom: s.effectiveFrom, approvalRef: s.approvalRef, settings: s.settings });
-const fareRow = (d: Doc<"fareTables">) => ({
-  version: d.version, revision: d.revision ?? 0, effectiveFrom: d.effectiveFrom, approvalRef: d.lguApprovalRef, entries: d.entries, routes: d.routes ?? [],
-  approvedInApp: d.approvedBy !== undefined, lguNote: d.lguNote ?? null,
-});
 
 /** Recent settings versions, newest first, with the one in force today. */
 export const settings = query({
@@ -328,30 +309,9 @@ export const createSettingsVersion = mutation({
   },
 });
 
-// ───────────────────────── fare tables (draft → approved) ─────────────────────────
+// ───────────────────────── ride places ─────────────────────────
 
-export const fareTables = query({
-  args: { onDate: v.string() },
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "fares:edit");
-    const docs = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").take(50);
-    // The table in force may be older than the newest 50 versions: find it on its own and list it too.
-    const inForce = await fareTableFor(ctx, me.tenantId, args.onDate).catch(() => null);
-    if (inForce && !docs.some((d) => d.version === inForce.version)) {
-      const row = await fareTableByVersion(ctx, me.tenantId, inForce.version);
-      docs.push(row);
-    }
-    const places = await ridePlaces(ctx, me.tenantId);
-    const destinations = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", me.tenantId)).take(100);
-    return {
-      inForceVersion: inForce?.version ?? null,
-      destinations: destinations.map((d) => ({ slug: d.slug, name: d.name })),
-      tables: docs.map(fareRow),
-      places,
-    };
-  },
-});
-
+/** Add a place tourists can pick for a ride (hotels, restaurants, landmarks). */
 export const addRideCatalogPlace = mutation({
   args: {
     name: v.string(),
@@ -374,184 +334,6 @@ export const addRideCatalogPlace = mutation({
     return null;
   },
 });
-
-export const farePage = query({
-  args: { paginationOpts: paginationOptsValidator },
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "fares:edit");
-    const result = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").paginate(pageOptions(args.paginationOpts));
-    return { ...result, page: result.page.map(fareRow) };
-  },
-});
-
-async function resolveRoutes(ctx: Parameters<typeof requirePermission>[0], tenantId: Id<"tenants">, routes: NonNullable<Doc<"fareTables">["routes"]>, entries: { destinationSlug: string }[]) {
-  if (routes.length > 100) throw new ConvexError({ code: "invalid_fare_table" });
-  const places = new Set((await ridePlaces(ctx, tenantId)).map((place) => place.id));
-  const terminalDestinations = new Set(entries.map((entry) => entry.destinationSlug));
-  const seen = new Set<string>();
-  for (const route of routes) {
-    const key = JSON.stringify([route.from, route.to]);
-    if (route.from === route.to || seen.has(key) || !places.has(route.from) || !places.has(route.to) || (route.from === terminalPlace && terminalDestinations.has(route.to))) {
-      throw new ConvexError({ code: "invalid_ride_route" });
-    }
-    seen.add(key);
-    assertRange("fare", route.fare, 0, 5000 * PESO);
-  }
-  return routes;
-}
-
-const fareEntries = v.array(v.object({ destinationSlug: v.string(), fare: v.number() }));
-
-async function resolveEntries(ctx: Parameters<typeof requirePermission>[0], tenantId: Id<"tenants">, entries: { destinationSlug: string; fare: number }[]) {
-  if (entries.length === 0 || entries.length > 100) throw new ConvexError({ code: "invalid_fare_table" });
-  const seen = new Set<string>();
-  const out = [];
-  for (const e of entries) {
-    if (seen.has(e.destinationSlug)) throw new ConvexError({ code: "duplicate_destination", destinationSlug: e.destinationSlug });
-    seen.add(e.destinationSlug);
-    assertRange("fare", e.fare, 0, 5000 * PESO);
-    const d = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenantId).eq("slug", e.destinationSlug)).unique();
-    if (!d) throw new ConvexError({ code: "unknown_destination", destinationSlug: e.destinationSlug });
-    out.push({ destinationSlug: d.slug, destinationName: d.name, fare: e.fare });
-  }
-  return out;
-}
-
-/**
- * A fare table replaces the whole table in force: a destination left out would become unbookable.
- * So every destination priced today must stay priced.
- */
-async function fareTableOrNull(ctx: QueryCtx, tenantId: Id<"tenants">, onDate: string) {
-  try {
-    return await fareTableFor(ctx, tenantId, onDate);
-  } catch (error) {
-    if (error instanceof ConvexError && error.data?.code === "no_fare_table_in_force") return null;
-    throw error;
-  }
-}
-
-async function assertCoversCurrentTable(ctx: QueryCtx, tenantId: Id<"tenants">, entries: { destinationSlug: string }[], onDate = localDate(Date.now())) {
-  const current = await fareTableOrNull(ctx, tenantId, onDate);
-  if (!current) return;
-  const priced = new Set(entries.map((e) => e.destinationSlug));
-  const missing = current.entries.filter((e) => !priced.has(e.destinationId)).map((e) => e.destinationName);
-  if (missing.length > 0) throw new ConvexError({ code: "fare_table_missing_destinations", missing });
-}
-
-/** D-10: a new fare table starts as a draft. Drafts are never used for quotes. */
-export const createFareDraft = mutation({
-  args: { effectiveFrom: v.string(), entries: fareEntries, routes: v.optional(routeEntries) },
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "fares:edit");
-    assertDate(args.effectiveFrom);
-    const entries = await resolveEntries(ctx, me.tenantId, args.entries);
-    await assertCoversCurrentTable(ctx, me.tenantId, entries);
-    const latest = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").first();
-    const version = (latest?.version ?? 0) + 1;
-    const routes = args.routes === undefined
-      ? (await fareTableFor(ctx, me.tenantId, localDate(Date.now())).catch(() => null))?.routes
-      : await resolveRoutes(ctx, me.tenantId, args.routes, entries);
-    await ctx.db.insert("fareTables", { tenantId: me.tenantId, version, effectiveFrom: args.effectiveFrom, lguApprovalRef: null, entries, routes });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.create_draft", entity: "fareTables", entityId: String(version) });
-    return { version };
-  },
-});
-
-async function fareTableByVersion(ctx: Parameters<typeof requirePermission>[0], tenantId: Id<"tenants">, version: number) {
-  const t = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId).eq("version", version)).unique();
-  if (!t) throw new ConvexError({ code: "fare_table_not_found" });
-  return t;
-}
-
-export const updateFareDraft = mutation({
-  args: { version: v.number(), revision: v.optional(v.number()), effectiveFrom: v.string(), entries: fareEntries, routes: v.optional(routeEntries) },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "fares:edit");
-    const t = await fareTableByVersion(ctx, me.tenantId, args.version);
-    if (t.lguApprovalRef !== null) throw new ConvexError({ code: "fare_table_approved" });
-    // The previous web release can edit an untouched draft during the backend-first rollout.
-    if ((t.revision ?? 0) !== (args.revision ?? 0)) throw new ConvexError({ code: "fare_draft_changed" });
-    assertDate(args.effectiveFrom);
-    const entries = await resolveEntries(ctx, me.tenantId, args.entries);
-    await assertCoversCurrentTable(ctx, me.tenantId, entries);
-    const routes = args.routes === undefined ? t.routes : await resolveRoutes(ctx, me.tenantId, args.routes, entries);
-    await ctx.db.patch("fareTables", t._id, { effectiveFrom: args.effectiveFrom, entries, routes, lguNote: undefined, revision: (t.revision ?? 0) + 1 });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.update_draft", entity: "fareTables", entityId: String(t.version) });
-    return null;
-  },
-});
-
-/**
- * D-10 (decided 2026-12-01): a Super Admin publishes a fare draft and records its
- * ordinance or resolution number. From its effective date (never earlier than today) it is in force.
- */
-const routePair = ({ from, to }: { from: string; to: string }) => JSON.stringify([from, to]);
-
-async function removedFareRoutes(ctx: QueryCtx, draft: Doc<"fareTables">, effectiveFrom: string) {
-  const current = await fareTableOrNull(ctx, draft.tenantId, effectiveFrom);
-  const retained = new Set([
-    ...(draft.routes ?? []).map(routePair),
-    ...draft.entries.map(({ destinationSlug }) => routePair({ from: terminalPlace, to: destinationSlug })),
-  ]);
-  return (current?.routes ?? []).filter((route) => !retained.has(routePair(route)));
-}
-
-export const previewFarePublication = query({
-  args: { version: v.number() },
-  handler: async (ctx, { version }) => {
-    const actor = await requirePermission(ctx, "fares:approve");
-    const draft = await fareTableByVersion(ctx, actor.tenantId, version);
-    const today = localDate(Date.now());
-    const effectiveFrom = draft.effectiveFrom < today ? today : draft.effectiveFrom;
-    return { revision: draft.revision ?? 0, effectiveFrom, removedRoutes: await removedFareRoutes(ctx, draft, effectiveFrom) };
-  },
-});
-
-export const approveFareTable = mutation({
-  args: { version: v.number(), revision: v.number(), approvalRef: v.string(), removedRouteKeys: v.optional(v.array(v.string())) },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "fares:approve");
-    const t = await fareTableByVersion(ctx, me.tenantId, args.version);
-    if (t.lguApprovalRef !== null) throw new ConvexError({ code: "fare_table_approved" });
-    if (t.lguNote) throw new ConvexError({ code: "fare_draft_returned" });
-    if ((t.revision ?? 0) !== args.revision) throw new ConvexError({ code: "fare_draft_changed" });
-    const ref = cleanRef(args.approvalRef);
-    const today = localDate(Date.now());
-    const effectiveFrom = t.effectiveFrom < today ? today : t.effectiveFrom;
-    await assertCoversCurrentTable(ctx, me.tenantId, t.entries, effectiveFrom);
-    const removed = await removedFareRoutes(ctx, t, effectiveFrom);
-    const reviewed = new Set(args.removedRouteKeys ?? []);
-    if (reviewed.size !== removed.length || removed.some((route) => !reviewed.has(routePair(route)))) {
-      throw new ConvexError({ code: "fare_route_removals_need_review" });
-    }
-    await ctx.db.patch("fareTables", t._id, { lguApprovalRef: ref, approvedBy: me._id, approvedAt: Date.now(), lguNote: undefined, effectiveFrom });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.publish", entity: "fareTables", entityId: String(t.version), detail: `from ${effectiveFrom}, ref ${ref}` });
-    await notifyAdmins(ctx, me.tenantId, "Fare table published", `A Super Admin published fare table v${t.version}, in force from ${effectiveFrom}.`);
-    return null;
-  },
-});
-
-/** LGU: send a fare draft back with a note. Kadao edits it (which clears the note) and it comes back. */
-export const rejectFareTable = mutation({
-  args: { version: v.number(), note: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "fares:approve");
-    const t = await fareTableByVersion(ctx, me.tenantId, args.version);
-    if (t.lguApprovalRef !== null) throw new ConvexError({ code: "fare_table_approved" });
-    const note = args.note.trim();
-    if (note.length < 3 || note.length > 500) throw new ConvexError({ code: "invalid_reason" });
-    await ctx.db.patch("fareTables", t._id, { lguNote: note, revision: (t.revision ?? 0) + 1 });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "fares.reject", entity: "fareTables", entityId: String(t.version), detail: note });
-    await notifyAdmins(ctx, me.tenantId, "Fare draft sent back", `The LGU sent fare draft v${t.version} back: ${note}`);
-    return null;
-  },
-});
-
-const notifyAdmins = (ctx: MutationCtx, tenantId: Id<"tenants">, title: string, body: string) =>
-  notifyActiveRoles(ctx, tenantId, ["admin", "super_admin"], title, body);
 
 // ───────────────────────── verification ─────────────────────────
 
@@ -610,7 +392,7 @@ const matches = (search: string | undefined, ...values: (string | null)[]) => {
 
 async function driverRow(ctx: QueryCtx, d: Doc<"drivers">) {
   const p = await ctx.db.get("profiles", d.profileId);
-  return { _id: d._id, name: p?.name ?? "", username: p?.username ?? "", licenseNo: d.licenseNo ?? d.todaMemberNo ?? "", registrationNo: d.registrationNo ?? null, termsAccepted: d.termsAcceptedAt !== undefined, plate: d.plate, status: d.status, rating: d.rating, tripCount: d.tripCount, hasSmartphone: d.hasSmartphone };
+  return { _id: d._id, name: p?.name ?? "", username: p?.username ?? "", licenseNo: d.licenseNo ?? "", registrationNo: d.registrationNo ?? null, termsAccepted: d.termsAcceptedAt !== undefined, plate: d.plate, status: d.status, rating: d.rating, tripCount: d.tripCount, hasSmartphone: d.hasSmartphone };
 }
 
 export const driverPage = query({

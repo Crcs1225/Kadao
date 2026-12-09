@@ -37,7 +37,7 @@ it("restricts platform health to super admins and reports setup, pauses, and inv
   await expect(admin.query(api.admin.platformHealth, { onDate: "2026-02-31" })).rejects.toThrow(/invalid_date/);
   const result = await admin.query(api.admin.platformHealth, args);
   const statuses = Object.fromEntries(result.checks.map((check) => [check.id, check.status]));
-  expect(statuses).toMatchObject({ settings: "ready", fares: "ready", dispatch: "ready", drivers: "setup", stays: "setup", guides: "setup", restaurants: "paused", payments: "setup" });
+  expect(statuses).toMatchObject({ settings: "ready", rates: "setup", dispatch: "ready", drivers: "setup", stays: "setup", guides: "setup", restaurants: "paused", payments: "setup" });
 
   await t.run(async (ctx) => {
     for (const row of await ctx.db.query("settingsVersions").take(20)) await ctx.db.delete("settingsVersions", row._id);
@@ -47,7 +47,7 @@ it("restricts platform health to super admins and reports setup, pauses, and inv
   });
   const missing = await admin.query(api.admin.platformHealth, args);
   expect(Object.fromEntries(missing.checks.map((check) => [check.id, check.status])))
-    .toMatchObject({ settings: "blocked", fees: "setup", fares: "setup", dispatch: "ready", restaurants: "paused" });
+    .toMatchObject({ settings: "blocked", fees: "setup", rates: "setup", dispatch: "ready", restaurants: "paused" });
 });
 
 it("lets a Super Admin recover an empty production configuration without approving a fare draft or setting up a terminal", async () => {
@@ -57,14 +57,11 @@ it("lets a Super Admin recover an empty production configuration without approvi
   const onDate = localDate(Date.now());
   await t.run(async (ctx) => {
     for (const version of await ctx.db.query("settingsVersions").take(20)) await ctx.db.delete("settingsVersions", version._id);
-    for (const table of await ctx.db.query("fareTables").take(20)) {
-      await ctx.db.patch("fareTables", table._id, { lguApprovalRef: null, lguNote: "Verify the amounts first." });
-    }
     for (const terminal of await ctx.db.query("terminals").take(20)) await ctx.db.delete("terminals", terminal._id);
   });
   const before = await superAdmin.query(api.admin.platformHealth, { onDate });
   expect(before.checks.find(({ id }) => id === "settings")).toMatchObject({ status: "blocked" });
-  expect(before.checks.find(({ id }) => id === "fares")).toMatchObject({ status: "setup", detail: expect.stringContaining("sent fare table") });
+  expect(before.checks.find(({ id }) => id === "rates")).toMatchObject({ status: "setup", detail: expect.stringContaining("Ride Rates") });
   // Private charters: no terminal to set up; the dispatch area is created on first use.
   expect(before.checks.find(({ id }) => id === "dispatch")).toMatchObject({ status: "ready", detail: expect.stringContaining("automatically") });
   expect((await superAdmin.query(api.admin.settings, { onDate })).initialSettings).not.toBeNull();
@@ -79,7 +76,6 @@ it("lets a Super Admin recover an empty production configuration without approvi
   await expect(superAdmin.mutation(api.admin.createSettingsVersion, args)).rejects.toThrow(/initial_fees_need_approval/);
   const schedule = await superAdmin.mutation(api.fees.propose, { effectiveFrom: onDate, fees: initialFees, reason: "Initial fees for the pilot" });
   expect((await lgu.query(api.lgu.approvals, {})).fees[0]).toMatchObject({ version: schedule.version, fees: initialFees });
-  expect((await lgu.query(api.lgu.approvals, {})).fares[0]).toBeDefined();
   await superAdmin.mutation(api.fees.approve, { version: schedule.version });
   const tomorrow = localDate(Date.now() + DAY_MS);
   expect(await superAdmin.mutation(api.admin.createSettingsVersion, { ...args, effectiveFrom: tomorrow })).toEqual({ version: 1 });
@@ -113,5 +109,5 @@ it("lets a Super Admin recover an empty production configuration without approvi
   expect(await t.query(api.catalog.launchStatus, { tenantSlug: "bolinao" })).not.toHaveProperty("terminalReady");
   const after = await superAdmin.query(api.admin.platformHealth, { onDate });
   expect(Object.fromEntries(after.checks.map(({ id, status }) => [id, status])))
-    .toMatchObject({ settings: "ready", fees: "ready", dispatch: "ready", fares: "setup" });
+    .toMatchObject({ settings: "ready", fees: "ready", dispatch: "ready", rates: "setup" });
 });

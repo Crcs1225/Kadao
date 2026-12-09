@@ -59,7 +59,6 @@ describe("seed + catalog", () => {
     expect(await t.query(api.guides.directory, { tenantSlug, paginationOpts })).toMatchObject({ page: [], isDone: true });
     expect(await t.query(api.guides.get, { guideId: guide._id, onDate })).toBeNull();
     expect(await t.query(api.catalog.tours, base)).toEqual([]);
-    expect(await t.query(api.catalog.destinations, base)).toMatchObject({ destinations: [] });
     expect((await admin.query(api.catalog.resortDirectory, { ...base, paginationOpts })).page.length).toBeGreaterThan(0);
 
     await expect(tourist.mutation(api.resorts.request, { resortId: resort._id, roomId: room._id, checkIn: onDate, checkOut: "2026-12-02" })).rejects.toThrow(/service_coming_soon/);
@@ -86,17 +85,6 @@ describe("seed + catalog", () => {
     const result = await t.mutation(internal.seed.run, {});
     expect(result).toEqual({ seeded: true, drivers: 15, resorts: 4, tours: 3, guides: 3 });
     expect(await t.mutation(internal.seed.run, {})).toMatchObject({ seeded: false });
-  });
-
-  it("TC-D-03-01 quotes Patar Beach at ₱50 fare + ₱10 fee = ₱60 on the server", async () => {
-    const t = await seeded();
-    const q = await t.query(api.catalog.rideQuote, { ...base, destinationSlug: "patar" });
-    expect(q).toMatchObject({ fare: pesos(50), bookingFee: pesos(10), total: pesos(60), split: { driver: pesos(55), platform: pesos(5) } });
-  });
-
-  it("rejects unknown destinations", async () => {
-    const t = await seeded();
-    await expect(t.query(api.catalog.rideQuote, { ...base, destinationSlug: "nowhere" })).rejects.toThrow();
   });
 
   it("ranks resorts verified first and only verified are bookable online", async () => {

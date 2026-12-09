@@ -219,7 +219,7 @@ export default defineSchema({
     location: v.optional(v.object({ lat: v.number(), lng: v.number() })),
   }).index("by_tenantId", ["tenantId"]),
 
-  /** Versioned TODA fare tables; only versions with an LGU approval ref are ever in force. */
+  /** Legacy TODA fare tables (before private charters, 2026-12-07). Kept for older bookings and tests; nothing edits them now. */
   fareTables: defineTable({
     tenantId: v.id("tenants"),
     version: v.number(),
@@ -300,7 +300,7 @@ export default defineSchema({
   drivers: defineTable({
     tenantId: v.id("tenants"),
     profileId: v.id("profiles"),
-    /** Older drivers registered through a TODA (before 2026-12-07). */
+    /** Legacy: TODA member number of drivers registered before 2026-12-07. No longer read or written. */
     todaMemberNo: v.optional(v.string()),
     /** Independent drivers under contract with Kadao (2026-12-07): driver's license and vehicle papers (OR/CR). */
     licenseNo: v.optional(v.string()),

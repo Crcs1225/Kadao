@@ -26,7 +26,7 @@ const badges = {
 const destinations: Record<string, { href: string; label: string }> = {
   settings: { href: "/admin/settings", label: "Operations settings" },
   fees: { href: "/admin/fees", label: "Kadao Fees" },
-  fares: { href: "/admin/fares", label: "Older TODA fares" },
+  rates: { href: "/admin/rates", label: "Ride Rates" },
   drivers: { href: "/admin/drivers", label: "Driver Queue" },
   stays: { href: "/admin/resorts", label: "Resorts" },
   restaurants: { href: "/admin/restaurants", label: "Restaurants" },
@@ -36,7 +36,7 @@ const destinations: Record<string, { href: string; label: string }> = {
 const impact: Record<string, string> = {
   settings: "Checkout fees, dispatch timers, and services that read operations rules.",
   fees: "Fee amounts shown and charged at checkout.",
-  fares: "Official ride quotes and ride booking.",
+  rates: "Ride prices tourists see and pay when booking.",
   dispatch: "Online drivers, ride matching, and tour dispatch.",
   drivers: "Driver availability for rides and tours.",
   stays: "Online stay requests and room bookings.",

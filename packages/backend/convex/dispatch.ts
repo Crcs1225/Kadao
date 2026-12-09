@@ -345,7 +345,7 @@ async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: 
         q.eq("bookingId", booking._id).eq("response", "accepted")).order("desc").first()
     : null;
   const readyAt = Math.max(booking.pickupAt ?? 0, booking.assignedAt ?? accepted?._creationTime ?? booking._creationTime);
-  // TODA's waiting time at the pickup (Q15), a tenant setting.
+  // Waiting time at the pickup (Q15), a tenant setting.
   const { queue } = await configToday(ctx, booking.tenantId);
   if (Date.now() < readyAt + queue.noShowWaitMinutes * 60_000) throw new ConvexError({ code: "no_show_wait" });
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
@@ -519,17 +519,10 @@ export const driverHome = query({
     const offerBooking = offerDoc ? await ctx.db.get("bookings", offerDoc.bookingId) : null;
     const active = await activeBookingForDriver(ctx, driver._id);
 
-    const [todays, fareTableVersion] = await Promise.all([
-      completedOnDate(ctx, driver, args.onDate),
-      fareTableFor(ctx, tenant._id, args.onDate).then((table) => table.version).catch((error: unknown) => {
-        if (error instanceof ConvexError && (error.data as { code?: string })?.code === "no_fare_table_in_force") return null;
-        throw error;
-      }),
-    ]);
+    const todays = await completedOnDate(ctx, driver, args.onDate);
 
     return {
-      fareTableVersion,
-      driver: { name: profile.name, todaMemberNo: driver.todaMemberNo ?? null, licenseNo: driver.licenseNo ?? null, plate: driver.plate, vehicleDescription: driver.vehicleDescription, rating: driver.rating, tripCount: driver.tripCount },
+      driver: { name: profile.name, licenseNo: driver.licenseNo ?? null, plate: driver.plate, vehicleDescription: driver.vehicleDescription, rating: driver.rating, tripCount: driver.tripCount },
       /** Online: in the rotation for rides due now (replaces the terminal check-in). */
       checkedIn: ride.line.includes(driver._id),
       dutyStartedAt: active || ride.line.includes(driver._id) ? driver.dutyStartedAt ?? null : null,
