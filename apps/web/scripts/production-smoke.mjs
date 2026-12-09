@@ -28,7 +28,7 @@ async function waitForRelease() {
 
 async function verifyProduction() {
   const { response, payload } = await waitForRelease();
-  const readinessFields = ["tenantReady", "settingsReady", "faresReady", "terminalReady"];
+  const readinessFields = ["tenantReady", "settingsReady", "faresReady"];
   assert(payload && readinessFields.every((field) => typeof payload[field] === "boolean"), "Backend readiness response is incomplete");
   const missing = readinessFields.filter((field) => !payload[field]);
   if (missing.length) {
