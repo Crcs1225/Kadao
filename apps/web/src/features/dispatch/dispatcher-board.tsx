@@ -153,7 +153,7 @@ function DispatcherBoardContent() {
     fn().catch((e: unknown) => setError(errorText(e)));
   };
 
-  if (board === undefined) return <PageLoading label="Loading the queue…" />;
+  if (board === undefined) return <PageLoading label="Loading drivers…" />;
 
   const line = (rows: LineRow[], rotation: string) =>
     rows.length === 0 ? (

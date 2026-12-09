@@ -140,7 +140,7 @@ const MESSAGES: Record<string, string> = {
   pickup_needs_confirmed_booking: "Confirm the booking before requesting a pick-up.",
   pickup_only_on_check_in_day: "A pick-up can only be requested on the guest's check-in day.",
   pickup_requires_guest_account: "The guest needs a Kadao account for a pick-up request.",
-  queue_missing: "The queue is not set up yet. Ask the dispatcher.",
+  queue_missing: "Dispatch is not set up yet. Try again in a moment.",
   refund_not_open: "This request was already answered.",
   report_too_long: "Keep the report under 1,000 characters.",
   request_expired: "The scheduled start time has passed.",

@@ -355,7 +355,7 @@ function DriverHome() {
         </Card>
 
         <Card className="gap-1">
-          <Label>Queue rules</Label>
+          <Label>Offer rules</Label>
           <Text className="text-sm">• {home.acceptWindowSeconds} seconds to accept or decline an offer</Text>
           <Text className="text-sm">• Free skips keep your place; after that you move to the back</Text>
           <Text className="text-sm">• Tours have their own rotation · after a trip, go online again</Text>

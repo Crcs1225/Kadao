@@ -104,7 +104,7 @@ function SignOutDialog({ children, className, label, beforeSignOut, goesOffDuty,
         onCancel={(event) => { if (pending) event.preventDefault(); }}>
         <h2 id={titleId} className="text-lg font-bold">{action}?</h2>
         <p id={descriptionId} className="mt-2 text-sm text-muted">
-          {goesOffDuty ? "You’ll leave the driver queue and stop receiving offers." : "You’ll need to sign in again to access your account."}
+          {goesOffDuty ? "You’ll go offline and stop receiving offers." : "You’ll need to sign in again to access your account."}
         </p>
         {failed ? <div className="mt-4"><Alert>Couldn’t sign out. Please try again.</Alert></div> : null}
         <div className={`mt-5 ${dialogActions}`}>
