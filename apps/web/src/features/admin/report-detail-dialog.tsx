@@ -4,9 +4,9 @@ import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ExternalLink, X } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { Alert, btn, Pill } from "@/components/ui/console-ui";
+import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
 import { dialogFrame } from "@/components/ui/dialog-styles";
 import { manilaDateTime } from "@/lib/format";
 
@@ -42,6 +42,7 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
   const { error, pending, run } = useAction();
   const canSuspend = report.driverStatus === "approved";
   const canReinstate = report.driverStatus === "suspended";
+  const [reply, setReply] = useState("");
 
   return (
       <div className="grid sm:max-h-[calc(100dvh-2rem-2px)] sm:grid-rows-[auto_minmax(0,1fr)_auto]">
@@ -85,6 +86,18 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
               </ul>
             )}
           </section>
+          {report.status === "resolved" ? (
+            <section>
+              <h3 className="text-sm font-bold">Reply to the tourist</h3>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted">{report.reply ?? "Closed without a reply."}</p>
+            </section>
+          ) : (
+            <label className="block text-sm font-bold">Reply to the tourist (optional)
+              <textarea className={`${field} mt-1 min-h-20 py-2`} maxLength={1000} value={reply} onChange={(e) => setReply(e.target.value)}
+                placeholder="What Kadao did, for example: the driver has your item and will bring it to your hotel at 6 PM." />
+              <span className="mt-1 block text-xs font-normal text-muted">The tourist sees this on the booking and gets a notification.</span>
+            </label>
+          )}
         </div>
 
         <footer className="space-y-3 border-t border-line bg-white px-5 py-4 sm:px-6">
@@ -98,7 +111,7 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
                     {canSuspend ? "Suspend driver" : "Reinstate driver"}
                   </button>
                 ) : null}
-                <button type="button" disabled={pending} className={btn.primary} onClick={() => void run(() => resolve({ reportId: report._id }))}>Mark resolved</button>
+                <button type="button" disabled={pending} className={btn.primary} onClick={() => void run(() => resolve({ reportId: report._id, ...(reply.trim() ? { reply } : {}) }))}>{reply.trim() ? "Reply and resolve" : "Mark resolved"}</button>
               </div>
             ) : null}
           </div>

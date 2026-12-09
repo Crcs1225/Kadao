@@ -269,7 +269,12 @@ export function BookingDetailPage() {
             <p className="text-sm text-muted">{message}</p>
           ) : null}
 
-          {booking.driver && booking.status !== "cancelled" ? (
+          {booking.myReport ? (
+            <section aria-label="Your report" className="rounded-2xl border border-line bg-white p-4 text-sm">
+              <p className="font-bold text-ink">Your report: {booking.myReport.categoryLabel}</p>
+              <p className="mt-1 text-muted">{booking.myReport.status === "open" ? "Kadao is looking into it. You will get a notification when it is reviewed." : booking.myReport.reply ?? "Kadao reviewed your report and closed it."}</p>
+            </section>
+          ) : booking.driver && booking.status !== "cancelled" ? (
             <Link href={`/dashboard/bookings/${bookingId}/report`} className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-muted hover:text-danger">
               <Flag size={14} aria-hidden /> Report a problem
             </Link>

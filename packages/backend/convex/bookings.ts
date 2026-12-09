@@ -19,6 +19,7 @@ import { charterBookingFields, priceCharter } from "./rideRates";
 import { tripType, vehicleType } from "./schema";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { DAY_MS, localDate } from "./lib/time";
+import { REPORT_CATEGORIES } from "./safety";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
   const me = await requireProfile(ctx);
@@ -608,12 +609,15 @@ export const get = query({
   handler: async (ctx, args) => {
     const { booking } = await ownBooking(ctx, args.bookingId);
     const returnLeg = await returnLegOf(ctx, booking._id);
+    // R-06: the tourist's report on this trip, with the admin's reply once it is resolved.
+    const report = await ctx.db.query("reports").withIndex("by_bookingId_and_reporterId", (q) => q.eq("bookingId", booking._id).eq("reporterId", booking.touristId)).first();
     const payment = await ctx.db
       .query("payments")
       .withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id))
       .filter((q) => q.eq(q.field("status"), "paid"))
       .first();
-    return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null, returnLeg: returnLeg ? await present(ctx, returnLeg) : null };
+    return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null, returnLeg: returnLeg ? await present(ctx, returnLeg) : null,
+      myReport: report ? { category: report.category, categoryLabel: REPORT_CATEGORIES[report.category as keyof typeof REPORT_CATEGORIES]?.label ?? report.category, status: report.status, reply: report.reply ?? null, at: report._creationTime } : null };
   },
 });
 
