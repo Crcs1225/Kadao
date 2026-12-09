@@ -4,14 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 
-const shareAlike = "https://creativecommons.org/licenses/by-sa/3.0/";
-const photoByStop: Record<string, { author: string; source: string; license?: string }> = {
-  patar: { author: "Beltugade", source: "Patar_white_beach.jpg" },
-  lighthouse: { author: "Beltugade", source: "Bolinao_beacon.JPG" },
-  falls: { author: "Hommie09", source: "Bolinao_Falls.jpg" },
-  "st-james": { author: "Ramon FVelasquez", source: "Facade_of_the_church_of_Bolinao,_Pangasinan.jpg", license: shareAlike },
-  poblacion: { author: "Ramon FVelasquez", source: "Bolinao,Pangasinanjf6294_13.JPG", license: shareAlike },
-};
+import { commonsUrl, SPOT_PHOTO_CREDITS as photoByStop } from "@/features/site/photo-credits";
 
 export function TourStopPhotos({ stops, names, onLocate }: {
   stops: string[];
@@ -81,8 +74,8 @@ export function TourStopPhotos({ stops, names, onLocate }: {
         <ul className="mt-2 space-y-1">
           {photos.map(({ slug, index, author, name, source, license }) => (
             <li key={`${slug}-${index}`}>
-              <a href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(source)}`} className="underline">{name} by {author}</a>
-              {license && <> (<a href={license} className="underline">CC BY-SA 3.0</a>, resized and cropped for display)</>}
+              <a href={commonsUrl(source)} className="underline">{name} by {author}</a>
+              {license && <> (<a href={license.url} className="underline">{license.label}</a>, resized and cropped for display)</>}
             </li>
           ))}
         </ul>
