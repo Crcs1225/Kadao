@@ -11,7 +11,7 @@ Related: [phase-0 blockers B-01..B-07](phase-0-demo-mvp.md), [open questions Q1.
 1. **Decide the domain name and buy it** (§2). Everything else (email, web address, store IDs, privacy policy URL) depends on it.
 2. **Create the provider accounts** (§1) and store the keys in a password manager. Never in the repo or chat.
 3. **Hosted demo** (week 3, D-13): Convex cloud + web hosting with demo logins on, for presenting to TODA and LGU. Steps: [docs/demo/deploy.md](../demo/deploy.md). Use a **separate Convex project** for production later; the demo one has demo accounts and DEMO_MODE.
-4. **Legal and agreements** in parallel (§5): TODA, LGU, privacy, business registration. These take the longest.
+4. **Legal and agreements** in parallel (§5): driver contracts, LGU, privacy, business registration. These take the longest.
 5. **Payments and SMS** (§1) once the business is registered; providers require it.
 6. **Production setup** (§3, §4), then the security items (§6) and the launch dry run (§8).
 
@@ -68,7 +68,7 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 - [ ] **P-02** Deploy the web app to the production domain with production env.
 - [ ] **P-03** EAS production build profile (`EXPO_PUBLIC_CONVEX_URL`, store IDs); internal test track first.
 - [ ] **P-04** **No demo data in production:** never run `seed:run` or `seed:demoAccounts` there; seed only the real tenant (Bolinao), Kadao's published ride rates and operations settings (the dispatch area is created automatically).
-- [ ] **P-05** Create real staff accounts (admin, TODA dispatcher, LGU viewer, resort owners) with strong unique passwords; staff change them on first sign-in.
+- [ ] **P-05** Create real staff accounts (admin, dispatcher, LGU viewer, resort owners) with strong unique passwords; staff change them on first sign-in.
   - [ ] Verify a Clerk beta invitation before sending production invites. Convex needs the production `CLERK_SECRET_KEY` and `SITE_URL=https://kadao.app`. Invite a controlled test mailbox as a Tourist and check acceptance in Super Admin Users.
   - Kadao clears invitation email addresses when invitations are accepted, revoked, rejected by Clerk, or expire. Access and audit history is retained. Existing legacy accounts need a trusted Clerk link before receiving a role invite.
 - [ ] **P-06** Backups: enable Convex backups and run a restore drill (P1-19 TC-03).
@@ -80,8 +80,8 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 | # | Item | Links | Status |
 | --- | --- | --- | --- |
 | L-01 | Business registration (DTI or SEC), BIR registration, official receipts | Needed by payment providers (C-08) | ☐ |
-| L-02 | TODA agreement: joining, queue rules, booking fee and split | B-02, Q1, Q2, Q4 | ☐ |
-| L-03 | TODA fare table and LGU approval / pilot memorandum | B-03, Q3, Q6, Q11 | ☐ |
+| L-02 | ~~TODA agreement~~: not needed since the private-charter pivot (2026-12-07); drivers contract with Kadao | B-02, Q1, Q2, Q4 | n/a |
+| L-03 | LGU pilot memorandum. ~~TODA fare table~~: rides use Kadao's Ride Rates card (2026-12-07) | B-03, Q3, Q6, Q11 | ☐ |
 | L-04 | Privacy notice, tourist terms, driver terms reviewed by a lawyer | B-04, Q9, Q10 | ☐ |
 | L-05 | Data Privacy Act: NPC registration if required, Data Protection Officer, consent wording | Q10 | ☐ |
 | L-06 | E-money question: refunds as credit, credit expiry | Q9 | ☐ |

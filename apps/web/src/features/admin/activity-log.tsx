@@ -16,7 +16,7 @@ import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminControl, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 
 export const AREAS: Record<string, string> = {
-  settingsVersions: "Settings", fareTables: "Fares", drivers: "Drivers", guides: "Guides", resorts: "Resorts", reports: "Reports",
+  settingsVersions: "Settings", fareTables: "Older fares", rideRates: "Ride rates", drivers: "Drivers", guides: "Guides", resorts: "Resorts", reports: "Reports",
   profiles: "Accounts", destinations: "Destinations", terminals: "Terminals", tours: "Tours", rooms: "Rooms", notifications: "Notifications",
   bookings: "Bookings", payments: "Payments", refundRequests: "Refunds", restaurants: "Restaurants", sosEvents: "SOS events", resortBookings: "Resort bookings",
 };

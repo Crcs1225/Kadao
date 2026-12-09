@@ -13,7 +13,7 @@ import { DAY_MS, localDate } from "./lib/time";
 
 /**
  * Demo seed for the Bolinao tenant. All fares, fees and emergency numbers are EXAMPLES,
- * pending the TODA agreement and LGU approval. Run with:
+ * pending LGU approval. Run with:
  *   npx convex run seed:run
  */
 const DRIVER_NAMES = [
@@ -680,56 +680,33 @@ const BOLINAO_DEMO_SPOTS: Spot[] = [
     description: "A limestone cave with a natural spring-fed pool you can swim in." },
   { slug: "st-james", name: "St. James the Great Parish", fare: 30, tagline: "Centuries-old stone church", category: "landmark", rating: 4.7, reviewCount: 420, entryFee: null, openHours: "6:00 AM - 7:00 PM", featured: false, lat: 16.3881, lng: 119.8943,
     description: "A Spanish-era stone church in the town proper, one of the oldest in Pangasinan." },
-  { slug: "poblacion", name: "Bolinao Town Proper", fare: 30, tagline: "Market, food and terminal", category: "town", rating: 4.4, reviewCount: 300, entryFee: null, openHours: "Open all day", featured: false, lat: 16.3885, lng: 119.8936,
-    description: "The town center with the public market, food stalls and the TODA terminal." },
+  { slug: "poblacion", name: "Bolinao Town Proper", fare: 30, tagline: "Market, food and tricycles", category: "town", rating: 4.4, reviewCount: 300, entryFee: null, openHours: "Open all day", featured: false, lat: 16.3885, lng: 119.8936,
+    description: "The town center with the public market, food stalls and the tricycle stand." },
 ];
 
-/** Prepare an editable first fare table without activating demo fares or financial settings. */
-export const initialBolinaoFareDraft = internalMutation({
+/**
+ * Add the Bolinao destinations (spots) to a fresh production tenant, with no demo ratings or fares.
+ * Rides are priced from the Ride Rates card (private charters, 2026-12-07), so no fare table is made.
+ */
+export const initialBolinaoDestinations = internalMutation({
   args: {},
-  returns: v.object({ created: v.boolean(), version: v.number(), destinationsAdded: v.number() }),
+  returns: v.object({ destinationsAdded: v.number() }),
   handler: async (ctx) => {
     const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", BOLINAO_PILOT.id)).unique();
     if (!tenant) throw new Error("Initialize the Bolinao catalog first.");
-    const existing = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant._id)).order("desc").first();
-    if (existing) return { created: false, version: existing.version, destinationsAdded: 0 };
-
     let destinationsAdded = 0;
-    const entries = [];
     for (const spot of BOLINAO_DEMO_SPOTS) {
       const destination = await ctx.db.query("destinations")
         .withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id).eq("slug", spot.slug)).unique();
-      if (!destination) {
-        await ctx.db.insert("destinations", {
-          tenantId: tenant._id,
-          slug: spot.slug,
-          name: spot.name,
-          tagline: spot.tagline,
-          description: spot.description,
-          category: spot.category,
-          photoKey: spot.slug,
-          rating: 0,
-          reviewCount: 0,
-          entryFee: null,
-          openHours: "Confirm hours locally",
-          featured: false,
-          lat: spot.lat,
-          lng: spot.lng,
-        });
-        destinationsAdded++;
-      }
-      entries.push({ destinationSlug: spot.slug, destinationName: destination?.name ?? spot.name, fare: pesos(spot.fare) });
+      if (destination) continue;
+      await ctx.db.insert("destinations", {
+        tenantId: tenant._id, slug: spot.slug, name: spot.name, tagline: spot.tagline, description: spot.description,
+        category: spot.category, photoKey: spot.slug, rating: 0, reviewCount: 0, entryFee: null,
+        openHours: "Confirm hours locally", featured: false, lat: spot.lat, lng: spot.lng,
+      });
+      destinationsAdded++;
     }
-
-    await ctx.db.insert("fareTables", {
-      tenantId: tenant._id,
-      version: 1,
-      effectiveFrom: localDate(Date.now()),
-      lguApprovalRef: null,
-      lguNote: "Example amounts. Verify each fare and destination before submitting for approval.",
-      entries,
-    });
-    return { created: true, version: 1, destinationsAdded };
+    return { destinationsAdded };
   },
 });
 
@@ -788,7 +765,7 @@ export async function seedDemo(ctx: MutationCtx) {
         await ctx.db.insert("drivers", {
           tenantId,
           profileId,
-          todaMemberNo: `TODA-${100 + i}`,
+          licenseNo: `N01-26-${String(100 + i).padStart(6, "0")}`,
           plate: `BLN ${1000 + i}`,
           vehicle: "tricycle",
           vehicleDescription: ["Blue", "Red", "Green", "Yellow"][i % 4] + " Tricycle",
@@ -806,7 +783,7 @@ export async function seedDemo(ctx: MutationCtx) {
     // One new applicant waiting for admin approval (D-10).
     const applicant = await profile("driver16", "Paolo Lim", ["driver"]);
     await ctx.db.insert("drivers", {
-      tenantId, profileId: applicant, todaMemberNo: "TODA-116", plate: "BLN 1016", vehicle: "tricycle",
+      tenantId, profileId: applicant, licenseNo: "N01-26-000116", plate: "BLN 1016", vehicle: "tricycle",
       vehicleDescription: "White Tricycle", rating: 0, ratingCount: 0, tripCount: 0, yearsActive: 2, status: "pending", hasSmartphone: true,
     });
 

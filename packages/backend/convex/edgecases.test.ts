@@ -224,28 +224,6 @@ describe("notifications", () => {
   });
 });
 
-describe("versioned fares", () => {
-  it("ignores unapproved drafts and switches to an approved version on its effective date", async () => {
-    const t = await seededBackend();
-    await t.run(async (ctx) => {
-      const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", "bolinao")).unique();
-      const v1 = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenant!._id)).first();
-      const bump = (fare: number) => v1!.entries.map((e) => ({ ...e, fare }));
-      await ctx.db.insert("fareTables", { tenantId: tenant!._id, version: 2, effectiveFrom: "2027-01-01", lguApprovalRef: "ORD-2", entries: bump(pesos(70)) });
-      await ctx.db.insert("fareTables", { tenantId: tenant!._id, version: 3, effectiveFrom: "2026-12-01", lguApprovalRef: null, entries: bump(pesos(999)) });
-    });
-    const q = (onDate: string) => t.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate, destinationSlug: "patar" });
-    expect(await q("2026-12-15")).toMatchObject({ fare: pesos(50), fareTableVersion: 1 });
-    expect(await q("2027-01-02")).toMatchObject({ fare: pesos(70), fareTableVersion: 2 });
-  });
-
-  it("advance quotes include the 30% deposit", async () => {
-    const t = await seededBackend();
-    const q = await t.query(api.catalog.rideQuote, { tenantSlug: "bolinao", onDate: "2026-12-01", destinationSlug: "patar", advance: true });
-    expect(q.deposit).toBe(pesos(18));
-  });
-});
-
 describe("hosted demo: privileged logins never use the shared password", () => {
   it("admin, super admin and LGU demo logins are skipped without DEMO_STAFF_PASSWORD and never accept the shared one", async () => {
     vi.stubEnv("DEMO_STAFF_PASSWORD", undefined);

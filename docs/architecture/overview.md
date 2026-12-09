@@ -60,7 +60,7 @@ apps/*  ──►  packages/backend (generated api types)  ──►  packages/c
 
 | Flow | Client | Convex |
 | --- | --- | --- |
-| Quote a ride | Shows `catalog.rideQuote` result | Computes with fare table + settings in force via `@kadao/core`; clients never send amounts |
+| Quote a ride | Shows `rideRates.quote` result | Computes with the ride rate card + fees in force via `@kadao/core` (`quoteCharter`); clients never send amounts |
 | Pay booking fee | Opens provider checkout (mock in demo) | HTTP action webhook → internal mutation marks booking `offering`; idempotent by provider reference |
 | Offer to driver | Shows countdown from `expiresAt` | Mutation creates offer and `scheduler.runAfter(window, expire)` in one transaction |
 | Decline / timeout | Taps Decline | Mutation applies `core/queue.decline`, offers next candidate |

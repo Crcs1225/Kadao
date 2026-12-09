@@ -11,7 +11,7 @@ export function PricingRequests() {
   return <Section variant="admin" title="LGU pricing change requests">
     {results.length ? <ul className="divide-y divide-line">
       {results.map((request) => <li className="space-y-1 py-3" key={request._id}>
-        <p className="text-sm font-semibold">{request.kind === "fare" ? "Fare table" : "Fee schedule"} v{request.version} {request.revision !== undefined && ` revision ${request.revision}`} <span className="font-normal text-muted">({manilaDateTime(request._creationTime)})</span></p>
+        <p className="text-sm font-semibold">{request.kind === "fare" ? "Older fare table" : "Fee schedule"} v{request.version} <span className="font-normal text-muted">({manilaDateTime(request._creationTime)})</span></p>
         <p className="whitespace-pre-wrap break-words text-sm text-muted">{request.note}</p>
       </li>)}
     </ul> : <p role="status" className="text-sm text-muted">{status === "LoadingFirstPage" ? "Loading change requests..." : "No pricing change requests yet."}</p>}
