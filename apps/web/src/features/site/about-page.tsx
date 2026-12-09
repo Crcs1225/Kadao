@@ -1,6 +1,7 @@
 import { BedDouble, Building2, Car, Check, Compass, Eye, Landmark, Lock, Scale, ShieldCheck, Store, Target, UserCheck, Users, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 
+import { commonsUrl, SPOT_PHOTO_CREDITS } from "./photo-credits";
 import { Band, PageHero } from "./site-parts";
 
 const WHO = [
@@ -196,6 +197,17 @@ export function AboutPage() {
             </Link>
           </div>
         </div>
+      </Band>
+
+      <Band tint="bg-transparent" id="photo-credits" title="Photo credits" intro="The place photos in the Kadao web and mobile apps come from Wikimedia Commons. Thank you to the photographers.">
+        <ul className="space-y-2 text-sm text-muted">
+          {Object.values(SPOT_PHOTO_CREDITS).map((c) => (
+            <li key={c.source}>
+              {c.place}: <a href={commonsUrl(c.source)} className="font-semibold text-primary underline">photo by {c.author}</a>
+              {c.license ? <> (<a href={c.license.url} className="underline">{c.license.label}</a>, resized and cropped)</> : " (public domain)"}
+            </li>
+          ))}
+        </ul>
       </Band>
     </>
   );
