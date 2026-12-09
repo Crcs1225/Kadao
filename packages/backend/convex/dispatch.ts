@@ -293,7 +293,7 @@ async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, drive
   // The cash confirmed must be the amount owed now (the tourist may have just confirmed overtime).
   if (cashShown !== undefined && cashShown !== cashFor(booking)) throw new ConvexError({ code: "cash_amount_changed", amount: cashFor(booking) });
   await recordEvent(ctx, booking, clientEventId, "trip_ended");
-  await ctx.db.patch("bookings", booking._id, { status: "completed" });
+  await ctx.db.patch("bookings", booking._id, { status: "completed", finishedAt: Date.now() });
   await chargeResortForPickup(ctx, { ...booking, status: "completed" });
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
@@ -351,7 +351,7 @@ async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: 
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
     throw new ConvexError({ code: "invalid_trip_location" });
   }
-  await ctx.db.patch("bookings", booking._id, { status: "no_show", noShowLocation: { lat, lng } });
+  await ctx.db.patch("bookings", booking._id, { status: "no_show", noShowLocation: { lat, lng }, finishedAt: Date.now() });
   await chargeResortForPickup(ctx, { ...booking, status: "no_show" });
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);

@@ -137,9 +137,10 @@ describe("private charter rides", () => {
     await expect(driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: q.fare })).rejects.toThrow(/cash_amount_changed/);
     await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: 0 });
 
-    const row = (await admin.query(api.driverSettlements.overview, {})).find((r) => r.driverId === driverId)!;
-    // The whole driver share (fare included) is owed by Kadao.
-    expect(row.owed).toBeGreaterThanOrEqual(q.driverShare);
+    const row = (await admin.query(api.driverSettlements.payday, { onDate: today() })).drivers.find((r) => r.driverId === driverId)!;
+    // The whole driver share (fare included) is owed by Kadao, paid on the Monday after this week.
+    expect(row.upcoming).toBeGreaterThanOrEqual(q.driverShare);
+    expect(await t.run(async (ctx) => (await ctx.db.get("bookings", bookingId as Id<"bookings">))!.finishedAt)).toEqual(expect.any(Number));
   });
 
   it("a driver is not offered a booked ride that clashes with one they already have", async () => {
@@ -207,6 +208,8 @@ describe("private charter rides", () => {
     expect(terms).toMatchObject({ free: false, driverFee: Math.ceil(late.q.fare / 2), kadaoKeeps: late.q.bookingFee });
     expect(await tourist.mutation(api.bookings.cancel, { bookingId: late.bookingId })).toMatchObject({ toMethod: late.q.total - terms.kept });
     const driverId = (await t.run((ctx) => ctx.db.get("bookings", late.bookingId as Id<"bookings">)))!.driverId!;
+    expect((await admin.query(api.driverSettlements.payday, { onDate: today() })).drivers.find((r) => r.driverId === driverId)).toMatchObject({ upcoming: terms.driverFee, upcomingTrips: 1 });
+    // The previous web release still reads the older summary.
     expect((await admin.query(api.driverSettlements.overview, {})).find((r) => r.driverId === driverId)).toMatchObject({ owed: terms.driverFee, trips: 1 });
   });
 

@@ -2,7 +2,7 @@ import { ConvexError } from "convex/values";
 
 /** Messages for typed Convex error codes, shared by every console. */
 const MESSAGES: Record<string, string> = {
-  nothing_to_settle: "This driver is not owed anything right now.",
+  nothing_to_settle: "Nothing is due to this driver now. Trips of the current week are paid next payday.",
   settlement_amount_changed: "The amount owed changed (a trip finished meanwhile). Check the new amount and record again.",
   owner_account_not_found: "No active Kadao account in this town has that email or username. The owner signs up first (or accepts an invitation).",
   owner_has_resort: "That account already manages another resort.",
@@ -32,7 +32,7 @@ const MESSAGES: Record<string, string> = {
   not_found: "That was not found. It may have been removed.",
   invalid_event_guests: "Enter the number of guests.",
   claim_escalation_closed: "It is too late to take this claim to Kadao.",
-  payout_account_on_hold: "The restaurant changed its payout account less than 48 hours ago. Payouts wait until the hold ends; check the change with the owner first.",
+  payout_account_on_hold: "The payout account was changed less than 48 hours ago. Payouts wait until the hold ends; check the change with its owner first.",
   account_needs_staff: "Staff, driver, guide and business accounts are closed by Kadao. Contact Kadao to close yours.",
   account_has_active_bookings: "Finish or cancel your rides, orders, stays, tours and events that are still under way first.",
   account_has_open_claims: "Wait until your open refund claims and cash-out requests are decided.",
@@ -90,7 +90,7 @@ const MESSAGES: Record<string, string> = {
   phone_required: "Add your mobile number so your driver can call or text you.",
   invalid_push_token: "This phone could not be set up for alerts. Try again later.",
   payouts_paused: "Payouts to this restaurant are paused. Resume them first.",
-  no_payout_account: "The restaurant has not set a payout account yet.",
+  no_payout_account: "No payout account for this method yet. Ask the owner or driver to add one, or pay in cash.",
   nothing_to_pay_out: "Nothing is waiting to be paid to this restaurant.",
   claim_unavailable: "A refund can be asked only on a served order.",
   claim_already_filed: "You already asked for a refund on this order.",

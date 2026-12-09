@@ -1,24 +1,96 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
+import { useState, type FormEvent } from "react";
 
-import { manilaDateTime, pesoExact } from "@/lib/format";
+import { errorText } from "@/lib/errors";
+import { manilaDate, manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
-/** The driver's part of the booking fees: what Kadao owes now and the payments recorded. */
+const ACCOUNT_LABEL = { gcash: "GCash", maya: "Maya", bank: "Bank account" } as const;
+const STATE_LABEL = { due: "Due this payday", next_week: "Next payday", paid: "Paid" } as const;
+const KIND_LABEL = { trip: "Trip", no_show: "No-show", late_cancel: "Late cancellation" } as const;
+const input = "mt-1 h-11 w-full rounded-xl border border-line bg-white px-3 text-sm";
+
+/** The driver's weekly pay: due on payday, next week's, each trip, the payments made and where pay goes. */
 export function DriverFeeShareCard() {
-  const data = useQuery(api.driverSettlements.mine, {});
+  const data = useQuery(api.driverSettlements.mine, { onDate: manilaToday() });
   if (!data) return null;
   return (
-    <section aria-labelledby="fee-share-title" className="mx-auto mb-6 max-w-3xl rounded-[2rem] border border-line bg-white p-6 shadow-soft">
-      <h2 id="fee-share-title" className="text-lg font-bold text-ink">Your trip earnings</h2>
-      <p className="mt-1 text-sm text-muted">For each trip paid online: the fare less Kadao&apos;s commission, plus your part of the booking fee. Kadao pays you weekly outside the app (cash, GCash, Maya or bank), as agreed in your driver contract.</p>
-      <p className="mt-3 text-2xl font-extrabold tabular-nums text-ink">{pesoExact(data.owed)} <span className="text-sm font-semibold text-muted">owed for {data.trips} trip{data.trips === 1 ? "" : "s"}</span></p>
+    <section aria-labelledby="fee-share-title" className="mx-auto mb-6 max-w-3xl space-y-4 rounded-[2rem] border border-line bg-white p-6 shadow-soft">
+      <div>
+        <h2 id="fee-share-title" className="text-lg font-bold text-ink">Your weekly pay</h2>
+        <p className="mt-1 text-sm text-muted">For each trip paid online: the fare less Kadao&apos;s commission, plus your part of the booking fee. Kadao pays every Monday for the week before (Monday to Sunday).</p>
+      </div>
+      <dl className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl bg-cream p-3"><dt className="text-xs font-semibold text-muted">Due this payday</dt><dd className="text-2xl font-extrabold tabular-nums text-ink">{pesoExact(data.due)}</dd></div>
+        <div className="rounded-2xl bg-cream p-3"><dt className="text-xs font-semibold text-muted">Next payday{data.nextPayday ? ` (${manilaDate(data.nextPayday)})` : ""}</dt><dd className="text-xl font-bold tabular-nums">{pesoExact(data.upcoming)}</dd></div>
+        <div className="rounded-2xl bg-cream p-3"><dt className="text-xs font-semibold text-muted">Paid so far</dt><dd className="text-xl font-bold tabular-nums">{pesoExact(data.settled)}</dd></div>
+      </dl>
+      <PayoutAccountForm account={data.account} holdUntil={data.accountOnHoldUntil} />
+      {data.lines.length ? (
+        <details>
+          <summary className="cursor-pointer text-sm font-bold text-ink">Trips ({data.lines.length})</summary>
+          <ul className="mt-2 divide-y divide-line text-sm">
+            {data.lines.map((l) => (
+              <li key={l.bookingId} className="flex justify-between gap-3 py-2">
+                <span>{manilaDateTime(l.at)} · {KIND_LABEL[l.kind]} from {l.pickup}<span className="block text-xs text-muted">{STATE_LABEL[l.state]}</span></span>
+                <span className="font-semibold tabular-nums">{pesoExact(l.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
       {data.history.length ? (
-        <ul className="mt-3 space-y-1 text-sm text-muted">
-          {data.history.map((h) => <li key={h.at}>{manilaDateTime(h.at)} · {pesoExact(h.amount)} for {h.trips} trips · {h.method} · {h.reference}</li>)}
-        </ul>
+        <div>
+          <h3 className="text-sm font-bold text-ink">Payments</h3>
+          <ul className="mt-1 space-y-1 text-sm text-muted">
+            {data.history.map((h) => <li key={h.at}>{manilaDateTime(h.at)} · {pesoExact(h.amount)} for {h.trips} trips · {h.method} · {h.reference}</li>)}
+          </ul>
+        </div>
       ) : null}
     </section>
+  );
+}
+
+function PayoutAccountForm({ account, holdUntil }: { account: { method: "gcash" | "maya" | "bank"; accountName: string; accountNumber: string } | null; holdUntil: number | null }) {
+  const save = useMutation(api.driverSettlements.setMyPayoutAccount);
+  const [editing, setEditing] = useState(account === null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    setPending(true); setError("");
+    try {
+      await save({ method: String(form.get("method")) as "gcash" | "maya" | "bank", accountName: String(form.get("accountName") ?? ""), accountNumber: String(form.get("accountNumber") ?? "") });
+      setEditing(false);
+    } catch (failure) { setError(errorText(failure)); } finally { setPending(false); }
+  }
+  return (
+    <div className="rounded-2xl border border-line p-4">
+      <h3 className="text-sm font-bold text-ink">Where Kadao sends your pay</h3>
+      {account && !editing ? (
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>{ACCOUNT_LABEL[account.method]} {account.accountNumber} · {account.accountName}</span>
+          <button type="button" className="font-semibold text-primary underline" onClick={() => setEditing(true)}>Change</button>
+        </div>
+      ) : (
+        <form onSubmit={(e) => void submit(e)} className="mt-2 grid gap-3 sm:grid-cols-3">
+          <label className="text-xs font-semibold">Method<select name="method" className={input} defaultValue={account?.method ?? "gcash"}><option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank account</option></select></label>
+          <label className="text-xs font-semibold">Account name<input name="accountName" className={input} maxLength={80} autoComplete="name" required /></label>
+          <label className="text-xs font-semibold">Account number<input name="accountNumber" className={input} maxLength={40} inputMode="numeric" autoComplete="off" required /></label>
+          <div className="flex gap-2 sm:col-span-3">
+            <button className="rounded-full bg-primary px-5 py-2 text-sm font-bold text-white disabled:opacity-60" disabled={pending}>{pending ? "Saving…" : "Save account"}</button>
+            {account ? <button type="button" className="rounded-full border border-line px-5 py-2 text-sm font-semibold" onClick={() => setEditing(false)}>Cancel</button> : null}
+          </div>
+          {account ? <p className="text-xs text-muted sm:col-span-3">For your safety, pay to a new account waits 48 hours after a change, and Kadao is told.</p> : null}
+        </form>
+      )}
+      {holdUntil ? <p className="mt-2 text-xs font-semibold text-warning">Your account was changed: pay to it waits until {manilaDateTime(holdUntil)}.</p> : null}
+      {!account ? <p className="mt-2 text-xs text-muted">Until you add an account, Kadao pays you in cash.</p> : null}
+      {error ? <p role="alert" className="mt-2 text-sm text-danger">{error}</p> : null}
+    </div>
   );
 }

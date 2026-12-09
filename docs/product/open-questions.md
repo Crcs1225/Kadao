@@ -19,7 +19,7 @@ Each question blocks specific roadmap tasks. Close a question by recording the a
 | Q11 | How are unpermitted resorts shown? Grace period for owners? | LGU, tourism office | P1-13 | Open |
 | Q12 | Pilot terminal, 3 spots, 2–3 resorts | TODA, LGU, resorts | B-06 | Open |
 | Q13 | Monthly running costs (for break-even) | Internal | Gate 1 | Open |
-| Q14 | Driver payout schedule for fee share (weekly? via GCash?) | TODA, drivers | P1-16 | Open |
+| Q14 | Driver payout schedule (weekly? via GCash?) | Drivers | P1-16 | **Decided 2026-12-09:** weekly. A pay week runs Monday to Sunday (Manila); Kadao pays it on the Monday after, to the driver's own GCash, Maya or bank account (or cash). A changed account waits 48 hours. |
 | Q15 | Tourist no-show waiting period and deposit/fee terms | TODA | P1-09 | Open. **Decided in part 2026-12-01 (owner):** a late driver (15 min travel + 10 min grace, tenant settings) lets the tourist rebook or cancel for credit; a driver with 3 unanswered offers in a row is checked out; a no-show refunds the paid way back as credit. Values to confirm with TODA. |
 | Q16 | Can private rooms be listed? | LGU, tourism office | Phase 2 | Open |
 | Q17 | Are motorbike drivers allowed, under which rules? | TODA, LGU | Phase 2 | Open |

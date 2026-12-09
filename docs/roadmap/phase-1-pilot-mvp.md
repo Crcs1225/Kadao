@@ -27,7 +27,7 @@ Goal: find what breaks before building more.
 | P1-13 | Resort listings, tiers, booking requests, pick-up | 3–4 | P1-05 | Todo |
 | P1-14 | Safety: SOS, trip share, reports, incidents, suspension | 3–4 (SOS pre) | P1-09 | Todo |
 | P1-15 | Credits and cash refund requests (accountant) | 1–2 | P1-05 | Todo |
-| P1-16 | Driver earnings and fee-share payouts | 3–4 | P1-09 | Todo |
+| P1-16 | Driver earnings and fee-share payouts | 3–4 | P1-09 | Done (2026-12-09) |
 | P1-17 | Audit log views and LGU viewer dashboard | 3–4 | D-01 | In progress (web activity log done early) |
 | P1-18 | Pilot metrics and weekly report | 1–4 | P1-06 | Todo |
 | P1-19 | Launch readiness: pen test, store release, training | Pre | all | Todo |
@@ -270,6 +270,8 @@ Goal: find what breaks before building more.
 - TC-P1-16-03 [manual] Given the weekly reconciliation report, then it balances to the centavo.
 
 **Status (2026-11-29).** Groundwork done early: the admin **Sales** page (`/admin/sales`) reports net booking fees, Kadao revenue, the drivers' fee share owed, refunds to credit, a daily trend and every payment (filter, search, CSV), with sales also on the dashboard and Analytics. Rules in `packages/core/src/sales.ts` (tests in `sales.test.ts`), queries in `convex/sales.ts`. Still open: payout periods, payout references and the driver's own earnings view.
+
+**Status (2026-12-09).** Done. Weekly pay periods (Monday to Sunday, Manila; Q14) in `packages/core/src/driverPayouts.ts` (TC-P1-16-01 and the reconciliation in `driverPayouts.test.ts`). Each trip records `finishedAt`; `convex/driverSettlements.ts` splits each driver's pay into paid, due now (finished weeks) and next payday, and `record` pays only the finished weeks with a reference (TC-P1-16-02: a paid trip is never paid again). Drivers set their own GCash, Maya or bank account (`setMyPayoutAccount`); a change holds payouts 48 hours and tells the admins. Admin **Payouts** page: payday list with totals that reconcile (earned = paid + due + next). Driver: **Earnings** screen in the app (`/driver/earnings`) and on the web driver account page. TC-P1-16-03 stays manual.
 
 ## P1-17 Audit log views and LGU viewer dashboard
 
