@@ -1,6 +1,6 @@
 # Launch checklist and backlog
 
-Owner: @Marc · Last reviewed: 2026-11-30
+Owner: @Marc · Last reviewed: 2026-12-10
 
 Everything needed before Kadao goes to production: accounts, credentials, domain, settings, legal and the remaining code work. Tick items as they are done. Prices are approximate; check the provider before paying.
 
@@ -14,6 +14,7 @@ Related: [phase-0 blockers B-01..B-07](phase-0-demo-mvp.md), [open questions Q1.
 4. **Legal and agreements** in parallel (§5): driver contracts, LGU, privacy, business registration. These take the longest.
 5. **Payments and SMS** (§1) once the business is registered; providers require it.
 6. **Production setup** (§3, §4), then the security items (§6) and the launch dry run (§8).
+7. **Pilot readiness backlog** (§10): the remaining product and operations work, in order.
 
 ## 1. Accounts and credentials
 
@@ -85,8 +86,10 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 | L-04 | Privacy notice, tourist terms, driver terms reviewed by a lawyer | B-04, Q9, Q10 | ☐ |
 | L-05 | Data Privacy Act: NPC registration if required, Data Protection Officer, consent wording | Q10 | ☐ |
 | L-06 | E-money question: refunds as credit, credit expiry | Q9 | ☐ |
-| L-07 | Passenger accident insurance | B-07, Q7 | ☐ |
+| L-07 | Passenger accident insurance: check each driver's vehicle papers cover passengers, or buy a group policy | B-07, Q7 | ☐ |
 | L-08 | Pilot terminal, 3 spots, 2–3 resorts, verified emergency numbers | B-06, Q12 | ☐ |
+| L-10 | Driver contract: weekly pay (Mon–Sun, paid the Monday after, Q14), the payout account, conduct, cancellations and suspension | P1-16, R-05 | ☐ |
+| L-11 | BIR: official receipts or invoices for Kadao's fees (the fare is the driver's income) | L-01 | ☐ |
 | L-09 | KBITSolutions company details on the legal and About pages: registered name and number (DTI/SEC), address, TIN, contact email and phone | L-01, L-04 | ☐ backlog (owner adds later) |
 
 ## 6. Security backlog (code)
@@ -136,3 +139,35 @@ Work is focused on the web app. The phone app still builds and its tests run in 
 | M-06 | Permission prompts show the new location and photo texts | [PR #36](https://github.com/Crcs1225/Kadao/pull/36) |
 | M-07 | Background driver location during active trips (needs Google Play's background-location declaration). Only if pilot data shows frozen driver pins | Decision 3, 2026-12-06 |
 
+## 10. Pilot readiness backlog (agreed 2026-12-10)
+
+What Kadao still needs besides the payment gateway (C-08). Code items are built in this order, each as a pull request into `sandbox`; owner items run in parallel and take the longest.
+
+**Before the first real ride**
+
+| # | Item | Who | Status |
+| --- | --- | --- | --- |
+| R-01 | Production setup: publish the initial fees, the operations settings (with an approval reference) and the Ride Rates card, so `/healthz` is ready | Owner (Super Admin) | ☐ |
+| R-02 | Android production build (EAS), store ID `ph.kadao.app` (D-07), Play Store listing, screenshots, privacy policy URL | Code + owner (C-05, C-06) | ☐ |
+| R-03 | SMS fallback for trip notices when push does not arrive (driver offer, driver on the way, trip cancelled) | Code (C-09) | ☐ |
+| R-04 | Daily backups of production data and alerts on error spikes, failed payments and downtime | Code (C-11) | ☐ |
+| R-05 | Legal: terms, privacy policy, NPC registration, driver contract, business and BIR registration, insurance (§5: L-01, L-04, L-05, L-07, L-10, L-11) | Owner with a lawyer and accountant | ☐ |
+| R-06 | "Report a problem" after a trip (driver didn't come, overcharged, lost item), landing in the admin's Disputes | Code | ☐ |
+| R-07 | Driver documents: license, OR/CR and photo with expiry dates, a reminder before expiry, and no offers once expired | Code | ☐ |
+| R-08 | Support: someone answers support@kadao.app (C-12) every day during the pilot | Owner | ☐ |
+| R-09 | Training: one-page guides for drivers (go online, accept, trip code, end trip, payday) and a daily checklist for admins | Code (docs) + owner (sessions) | ☐ |
+
+**In the first month**
+
+| # | Item | Roadmap | Status |
+| --- | --- | --- | --- |
+| R-10 | Tourist credit cash-out in the phone app (web already has it) | P1-15 | ☐ |
+| R-11 | Guide screens and SOS on guided tours in the phone app | P2-01, P2-02 | ☐ |
+| R-12 | Filipino translation, the driver app first | P2-09 | ☐ |
+| R-13 | `https://` app links for sign-in and shared bookings | D-06, SEC-08 | ☐ |
+| R-14 | Weekly pilot report: rides, cancellations, ratings, driver earnings, complaints | P1-18 | ☐ |
+| R-15 | Security review before money and personal data grow | P1-19, SEC-07 | ☐ |
+
+**Later:** iPhone App Store (C-07), vehicle rentals and open driver sign-up, more towns, the accountant console page, restaurant console styling.
+
+**Done:** weekly driver pay with payout accounts (P1-16, 2026-12-09); TODA fare tables removed after the private-charter pivot (2026-12-09).
