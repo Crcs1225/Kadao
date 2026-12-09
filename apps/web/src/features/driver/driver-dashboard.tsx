@@ -104,6 +104,9 @@ function DriverHome() {
               {trip ? "Trip details" : home.checkedIn ? "You are online" : "Go online"}
             </a>
           </header>
+          {papersNotice(home.papers) ? (
+            <p role="status" className={`rounded-3xl p-4 text-sm font-semibold ${papersNotice(home.papers)!.urgent ? "bg-danger-soft text-danger" : "bg-warning-soft text-ink"}`}>{papersNotice(home.papers)!.text}</p>
+          ) : null}
           {offer ? <OfferCard key={offer.offerId} offer={offer} skipsLeft={home.skipsLeft} /> : null}
           {home.upcoming.length ? <UpcomingRides rides={home.upcoming} /> : null}
 
@@ -662,4 +665,12 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<"book
       </div>
     </div>
   );
+}
+
+/** R-07: what to tell the driver about their license and OR/CR, or null when nothing is due soon. */
+function papersNotice(p: { state: "missing" | "valid" | "expiring" | "expired"; first: { paper: "license" | "registration"; expiresOn: string; daysLeft: number } | null }) {
+  const paper = p.first ? (p.first.paper === "license" ? "driver's license" : "vehicle OR/CR") : "";
+  if (p.state === "expired") return { urgent: true, text: `Your ${paper} expired on ${p.first!.expiresOn}. You won't get offers until you show the renewed ${paper} to Kadao.` };
+  if (p.state === "expiring") return { urgent: false, text: `Your ${paper} expires ${p.first!.daysLeft === 0 ? "today" : p.first!.daysLeft === 1 ? "tomorrow" : `in ${p.first!.daysLeft} days`} (${p.first!.expiresOn}). Renew it and show it to Kadao to keep getting offers.` };
+  return null;
 }

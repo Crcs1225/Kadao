@@ -326,6 +326,10 @@ export default defineSchema({
     ratingCount: v.optional(v.number()),
     /** When the driver last accepted a booked charter (who is asked first, lib/dispatch.ts). */
     lastCharterAt: v.optional(v.number()),
+    /** R-07: license and OR/CR expiry dates the admin recorded after checking the papers. */
+    papers: v.optional(v.object({ licenseExpiresOn: v.string(), registrationExpiresOn: v.string(), checkedBy: v.id("profiles"), checkedAt: v.number() })),
+    /** The last papers reminder sent ("<days>:<expiry date>"), so each one goes out once. */
+    papersReminder: v.optional(v.string()),
     /** P1-16: where Kadao sends the driver's weekly pay (their own GCash, Maya or bank account). */
     payoutAccount: v.optional(v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() })),
     /** When the driver last changed the payout account: payouts wait 48 hours after a change. */

@@ -25,4 +25,7 @@ crons.daily("purge old claim photos", { hourUTC: 19, minuteUTC: 0 }, internal.re
 // Booking chat messages are kept 90 days (privacy policy, decided 2026-12-09).
 crons.daily("purge old chat messages", { hourUTC: 19, minuteUTC: 30 }, internal.chat.purgeOldMessages, {});
 
+// 08:00 Manila: driver license and OR/CR reminders, and expired papers taken offline (R-07).
+crons.daily("remind driver papers", { hourUTC: 0, minuteUTC: 10 }, internal.driverPapers.remind, {});
+
 export default crons;

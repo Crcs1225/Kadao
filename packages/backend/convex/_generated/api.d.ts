@@ -21,6 +21,7 @@ import type * as chat from "../chat.js";
 import type * as crons from "../crons.js";
 import type * as data from "../data.js";
 import type * as dispatch from "../dispatch.js";
+import type * as driverPapers from "../driverPapers.js";
 import type * as driverSettlements from "../driverSettlements.js";
 import type * as favorites from "../favorites.js";
 import type * as fees from "../fees.js";
@@ -97,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   data: typeof data;
   dispatch: typeof dispatch;
+  driverPapers: typeof driverPapers;
   driverSettlements: typeof driverSettlements;
   favorites: typeof favorites;
   fees: typeof fees;
