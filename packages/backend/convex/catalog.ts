@@ -1,13 +1,13 @@
 import type { Doc } from "./_generated/dataModel";
 import { paginationOptsValidator } from "convex/server";
-import { quoteRide, rankResorts, verificationTier } from "@kadao/core";
+import { rankResorts, verificationTier } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { query, type QueryCtx } from "./_generated/server";
-import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
+import { ridePlaces } from "./lib/rideRoutes";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
-import { canBrowseService, enabledServices, fareTableFor, settingsInForce, tenantBySlug } from "./lib/tenant";
+import { canBrowseService, enabledServices, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { rateCardFor } from "./rideRates";
 import { serviceAvailability } from "./schema";
 
@@ -35,76 +35,12 @@ function absentLaunchRecord(error: unknown, code: string): false {
   throw error;
 }
 
-/** Destinations with their TODA fare in force on `onDate`. Public: tourists browse before signing in. */
-export const destinations = query({
-  args: tenantArgs,
-  handler: async (ctx, args) => {
-    const tenant = await tenantBySlug(ctx, args.tenantSlug);
-    if (!(await canBrowseService(ctx, tenant, "rides"))) return { fareTableVersion: 0, destinations: [], terminalName: null };
-    const table = await fareTableFor(ctx, tenant._id, args.onDate);
-    return {
-      fareTableVersion: table.version,
-      terminalName: (await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first())?.name ?? null,
-      destinations: table.entries.map((e) => ({ slug: e.destinationId, name: e.destinationName, fare: e.fare })),
-    };
-  },
-});
-
-/** Ride quote computed on the server from the fare table and settings in force. Clients never send amounts. */
-export const rideQuote = query({
-  args: { ...tenantArgs, destinationSlug: v.string(), advance: v.optional(v.boolean()) },
-  handler: async (ctx, args) => {
-    const tenant = await tenantBySlug(ctx, args.tenantSlug);
-    if (!(await canBrowseService(ctx, tenant, "rides"))) throw new ConvexError({ code: "service_coming_soon", service: "rides" });
-    const table = await fareTableFor(ctx, tenant._id, args.onDate);
-    const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, args.onDate);
-    if (!table.entries.some((e) => e.destinationId === args.destinationSlug)) {
-      throw new ConvexError({ code: "unknown_destination", destinationSlug: args.destinationSlug });
-    }
-    const quote = quoteRide(table, args.destinationSlug, config, { advance: args.advance ?? false });
-    return { ...quote, settingsVersion };
-  },
-});
-
 export const ridePlacesForTenant = query({
   args: { tenantSlug: v.string() },
   handler: async (ctx, { tenantSlug }) => {
     const tenant = await tenantBySlug(ctx, tenantSlug);
     if (!(await canBrowseService(ctx, tenant, "rides")) && !(await canBrowseService(ctx, tenant, "tours"))) return [];
     return await ridePlaces(ctx, tenant._id);
-  },
-});
-
-export const oneWayRideQuote = query({
-  args: { ...tenantArgs, from: v.string(), to: v.string() },
-  handler: async (ctx, { tenantSlug, onDate, from, to }) => {
-    const tenant = await tenantBySlug(ctx, tenantSlug);
-    if (!(await canBrowseService(ctx, tenant, "rides"))) return null;
-    const table = await fareTableFor(ctx, tenant._id, onDate).catch((error: unknown) => {
-      if (error instanceof ConvexError && error.data?.code === "no_fare_table_in_force") return null;
-      throw error;
-    });
-    if (!table) return null;
-    const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, onDate);
-    const quote = oneWayQuote(table, config, from, to);
-    return quote ? { ...quote, settingsVersion } : null;
-  },
-});
-
-/** The way back of a two-way ride (`from` → `to` is the way there): see `returnQuote`. */
-export const returnRideQuote = query({
-  args: { ...tenantArgs, from: v.string(), to: v.string() },
-  handler: async (ctx, { tenantSlug, onDate, from, to }) => {
-    const tenant = await tenantBySlug(ctx, tenantSlug);
-    if (!(await canBrowseService(ctx, tenant, "rides"))) return null;
-    const table = await fareTableFor(ctx, tenant._id, onDate).catch((error: unknown) => {
-      if (error instanceof ConvexError && error.data?.code === "no_fare_table_in_force") return null;
-      throw error;
-    });
-    if (!table) return null;
-    const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, onDate);
-    const quote = returnQuote(table, config, from, to);
-    return quote ? { ...quote, settingsVersion } : null;
   },
 });
 

@@ -2,6 +2,7 @@
 
 import { ConsoleSetupGate } from "@/features/auth/console-readiness";
 import { api } from "@kadao/backend/api";
+import { VEHICLE_LABEL, VEHICLE_TYPES } from "@kadao/core";
 import { useQuery } from "convex/react";
 
 import { PageHeader, Pill, Section, TableScroll } from "@/components/ui/console-ui";
@@ -16,7 +17,7 @@ import { LguApprovals } from "./lgu-approvals";
 export function LguDashboard() {
   return (
     <div className="max-w-5xl space-y-5">
-      <PageHeader title="LGU review" summary="Monitor fare tables and fees, request pricing changes, and view pilot metrics." />
+      <PageHeader title="LGU review" summary="Monitor ride rates and Kadao fees, request fee changes, and view pilot metrics." />
       <LguApprovals />
       <ConsoleSetupGate><LguMetrics /></ConsoleSetupGate>
     </div>
@@ -59,31 +60,35 @@ function LguMetrics() {
       </Section>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Section title="Fare table in force">
-          {d.fareTable ? (
-            <>
-              <p className="mb-2 text-sm text-muted">
-                Version {d.fareTable.version} · from {d.fareTable.effectiveFrom} · approval <b>{d.fareTable.approvalRef}</b>
-              </p>
-              <table className="w-full text-sm">
-                <tbody className="divide-y divide-line">
-                  {d.fareTable.entries.map((e) => (
-                    <tr key={e.destinationId}>
-                      <td className="py-1.5">{e.destinationName}</td>
-                      <td className="text-right font-semibold">{peso(e.fare)}</td>
+        <Section title="Ride rates in force">
+          <p className="mb-2 text-sm text-muted">
+            {d.rideRates.version ? `Version ${d.rideRates.version}, published by Kadao.` : "Starting prices (no rate card published yet)."} Booked rides keep the price they were booked at.
+          </p>
+          <TableScroll label="Ride rates">
+            <table className="w-full min-w-[24rem] text-sm">
+              <thead className="text-left text-xs uppercase text-muted">
+                <tr><th className="py-1">Vehicle</th><th>Base fare</th><th>Per km</th><th>Minimum</th></tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {VEHICLE_TYPES.map((type) => {
+                  const r = d.rideRates.card.vehicles[type];
+                  return (
+                    <tr key={type}>
+                      <td className="py-1.5">{VEHICLE_LABEL[type]} {r.enabled ? null : <Pill>coming soon</Pill>}</td>
+                      <td className="font-semibold">{peso(r.baseFare)} <span className="font-normal text-muted">first {r.baseKm} km</span></td>
+                      <td className="font-semibold">{peso(r.perKm)}</td>
+                      <td className="font-semibold">{peso(r.minimumFare)}</td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              {d.settings ? (
-                <p className="mt-3 text-xs text-muted">
-                  Kadao fees: ride {peso(d.settings.bookingFee)} ({peso(d.settings.driverShare)} to the driver) · tour {peso(d.settings.tourServiceFee)} · restaurant pre-order {peso(d.settings.restaurantOrderFee)} · event deposit {peso(d.settings.eventFee)} · stay deposit {peso(d.settings.stayFee)}
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <p className="text-sm text-muted">No approved fare table is in force.</p>
-          )}
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableScroll>
+          {d.settings ? (
+            <p className="mt-3 text-xs text-muted">
+              Kadao fees: ride {peso(d.settings.bookingFee)} ({peso(d.settings.driverShare)} to the driver) · tour {peso(d.settings.tourServiceFee)} · restaurant pre-order {peso(d.settings.restaurantOrderFee)} · event deposit {peso(d.settings.eventFee)} · stay deposit {peso(d.settings.stayFee)}
+            </p>
+          ) : null}
         </Section>
 
         <Section title="Resorts by permit status">

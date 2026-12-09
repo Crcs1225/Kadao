@@ -31,9 +31,8 @@ describe("external identity profile links", () => {
     const bootstrap = { adminSubject: "user_owner", adminName: "Kadao Owner", approvalRef: "test approval", settings: { queue, fees, tours } };
     const tenantId = await t.mutation(internal.me.initializeBolinaoCatalog, {});
     expect(await t.mutation(internal.me.initializeBolinaoCatalog, {})).toBe(tenantId);
-    expect(await t.mutation(internal.seed.initialBolinaoFareDraft, {})).toEqual({ created: true, version: 1, destinationsAdded: 6 });
-    expect(await t.mutation(internal.seed.initialBolinaoFareDraft, {})).toEqual({ created: false, version: 1, destinationsAdded: 0 });
-    await expect(t.query(api.catalog.destinations, { tenantSlug: "bolinao", onDate: "2099-01-01" })).rejects.toThrow(/no_fare_table_in_force/);
+    expect(await t.mutation(internal.seed.initialBolinaoDestinations, {})).toEqual({ destinationsAdded: 6 });
+    expect(await t.mutation(internal.seed.initialBolinaoDestinations, {})).toEqual({ destinationsAdded: 0 });
     expect(await t.query(api.catalog.launchStatus, { tenantSlug: "bolinao" })).toMatchObject({
       tenantReady: true, settingsReady: false, faresReady: false,
     });

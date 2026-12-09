@@ -219,7 +219,7 @@ export default defineSchema({
     location: v.optional(v.object({ lat: v.number(), lng: v.number() })),
   }).index("by_tenantId", ["tenantId"]),
 
-  /** Versioned TODA fare tables; only versions with an LGU approval ref are ever in force. */
+  /** Legacy TODA fare tables (before private charters, 2026-12-07). Kept for older bookings and tests; nothing edits them now. */
   fareTables: defineTable({
     tenantId: v.id("tenants"),
     version: v.number(),
@@ -300,7 +300,7 @@ export default defineSchema({
   drivers: defineTable({
     tenantId: v.id("tenants"),
     profileId: v.id("profiles"),
-    /** Older drivers registered through a TODA (before 2026-12-07). */
+    /** Legacy: TODA member number of drivers registered before 2026-12-07. No longer read or written. */
     todaMemberNo: v.optional(v.string()),
     /** Independent drivers under contract with Kadao (2026-12-07): driver's license and vehicle papers (OR/CR). */
     licenseNo: v.optional(v.string()),
@@ -326,6 +326,10 @@ export default defineSchema({
     ratingCount: v.optional(v.number()),
     /** When the driver last accepted a booked charter (who is asked first, lib/dispatch.ts). */
     lastCharterAt: v.optional(v.number()),
+    /** P1-16: where Kadao sends the driver's weekly pay (their own GCash, Maya or bank account). */
+    payoutAccount: v.optional(v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() })),
+    /** When the driver last changed the payout account: payouts wait 48 hours after a change. */
+    payoutAccountChangedAt: v.optional(v.number()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_tenantId_and_status_and_rating", ["tenantId", "status", "rating"])
@@ -428,6 +432,8 @@ export default defineSchema({
     feeShareSettlementId: v.optional(v.id("driverSettlements")),
     /** The tourist cancelled a booked charter late (after the free time): what the driver and Kadao kept. */
     lateCancel: v.optional(v.object({ driverFee: v.number(), kadaoKeeps: v.number(), at: v.number() })),
+    /** When the trip was completed or marked no-show: sets the driver's pay week (P1-16). */
+    finishedAt: v.optional(v.number()),
   })
     .index("by_returnOf", ["returnOf"])
     .index("by_tenantId_and_status", ["tenantId", "status"])
@@ -831,6 +837,10 @@ export default defineSchema({
     reference: v.string(),
     note: v.optional(v.string()),
     sentBy: v.id("profiles"),
+    /** The account the money went to (missing for cash and for payments recorded before 2026-12-09). */
+    account: v.optional(v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() })),
+    /** The pay weeks covered: trips finished before this time (Monday 00:00 Manila). */
+    through: v.optional(v.number()),
   })
     .index("by_driverId", ["driverId"])
     .index("by_tenantId", ["tenantId"]),

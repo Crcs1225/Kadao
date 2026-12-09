@@ -350,14 +350,15 @@ function DriverHome() {
             <Stat label="Cash fares" value={peso(home.today.cashFares)} />
             <Stat label="Fee share" value={peso(home.today.feeShare)} />
           </View>
-          <Text className="text-xs text-muted">Kadao pays what it owes you every week.</Text>
+          <Text className="text-xs text-muted">Kadao pays what it owes you every Monday for the week before.</Text>
+          <Button title="Earnings and pay" variant="outline" icon={<Banknote size={18} color={colors.ink} />} onPress={() => router.push('/driver/earnings')} />
         </Card>
 
         <Card className="gap-1">
           <Label>Queue rules</Label>
           <Text className="text-sm">• {home.acceptWindowSeconds} seconds to accept or decline an offer</Text>
           <Text className="text-sm">• Free skips keep your place; after that you move to the back</Text>
-          <Text className="text-sm">• Tours have their own rotation · after a trip, check in again</Text>
+          <Text className="text-sm">• Tours have their own rotation · after a trip, go online again</Text>
         </Card>
 
         <Pressable onPress={() => router.push('/change-password')} className="min-h-14 flex-row items-center justify-center gap-2 rounded-card border border-line bg-white active:opacity-80">

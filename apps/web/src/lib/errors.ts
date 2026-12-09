@@ -2,27 +2,21 @@ import { ConvexError } from "convex/values";
 
 /** Messages for typed Convex error codes, shared by every console. */
 const MESSAGES: Record<string, string> = {
-  nothing_to_settle: "This driver is not owed anything right now.",
+  nothing_to_settle: "Nothing is due to this driver now. Trips of the current week are paid next payday.",
   settlement_amount_changed: "The amount owed changed (a trip finished meanwhile). Check the new amount and record again.",
   owner_account_not_found: "No active Kadao account in this town has that email or username. The owner signs up first (or accepts an invitation).",
   owner_has_resort: "That account already manages another resort.",
   driver_already_registered: "Your driver details are already on file.",
   guide_already_registered: "Your guide profile is already set up.",
-  invalid_fare_table: "Check the fare table: every fare must be a positive amount.",
-  fare_table_missing_destinations: "The fare table must keep a fare for every destination that is priced now.",
-  fare_table_not_found: "That fare table version was not found.",
   report_not_found: "That report was not found.",
   profile_missing: "Your account is not set up yet. Sign out and sign in again.",
   legacy_email_unavailable: "Email sign-up is not available right now. Try again later.",
   record_in_use: "This record is still used by other records, so it cannot be deleted.",
   fee_schedule_not_found: "That fee draft was not found.",
-  fare_draft_changed: "The draft changed since you opened it. Reopen the draft and review the updated amounts before continuing.",
-  fare_draft_returned: "Edit and save this returned draft before publishing it.",
   pricing_version_missing: "This pricing version is unavailable.",
   initial_fees_need_approval: "A Super Admin must publish the initial fees before publishing operations settings.",
   settings_already_scheduled: "An approved operations version is already scheduled. Review the date in version history.",
   initial_settings_already_published: "Initial settings were already published. Reload before editing an existing version.",
-  fare_route_removals_need_review: "Review and confirm the current route removals before publishing.",
   settings_schedule_changed: "The scheduled operations version has changed. Refresh and review its current status.",
   deposit_requires_super_admin: "A Super Admin must publish changes to the stay deposit percentage.",
   invalid_invite_email: "Enter a valid email address.",
@@ -38,7 +32,7 @@ const MESSAGES: Record<string, string> = {
   not_found: "That was not found. It may have been removed.",
   invalid_event_guests: "Enter the number of guests.",
   claim_escalation_closed: "It is too late to take this claim to Kadao.",
-  payout_account_on_hold: "The restaurant changed its payout account less than 48 hours ago. Payouts wait until the hold ends; check the change with the owner first.",
+  payout_account_on_hold: "The payout account was changed less than 48 hours ago. Payouts wait until the hold ends; check the change with its owner first.",
   account_needs_staff: "Staff, driver, guide and business accounts are closed by Kadao. Contact Kadao to close yours.",
   account_has_active_bookings: "Finish or cancel your rides, orders, stays, tours and events that are still under way first.",
   account_has_open_claims: "Wait until your open refund claims and cash-out requests are decided.",
@@ -55,7 +49,6 @@ const MESSAGES: Record<string, string> = {
   invalid_stay_photo: "Use JPG, PNG or WebP photos under 5 MB.",
   invalid_trip_location: "Your location looks wrong. Check that location is on and try again.",
   invalid_upload_file: "This file cannot be used. Choose a JPG, PNG or WebP photo (or a PDF for permits) under the size limit.",
-  no_fare_table_in_force: "Fares are not set yet for this day. Try again later.",
   no_settings_in_force: "Bookings are not open yet for this day. Try again later.",
   no_terminal: "Dispatch is not set up yet. Try again in a moment.",
   not_an_assisted_trip: "This trip is run by the driver in the app, not by the dispatcher.",
@@ -97,7 +90,7 @@ const MESSAGES: Record<string, string> = {
   phone_required: "Add your mobile number so your driver can call or text you.",
   invalid_push_token: "This phone could not be set up for alerts. Try again later.",
   payouts_paused: "Payouts to this restaurant are paused. Resume them first.",
-  no_payout_account: "The restaurant has not set a payout account yet.",
+  no_payout_account: "No payout account for this method yet. Ask the owner or driver to add one, or pay in cash.",
   nothing_to_pay_out: "Nothing is waiting to be paid to this restaurant.",
   claim_unavailable: "A refund can be asked only on a served order.",
   claim_already_filed: "You already asked for a refund on this order.",
@@ -176,7 +169,6 @@ const MESSAGES: Record<string, string> = {
   driver_username_taken: "That username is already in use. Choose another username.",
   effective_date_in_past: "The effective date cannot be in the past.",
   invalid_date: "Enter a valid date.",
-  fare_table_approved: "Approved fare tables cannot be changed. Create a new draft.",
   stay_guest_capacity: "Choose a guest count within the room capacity.",
   stay_sold_out: "This room type is full for one or more nights.",
   stay_price_changed: "The stay price changed. Review the updated quote before requesting.",
@@ -216,9 +208,9 @@ const MESSAGES: Record<string, string> = {
   invalid_resort_location: "Enter valid latitude and longitude for the resort pickup point.",
   invalid_ride_place: "Enter a valid place name and valid coordinates.",
   ride_place_limit: "The ride catalog has reached its place limit.",
-  ride_route_unavailable: "This route has no approved fare for the selected date.",
+  ride_route_unavailable: "Kadao can't price a ride between these places yet. Choose another pickup or drop-off.",
   ride_quote_changed: "The fare changed. Review the updated price before continuing.",
-  invalid_ride_route: "Choose two existing, distinct places and avoid duplicating a fare already listed in this table.",
+  no_fare_table_in_force: "Fares are not set yet for this day. Try again later.",
   unknown_destination: "That destination has no price yet.",
   duplicate_destination: "A destination appears twice.",
   demo_reset_disabled: "Reset is only allowed on the demo deployment (DEMO_MODE=true).",
@@ -330,9 +322,6 @@ export function errorText(e: unknown): string {
       };
       const messages = data.fields.flatMap((field) => typeof field === "string" && Object.hasOwn(guidance, field) ? [guidance[field]] : []);
       if (messages.length) return messages.join(" ");
-    }
-    if (data.code === "fare_table_missing_destinations" && Array.isArray((e.data as { missing?: unknown }).missing)) {
-      return `Every destination in the table in force needs a fare. Missing: ${((e.data as { missing: string[] }).missing).join(", ")}.`;
     }
     if (data.code === "invalid_value") {
       const d = e.data as { field?: string; reason?: string };

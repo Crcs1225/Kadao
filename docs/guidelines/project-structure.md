@@ -110,7 +110,7 @@ Use **300 lines as a review signal** for handwritten application files. At aroun
 
 ## Practices for both apps
 
-1. **Use the domain's words.** Name files and functions for actions such as `requestPickup`, `approveFareTable`, and `respondToOvertime`. Use kebab-case for feature filenames and PascalCase for React component names. Follow the existing TypeScript and import conventions. [Coding guidelines](coding.md)
+1. **Use the domain's words.** Name files and functions for actions such as `requestPickup`, `publishRideRates`, and `respondToOvertime`. Use kebab-case for feature filenames and PascalCase for React component names. Follow the existing TypeScript and import conventions. [Coding guidelines](coding.md)
 2. **Give each state one owner.** Use Convex queries for server state. Use local React state for selected tabs, pending actions, and form drafts. Use route parameters for shareable navigation state. Derive displayed values during render when the source values are already available.
 3. **Keep user intent explicit.** Model credit-only payment distinctly from wallet payment. Bind approvals to the version or proposal that the user saw. Include an idempotency key when retries can create a second side effect. Test the operation when data changes between display and submit.
 4. **Enforce invariants where state changes.** Validate inputs and enforce roles, tenant isolation, ownership, and legal state transitions in the backend. Use app route gates to guide navigation. Write related records and schedule work in the same transaction where the operation requires it.
