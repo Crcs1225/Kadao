@@ -161,8 +161,8 @@ What Kadao still needs besides the payment gateway (C-08). Code items are built 
 
 | # | Item | Roadmap | Status |
 | --- | --- | --- | --- |
-| R-10 | Tourist credit cash-out in the phone app (web already has it) | P1-15 | ☐ |
-| R-11 | Guide screens and SOS on guided tours in the phone app | P2-01, P2-02 | ☐ |
+| R-10 | Tourist credit cash-out in the phone app (web already has it) | P1-15 | ✅ already in the app (Wallet screen) |
+| R-11 | Guide screens and SOS on guided tours in the phone app | P2-01, P2-02 | ✅ 2026-12-10: guide home (requests, upcoming tours, open days, earnings) and SOS; profile, rates and certificate stay on the web |
 | R-12 | Filipino translation, the driver app first | P2-09 | ☐ |
 | R-13 | `https://` app links for sign-in and shared bookings | D-06, SEC-08 | ☐ |
 | R-14 | Weekly pilot report: rides, cancellations, ratings, driver earnings, complaints | P1-18 | ☐ |

@@ -2,7 +2,7 @@ import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { AlertTriangle, Phone, Share2 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
 import { Badge, Button, Card, Screen, Text } from '@/components/ui';
@@ -13,11 +13,14 @@ import { shareSos, SOS_FALLBACK_ERROR } from './sos';
 /** Offline fallback so the screen is useful with no signal (D-09 / P1-14). */
 const BUNDLED = [{ label: 'National emergency', number: '911', verified: true }];
 
-/** SOS (D-09): share location and trip details with a contact, and call emergency numbers. */
-export function SosScreen() {
+/**
+ * SOS (D-09): share location and trip details with a contact, and call emergency numbers. Guides use it
+ * without ride details (`withRides={false}`): it shares their location and logs the SOS for the LGU.
+ */
+export function SosScreen({ withRides = true, header }: { withRides?: boolean; header?: ReactNode } = {}) {
   const { tenantSlug } = useTenant();
   const numbers = useQuery(api.catalog.emergencyNumbers, { tenantSlug }) ?? BUNDLED;
-  const bookings = useQuery(api.bookings.mine, {});
+  const bookings = useQuery(api.bookings.mine, withRides ? {} : 'skip');
   const logSos = useMutation(api.safety.logSos);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +44,7 @@ export function SosScreen() {
   }
 
   return (
-    <Screen>
+    <Screen header={header}>
       <View className="items-center px-6 pt-10">
         <View className="h-24 w-24 items-center justify-center rounded-full bg-danger-soft">
           <AlertTriangle size={44} color={colors.danger} />
