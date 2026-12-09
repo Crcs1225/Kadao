@@ -7,10 +7,15 @@ import { requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { offerNext, openOfferForDriver } from "./lib/dispatch";
 import { DAY_MS } from "./lib/time";
+import { addNotification } from "./lib/notifications";
+import { notifyActiveRoles } from "./lib/notify";
 
 /** Serious reports are flagged for staff review and prevent future automatic rematching. */
 export const REPORT_CATEGORIES = {
-  overcharging: { label: "Asked for more than the fare", serious: false },
+  driver_no_show: { label: "The driver didn't come", serious: false },
+  overcharging: { label: "Asked for more than the price", serious: false },
+  charge: { label: "Wrong price or payment problem", serious: false },
+  lost_item: { label: "I left something in the vehicle", serious: false },
   rude: { label: "Rude or unprofessional", serious: false },
   route: { label: "Wrong or long route", serious: false },
   unsafe_driving: { label: "Unsafe driving", serious: true },
@@ -18,6 +23,8 @@ export const REPORT_CATEGORIES = {
   other: { label: "Something else", serious: false },
 } as const;
 type Category = keyof typeof REPORT_CATEGORIES;
+/** Money problems go to the admin's Disputes list; everything else to Incidents. */
+export const DISPUTE_CATEGORIES: readonly string[] = ["overcharging", "charge"];
 const category = v.union(...(Object.keys(REPORT_CATEGORIES) as Category[]).map((c) => v.literal(c)));
 
 const SOS_DEDUPE_MS = 30 * 1000;
@@ -142,6 +149,19 @@ async function saveReport(ctx: MutationCtx, args: { bookingId: Id<"bookings">; c
     photoIds: args.photoId ? [args.photoId] : [],
     status: "open",
   });
+  const label = REPORT_CATEGORIES[args.category].label;
+  await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], serious ? "Urgent report" : "New report", `${label}: trip ${booking.tripCode}. Open Disputes or Incidents to answer.`);
+  if (args.category === "lost_item") {
+    // The driver may still have the item: tell them, so they can bring it back through the booking chat.
+    const driver = await ctx.db.get("drivers", driverId);
+    if (driver) {
+      await addNotification(ctx, {
+        tenantId: booking.tenantId, profileId: driver.profileId, type: "system", title: "A passenger left something",
+        body: `Your passenger on trip ${booking.tripCode} left something in your vehicle${text ? `: ${text.slice(0, 200)}` : ""}. Please keep it safe; Kadao will contact you.`,
+        bookingId: booking._id, read: false,
+      });
+    }
+  }
   if (serious) {
     await audit(ctx, { tenantId: booking.tenantId, actorId: me._id, action: "report.serious_filed", entity: "reports", entityId: reportId, detail: args.category });
     const offer = await openOfferForDriver(ctx, driverId);

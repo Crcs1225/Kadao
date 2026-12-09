@@ -152,7 +152,7 @@ What Kadao still needs besides the payment gateway (C-08). Code items are built 
 | R-03 | SMS fallback for trip notices when push does not arrive (driver offer, driver on the way, trip cancelled) | Code (C-09) | ☐ |
 | R-04 | Daily backups of production data and alerts on error spikes, failed payments and downtime | Code (C-11) | ☐ |
 | R-05 | Legal: terms, privacy policy, NPC registration, driver contract, business and BIR registration, insurance (§5: L-01, L-04, L-05, L-07, L-10, L-11) | Owner with a lawyer and accountant | ☐ |
-| R-06 | "Report a problem" after a trip (driver didn't come, overcharged, lost item), landing in the admin's Disputes | Code | ☐ |
+| R-06 | "Report a problem" after a trip (driver didn't come, overcharged, lost item), landing in the admin's Disputes | Code | ✅ 2026-12-10: new categories, admin alerts, lost item tells the driver, admin reply shown on the booking |
 | R-07 | Driver documents: license, OR/CR and photo with expiry dates, a reminder before expiry, and no offers once expired | Code | ☐ |
 | R-08 | Support: someone answers support@kadao.app (C-12) every day during the pilot | Owner | ☐ |
 | R-09 | Training: one-page guides for drivers (go online, accept, trip code, end trip, payday) and a daily checklist for admins | Code (docs) + owner (sessions) | ☐ |

@@ -221,7 +221,14 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
           ) : null}
         </Card>
 
-        {booking.driver && booking.status !== 'cancelled' ? (
+        {booking.myReport ? (
+          <Card className="gap-1">
+            <Text weight="bold">Your report: {booking.myReport.categoryLabel}</Text>
+            <Text className="text-sm text-muted">
+              {booking.myReport.status === 'open' ? 'Kadao is looking into it. You will get a notification when it is reviewed.' : booking.myReport.reply ?? 'Kadao reviewed your report and closed it.'}
+            </Text>
+          </Card>
+        ) : booking.driver && booking.status !== 'cancelled' ? (
           <Pressable onPress={() => router.push({ pathname: '/tourist/report/[bookingId]', params: { bookingId } })} className="flex-row items-center justify-center gap-2 py-2">
             <Flag size={14} color={colors.muted} />
             <Text weight="semibold" className="text-sm text-muted">

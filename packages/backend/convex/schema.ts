@@ -639,6 +639,9 @@ export default defineSchema({
     text: v.string(),
     photoIds: v.array(v.id("_storage")),
     status: v.union(v.literal("open"), v.literal("resolved")),
+    /** What the admin told the tourist when resolving it (R-06). */
+    reply: v.optional(v.string()),
+    resolvedAt: v.optional(v.number()),
   })
     .index("by_tenantId", ["tenantId"])
     .index("by_tenantId_and_status", ["tenantId", "status"])

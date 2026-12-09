@@ -113,7 +113,7 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
             <DashboardHeading title="Recent Incidents" icon={<ShieldAlert size={17} className="text-danger" aria-hidden="true" />} />
             <div className="mt-6 space-y-6">
               {incidents?.slice(0, 3).map((report) => {
-                const dispute = report.category === "overcharging";
+                const dispute = report.category === "overcharging" || report.category === "charge";
                 const summary = [
                   dispute && report.reporterFirstName ? `Tourist: ${report.reporterFirstName}` : null,
                   report.driverName ? `Driver: ${report.driverName}` : null,
