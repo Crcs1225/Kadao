@@ -19,6 +19,7 @@ import { TripTrackingCard } from "./trip-tracking-card";
 import { shareSos } from "./sos";
 import { button, card, ErrorNote, FareBreakdown, input, StatusPill, statusKey } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
+import { ChatToggle } from "@/features/chat/chat-panel";
 
 const HERO: Record<string, { icon: typeof Search; tone: string; title: string; body: string }> = {
   pending_payment: { icon: CreditCard, tone: "text-warning", title: "Waiting for payment", body: "Pay to send your ride to the driver line." },
@@ -145,6 +146,7 @@ export function BookingDetailPage() {
               ) : null}
             </div>
             {onTrip ? <ContactButtons phone={booking.driver.phone} who={booking.driver.name.split(/\s+/)[0] ?? "your driver"} /> : null}
+            {booking.status !== "cancelled" ? <div className="mt-3"><ChatToggle thread={{ kind: "ride", id: bookingId }} label={`Message ${booking.driver.name.split(/\s+/)[0] ?? "your driver"}`} /></div> : null}
             </section>
           ) : null}
 

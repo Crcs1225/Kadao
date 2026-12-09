@@ -52,7 +52,7 @@ export const toSend = internalQuery({
     const n = await ctx.db.get("notifications", notificationId);
     if (!n) return null;
     const tokens = await ctx.db.query("pushTokens").withIndex("by_profileId", (q) => q.eq("profileId", n.profileId)).take(MAX_PHONES);
-    return { title: n.title, body: n.body, bookingId: n.bookingId, tokens: tokens.map((t) => t.token) };
+    return { title: n.title, body: n.body, bookingId: n.bookingId, chat: n.chat ?? null, tokens: tokens.map((t) => t.token) };
   },
 });
 
@@ -77,7 +77,7 @@ export const send = internalAction({
     if (!notice || notice.tokens.length === 0) return null;
     const messages = notice.tokens.map((to) => ({
       to, title: notice.title, body: notice.body, sound: "default", priority: "high", channelId: "default",
-      data: notice.bookingId ? { bookingId: notice.bookingId } : {},
+      data: { ...(notice.bookingId ? { bookingId: notice.bookingId } : {}), ...(notice.chat ? { chatKind: notice.chat.kind, chatId: notice.chat.id } : {}) },
     }));
     const response = await fetch(EXPO_PUSH_URL, {
       method: "POST",

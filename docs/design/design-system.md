@@ -110,7 +110,7 @@ A modern, happy, and minimal travel booking app for Bolinao, Philippines featuri
 
 ## Assets & References
 - **Logo**: Kadao (use project asset logo)
-- **Imagery**: Real photos of Patar Beach, Bolinao Falls, local attractions (via Unsplash)
+- **Imagery**: Real photos of Patar Beach, Bolinao Falls and other local attractions (Wikimedia Commons, credited on the About page; `apps/web/public/tour-stops`, shared by web and mobile)
 - **Icons**: Lucide icon library (open-source, modern)
 - **Avatars**: DiceBear API for user/driver profiles
 

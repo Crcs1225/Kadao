@@ -6,7 +6,10 @@ import Link from "next/link";
  * texts before the public launch.
  */
 
-export const LEGAL_UPDATED = "30 November 2026";
+export const LEGAL_UPDATED = "9 December 2026";
+
+/** Where people reach Kadao about these terms, their data, or a refund. */
+export const SUPPORT_EMAIL = "support@kadao.app";
 
 export const LEGAL_LINKS = [
   { href: "/terms", label: "Terms and conditions" },
@@ -43,7 +46,7 @@ function LegalPage({ title, intro, sections }: { title: string; intro: React.Rea
             </section>
           ))}
           <p className="rounded-[1.5rem] bg-primary-soft p-5 text-sm text-ink">
-            Questions about these terms or your data? Use <Link href="/guides#safety" className="font-semibold text-primary underline">Help and safety</Link> in the app or ask the Kadao team through your account.
+            Questions about these terms, your data or a refund? Email <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary underline">{SUPPORT_EMAIL}</a>. For safety, use <Link href="/guides#safety" className="font-semibold text-primary underline">Help and safety</Link> or SOS in the app.
           </p>
         </div>
       </div>
@@ -69,8 +72,9 @@ export function TermsPage() {
           <li><strong>Rides:</strong> every ride is a private charter (arkila): one-way, two-way, half-day or whole-day. Kadao sets the price (per kilometre, or per package) and shows it before you book; you pay it in full online before the ride, and Kadao pays the driver. The driver may not take other passengers on your ride. Extras (waiting, overtime, extra kilometres) are paid in cash only if you agree to them in the app. A driver or passenger who breaks these rules breaches these terms; report it in the app.</li>
           <li><strong>Stays:</strong> you pay a deposit set by the place, plus Kadao&apos;s booking fee, after the place confirms; the rest is paid at check-in.</li>
           <li><strong>Restaurant pre-orders:</strong> you pay the whole order (and the restaurant&apos;s delivery fee, if delivered) plus Kadao&apos;s booking fee.</li>
+          <li><strong>Tour packages:</strong> you pay Kadao&apos;s service fee online and the package price in cash to your driver.</li>
           <li><strong>Guides:</strong> you pay the guide in cash on the day.</li>
-          <li>Online payments go through a licensed payment provider. The business&apos;s share is paid to the business; Kadao keeps only its fee. Kadao credit can pay Kadao&apos;s fees only.</li>
+          <li>Online payments go to Kadao&apos;s GCash or Maya (by QR, confirmed by Kadao) or through a licensed payment provider. The business&apos;s share is paid to the business; Kadao keeps only its fee. Kadao credit can pay a whole ride, and Kadao&apos;s fee on tours, stays and orders.</li>
         </ul>
       </> },
       { id: "cancellations", title: "Cancellations, no-shows and refunds", body: <p>Each booking type has its own rules, shown before you pay. They are summarised in <Link href="/refunds" className="font-semibold text-primary underline">Refunds and cancellations</Link>.</p> },
@@ -79,6 +83,7 @@ export function TermsPage() {
           <li>Treat drivers, riders, guides, staff and other travellers with respect. Harassment, threats or unsafe behaviour can end your account.</li>
           <li>Use SOS and reports only for real issues. False reports that harm a driver or business are not allowed.</li>
           <li>Do not try to skip the driver line, avoid fees, copy listings, or misuse another person&apos;s data.</li>
+          <li>The phone number and messages you get for a booking are for that booking only. Do not use them to sell, advertise, or arrange rides outside Kadao.</li>
         </ul>
       </> },
       { id: "businesses", title: "Drivers, guides and businesses", body: <>
@@ -99,8 +104,10 @@ export function PrivacyPage() {
         <ul>
           <li><strong>Account:</strong> name, sign-in email or username, mobile number, and optionally a photo, birthday, home town or address, and an emergency contact.</li>
           <li><strong>Bookings:</strong> pickup and drop-off, dates, stays, orders, delivery address, notes, ratings and reports.</li>
-          <li><strong>Payments:</strong> amounts, method and the provider&apos;s reference. Card and wallet details stay with the payment provider; Kadao never sees them.</li>
-          <li><strong>Location:</strong> only when you use it: your SOS position, a driver&apos;s position during a trip, a rider&apos;s position during a delivery.</li>
+          <li><strong>Payments:</strong> amounts, method, the wallet or provider reference, and the receipt screenshot if you add one to a QR payment. Card and wallet log-ins stay with your wallet or the payment provider; Kadao never sees them.</li>
+          <li><strong>Location:</strong> only when you use it: your SOS position, a driver&apos;s position during a trip (on the driver&apos;s phone this continues with the screen off, shown by a &quot;sharing your location&quot; notice, until the trip ends), a rider&apos;s position during a delivery.</li>
+          <li><strong>Messages:</strong> what you write in a booking chat with your driver, resort or restaurant.</li>
+          <li><strong>Phone alerts:</strong> if you allow notifications in the app, a push token for your phone, so we can send your booking updates. It is removed when you sign out.</li>
         </ul>
       </> },
       { id: "use", title: "How we use it", body: <>
@@ -114,27 +121,37 @@ export function PrivacyPage() {
       { id: "share", title: "Who sees it", body: <>
         <ul>
           <li>Drivers, riders and places see your first name and what they need for your booking (for delivery, your address).</li>
+          <li>On a ride, you and your driver see each other&apos;s mobile number while the ride is accepted or under way, so you can call or text. It is hidden again when the ride ends.</li>
+          <li>A booking chat is seen only by you and the other side of that booking. Kadao staff read it only if one of you reports it, and each look is logged.</li>
           <li>Businesses using Kadao Business see your contact details only for their own bookings, and for promotions only if you agree.</li>
           <li>Kadao staff see account details to help you and to keep the platform safe. Every look at hidden data in our admin tools is logged.</li>
-          <li>Service providers who run Kadao for us (hosting, payments, messages) process data only on our instructions.</li>
+          <li>Service providers who run Kadao for us (hosting, payments, email, and Expo and Google or Apple for phone alerts) process data only on our instructions.</li>
         </ul>
       </> },
-      { id: "keep", title: "How long we keep it", body: <p>Precise SOS locations are deleted after 30 days. Live trip and delivery positions are deleted when the trip ends. Booking and payment records are kept as long as tax and accounting rules require. You can delete optional details from your account at any time.</p> },
-      { id: "rights", title: "Your rights", body: <p>You can ask to see, correct, download or delete your personal data, object to its use, and withdraw consent. You can also file a complaint with the National Privacy Commission. Many details can be changed directly on your <Link href="/dashboard/account" className="font-semibold text-primary underline">account page</Link>.</p> },
+      { id: "keep", title: "How long we keep it", body: <p>Precise SOS locations are deleted after 30 days. Live trip and delivery positions are deleted when the trip ends. Chat messages are deleted after 90 days. Booking and payment records, including payment screenshots, are kept as long as tax and accounting rules require. You can delete optional details from your account at any time.</p> },
+      { id: "rights", title: "Your rights", body: <p>You can ask to see, correct, download or delete your personal data, object to its use, and withdraw consent. You can also file a complaint with the National Privacy Commission. Many details can be changed directly on your <Link href="/dashboard/account" className="font-semibold text-primary underline">account page</Link>; for anything else, email <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary underline">{SUPPORT_EMAIL}</a>.</p> },
       { id: "security", title: "Security", body: <p>Data is encrypted in transit, access is limited by role, sensitive fields are hidden in admin tools, and payments go only through the licensed provider. If a breach affects you, we tell you and the National Privacy Commission as the law requires.</p> },
     ]} />
   );
 }
 
+/** Ride cancellation numbers are the default Super Admin settings (freeCancelHours 24, lateCancelPercent 50): update this text if they change. */
 export function RefundsPage() {
   return (
     <LegalPage title="Refunds and cancellations" intro="What happens to your money when plans change. The exact rule for your booking is always shown before you pay." sections={[
-      { id: "rides", title: "Rides and tours", body: <>
+      { id: "rides", title: "Private rides", body: <>
         <ul>
-          <li>Cancel before a driver accepts: your booking fee goes back to the GCash or Maya you paid with. You can choose Kadao credit instead.</li>
-          <li>If no driver accepts in time, or the driver does not come and you cancel, the booking ends and the fee goes back the same way.</li>
-          <li>Any part you paid with Kadao credit comes back as credit.</li>
-          <li>The fare is paid in cash to the driver at the trip, so there is nothing to refund online.</li>
+          <li>You pay the whole ride online. Before a driver accepts, cancel any time and get everything back.</li>
+          <li>After a driver accepts, cancelling is free until <strong>24 hours before pickup</strong>. Later than that, the driver keeps <strong>50% of the fare</strong> for the time they kept free and Kadao keeps its fee; the rest comes back to you. The exact amounts are shown before you confirm.</li>
+          <li>If no driver accepts in time, or your driver is late and you choose to cancel, you get everything back.</li>
+          <li>If you are not at the pickup (no-show), the ride is not refunded and the driver is paid.</li>
+          <li>Refunds go back to the GCash or Maya you paid with, or to Kadao credit if you choose. Any part you paid with credit comes back as credit.</li>
+        </ul>
+      </> },
+      { id: "tours", title: "Tour packages", body: <>
+        <ul>
+          <li>Cancel before a driver accepts: Kadao&apos;s service fee goes back to how you paid, or to credit if you choose.</li>
+          <li>The package price is paid in cash to the driver on the day, so there is nothing to refund online for it.</li>
         </ul>
       </> },
       { id: "restaurants", title: "Restaurant pre-orders", body: <>
@@ -152,7 +169,7 @@ export function RefundsPage() {
         </ul>
       </> },
       { id: "events", title: "Event places and guides", body: <p>Event inquiries are free; the place sends its own terms if it accepts. Guides are paid in cash on the day; cancel in the app before the tour.</p> },
-      { id: "credit", title: "Kadao credit and cash-out", body: <p>Credit pays Kadao booking fees automatically. You can ask to cash it out from your <Link href="/dashboard/wallet" className="font-semibold text-primary underline">wallet</Link>: Kadao sends it to your own GCash, Maya or bank account and gives you the transfer reference.</p> },
+      { id: "credit", title: "Kadao credit and cash-out", body: <p>Credit is used first when you pay: it can pay a whole ride, and Kadao&apos;s fee on tours, stays and orders. You can ask to cash it out from your <Link href="/dashboard/wallet" className="font-semibold text-primary underline">wallet</Link>: Kadao sends it to your own GCash, Maya or bank account and gives you the transfer reference.</p> },
     ]} />
   );
 }

@@ -1,23 +1,14 @@
 import { webUrl } from './web';
 
 /**
- * Spot photos for the demo, from the Superdesign drafts (Unsplash).
- * Before launch: check each photo's license, replace with own photos, and bundle them in
- * assets/spots for offline use (docs/design/implementation-plan.md).
+ * Place photos: the same Wikimedia Commons files the web app serves from /tour-stops (credits on the
+ * web About page, apps/web/src/features/site/photo-credits.ts). Spots without a photo of their own
+ * show Patar Beach.
  */
-const U = (id: string, w = 800) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&q=80&w=${w}`;
+const SPOT_PHOTO_KEYS = new Set(['patar', 'lighthouse', 'falls', 'st-james', 'poblacion']);
 
-const SPOT_PHOTOS: Record<string, string> = {
-  patar: U('1544376798-89aa6b82c6cd'),
-  lighthouse: U('1621274116901-70098495c024'),
-  falls: U('1589136777351-fdc9c9c05c86'),
-  'enchanted-cave': U('1507525428034-b723cf961d3e'),
-  'st-james': U('1519046904884-53103b34b206'),
-  poblacion: U('1524661135-423995f22d0b'),
-};
-
-export const spotPhoto = (key: string, width?: number) =>
-  (SPOT_PHOTOS[key] ?? SPOT_PHOTOS.patar!).replace(/w=\d+/, `w=${width ?? 800}`);
+/** `width` is kept for callers; the files are already sized for cards. */
+export const spotPhoto = (key: string, _width?: number) => webUrl(`/tour-stops/${SPOT_PHOTO_KEYS.has(key) ? key : 'patar'}.webp`);
 
 /** Seeded demo stays use sample photos (they don't show the actual places; same as the web app). */
 const STAY_DEMO_SPOT: Record<string, string> = { 'patar-cottages': 'patar', 'lighthouse-inn': 'lighthouse', 'falls-garden': 'falls', 'cove-homestay': 'poblacion' };
