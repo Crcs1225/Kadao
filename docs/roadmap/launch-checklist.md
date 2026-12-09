@@ -59,7 +59,8 @@ The backend refuses to deploy to any cloud deployment while the three email sett
 | `DEMO_MODE` | Convex env | (local allows reset) | `true` | **unset** ("Reset demo data" stays disabled) |
 | `EXPO_PUBLIC_CONVEX_URL` | EAS build profile | PC LAN IP | demo Convex URL | production Convex URL |
 | Payment keys (`PAYMENT_*`) | Convex env | — | sandbox | live (C-08) |
-| `SEMAPHORE_API_KEY` | Convex env | — | — | when SMS ships (C-09) |
+| `SEMAPHORE_API_KEY` | Convex env | — | — | set to turn on the SMS fallback for ride notices (R-03, C-09) |
+| `SEMAPHORE_SENDER_NAME` | Convex env | — | — | optional: the sender name Semaphore approved |
 
 Set Convex values with `npx convex env set NAME value --prod` (or the demo deployment). Never commit them; `.env.local` files are git-ignored.
 
@@ -149,7 +150,7 @@ What Kadao still needs besides the payment gateway (C-08). Code items are built 
 | --- | --- | --- | --- |
 | R-01 | Production setup: publish the initial fees, the operations settings (with an approval reference) and the Ride Rates card, so `/healthz` is ready | Owner (Super Admin) | ☐ |
 | R-02 | Android production build (EAS), store ID `ph.kadao.app` (D-07), Play Store listing, screenshots, privacy policy URL | Code + owner (C-05, C-06) | ☐ |
-| R-03 | SMS fallback for trip notices when push does not arrive (driver offer, driver on the way, trip cancelled) | Code (C-09) | ☐ |
+| R-03 | SMS fallback for trip notices when push does not arrive (driver offer, driver on the way, trip cancelled) | Code (C-09) | ◐ 2026-12-10: built; ride and tour notices to people without the app go by SMS once `SEMAPHORE_API_KEY` is set (owner: Semaphore account, C-09) |
 | R-04 | Daily backups of production data and alerts on error spikes, failed payments and downtime | Code (C-11) | ◐ 2026-12-10: alerts built (every 10 min, admins told once about a paid ride without a driver for 15 min, a QR payment waiting 30 min, an SOS not acknowledged in 5 min, a serious report open over a day). Owner: turn on daily backups in the Convex dashboard for production (Backup & Restore; check which plan allows scheduled backups), test one restore on a copy; downtime: the existing production health workflow |
 | R-05 | Legal: terms, privacy policy, NPC registration, driver contract, business and BIR registration, insurance (§5: L-01, L-04, L-05, L-07, L-10, L-11) | Owner with a lawyer and accountant | ☐ |
 | R-06 | "Report a problem" after a trip (driver didn't come, overcharged, lost item), landing in the admin's Disputes | Code | ✅ 2026-12-10: new categories, admin alerts, lost item tells the driver, admin reply shown on the booking |
@@ -163,7 +164,7 @@ What Kadao still needs besides the payment gateway (C-08). Code items are built 
 | --- | --- | --- | --- |
 | R-10 | Tourist credit cash-out in the phone app (web already has it) | P1-15 | ✅ already in the app (Wallet screen) |
 | R-11 | Guide screens and SOS on guided tours in the phone app | P2-01, P2-02 | ✅ 2026-12-10: guide home (requests, upcoming tours, open days, earnings) and SOS; profile, rates and certificate stay on the web |
-| R-12 | Filipino translation, the driver app first | P2-09 | ☐ |
+| R-12 | Filipino translation, the driver app first | P2-09 | ◐ 2026-12-10: language switch (English/Filipino) and the driver screens (home, offers, trip, earnings) in Filipino; error messages and tourist screens still English |
 | R-13 | `https://` app links for sign-in and shared bookings | D-06, SEC-08 | ☐ |
 | R-14 | Weekly pilot report: rides, cancellations, ratings, driver earnings, complaints | P1-18 | ✅ 2026-12-10: Admin → Weekly Report (Gate 1 measures vs targets, trips, driver earnings, reports, SOS; CSV and print) |
 | R-15 | Security review before money and personal data grow | P1-19, SEC-07 | ☐ |

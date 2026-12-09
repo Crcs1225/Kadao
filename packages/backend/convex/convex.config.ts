@@ -26,6 +26,10 @@ const app = defineApp({
     MEDIA_URL_SECRET: v.optional(v.string()),
     /** Optional: Expo access token, only if "enhanced push security" is turned on for the Kadao app in Expo. */
     EXPO_ACCESS_TOKEN: v.optional(v.string()),
+    /** R-03: Semaphore API key. When set, trip notices to people without the Kadao app also go by SMS. */
+    SEMAPHORE_API_KEY: v.optional(v.string()),
+    /** Optional: the sender name approved by Semaphore (defaults to theirs). */
+    SEMAPHORE_SENDER_NAME: v.optional(v.string()),
   },
 });
 app.use(auth);

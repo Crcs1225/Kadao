@@ -14,6 +14,7 @@ import { ContactButtons } from '@/features/booking/contact-buttons';
 import { TripMap } from '@/features/booking/trip-map';
 import { forgetThisPhone } from '@/lib/push';
 import { errorMessage, peso, pesoExact } from '@/lib/format';
+import { translate, useLanguage, useT, type Lang } from '@/lib/i18n';
 import { manilaToday } from '@/lib/time';
 import { TRIP_LABEL } from '@kadao/core';
 
@@ -33,6 +34,7 @@ const cashToCollect = (trip: { fare: number; prepaid?: boolean; overtime: Overti
 export function DriverHomeScreen() {
   const account = useQuery(api.dispatch.driverAccount, {});
   const { signOut } = useAuthActions();
+  const t = useT();
   if (account === undefined) {
     return (
       <Screen>
@@ -43,10 +45,10 @@ export function DriverHomeScreen() {
   if (account && account.status === 'approved') return <DriverHome />;
   const copy =
     account?.status === 'pending'
-      ? { title: 'Application under review', body: 'The Kadao admin is checking your license and vehicle papers. You can receive bookings once you are approved.' }
+      ? { title: t('Application under review'), body: t('The Kadao admin is checking your license and vehicle papers. You can receive bookings once you are approved.') }
       : account?.status === 'suspended'
-        ? { title: 'Account suspended', body: 'You cannot receive bookings while a report is reviewed. Contact Kadao support.' }
-        : { title: 'Not available', body: 'This driver account cannot receive bookings. Contact Kadao support.' };
+        ? { title: t('Account suspended'), body: t('You cannot receive bookings while a report is reviewed. Contact Kadao support.') }
+        : { title: t('Not available'), body: t('This driver account cannot receive bookings. Contact Kadao support.') };
   return (
     <Screen className="px-6">
       <Text weight="extrabold" className="mt-24 text-2xl">
@@ -58,7 +60,7 @@ export function DriverHomeScreen() {
         </Text>
       ) : null}
       <Text className="mt-3 text-muted">{copy.body}</Text>
-      <Button title="Sign out" variant="outline" className="mt-8" onPress={() => void signOut().then(() => router.replace('/sign-in'))} />
+      <Button title={t('Sign out')} variant="outline" className="mt-8" onPress={() => void signOut().then(() => router.replace('/sign-in'))} />
     </Screen>
   );
 }
@@ -66,6 +68,7 @@ export function DriverHomeScreen() {
 /** D-07: add time past the cutoff (optionally one more stop). The tourist must confirm it in their app. */
 function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'bookings'>; overtime: Overtime; cutoff: string }) {
   const propose = useMutation(api.tours.proposeOvertime);
+  const t = useT();
   const [minutes, setMinutes] = useState(60);
   const [stop, setStop] = useState('');
   const [open, setOpen] = useState(false);
@@ -76,7 +79,7 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'book
     return (
       <View className="rounded-2xl bg-primary-soft p-3">
         <Text weight="bold" className="text-primary">
-          Overtime confirmed: {overtime.minutesPastCutoff} min · {pesoExact(overtime.amount)} cash
+          {t('Overtime confirmed: {minutes} min · {amount} cash', { minutes: overtime.minutesPastCutoff, amount: pesoExact(overtime.amount) })}
         </Text>
       </View>
     );
@@ -85,34 +88,34 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'book
     return (
       <View className="gap-1 rounded-2xl bg-warning-soft p-3">
         <Text weight="bold" className="text-warning">
-          Waiting for the tourist to confirm {pesoExact(overtime.amount)}
+          {t('Waiting for the tourist to confirm {amount}', { amount: pesoExact(overtime.amount) })}
         </Text>
-        <Text className="text-xs text-muted">Do not add the time until they confirm in their app.</Text>
+        <Text className="text-xs text-muted">{t('Do not add the time until they confirm in their app.')}</Text>
       </View>
     );
   }
   if (!open) {
     return (
       <View className="gap-2">
-        {overtime?.status === 'declined' ? <Text className="text-xs text-danger">The tourist declined the extra time. Finish by {cutoff}.</Text> : null}
-        <Button title="Add time / one more stop" variant="outline" icon={<Clock size={16} color={colors.ink} />} onPress={() => setOpen(true)} />
+        {overtime?.status === 'declined' ? <Text className="text-xs text-danger">{t('The tourist declined the extra time. Finish by {cutoff}.', { cutoff })}</Text> : null}
+        <Button title={t('Add time / one more stop')} variant="outline" icon={<Clock size={16} color={colors.ink} />} onPress={() => setOpen(true)} />
       </View>
     );
   }
   return (
     <View className="gap-3 rounded-2xl border border-line p-3">
-      <Label>Minutes past {cutoff}</Label>
+      <Label>{t('Minutes past {cutoff}', { cutoff })}</Label>
       <View className="flex-row flex-wrap gap-2">
         {[30, 60, 90, 120].map((m) => (
           <Chip key={m} label={`${m} min`} selected={m === minutes} onPress={() => setMinutes(m)} />
         ))}
       </View>
-      <Input icon={<MapPin size={18} color={colors.faint} />} placeholder="Extra stop (optional)" value={stop} onChangeText={setStop} maxLength={80} />
+      <Input icon={<MapPin size={18} color={colors.faint} />} placeholder={t('Extra stop (optional)')} value={stop} onChangeText={setStop} maxLength={80} />
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
       <View className="flex-row gap-2">
-        <Button title="Cancel" variant="ghost" className="flex-1" onPress={() => setOpen(false)} />
+        <Button title={t('Cancel')} variant="ghost" className="flex-1" onPress={() => setOpen(false)} />
         <Button
-          title="Ask the tourist"
+          title={t('Ask the tourist')}
           className="flex-1"
           loading={pending}
           onPress={() => {
@@ -140,6 +143,8 @@ function DriverHome() {
   const cancelTrip = useMutation(api.dispatch.cancelTrip);
   const markArrived = useMutation(api.dispatch.markArrived);
   const { signOut } = useAuthActions();
+  const t = useT();
+  const { lang, setLang } = useLanguage();
   const [tracking, setTracking] = useState<TrackingState>('off');
   const sharingFor = home?.trip?.bookingId ?? null;
   const loaded = home !== undefined;
@@ -196,9 +201,9 @@ function DriverHome() {
         />
       ) : null}
 
-      {papersNotice(home.papers) ? (
-        <View className={`mx-6 mt-6 rounded-2xl p-4 ${papersNotice(home.papers)!.urgent ? 'bg-danger-soft' : 'bg-warning-soft'}`}>
-          <Text weight="semibold" className={papersNotice(home.papers)!.urgent ? 'text-danger' : ''}>{papersNotice(home.papers)!.text}</Text>
+      {papersNotice(home.papers, lang) ? (
+        <View className={`mx-6 mt-6 rounded-2xl p-4 ${papersNotice(home.papers, lang)!.urgent ? 'bg-danger-soft' : 'bg-warning-soft'}`}>
+          <Text weight="semibold" className={papersNotice(home.papers, lang)!.urgent ? 'text-danger' : ''}>{papersNotice(home.papers, lang)!.text}</Text>
         </View>
       ) : null}
 
@@ -213,7 +218,7 @@ function DriverHome() {
           </Text>
           <View className="flex-row items-center gap-2">
             <RatingPill value={driver.rating} />
-            <Badge label="Verified Driver" icon={<ShieldCheck size={10} color={colors.primary} />} />
+            <Badge label={t('Verified Driver')} icon={<ShieldCheck size={10} color={colors.primary} />} />
           </View>
         </View>
       </View>
@@ -228,8 +233,8 @@ function DriverHome() {
         {trip ? (
           <Card className="gap-4 border-primary">
             <View className="flex-row items-center justify-between">
-              <Label>{trip.status === 'in_progress' ? 'On trip' : 'Pick up your passenger'}</Label>
-              <Badge label={trip.kind === 'tour' ? 'Tour' : 'Ride'} />
+              <Label>{trip.status === 'in_progress' ? t('On trip') : t('Pick up your passenger')}</Label>
+              <Badge label={trip.kind === 'tour' ? t('Tour') : t('Ride')} />
             </View>
             <View className="gap-1">
               <Text weight="bold" className="text-lg">
@@ -241,21 +246,21 @@ function DriverHome() {
               </View>
             </View>
             <ContactButtons phone={trip.touristPhone} who={trip.touristFirstName} />
-            <ChatButton thread={{ kind: 'ride', id: trip.bookingId }} label={`Message ${trip.touristFirstName}`} />
+            <ChatButton thread={{ kind: 'ride', id: trip.bookingId }} label={t('Message {name}', { name: trip.touristFirstName })} />
             {trip.status === 'accepted' ? (
               trip.arrivedAt !== null
-                ? <Text className="text-sm text-success" weight="bold">{trip.touristFirstName} was told you arrived.</Text>
-                : <Button title="I've arrived at the pickup" variant="outline" icon={<MapPin size={16} color={colors.ink} />} loading={busy === 'arrived'}
+                ? <Text className="text-sm text-success" weight="bold">{t('{name} was told you arrived.', { name: trip.touristFirstName })}</Text>
+                : <Button title={t("I've arrived at the pickup")} variant="outline" icon={<MapPin size={16} color={colors.ink} />} loading={busy === 'arrived'}
                     onPress={() => void run('arrived', () => markArrived({ bookingId: trip.bookingId }))} />
             ) : null}
-            {tracking === 'on' ? <Text className="text-xs text-muted">Your passenger sees your location, also with the screen off, until the ride ends.</Text>
-              : tracking === 'foreground_only' ? <Text className="text-xs text-warning">Allow location “All the time” for Kadao in your phone settings, so your passenger sees you while you use Maps. Until then, keep Kadao open.</Text>
-              : tracking === 'denied' ? <Text className="text-xs text-danger">Allow location for Kadao in your phone settings so your passenger can see you coming.</Text>
+            {tracking === 'on' ? <Text className="text-xs text-muted">{t('Your passenger sees your location, also with the screen off, until the ride ends.')}</Text>
+              : tracking === 'foreground_only' ? <Text className="text-xs text-warning">{t('Allow location “All the time” for Kadao in your phone settings, so your passenger sees you while you use Maps. Until then, keep Kadao open.')}</Text>
+              : tracking === 'denied' ? <Text className="text-xs text-danger">{t('Allow location for Kadao in your phone settings so your passenger can see you coming.')}</Text>
               : null}
             <View className="flex-row items-center gap-3 rounded-2xl bg-success-soft p-3">
               <Banknote size={20} color={colors.success} />
               <Text weight="bold" className="flex-1 text-success">
-                {cashToCollect(trip) > 0 ? `Collect ${pesoExact(cashToCollect(trip))} cash at the end` : 'Paid online: collect no cash. Kadao pays your share weekly.'}
+                {cashToCollect(trip) > 0 ? t('Collect {amount} cash at the end', { amount: pesoExact(cashToCollect(trip)) }) : t('Paid online: collect no cash. Kadao pays your share weekly.')}
               </Text>
             </View>
             <TripMap key={trip.bookingId} bookingId={trip.bookingId} role="driver" autoSharing={tracking === 'on'} />
@@ -264,14 +269,14 @@ function DriverHome() {
               <>
                 <Input
                   icon={<Hash size={18} color={colors.faint} />}
-                  placeholder="Tourist's trip code (e.g. BLN-7K2Q)"
+                  placeholder={t("Tourist's trip code (e.g. BLN-7K2Q)")}
                   autoCapitalize="characters"
                   autoCorrect={false}
                   value={tripCode}
                   onChangeText={setTripCode}
                 />
                 <Button
-                  title="Start trip"
+                  title={t('Start trip')}
                   loading={busy === 'start'}
                   disabled={tripCode.trim().length < 4}
                   onPress={() =>
@@ -283,20 +288,20 @@ function DriverHome() {
                   }
                 />
                 <Button
-                  title="I can't make this pickup"
+                  title={t("I can't make this pickup")}
                   variant="ghost"
                   loading={busy === 'cancel'}
                   onPress={() =>
-                    Alert.alert('Give this trip back?', 'It goes to another driver and counts as a cancel on your record. Go online again for your next trip.', [
-                      { text: 'Keep the trip', style: 'cancel' },
-                      { text: 'Give it back', style: 'destructive', onPress: () => void run('cancel', () => cancelTrip({ bookingId: trip.bookingId })) },
+                    Alert.alert(t('Give this trip back?'), t('It goes to another driver and counts as a cancel on your record. Go online again for your next trip.'), [
+                      { text: t('Keep the trip'), style: 'cancel' },
+                      { text: t('Give it back'), style: 'destructive', onPress: () => void run('cancel', () => cancelTrip({ bookingId: trip.bookingId })) },
                     ])
                   }
                 />
               </>
             ) : (
               <Button
-                title={`End trip · ${pesoExact(cashToCollect(trip))} received`}
+                title={t('End trip · {amount} received', { amount: pesoExact(cashToCollect(trip)) })}
                 loading={busy === 'end'}
                 onPress={() => void run('end', () => endTrip({ bookingId: trip.bookingId, clientEventId: `${trip.bookingId}:end`, cashShown: cashToCollect(trip) }))}
               />
@@ -304,27 +309,27 @@ function DriverHome() {
           </Card>
         ) : (
           <Card className="gap-3">
-            <Label>Current Status</Label>
+            <Label>{t('Current status')}</Label>
             <View className="flex-row items-center gap-3">
               <View className={home.checkedIn ? 'h-3 w-3 rounded-full bg-success' : 'h-3 w-3 rounded-full bg-faint'} />
               <Text weight="extrabold" className="text-xl">
-                {home.checkedIn ? 'You are Online' : 'You are Offline'}
+                {home.checkedIn ? t('You are online') : t('You are offline')}
               </Text>
             </View>
             {home.checkedIn ? (
               <>
                 <View className="flex-row gap-3">
-                  <Stat label="Ride turn" value={home.position.ride ? `#${home.position.ride} of ${home.lineLength}` : '—'} />
-                  <Stat label="Tour turn" value={home.position.tour ? `#${home.position.tour}` : '—'} />
-                  <Stat label="Free skips" value={String(home.skipsLeft)} />
+                  <Stat label={t('Ride turn')} value={home.position.ride ? t('#{n} of {total}', { n: home.position.ride, total: home.lineLength }) : '—'} />
+                  <Stat label={t('Tour turn')} value={home.position.tour ? `#${home.position.tour}` : '—'} />
+                  <Stat label={t('Free skips')} value={String(home.skipsLeft)} />
                 </View>
-                <Text className="text-sm text-muted">Ride offers arrive here in turn — no need to refresh. Booked rides still reach you when you are offline.</Text>
-                <Button title="Go offline" variant="outline" icon={<Power size={16} color={colors.ink} />} loading={busy === 'out'} onPress={() => void run('out', () => checkOut({}))} />
+                <Text className="text-sm text-muted">{t('Ride offers arrive here in turn — no need to refresh. Booked rides still reach you when you are offline.')}</Text>
+                <Button title={t('Go offline')} variant="outline" icon={<Power size={16} color={colors.ink} />} loading={busy === 'out'} onPress={() => void run('out', () => checkOut({}))} />
               </>
             ) : (
               <>
-                <Text className="text-sm text-muted">Go online when you are ready to drive. Rides due soon are offered to online drivers in turn; booked rides reach you either way.</Text>
-                <Button title="Go online" icon={<Power size={16} color={colors.white} />} loading={busy === 'in'} disabled={busy !== null} onPress={() => void run('in', () => goOnline({}))} />
+                <Text className="text-sm text-muted">{t('Go online when you are ready to drive. Rides due soon are offered to online drivers in turn; booked rides reach you either way.')}</Text>
+                <Button title={t('Go online')} icon={<Power size={16} color={colors.white} />} loading={busy === 'in'} disabled={busy !== null} onPress={() => void run('in', () => goOnline({}))} />
               </>
             )}
           </Card>
@@ -332,17 +337,17 @@ function DriverHome() {
 
         {home.upcoming.length > 0 ? (
           <Card className="gap-3">
-            <Label>Booked rides</Label>
+            <Label>{t('Booked rides')}</Label>
             {home.upcoming.map((r) => (
               <View key={r.bookingId} className="gap-2 rounded-2xl bg-cream p-3">
-                <Text weight="bold">{r.charter?.pickupAt ? manilaWhen(r.charter.pickupAt) : 'Booked'} · {r.charter ? TRIP_LABEL[r.charter.tripType] : 'Ride'}</Text>
-                <Text className="text-sm text-muted">{r.touristFirstName} · {r.pickup}{r.destinationName ? ` to ${r.destinationName}` : ''}</Text>
-                <Text className="text-xs text-muted">Kadao pays you {pesoExact(r.feeShare)}. An hour before pickup it becomes your current trip.</Text>
-                <ChatButton thread={{ kind: 'ride', id: r.bookingId }} label={`Message ${r.touristFirstName}`} />
-                <Button title="Give back" variant="ghost" loading={busy === `give-${r.bookingId}`}
-                  onPress={() => Alert.alert('Give this booked ride back?', 'It is offered to other drivers. More than 24 hours before pickup it does not count against you; later it counts as a cancel.', [
-                    { text: 'Keep it', style: 'cancel' },
-                    { text: 'Give it back', style: 'destructive', onPress: () => void run(`give-${r.bookingId}`, () => cancelTrip({ bookingId: r.bookingId })) },
+                <Text weight="bold">{r.charter?.pickupAt ? manilaWhen(r.charter.pickupAt) : t('Booked')} · {r.charter ? t(TRIP_LABEL[r.charter.tripType]) : t('Ride')}</Text>
+                <Text className="text-sm text-muted">{r.touristFirstName} · {r.pickup}{r.destinationName ? ` → ${r.destinationName}` : ''}</Text>
+                <Text className="text-xs text-muted">{t('Kadao pays you {amount}. An hour before pickup it becomes your current trip.', { amount: pesoExact(r.feeShare) })}</Text>
+                <ChatButton thread={{ kind: 'ride', id: r.bookingId }} label={t('Message {name}', { name: r.touristFirstName })} />
+                <Button title={t('Give back')} variant="ghost" loading={busy === `give-${r.bookingId}`}
+                  onPress={() => Alert.alert(t('Give this booked ride back?'), t('It is offered to other drivers. More than 24 hours before pickup it does not count against you; later it counts as a cancel.'), [
+                    { text: t('Keep it'), style: 'cancel' },
+                    { text: t('Give it back'), style: 'destructive', onPress: () => void run(`give-${r.bookingId}`, () => cancelTrip({ bookingId: r.bookingId })) },
                   ])} />
               </View>
             ))}
@@ -350,26 +355,34 @@ function DriverHome() {
         ) : null}
 
         <Card className="gap-3">
-          <Label>Today</Label>
+          <Label>{t('Today')}</Label>
           <View className="flex-row gap-3">
-            <Stat label="Trips" value={String(home.today.trips)} />
-            <Stat label="Cash fares" value={peso(home.today.cashFares)} />
-            <Stat label="Fee share" value={peso(home.today.feeShare)} />
+            <Stat label={t('Trips')} value={String(home.today.trips)} />
+            <Stat label={t('Cash fares')} value={peso(home.today.cashFares)} />
+            <Stat label={t('Your pay')} value={peso(home.today.feeShare)} />
           </View>
-          <Text className="text-xs text-muted">Kadao pays what it owes you every Monday for the week before.</Text>
-          <Button title="Earnings and pay" variant="outline" icon={<Banknote size={18} color={colors.ink} />} onPress={() => router.push('/driver/earnings')} />
+          <Text className="text-xs text-muted">{t('Kadao pays what it owes you every Monday for the week before.')}</Text>
+          <Button title={t('Earnings and pay')} variant="outline" icon={<Banknote size={18} color={colors.ink} />} onPress={() => router.push('/driver/earnings')} />
         </Card>
 
         <Card className="gap-1">
-          <Label>Offer rules</Label>
-          <Text className="text-sm">• {home.acceptWindowSeconds} seconds to accept or decline an offer</Text>
-          <Text className="text-sm">• Free skips keep your place; after that you move to the back</Text>
-          <Text className="text-sm">• Tours have their own rotation · after a trip, go online again</Text>
+          <Label>{t('Offer rules')}</Label>
+          <Text className="text-sm">• {t('{seconds} seconds to accept or decline an offer', { seconds: home.acceptWindowSeconds })}</Text>
+          <Text className="text-sm">• {t('Free skips keep your place; after that you move to the back')}</Text>
+          <Text className="text-sm">• {t('Tours have their own rotation · after a trip, go online again')}</Text>
+        </Card>
+
+        <Card className="gap-2">
+          <Label>{t('Language')}</Label>
+          <View className="flex-row gap-2">
+            <Chip label="English" selected={lang === 'en'} onPress={() => setLang('en')} />
+            <Chip label="Filipino" selected={lang === 'fil'} onPress={() => setLang('fil')} />
+          </View>
         </Card>
 
         <Pressable onPress={() => router.push('/change-password')} className="min-h-14 flex-row items-center justify-center gap-2 rounded-card border border-line bg-white active:opacity-80">
           <KeyRound size={18} color={colors.muted} />
-          <Text weight="semibold">Change password</Text>
+          <Text weight="semibold">{t('Change password')}</Text>
         </Pressable>
         <Pressable
           disabled={busy !== null}
@@ -387,7 +400,7 @@ function DriverHome() {
           className="min-h-14 flex-row items-center justify-center gap-2 rounded-card bg-danger-soft active:opacity-80">
           {busy === 'signout' ? <ActivityIndicator color={colors.danger} /> : <LogOut size={18} color={colors.danger} />}
           <Text weight="bold" className="text-danger">
-            {home.checkedIn ? 'Go off duty and sign out' : 'Sign out'}
+            {home.checkedIn ? t('Go off duty and sign out') : t('Sign out')}
           </Text>
         </Pressable>
       </View>
@@ -408,9 +421,13 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** R-07: what to tell the driver about their license and OR/CR, or null when nothing is due soon. */
-function papersNotice(p: { state: "missing" | "valid" | "expiring" | "expired"; first: { paper: "license" | "registration"; expiresOn: string; daysLeft: number } | null }) {
-  const paper = p.first ? (p.first.paper === "license" ? "driver's license" : "vehicle OR/CR") : "";
-  if (p.state === "expired") return { urgent: true, text: `Your ${paper} expired on ${p.first!.expiresOn}. You won't get offers until you show the renewed ${paper} to Kadao.` };
-  if (p.state === "expiring") return { urgent: false, text: `Your ${paper} expires ${p.first!.daysLeft === 0 ? "today" : p.first!.daysLeft === 1 ? "tomorrow" : `in ${p.first!.daysLeft} days`} (${p.first!.expiresOn}). Renew it and show it to Kadao to keep getting offers.` };
+function papersNotice(p: { state: "missing" | "valid" | "expiring" | "expired"; first: { paper: "license" | "registration"; expiresOn: string; daysLeft: number } | null }, lang: Lang) {
+  const t = (text: string, vars?: Record<string, string | number>) => translate(lang, text, vars);
+  const paper = p.first ? (p.first.paper === "license" ? t("driver's license") : t("vehicle OR/CR")) : "";
+  if (p.state === "expired") return { urgent: true, text: t("Your {paper} expired on {date}. You won't get offers until you show the renewed {paper} to Kadao.", { paper, date: p.first!.expiresOn }) };
+  if (p.state === "expiring") {
+    const when = p.first!.daysLeft === 0 ? t("today") : p.first!.daysLeft === 1 ? t("tomorrow") : t("in {days} days", { days: p.first!.daysLeft });
+    return { urgent: false, text: t("Your {paper} expires {when} ({date}). Renew it and show it to Kadao to keep getting offers.", { paper, when, date: p.first!.expiresOn }) };
+  }
   return null;
 }

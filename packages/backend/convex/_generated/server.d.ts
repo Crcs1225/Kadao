@@ -39,6 +39,8 @@ type Env = {
   readonly KADAO_LEGACY_EMAIL_DISABLED: string | undefined;
   readonly MEDIA_URL_SECRET: string | undefined;
   readonly RESEND_API_KEY: string | undefined;
+  readonly SEMAPHORE_API_KEY: string | undefined;
+  readonly SEMAPHORE_SENDER_NAME: string | undefined;
   readonly SITE_URL: string | undefined;
 };
 

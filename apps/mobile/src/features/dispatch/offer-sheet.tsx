@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge, Button, Card, Label, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 
 import { CountdownRing } from './countdown-ring';
 
@@ -43,6 +44,7 @@ export function OfferSheet({
   onRespond: (accept: boolean) => Promise<void>;
 }) {
   const insets = useSafeAreaInsets();
+  const t = useT();
   const { isWebSocketConnected, connectionCount } = useConvexConnectionState();
   const serverTime = useMutation(api.dispatch.serverTime);
   const sample = useCallback(() => serverTime({}), [serverTime]);
@@ -94,13 +96,13 @@ export function OfferSheet({
     <Modal visible animationType="slide" statusBarTranslucent onRequestClose={() => {}}>
       <ScrollView className="flex-1 bg-cream" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 24) }}>
         <View className="items-center">
-          <Badge label={offer.kind === 'tour' ? 'Tour · tour rotation' : 'Ride offer'} />
+          <Badge label={offer.kind === 'tour' ? t('Tour · tour rotation') : t('Ride offer')} />
           <Text weight="extrabold" className="mt-3 text-2xl tracking-tight">
-            New booking for you
+            {t('New booking for you')}
           </Text>
           <View className="mt-6">
             {seconds === null ? (
-              <Text className="text-sm text-muted">{isWebSocketConnected ? 'Syncing offer timer…' : 'Reconnecting…'}</Text>
+              <Text className="text-sm text-muted">{isWebSocketConnected ? t('Syncing offer timer…') : t('Reconnecting…')}</Text>
             ) : (
               <CountdownRing seconds={seconds} fraction={fraction} />
             )}
@@ -111,7 +113,7 @@ export function OfferSheet({
           <View className="flex-row items-start gap-3">
             <CircleDot size={18} color={colors.primary} />
             <View className="flex-1">
-              <Label>Pickup · {offer.touristFirstName}</Label>
+              <Label>{t('Pickup · {name}', { name: offer.touristFirstName })}</Label>
               <Text weight="bold" className="text-lg">
                 {offer.pickup}
               </Text>
@@ -120,7 +122,7 @@ export function OfferSheet({
           <View className="flex-row items-start gap-3">
             <MapPin size={18} color={colors.danger} />
             <View className="flex-1">
-              <Label>Destination</Label>
+              <Label>{t('Destination')}</Label>
               <Text weight="bold" className="text-lg">
                 {offer.destinationName}
               </Text>
@@ -128,14 +130,14 @@ export function OfferSheet({
           </View>
           <View className="flex-row justify-between rounded-2xl bg-cream p-4">
             <View>
-              <Label>{offer.prepaid ? 'Your pay (from Kadao)' : 'Cash fare'}</Label>
+              <Label>{offer.prepaid ? t('Your pay (from Kadao)') : t('Cash fare')}</Label>
               <Text weight="extrabold" className="text-2xl text-primary">
                 {offer.prepaid ? pesoExact(offer.feeShare) : pesoExact(offer.fare)}
               </Text>
             </View>
             {offer.prepaid ? null : (
               <View className="items-end">
-                <Label>+ Fee share</Label>
+                <Label>{t('+ Fee share')}</Label>
                 <Text weight="extrabold" className="text-2xl text-success">
                   {pesoExact(offer.feeShare)}
                 </Text>
@@ -148,14 +150,14 @@ export function OfferSheet({
         {error ? (
           <Text accessibilityRole="alert" className="mt-4 rounded-2xl bg-danger-soft p-3 text-sm text-danger">{error}</Text>
         ) : seconds === 0 ? (
-          <Text accessibilityRole="alert" className="mt-4 text-center text-sm text-danger">This offer has expired.</Text>
+          <Text accessibilityRole="alert" className="mt-4 text-center text-sm text-danger">{t('This offer has expired.')}</Text>
         ) : null}
         <Text className="mb-3 mt-4 text-center text-sm text-muted">
-          {skipsLeft > 0 ? `Declining keeps your turn (${skipsLeft} free skip${skipsLeft === 1 ? '' : 's'} left today).` : 'No free skips left: declining moves you to the end of the turn order.'}
+          {skipsLeft > 0 ? t('Declining keeps your turn ({n} free skips left today).', { n: skipsLeft }) : t('No free skips left: declining moves you to the end of the turn order.')}
         </Text>
         <View className="flex-row gap-3">
-          <Button title="Decline" variant="outline" className="min-h-16 flex-1" loading={busy === 'decline'} disabled={busy !== null || !playable} onPress={() => void onRespond(false)} />
-          <Button title="Accept" className="min-h-16 flex-[2]" loading={busy === 'accept'} disabled={busy !== null || !playable} onPress={() => void onRespond(true)} />
+          <Button title={t('Decline')} variant="outline" className="min-h-16 flex-1" loading={busy === 'decline'} disabled={busy !== null || !playable} onPress={() => void onRespond(false)} />
+          <Button title={t('Accept')} className="min-h-16 flex-[2]" loading={busy === 'accept'} disabled={busy !== null || !playable} onPress={() => void onRespond(true)} />
         </View>
       </ScrollView>
     </Modal>
