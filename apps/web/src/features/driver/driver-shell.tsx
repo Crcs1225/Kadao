@@ -22,7 +22,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
   const account = useQuery(api.dispatch.driverAccount, isDriver ? {} : "skip");
   const checkOut = useMutation(api.dispatch.checkOut);
   const readiness = useConsoleReadiness();
-  const canUseQueue = account?.status === "approved" && readiness?.settingsReady && readiness.terminalReady;
+  const canUseQueue = account?.status === "approved" && readiness?.settingsReady;
   const home = useQuery(api.dispatch.driverHome, canUseQueue ? { onDate: manilaToday() } : "skip");
   const unread = useQuery(api.notifications.unreadCount, isDriver ? {} : "skip");
   const pathname = usePathname();

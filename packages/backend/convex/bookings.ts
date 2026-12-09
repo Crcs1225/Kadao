@@ -8,7 +8,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { addRefunds, cancelReturnLeg, NO_REFUND, notify, refundRide, refundSentence, withdrawOffers, type RideRefund } from "./lib/booking";
-import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, terminalForTenant, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
+import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, dispatchAreaFor, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
 import { dispatchWaiting, DRIVER_VEHICLE, giveTripBack, isBookedCharter, leaveLines, manilaWhen, notifyDriver, offerFrom, offerNext, recordDriverStrike } from "./lib/dispatch";
 import { appendCredit, spendableCredit } from "./lib/ledger";
 import { assertManualAmount, demoPaymentsEnabled, manualReference, type ManualCharge } from "./lib/gateway";
@@ -72,7 +72,7 @@ export const createRide = internalMutation({
       throw new ConvexError({ code: "ride_quote_changed" });
     }
 
-    const terminal = await terminalForTenant(ctx, tenant._id);
+    const terminal = await dispatchAreaFor(ctx, tenant._id);
 
     const outboundId = await ctx.db.insert("bookings", {
       tenantId: tenant._id,
@@ -197,7 +197,7 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
     }
     // The driver must be able to reach the tourist (decided 2026-12-08).
     if (!me.phone) throw new ConvexError({ code: "phone_required" });
-    const terminal = await terminalForTenant(ctx, tenant._id);
+    const terminal = await dispatchAreaFor(ctx, tenant._id);
     const timed = args.tripType === "half_day" || args.tripType === "whole_day";
     return await ctx.db.insert("bookings", {
       tenantId: tenant._id,
@@ -379,7 +379,7 @@ export const retryBookedCharter = internalMutation({
 });
 
 /**
- * An hour before a booked charter: the driver leaves the terminal line to get ready, and both sides are
+ * An hour before a booked charter: the driver leaves the online rotation to get ready, and both sides are
  * reminded. Does nothing if the ride was cancelled or went to another driver meanwhile.
  */
 export const bookedCharterDue = internalMutation({
@@ -520,7 +520,7 @@ async function lateAtFor(ctx: QueryCtx, b: Doc<"bookings">) {
 
 /**
  * P1-10: the assigned driver has not arrived by the expected time plus grace. The tourist either
- * finds another driver (the trip goes back to the line with fresh rounds, the fee stays paid) or
+ * finds another driver (the trip goes back to drivers with fresh rounds, the fee stays paid) or
  * cancels (the fee goes back to the original method, or to credit if the tourist asks). Either way the driver's trip is cancelled in their app
  * and counted against them.
  */
@@ -535,7 +535,7 @@ export const giveUpOnDriver = mutation({
     if (!driver) throw new ConvexError({ code: "booking_not_found" });
     let refund = NO_REFUND;
     if (action === "rebook") {
-      await giveTripBack(ctx, booking, "We are offering your trip to the next driver in line. Your booking fee stays paid.");
+      await giveTripBack(ctx, booking, "We are offering your trip to another driver. Your booking fee stays paid.");
     } else {
       await ctx.db.patch("bookings", booking._id, { status: "cancelled", driverId: null });
       const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
@@ -543,7 +543,7 @@ export const giveUpOnDriver = mutation({
       refund = addRefunds(await refundRide(ctx, booking, prefer), await cancelReturnLeg(ctx, booking, prefer));
     }
     await recordDriverStrike(ctx, booking, driver, "driver_late", me._id);
-    await notifyDriver(ctx, driver, "Trip cancelled", `You did not reach ${booking.pickup} in time, so the passenger ${action === "rebook" ? "asked for another driver" : "cancelled"}. Check in again for your next trip.`, booking._id);
+    await notifyDriver(ctx, driver, "Trip cancelled", `You did not reach ${booking.pickup} in time, so the passenger ${action === "rebook" ? "asked for another driver" : "cancelled"}. Go online again for your next trip.`, booking._id);
     if (action === "rebook") await offerNext(ctx, booking._id);
     await dispatchWaiting(ctx, booking.terminalId);
     return refundResult(refund);

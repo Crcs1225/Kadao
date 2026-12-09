@@ -21,7 +21,7 @@ export function TourDetailScreen({ tourId }: { tourId: Id<'tours'> }) {
   const pickupDay = when === 'now' ? onDate : manilaToday(manilaAt(1, 9));
   const tours = useQuery(api.catalog.tours, { tenantSlug, onDate: pickupDay });
   const book = useMutation(api.tours.book);
-  const [pickup, setPickup] = useState('Poblacion Terminal');
+  const [pickup, setPickup] = useState('Bolinao town center');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);

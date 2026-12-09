@@ -35,7 +35,7 @@ describe("external identity profile links", () => {
     expect(await t.mutation(internal.seed.initialBolinaoFareDraft, {})).toEqual({ created: false, version: 1, destinationsAdded: 0 });
     await expect(t.query(api.catalog.destinations, { tenantSlug: "bolinao", onDate: "2099-01-01" })).rejects.toThrow(/no_fare_table_in_force/);
     expect(await t.query(api.catalog.launchStatus, { tenantSlug: "bolinao" })).toMatchObject({
-      tenantReady: true, settingsReady: false, faresReady: false, terminalReady: false,
+      tenantReady: true, settingsReady: false, faresReady: false,
     });
     const id = await t.mutation(internal.me.bootstrapBolinao, bootstrap);
     expect(await t.mutation(internal.me.bootstrapBolinao, bootstrap)).toEqual(id);
@@ -46,7 +46,7 @@ describe("external identity profile links", () => {
       }
     });
     expect(await t.query(api.catalog.launchStatus, { tenantSlug: "bolinao" })).toMatchObject({
-      tenantReady: true, settingsReady: true, faresReady: false, terminalReady: true,
+      tenantReady: true, settingsReady: true, faresReady: false,
     });
     await expect(t.mutation(internal.me.bootstrapBolinao, { ...bootstrap, adminSubject: "user_other" }))
       .rejects.toThrow(/tenant_already_initialized/);

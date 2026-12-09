@@ -2,15 +2,14 @@
 
 import { api } from "@kadao/backend/api";
 import type { FunctionReturnType } from "convex/server";
-import { useMutation, useQueries } from "convex/react";
+import { useQueries } from "convex/react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { DashboardMetric } from "@/components/ui/dashboard";
 import { Card } from "@/components/ui/card";
-import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
+import { btn, Pill } from "@/components/ui/console-ui";
 import { manilaToday } from "@/lib/format";
-import { useAction } from "./use-action";
 
 type Health = FunctionReturnType<typeof api.admin.platformHealth>;
 type Check = Health["checks"][number];
@@ -38,7 +37,7 @@ const impact: Record<string, string> = {
   settings: "Checkout fees, dispatch timers, and services that read operations rules.",
   fees: "Fee amounts shown and charged at checkout.",
   fares: "Official ride quotes and ride booking.",
-  dispatch: "Driver check-ins, ride matching, and tour dispatch.",
+  dispatch: "Online drivers, ride matching, and tour dispatch.",
   drivers: "Driver availability for rides and tours.",
   stays: "Online stay requests and room bookings.",
   payments: "Online checkout for payments that require a live gateway.",
@@ -63,7 +62,7 @@ export function PlatformHealth() {
       const status = payload && typeof payload === "object" && "status" in payload ? payload.status : null;
       if (response.ok && status === "ready") update("ready", "The web endpoint reached Convex and reports pilot readiness.");
       else if (response.status === 503 && status === "setup_required" && payload && typeof payload === "object") {
-        const missing = Object.entries({ tenantReady: "town setup", settingsReady: "operations settings", faresReady: "published ride rates", terminalReady: "terminal and dispatch queues" })
+        const missing = Object.entries({ tenantReady: "town setup", settingsReady: "operations settings", faresReady: "published ride rates" })
           .filter(([key]) => (payload as Record<string, unknown>)[key] === false)
           .map(([, label]) => label);
         update("setup", missing.length ? `The web endpoint reached Convex. Missing: ${missing.join(", ")}.` : "The web endpoint reached Convex. Bolinao pilot setup is incomplete.");
@@ -112,7 +111,6 @@ export function PlatformHealth() {
                 </div>
                 <p className="text-sm text-muted">{check.detail}</p>
                 {impact[check.id] && check.status !== "ready" && check.status !== "paused" && <p className="text-sm"><span className="font-semibold">Affected</span> {impact[check.id]}</p>}
-                {check.action && <DispatchSetup key={check.action} createTerminal={check.action === "create_terminal"} />}
                 {check.status === "blocked" && (check.id === "settings"
                   ? <Link href="/admin/fees" className={btn.outline}>Set up and publish fees first</Link>
                   : <Link href="/admin/settings" className={btn.outline}>Publish Operations settings</Link>)}
@@ -123,40 +121,5 @@ export function PlatformHealth() {
         })}
       </ul>
     </div>
-  );
-}
-
-function DispatchSetup({ createTerminal }: { createTerminal: boolean }) {
-  const setup = useMutation(api.admin.setupDispatch);
-  const { pending, error, run } = useAction();
-  const [name, setName] = useState("");
-  const [code, setCode] = useState("");
-  return (
-    <form className="space-y-3" onSubmit={(event) => {
-      event.preventDefault();
-      if (pending) return;
-      const values = new FormData(event.currentTarget);
-      const terminal = createTerminal
-        ? { name, code, lat: Number(values.get("lat")), lng: Number(values.get("lng")) }
-        : undefined;
-      void run(() => setup(terminal ? { terminal } : {}));
-    }}>
-      {createTerminal && <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-semibold">Terminal (driver base) name
-          <input required maxLength={80} className={field} value={name} onChange={(event) => setName(event.target.value)} />
-        </label>
-        <label className="text-sm font-semibold">Terminal check-in code
-          <input required minLength={3} maxLength={32} pattern="[A-Za-z0-9\-]{3,32}" className={field} value={code} onChange={(event) => setCode(event.target.value)} />
-        </label>
-        <label className="text-sm font-semibold">Pickup latitude
-          <input name="lat" type="number" required min={-90} max={90} step="any" className={field} />
-        </label>
-        <label className="text-sm font-semibold">Pickup longitude
-          <input name="lng" type="number" required min={-180} max={180} step="any" className={field} />
-        </label>
-      </div>}
-      {error && <Alert>{error}</Alert>}
-      <button type="submit" className={btn.outline} disabled={pending}>{pending ? "Saving..." : createTerminal ? "Create terminal and queues" : "Initialize missing queues"}</button>
-    </form>
   );
 }

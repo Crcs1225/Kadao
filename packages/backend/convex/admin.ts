@@ -30,10 +30,9 @@ const healthCheck = v.object({
   id: v.string(), label: v.string(),
   status: v.union(v.literal("ready"), v.literal("setup"), v.literal("failed"), v.literal("paused"), v.literal("blocked"), v.literal("unknown")),
   detail: v.string(),
-  action: v.optional(v.union(v.literal("create_terminal"), v.literal("initialize_queues"))),
 });
 
-type HealthResult = { status: "ready" | "setup" | "failed" | "paused" | "blocked" | "unknown"; detail: string; action?: "create_terminal" | "initialize_queues" };
+type HealthResult = { status: "ready" | "setup" | "failed" | "paused" | "blocked" | "unknown"; detail: string };
 
 /** Read-only readiness checks. Each probe reports its own error. */
 export const platformHealth = query({
@@ -46,7 +45,7 @@ export const platformHealth = query({
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
     const services = enabledServices(tenant);
     const ready = (detail: string): HealthResult => ({ status: "ready", detail });
-    const setup = (detail: string, action?: HealthResult["action"]): HealthResult => ({ status: "setup", detail, ...(action ? { action } : {}) });
+    const setup = (detail: string): HealthResult => ({ status: "setup", detail });
     const paused = (): HealthResult => ({ status: "paused", detail: "This service is set to Coming soon." });
     async function inspect(id: string, label: string, read: () => Promise<HealthResult>, missing?: { code: string; detail: string }) {
       try {
@@ -109,17 +108,17 @@ export const platformHealth = query({
           return setup("Create a fare draft for Super Admin publication.");
         }
       }),
-      inspect("dispatch", "Terminal and dispatch queues", async () => {
-        const terminal = await terminalSetup(ctx, tenant._id);
-        switch (terminal.state) {
+      inspect("dispatch", "Dispatch area", async () => {
+        // Private charters (2026-12-07): no physical terminal. The area and its rotations are created on first use.
+        const area = await terminalSetup(ctx, tenant._id);
+        switch (area.state) {
           case "missing_terminal":
-            return setup("No terminal (driver base) is configured for this town.", "create_terminal");
           case "missing_queues":
-            return setup("The terminal exists but is missing a ride or tour queue. Initialize the missing queues without changing existing lines.", "initialize_queues");
+            return ready("Created automatically with the first booking or when a driver goes online.");
           case "invalid_queues":
-            return { status: "failed", detail: "The terminal has duplicate queues or a queue assigned to another town. Check the Convex records before repair." };
+            return { status: "failed", detail: "The dispatch area has duplicate rotations or one assigned to another town. Check the Convex records before repair." };
           case "ready":
-            return ready(`${terminal.name} has a ride queue and a tour queue.`);
+            return ready(`${area.name}: ride and tour rotations are in place.`);
         }
       }),
       inspect("drivers", "Driver dispatch setup", async () => {
@@ -128,7 +127,7 @@ export const platformHealth = query({
         for (const driver of drivers.slice(0, candidateLimit)) {
           const profile = await ctx.db.get("profiles", driver.profileId);
           if (profile && profile.tenantId === tenant._id && !profile.suspended && profile.activeRole === "driver") {
-            return ready("At least one approved driver has an active driver profile. Queue check-ins vary throughout the day.");
+            return ready("At least one approved driver has an active driver profile. Drivers go online from the app during the day.");
           }
         }
         return missingCandidate(drivers.length, "Approve a driver and verify their account is active in the driver console.");
@@ -172,42 +171,6 @@ export const platformHealth = query({
         : { status: "paused" as const, detail: "Legacy email sign-up and recovery are disabled or unconfigured. Clerk sign-in is separate." }) },
     );
     return { tenant: tenant.name, checks };
-  },
-});
-
-export const setupDispatch = mutation({
-  args: { terminal: v.optional(v.object({ name: v.string(), code: v.string(), lat: v.number(), lng: v.number() })) },
-  returns: v.null(),
-  handler: async (ctx, { terminal }) => {
-    const actor = await requirePermission(ctx, "data:edit");
-    const current = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", actor.tenantId)).first();
-    if (current && terminal) throw new ConvexError({ code: "terminal_already_configured" });
-    if (!current && !terminal) throw new ConvexError({ code: "terminal_missing" });
-    let terminalId = current?._id;
-    if (!terminalId && terminal) {
-      const name = terminal.name.trim();
-      const code = terminal.code.trim().toUpperCase();
-      if (!name || name.length > 80 || !/^[A-Z0-9-]{3,32}$/.test(code)) throw new ConvexError({ code: "invalid_terminal_setup" });
-      const { lat, lng } = terminal;
-      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-        throw new ConvexError({ code: "invalid_terminal_setup" });
-      }
-      terminalId = await ctx.db.insert("terminals", { tenantId: actor.tenantId, name, code, location: { lat, lng } });
-    }
-    if (!terminalId) throw new ConvexError({ code: "terminal_missing" });
-    const activeTerminalId = terminalId;
-    const created: string[] = [];
-    for (const rotation of ["ride", "tour"] as const) {
-      const queue = await ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) =>
-        q.eq("terminalId", activeTerminalId).eq("rotation", rotation)).unique();
-      if (queue && queue.tenantId !== actor.tenantId) throw new ConvexError({ code: "terminal_queue_inconsistent" });
-      if (!queue) {
-        await ctx.db.insert("queues", { tenantId: actor.tenantId, terminalId: activeTerminalId, rotation, line: [], skipsUsed: {}, skipsDate: "" });
-        created.push(rotation);
-      }
-    }
-    if (created.length) await audit(ctx, { tenantId: actor.tenantId, actorId: actor._id, action: "dispatch.setup", entity: "terminals", entityId: activeTerminalId, detail: created.join(", ") });
-    return null;
   },
 });
 
@@ -378,7 +341,7 @@ export const fareTables = query({
       const row = await fareTableByVersion(ctx, me.tenantId, inForce.version);
       docs.push(row);
     }
-    const places = await ridePlaces(ctx, me.tenantId, { allowMissingTerminal: true });
+    const places = await ridePlaces(ctx, me.tenantId);
     const destinations = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", me.tenantId)).take(100);
     return {
       inForceVersion: inForce?.version ?? null,
@@ -423,7 +386,7 @@ export const farePage = query({
 
 async function resolveRoutes(ctx: Parameters<typeof requirePermission>[0], tenantId: Id<"tenants">, routes: NonNullable<Doc<"fareTables">["routes"]>, entries: { destinationSlug: string }[]) {
   if (routes.length > 100) throw new ConvexError({ code: "invalid_fare_table" });
-  const places = new Set((await ridePlaces(ctx, tenantId, { allowMissingTerminal: true })).map((place) => place.id));
+  const places = new Set((await ridePlaces(ctx, tenantId)).map((place) => place.id));
   const terminalDestinations = new Set(entries.map((entry) => entry.destinationSlug));
   const seen = new Set<string>();
   for (const route of routes) {

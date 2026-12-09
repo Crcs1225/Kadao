@@ -76,7 +76,7 @@ export const pricingFares = query({
     const actor = await requirePermission(ctx, "report:view_lgu");
     const result = await ctx.db.query("fareTables").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", actor.tenantId))
       .order("desc").paginate(pricingPage(paginationOpts));
-    const names = new Map((await ridePlaces(ctx, actor.tenantId, { allowMissingTerminal: true })).map(({ id, name }) => [id, name]));
+    const names = new Map((await ridePlaces(ctx, actor.tenantId)).map(({ id, name }) => [id, name]));
     return { ...result, page: result.page.map(({ version, revision, effectiveFrom, lguApprovalRef, entries, routes }) => ({
       version, revision: revision ?? 0, effectiveFrom, approvalRef: lguApprovalRef, entries,
       routes: (routes ?? []).map((route) => ({ ...route, fromName: names.get(route.from) ?? route.from, toName: names.get(route.to) ?? route.to })),

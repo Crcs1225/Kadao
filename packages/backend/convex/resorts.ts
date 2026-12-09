@@ -8,7 +8,7 @@ import { action, internalMutation, internalQuery, mutation, query, type ActionCt
 import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission } from "./lib/auth";
 import { chargeWithSplit, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
-import { startDispatch, terminalForTenant, uniqueTripCode } from "./lib/bookingRules";
+import { startDispatch, dispatchAreaFor, uniqueTripCode } from "./lib/bookingRules";
 import { canBrowseService, configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, PUBLIC_INVENTORY_READ_LIMIT, stayAvailability, stayQuote } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
@@ -580,15 +580,16 @@ export const requestPickup = mutation({
     if (stay.checkIn !== localDate(Date.now())) throw new ConvexError({ code: "pickup_only_on_check_in_day", checkIn: stay.checkIn });
     if (!resort.location && !resort.fareDestinationSlug) throw new ConvexError({ code: "resort_has_no_fare_zone" });
 
-    // Priced like any private ride (one way from the terminal, Kadao's rate card) and paid in full by
+    // Priced like any private ride (one way from the town center, Kadao's rate card) and paid in full by
     // the resort, so the driver collects no cash and is paid their share by Kadao.
     const { card } = await rateCardFor(ctx, resort.tenantId);
     const vehicle = firstBookableVehicle(card);
     if (!vehicle) throw new ConvexError({ code: "vehicle_coming_soon" });
     const to = resort.location ? `resort:${resort._id}` : resort.fareDestinationSlug!;
+    // The town center is the pick-up's starting point; create it if this is the town's first booking.
+    const terminal = await dispatchAreaFor(ctx, resort.tenantId);
     const priced = await priceCharter(ctx, resort.tenantId, { vehicle, tripType: "one_way", from: terminalPlace, to });
     const fields = charterBookingFields(priced, { vehicle, tripType: "one_way" });
-    const terminal = await terminalForTenant(ctx, resort.tenantId);
 
     const bookingId = await ctx.db.insert("bookings", {
       tenantId: resort.tenantId,

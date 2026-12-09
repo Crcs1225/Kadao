@@ -67,7 +67,7 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 - [ ] **P-01** Create the production Convex deployment; set §3 values; `npx convex deploy`.
 - [ ] **P-02** Deploy the web app to the production domain with production env.
 - [ ] **P-03** EAS production build profile (`EXPO_PUBLIC_CONVEX_URL`, store IDs); internal test track first.
-- [ ] **P-04** **No demo data in production:** never run `seed:run` or `seed:demoAccounts` there; seed only the real tenant (Bolinao), real fare table version with its LGU approval ref, terminals and QR codes.
+- [ ] **P-04** **No demo data in production:** never run `seed:run` or `seed:demoAccounts` there; seed only the real tenant (Bolinao), Kadao's published ride rates and operations settings (the dispatch area is created automatically).
 - [ ] **P-05** Create real staff accounts (admin, TODA dispatcher, LGU viewer, resort owners) with strong unique passwords; staff change them on first sign-in.
   - [ ] Verify a Clerk beta invitation before sending production invites. Convex needs the production `CLERK_SECRET_KEY` and `SITE_URL=https://kadao.app`. Invite a controlled test mailbox as a Tourist and check acceptance in Super Admin Users.
   - Kadao clears invitation email addresses when invitations are accepted, revoked, rejected by Clerk, or expire. Access and audit history is retained. Existing legacy accounts need a trusted Clerk link before receiving a role invite.
@@ -110,7 +110,6 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 ## 7. Demo shortcuts to replace before launch
 
 - [ ] Mock GCash / Maya payment → real aggregator (C-08).
-- [ ] Drivers type the terminal code → scan the terminal QR code.
 - [ ] Demo buttons: mobile shows them only in development builds; web only with `NEXT_PUBLIC_DEMO_LOGINS=true`.
 - [ ] Resend test sender → verified domain sender (D-03, D-04).
 - [ ] Seed data → real tenant data (P-04).
@@ -120,7 +119,7 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 ## 8. Launch day
 
 - [ ] Full dry run: 10 bookings end to end, including 1 assisted, 1 cancel, 1 SOS test (P1-19 TC-02).
-- [ ] Drivers, dispatchers and resorts trained; printed one-page guides and the terminal QR at the terminal.
+- [ ] Drivers, dispatchers and resorts trained; printed one-page guides (drivers go online from the app; no terminal QR).
 - [ ] Support channel staffed during pilot hours.
 
 ## 9. Phone app backlog (paused 2026-12-06)

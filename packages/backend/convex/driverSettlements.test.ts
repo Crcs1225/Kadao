@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { seededBackend, signInAs, signUpTourist } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 
-const TERMINAL = "BLN-T1";
 const today = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 
 describe("drivers' booking-fee share", () => {
@@ -12,7 +11,7 @@ describe("drivers' booking-fee share", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const driver = await signInAs(t, "driver01");
-    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
+    await driver.mutation(api.dispatch.goOnline, {});
     const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt: null });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
     const offer = (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer!;

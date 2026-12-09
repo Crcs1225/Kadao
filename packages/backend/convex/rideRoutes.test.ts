@@ -4,7 +4,7 @@ import { seededBackend, signInAs } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import { localDate } from "./lib/time";
 
-it("loads the super-admin fare catalog while the terminal is still missing", async () => {
+it("loads the super-admin fare catalog before the dispatch area exists, listing the town center", async () => {
   const t = await seededBackend();
   const admin = await signInAs(t, "admin");
   const profile = (await admin.query(api.me.profile, {}))!;
@@ -17,7 +17,8 @@ it("loads the super-admin fare catalog while the terminal is still missing", asy
   await admin.mutation(api.me.switchRole, { role: "super_admin" });
   const catalog = await admin.query(api.admin.fareTables, { onDate });
   expect(catalog.places.map(({ id }) => id)).toContain("patar");
-  expect(catalog.places.map(({ id }) => id)).not.toContain("terminal");
+  // The town center is listed by the name the auto-created dispatch area will get.
+  expect(catalog.places.find(({ id }) => id === "terminal")?.name).toMatch(/town center$/);
 });
 
 it("uses approved directional fares and snapshots the selected pickup and drop-off", async () => {
