@@ -17,4 +17,3 @@ export * from "./charter";
 export * from "./charterDispatch";
 
 export * from "./tripTracking";
-export * from "./terminalQr";

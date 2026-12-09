@@ -150,7 +150,7 @@ export const priceList = query({
     const { card } = await rateCardFor(ctx, tenant._id);
     const vehicle = firstBookableVehicle(card);
     if (!vehicle) return null;
-    const places = await ridePlaces(ctx, tenant._id, { allowMissingTerminal: true });
+    const places = await ridePlaces(ctx, tenant._id);
     const start = places.find((place) => place.id === terminalPlace);
     if (!start?.location) return null;
     const rates = card.vehicles[vehicle];

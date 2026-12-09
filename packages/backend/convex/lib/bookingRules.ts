@@ -77,13 +77,24 @@ export function cleanPickup(pickup: string): string {
   return trimmed;
 }
 
-export async function terminalForTenant(ctx: QueryCtx, tenantId: Id<"tenants">) {
-  const terminal = await ctx.db
-    .query("terminals")
-    .withIndex("by_tenantId", (x) => x.eq("tenantId", tenantId))
-    .first();
-  if (!terminal) throw new ConvexError({ code: "no_terminal" });
-  return terminal;
+/**
+ * The town's dispatch area: the record bookings and the online-driver rotation hang off. Private
+ * charters (2026-12-07) need no physical terminal, so it is created on first use instead of being a
+ * setup step: drivers go online from the app and bookings attach to it.
+ */
+export async function dispatchAreaFor(ctx: MutationCtx, tenantId: Id<"tenants">) {
+  let area = await ctx.db.query("terminals").withIndex("by_tenantId", (x) => x.eq("tenantId", tenantId)).first();
+  if (!area) {
+    const tenant = await ctx.db.get("tenants", tenantId);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    const id = await ctx.db.insert("terminals", { tenantId, name: `${tenant.name} town center`, code: `AREA-${randomCodeChars(6)}` });
+    area = (await ctx.db.get("terminals", id))!;
+  }
+  for (const rotation of ["ride", "tour"] as const) {
+    const queue = await ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", area._id).eq("rotation", rotation)).first();
+    if (!queue) await ctx.db.insert("queues", { tenantId, terminalId: area._id, rotation, line: [], skipsUsed: {}, skipsDate: "" });
+  }
+  return area;
 }
 
 /** Tell the tourist and offer the booking to the next driver in its rotation. */
@@ -94,10 +105,10 @@ export async function startDispatch(ctx: MutationCtx, booking: Doc<"bookings">) 
     booking,
     "Finding your driver",
     booking.kind === "tour"
-      ? "Your service fee is paid. We're offering your tour to the next driver in the tour line."
+      ? "Your service fee is paid. We're offering your tour to drivers now."
       : booking.charter && booking.pickupAt !== undefined
         ? "Your ride is paid. We're asking drivers now and will tell you who is driving you."
-        : "Your booking fee is paid. We're offering your ride to the next driver in line.",
+        : "Your booking fee is paid. We're offering your ride to drivers now.",
   );
   await offerNext(ctx, booking._id);
 }

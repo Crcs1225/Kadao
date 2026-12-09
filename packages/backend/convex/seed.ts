@@ -766,7 +766,7 @@ export async function seedDemo(ctx: MutationCtx) {
       entries: destinations.map(([destinationSlug, destinationName, fare]) => ({ destinationSlug, destinationName, fare: pesos(fare) })),
     });
 
-    const terminalId = await ctx.db.insert("terminals", { tenantId, name: "Poblacion Terminal", code: "BLN-T1" });
+    const terminalId = await ctx.db.insert("terminals", { tenantId, name: "Bolinao town center", code: "BLN-T1" });
 
     // Demo accounts: sign in with these usernames and DEMO_PASSWORD (see docs/demo).
     // Tourists and drivers get a made-up mobile number: rides need one so they can call each other.

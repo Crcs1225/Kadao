@@ -5,7 +5,7 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { Banknote, Check, CircleCheck, CircleX, Headphones, QrCode, Slash, X, Zap, Clock, Hash, MapPin, Power, ShieldAlert, Signal, Star } from "lucide-react";
+import { Banknote, Check, CircleCheck, CircleX, Headphones, Slash, X, Zap, Clock, Hash, MapPin, Power, ShieldAlert, Signal, Star } from "lucide-react";
 import { TRIP_LABEL } from "@kadao/core";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -40,7 +40,7 @@ const cashToCollect = (trip: Pick<Trip, "fare" | "overtime" | "extras" | "prepai
 export function DriverDashboard() {
   const account = useQuery(api.dispatch.driverAccount, {});
   if (account === undefined) return <PageLoading />;
-  if (account?.status === "approved") return <ConsoleSetupGate terminal><DriverHome /></ConsoleSetupGate>;
+  if (account?.status === "approved") return <ConsoleSetupGate><DriverHome /></ConsoleSetupGate>;
   const copy =
     account?.status === "pending"
       ? { title: "Application under review", body: "The Kadao admin is checking your license and vehicle papers. You can receive bookings once you are approved." }
@@ -63,9 +63,8 @@ export function DriverDashboard() {
 function DriverHome() {
   const home = useQuery(api.dispatch.driverHome, { onDate: manilaToday() });
   const activity = useQuery(api.dispatch.driverActivity, {});
-  const checkIn = useMutation(api.dispatch.checkInWithCode);
+  const goOnline = useMutation(api.dispatch.goOnline);
   const checkOut = useMutation(api.dispatch.checkOut);
-  const [terminalCode, setTerminalCode] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef(false);
@@ -97,12 +96,12 @@ function DriverHome() {
       <DashboardColumns columns="md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
           <header className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Driver status">
-            <Stat label="Queue position" value={home.position.ride ? `#${home.position.ride}` : "—"} hint={home.position.ride ? "in terminal" : trip ? "On a trip" : "Off queue"} tone="text-primary" />
+            <Stat label="Your turn" value={home.position.ride ? `#${home.position.ride}` : "—"} hint={home.position.ride ? "online" : trip ? "On a trip" : "Offline"} tone="text-primary" />
             <Stat label="Time active" value={formatDutyTime(home.dutyStartedAt, now)} />
             <Stat label="Free skips" value={home.freeSkipsPerDay === undefined ? String(home.skipsLeft) : `${home.skipsLeft}/${home.freeSkipsPerDay}`} hint="left" tone="text-[#7359ce]" />
             <a href={trip ? "#active-trip" : "#queue"} className="flex min-h-20 items-center justify-center gap-2 rounded-3xl border border-line bg-white px-3 text-center text-sm font-bold text-primary shadow-soft hover:border-primary">
-              {trip ? <MapPin size={16} aria-hidden /> : <QrCode size={16} aria-hidden />}
-              {trip ? "Trip details" : "Check-in QR"}
+              {trip ? <MapPin size={16} aria-hidden /> : <Power size={16} aria-hidden />}
+              {trip ? "Trip details" : home.checkedIn ? "You are online" : "Go online"}
             </a>
           </header>
           {offer ? <OfferCard key={offer.offerId} offer={offer} skipsLeft={home.skipsLeft} /> : null}
@@ -112,35 +111,22 @@ function DriverHome() {
             <TripCard key={trip.bookingId} trip={trip} />
           ) : (
             <section className={`${card} scroll-mt-24`} id="queue" aria-labelledby="queue-title">
-              <h2 id="queue-title" className="text-lg font-bold text-ink">Terminal line · {home.terminal.name}</h2>
+              <h2 id="queue-title" className="text-lg font-bold text-ink">{home.checkedIn ? "You are online" : "You are offline"}</h2>
               {home.checkedIn ? (
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-muted">Waiting at {home.terminal.name}. Offers arrive here in turn; no need to refresh.</p>
+                  <p className="text-sm text-muted">Ride offers arrive here in turn; no need to refresh. Booked rides still reach you when you are offline.</p>
                   <button type="button" disabled={busy !== null} onClick={() => void run("out", () => checkOut({}))} className={button.outline}>
-                    <Power size={16} aria-hidden /> {busy === "out" ? "Going off duty…" : "Go off duty"}
+                    <Power size={16} aria-hidden /> {busy === "out" ? "Going offline…" : "Go offline"}
                   </button>
                 </div>
               ) : (
-                <form
-                  className="mt-5 flex flex-wrap items-end gap-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void run("in", async () => {
-                      const result = await checkIn({ terminalCode });
-                      if (result) throw new ConvexError(result);
-                    });
-                  }}
-                >
-                  <label className="min-w-56 flex-1">
-                    <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-muted">Terminal code</span>
-                    <input className={input} placeholder="e.g. BLN-T1" autoCapitalize="characters" autoComplete="off" value={terminalCode} onChange={(e) => setTerminalCode(e.target.value)} />
-                  </label>
-                  <button type="submit" disabled={busy !== null || !terminalCode.trim()} className={button.primary}>
-                    {busy === "in" ? "Checking in…" : "Check in"}
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-muted">Go online when you are ready to drive. Rides due soon are offered to online drivers in turn; booked rides reach you either way.</p>
+                  <button type="button" disabled={busy !== null} onClick={() => void run("in", () => goOnline({}))} className={button.primary}>
+                    <Power size={16} aria-hidden /> {busy === "in" ? "Going online…" : "Go online"}
                   </button>
-                </form>
+                </div>
               )}
-              {!home.checkedIn && <p className="mt-3 text-sm text-muted">To scan the terminal QR, open the check-in scanner in the Kadao driver app.</p>}
             </section>
           )}
 
@@ -197,7 +183,7 @@ function DriverHome() {
           <div id="driver-location" className="scroll-mt-24">
             {trip ? <DriverTripLocation key={trip.bookingId} bookingId={trip.bookingId}
               place={trip.status === "in_progress" ? trip.destinationName : trip.pickup} /> :
-              <DriverTripMap place={home.terminal.name} />}
+              <DriverTripMap place="Waiting for your next trip" />}
           </div>
           <section className={card} aria-labelledby="history">
             <h2 id="history" className="mb-3 text-xs font-extrabold uppercase tracking-widest text-muted">Offer history</h2>
@@ -492,7 +478,7 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
             });
           }}>{busy === "no_show" ? "Saving..." : "Mark no-show"}</button>
           <button type="button" disabled={busy !== null} className={button.outline} onClick={async () => {
-            if (!(await confirm({ title: "Give this trip back?", body: "It goes to the next driver in line and counts as a cancel on your record.", confirmLabel: "Give the trip back", danger: true }))) return;
+            if (!(await confirm({ title: "Give this trip back?", body: "It goes to another driver and counts as a cancel on your record.", confirmLabel: "Give the trip back", danger: true }))) return;
             void act("cancel", () => cancelTrip({ bookingId: trip.bookingId as Id<"bookings"> }));
           }}>{busy === "cancel" ? "Giving back..." : "I can't make this pickup"}</button>
         </form>

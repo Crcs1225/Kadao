@@ -33,7 +33,6 @@ type CatalogGateProps = {
   tenantSlug?: string;
   needsPricing?: boolean;
   needsSettings?: boolean;
-  needsTerminal?: boolean;
   fallback?: ReactNode;
   service?: LaunchService;
   accountTenant?: boolean;
@@ -42,7 +41,7 @@ type CatalogGateProps = {
 const CatalogTenant = createContext<string>(TENANT);
 export const useCatalogTenant = () => useContext(CatalogTenant);
 
-function CatalogAvailability({ children, tenantSlug = TENANT, needsPricing, needsSettings, needsTerminal, fallback, service }: CatalogGateProps) {
+function CatalogAvailability({ children, tenantSlug = TENANT, needsPricing, needsSettings, fallback, service }: CatalogGateProps) {
   const status = useQuery(api.catalog.launchStatus, { tenantSlug });
   if (!status) return <Loading className="p-8" label="Loading availability" />;
   if (service && status.services?.[service] === false) {
@@ -52,7 +51,7 @@ function CatalogAvailability({ children, tenantSlug = TENANT, needsPricing, need
     </section>;
   }
   if (!status.tenantReady || ((needsPricing || needsSettings) && !status.settingsReady) ||
-      (needsPricing && !status.faresReady) || (needsTerminal && !status.terminalReady)) return fallback ?? <CatalogMessage />;
+      (needsPricing && !status.faresReady)) return fallback ?? <CatalogMessage />;
   return <CatalogTenant.Provider value={tenantSlug}>{children}</CatalogTenant.Provider>;
 }
 

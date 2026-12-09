@@ -74,7 +74,7 @@ it("scopes account reads and changes and returns the linked records for each rol
   await expect(admin.query(api.adminUsers.detail, { profileId: resortId })).resolves.toMatchObject({ resorts: [{ name: "Patar Seaside Cottages" }] });
   await expect(admin.mutation(api.adminUsers.update, { profileId: adminId, suspended: true })).rejects.toThrow(/forbidden/);
 
-  await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
+  await driver.mutation(api.dispatch.goOnline, {});
   await admin.mutation(api.adminUsers.update, { profileId: driverId, name: " Updated Driver ", suspended: true });
   await expect(driver.query(api.dispatch.driverAccount, {})).rejects.toThrow(/suspended/);
   await admin.mutation(api.adminUsers.update, { profileId: driverId, suspended: false });

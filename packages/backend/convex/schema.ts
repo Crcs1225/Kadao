@@ -448,7 +448,7 @@ export default defineSchema({
     expiresAt: v.number(),
     response: v.union(v.literal("accepted"), v.literal("declined"), v.literal("expired"), v.null()),
     acceptedByDispatcherId: v.union(v.id("profiles"), v.null()),
-    /** A booked charter offered to every fitting driver, not from the terminal line: passing it costs no place in line. */
+    /** A booked charter offered to every fitting driver, not from the online rotation: passing it costs no place in it. */
     advance: v.optional(v.boolean()),
   })
     .index("by_bookingId", ["bookingId"])

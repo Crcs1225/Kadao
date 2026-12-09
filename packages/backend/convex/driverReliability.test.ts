@@ -10,7 +10,6 @@ import type { Id } from "./_generated/dataModel";
  * answering offers is checked out, and a no-show on the way there cancels the paid way back.
  */
 
-const TERMINAL = "BLN-T1";
 const MIN = 60_000;
 const today = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 type Client = Awaited<ReturnType<typeof signInAs>>;
@@ -27,7 +26,7 @@ async function onDuty(t: TestBackend, ...names: string[]) {
   const out: Client[] = [];
   for (const n of names) {
     const c = await signInAs(t, n);
-    await c.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
+    await c.mutation(api.dispatch.goOnline, {});
     out.push(c);
   }
   return out;
@@ -87,7 +86,7 @@ describe("the assigned driver does not arrive", () => {
     vi.setSystemTime((await tourist.query(api.bookings.get, { bookingId })).driverLateAt!);
     expect(await tourist.mutation(api.bookings.giveUpOnDriver, { bookingId, action: "cancel", refundTo: "credit" })).toMatchObject({ credited: pesos(10), toMethod: 0 });
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("cancelled");
-    await d1!.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL });
+    await d1!.mutation(api.dispatch.goOnline, {});
     expect(await rideLine(t)).toEqual(["driver01"]);
   });
 
@@ -129,7 +128,7 @@ describe("a driver who stops answering offers", () => {
     await expire(); // third offer in a row with no answer
 
     expect(await rideLine(t)).toEqual([]);
-    expect(await titlesFor(t, "driver01")).toContain("You were checked out");
+    expect(await titlesFor(t, "driver01")).toContain("You are offline");
     // The ride waits for the next driver instead of being cancelled.
     expect((await tourist.query(api.bookings.get, { bookingId: second })).status).toBe("offering");
   });

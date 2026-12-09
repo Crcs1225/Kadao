@@ -5,6 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
+import { dispatchAreaFor } from "./lib/bookingRules";
 import { cleanDriverDetails, driverDetailsArgs } from "./lib/driverDetails";
 import { cancelReturnLeg, confirmedExtras, notify, refundSentence } from "./lib/booking";
 import {
@@ -52,14 +53,16 @@ async function requireDriverFinishingTrip(ctx: QueryCtx) {
   return { profile, driver };
 }
 
-/** Pilot: one terminal per tenant. */
-async function terminalFor(ctx: QueryCtx, tenantId: Id<"tenants">) {
-  const t = await ctx.db
-    .query("terminals")
-    .withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId))
-    .first();
-  if (!t) throw new ConvexError({ code: "no_terminal" });
-  return t;
+/** The town's dispatch area (one per tenant), or null before the first booking or driver going online. */
+async function areaOf(ctx: QueryCtx, tenantId: Id<"tenants">) {
+  return await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first();
+}
+
+/** A rotation's online drivers; empty while the dispatch area does not exist yet. */
+async function lineOf(ctx: QueryCtx, area: Doc<"terminals"> | null, rotation: "ride" | "tour") {
+  const empty = { line: [] as Id<"drivers">[], skipsUsed: {} as Record<string, number>, skipsDate: "" };
+  if (!area) return empty;
+  return (await ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", area._id).eq("rotation", rotation)).unique()) ?? empty;
 }
 
 async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
@@ -106,7 +109,7 @@ async function driverCard(ctx: QueryCtx, driverId: Id<"drivers">) {
 
 async function checkInDriver(ctx: MutationCtx, driver: Doc<"drivers">, today: string) {
   if (await activeBookingForDriver(ctx, driver._id)) throw new ConvexError({ code: "on_a_trip" });
-  const terminal = await terminalFor(ctx, driver.tenantId);
+  const terminal = await dispatchAreaFor(ctx, driver.tenantId);
   const ride = await queueDoc(ctx, terminal._id, "ride");
   if (!ride.line.includes(driver._id) || driver.dutyStartedAt === undefined) {
     await ctx.db.patch("drivers", driver._id, { dutyStartedAt: Date.now() });
@@ -119,13 +122,13 @@ async function checkInDriver(ctx: MutationCtx, driver: Doc<"drivers">, today: st
 async function checkOutDriver(ctx: MutationCtx, driver: Doc<"drivers">, today: string, releaseOffer = false) {
   const offer = await openOfferForDriver(ctx, driver._id);
   if (offer && !releaseOffer) throw new ConvexError({ code: "respond_to_offer_first" });
-  const terminal = await terminalFor(ctx, driver.tenantId);
-  await leaveLines(ctx, terminal._id, driver._id, today);
+  const terminal = await areaOf(ctx, driver.tenantId);
+  if (terminal) await leaveLines(ctx, terminal._id, driver._id, today);
   if (offer) {
     await ctx.db.patch("offers", offer._id, { response: "expired" });
     await offerNext(ctx, offer.bookingId);
   }
-  await dispatchWaiting(ctx, terminal._id);
+  if (terminal) await dispatchWaiting(ctx, terminal._id);
 }
 
 export const serverTime = mutation({
@@ -148,25 +151,24 @@ export const checkIn = mutation({
   },
 });
 
-/** Check in using the terminal code and record failed attempts transactionally. */
+/** Replaced by goOnline (no terminal code since private charters, 2026-12-07); old app builds are told to update. */
 export const checkInWithCode = mutation({
   args: { terminalCode: v.string() },
-  returns: v.union(v.null(), v.object({ code: v.union(v.literal("wrong_terminal_code"), v.literal("terminal_code_locked")) })),
-  handler: async (ctx, args) => {
+  returns: v.null(),
+  handler: async (ctx) => {
+    await requireDriver(ctx);
+    throw new ConvexError({ code: "driver_update_required" });
+  },
+});
+
+/** The driver goes online: they join the rotation for rides due now and receive offers in turn. */
+export const goOnline = mutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
     const { driver } = await requireDriver(ctx);
-    const now = Date.now();
-    const attempts = driver.terminalCodeAttempts;
-    const active = attempts && attempts.until > now ? attempts : undefined;
-    if (active && active.failures >= 5) return { code: "terminal_code_locked" } as const;
-    const terminal = await terminalFor(ctx, driver.tenantId);
-    if (args.terminalCode.length > 128 || args.terminalCode.trim().toUpperCase() !== terminal.code.toUpperCase()) {
-      const failures = (active?.failures ?? 0) + 1;
-      // Return the rejection so Convex commits the attempt counter.
-      await ctx.db.patch("drivers", driver._id, { terminalCodeAttempts: { failures, until: failures === 5 ? now + 10 * 60_000 : active?.until ?? now + 10 * 60_000 } });
-      return { code: failures === 5 ? "terminal_code_locked" : "wrong_terminal_code" } as const;
-    }
-    await checkInDriver(ctx, driver, localDate(now));
-    if (attempts) await ctx.db.patch("drivers", driver._id, { terminalCodeAttempts: undefined });
+    await checkInDriver(ctx, driver, localDate(Date.now()));
+    if (driver.terminalCodeAttempts) await ctx.db.patch("drivers", driver._id, { terminalCodeAttempts: undefined });
     return null;
   },
 });
@@ -202,7 +204,7 @@ export const expireOffer = internalMutation({
   handler: async (ctx, args) => {
     const offer = await ctx.db.get("offers", args.offerId);
     if (!offer || offer.response !== null) return null;
-    // A booked ride offered outside the line may come while the driver is off: no check-out for missing it.
+    // A booked ride offered outside the rotation may come while the driver is off: no check-out for missing it.
     if (!offer.advance) await checkOutIfAway(ctx, offer);
     await passOffer(ctx, offer, "expired");
     return null;
@@ -210,8 +212,8 @@ export const expireOffer = internalMutation({
 });
 
 /**
- * A driver who leaves several offers in a row unanswered (phone off, away from the terminal) is
- * checked out, so tourists stop waiting on them. No penalty: they check in again when ready.
+ * A driver who leaves several offers in a row unanswered (phone off or away) is
+ * set offline, so tourists stop waiting on them. No penalty: they go online again when ready.
  */
 async function checkOutIfAway(ctx: MutationCtx, offer: Doc<"offers">) {
   const driver = await ctx.db.get("drivers", offer.driverId);
@@ -225,9 +227,9 @@ async function checkOutIfAway(ctx: MutationCtx, offer: Doc<"offers">) {
     return;
   }
   await ctx.db.patch("drivers", driver._id, { missedOffers: 0 });
-  const terminal = await terminalFor(ctx, driver.tenantId);
-  await leaveLines(ctx, terminal._id, driver._id, localDate(Date.now()));
-  await notifyDriver(ctx, driver, "You were checked out", `You did not answer ${missed} offers in a row, so we took you out of the line. Check in again when you are ready for trips.`);
+  const terminal = await areaOf(ctx, driver.tenantId);
+  if (terminal) await leaveLines(ctx, terminal._id, driver._id, localDate(Date.now()));
+  await notifyDriver(ctx, driver, "You are offline", `You did not answer ${missed} offers in a row, so we set you offline. Go online again when you are ready for trips.`);
 }
 
 async function ownTrip(ctx: QueryCtx, bookingId: Id<"bookings">, finishing = false) {
@@ -387,14 +389,14 @@ export const markNoShowForDriver = mutation({
 /**
  * P1-10: the driver gives back an accepted trip before it starts. It goes to the next driver in
  * rotation (fresh offer rounds, the tourist keeps their paid fee) and counts against the driver:
- * reaching the threshold in the window alerts the admins (TC-P1-10-02/03). The driver can check in
- * again at the back of the line.
+ * reaching the threshold in the window alerts the admins (TC-P1-10-02/03). The driver can go online
+ * again at the end of the rotation.
  */
 async function cancelAcceptedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, actorId: Id<"profiles">) {
   if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_cancel_trip", status: booking.status });
   await giveTripBack(ctx, booking, booking.charter && booking.pickupAt !== undefined
     ? "Your driver can no longer take your ride. We are finding you another driver."
-    : "Your driver cancelled. We are offering your trip to the next driver in line.");
+    : "Your driver cancelled. We are offering your trip to another driver.");
   // Giving back a booked ride long before pickup (the same free time tourists have) is not held against the driver.
   const { queue } = await configToday(ctx, booking.tenantId);
   if (driverCancelCounts(booking.charter ? booking.pickupAt : undefined, Date.now(), queue.freeCancelHours)) {
@@ -503,10 +505,10 @@ export const driverHome = query({
     const { profile, driver } = await requireDriver(ctx);
     const tenant = await ctx.db.get("tenants", driver.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
-    const terminal = await terminalFor(ctx, driver.tenantId);
+    const area = await areaOf(ctx, driver.tenantId);
     const { config } = await settingsInForce(ctx, tenant, args.onDate);
-    const ride = await queueDoc(ctx, terminal._id, "ride");
-    const tour = await queueDoc(ctx, terminal._id, "tour");
+    const ride = await lineOf(ctx, area, "ride");
+    const tour = await lineOf(ctx, area, "tour");
     const skipsUsedToday = ride.skipsDate === args.onDate ? ride.skipsUsed : {};
     const position = (line: Id<"drivers">[]) => {
       const i = line.indexOf(driver._id);
@@ -528,7 +530,7 @@ export const driverHome = query({
     return {
       fareTableVersion,
       driver: { name: profile.name, todaMemberNo: driver.todaMemberNo ?? null, licenseNo: driver.licenseNo ?? null, plate: driver.plate, vehicleDescription: driver.vehicleDescription, rating: driver.rating, tripCount: driver.tripCount },
-      terminal: { name: terminal.name },
+      /** Online: in the rotation for rides due now (replaces the terminal check-in). */
       checkedIn: ride.line.includes(driver._id),
       dutyStartedAt: active || ride.line.includes(driver._id) ? driver.dutyStartedAt ?? null : null,
       freeSkipsPerDay: config.queue.freeSkipsPerDay,
@@ -552,7 +554,7 @@ export const driverHome = query({
   },
 });
 
-// ───────────────────────── TODA dispatcher (D-06) ─────────────────────────
+// ───────────────────────── dispatcher (assisted mode) ─────────────────────────
 
 async function requireDispatcherDriver(ctx: QueryCtx, driverId: Id<"drivers">, permission: "queue:check_in" | "offer:respond_for_driver") {
   const me = await requirePermission(ctx, permission);
@@ -603,18 +605,18 @@ export const endTripForDriver = mutation({
   },
 });
 
-/** Live queue board for the terminal. */
+/** Live board: online drivers in turn, trips under way and bookings waiting for a driver. */
 export const board = query({
   args: { onDate: v.string() },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "queue:view");
     const tenant = await ctx.db.get("tenants", me.tenantId);
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
-    const terminal = await terminalFor(ctx, me.tenantId);
+    const area = await areaOf(ctx, me.tenantId);
     const { config } = await settingsInForce(ctx, tenant, args.onDate);
 
     const lineView = async (rotation: "ride" | "tour") => {
-      const q = await queueDoc(ctx, terminal._id, rotation);
+      const q = await lineOf(ctx, area, rotation);
       const skipsUsed = q.skipsDate === args.onDate ? q.skipsUsed : {};
       return await Promise.all(
         q.line.map(async (driverId, i) => {
@@ -667,10 +669,9 @@ export const board = query({
         .query("bookings")
         .withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "offering"))
         .take(50)
-    ).filter((b) => b.terminalId === terminal._id);
+    ).filter((b) => b.terminalId === area?._id);
 
     return {
-      terminal: { name: terminal.name, code: terminal.code },
       acceptWindowSeconds: config.queue.acceptWindowSeconds,
       freeSkipsPerDay: config.queue.freeSkipsPerDay,
       rideLine,

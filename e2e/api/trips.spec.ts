@@ -11,7 +11,6 @@ import { freeRoom } from "../lib/stays";
  * once: a tour package (cash to the driver) and a resort pick-up (a private ride paid by the resort).
  */
 
-const TERMINAL_CODE = process.env.KADAO_E2E_TERMINAL_CODE ?? "BLN-T1";
 const DRIVER = "driver01";
 const home = (driver: Client) => driver.query(api.dispatch.driverHome, { onDate: manilaDate() });
 
@@ -30,11 +29,10 @@ async function freeDriver(driver: Client, tourist: Client) {
   await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: cash });
 }
 
-/** Put the demo driver in the line (a driver leaves it after each trip). Checking in also offers waiting bookings. */
+/** Put the demo driver online (a driver leaves the rotation after each trip). Going online also offers waiting bookings. */
 async function checkIn(driver: Client) {
   if ((await home(driver)).checkedIn) return;
-  const result = await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: TERMINAL_CODE });
-  expect(result?.code, "driver check-in").toBeUndefined();
+  await driver.mutation(api.dispatch.goOnline, {});
 }
 
 /** Wait until this booking is offered to the demo driver (another checked-in driver may be asked first), accept and start it. */

@@ -151,7 +151,7 @@ export function OfferSheet({
           <Text accessibilityRole="alert" className="mt-4 text-center text-sm text-danger">This offer has expired.</Text>
         ) : null}
         <Text className="mb-3 mt-4 text-center text-sm text-muted">
-          {skipsLeft > 0 ? `Declining keeps your place (${skipsLeft} free skip${skipsLeft === 1 ? '' : 's'} left today).` : 'No free skips left: declining moves you to the back of the line.'}
+          {skipsLeft > 0 ? `Declining keeps your turn (${skipsLeft} free skip${skipsLeft === 1 ? '' : 's'} left today).` : 'No free skips left: declining moves you to the end of the turn order.'}
         </Text>
         <View className="flex-row gap-3">
           <Button title="Decline" variant="outline" className="min-h-16 flex-1" loading={busy === 'decline'} disabled={busy !== null || !playable} onPress={() => void onRespond(false)} />

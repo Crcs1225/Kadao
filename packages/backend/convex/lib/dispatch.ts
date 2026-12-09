@@ -30,7 +30,7 @@ export async function scheduleDispatchDeadline(ctx: MutationCtx, bookingId: Id<"
   const { queue } = await configToday(ctx, booking.tenantId);
   const now = Date.now();
   const window = now + queue.dispatchWaitMinutes * 60_000;
-  // A booked charter still without a driver when due is offered to the line until half an hour before pickup.
+  // A booked charter still without a driver when due is offered to online drivers until half an hour before pickup.
   const deadline = isBookedCharter(booking) ? Math.max(window, booking.pickupAt - CHARTER_DUE_MS / 2) : window;
   await ctx.db.patch("bookings", bookingId, { dispatchDeadline: deadline });
   await ctx.scheduler.runAt(deadline, internal.bookings.expireUnassigned, { bookingId });
@@ -156,7 +156,7 @@ export async function offerNext(
   const booking = await ctx.db.get("bookings", bookingId);
   if (!booking || booking.status !== "offering") return;
   const now = Date.now();
-  // Booked ahead: every fitting driver. Once due (an hour before pickup), like any ride: the terminal line.
+  // Booked ahead: every fitting driver. Once due (an hour before pickup), like any ride: online drivers in turn.
   if (isBookedCharter(booking) && !isDue(booking, now)) return await offerBookedCharter(ctx, booking, now);
   if (booking.pickupAt !== undefined && offerFrom(booking) > now) return;
   const open = await ctx.db
@@ -210,7 +210,7 @@ export async function offerNext(
       return;
     }
     // Someone in line hasn't been offered yet but is busy right now: wait for them to free up.
-    // Nobody eligible in line at all (empty or only suspended drivers): wait for a check-in
+    // Nobody eligible in line at all (empty or only suspended drivers): wait for a driver to go online
     // rather than burning rounds, so a momentarily empty line never cancels a paid booking.
     if (waitingForDriver || eligibleInLine === 0) return;
     // Everyone in line has passed this round: start the next round.
@@ -245,9 +245,9 @@ const CHARTER_RETRY_MS = 2 * 60 * 60_000;
 
 /**
  * Offer a booked charter to the next fitting driver: every approved driver with the booked vehicle
- * whose other booked rides leave room for it, whether or not they are at the terminal. Fewer upcoming
+ * whose other booked rides leave room for it, whether or not they are online. Fewer upcoming
  * rides first, then whoever got a charter longest ago (core charterOrder). One open offer at a time; a
- * pass costs no place in the terminal line. When everyone passed, it is offered again later; it is
+ * pass costs no place in the online rotation. When everyone passed, it is offered again later; it is
  * cancelled and refunded only if still without a driver when due (scheduleDispatchDeadline).
  */
 async function offerBookedCharter(ctx: MutationCtx, booking: BookedCharter, now: number) {
@@ -296,7 +296,7 @@ async function offerBookedCharter(ctx: MutationCtx, booking: BookedCharter, now:
     if (order.length === 0) break;
   }
   // Everyone passed (or nobody fits): ask again later with fresh rounds, while there is time. When the
-  // ride is due it goes to the terminal line (offerNext), and is refunded if nobody takes it there.
+  // ride is due it goes to online drivers in turn (offerNext), and is refunded if nobody takes it there.
   const retryAt = Math.min(now + CHARTER_RETRY_MS, booking.pickupAt - CHARTER_DUE_MS);
   if (order.length > 0) await ctx.db.patch("bookings", booking._id, { reofferAfterRound: Math.max(round - 1, base) });
   await ctx.scheduler.runAt(retryAt, internal.bookings.retryBookedCharter, { bookingId: booking._id });
@@ -433,7 +433,7 @@ export async function takeDriverOffDuty(ctx: MutationCtx, driver: Doc<"drivers">
     .withIndex("by_driverId_and_status", (q) => q.eq("driverId", driver._id).eq("status", "accepted"))
     .take(10);
   for (const b of notStarted) {
-    await giveTripBack(ctx, b, "Your driver can no longer take this trip. We are offering it to the next driver in line.");
+    await giveTripBack(ctx, b, "Your driver can no longer take this trip. We are offering it to another driver.");
   }
   const today = localDate(Date.now());
   for await (const terminal of ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", driver.tenantId))) {
