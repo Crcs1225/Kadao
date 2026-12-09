@@ -38,8 +38,8 @@ export function DriverTripMap({ bookingId, sharedPosition = null, place }: { boo
   const navTarget = data?.status === "in_progress" ? data.dropoff : data?.pickup;
 
   return (
-    <section className="space-y-2" aria-label={bookingId ? "Trip map" : "Terminal map"}>
-      <LiveMap pins={pins} label={bookingId ? "Trip map" : "Terminal map"} className="aspect-square rounded-[2rem]"
+    <section className="space-y-2" aria-label={bookingId ? "Trip map" : "Area map"}>
+      <LiveMap pins={pins} label={bookingId ? "Trip map" : "Area map"} className="aspect-square rounded-[2rem]"
         overlay={<>
           <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-center gap-2 rounded-2xl bg-white/95 px-3 py-2 text-xs font-bold text-ink shadow-sm">
             <Navigation size={16} className="shrink-0 text-primary" aria-hidden /> <span className="break-words">{place}</span>

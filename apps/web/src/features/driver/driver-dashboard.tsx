@@ -213,11 +213,11 @@ function DriverHome() {
           </section>
 
           <section className={card} aria-labelledby="rules">
-            <h2 id="rules" className="mb-3 text-lg font-bold text-ink">Queue rules</h2>
+            <h2 id="rules" className="mb-3 text-lg font-bold text-ink">Offer rules</h2>
             <ul className="space-y-2 text-sm text-muted">
               <li>• {home.acceptWindowSeconds} seconds to accept or decline an offer.</li>
               <li>• Free skips keep your place; after that you move to the back.</li>
-              <li>• Tours have their own rotation. After a trip, check in again.</li>
+              <li>• Tours have their own rotation. After a trip, go online again.</li>
             </ul>
           </section>
 

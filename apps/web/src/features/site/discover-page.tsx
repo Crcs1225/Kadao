@@ -30,10 +30,10 @@ export function DiscoverPage() {
   return (
     <>
       <PageHero eyebrow="Discover Bolinao" title="Beaches, falls and caves," accent="one ride away.">
-        Find places to visit around Bolinao and check the price of a private ride from the Poblacion terminal.
+        Find places to visit around Bolinao and check the price of a private ride from the town center.
       </PageHero>
 
-      <Band title="Places to go" intro="Prices are for a private one-way tricycle from the Poblacion terminal, at Kadao's set rate. Book two-way, half-day or whole-day in the app.">
+      <Band title="Places to go" intro="Prices are for a private one-way tricycle from the town center, at Kadao's set rate. Book two-way, half-day or whole-day in the app.">
         {spots === undefined ? (
           <Loading label="Loading places…" />
         ) : spots.length === 0 ? (

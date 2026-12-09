@@ -17,7 +17,10 @@
         "monochromeImage": "./assets/images/kadao-waves-adaptive.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "ph.kadao.app"
+      "package": "ph.kadao.app",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "server",
@@ -34,14 +37,6 @@
         }
       ],
       "expo-secure-store",
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "Kadao uses your camera to scan the TODA terminal check-in QR code.",
-          "recordAudioAndroid": false,
-          "barcodeScannerEnabled": true
-        }
-      ],
       [
         "expo-audio",
         {
@@ -64,7 +59,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Kadao uses only the photos you choose: for your profile, a safety report or a refund claim.",
-          "cameraPermission": "Kadao uses your camera to scan the TODA terminal check-in QR code."
+          "cameraPermission": "Kadao uses your camera only when you choose to take a photo: for your profile, a safety report or a refund claim."
         }
       ],
       [
