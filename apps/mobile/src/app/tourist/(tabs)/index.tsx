@@ -13,6 +13,7 @@ import { TIER_BADGE } from '@/features/resorts/tier-badge';
 import { greeting } from '@/lib/format';
 import { imageUri, spotPhoto, stayCover } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
+import { useT } from '@/lib/i18n';
 
 const SHOWN = 8;
 
@@ -21,6 +22,7 @@ const SHOWN = 8;
  * (book a private ride, tour packages, the live map, a ride to a featured spot).
  */
 export default function Home() {
+  const t = useT();
   const { tenantSlug, onDate, profile } = useTenant();
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
   const on = (service: 'stays' | 'restaurants' | 'rides' | 'tours') => launch?.services?.[service] !== false;
@@ -34,7 +36,7 @@ export default function Home() {
       <View className="flex-row items-center justify-between px-6 pt-6">
         <View className="flex-1">
           <Text weight="medium" className="text-sm text-muted">
-            Welcome to Bolinao
+            {t("Welcome to Bolinao")}
           </Text>
           <Text weight="extrabold" className="text-2xl tracking-tight">
             {greeting()}
@@ -42,7 +44,7 @@ export default function Home() {
           </Text>
         </View>
         <Pressable
-          accessibilityLabel="Profile"
+          accessibilityLabel={t("Profile")}
           onPress={() => router.push('/tourist/profile')}
           className="h-11 w-11 items-center justify-center rounded-full bg-white shadow-soft active:opacity-80">
           <User size={20} color={colors.ink} />
@@ -51,7 +53,7 @@ export default function Home() {
 
       {/* Where to stay */}
       <View className="mt-8">
-        <SectionHeader title="Resorts & stays" action={on('stays') ? 'See all' : undefined} onAction={() => router.push('/tourist/resorts')} />
+        <SectionHeader title={t("Resorts & stays")} action={on('stays') ? 'See all' : undefined} onAction={() => router.push('/tourist/resorts')} />
         {!on('stays') ? <ComingSoon what="Resort bookings" /> : (
           <Shelf loading={resorts === undefined} empty={resorts?.length === 0 ? 'No resorts listed yet.' : null}>
             {(resorts ?? []).slice(0, SHOWN).map((r) => (
@@ -72,7 +74,7 @@ export default function Home() {
 
       {/* Where to eat */}
       <View className="mt-8">
-        <SectionHeader title="Restaurants" action={on('restaurants') ? 'See all' : undefined} onAction={() => router.push('/tourist/restaurants')} />
+        <SectionHeader title={t("Restaurants")} action={on('restaurants') ? 'See all' : undefined} onAction={() => router.push('/tourist/restaurants')} />
         {!on('restaurants') ? <ComingSoon what="Restaurant pre-orders" /> : (
           <Shelf
             loading={restaurants.status === 'LoadingFirstPage'}
@@ -93,7 +95,7 @@ export default function Home() {
 
       {/* Getting around */}
       <View className="mt-10">
-        <SectionHeader title="Transportation" />
+        <SectionHeader title={t("Transportation")} />
         <View className="gap-3 px-6">
           {on('rides') ? (
             <View className="flex-row">
@@ -103,9 +105,9 @@ export default function Home() {
                 </IconBox>
                 <View>
                   <Text weight="bold" className="text-lg leading-tight text-white">
-                    Book a private ride
+                    {t("Book a private ride")}
                   </Text>
-                  <Text className="mt-1 text-xs text-white/80">One-way, round trip, half-day or whole-day. Book ahead, pay online, track your driver.</Text>
+                  <Text className="mt-1 text-xs text-white/80">{t("One-way, round trip, half-day or whole-day. Book ahead, pay online, track your driver.")}</Text>
                 </View>
               </GradientCard>
             </View>
@@ -116,8 +118,8 @@ export default function Home() {
                 <Route size={22} color={colors.primary} />
               </IconBox>
               <View className="flex-1">
-                <Text weight="bold">Tour packages</Text>
-                <Text className="text-xs text-muted">Several stops in one day with a Kadao driver</Text>
+                <Text weight="bold">{t("Tour packages")}</Text>
+                <Text className="text-xs text-muted">{t("Several stops in one day with a Kadao driver")}</Text>
               </View>
               <ChevronRight size={18} color={colors.faint} />
             </Card>
@@ -127,8 +129,8 @@ export default function Home() {
               <Radar size={22} color={colors.primary} />
             </IconBox>
             <View className="flex-1">
-              <Text weight="bold">Live map</Text>
-              <Text className="text-xs text-muted">Your driver or rider, right now</Text>
+              <Text weight="bold">{t("Live map")}</Text>
+              <Text className="text-xs text-muted">{t("Your driver or rider, right now")}</Text>
             </View>
             <ChevronRight size={18} color={colors.faint} />
           </Card>
@@ -136,7 +138,7 @@ export default function Home() {
 
         {on('rides') && (spots ?? []).length > 0 ? (
           <View className="mt-6">
-            <Text weight="semibold" className="mb-3 px-6 text-sm text-muted">Ride to a featured spot</Text>
+            <Text weight="semibold" className="mb-3 px-6 text-sm text-muted">{t("Ride to a featured spot")}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-4 px-6">
               {(spots ?? []).map((s) => (
                 <Pressable
@@ -169,9 +171,9 @@ export default function Home() {
           </IconBox>
           <View className="flex-1">
             <Text weight="bold" className="text-sm">
-              Kadao Verified
+              {t("Kadao Verified")}
             </Text>
-            <Text className="text-xs text-muted">Kadao-set prices and screened drivers for your safety.</Text>
+            <Text className="text-xs text-muted">{t("Kadao-set prices and screened drivers for your safety.")}</Text>
           </View>
         </Card>
       </View>
@@ -219,11 +221,12 @@ function PhotoCard({ photo, fallback, title, subtitle, rating, badge, onPress }:
 }
 
 function ComingSoon({ what, inset = true }: { what: string; inset?: boolean }) {
+  const t = useT();
   return (
     <View className={inset ? 'px-6' : undefined}>
       <Card className="gap-1">
         <Text weight="bold">{what}: coming soon</Text>
-        <Text className="text-xs text-muted">Check back when this opens in Bolinao.</Text>
+        <Text className="text-xs text-muted">{t("Check back when this opens in Bolinao.")}</Text>
       </Card>
     </View>
   );
