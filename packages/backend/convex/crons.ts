@@ -28,4 +28,7 @@ crons.daily("purge old chat messages", { hourUTC: 19, minuteUTC: 30 }, internal.
 // 08:00 Manila: driver license and OR/CR reminders, and expired papers taken offline (R-07).
 crons.daily("remind driver papers", { hourUTC: 0, minuteUTC: 10 }, internal.driverPapers.remind, {});
 
+// R-04: tell the admins about stuck rides, waiting QR payments, unanswered SOS and old serious reports.
+crons.interval("ops watch", { minutes: 10 }, internal.opsWatch.check, {});
+
 export default crons;
