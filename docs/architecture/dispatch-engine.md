@@ -10,7 +10,7 @@ Code: rules `packages/core/src/queue.ts` · engine `packages/backend/convex/lib/
 3. A driver sees destination and fare, then has **30 s** (tenant setting) to accept or decline.
 4. A decline or timeout keeps the driver's place while **free skips** remain (tenant setting); after that the driver moves to the back.
 5. **Separate rotations** for `ride`, `tour` (arkila) and `advance` (Phase 2).
-6. Check-in by **terminal QR code**. An app booking takes the next affiliated driver in the physical line.
+6. **No terminal (private charters, 2026-12-07; check-in removed 2026-12-09).** Drivers tap **Go online** in the app instead of entering a terminal code. Online drivers form the rotation for rides that are due now. The town's dispatch area (the `terminals` record the rotations hang off) is created automatically with the first booking or the first driver going online, so it is not a setup step and `/healthz` does not check it.
 7. **Assisted mode:** a TODA dispatcher can accept for a driver by call or SMS. For a driver without a smartphone, the dispatcher can also start an assisted trip using the tourist's trip code and complete it after confirming the driver received the cash fare.
 8. **Cancellation (Phase 1):** a driver-cancelled booking goes to the next driver in rotation and counts against the canceller.
    Built 2026-12-01: the driver (or the dispatcher for an assisted driver) gives back an accepted trip before it starts. The trip gets fresh offer rounds and a new dispatch window, the tourist keeps the paid fee, and a `driver_cancelled` trip event is recorded. A 3rd cancel within 7 days (`DRIVER_CANCEL_ALERT`, to confirm with TODA) notifies the admins. A trip taken back from a suspended driver also gets fresh offer rounds.
@@ -26,9 +26,9 @@ Code: rules `packages/core/src/queue.ts` · engine `packages/backend/convex/lib/
 
 Private charters (2026-12-07) are booked ahead and paid in full. So that drivers can plan their days, a booked charter is matched to a driver **as soon as it is paid**, even days before the ride. Rules (`packages/core/src/charterDispatch.ts`, engine `offerBookedCharter` in `lib/dispatch.ts`):
 
-1. **Who is asked:** every approved driver with the booked vehicle, whether or not they are at the terminal, whose other booked rides leave room for it (each ride's busy time, from pickup to its expected end, plus a 30-minute gap). Order: fewer upcoming booked rides first, then whoever last got a charter longest ago, then the longest on Kadao. One driver at a time; each driver once per round, `maxOfferRounds` rounds.
-2. **Time to answer:** `advanceAcceptMinutes` (15) for a ride more than 3 hours away, the usual accept window otherwise. A driver gets a notification with the date. Passing or missing such an offer costs no place in the terminal line and does not count toward being checked out.
-3. **Nobody accepts:** the admins are told, and the ride is offered again every 2 hours. An hour before pickup it becomes a normal ride for the terminal line; still without a driver half an hour before pickup, it is cancelled, refunded in full, and the admins are told.
+1. **Who is asked:** every approved driver with the booked vehicle, whether or not they are online, whose other booked rides leave room for it (each ride's busy time, from pickup to its expected end, plus a 30-minute gap). Order: fewer upcoming booked rides first, then whoever last got a charter longest ago, then the longest on Kadao. One driver at a time; each driver once per round, `maxOfferRounds` rounds.
+2. **Time to answer:** `advanceAcceptMinutes` (15) for a ride more than 3 hours away, the usual accept window otherwise. A driver gets a notification with the date. Passing or missing such an offer costs no place in the online rotation and does not count toward being set offline.
+3. **Nobody accepts:** the admins are told, and the ride is offered again every 2 hours. An hour before pickup it is offered to online drivers in turn; still without a driver half an hour before pickup, it is cancelled, refunded in full, and the admins are told.
 4. **Accepted for later:** the driver keeps working (stays in line, takes trips that fit around it) and sees it under *Booked rides*. The tourist is told who is coming and when. **An hour before pickup** it is due: the driver leaves the line, and both are reminded.
 5. **The driver gives it back:** it is offered to other drivers again. Long before pickup (more than `freeCancelHours`, 24 h) it is not counted against the driver; later it is a `driver_cancelled` strike like any give-back.
 6. **The tourist cancels after a driver accepted:** free, with everything back, until `freeCancelHours` (24 h) before pickup. Later, the driver keeps `lateCancelPercent` (50%) of the fare, paid with their weekly earnings; Kadao keeps its booking fee; the rest is refunded (`bookings.lateCancel`). Before a driver accepts, cancelling is always free.
@@ -42,7 +42,7 @@ Rides are booked ahead only for now (decided 2026-12-08). "Ride now" with nearby
 
 **Phone alerts:** every notice (`lib/notifications.ts`) is also sent to the person's phones that have the Kadao app (Expo push tokens, `push.register`); a notice to someone without the app schedules nothing.
 
-Resort pick-ups are charters for right now: they go to the terminal line like any ride.
+Resort pick-ups are charters for right now: they go to online drivers in turn like any ride.
 
 ## Offer lifecycle
 
@@ -66,7 +66,7 @@ create offer(expires_at = now + window) ──► push + realtime to driver (and
 - A driver holds at most one active offer.
 - Accept is one Convex mutation (serializable): check `Date.now() < expiresAt`, update offer, booking and both lines. Late accepts get `offer_expired`.
 - The Convex scheduler is the only writer of timeouts: creating an offer schedules `dispatch.expireOffer` in the same transaction. Clients never mark an offer expired.
-- A driver checked in at the terminal joins both the ride and the tour line; accepting removes them from both, and they check in again after the trip.
+- A driver who goes online joins both the ride and the tour rotation; accepting removes them from both, and they go online again after the trip.
 - Dispatch rechecks waiting bookings after a decline, timeout, cancellation, acceptance, trip completion, or driver check-in or checkout. Drivers who leave the line or become ineligible stop counting toward the current round. While no eligible driver is in line (empty, or only suspended drivers), a booking waits for a check-in instead of using up rounds, so a briefly empty line never cancels a paid booking. Scheduled rides are started only by their own scheduled job at pickup time. After all rounds are exhausted, the booking is cancelled and its fee becomes tourist credit.
 - Scheduled rides become eligible for offers at their saved pickup time.
 - The phone and dispatcher board estimate the remaining time using a server clock sample and elapsed time on the device. Convex enforces the expiration for both acceptance and decline, and its scheduler records timeouts.

@@ -178,7 +178,7 @@ describe("display names (seen by drivers and dispatchers)", () => {
     const tourist = await signUpAndConfirm(t);
     await tourist.mutation(api.me.ensureProfile, { name: "Maria Santos" });
     const driver = await signInAs(t.base, "driver01");
-    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
+    await driver.mutation(api.dispatch.goOnline, {});
     const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
     const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);

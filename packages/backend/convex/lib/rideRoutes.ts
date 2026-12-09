@@ -3,7 +3,6 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { terminalForTenant } from "./bookingRules";
 
 export const terminalPlace = "terminal";
 export const routeEntries = v.array(v.object({ from: v.string(), to: v.string(), fare: v.number() }));
@@ -24,11 +23,10 @@ const bolinaoPoints: Record<string, NonNullable<RidePlace["location"]>> = {
   poblacion: { lat: 16.38857, lng: 119.89327 },
 };
 
-export async function ridePlaces(ctx: QueryCtx, tenantId: Id<"tenants">, { allowMissingTerminal = false } = {}): Promise<RidePlace[]> {
+/** Places a ride can start or end. The town center (dispatch area) is listed once it exists. */
+export async function ridePlaces(ctx: QueryCtx, tenantId: Id<"tenants">): Promise<RidePlace[]> {
   const [terminal, destinations, resorts, tenant, businesses] = await Promise.all([
-    allowMissingTerminal
-      ? ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first()
-      : terminalForTenant(ctx, tenantId),
+    ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first(),
     ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenantId)).take(100),
     ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(200),
     ctx.db.get("tenants", tenantId),
@@ -36,7 +34,8 @@ export async function ridePlaces(ctx: QueryCtx, tenantId: Id<"tenants">, { allow
   ]);
   const pointFor = (id: string) => tenant?.slug === "bolinao" && Object.hasOwn(bolinaoPoints, id) ? bolinaoPoints[id] : undefined;
   return [
-    ...(terminal ? [{ id: terminalPlace, name: terminal.name, kind: "landmark" as const, location: terminal.location ?? pointFor(terminalPlace) }] : []),
+    // Until the dispatch area exists (it is created on the first booking), list the town center by the name it will get.
+    ...(terminal || tenant ? [{ id: terminalPlace, name: terminal?.name ?? `${tenant!.name} town center`, kind: "landmark" as const, location: terminal?.location ?? pointFor(terminalPlace) }] : []),
     // https://www.openstreetmap.org/way/149340918
     ...(tenant?.slug === "bolinao" ? [{ id: "landmark:public-market", name: "Bolinao Public Market", kind: "landmark" as const, location: { lat: 16.38831, lng: 119.89423 } }] : []),
     ...destinations.map((place) => ({ id: place.slug, name: place.name, kind: "landmark" as const, location: pointFor(place.slug) ?? { lat: place.lat, lng: place.lng } })),

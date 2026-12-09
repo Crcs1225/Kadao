@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
 import { api } from "./_generated/api";
+import { dispatchAreaFor } from "./lib/bookingRules";
 import { ridePlaces } from "./lib/rideRoutes";
 import { feeScheduleInForce } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
@@ -36,7 +37,7 @@ it("restricts platform health to super admins and reports setup, pauses, and inv
   await expect(admin.query(api.admin.platformHealth, { onDate: "2026-02-31" })).rejects.toThrow(/invalid_date/);
   const result = await admin.query(api.admin.platformHealth, args);
   const statuses = Object.fromEntries(result.checks.map((check) => [check.id, check.status]));
-  expect(statuses).toMatchObject({ settings: "ready", fares: "ready", dispatch: "setup", drivers: "setup", stays: "setup", guides: "setup", restaurants: "paused", payments: "setup" });
+  expect(statuses).toMatchObject({ settings: "ready", fares: "ready", dispatch: "ready", drivers: "setup", stays: "setup", guides: "setup", restaurants: "paused", payments: "setup" });
 
   await t.run(async (ctx) => {
     for (const row of await ctx.db.query("settingsVersions").take(20)) await ctx.db.delete("settingsVersions", row._id);
@@ -46,10 +47,10 @@ it("restricts platform health to super admins and reports setup, pauses, and inv
   });
   const missing = await admin.query(api.admin.platformHealth, args);
   expect(Object.fromEntries(missing.checks.map((check) => [check.id, check.status])))
-    .toMatchObject({ settings: "blocked", fees: "setup", fares: "setup", dispatch: "setup", restaurants: "paused" });
+    .toMatchObject({ settings: "blocked", fees: "setup", fares: "setup", dispatch: "ready", restaurants: "paused" });
 });
 
-it("lets a Super Admin recover an empty production configuration without approving a fare draft", async () => {
+it("lets a Super Admin recover an empty production configuration without approving a fare draft or setting up a terminal", async () => {
   const t = await seededBackend();
   const admin = await signInAs(t, "admin");
   const superAdmin = await signInAs(t, "superadmin");
@@ -64,7 +65,8 @@ it("lets a Super Admin recover an empty production configuration without approvi
   const before = await superAdmin.query(api.admin.platformHealth, { onDate });
   expect(before.checks.find(({ id }) => id === "settings")).toMatchObject({ status: "blocked" });
   expect(before.checks.find(({ id }) => id === "fares")).toMatchObject({ status: "setup", detail: expect.stringContaining("sent fare table") });
-  expect(before.checks.find(({ id }) => id === "dispatch")).toMatchObject({ action: "create_terminal" });
+  // Private charters: no terminal to set up; the dispatch area is created on first use.
+  expect(before.checks.find(({ id }) => id === "dispatch")).toMatchObject({ status: "ready", detail: expect.stringContaining("automatically") });
   expect((await superAdmin.query(api.admin.settings, { onDate })).initialSettings).not.toBeNull();
   expect((await admin.query(api.admin.settings, { onDate })).initialSettings).toBeNull();
   expect((await superAdmin.query(api.fees.adminSummary, {})).inForce).toBeNull();
@@ -97,18 +99,18 @@ it("lets a Super Admin recover an empty production configuration without approvi
     expect((await feeScheduleInForce(ctx, tenant._id, tomorrow))?.version).toBe(laterSchedule.version);
   });
 
-  const terminal = { name: "New TODA terminal", code: "PILOT-01", lat: 16.39, lng: 119.89 };
-  await expect(admin.mutation(api.admin.setupDispatch, { terminal })).rejects.toThrow(/forbidden/);
-  await expect(superAdmin.mutation(api.admin.setupDispatch, { terminal: { ...terminal, lat: 91 } })).rejects.toThrow(/invalid_terminal_setup/);
-  await superAdmin.mutation(api.admin.setupDispatch, { terminal });
   await t.run(async (ctx) => {
     const tenant = (await ctx.db.query("tenants").first())!;
-    expect((await ridePlaces(ctx, tenant._id))[0]).toMatchObject({
-      name: terminal.name, location: { lat: terminal.lat, lng: terminal.lng },
-    });
+    // Before the area exists the town center is still a ride place, by the name it will get.
+    expect((await ridePlaces(ctx, tenant._id))[0]).toMatchObject({ id: "terminal", name: `${tenant.name} town center` });
+    const area = await dispatchAreaFor(ctx, tenant._id);
+    expect(area.name).toBe(`${tenant.name} town center`);
+    expect(await ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", area._id)).collect()).toHaveLength(2);
+    // Idempotent: a second call reuses the area and its rotations.
+    expect((await dispatchAreaFor(ctx, tenant._id))._id).toBe(area._id);
+    expect(await ctx.db.query("queues").withIndex("by_terminalId_and_rotation", (q) => q.eq("terminalId", area._id)).collect()).toHaveLength(2);
   });
-  await superAdmin.mutation(api.admin.setupDispatch, {});
-  expect(await t.query(api.catalog.launchStatus, { tenantSlug: "bolinao" })).toMatchObject({ terminalReady: true });
+  expect(await t.query(api.catalog.launchStatus, { tenantSlug: "bolinao" })).not.toHaveProperty("terminalReady");
   const after = await superAdmin.query(api.admin.platformHealth, { onDate });
   expect(Object.fromEntries(after.checks.map(({ id, status }) => [id, status])))
     .toMatchObject({ settings: "ready", fees: "ready", dispatch: "ready", fares: "setup" });

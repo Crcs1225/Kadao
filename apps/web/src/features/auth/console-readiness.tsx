@@ -11,13 +11,13 @@ export function useConsoleReadiness() {
   return useQuery(api.catalog.launchStatus, profile && !profile.suspended ? { tenantSlug: profile.tenantSlug } : "skip");
 }
 
-export function ConsoleSetupGate({ children, terminal }: { children: ReactNode; terminal?: boolean }) {
+export function ConsoleSetupGate({ children }: { children: ReactNode }) {
   const profile = useQuery(api.me.profile, {});
   if (profile === undefined) return <Loading label="Checking your account…" />;
   if (!profile || profile.suspended) return <p role="status">This console requires an active Kadao account.</p>;
   return (
-    <PublicCatalogGate tenantSlug={profile.tenantSlug} needsSettings needsTerminal={terminal}
-      fallback={<p role="status" className="rounded-card bg-white p-6 text-ink">This feature will be available after the Kadao administrator completes {terminal ? "terminal and operations setup" : "operations setup"}.</p>}>
+    <PublicCatalogGate tenantSlug={profile.tenantSlug} needsSettings
+      fallback={<p role="status" className="rounded-card bg-white p-6 text-ink">This feature will be available after the Kadao administrator completes operations setup.</p>}>
       {children}
     </PublicCatalogGate>
   );

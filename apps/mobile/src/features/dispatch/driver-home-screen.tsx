@@ -17,7 +17,6 @@ import { errorMessage, peso, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 import { TRIP_LABEL } from '@kadao/core';
 
-import { TerminalQrScanner } from './terminal-qr-scanner';
 import { startDriverTracking, stopDriverTracking, type TrackingState } from './driver-tracking';
 import { OfferSheet } from './offer-sheet';
 import { ChatButton } from '@/features/chat/chat-button';
@@ -133,7 +132,7 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'book
 /** Draft 09 — Driver Dashboard, adapted to rotation: one offer at a time, queue position, skips. */
 function DriverHome() {
   const home = useQuery(api.dispatch.driverHome, { onDate: manilaToday() });
-  const checkIn = useMutation(api.dispatch.checkInWithCode);
+  const goOnline = useMutation(api.dispatch.goOnline);
   const checkOut = useMutation(api.dispatch.checkOut);
   const respond = useMutation(api.dispatch.respond);
   const startTrip = useMutation(api.dispatch.startTrip);
@@ -154,8 +153,6 @@ function DriverHome() {
     return () => { cancelled = true; };
   }, [loaded, sharingFor]);
 
-  const [terminalCode, setTerminalCode] = useState('');
-  const [scanOpen, setScanOpen] = useState(false);
   const [tripCode, setTripCode] = useState('');
   const [error, setError] = useState<{ message: string; offerId?: Id<'offers'> } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -174,13 +171,6 @@ function DriverHome() {
       pending.current = false;
       setBusy(null);
     }
-  }
-
-  function checkInAtTerminal(code: string) {
-    void run('in', async () => {
-      const result = await checkIn({ terminalCode: code });
-      if (result) throw new ConvexError(result);
-    });
   }
 
   if (!home) {
@@ -291,7 +281,7 @@ function DriverHome() {
                   variant="ghost"
                   loading={busy === 'cancel'}
                   onPress={() =>
-                    Alert.alert('Give this trip back?', 'It goes to the next driver in line and counts as a cancel on your record. Check in again for your next trip.', [
+                    Alert.alert('Give this trip back?', 'It goes to another driver and counts as a cancel on your record. Go online again for your next trip.', [
                       { text: 'Keep the trip', style: 'cancel' },
                       { text: 'Give it back', style: 'destructive', onPress: () => void run('cancel', () => cancelTrip({ bookingId: trip.bookingId })) },
                     ])
@@ -318,24 +308,17 @@ function DriverHome() {
             {home.checkedIn ? (
               <>
                 <View className="flex-row gap-3">
-                  <Stat label="Ride line" value={home.position.ride ? `#${home.position.ride} of ${home.lineLength}` : '—'} />
-                  <Stat label="Tour line" value={home.position.tour ? `#${home.position.tour}` : '—'} />
+                  <Stat label="Ride turn" value={home.position.ride ? `#${home.position.ride} of ${home.lineLength}` : '—'} />
+                  <Stat label="Tour turn" value={home.position.tour ? `#${home.position.tour}` : '—'} />
                   <Stat label="Free skips" value={String(home.skipsLeft)} />
                 </View>
-                <Text className="text-sm text-muted">Waiting at {home.terminal.name}. Offers arrive here in turn — no need to refresh.</Text>
-                <Button title="Go off duty" variant="outline" icon={<Power size={16} color={colors.ink} />} loading={busy === 'out'} onPress={() => void run('out', () => checkOut({}))} />
+                <Text className="text-sm text-muted">Ride offers arrive here in turn — no need to refresh. Booked rides still reach you when you are offline.</Text>
+                <Button title="Go offline" variant="outline" icon={<Power size={16} color={colors.ink} />} loading={busy === 'out'} onPress={() => void run('out', () => checkOut({}))} />
               </>
             ) : (
               <>
-                <Text className="text-sm text-muted">Check in at {home.terminal.name} with the code on the terminal sign to join the line.</Text>
-                <Button title="Scan check-in QR" variant="outline" disabled={busy !== null} onPress={() => setScanOpen(true)} />
-                {scanOpen && <TerminalQrScanner onClose={() => setScanOpen(false)} onCode={(code) => {
-                  setScanOpen(false);
-                  setTerminalCode(code);
-                  checkInAtTerminal(code);
-                }} />}
-                <Input placeholder="Terminal code (e.g. BLN-T1)" autoCapitalize="characters" autoCorrect={false} value={terminalCode} onChangeText={setTerminalCode} />
-                <Button title="Check in" loading={busy === 'in'} disabled={!terminalCode.trim()} onPress={() => checkInAtTerminal(terminalCode)} />
+                <Text className="text-sm text-muted">Go online when you are ready to drive. Rides due soon are offered to online drivers in turn; booked rides reach you either way.</Text>
+                <Button title="Go online" icon={<Power size={16} color={colors.white} />} loading={busy === 'in'} disabled={busy !== null} onPress={() => void run('in', () => goOnline({}))} />
               </>
             )}
           </Card>

@@ -1,7 +1,6 @@
 "use client";
 
 import { ConsoleSetupGate } from "@/features/auth/console-readiness";
-import { TerminalCheckInQr } from "./terminal-check-in-qr";
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
@@ -90,7 +89,7 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
           type="button"
           disabled={pending}
           onClick={async () => {
-            if (!(await confirm({ title: "The driver can't make this pickup?", body: "The trip goes to the next driver in line and counts as a cancel for this driver.", confirmLabel: "Give the trip back", danger: true }))) return;
+            if (!(await confirm({ title: "The driver can't make this pickup?", body: "The trip goes to another driver and counts as a cancel for this driver.", confirmLabel: "Give the trip back", danger: true }))) return;
             setPending(true);
             onAction(() => cancelTrip({ bookingId: trip.bookingId }).finally(() => setPending(false)));
           }}
@@ -136,7 +135,7 @@ function OfferCell({ row, now, onAction }: { row: LineRow; now: number | null; o
 
 /** D-06: live driver queue board with assisted mode. Updates in real time via Convex. */
 export function DispatcherBoard() {
-  return <ConsoleSetupGate terminal><DispatcherBoardContent /></ConsoleSetupGate>;
+  return <ConsoleSetupGate><DispatcherBoardContent /></ConsoleSetupGate>;
 }
 
 function DispatcherBoardContent() {
@@ -158,7 +157,7 @@ function DispatcherBoardContent() {
 
   const line = (rows: LineRow[], rotation: string) =>
     rows.length === 0 ? (
-      <p className="text-sm text-muted">No drivers in the {rotation} line.</p>
+      <p className="text-sm text-muted">No drivers online for {rotation}s.</p>
     ) : (
       <ol className="divide-y divide-line">
         {rows.map((r) => (
@@ -177,7 +176,7 @@ function DispatcherBoardContent() {
                 <div className="flex items-center gap-3">
                   <span className="text-sm text-muted">Waiting for a booking</span>
                   <button onClick={() => act(() => checkOut({ driverId: r.driverId as Id<"drivers"> }))} className="ml-auto min-h-11 px-2 text-sm font-semibold text-muted hover:text-danger md:min-h-0">
-                    Check out
+                    Set offline
                   </button>
                 </div>
               ) : null}
@@ -190,11 +189,10 @@ function DispatcherBoardContent() {
   return (
     <div className="max-w-5xl space-y-5">
       <header>
-        <h1 className="text-2xl font-extrabold tracking-tight text-ink">Dispatcher · {board.terminal.name}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-ink">Dispatcher</h1>
         <p className="text-sm text-muted">
-          Live queue. Offers last {board.acceptWindowSeconds} s; {board.freeSkipsPerDay} free skips per driver per day. Terminal code: <b>{board.terminal.code}</b>
+          Online drivers in turn. Offers last {board.acceptWindowSeconds} s; {board.freeSkipsPerDay} free skips per driver per day. Booked rides are offered to every fitting driver, online or not.
         </p>
-        <TerminalCheckInQr code={board.terminal.code} />
       </header>
       {error ? <p role="alert" className="rounded-input bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
 
@@ -213,10 +211,10 @@ function DispatcherBoardContent() {
         )}
       </Section>
 
-      <Section title="Ride line" count={board.rideLine.length}>
+      <Section title="Online for rides" count={board.rideLine.length}>
         {line(board.rideLine, "ride")}
       </Section>
-      <Section title="Tour line" count={board.tourLine.length}>
+      <Section title="Online for tours" count={board.tourLine.length}>
         {line(board.tourLine, "tour")}
       </Section>
 
@@ -232,7 +230,7 @@ function DispatcherBoardContent() {
             ))}
           </ul>
         </Section>
-        <Section title="Off duty" count={board.offDuty.length}>
+        <Section title="Offline" count={board.offDuty.length}>
           <ul className="divide-y divide-line">
             {board.offDuty.map((d) => (
               <li key={d.driverId} className="flex items-center gap-3 py-2 text-sm">
@@ -240,7 +238,7 @@ function DispatcherBoardContent() {
                   <b>{d.name}</b> · {d.plate} {!d.hasSmartphone ? <span className="text-warning">· no smartphone</span> : null}
                 </span>
                 <button onClick={() => act(() => checkIn({ driverId: d.driverId as Id<"drivers"> }))} className="min-h-11 shrink-0 rounded-input bg-primary-soft px-3 py-1 font-semibold text-primary md:min-h-0">
-                  Check in
+                  Set online
                 </button>
               </li>
             ))}

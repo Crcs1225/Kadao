@@ -8,7 +8,7 @@ test.describe("catalog (visitor)", () => {
   const visitor = anonymous();
 
   test("the town is ready for bookings", async () => {
-    expect(await visitor.query(api.catalog.launchStatus, { tenantSlug: TENANT })).toMatchObject({ tenantReady: true, settingsReady: true, terminalReady: true });
+    expect(await visitor.query(api.catalog.launchStatus, { tenantSlug: TENANT })).toMatchObject({ tenantReady: true, settingsReady: true });
   });
 
   test("ride rates, places and prices are published", async () => {

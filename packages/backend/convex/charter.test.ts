@@ -108,7 +108,7 @@ describe("private charter rides", () => {
     const tourist = await signInAs(t, "tourist");
     const driver = await soleDriver(t, "driver01");
     const admin = await signInAs(t, "admin");
-    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
+    await driver.mutation(api.dispatch.goOnline, {});
     const pickupAt = Date.now() + 5 * HOUR;
     const { bookingId, q } = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, pickupAt);
 
@@ -166,7 +166,7 @@ describe("private charter rides", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const driver = await soleDriver(t, "driver01");
-    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
+    await driver.mutation(api.dispatch.goOnline, {});
     const { bookingId } = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, Date.now() + 30 * HOUR);
     await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
     const offer = (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer!;
@@ -361,7 +361,7 @@ describe("private charter rides", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const driver = await signInAs(t, "driver01");
-    await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
+    await driver.mutation(api.dispatch.goOnline, {});
     // driver01 drives a motorbike today: a tricycle charter must not reach them.
     await t.run(async (ctx) => {
       const profile = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "driver01")).unique();

@@ -7,7 +7,7 @@ import { query, type QueryCtx } from "./_generated/server";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
-import { canBrowseService, enabledServices, fareTableFor, settingsInForce, tenantBySlug, terminalSetup } from "./lib/tenant";
+import { canBrowseService, enabledServices, fareTableFor, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { rateCardFor } from "./rideRates";
 import { serviceAvailability } from "./schema";
 
@@ -16,17 +16,17 @@ const tenantArgs = { tenantSlug: v.string(), onDate: v.string() };
 /** Public launch status used by the catalog and production readiness check. */
 export const launchStatus = query({
   args: { tenantSlug: v.string() },
-  returns: v.object({ tenantReady: v.boolean(), settingsReady: v.boolean(), faresReady: v.boolean(), terminalReady: v.boolean(), demoPaymentsAvailable: v.boolean(), services: serviceAvailability }),
+  returns: v.object({ tenantReady: v.boolean(), settingsReady: v.boolean(), faresReady: v.boolean(), demoPaymentsAvailable: v.boolean(), services: serviceAvailability }),
   handler: async (ctx, { tenantSlug }) => {
     const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", tenantSlug)).unique();
     const today = localDate(Date.now());
-    const [settingsReady, faresReady, terminalReady] = tenant ? await Promise.all([
+    // No terminal setup: the dispatch area is created on first use (private charters, 2026-12-07).
+    const [settingsReady, faresReady] = tenant ? await Promise.all([
       settingsInForce(ctx, tenant, today).then(() => true, (error: unknown) => absentLaunchRecord(error, "no_settings_in_force")),
       // Private charters (2026-12-07): rides are priced from the rate card the Super Admin publishes.
       rateCardFor(ctx, tenant._id).then(({ version }) => version > 0),
-      terminalSetup(ctx, tenant._id).then(({ state }) => state === "ready"),
-    ]) : [false, false, false];
-    return { tenantReady: tenant !== null, settingsReady, faresReady, terminalReady, demoPaymentsAvailable: demoPaymentsEnabled(), services: enabledServices(tenant) };
+    ]) : [false, false];
+    return { tenantReady: tenant !== null, settingsReady, faresReady, demoPaymentsAvailable: demoPaymentsEnabled(), services: enabledServices(tenant) };
   },
 });
 
