@@ -1235,6 +1235,12 @@ export default defineSchema({
     .index("by_tenantId_and_reference", ["tenantId", "reference"])
     .index("by_profileId", ["profileId"]),
 
+  /** R-04: admin alerts already sent (opsWatch.ts), so each goes out once. */
+  opsAlerts: defineTable({
+    tenantId: v.id("tenants"),
+    key: v.string(),
+  }).index("by_key", ["key"]),
+
   /** Kadao's ride rate card, versioned: the Super Admin publishes a new version; bookings keep theirs. */
   rideRates: defineTable({
     tenantId: v.id("tenants"),

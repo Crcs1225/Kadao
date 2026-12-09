@@ -57,6 +57,7 @@ import type * as me from "../me.js";
 import type * as media from "../media.js";
 import type * as myBookings from "../myBookings.js";
 import type * as notifications from "../notifications.js";
+import type * as opsWatch from "../opsWatch.js";
 import type * as payouts from "../payouts.js";
 import type * as push from "../push.js";
 import type * as refunds from "../refunds.js";
@@ -135,6 +136,7 @@ declare const fullApi: ApiFromModules<{
   media: typeof media;
   myBookings: typeof myBookings;
   notifications: typeof notifications;
+  opsWatch: typeof opsWatch;
   payouts: typeof payouts;
   push: typeof push;
   refunds: typeof refunds;
