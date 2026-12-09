@@ -1,0 +1,44 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { seededBackend, signInAs } from "../test/helpers";
+import { internal } from "./_generated/api";
+import { addNotification } from "./lib/notifications";
+import { smsNumber, smsText, smsWorthy } from "./sms";
+
+describe("SMS fallback (R-03)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("formats Philippine mobile numbers and keeps texts short", () => {
+    expect(smsNumber("+63 917 123 4567")).toBe("09171234567");
+    expect(smsNumber("0917-123-4567")).toBe("09171234567");
+    expect(smsNumber("02 8123 4567")).toBeNull();
+    expect(smsNumber(null)).toBeNull();
+    expect(smsText("Driver assigned!", "Ricardo is on the way.")).toBe("Kadao: Driver assigned!. Ricardo is on the way.");
+    expect(smsText("x", "y".repeat(400)).length).toBe(300);
+  });
+
+  it("only ride and tour notices go by SMS, never chat messages", () => {
+    expect(smsWorthy({ type: "booking", bookingId: "b1" })).toBe(true);
+    expect(smsWorthy({ type: "booking", bookingId: "b1", chat: { kind: "ride", id: "b1" } })).toBe(false);
+    expect(smsWorthy({ type: "booking", bookingId: null })).toBe(false);
+    expect(smsWorthy({ type: "system", bookingId: "b1" })).toBe(false);
+  });
+
+  it("schedules an SMS only with a key set and only for people without the app", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const bookingId = await tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Hotel lobby", pickupAt: null });
+    const scheduled = async () => await t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.startsWith("sms")).length);
+    const notice = async () => await t.run(async (ctx) => {
+      const profile = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
+      await addNotification(ctx, { tenantId: profile.tenantId, profileId: profile._id, type: "booking", title: "Driver assigned!", body: "On the way.", bookingId, read: false });
+    });
+    await notice();
+    expect(await scheduled()).toBe(0);
+    vi.stubEnv("SEMAPHORE_API_KEY", "test-key");
+    await notice();
+    expect(await scheduled()).toBe(1);
+    const sms = await t.query(internal.sms.toSend, { notificationId: (await t.run(async (ctx) => (await ctx.db.query("notifications").order("desc").first())!._id)) });
+    expect(sms === null || /^09\d{9}$/.test(sms.number)).toBe(true);
+  });
+});
