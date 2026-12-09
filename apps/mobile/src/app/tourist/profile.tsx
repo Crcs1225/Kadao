@@ -6,14 +6,17 @@ import { router } from 'expo-router';
 import { Bell, CalendarCheck, ChevronRight, Download, FileText, Heart, HelpCircle, Info, KeyRound, LogOut, ReceiptText, ShieldCheck, Trash2, UserRound, Wallet, type LucideIcon } from 'lucide-react-native';
 import { Alert, Pressable, Share, View } from 'react-native';
 
-import { Avatar, Badge, Card, Header, Label, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Card, Chip, Header, Label, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useProfile } from '@/lib/session';
 import { forgetThisPhone } from '@/lib/push';
 import { openWebPage } from '@/lib/web';
+import { useLanguage, useT } from '@/lib/i18n';
 
 /** Draft 19 — Profile & Settings, adapted: "Wallet" is Credit (from cancellations/promos only, no top-up). */
 export default function Profile() {
+  const t = useT();
+  const { lang, setLang } = useLanguage();
   const profile = useProfile();
   const credit = useQuery(api.bookings.creditBalance, {});
   const { signOut } = useAuthActions();
@@ -29,7 +32,7 @@ export default function Profile() {
   }
 
   return (
-    <Screen header={<Header title="Profile" />}>
+    <Screen header={<Header title={t("Profile")} />}>
       <View className="items-center gap-2 px-6 pt-2">
         <Avatar name={profile?.name ?? '?'} size={88} />
         <Text weight="extrabold" className="mt-2 text-xl">
@@ -44,36 +47,44 @@ export default function Profile() {
             <Wallet size={22} color={colors.primary} />
           </View>
           <View className="flex-1">
-            <Label>Credit</Label>
+            <Label>{t("Credit")}</Label>
             <Text weight="extrabold" className="text-2xl">
               {pesoExact(credit ?? 0)}
             </Text>
-            <Text className="text-xs text-muted">From cancelled bookings and promos. Pays for rides, and Kadao’s fee on tours, stays and orders.</Text>
+            <Text className="text-xs text-muted">{t("From cancelled bookings and promos. Pays for rides, and Kadao’s fee on tours, stays and orders.")}</Text>
           </View>
         </Card>
       </View>
 
       <View className="mt-6 gap-2 px-6">
-        <Label className="mb-1">Account</Label>
-        <Row Icon={CalendarCheck} label="My bookings" onPress={() => router.push('/tourist/bookings')} />
-        <Row Icon={UserRound} label="Account details and emergency contact" onPress={() => router.push('/tourist/account')} />
-        <Row Icon={Wallet} label="Wallet and cash-out" onPress={() => router.push('/tourist/wallet')} />
-        <Row Icon={Heart} label="Favorites" onPress={() => router.push('/tourist/favorites')} />
-        <Row Icon={Bell} label="Notifications" onPress={() => router.push('/tourist/updates')} />
-        <Row Icon={KeyRound} label="Change password" onPress={() => router.push('/change-password')} />
-        <Row Icon={HelpCircle} label="Help & Support" hint="Soon" />
-        <Row Icon={Download} label="Download my data" onPress={() => void shareMyData()} />
-        <Row Icon={Trash2} label="Delete account" onPress={() => router.push('/tourist/delete-account')} />
+        <Label className="mb-1">{t("Language")}</Label>
+        <View className="flex-row gap-2">
+          <Chip label="English" selected={lang === 'en'} onPress={() => setLang('en')} />
+          <Chip label="Filipino" selected={lang === 'fil'} onPress={() => setLang('fil')} />
+        </View>
+      </View>
 
-        <Label className="mb-1 mt-4">About and legal</Label>
-        <Row Icon={Info} label="About Kadao" onPress={() => void openWebPage('/about')} />
-        <Row Icon={ShieldCheck} label="Privacy policy" onPress={() => void openWebPage('/privacy')} />
-        <Row Icon={FileText} label="Terms of service" onPress={() => void openWebPage('/terms')} />
-        <Row Icon={ReceiptText} label="Refund policy" onPress={() => void openWebPage('/refunds')} />
+      <View className="mt-6 gap-2 px-6">
+        <Label className="mb-1">{t("Account")}</Label>
+        <Row Icon={CalendarCheck} label={t("My bookings")} onPress={() => router.push('/tourist/bookings')} />
+        <Row Icon={UserRound} label={t("Account details and emergency contact")} onPress={() => router.push('/tourist/account')} />
+        <Row Icon={Wallet} label={t("Wallet and cash-out")} onPress={() => router.push('/tourist/wallet')} />
+        <Row Icon={Heart} label={t("Favorites")} onPress={() => router.push('/tourist/favorites')} />
+        <Row Icon={Bell} label={t("Notifications")} onPress={() => router.push('/tourist/updates')} />
+        <Row Icon={KeyRound} label={t("Change password")} onPress={() => router.push('/change-password')} />
+        <Row Icon={HelpCircle} label={t("Help & Support")} hint={t("Soon")} />
+        <Row Icon={Download} label={t("Download my data")} onPress={() => void shareMyData()} />
+        <Row Icon={Trash2} label={t("Delete account")} onPress={() => router.push('/tourist/delete-account')} />
+
+        <Label className="mb-1 mt-4">{t("About and legal")}</Label>
+        <Row Icon={Info} label={t("About Kadao")} onPress={() => void openWebPage('/about')} />
+        <Row Icon={ShieldCheck} label={t("Privacy policy")} onPress={() => void openWebPage('/privacy')} />
+        <Row Icon={FileText} label={t("Terms of service")} onPress={() => void openWebPage('/terms')} />
+        <Row Icon={ReceiptText} label={t("Refund policy")} onPress={() => void openWebPage('/refunds')} />
         <Pressable onPress={() => void forgetThisPhone().then(() => signOut()).then(() => router.replace('/sign-in'))} className="mt-4 min-h-14 flex-row items-center gap-4 rounded-card bg-danger-soft px-5 active:opacity-80">
           <LogOut size={20} color={colors.danger} />
           <Text weight="bold" className="text-danger">
-            Log Out
+            {t("Log Out")}
           </Text>
         </Pressable>
       </View>

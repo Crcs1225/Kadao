@@ -15,6 +15,7 @@ import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 
 import { FareBreakdown } from './fare-breakdown';
+import { useT } from '@/lib/i18n';
 
 type Method = 'gcash' | 'maya';
 
@@ -24,6 +25,7 @@ type Method = 'gcash' | 'maya';
  * once set up, else by the demo wallet on the demo deployment.
  */
 export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
+  const t = useT();
   const booking = useQuery(api.bookings.get, { bookingId });
   const credit = useQuery(api.bookings.creditBalance, {});
   const pay = useKeyedMutation(api.bookings.payBookingFee);
@@ -35,7 +37,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
 
   if (!booking || credit === undefined) {
     return (
-      <Screen header={<Header title="Checkout" />}>
+      <Screen header={<Header title={t("Checkout")} />}>
         <ActivityIndicator className="mt-16" color={colors.primary} />
       </Screen>
     );
@@ -76,10 +78,10 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
 
   return (
     <Screen
-      header={<Header title="Checkout" />}
+      header={<Header title={t("Checkout")} />}
       footer={mode === 'qr' ? undefined :
         <View className="gap-2">
-          {mode === 'unavailable' ? <Text className="text-sm text-danger">Online payments are currently unavailable.</Text> : error ? <Text className="text-sm text-danger">{error}</Text> : null}
+          {mode === 'unavailable' ? <Text className="text-sm text-danger">{t("Online payments are currently unavailable.")}</Text> : error ? <Text className="text-sm text-danger">{error}</Text> : null}
           <Button
             title={mode === 'unavailable' ? 'Payment unavailable' : toPay === 0 ? 'Confirm with credit' : prepaid ? `Pay ${pesoExact(toPay)}` : `Pay ${pesoExact(toPay)} ${booking.kind === "tour" ? "service" : "booking"} fee`}
             icon={<Lock size={16} color={colors.white} />}
@@ -89,7 +91,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
           />
           {mode === 'demo' ? (
             <Pressable onPress={() => void submit(true)} className="items-center py-1">
-              <Text className="text-xs text-faint">Demo: simulate a failed payment</Text>
+              <Text className="text-xs text-faint">{t("Demo: simulate a failed payment")}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -103,7 +105,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
         {usesCredit ? (
           <Card className="bg-cream">
             <Text weight="bold" className="text-sm">{usesCredit}</Text>
-            {toPay === 0 ? <Text className="mt-1 text-xs text-muted">Nothing is charged to GCash or Maya.</Text> : null}
+            {toPay === 0 ? <Text className="mt-1 text-xs text-muted">{t("Nothing is charged to GCash or Maya.")}</Text> : null}
           </Card>
         ) : null}
 
@@ -132,7 +134,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
         {mode === 'demo' ? (
           <View className="flex-row items-center justify-center gap-2">
             <Lock size={12} color={colors.faint} />
-            <Text className="text-xs text-faint">Demo checkout · no real money is charged</Text>
+            <Text className="text-xs text-faint">{t("Demo checkout · no real money is charged")}</Text>
           </View>
         ) : null}
       </View>
@@ -141,6 +143,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
 }
 
 function MethodRow({ name, detail, selected, onPress }: { name: string; detail: string; selected: boolean; onPress: () => void }) {
+  const t = useT();
   return (
     <Pressable
       onPress={onPress}
@@ -161,7 +164,7 @@ function MethodRow({ name, detail, selected, onPress }: { name: string; detail: 
           <Check size={14} color={colors.white} />
         </View>
       ) : (
-        <Badge label="Select" tone="neutral" />
+        <Badge label={t("Select")} tone="neutral" />
       )}
     </Pressable>
   );
