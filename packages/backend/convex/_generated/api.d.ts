@@ -77,6 +77,7 @@ import type * as stayRefunds from "../stayRefunds.js";
 import type * as touristDrivers from "../touristDrivers.js";
 import type * as tours from "../tours.js";
 import type * as users from "../users.js";
+import type * as weeklyReport from "../weeklyReport.js";
 
 import type {
   ApiFromModules,
@@ -154,6 +155,7 @@ declare const fullApi: ApiFromModules<{
   touristDrivers: typeof touristDrivers;
   tours: typeof tours;
   users: typeof users;
+  weeklyReport: typeof weeklyReport;
 }>;
 
 /**
