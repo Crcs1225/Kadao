@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
-import { Button, Card, Header, Input, Screen, Text } from '@/components/ui';
+import { Button, Card, ErrorText, Header, Input, Screen, Text } from '@/components/ui';
 import { useSession } from '@/lib/auth';
 import { errorMessage, messageForCode, pesoExact } from '@/lib/format';
 
@@ -50,7 +50,7 @@ export function DeleteAccountScreen() {
             {check.credit > 0 ? <Text className="text-sm text-danger">You lose your {pesoExact(check.credit)} of promo credit.</Text> : null}
             <Text weight="semibold" className="text-sm">Type DELETE to confirm. This cannot be undone.</Text>
             <Input value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} accessibilityLabel="Type DELETE to confirm" />
-            {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+            <ErrorText>{error}</ErrorText>
             <Button title="Delete my account" variant="danger" loading={busy} disabled={typed.trim() !== 'DELETE'} onPress={() => void submit()} />
             <Button title="Keep my account" variant="ghost" disabled={busy} onPress={() => router.back()} />
           </View>

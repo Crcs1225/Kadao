@@ -4,7 +4,7 @@ import { ConvexError } from 'convex/values';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
+import { Button, ErrorText, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 
 type Form = {
@@ -79,7 +79,7 @@ function AccountForm({ initial }: { initial: Form }) {
         <Input placeholder="Relationship (e.g. sister)" value={form.relationship} onChangeText={set('relationship')} accessibilityLabel="Relationship" />
         <Input placeholder="Mobile number" value={form.contactPhone} onChangeText={set('contactPhone')} keyboardType="phone-pad" accessibilityLabel="Emergency contact mobile number" />
         {problems.map((p) => <Text key={p} className="text-sm text-danger">{FIELD_HELP[p] ?? 'Check your details.'}</Text>)}
-        {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+        <ErrorText>{error}</ErrorText>
       </View>
     </Screen>
   );

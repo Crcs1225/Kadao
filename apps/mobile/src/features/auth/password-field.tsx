@@ -6,9 +6,11 @@ import { Pressable, View, type TextInputProps } from 'react-native';
 
 import { Input, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { useT } from '@/lib/i18n';
 
 /** Password input with a show/hide toggle. */
 export function PasswordInput(props: TextInputProps) {
+  const t = useT();
   const [visible, setVisible] = useState(false);
   return (
     <Input
@@ -19,9 +21,9 @@ export function PasswordInput(props: TextInputProps) {
       right={
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={visible ? 'Hide password' : 'Show password'}
-          hitSlop={12}
-          onPress={() => setVisible((v) => !v)}>
+          accessibilityLabel={visible ? t('Hide password') : t('Show password')}
+          onPress={() => setVisible((v) => !v)}
+          className="-mr-3 h-11 w-11 items-center justify-center">
           {visible ? <EyeOff size={18} color={colors.muted} /> : <Eye size={18} color={colors.muted} />}
         </Pressable>
       }
@@ -35,6 +37,7 @@ const LABEL_COLORS = ['text-muted', 'text-danger', 'text-warning', 'text-primary
 
 /** Live strength meter and rule checklist, updated on every keystroke. */
 export function PasswordStrength({ check, confirm }: { check: PasswordCheck; confirm?: { value: string; matches: boolean } }) {
+  const t = useT();
   return (
     <View className="gap-2" accessibilityLiveRegion="polite">
       <View className="flex-row items-center gap-2">
@@ -43,14 +46,14 @@ export function PasswordStrength({ check, confirm }: { check: PasswordCheck; con
             <View key={step} className={cn('h-1.5 flex-1 rounded-full', check.score >= step ? BAR_COLORS[check.score] : 'bg-line')} />
           ))}
         </View>
-        <Text weight="bold" className={cn('w-14 text-right text-xs', LABEL_COLORS[check.score])}>
-          {check.label}
+        <Text weight="bold" className={cn('w-20 text-right text-xs', LABEL_COLORS[check.score])}>
+          {t(check.label)}
         </Text>
       </View>
       {check.rules.map((rule) => (
-        <Rule key={rule.id} ok={rule.ok} label={rule.label} optional={!rule.required} />
+        <Rule key={rule.id} ok={rule.ok} label={t(rule.label)} optional={!rule.required} />
       ))}
-      {confirm && confirm.value.length > 0 ? <Rule ok={confirm.matches} label="Both passwords match" /> : null}
+      {confirm && confirm.value.length > 0 ? <Rule ok={confirm.matches} label={t('Both passwords match')} /> : null}
     </View>
   );
 }

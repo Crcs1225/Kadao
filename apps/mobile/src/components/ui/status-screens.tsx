@@ -40,7 +40,7 @@ function Mark({ size }: { size: number }) {
     let stopped = false;
     void AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((reduce) => {
       if (reduce || stopped) return;
-      const step = (toValue: number) => Animated.timing(bob, { toValue, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+      const step = (toValue: number) => Animated.timing(bob, { toValue, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true, isInteraction: false });
       loop = Animated.loop(Animated.sequence([step(1), step(0)]));
       loop.start();
     });

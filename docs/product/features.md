@@ -25,6 +25,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 - **Stays:** browse resorts, rooms and availability, request or book a stay with an online deposit (due within 24 hours of the place confirming, a tenant setting; unpaid stays are then cancelled and the dates freed), promotions, cancel, ask for a deposit refund, review after the stay, request a driver pick-up through the resort (a private one-way ride from the town center at Kadao's rates, paid in full by the resort).
 - **Restaurants:** browse menus, pre-order (dine-in, pickup or delivery) and pay online, follow the kitchen phases, cancel before cooking, event inquiries with a deposit, refund claims with photos (taken to Kadao within 7 days of a decline).
 - **Guides:** browse accredited guides, request a guide for a date, see requests.
+- **Explore and cart (phone):** one search over places, stays, food, tours and guides; a food cart for one restaurant at a time, kept on the phone, as on the website.
 - **Wallet:** Kadao credit balance and history; cash-out requests to GCash, Maya or bank (not promo credit).
 - **Favorites** (stays, restaurants, dishes, tours, guides), **notifications** and booking history with receipts.
 - **Privacy:** download my data (JSON) and delete my account.

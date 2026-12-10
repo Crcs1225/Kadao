@@ -3,7 +3,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, ErrorText, Input, Label, Loading, Screen, TabHeader, Text } from '@/components/ui';
 import { errorMessage, pesoExact, shortDateTime } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { manilaToday } from '@/lib/time';
@@ -19,7 +19,7 @@ export function EarningsScreen() {
   const data = useQuery(api.driverSettlements.mine, { onDate: manilaToday() });
   const t = useT();
   return (
-    <Screen header={<Header title={t('Earnings')} />}>
+    <Screen header={<TabHeader title={t('Earnings')} />}>
       <View className="gap-4 px-6 pb-10">
         {data === undefined ? <Loading /> : data === null ? (
           <Card><Text className="text-muted">{t('No driver profile on this account.')}</Text></Card>
@@ -126,7 +126,7 @@ function PayoutAccountCard({ account, holdUntil }: { account: { method: Method; 
       )}
       {holdUntil ? <Text className="text-xs text-warning">{t('Your account was changed: pay to it waits until {when}.', { when: shortDateTime(holdUntil) })}</Text> : null}
       {!account ? <Text className="text-xs text-muted">{t('Until you add an account, Kadao pays you in cash.')}</Text> : null}
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
     </Card>
   );
 }

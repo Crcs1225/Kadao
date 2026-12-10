@@ -8,7 +8,7 @@ import { Check, Clock, ImageUp, QrCode, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Button, Card, Input, Label, Text } from '@/components/ui';
+import { Button, Card, ErrorText, Input, Label, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useDemoPayments } from '@/lib/session';
 import { pickupTimeLabel } from '@/lib/time';
@@ -169,7 +169,7 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
         </Pressable>
         {proof ? <Text className="text-sm text-muted underline" onPress={() => setProof(null)}>Remove</Text> : null}
       </View>
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <Button title={`I paid ${pesoExact(amount)}: send for confirmation`} loading={sending} disabled={reference.trim().length < 6} onPress={() => void send()} />
     </View>
   );

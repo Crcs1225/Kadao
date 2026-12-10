@@ -1,17 +1,18 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
-import { router } from 'expo-router';
-import { AlertTriangle, KeyRound, LogOut } from 'lucide-react-native';
+import { UserRoundPen } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, EmptyState, ErrorText, Input, Label, Loading, MenuRow, Screen, TabHeader, Text } from '@/components/ui';
+import { AccountPage, MenuGroup } from '@/features/account/account-page';
 import { useSession } from '@/lib/auth';
 import { errorMessage, peso } from '@/lib/format';
 import { forgetThisPhone } from '@/lib/push';
-import { manilaToday } from '@/lib/time';
+import { useProfile } from '@/lib/session';
+import { clockLabel, manilaToday } from '@/lib/time';
+import { openWebPage } from '@/lib/web';
 
 type Request = { kind: 'hourly'; hours: number; photoAddOn: boolean } | { kind: 'fullDay' };
 const requestLabel = (r: Request) => (r.kind === 'fullDay' ? 'Full day' : `${r.hours} hour${r.hours === 1 ? '' : 's'}${r.photoAddOn ? ' + photos' : ''}`);
@@ -20,16 +21,14 @@ const longDay = new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', weekday: 'sh
 const fmtDay = (date: string, f = longDay) => f.format(new Date(`${date}T00:00:00Z`));
 
 /**
- * The guide's home in the app (P2-01, P2-02): requests to answer, upcoming tours, open days and
- * earnings, with SOS. Profile, rates and the certificate stay on the Kadao website.
+ * The guide's home in the app (P2-01, P2-02): requests to answer, upcoming tours and earnings. Open days
+ * are in Calendar. Profile, rates and the certificate stay on the Kadao website.
  */
 export function GuideHomeScreen() {
   const [today] = useState(() => manilaToday());
   const d = useQuery(api.guides.dashboard, { onDate: today });
   const respond = useMutation(api.guides.respond);
   const complete = useMutation(api.guides.complete);
-  const setDay = useMutation(api.guides.setDay);
-  const { signOut } = useSession();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [plans, setPlans] = useState<Record<string, string>>({});
@@ -48,7 +47,7 @@ export function GuideHomeScreen() {
   }
 
   return (
-    <Screen header={<Header title="Guide" />}>
+    <Screen header={<TabHeader title="My tours" />}>
       <View className="gap-4 px-6 pb-10">
         {d === undefined ? <Loading /> : d === null ? (
           <Card className="gap-1">
@@ -78,13 +77,13 @@ export function GuideHomeScreen() {
               </View>
             </Card>
 
-            {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+            <ErrorText>{error}</ErrorText>
 
             <Card className="gap-3">
               <Label>Requests</Label>
               {d.requests.length === 0 ? <Text className="text-sm text-muted">No requests right now.</Text> : d.requests.map((r) => (
                 <View key={r._id} className="gap-2 rounded-2xl bg-cream p-3">
-                  <Text weight="bold">{fmtDay(r.date)} · {r.startTime}</Text>
+                  <Text weight="bold">{fmtDay(r.date)} · {clockLabel(r.startTime)}</Text>
                   <Text className="text-sm text-muted">{r.touristFirstName} · {r.groupSize} {r.groupSize === 1 ? 'person' : 'people'} · {requestLabel(r.request)} · {peso(r.quote.total)} cash</Text>
                   {r.note ? <Text className="text-sm">“{r.note}”</Text> : null}
                   <Input placeholder="Your plan for the day (optional)" value={plans[r._id] ?? ''} onChangeText={(text) => setPlans((p) => ({ ...p, [r._id]: text }))} maxLength={500} multiline />
@@ -102,7 +101,7 @@ export function GuideHomeScreen() {
               <Label>Upcoming tours</Label>
               {d.upcoming.length === 0 ? <Text className="text-sm text-muted">No tours booked yet.</Text> : d.upcoming.map((r) => (
                 <View key={r._id} className="gap-2 rounded-2xl bg-cream p-3">
-                  <Text weight="bold">{fmtDay(r.date)} · {r.startTime}{r.date < today ? ' · to close' : ''}</Text>
+                  <Text weight="bold">{fmtDay(r.date)} · {clockLabel(r.startTime)}{r.date < today ? ' · to close' : ''}</Text>
                   <Text className="text-sm text-muted">{r.touristFirstName} · {r.groupSize} {r.groupSize === 1 ? 'person' : 'people'} · {requestLabel(r.request)} · collect {peso(r.quote.total)} in cash</Text>
                   {r.itinerary ? <Text className="text-sm">Plan: {r.itinerary}</Text> : null}
                   <Button title="Tour done, cash received" variant="outline" loading={busy === `done-${r._id}`}
@@ -111,34 +110,52 @@ export function GuideHomeScreen() {
               ))}
             </Card>
 
-            <Card className="gap-3">
-              <Label>Days you can guide</Label>
-              <Text className="text-xs text-muted">Tap a day to open or close it. Tourists can only request open days; booked days stay booked.</Text>
-              <View className="flex-row flex-wrap gap-2">
-                {d.calendar.slice(0, 21).map((c) => (
-                  <Chip key={c.date} label={`${fmtDay(c.date, dayLabel)}${c.state === 'booked' ? ' · booked' : ''}`} selected={c.state !== 'off'} disabled={c.state === 'booked' || busy !== null}
-                    onPress={() => void run(`day-${c.date}`, () => setDay({ date: c.date, available: c.state === 'off' }))} />
-                ))}
-              </View>
-            </Card>
-
-            <Text className="px-1 text-xs text-muted">Your profile, rates and certificate are on the Kadao website.</Text>
           </>
         )}
-
-        <Pressable onPress={() => router.push('/guide/sos')} className="min-h-14 flex-row items-center gap-4 rounded-card bg-danger px-5 active:opacity-80">
-          <AlertTriangle size={20} color={colors.white} />
-          <Text weight="bold" className="text-white">SOS: share my location or call for help</Text>
-        </Pressable>
-        <Pressable onPress={() => router.push('/change-password')} className="min-h-14 flex-row items-center gap-4 rounded-card border border-line bg-white px-5 active:opacity-80">
-          <KeyRound size={20} color={colors.muted} />
-          <Text weight="semibold">Change password</Text>
-        </Pressable>
-        <Pressable onPress={() => void forgetThisPhone().then(() => signOut()).then(() => router.replace('/sign-in'))} className="min-h-14 flex-row items-center gap-4 rounded-card bg-danger-soft px-5 active:opacity-80">
-          <LogOut size={20} color={colors.danger} />
-          <Text weight="bold" className="text-danger">Sign out</Text>
-        </Pressable>
       </View>
     </Screen>
+  );
+}
+
+/** The days the guide is open for requests. */
+export function GuideCalendarScreen() {
+  const [today] = useState(() => manilaToday());
+  const d = useQuery(api.guides.dashboard, { onDate: today });
+  const setDay = useMutation(api.guides.setDay);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const change = (date: string, available: boolean) => {
+    setBusy(true);
+    setError(null);
+    setDay({ date, available }).catch((e: unknown) => setError(errorMessage(e))).finally(() => setBusy(false));
+  };
+
+  return (
+    <Screen header={<TabHeader title="Calendar" />}>
+      <View className="gap-4 px-6">
+        <Text className="text-sm text-muted">Tap a day to open or close it. Tourists can only request open days; booked days stay booked.</Text>
+        <ErrorText>{error}</ErrorText>
+        {d === undefined ? <Loading /> : d === null ? <EmptyState title="Finish your guide sign-up first" body="Add your certificate and profile on the Kadao website." /> : (
+          <Card className="flex-row flex-wrap gap-2">
+            {d.calendar.slice(0, 28).map((c) => (
+              <Chip key={c.date} label={`${fmtDay(c.date, dayLabel)}${c.state === 'booked' ? ' · booked' : ''}`} selected={c.state !== 'off'} disabled={c.state === 'booked' || busy} onPress={() => change(c.date, c.state === 'off')} />
+            ))}
+          </Card>
+        )}
+      </View>
+    </Screen>
+  );
+}
+
+export function GuideAccountScreen() {
+  const profile = useProfile();
+  const { signOut } = useSession();
+  return (
+    <AccountPage name={profile?.name ?? ''} detail="Local guide" onSignOut={() => forgetThisPhone().then(signOut)}>
+      <MenuGroup title="Guide profile">
+        <MenuRow Icon={UserRoundPen} tone="accent" label="Profile, rates and certificate (website)" onPress={() => void openWebPage('/guide')} />
+      </MenuGroup>
+    </AccountPage>
   );
 }

@@ -23,3 +23,13 @@ export function manilaAt(daysFromToday: number, hour: number, now = Date.now()) 
 
 /** Hour of day in Manila (for greetings). */
 export const manilaHour = (now = Date.now()) => new Date(now + MANILA_OFFSET_MS).getUTCHours();
+
+/** "18:30" as people say it: "6:30 PM". */
+export function clockLabel(time: string) {
+  const [h = 0, m = 0] = time.split(':').map(Number);
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** Every half hour from `from` up to (not including) `to`, as "HH:MM". */
+export const halfHours = (from: number, to: number) =>
+  Array.from({ length: (to - from) * 2 }, (_, i) => `${String(from + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);

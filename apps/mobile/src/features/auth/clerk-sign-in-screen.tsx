@@ -4,17 +4,17 @@ import { api } from '@kadao/backend/api';
 import { checkPassword } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useMutation } from 'convex/react';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { KeyRound, Mail, User } from 'lucide-react-native';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { CircleCheck, Mail, User } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
-import { Button, Card, Input, Screen, Text } from '@/components/ui';
+import { Appear, Button, Card, CodeInput, ErrorText, Input, Screen, Segmented, Shake, sky, Text, TextButton } from '@/components/ui';
 import { useT } from '@/lib/i18n';
 import { openWebPage } from '@/lib/web';
 
 import { describeAuthError } from './auth-errors';
+import { AuthHeader, GoogleMark } from './auth-header';
 import { clerkErrorText } from './clerk-errors';
 import { PasswordInput, PasswordStrength } from './password-field';
 import { linkProfile } from './pending-name';
@@ -26,6 +26,10 @@ type CodeFor = 'signUp' | 'reset' | 'device' | 'totp';
 const TITLES: Record<Step, string> = { signIn: 'Sign in', signUp: 'Create account', forgot: 'Forgot password', newPassword: 'New password' };
 
 class Shown extends Error {}
+
+/** Seconds before another code can be asked for, so a slow email does not become five. */
+const RESEND_AFTER = 30;
+const EMAIL = /^[^@ ]+@[^@ ]+[.][^@ .]{2,}$/;
 
 /** Clerk methods return their error instead of throwing it. */
 async function ok(result: Promise<{ error: unknown }>) {
@@ -59,8 +63,17 @@ export function ClerkSignInScreen() {
 
   const trimmed = login.trim();
   const isEmail = trimmed.includes('@');
+  const emailOk = EMAIL.test(trimmed);
   const newPassword = checkPassword(password, { email: login, name });
   const choosing = step === 'signUp' || step === 'newPassword';
+  const [failures, setFailures] = useState(0);
+  const [emailLeft, setEmailLeft] = useState(false);
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const id = setTimeout(() => setWait((n) => n - 1), 1000);
+    return () => clearTimeout(id);
+  }, [wait]);
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -71,6 +84,8 @@ export function ClerkSignInScreen() {
       await action();
     } catch (e) {
       setError(e instanceof Shown ? e.message : clerkErrorText(e));
+      setFailures((n) => n + 1);
+      setCode('');
     } finally {
       setBusy(false);
     }
@@ -93,6 +108,7 @@ export function ClerkSignInScreen() {
 
   function askCode(purpose: CodeFor) {
     setCode('');
+    setWait(RESEND_AFTER);
     setCodeFor(purpose);
   }
 
@@ -148,8 +164,7 @@ export function ClerkSignInScreen() {
     await advance();
   });
 
-  const verify = () => run(async () => {
-    const value = code.trim();
+  const verify = (value: string) => run(async () => {
     if (codeFor === 'signUp') {
       await ok(signUp.verifications.verifyEmailCode({ code: value }));
       if (signUp.status !== 'complete') throw new Shown('Finish creating your account on kadao.app, then sign in here.');
@@ -167,6 +182,8 @@ export function ClerkSignInScreen() {
     if (codeFor === 'signUp') await ok(signUp.verifications.sendEmailCode());
     else if (codeFor === 'reset') await sendReset();
     else await ok(signIn.mfa.sendEmailCode());
+    setCode('');
+    setWait(RESEND_AFTER);
     setNotice('We sent a new code.');
   });
 
@@ -180,97 +197,102 @@ export function ClerkSignInScreen() {
     if (pending?.status === 'needs_second_factor' || started?.status === 'missing_requirements') throw new Shown('Finish signing in on kadao.app, then try again here.');
   });
 
-  const canSubmit = step === 'forgot' ? isEmail
+  const canSubmit = step === 'forgot' ? emailOk
     : step === 'newPassword' ? newPassword.acceptable
-      : step === 'signUp' ? isEmail && newPassword.acceptable && name.trim().length > 0
+      : step === 'signUp' ? emailOk && newPassword.acceptable && name.trim().length > 0
         : trimmed.length > 0 && password.length > 0;
 
   return (
-    <Screen>
+    <Screen topColor={sky()[0]}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View className="px-6 pt-10">
-          <View className="h-14 w-14 items-center justify-center rounded-2xl bg-primary">
-            <Image source={require('@/../assets/images/kadao-mark.png')} style={{ width: 38, height: 38 }} contentFit="contain" accessibilityElementsHidden />
-          </View>
-          <Text className="mt-6 text-sm text-muted" weight="medium">{t('Welcome to Bolinao')}</Text>
-          <Text weight="extrabold" accessibilityRole="header" className="text-3xl tracking-tight">{t(codeFor ? 'Enter your code' : TITLES[step])}</Text>
-
-          {codeFor ? (
-            <Card className="mt-8 gap-3">
-              <Text className="text-sm text-muted">
-                {codeFor === 'totp' ? t('Enter the code from your authenticator app.')
-                  : codeFor === 'reset' ? t('If there is an account for {email}, we sent it a code.', { email: trimmed })
-                    : t('We sent a code to {email}.', { email: trimmed })}
-              </Text>
-              <Input
-                icon={<KeyRound size={18} color={colors.faint} />}
-                placeholder={t('6-digit code')}
-                accessibilityLabel={t('6-digit code')}
-                keyboardType="number-pad"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={code}
-                onChangeText={setCode}
-                onSubmitEditing={() => void verify()}
-              />
-              {error ? <Text accessibilityRole="alert" className="text-sm text-danger">{t(error)}</Text> : null}
-              {notice ? <Text className="text-sm text-success">{t(notice)}</Text> : null}
-              <Button title={t('Continue')} loading={busy} disabled={code.trim().length < 6} onPress={() => void verify()} />
-              {codeFor !== 'totp' ? <Button title={t('Send a new code')} variant="ghost" disabled={busy} onPress={() => void resend()} /> : null}
-              <Button title={t('Back')} variant="ghost" disabled={busy} onPress={() => void startOver()} />
-            </Card>
-          ) : (
-            <Card className="mt-8 gap-3">
-              {step === 'signUp' ? (
-                <Input icon={<User size={18} color={colors.faint} />} placeholder={t('First name (shown to your driver)')} autoCapitalize="words" autoComplete="given-name" maxLength={40} value={name} onChangeText={setName} />
-              ) : null}
-              {step !== 'newPassword' ? (
-                <Input
-                  icon={<Mail size={18} color={colors.faint} />}
-                  placeholder={t(step === 'signIn' ? 'Email or username' : 'Email')}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType={step === 'signIn' ? 'default' : 'email-address'}
-                  autoComplete={step === 'signIn' ? 'username' : 'email'}
-                  value={login}
-                  onChangeText={setLogin}
-                />
-              ) : null}
-              {step !== 'forgot' ? (
-                <>
-                  <PasswordInput
-                    placeholder={t(choosing ? 'Create a password' : 'Password')}
-                    autoComplete={choosing ? 'new-password' : 'current-password'}
-                    value={password}
-                    onChangeText={setPassword}
-                    onSubmitEditing={() => { if (canSubmit) void submit(); }}
-                  />
-                  {choosing && password.length > 0 ? <PasswordStrength check={newPassword} /> : null}
-                </>
-              ) : <Text className="text-sm text-muted">{t('We will email you a code to choose a new password.')}</Text>}
-              {error ? <Text accessibilityRole="alert" className="text-sm text-danger">{t(error)}</Text> : null}
-              <Button title={t(step === 'forgot' ? 'Send code' : step === 'newPassword' ? 'Save password' : TITLES[step])} loading={busy} disabled={!canSubmit} onPress={() => void submit()} />
-              {/* Apple requires its own sign-in next to Google on iPhones; that comes with the iPhone release. */}
-              {(step === 'signIn' || step === 'signUp') && Platform.OS !== 'ios' ? (
-                <Button title={t('Continue with Google')} variant="outline" disabled={busy} onPress={() => void google()} />
-              ) : null}
-              {step === 'signUp' ? (
-                <View className="flex-row flex-wrap justify-center gap-x-1">
-                  <Text className="text-xs text-muted">{t('By creating an account you agree to:')}</Text>
-                  <Text weight="semibold" accessibilityRole="link" className="text-xs text-primary" onPress={() => void openWebPage('/terms')}>{t('Terms')}</Text>
-                  <Text weight="semibold" accessibilityRole="link" className="text-xs text-primary" onPress={() => void openWebPage('/privacy')}>{t('Privacy policy')}</Text>
-                </View>
-              ) : null}
-              {step === 'signIn' ? (
-                <Pressable accessibilityRole="button" disabled={busy} onPress={() => go('forgot')} className="min-h-11 items-center justify-center">
-                  <Text weight="semibold" className="text-sm text-muted">{t('Forgot password?')}</Text>
-                </Pressable>
-              ) : null}
-              <Pressable accessibilityRole="button" disabled={busy} onPress={() => go(step === 'signIn' ? 'signUp' : 'signIn')} className="min-h-11 items-center justify-center">
-                <Text weight="semibold" className="text-sm text-primary">{t(step === 'signIn' ? 'New here? Create account' : 'Have an account? Sign in')}</Text>
-              </Pressable>
-            </Card>
-          )}
+        <AuthHeader title={t(codeFor ? 'Enter your code' : TITLES[step])} />
+        <View className="px-6">
+          <Shake signal={failures}>
+            <Appear key={codeFor ?? step}>
+              <Card className="gap-4">
+                {codeFor ? (
+                  <>
+                    <Text className="text-sm text-muted">
+                      {codeFor === 'totp' ? t('Enter the code from your authenticator app.')
+                        : codeFor === 'reset' ? t('If there is an account for {email}, we sent it a code.', { email: trimmed })
+                          : t('We sent a code to {email}.', { email: trimmed })}
+                    </Text>
+                    <CodeInput label={t('6-digit code')} value={code} onChange={setCode} onComplete={(value) => void verify(value)} disabled={busy} />
+                    <ErrorText>{error ? t(error) : null}</ErrorText>
+                    {notice ? <Text className="text-sm text-success">{t(notice)}</Text> : null}
+                    <Button title={t('Continue')} loading={busy} disabled={code.length < 6} onPress={() => void verify(code)} />
+                    {codeFor !== 'totp' ? (
+                      <>
+                        <TextButton title={wait > 0 ? t('Send a new code in {seconds}s', { seconds: wait }) : t('Send a new code')} tone={wait > 0 ? 'muted' : 'primary'} disabled={busy || wait > 0} onPress={() => void resend()} />
+                        <Text className="text-center text-xs text-muted">{t('No email? Check your spam folder.')}</Text>
+                      </>
+                    ) : null}
+                    <TextButton title={t('Back')} tone="muted" disabled={busy} onPress={() => void startOver()} />
+                  </>
+                ) : (
+                  <>
+                    {step === 'signIn' || step === 'signUp' ? (
+                      <Segmented options={[{ id: 'signIn' as Step, label: t('Sign in') }, { id: 'signUp' as Step, label: t('Create account') }]} value={step} disabled={busy} onChange={go} />
+                    ) : null}
+                    {step === 'signUp' ? (
+                      <Input icon={<User size={18} color={colors.primary} />} placeholder={t('First name (shown to your driver)')} accessibilityLabel={t('First name (shown to your driver)')} autoCapitalize="words" autoComplete="given-name" maxLength={40} value={name} onChangeText={setName} />
+                    ) : null}
+                    {step === 'forgot' ? <Text className="text-sm text-muted">{t('We will email you a code to choose a new password.')}</Text> : null}
+                    {step !== 'newPassword' ? (
+                      <View className="gap-1">
+                        <Input
+                          icon={<Mail size={18} color={colors.primary} />}
+                          placeholder={t(step === 'signIn' ? 'Email or username' : 'Email')}
+                          accessibilityLabel={t(step === 'signIn' ? 'Email or username' : 'Email')}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          keyboardType={step === 'signIn' ? 'default' : 'email-address'}
+                          autoComplete={step === 'signIn' ? 'username' : 'email'}
+                          value={login}
+                          onChangeText={setLogin}
+                          onFocus={() => setEmailLeft(false)}
+                          onBlur={() => setEmailLeft(true)}
+                          right={emailOk ? <CircleCheck size={18} color={colors.success} /> : undefined}
+                        />
+                        {emailLeft && trimmed && !emailOk && (isEmail || step !== 'signIn') ? <Text className="px-2 text-xs text-danger">{t('Enter a valid email address.')}</Text> : null}
+                      </View>
+                    ) : null}
+                    {step !== 'forgot' ? (
+                      <>
+                        <PasswordInput
+                          placeholder={t(choosing ? 'Create a password' : 'Password')}
+                          accessibilityLabel={t(choosing ? 'Create a password' : 'Password')}
+                          autoComplete={choosing ? 'new-password' : 'current-password'}
+                          value={password}
+                          onChangeText={setPassword}
+                          onSubmitEditing={() => { if (canSubmit) void submit(); }}
+                        />
+                        {choosing ? <PasswordStrength check={newPassword} /> : null}
+                      </>
+                    ) : null}
+                    <ErrorText>{error ? t(error) : null}</ErrorText>
+                    <Button title={t(step === 'forgot' ? 'Send code' : step === 'newPassword' ? 'Save password' : TITLES[step])} loading={busy} disabled={!canSubmit} onPress={() => void submit()} />
+                    {step === 'signIn' ? <TextButton title={t('Forgot password?')} tone="muted" disabled={busy} onPress={() => go('forgot')} /> : null}
+                    {/* Apple requires its own sign-in next to Google on iPhones; that comes with the iPhone release. */}
+                    {(step === 'signIn' || step === 'signUp') && Platform.OS !== 'ios' ? (
+                      <>
+                        <View className="flex-row items-center gap-3"><View className="h-px flex-1 bg-line" /><Text className="text-xs text-muted">{t('or')}</Text><View className="h-px flex-1 bg-line" /></View>
+                        <Button title={t('Continue with Google')} variant="outline" icon={<GoogleMark />} disabled={busy} onPress={() => void google()} />
+                      </>
+                    ) : null}
+                    {step === 'signUp' ? (
+                      <View className="flex-row flex-wrap items-center justify-center gap-x-1">
+                        <Text className="text-xs text-muted">{t('By creating an account you agree to:')}</Text>
+                        <TextButton title={t('Terms')} onPress={() => void openWebPage('/terms')} />
+                        <TextButton title={t('Privacy policy')} onPress={() => void openWebPage('/privacy')} />
+                      </View>
+                    ) : null}
+                    {step === 'forgot' || step === 'newPassword' ? <TextButton title={t('Back to sign in')} tone="muted" disabled={busy} onPress={() => go('signIn')} /> : null}
+                  </>
+                )}
+              </Card>
+            </Appear>
+          </Shake>
           <View nativeID="clerk-captcha" />
         </View>
       </KeyboardAvoidingView>

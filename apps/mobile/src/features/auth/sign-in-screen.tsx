@@ -1,6 +1,6 @@
 import { api } from '@kadao/backend/api';
 import { checkPassword } from '@kadao/core';
-import { colors, diagonal, gradients } from '@kadao/ui';
+import { colors } from '@kadao/ui';
 import {
   useSignInWithEmailPassword,
   useSignUpWithEmailPassword,
@@ -8,17 +8,17 @@ import {
 } from '@convex-dev/auth/methods/email-password/react';
 import { useSignInWithUsernamePassword } from '@convex-dev/auth/methods/username-password/react';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
-import { Mail, MailCheck, MapPin, User } from 'lucide-react-native';
+import { Mail, MailCheck, User } from 'lucide-react-native';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
-import { Button, Card, Chip, Input, Label, Screen, Text } from '@/components/ui';
+import { Appear, Button, Card, Chip, ErrorText, Input, Label, Screen, Segmented, Shake, sky, Text, TextButton } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { openWebPage } from '@/lib/web';
 
 import { PasswordInput, PasswordStrength } from './password-field';
+import { AuthHeader } from './auth-header';
 import { describeAuthError } from './auth-errors';
 import { linkProfile, savePendingName } from './pending-name';
 
@@ -107,25 +107,12 @@ export function SignInScreen() {
   const canSubmit = mode === 'forgot' ? isEmail : mode === 'signUp' ? isEmail && newPassword.acceptable && firstName.trim().length > 0 : trimmed.length > 0 && password.length > 0;
 
   return (
-    <Screen>
+    <Screen topColor={sky()[0]}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View className="px-6 pt-10">
-          <LinearGradient
-            colors={[...gradients.ride]}
-            start={diagonal.start}
-            end={diagonal.end}
-            style={{ width: 56, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}>
-            <MapPin size={28} color={colors.white} />
-          </LinearGradient>
-          <Text className="mt-6 text-sm text-muted" weight="medium">
-            Welcome to Bolinao
-          </Text>
-          <Text weight="extrabold" className="text-3xl tracking-tight">
-            {TITLES[mode]}
-          </Text>
-
+        <AuthHeader title={TITLES[mode]} />
+        <View className="px-6">
           {sentTo ? (
-            <Card className="mt-8 items-center gap-3">
+            <Card className="items-center gap-3">
               <MailCheck size={36} color={colors.primary} />
               <Text weight="bold" className="text-center text-lg">
                 Check your email
@@ -139,7 +126,8 @@ export function SignInScreen() {
               <Button title="Back to sign in" variant="outline" className="self-stretch" onPress={() => switchMode('signIn')} />
             </Card>
           ) : (
-            <Card className="mt-8 gap-3">
+            <Shake signal={error}><Appear key={mode}><Card className="gap-4">
+              {emailAvailable && mode !== 'forgot' ? <Segmented options={[{ id: 'signIn' as Mode, label: 'Sign in' }, { id: 'signUp' as Mode, label: 'Create account' }]} value={mode} disabled={busy} onChange={switchMode} /> : null}
               {mode === 'signUp' ? (
                 <Input
                   icon={<User size={18} color={colors.faint} />}
@@ -175,7 +163,7 @@ export function SignInScreen() {
               ) : (
                 <Text className="text-sm text-muted">We will email you a link to choose a new password.</Text>
               )}
-              {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+              <ErrorText>{error}</ErrorText>
               <Button
                 title={mode === 'forgot' ? 'Send reset link' : TITLES[mode]}
                 loading={busy}
@@ -190,22 +178,11 @@ export function SignInScreen() {
                 </Text>
               ) : null}
               {mode === 'signIn' && emailAvailable ? (
-                <Pressable onPress={() => switchMode('forgot')} className="items-center py-1">
-                  <Text weight="semibold" className="text-sm text-muted">
-                    Forgot password?
-                  </Text>
-                </Pressable>
+                <TextButton title="Forgot password?" tone="muted" onPress={() => switchMode('forgot')} />
               ) : null}
-              {emailAvailable || mode !== 'signIn' ? (
-                <Pressable onPress={() => switchMode(mode === 'signIn' ? 'signUp' : 'signIn')} className="items-center py-2">
-                  <Text weight="semibold" className="text-sm text-primary">
-                    {mode === 'signIn' ? 'New here? Create account' : 'Have an account? Sign in'}
-                  </Text>
-                </Pressable>
-              ) : (
-                <Text className="text-center text-xs text-muted">Demo: sign in with a demo username. Email sign-up opens once the Kadao domain is set up.</Text>
-              )}
-            </Card>
+              {mode === 'forgot' ? <TextButton title="Back to sign in" tone="muted" onPress={() => switchMode('signIn')} /> : null}
+              {!emailAvailable && mode === 'signIn' ? <Text className="text-center text-xs text-muted">Demo: sign in with a demo username. Email sign-up opens once the Kadao domain is set up.</Text> : null}
+            </Card></Appear></Shake>
           )}
 
           {__DEV__ && !sentTo ? (

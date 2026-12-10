@@ -4,6 +4,8 @@ import { View } from 'react-native';
 
 import { cn } from '@/lib/cn';
 
+import { Button } from './controls';
+import { BeachScene } from './illustrations';
 import { Text } from './text';
 
 export function RatingPill({ value, count, glass }: { value: number; count?: number; glass?: boolean }) {
@@ -34,13 +36,15 @@ export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
   );
 }
 
-export function EmptyState({ title, body }: { title: string; body?: string }) {
+export function EmptyState({ title, body, action, onAction }: { title: string; body?: string; action?: string; onAction?: () => void }) {
   return (
-    <View className="items-center px-10 py-16">
-      <Text weight="bold" className="text-center text-base">
+    <View className="items-center px-10 py-10">
+      <BeachScene />
+      <Text weight="bold" className="mt-4 text-center text-lg">
         {title}
       </Text>
       {body ? <Text className="mt-2 text-center text-sm text-muted">{body}</Text> : null}
+      {action ? <Button title={action} className="mt-5" onPress={onAction} /> : null}
     </View>
   );
 }

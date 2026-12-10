@@ -1,0 +1,73 @@
+import { router } from 'expo-router';
+import { FileText, Info, KeyRound, LogOut, Mail, ReceiptText, ShieldCheck } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
+import { ActivityIndicator, Linking, View } from 'react-native';
+
+import { Avatar, Chip, ErrorText, MenuRow, Screen, sky, Text, WaveHeader } from '@/components/ui';
+import { errorMessage } from '@/lib/format';
+import { useLanguage, useT } from '@/lib/i18n';
+import { openWebPage } from '@/lib/web';
+import { colors } from '@kadao/ui';
+
+export function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View className="gap-2">
+      <Text weight="bold" accessibilityRole="header" className="mb-1 text-base">{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+/** The Account page of every role: who is signed in, the role's own groups, then language, help and sign out. */
+export function AccountPage({ name, detail, children, onSignOut }: { name: string; detail?: string | null; children?: ReactNode; onSignOut: () => Promise<unknown> }) {
+  const t = useT();
+  const { lang, setLang } = useLanguage();
+  const [leaving, setLeaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function leave() {
+    if (leaving) return;
+    setLeaving(true);
+    setError(null);
+    try {
+      await onSignOut();
+      router.replace('/sign-in');
+    } catch (e) {
+      setError(errorMessage(e));
+      setLeaving(false);
+    }
+  }
+
+  return (
+    <Screen topColor={sky()[0]}>
+      <WaveHeader boat={false}>
+        <View className="flex-row items-center gap-4">
+          <View className="rounded-full border-4 border-white bg-white"><Avatar name={name} size={72} /></View>
+          <View className="flex-1">
+            <Text weight="extrabold" accessibilityRole="header" className="text-2xl text-white" numberOfLines={2}>{name}</Text>
+            {detail ? <Text className="text-sm text-white" numberOfLines={1}>{detail}</Text> : null}
+          </View>
+        </View>
+      </WaveHeader>
+      <View className="gap-6 px-6">
+        {children}
+        <MenuGroup title={t('Language')}>
+          <View className="flex-row gap-2">
+            <Chip label="English" selected={lang === 'en'} onPress={() => setLang('en')} />
+            <Chip label="Filipino" selected={lang === 'fil'} onPress={() => setLang('fil')} />
+          </View>
+        </MenuGroup>
+        <MenuGroup title={t('Help and safety')}>
+          <MenuRow Icon={KeyRound} tone="accent" label={t('Change password')} onPress={() => router.push('/change-password')} />
+          <MenuRow Icon={Mail} tone="primary" label={t('Write to support')} onPress={() => void Linking.openURL('mailto:support@kadao.app').catch(() => setError(t('Write to support@kadao.app.')))} />
+          <MenuRow Icon={Info} tone="primary" label={t('About Kadao')} onPress={() => void openWebPage('/about')} />
+          <MenuRow Icon={ShieldCheck} tone="success" label={t('Privacy policy')} onPress={() => void openWebPage('/privacy')} />
+          <MenuRow Icon={FileText} tone="warning" label={t('Terms of service')} onPress={() => void openWebPage('/terms')} />
+          <MenuRow Icon={ReceiptText} tone="pink" label={t('Refund policy')} onPress={() => void openWebPage('/refunds')} />
+        </MenuGroup>
+        <ErrorText>{error}</ErrorText>
+        {leaving ? <ActivityIndicator color={colors.danger} /> : <MenuRow Icon={LogOut} tone="danger" label={t('Sign out')} onPress={() => void leave()} />}
+      </View>
+    </Screen>
+  );
+}

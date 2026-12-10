@@ -16,7 +16,7 @@ Legend: ✅ use as designed · ✏️ adapt · ⛔ remove for MVP
 | 8 | Live Tracking | `/tourist/booking/[bookingId]/track` | `trips.driverLocation` (active trip only) | D-09 | ✏️ Driver location shown **only while the booking is active**. Distance/ETA approximate. Chat ⛔ (Phase 2 masked calling). |
 | 16 | Trip in Progress | `/tourist/booking/[bookingId]/trip` | `trips.watch`, `trips.confirmOvertime` | D-05, D-07 | ✏️ Add **overtime confirmation** sheet ("Driver added 1 h — confirm?"). SOS button opens the SOS flow. Fare = package/fare, cash. |
 | 17 | Post-Trip Rating | `/tourist/booking/[bookingId]/rate` | `reviews.create` | D-12 | ✏️ Tip ⛔ for MVP (no online money to drivers beyond fee share); optional text "Tips are given in cash". Add "Report a problem" link. |
-| 6 | Trip History | `/tourist/trips` (tab Trips) | `bookings.mine` | D-12 | ✅ Tabs All/Upcoming/Completed/Cancelled; Rate, Rebook, Cancel. Cancel shows credit refund rule. |
+| 6 | Trip History | `/tourist/bookings` (tab Bookings; every kind of booking, 2026-12-10) | `myBookings.list` | D-12 | ✅ Tabs All/Upcoming/Completed/Cancelled; Rate, Rebook, Cancel. Cancel shows credit refund rule. |
 | 10 | Tour Packages | `/tourist/tours` | `catalog.tours`, `catalog.tourQuote` | D-07 | ✏️ Packages are **fixed per route** (TODA). "Customize" → reorder/remove stops within the package only. Group size → number of tricycles needed (capacity rule), not a price tier. Show cutoff time + overtime rate. |
 | 4 | Spot Details | `/tourist/spots/[slug]` | `catalog.spot`, `reviews.forSpot` | D-03 | ✅ "Get a Ride" pre-fills destination; "Book a Tour" lists tours containing the spot. Entry fee shown as info only. |
 | 14 | Explorer Map | `/tourist/map` | `catalog.mapPins` | D-03 | ✏️ **No live driver pins** (rotation, not proximity; location privacy). Show spots, resorts, terminal. "Go Now" → book ride to that spot. |
@@ -25,8 +25,8 @@ Legend: ✅ use as designed · ✏️ adapt · ⛔ remove for MVP
 | 11 | Resort Rooms | `/tourist/resorts/[id]/rooms` | `resorts.rooms`, `resortBookings.request` | D-08 | ✏️ "Select" → **Request booking** (pilot) with optional "Add driver pick-up". Non-verified → inquiry form. |
 | 12 | Resort Reviews | `/tourist/resorts/[id]/reviews` | `reviews.forResort` | D-08 | ✅ Only guests with completed bookings can review (show "Verified stay"). "Helpful"/"Report" ✅. |
 | 13 | Driver Profile | `/tourist/drivers/[id]` | `drivers.publicProfile` | D-12 | ✏️ "Request Ride with Ricardo" → **Rebook**: offered to him first only if checked in, otherwise normal rotation (needs TODA OK). No phone number shown. |
-| 18 | Notifications | `/tourist/updates` (tab Updates) | `notifications.mine` | D-03 | ✅ Tabs All/Bookings/Promotions/System. Promotions minimal in demo. |
-| 19 | Profile & Settings | `/tourist/profile` | `me.profile` | D-02 | ✏️ "Wallet Balance" → **"Credit"** (from cancellations/promos only); remove top-up "+" button. Add Emergency contacts, Language. Dark mode toggle hidden until dark tokens exist. |
+| 18 | Notifications | `/tourist/updates` (bell on Home; a tab for drivers and guides) | `notifications.mine` | D-03 | ✅ Tabs All/Bookings/Promotions/System. Promotions minimal in demo. |
+| 19 | Profile & Settings | `/tourist/profile` (tab Account, every role) | `me.profile` | D-02 | ✏️ "Wallet Balance" → **"Credit"** (from cancellations/promos only); remove top-up "+" button. Add Emergency contacts, Language. Dark mode toggle hidden until dark tokens exist. |
 
 ## Driver (mobile)
 
