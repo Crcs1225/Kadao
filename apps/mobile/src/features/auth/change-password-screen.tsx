@@ -37,8 +37,10 @@ export function ClerkChangePasswordScreen() {
       await user!.updatePassword({ ...(hasPassword ? { currentPassword: current } : {}), newPassword, signOutOfOtherSessions: true });
       return null;
     } catch (e) {
-      const code = (e as { errors?: { code?: string }[] }).errors?.[0]?.code;
-      if (code === 'form_password_incorrect') return 'The current password is wrong.';
+      const first = (e as { errors?: { code?: string; meta?: { paramName?: string } }[] }).errors?.[0];
+      const code = first?.code;
+      // Clerk names the field, not the problem, when the current password is wrong.
+      if (code === 'form_password_incorrect' || (code === 'form_password_validation_failed' && first?.meta?.paramName === 'current_password')) return 'The current password is wrong.';
       if (code === 'session_reverification_required') return 'For your safety, sign out, sign in again, then change the password.';
       return clerkErrorText(e);
     }
