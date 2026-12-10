@@ -1,5 +1,9 @@
 import { MAP_STYLE_URL } from "@kadao/ui";
-import { Map as LibreMap, NavigationControl, type MapOptions } from "maplibre-gl";
+import { Map as LibreMap, NavigationControl, setWorkerUrl, type MapOptions } from "maplibre-gl";
+
+// MapLibre reads map data and lines in a worker, which it looks for next to its own file. The build renames
+// that file, so the worker is published as its own asset; without it only pins show.
+setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
 
 /** Longitude first, as MapLibre wants it. */
 export const BOLINAO: [number, number] = [119.848, 16.365];

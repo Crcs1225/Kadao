@@ -71,7 +71,8 @@ export function RidePlaceMap({ pickup, dropoff, onPickup, onDropoff, disabled, i
       }
       const name = stopNumber ? `Stop ${stopNumber}: ${place.name}` : role ? `${role}: ${place.name}` : place.name;
       const label = document.createElement("div");
-      const popup = new Popup({ offset: 16, maxWidth: "260px" }).setDOMContent(label);
+      const popup = new Popup({ offset: 16, maxWidth: "260px", className: "z-10" }).setDOMContent(label);
+      label.className = "pr-3 font-sans";
       const title = document.createElement("strong");
       title.textContent = landmark ? `${name} (${landmark})` : name;
       const directions = document.createElement("a");
@@ -91,13 +92,19 @@ export function RidePlaceMap({ pickup, dropoff, onPickup, onDropoff, disabled, i
         action.addEventListener("click", () => { popup.remove(); select(place.id); });
         label.append(action);
       }
-      const dot = document.createElement("button");
-      dot.type = "button";
+      // Not a <button>: the map opens the popup on a tap, and a button would also click on Enter.
+      const dot = document.createElement("div");
+      dot.setAttribute("role", "button");
       dot.title = name;
       dot.setAttribute("aria-label", name);
-      dot.className = `flex items-center justify-center rounded-full border-[3px] border-white p-0 text-xs font-bold text-white shadow-md ${role || stopNumber ? "z-10 bg-primary" : "bg-slate-600"} ${stopNumber ? "size-7" : role ? "size-5" : "size-4"}`;
+      dot.className = `flex cursor-pointer items-center justify-center rounded-full border-[3px] border-white text-xs font-bold text-white shadow-md ${role || stopNumber ? "z-10 bg-primary" : "bg-slate-600"} ${stopNumber ? "size-7" : role ? "size-5" : "size-4"}`;
       if (stopNumber) dot.textContent = String(stopNumber);
       const pin = new Marker({ element: dot }).setLngLat(position).setPopup(popup).addTo(view);
+      dot.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        pin.togglePopup();
+      });
       pins.push(pin);
       if (place.id === focusedStop) pin.togglePopup();
     }
