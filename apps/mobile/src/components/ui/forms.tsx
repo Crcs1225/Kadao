@@ -98,9 +98,9 @@ export function Segmented<T extends string | number>({ options, value, disabled,
   return (
     <View accessibilityRole="tablist" className="flex-row rounded-full bg-cream p-1">
       {options.map(({ id, label, Icon }) => (
-        <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: id === value, disabled }} disabled={disabled} onPress={() => { if (id !== value) onChange(id); }} className={cn('min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-full px-2', id === value && 'bg-white shadow-soft')}>
+        <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: id === value, disabled }} disabled={disabled} onPress={() => { if (id !== value) onChange(id); }} className={cn('min-h-11 flex-1 flex-row items-center justify-center gap-1 rounded-full px-1', id === value && 'bg-white shadow-soft')}>
           {Icon ? <Icon size={15} color={id === value ? colors.primary : colors.muted} /> : null}
-          <Text weight="bold" numberOfLines={1} className={cn('text-sm', id === value ? 'text-primary' : 'text-muted')}>{label}</Text>
+          <Text weight="bold" numberOfLines={1} className={cn(Icon ? 'text-xs' : 'text-sm', id === value ? 'text-primary' : 'text-muted')}>{label}</Text>
         </Pressable>
       ))}
     </View>

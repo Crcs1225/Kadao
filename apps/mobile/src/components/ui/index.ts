@@ -5,6 +5,7 @@ export * from './forms';
 export * from './illustrations';
 export * from './layout';
 export * from './menu';
+export * from './month-calendar';
 export * from './motion';
 export * from './photos';
 export * from './status-screens';

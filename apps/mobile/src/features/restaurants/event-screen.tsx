@@ -7,9 +7,10 @@ import { Alert, Linking, View } from 'react-native';
 
 import { PayMethodChips, payMethodName, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
-import { Badge, Button, Card, DayPicker, ErrorText, Header, Input, Label, Loading, Screen, Text, TimePicker } from '@/components/ui';
+import { Badge, Button, Card, ErrorText, Header, Input, Label, Loading, MonthCalendar, Screen, Text, TimePicker } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
+import { addDays } from '@/lib/stay-dates';
 import { clockLabel, manilaToday } from '@/lib/time';
 import { ChatButton } from '@/features/chat/chat-button';
 
@@ -115,9 +116,10 @@ const DAY = 86_400_000;
 /** Ask a restaurant to host an event in its space; opens the inquiry once sent. */
 export function EventInquiryForm({ restaurantId, name, capacity }: { restaurantId: Id<'restaurants'>; name: string; capacity: number }) {
   const request = useKeyedMutation(api.restaurantEvents.request);
-  // From 2 days ahead (the place needs at least a day), for 4 weeks.
-  const [days] = useState(() => Array.from({ length: 28 }, (_, i) => manilaToday(Date.now() + (i + 2) * DAY)));
-  const [date, setDate] = useState(days[5]!);
+  // From 2 days ahead (the place needs at least a day), for about 6 months.
+  const [first] = useState(() => manilaToday(Date.now() + 2 * DAY));
+  const lastDay = addDays(first, 175);
+  const [date, setDate] = useState(() => addDays(first, 5));
   const [time, setTime] = useState('17:00');
   const [guests, setGuests] = useState('20');
   const [occasion, setOccasion] = useState('');
@@ -132,7 +134,7 @@ export function EventInquiryForm({ restaurantId, name, capacity }: { restaurantI
       <Label>Event place inquiry</Label>
       <Text className="text-sm text-muted">{name} hosts up to {capacity} guests. Ask first: the place answers with its terms, and a deposit if it wants one.</Text>
       <Input placeholder="Occasion, e.g. Birthday dinner" value={occasion} onChangeText={setOccasion} maxLength={80} accessibilityLabel="Occasion" />
-      <DayPicker days={days} value={date} onChange={setDate} />
+      <Card><MonthCalendar min={first} max={lastDay} start={date} onPress={setDate} /></Card>
       <TimePicker value={time} onChange={setTime} />
       <Input placeholder={`Guests (2 to ${capacity})`} value={guests} onChangeText={setGuests} keyboardType="number-pad" accessibilityLabel="Guests" />
       <Input placeholder="Message (optional): food, setup, budget…" value={message} onChangeText={setMessage} maxLength={1000} multiline accessibilityLabel="Message" />

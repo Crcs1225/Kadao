@@ -54,7 +54,8 @@ describe("restaurant services: pickup, delivery and events", () => {
     const k = await find(t, "Kubo sa Dagat");
     await expect(owner.mutation(api.restaurants.updateHours, { hours: { open: "21:00", close: "10:00", closedDays: [] } })).rejects.toThrow(/invalid_opening_hours/);
     // Open every day except the visit's weekday: the order is refused.
-    const v = visit(26);
+    // Noon: the test also runs late at night, when no opening hours could hold the visit.
+    const v = { ...visit(26), time: "12:00" };
     const weekday = new Date(`${v.date}T00:00:00Z`).getUTCDay();
     await owner.mutation(api.restaurants.updateHours, { hours: { open: "00:00", close: "23:59", closedDays: [weekday] } });
     expect((await t.query(api.restaurants.get, { tenantSlug: "bolinao", restaurantId: k.restaurantId }))?.hours).toMatchObject({ closedDays: [weekday] });

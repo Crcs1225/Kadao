@@ -5,7 +5,7 @@ import { UserRoundPen } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, EmptyState, ErrorText, Input, Label, Loading, MenuRow, Screen, TabHeader, Text } from '@/components/ui';
+import { Badge, Button, CalendarLegend, Card, EmptyState, ErrorText, Input, Label, Loading, MenuRow, MonthCalendar, Screen, TabHeader, Text } from '@/components/ui';
 import { AccountPage, MenuGroup } from '@/features/account/account-page';
 import { useSession } from '@/lib/auth';
 import { errorMessage, peso } from '@/lib/format';
@@ -16,7 +16,6 @@ import { openWebPage } from '@/lib/web';
 
 type Request = { kind: 'hourly'; hours: number; photoAddOn: boolean } | { kind: 'fullDay' };
 const requestLabel = (r: Request) => (r.kind === 'fullDay' ? 'Full day' : `${r.hours} hour${r.hours === 1 ? '' : 's'}${r.photoAddOn ? ' + photos' : ''}`);
-const dayLabel = new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', weekday: 'short', day: 'numeric' });
 const longDay = new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 const fmtDay = (date: string, f = longDay) => f.format(new Date(`${date}T00:00:00Z`));
 
@@ -137,10 +136,17 @@ export function GuideCalendarScreen() {
         <Text className="text-sm text-muted">Tap a day to open or close it. Tourists can only request open days; booked days stay booked.</Text>
         <ErrorText>{error}</ErrorText>
         {d === undefined ? <Loading /> : d === null ? <EmptyState title="Finish your guide sign-up first" body="Add your certificate and profile on the Kadao website." /> : (
-          <Card className="flex-row flex-wrap gap-2">
-            {d.calendar.slice(0, 28).map((c) => (
-              <Chip key={c.date} label={`${fmtDay(c.date, dayLabel)}${c.state === 'booked' ? ' · booked' : ''}`} selected={c.state !== 'off'} disabled={c.state === 'booked' || busy} onPress={() => change(c.date, c.state === 'off')} />
-            ))}
+          <Card className="gap-4">
+            <MonthCalendar
+              min={d.calendar[0]!.date}
+              max={d.calendar.at(-1)!.date}
+              mark={(day) => {
+                const state = d.calendar.find((c) => c.date === day)?.state;
+                return state === 'booked' ? { look: 'booked', off: true, note: 'booked' } : state === 'available' ? { look: 'open', note: 'open' } : { note: 'closed' };
+              }}
+              onPress={(day) => { if (!busy) change(day, d.calendar.find((c) => c.date === day)?.state === 'off'); }}
+            />
+            <CalendarLegend items={[{ look: 'open', label: 'Open' }, { look: 'booked', label: 'Booked' }, { look: 'off', label: 'Closed' }]} />
           </Card>
         )}
       </View>
