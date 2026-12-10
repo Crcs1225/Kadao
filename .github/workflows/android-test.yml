@@ -37,7 +37,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
       - run: npm install -g npm@11.6.1
       - run: npm ci
       - name: Name it Kadao Test
