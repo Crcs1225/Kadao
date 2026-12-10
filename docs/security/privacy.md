@@ -15,6 +15,7 @@ The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm 
 | Driver payout account (GCash, Maya or bank) | Drivers | Weekly pay | Self (last 4 digits); admins who pay drivers; hidden in the data console | While active; on past payments 10 years (confirm) |
 | Mobile number and ride notice text, sent by SMS | People without the phone app | Ride updates | Semaphore (SMS provider), once switched on | Per the provider; confirm before switching it on |
 | Email address and notice text, sent by email (an SOS notice has the person's name and mobile number) | People without the phone app; staff | Booking news, staff alerts | Resend (email provider); the address is hidden in the data console | Sent emails are deleted from Kadao after 7 days (daily job); per the provider on its side |
+| Rides kept on the phone for no signal: names, phone numbers, plate, places, trip code (passenger only), the emergency contact, and steps and SOS not sent yet | Tourists, drivers | Run a trip and ask for help without signal | The person on that phone (encrypted phone storage) | Until signed out; steps and SOS until the server answered |
 | License and OR/CR numbers and expiry dates | Drivers | Verification | Admin; hidden in the data console | While active + 3 years |
 | Guide certificate | Guides | Verification | Admin | While active + 3 years |
 | Business permit | Resorts | Verification tier | Admin; LGU viewer | While active + 3 years |

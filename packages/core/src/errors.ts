@@ -146,6 +146,7 @@ const MESSAGES: Record<string, string> = {
   invalid_emergency_numbers: "Give each number its own name (2 to 60 letters) and a phone number of 3 to 13 digits. Up to 12 numbers.",
   invalid_event_deposit: "Enter the deposit in pesos (₱0 to ₱100,000).",
   invalid_event_guests: "Enter the number of guests.",
+  invalid_event_id: "Something went wrong on this phone. Please try again.",
   invalid_event_time: "Pick a date at least a day ahead and within the next 6 months.",
   invalid_extras: "Check the extras: waiting is for two-way rides, overtime and extra km for day tours, and something must be charged.",
   invalid_group_size: "Group size must be between 1 and 20.",

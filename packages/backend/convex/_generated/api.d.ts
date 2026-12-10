@@ -84,6 +84,7 @@ import type * as sms from "../sms.js";
 import type * as stayRefunds from "../stayRefunds.js";
 import type * as touristDrivers from "../touristDrivers.js";
 import type * as tours from "../tours.js";
+import type * as tripSync from "../tripSync.js";
 import type * as users from "../users.js";
 import type * as weeklyReport from "../weeklyReport.js";
 
@@ -170,6 +171,7 @@ declare const fullApi: ApiFromModules<{
   stayRefunds: typeof stayRefunds;
   touristDrivers: typeof touristDrivers;
   tours: typeof tours;
+  tripSync: typeof tripSync;
   users: typeof users;
   weeklyReport: typeof weeklyReport;
 }>;

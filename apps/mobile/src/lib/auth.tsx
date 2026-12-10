@@ -4,12 +4,13 @@ import { ConvexAuthProvider, useAuthActions } from '@convex-dev/auth/react';
 import { api } from '@kadao/backend/api';
 import { ConvexProviderWithClerk } from 'convex/react-clerk';
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-import { LaunchScreen } from '@/components/ui';
+import { forgetKit } from '@/features/offline/kit';
+import { StartScreen } from '@/features/offline/start-screen';
 
-import { convex } from './convex';
+import { convex, reachable } from './convex';
 
 /**
  * Two kinds of accounts (R-16): the website's email and Google accounts (Clerk), and Kadao usernames for
@@ -57,7 +58,7 @@ const remember = async (clerk: boolean) => {
 
 function KadaoSession({ children }: { children: ReactNode }) {
   const { signOut } = useAuthActions();
-  const value = useMemo<Session>(() => ({ via: 'kadao', signOut: async () => { await signOut(); }, retry: () => {} }), [signOut]);
+  const value = useMemo<Session>(() => ({ via: 'kadao', signOut: async () => { await forgetKit(); await signOut(); }, retry: () => {} }), [signOut]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
@@ -76,6 +77,25 @@ function KadaoBackend({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Clerk's tokens last a minute. Without signal a new one cannot be fetched, and Convex would take that as signed out
+ * and send the person to the sign-in page in the middle of a ride. So this waits for signal instead.
+ */
+function useSteadyAuth() {
+  const auth = useAuth();
+  const { getToken } = auth;
+  const steady = useCallback<typeof getToken>(async (options) => {
+    for (;;) {
+      const token = await getToken(options).catch(() => null);
+      if (token) return token;
+      // The server answers, so this is not about signal: ask once more, then believe it.
+      if (await reachable()) return await getToken(options).catch(() => null);
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+    }
+  }, [getToken]);
+  return useMemo(() => ({ ...auth, getToken: steady }), [auth, steady]);
+}
+
 function ClerkBackend({ children }: { children: ReactNode }) {
   const clerk = useClerk();
   const { user } = useUser();
@@ -88,12 +108,13 @@ function ClerkBackend({ children }: { children: ReactNode }) {
     clerkName,
     signOut: async () => {
       await remember(false);
+      await forgetKit();
       await clerk.signOut();
     },
     retry: () => setAttempt((n) => n + 1),
   }), [clerk, clerkName]);
   return (
-    <ConvexProviderWithClerk key={attempt} client={convex} useAuth={useAuth}>
+    <ConvexProviderWithClerk key={attempt} client={convex} useAuth={useSteadyAuth}>
       <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
     </ConvexProviderWithClerk>
   );
@@ -104,7 +125,7 @@ function ChooseBackend({ children }: { children: ReactNode }) {
   const [waitForClerk, setWaitForClerk] = useState<boolean | null>(null);
   useEffect(() => { void lastWasClerk().then(setWaitForClerk); }, []);
   if (isLoaded && isSignedIn) return <ClerkBackend>{children}</ClerkBackend>;
-  if (waitForClerk === null || (waitForClerk && !isLoaded)) return <LaunchScreen />;
+  if (waitForClerk === null || (waitForClerk && !isLoaded)) return <StartScreen />;
   return <KadaoBackend>{children}</KadaoBackend>;
 }
 

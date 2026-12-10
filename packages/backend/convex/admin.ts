@@ -666,7 +666,7 @@ export const activeSos = query({
     return await Promise.all(rows.map(async (row) => {
       const person = await ctx.db.get("profiles", row.profileId);
       return {
-        id: row._id, time: row._creationTime, bookingId: row.bookingId, name: person?.name ?? "Kadao user",
+        id: row._id, time: row._creationTime, pressedAt: row.pressedAt ?? null, bookingId: row.bookingId, name: person?.name ?? "Kadao user",
         // Who to call: the person's own mobile and the emergency contact they saved on their account.
         phone: person?.phone ?? null, emergencyContact: person?.emergencyContact ?? null,
         lat: row.lat, lng: row.lng,

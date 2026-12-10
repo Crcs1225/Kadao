@@ -30,7 +30,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
 
 type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHome>>>;
-type Trip = NonNullable<Home["trip"]>;
+type Trip = Omit<NonNullable<Home["trip"]>, "codeCheck">;
 type Offer = NonNullable<Home["offer"]>;
 
 /** A pending application or a suspension gets an explanation instead of the dashboard (as in the app). */

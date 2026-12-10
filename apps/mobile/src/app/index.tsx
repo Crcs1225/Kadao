@@ -3,7 +3,8 @@ import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { Button, LaunchScreen, MessageScreen } from '@/components/ui';
+import { Button, MessageScreen } from '@/components/ui';
+import { StartScreen } from '@/features/offline/start-screen';
 import { linkProfile } from '@/features/auth/pending-name';
 import { WorkScreen } from '@/features/updates/work-screen';
 import { useClerkName, useSession } from '@/lib/auth';
@@ -36,17 +37,17 @@ export default function Index() {
   }
 
   if (isLoading || (isAuthenticated && !profile)) {
-    return <LaunchScreen />;
+    return <StartScreen />;
   }
   if (!isAuthenticated && via === 'clerk') {
     // Signed in to the website account, but the backend did not accept it yet (often no signal).
     return (
-      <MessageScreen title="Can't open your account" actions={<>
+      <StartScreen><MessageScreen title="Can't open your account" actions={<>
         <Button title="Try again" onPress={retry} />
         <Button title="Sign out" variant="outline" onPress={() => void signOut()} />
       </>}>
         Check your connection and try again. If it keeps happening, write to support@kadao.app.
-      </MessageScreen>
+      </MessageScreen></StartScreen>
     );
   }
   if (!isAuthenticated) return <Redirect href="/sign-in" />;

@@ -2,7 +2,10 @@ import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+
+import { afterSteps, currentTrip } from '@kadao/core';
+import { useWaiting } from '@/features/offline/outbox';
 
 import { errorMessage } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
@@ -13,12 +16,28 @@ import { OfferSheet } from './offer-sheet';
 const TrackingContext = createContext<TrackingState>('off');
 export const useDriverTracking = () => useContext(TrackingContext);
 
-/** The approved driver's live state; null while the account is not approved, undefined while loading. */
+/**
+ * The approved driver's live state; null while the account is not approved, undefined while loading. Steps still
+ * waiting for signal are already in it: a started trip is under way, an ended one is over, and the next booked ride
+ * takes its place an hour before pickup.
+ */
 export function useDriverHome() {
   const account = useQuery(api.dispatch.driverAccount, {});
   const approved = account?.status === 'approved';
   const home = useQuery(api.dispatch.driverHome, approved ? { onDate: manilaToday() } : 'skip');
-  return account === undefined ? undefined : approved ? home : null;
+  const waiting = useWaiting();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const shown = useMemo(() => {
+    if (!home) return home;
+    const trips = afterSteps([...(home.trip ? [home.trip] : []), ...home.upcoming], waiting);
+    const trip = currentTrip(trips, (x) => x.charter?.pickupAt ?? null, now);
+    return { ...home, trip, upcoming: trips.filter((x) => x !== trip) };
+  }, [home, waiting, now]);
+  return account === undefined ? undefined : approved ? shown : null;
 }
 
 /**

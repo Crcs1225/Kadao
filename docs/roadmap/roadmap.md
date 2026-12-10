@@ -20,7 +20,7 @@ What each role can do: [features](../product/features.md). What is left before t
 | 3 | Phone sign-in with the website's accounts (R-16) | Code | Tourists cannot use the phone app without it |
 | 4 | A test build on real phones (R-02): GPS, push, offer sound, battery | Code + owner | Cannot be tested any other way |
 | 5 | Call the local emergency numbers and enter them in Admin → Settings (R-20) | Owner | Only 911 is listed today |
-| 6 | Trips that keep working without signal (R-17) | Code | Some Bolinao spots have no signal |
+| 6 | Test a trip at a real no-signal spot (R-17, built 2026-12-11) | Code + owner | Some Bolinao spots have no signal |
 | 7 | Practice run in Bolinao: 10 bookings with real drivers, one cancellation, one SOS | Both | Last check before real tourists |
 | 8 | Pilot: 15–20 drivers for a month, then Gate 1 | Both | — |
 

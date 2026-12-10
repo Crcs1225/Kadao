@@ -17,7 +17,7 @@ const SLOW_MS = 8_000;
 const OFFLINE_MS = 4_000;
 
 /** True once `on` has stayed true for `ms`. */
-function useAfter(on: boolean, ms: number) {
+export function useAfter(on: boolean, ms: number) {
   const [after, setAfter] = useState(false);
   useEffect(() => {
     if (!on) return;
