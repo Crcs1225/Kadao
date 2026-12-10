@@ -1,7 +1,7 @@
 import { api } from '@kadao/backend/api';
 import { useConvex, useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Bell, Download, Heart, Trash2, UserRound, Wallet } from 'lucide-react-native';
+import { Bell, Download, Heart, Trash2, Wallet } from 'lucide-react-native';
 import { Alert, Share, View } from 'react-native';
 
 import { Card, IconTile, Label, MenuRow, Text } from '@/components/ui';
@@ -41,7 +41,6 @@ export function TouristAccountScreen() {
         </View>
       </Card>
       <MenuGroup title={t('My Kadao')}>
-        <MenuRow Icon={UserRound} tone="primary" label={t('Account details and emergency contact')} onPress={() => router.push('/tourist/account')} />
         <MenuRow Icon={Wallet} tone="warning" label={t('Wallet and cash-out')} onPress={() => router.push('/tourist/wallet')} />
         <MenuRow Icon={Heart} tone="pink" label={t('Favorites')} onPress={() => router.push('/tourist/favorites')} />
         <MenuRow Icon={Bell} tone="primary" label={t('Notifications')} onPress={() => router.push('/tourist/updates')} />

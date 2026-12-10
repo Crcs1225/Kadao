@@ -7,6 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
+import { driverPhotoUrl } from "./lib/driverPhoto";
 import { addRefunds, cancelReturnLeg, NO_REFUND, notify, refundRide, refundSentence, withdrawOffers, type RideRefund } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, confirmedTooLate, pickupDayFor, startDispatch, dispatchAreaFor, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
 import { dispatchWaiting, DRIVER_VEHICLE, giveTripBack, isBookedCharter, leaveLines, manilaWhen, notifyDriver, offerFrom, offerNext, recordDriverStrike } from "./lib/dispatch";
@@ -588,7 +589,7 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
         /** For the tourist to call or text their driver, only while the ride is on (decided 2026-12-08). */
         phone: b.status === "accepted" || b.status === "in_progress" ? p.phone : null,
         rating: d.rating, tripCount: d.tripCount, demoPortrait: d.demoPortrait ?? false,
-        photoUrl: d.photoId ? await ctx.storage.getUrl(d.photoId) : null,
+        photoUrl: await driverPhotoUrl(ctx, d),
       };
     }
   }

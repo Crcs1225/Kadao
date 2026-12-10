@@ -19,3 +19,4 @@ export * from "./driverPayouts";
 export * from "./driverPapers";
 
 export * from "./tripTracking";
+export * from "./partners";

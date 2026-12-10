@@ -3,7 +3,6 @@ import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { cleanDriverDetails, driverDetailsArgs } from "./lib/driverDetails";
 
-import { components } from "./_generated/api";
 import { env, mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
@@ -20,6 +19,7 @@ import { DISPUTE_CATEGORIES, REPORT_CATEGORIES } from "./safety";
 import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { addNotification } from "./lib/notifications";
+import { createUsernameAccount } from "./lib/usernameAccount";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -369,30 +369,9 @@ export const createDriverAccount = mutation({
   returns: v.id("drivers"),
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "verification:manage");
-    const username = args.username.trim().toLowerCase();
-    const name = args.name.trim();
     const details = cleanDriverDetails(args);
-    if (!/^[a-z0-9_]{3,32}$/.test(username) || !name || name.length > 80 ||
-        args.password.length < 12 || args.password.length > 72) {
-      throw new ConvexError({ code: "invalid_driver_account" });
-    }
-
-    const reserved = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", username)).first();
-    const existing = await ctx.runQuery(components.authUsername.public.getUserIdByUsername, { username });
-    if (reserved || existing) throw new ConvexError({ code: "driver_username_taken" });
-
-    const userId = await ctx.db.insert("users", {});
-    const handle = await ctx.runMutation(components.authUsername.public.setUsername, { userId, username });
-    if (!handle.success) throw new ConvexError({ code: "invalid_driver_account" });
-    const credential = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, {
-      userId, password: args.password, minimumLength: 12,
-    });
-    if (!credential.success) throw new ConvexError({ code: "invalid_driver_account" });
-
     const tenantId = admin.tenantId;
-    const profileId = await ctx.db.insert("profiles", {
-      tenantId, userId, username, name, phone: null, roles: ["driver"], activeRole: "driver", suspended: false,
-    });
+    const profileId = await createUsernameAccount(ctx, { tenantId, username: args.username, password: args.password, name: args.name, phone: null, role: "driver" });
     const driverId = await ctx.db.insert("drivers", {
       tenantId, profileId, ...details,
       status: "pending", hasSmartphone: args.hasSmartphone, yearsActive: 0, rating: 0, ratingCount: 0, tripCount: 0,

@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { optionalProfile, requirePermission } from "./lib/auth";
+import { driverPhotoUrl } from "./lib/driverPhoto";
 import { enabledServices } from "./lib/tenant";
 import { driverShortName } from "./touristDrivers";
 
@@ -105,7 +106,7 @@ export const list = query({
       const d = await ctx.db.get("drivers", id);
       const p = d && d.tenantId === me.tenantId && d.status === "approved" ? await ctx.db.get("profiles", d.profileId) : null;
       if (d && p && !p.suspended) {
-        drivers.push({ driverId: d._id, name: driverShortName(p.name), vehicle: d.vehicleDescription, rating: d.rating, photoUrl: d.photoId ? await ctx.storage.getUrl(d.photoId) : null });
+        drivers.push({ driverId: d._id, name: driverShortName(p.name), vehicle: d.vehicleDescription, rating: d.rating, photoUrl: await driverPhotoUrl(ctx, d) });
       }
     }
     return { items, drivers };

@@ -17,6 +17,7 @@ The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm 
 | License and OR/CR numbers and expiry dates | Drivers | Verification | Admin; hidden in the data console | While active + 3 years |
 | Guide certificate | Guides | Verification | Admin | While active + 3 years |
 | Business permit | Resorts | Verification tier | Admin; LGU viewer | While active + 3 years |
+| Photos of papers in an application (license, OR/CR, certificate, permit) and its answers | People who apply to work with Kadao | Verification | Admins only, through links that expire | Deleted 30 days after it was declined (daily job), at once when withdrawn or the account is deleted; approved: while active + 3 years |
 | Live trip location | Tourist, driver | Active trip only (on the driver's phone also with the screen off, with Android's "sharing your location" notice, decided 2026-12-08) | Counterpart of that trip | Deleted when the trip ends, or within 15 minutes of going stale |
 | SOS location | Tourist | SOS | SOS recipients, LGU, admin | 30 days |
 | Report / incident photos | Reporter | Safety, disputes | Handlers of that report | 2 years or case closure + 1 year |

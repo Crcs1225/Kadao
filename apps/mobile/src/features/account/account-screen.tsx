@@ -4,8 +4,11 @@ import { ConvexError } from 'convex/values';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, ErrorText, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
+import { Button, DatePicker, ErrorText, Header, Input, Label, Loading, Screen, Text, TextButton } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
+import { manilaToday } from '@/lib/time';
+
+import { ProfilePhoto } from './profile-photo';
 
 type Form = {
   name: string; phone: string; birthday: string;
@@ -15,12 +18,15 @@ type Form = {
 const FIELD_HELP: Record<string, string> = {
   name: 'Enter your name (2 to 80 letters).',
   phone: 'Enter a Philippine mobile number, e.g. 0917 123 4567.',
-  birthday: 'Enter your birthday as YYYY-MM-DD (13 or older).',
+  birthday: 'Choose your birthday (13 or older).',
   address: 'Enter the city and province.',
   emergencyContact: "Enter the contact's name and Philippine mobile number.",
 };
 
-/** Name, mobile, birthday, address and the emergency contact Kadao calls after an SOS. */
+/** The youngest age allowed is 13. */
+const YEARS = Array.from({ length: 90 }, (_, i) => Number(manilaToday().slice(0, 4)) - 13 - i);
+
+/** Photo, name, mobile, birthday, address and the emergency contact Kadao calls after an SOS. */
 export function AccountScreen() {
   const details = useQuery(api.me.details, {});
   if (!details) return <Screen header={<Header title="Account details" />}><Loading /></Screen>;
@@ -65,10 +71,12 @@ function AccountForm({ initial }: { initial: Form }) {
   return (
     <Screen header={<Header title="Account details" />} footer={<Button title={saved ? 'Saved' : 'Save details'} loading={busy} onPress={() => void submit()} />}>
       <View className="gap-3 px-6">
+        <View className="items-center pb-2"><ProfilePhoto name={form.name} size={96} /></View>
         <Label>You</Label>
         <Input placeholder="Full name" value={form.name} onChangeText={set('name')} accessibilityLabel="Full name" />
         <Input placeholder="Mobile number" value={form.phone} onChangeText={set('phone')} keyboardType="phone-pad" accessibilityLabel="Mobile number" />
-        <Input placeholder="Birthday (YYYY-MM-DD, optional)" value={form.birthday} onChangeText={set('birthday')} accessibilityLabel="Birthday" />
+        <DatePicker label="Birthday (optional)" value={form.birthday} years={YEARS} onChange={set('birthday')} />
+        {form.birthday ? <TextButton title="Remove birthday" tone="muted" onPress={() => set('birthday')('')} /> : null}
         <Label className="mt-3">Home address (optional)</Label>
         <Input placeholder="Street" value={form.street} onChangeText={set('street')} accessibilityLabel="Street" />
         <Input placeholder="City" value={form.city} onChangeText={set('city')} accessibilityLabel="City" />

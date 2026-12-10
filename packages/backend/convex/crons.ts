@@ -33,4 +33,7 @@ crons.daily("remind driver papers", { hourUTC: 0, minuteUTC: 10 }, internal.driv
 // R-04: tell the admins about stuck rides, waiting QR payments, unanswered SOS and old serious reports.
 crons.interval("ops watch", { minutes: 10 }, internal.opsWatch.check, {});
 
+// Privacy: papers of applications that were not approved are deleted after 30 days.
+crons.daily("purge closed partner applications", { hourUTC: 20, minuteUTC: 0 }, internal.partners.purgeClosed, {});
+
 export default crons;

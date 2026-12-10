@@ -1,6 +1,7 @@
 export * from './bottom-nav';
 export * from './controls';
 export * from './data';
+export * from './date-picker';
 export * from './forms';
 export * from './illustrations';
 export * from './layout';

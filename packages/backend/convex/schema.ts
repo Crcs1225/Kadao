@@ -152,6 +152,9 @@ export const manualPaymentSubject = v.union(
   v.object({ kind: v.literal("event"), id: v.id("restaurantEvents") }),
 );
 
+/** Kinds of partner people can apply to be (PARTNER_KINDS in core). */
+export const partnerKind = v.union(v.literal("driver"), v.literal("guide"), v.literal("resort"), v.literal("restaurant"));
+
 export default defineSchema({
   /** Convex Auth user ids. App data lives in `profiles` (linked by `userId`). */
   users: defineTable({}),
@@ -295,6 +298,27 @@ export default defineSchema({
     .index("by_username", ["username"])
     .index("by_tenantId_and_activeRole", ["tenantId", "activeRole"])
     .index("by_tenantId_and_creditBalance", ["tenantId", "creditBalance"])
+    .index("by_tenantId", ["tenantId"]),
+
+  /** Someone asking to work with Kadao (partners.ts). The answers follow the form of their kind (core partners.ts). */
+  partnerApplications: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    kind: partnerKind,
+    status: v.union(v.literal("submitted"), v.literal("approved"), v.literal("rejected"), v.literal("withdrawn")),
+    values: v.record(v.string(), v.string()),
+    /** Photos of papers: private, admins only. */
+    files: v.array(v.object({ key: v.string(), fileId: v.id("_storage") })),
+    /** Why it was declined. The applicant reads it. */
+    note: v.optional(v.string()),
+    /** An admin made the account and filled in the form. */
+    byStaff: v.optional(v.boolean()),
+    decidedBy: v.optional(v.id("profiles")),
+    decidedAt: v.optional(v.number()),
+  })
+    .index("by_profileId", ["profileId"])
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_status_and_decidedAt", ["status", "decidedAt"])
     .index("by_tenantId", ["tenantId"]),
 
   drivers: defineTable({
@@ -1003,7 +1027,7 @@ export default defineSchema({
   mediaUploads: defineTable({
     storageId: v.id("_storage"),
     profileId: v.id("profiles"),
-    purpose: v.union(v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr")),
+    purpose: v.union(v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper")),
     expiresAt: v.number(),
   }).index("by_storageId", ["storageId"]).index("by_profileId", ["profileId"]).index("by_expiresAt", ["expiresAt"]),
 

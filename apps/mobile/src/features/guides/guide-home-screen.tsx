@@ -1,6 +1,7 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { useMutation, useQuery } from 'convex/react';
+import { router } from 'expo-router';
 import { UserRoundPen } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -50,8 +51,9 @@ export function GuideHomeScreen() {
       <View className="gap-4 px-6 pb-10">
         {d === undefined ? <Loading /> : d === null ? (
           <Card className="gap-1">
-            <Text weight="bold">Finish your guide sign-up on the website</Text>
-            <Text className="text-sm text-muted">Add your tour guide certificate and profile on the Kadao website with this account. Kadao checks it before tourists can book you.</Text>
+            <Text weight="bold">Finish your guide sign-up</Text>
+            <Text className="mb-2 text-sm text-muted">Add your tour guide certificate and rate. Kadao checks it before tourists can book you.</Text>
+            <Button title="Fill in the guide form" onPress={() => router.push('/partner/guide')} />
           </Card>
         ) : (
           <>
