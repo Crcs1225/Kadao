@@ -75,7 +75,9 @@ export const emergencyNumbers = query({
   args: { tenantSlug: v.string() },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
-    return tenant.emergencyNumbers;
+    const saved = tenant.emergencyNumbers;
+    // 911 works nationwide: the SOS screen must never be empty, even before a town saves its own numbers.
+    return saved.some((n) => n.number.replace(/\D/g, "") === "911") ? saved : [{ label: "National emergency", number: "911", verified: true }, ...saved];
   },
 });
 

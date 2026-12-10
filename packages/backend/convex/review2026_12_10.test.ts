@@ -94,3 +94,13 @@ describe("driver papers and rides booked ahead", () => {
     expect(await offered(60)).toBe(true);
   });
 });
+
+describe("emergency numbers", () => {
+  it("always include 911, also in a town that saved none", async () => {
+    const t = await seededBackend();
+    const numbers = () => t.query(api.catalog.emergencyNumbers, { tenantSlug: "bolinao" });
+    expect((await numbers()).filter((n) => n.number === "911")).toHaveLength(1);
+    await t.run(async (ctx) => { await ctx.db.patch("tenants", (await ctx.db.query("tenants").first())!._id, { emergencyNumbers: [] }); });
+    expect(await numbers()).toEqual([{ label: "National emergency", number: "911", verified: true }]);
+  });
+});
