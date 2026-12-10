@@ -1,11 +1,11 @@
 import { api } from '@kadao/backend/api';
-import { useAuthActions } from '@convex-dev/auth/react';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { Button, LaunchScreen, MessageScreen } from '@/components/ui';
 import { linkProfile } from '@/features/auth/pending-name';
+import { useClerkName, useSession } from '@/lib/auth';
 import { errorMessage } from '@/lib/format';
 
 /** Entry gate: signed out → sign-in; signed in → the home of the active role. */
@@ -13,14 +13,15 @@ export default function Index() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const profile = useQuery(api.me.profile, isAuthenticated ? {} : 'skip');
   const ensureProfile = useMutation(api.me.ensureProfile);
-  const { signOut } = useAuthActions();
+  const { via, signOut, retry } = useSession();
+  const clerkName = useClerkName();
   const [linkError, setLinkError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isAuthenticated && profile === null && !linkError) {
-      linkProfile(ensureProfile).catch((e: unknown) => setLinkError(errorMessage(e)));
+      linkProfile(ensureProfile, clerkName).catch((e: unknown) => setLinkError(errorMessage(e)));
     }
-  }, [isAuthenticated, profile, ensureProfile, linkError]);
+  }, [isAuthenticated, profile, ensureProfile, linkError, clerkName]);
 
   if (linkError) {
     return (
@@ -35,6 +36,17 @@ export default function Index() {
 
   if (isLoading || (isAuthenticated && !profile)) {
     return <LaunchScreen />;
+  }
+  if (!isAuthenticated && via === 'clerk') {
+    // Signed in to the website account, but the backend did not accept it yet (often no signal).
+    return (
+      <MessageScreen title="Can't open your account" actions={<>
+        <Button title="Try again" onPress={retry} />
+        <Button title="Sign out" variant="outline" onPress={() => void signOut()} />
+      </>}>
+        Check your connection and try again. If it keeps happening, write to support@kadao.app.
+      </MessageScreen>
+    );
   }
   if (!isAuthenticated) return <Redirect href="/sign-in" />;
 

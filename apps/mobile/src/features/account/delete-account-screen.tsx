@@ -1,5 +1,4 @@
 import { api } from '@kadao/backend/api';
-import { useAuthActions } from '@convex-dev/auth/react';
 import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
@@ -7,13 +6,14 @@ import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Button, Card, Header, Input, Screen, Text } from '@/components/ui';
+import { useSession } from '@/lib/auth';
 import { errorMessage, messageForCode } from '@/lib/format';
 
 /** Delete the account (app store and Data Privacy Act): erases personal details and unlinks the sign-in. */
 export function DeleteAccountScreen() {
   const check = useQuery(api.me.deletionCheck, {});
   const remove = useMutation(api.me.deleteAccount);
-  const { signOut } = useAuthActions();
+  const { signOut } = useSession();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

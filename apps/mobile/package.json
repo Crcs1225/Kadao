@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@clerk/expo": "^4.17.8",
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@expo/ui": "~58.0.30",
     "@kadao/backend": "*",
@@ -11,8 +12,10 @@
     "convex": "^1.51.0",
     "expo": "~58.1.0",
     "expo-audio": "~58.0.12",
+    "expo-auth-session": "~58.0.20",
     "expo-blur": "~58.0.6",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
     "expo-device": "~58.0.5",
     "expo-font": "~58.0.12",
     "expo-glass-effect": "~58.0.6",
