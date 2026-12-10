@@ -24,3 +24,10 @@ export const gradients = {
 
 /** 135deg as start/end points for expo-linear-gradient. */
 export const diagonal = { start: { x: 0, y: 0 }, end: { x: 1, y: 1 } } as const;
+
+/**
+ * The map behind every live map: OpenStreetMap data from OpenFreeMap (free, also for business, no key; no
+ * promise that it is always up). Any MapLibre style can replace it without code changes:
+ * NEXT_PUBLIC_MAP_STYLE_URL on the website, EXPO_PUBLIC_MAP_STYLE_URL in the phone app.
+ */
+export const MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";

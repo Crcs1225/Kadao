@@ -9,7 +9,8 @@ import { Linking, View } from 'react-native';
 import { Badge, Button, Card, EmptyState, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { manilaToday } from '@/lib/time';
 
-import { TileMap, type MapPoint } from './tile-map';
+import { LiveMap } from '@/features/maps/live-map';
+import type { MapPin } from '@/features/maps/map-pin';
 
 const KITCHEN: Record<string, string> = { confirmed: 'Accepted', preparing: 'Preparing', cooking: 'Cooking', ready: 'Ready' };
 
@@ -24,22 +25,22 @@ export function LiveScreen() {
   }, []);
   if (live === undefined) return <Screen header={<Header title="Live" />}><Loading /></Screen>;
 
-  const points: MapPoint[] = [];
+  const points: MapPin[] = [];
   for (const r of live.rides) {
-    if (r.pickup) points.push({ ...r.pickup, color: colors.primary, label: 'Pickup' });
-    if (r.dropoff) points.push({ ...r.dropoff, color: '#3A86FF', label: 'Drop-off' });
-    if (isFreshPoint(r.driver, now)) points.push({ lat: r.driver!.lat, lng: r.driver!.lng, color: colors.success, label: r.driverName ?? 'Driver' });
+    if (r.pickup) points.push({ ...r.pickup, color: colors.primary, title: 'Pickup', id: `pickup-${r.bookingId}` });
+    if (r.dropoff) points.push({ ...r.dropoff, color: '#3A86FF', title: 'Drop-off', id: `dropoff-${r.bookingId}` });
+    if (isFreshPoint(r.driver, now)) points.push({ lat: r.driver!.lat, lng: r.driver!.lng, color: colors.success, title: r.driverName ?? 'Driver', id: `driver-${r.bookingId}` });
   }
   for (const d of live.deliveries) {
-    if (d.pin) points.push({ ...d.pin, color: '#3A86FF', label: 'You' });
-    if (isFreshPoint(d.rider, now)) points.push({ lat: d.rider!.lat, lng: d.rider!.lng, color: colors.success, label: d.riderName ?? 'Rider' });
+    if (d.pin) points.push({ ...d.pin, color: '#3A86FF', title: 'You', id: `you-${d.orderId}` });
+    if (isFreshPoint(d.rider, now)) points.push({ lat: d.rider!.lat, lng: d.rider!.lng, color: colors.success, title: d.riderName ?? 'Rider', id: `rider-${d.orderId}` });
   }
   const nothing = live.rides.length + live.deliveries.length + live.kitchen.length === 0;
 
   return (
     <Screen header={<Header title="Live" />}>
       <View className="gap-4 px-6">
-        {nothing ? <EmptyState title="Nothing happening right now" body="Rides, deliveries and food being prepared show here live." /> : <TileMap points={points} />}
+        {nothing ? <EmptyState title="Nothing happening right now" body="Rides, deliveries and food being prepared show here live." /> : <LiveMap pins={points} />}
         {live.rides.map((r) => (
           <Card key={r.bookingId} onPress={() => router.push({ pathname: '/tourist/booking/[bookingId]', params: { bookingId: r.bookingId } })} className="gap-1">
             <View className="flex-row items-center justify-between"><Text weight="bold" className="flex-1">{r.headline}</Text><Badge label={r.kind === 'tour' ? 'Tour' : 'Ride'} /></View>

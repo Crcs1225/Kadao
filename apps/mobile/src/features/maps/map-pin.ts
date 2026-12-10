@@ -1,0 +1,11 @@
+import type { TripPoint } from '@kadao/core';
+
+export type MapPin = { /** Stable: the pin moves when its position changes. */ id: string; title: string; color: string; lat: number; lng: number };
+
+export type LiveMapProps = {
+  pins: MapPin[];
+  /** Dashed line from the moving person to where they are heading. */
+  direction?: TripPoint[];
+  /** Keep this point in the middle until the person moves the map. */
+  follow?: TripPoint | null;
+};

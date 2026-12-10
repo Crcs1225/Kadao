@@ -167,7 +167,7 @@ What Kadao still needs besides the payment gateway (C-08). Code items are built 
 | R-17 | Trips and SOS that keep working without signal: save the trip on both phones, queue start, end and SOS, send them when signal returns ([offline design](../architecture/offline.md)) | Code | ☐ not started |
 | R-18 | Missing in the phone app, on the web already: "passenger did not show" (driver), and asking for and agreeing to waiting, overtime and extra km | Code | ✅ 2026-12-10: built for driver and passenger, in English and Filipino. Confirmed extras are now in the cash shown at the end of the trip |
 | R-20 | Local emergency numbers (MDRRMO, PNP, health unit). Production has none saved, so SOS lists only 911. Needs a small admin form, then the owner verifies and enters them | Code + owner (L-08) | ☐ |
-| R-22 | **Google Maps key for the Android app.** Without it the trip screens show the place names and "Open in Maps", but no map. Owner: a Google Cloud project with billing, a key limited to the Maps SDK for Android and `ph.kadao.app`. Then add it to the build and set `EXPO_PUBLIC_ANDROID_MAPS=true` | Owner + code | ☐ |
+| R-22 | **Free, open maps on the phone and the website** (owner, 2026-12-10): MapLibre with OpenStreetMap data from OpenFreeMap. No Google account or key. The map source is a setting (`MAP_STYLE_URL`) | Code | ◐ built. Left: see the map and a moving driver on an Android phone. OpenFreeMap does not promise to be always up: if it is down the pins still move. Places missing around Bolinao can be added at openstreetmap.org |
 
 **In the first month**
 

@@ -10,7 +10,8 @@ import { Linking } from 'react-native';
 
 import { Button, Card, Text } from '@/components/ui';
 
-import { TripMapView, type TripPin } from './trip-map-view';
+import { LiveMap } from '@/features/maps/live-map';
+import type { MapPin } from '@/features/maps/map-pin';
 
 type Point = { lat: number; lng: number };
 
@@ -130,7 +131,7 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
   if (trip === null) return null;
   const other = driver ? driverMap?.passenger : passengerMap?.driver;
   const updated = driver ? driverMap?.passenger?.at : passengerMap?.driver?.updatedAt;
-  const pins: TripPin[] = [];
+  const pins: MapPin[] = [];
   if (trip?.pickup && trip.status !== 'in_progress') pins.push({ ...trip.pickup, id: 'pickup', title: 'Pickup', color: '#6753c9' });
   if (trip?.dropoff && (driver || trip.status === 'in_progress')) pins.push({ ...trip.dropoff, id: 'destination', title: 'Destination', color: '#3a86ff' });
   const freshOther = other && updated !== undefined && now - updated < (driver ? LIVE_POINT_FRESH_MS : 45_000) ? other : null;
@@ -145,7 +146,7 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
   const navTarget = trip?.status === 'in_progress' ? trip?.dropoff : trip?.pickup;
   return <Card className="gap-3">
     <Text weight="bold" className="text-lg">{driver ? 'Live trip map' : leg.title}</Text>
-    <TripMapView key={leg.targetLabel} pins={pins} direction={driver ? undefined : leg.direction} follow={driver ? null : leg.position} />
+    <LiveMap key={leg.targetLabel} pins={pins} direction={driver ? undefined : leg.direction} follow={driver ? null : leg.position} />
     {!driver && leg.direction ? <Text className="text-xs text-muted">Dashed line shows the direction to {leg.targetLabel}.</Text> : null}
     <Text className="text-sm text-muted">
       {!driver && trip?.status === 'in_progress' && currentPosition ? 'Following your device location.' :
