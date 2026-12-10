@@ -15,6 +15,7 @@ import { ContactButtons } from "@/components/ui/contact-buttons";
 import { DashboardColumns, dashboardCard } from "@/components/ui/dashboard";
 
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
+import { chime } from "@/lib/chime";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
@@ -296,24 +297,7 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
   const open = seconds !== null && seconds > 0;
 
   useEffect(() => {
-    // A short two-note alert; browsers may block audio until the page has been clicked once.
-    try {
-      const AudioCtx = window.AudioContext;
-      const ctx = new AudioCtx();
-      [0, 0.25].forEach((t, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.frequency.value = i === 0 ? 880 : 1175;
-        gain.gain.setValueAtTime(0.15, ctx.currentTime + t);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(ctx.currentTime + t);
-        osc.stop(ctx.currentTime + t + 0.22);
-      });
-      setTimeout(() => void ctx.close(), 1000);
-    } catch {
-      // No audio available: the card itself is the alert.
-    }
+    chime();
     const title = document.title;
     document.title = "New offer · Kadao";
     return () => {

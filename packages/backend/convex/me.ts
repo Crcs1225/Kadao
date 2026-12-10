@@ -515,7 +515,7 @@ export const exportData = query({
       exportedAt: new Date().toISOString(),
       account: {
         username: me.username, name: me.name, phone: me.phone, roles: me.roles, birthday: me.birthday ?? null,
-        address: me.address ?? null, emergencyContact: me.emergencyContact ?? null, hasPhoto: me.photoId !== undefined,
+        address: me.address ?? null, emergencyContact: me.emergencyContact ?? null, alertEmail: me.alertEmail ?? null, hasPhoto: me.photoId !== undefined,
         createdAt: new Date(me._creationTime).toISOString(),
       },
       credit: { balance: await availableCredit(ctx, me._id), entries: mine(ledger) },

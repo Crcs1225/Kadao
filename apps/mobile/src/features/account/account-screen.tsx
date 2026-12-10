@@ -8,6 +8,7 @@ import { Button, DatePicker, ErrorText, Header, Input, Label, Loading, Screen, T
 import { errorMessage } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 
+import { AlertEmail } from './alert-email';
 import { ProfilePhoto } from './profile-photo';
 
 type Form = {
@@ -88,6 +89,7 @@ function AccountForm({ initial }: { initial: Form }) {
         <Input placeholder="Mobile number" value={form.contactPhone} onChangeText={set('contactPhone')} keyboardType="phone-pad" accessibilityLabel="Emergency contact mobile number" />
         {problems.map((p) => <Text key={p} className="text-sm text-danger">{FIELD_HELP[p] ?? 'Check your details.'}</Text>)}
         <ErrorText>{error}</ErrorText>
+        <View className="mt-3"><AlertEmail /></View>
       </View>
     </Screen>
   );

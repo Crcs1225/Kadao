@@ -10,13 +10,15 @@ import { Card } from "@/components/ui/card";
 import { Alert, btn, Pill } from "@/components/ui/console-ui";
 import { manilaDateTime } from "@/lib/format";
 
+import { AlertSettings } from "@/features/updates/alert-settings";
+
 import { input, LoadOlder, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
 
 const icons = { booking: Car, promotion: Tag, system: Bell };
 
-/** Notifications list. Business owners use it too (`bookingLinks` off: ride pages are the tourist's). */
-export function TouristUpdatesPage({ bookingLinks = true }: { bookingLinks?: boolean } = {}) {
+/** Notifications list. Partners and staff use it too (`bookingLinks` off: ride pages are the tourist's); `heading` off when the page has its own. */
+export function TouristUpdatesPage({ bookingLinks = true, heading = true }: { bookingLinks?: boolean; heading?: boolean } = {}) {
   const [type, setType] = useState<keyof typeof icons | "all">("all");
   const { results, status, loadMore } = usePaginatedQuery(api.notifications.page, { unreadOnly: false, type: type === "all" ? undefined : type }, { initialNumItems: 20 });
   const unread = useQuery(api.notifications.unreadCount, {});
@@ -39,13 +41,14 @@ export function TouristUpdatesPage({ bookingLinks = true }: { bookingLinks?: boo
 
   return (
     <div className="min-w-0 space-y-5">
-      <PageTitle title="Updates" actions={unread || failed ? (
+      {heading ? <PageTitle title="Updates" actions={unread || failed ? (
         <button type="button" className={btn.outline} disabled={pending} onClick={() => void retryMarkRead()}>
           {pending ? "Marking…" : "Mark all read"}
         </button>
       ) : null}>
         Booking activity, promotions, and safety notices.
-      </PageTitle>
+      </PageTitle> : null}
+      <AlertSettings browserAlerts={!bookingLinks} />
       <label className="block w-fit">
         <span className="sr-only">Filter updates by category</span>
         <select className={input} value={type} onChange={(event) => setType(event.target.value as typeof type)}>

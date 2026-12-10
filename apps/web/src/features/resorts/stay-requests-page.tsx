@@ -2,13 +2,14 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
+import { closedNote } from "@kadao/core";
 import { useAction, useMutation, usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { button, card, ErrorNote, input, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
-import { manilaToday, pesoExact } from "@/lib/format";
+import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { selectedPhotos } from "./stay-photos";
 import { Loading } from "@/components/ui/loading";
@@ -27,6 +28,8 @@ export function StayRequestsPage() {
             <p className="text-sm capitalize text-ink">{stay.completedAt !== null ? "completed" : stay.status} · {stay.roomName ?? "General inquiry"}</p>
             {stay.roomName && <p className="text-sm text-muted">{stay.checkIn} to {stay.checkOut}{stay.guests ? ` · ${stay.guests} guests` : ""}</p>}
             {stay.stayPrice && <p className="text-sm font-bold">{pesoExact(stay.stayPrice.total)}</p>}
+            {stay.closed ? <p className="rounded-input bg-warning-soft p-3 text-sm text-ink">{closedNote(stay.closed, stay.resortName)}{stay.closed.by === "partner" && stay.depositPaid ? " You get back everything you paid." : ""}</p> : null}
+            {stay.answerBy ? <p className="text-sm text-muted">The place has until {manilaDateTime(stay.answerBy)} to answer.</p> : null}
             {stay.reply && <p className="text-sm">{stay.reply}</p>}
             {stay.reviewStatus && <p className="text-sm text-muted">Review {stay.reviewStatus === "pending" ? "awaiting moderation" : stay.reviewStatus}.</p>}
             {stay.depositDue && stay.stayQuote ? <Link href={`/dashboard/checkout/stay/${stay._id}`} className={button.primary}>Pay deposit {pesoExact(stay.stayQuote.dueNow)}</Link> : null}

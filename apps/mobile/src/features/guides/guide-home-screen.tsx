@@ -6,13 +6,13 @@ import { UserRoundPen } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Badge, Button, CalendarLegend, Card, EmptyState, ErrorText, Input, Label, Loading, MenuRow, MonthCalendar, Screen, TabHeader, Text } from '@/components/ui';
+import { Badge, Button, CalendarLegend, Card, EmptyState, ErrorText, Input, Label, Loading, MenuRow, MonthCalendar, Screen, TabHeader, Text, TextButton } from '@/components/ui';
 import { AccountPage, MenuGroup } from '@/features/account/account-page';
 import { useSession } from '@/lib/auth';
 import { errorMessage, peso } from '@/lib/format';
 import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
-import { clockLabel, manilaToday } from '@/lib/time';
+import { clockLabel, manilaToday, whenLabel } from '@/lib/time';
 import { openWebPage } from '@/lib/web';
 
 type Request = { kind: 'hourly'; hours: number; photoAddOn: boolean } | { kind: 'fullDay' };
@@ -29,6 +29,9 @@ export function GuideHomeScreen() {
   const d = useQuery(api.guides.dashboard, { onDate: today });
   const respond = useMutation(api.guides.respond);
   const complete = useMutation(api.guides.complete);
+  const cancel = useMutation(api.guides.cancelByGuide);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [plans, setPlans] = useState<Record<string, string>>({});
@@ -86,6 +89,7 @@ export function GuideHomeScreen() {
                 <View key={r._id} className="gap-2 rounded-2xl bg-cream p-3">
                   <Text weight="bold">{fmtDay(r.date)} · {clockLabel(r.startTime)}</Text>
                   <Text className="text-sm text-muted">{r.touristFirstName} · {r.groupSize} {r.groupSize === 1 ? 'person' : 'people'} · {requestLabel(r.request)} · {peso(r.quote.total)} cash</Text>
+                  {r.answerBy ? <Text className="text-xs text-danger">Answer by {whenLabel(r.answerBy)}, or the request closes.</Text> : null}
                   {r.note ? <Text className="text-sm">“{r.note}”</Text> : null}
                   <Input placeholder="Your plan for the day (optional)" value={plans[r._id] ?? ''} onChangeText={(text) => setPlans((p) => ({ ...p, [r._id]: text }))} maxLength={500} multiline />
                   <View className="flex-row gap-2">
@@ -105,6 +109,15 @@ export function GuideHomeScreen() {
                   <Text weight="bold">{fmtDay(r.date)} · {clockLabel(r.startTime)}{r.date < today ? ' · to close' : ''}</Text>
                   <Text className="text-sm text-muted">{r.touristFirstName} · {r.groupSize} {r.groupSize === 1 ? 'person' : 'people'} · {requestLabel(r.request)} · collect {peso(r.quote.total)} in cash</Text>
                   {r.itinerary ? <Text className="text-sm">Plan: {r.itinerary}</Text> : null}
+                  {r.canCancel ? (cancelling === r._id ? (
+                    <View className="gap-2">
+                      <Input placeholder="Why you cancel (the tourist reads this)" accessibilityLabel="Why you cancel" value={reason} onChangeText={setReason} maxLength={300} multiline />
+                      <Button title="Cancel this tour" variant="danger" disabled={reason.trim().length < 3} loading={busy === `cancel-${r._id}`}
+                        onPress={() => void run(`cancel-${r._id}`, () => cancel({ guideBookingId: r._id as Id<'guideBookings'>, reason }))} />
+                      <Text className="text-xs text-muted">The tourist is told at once and the day closes in your calendar.</Text>
+                      <TextButton title="Keep the tour" tone="muted" onPress={() => setCancelling(null)} />
+                    </View>
+                  ) : <TextButton title="I can't make this tour" tone="muted" onPress={() => { setReason(''); setCancelling(r._id); }} />) : null}
                   <Button title="Tour done, cash received" variant="outline" loading={busy === `done-${r._id}`}
                     onPress={() => void run(`done-${r._id}`, () => complete({ guideBookingId: r._id as Id<'guideBookings'> }))} />
                 </View>

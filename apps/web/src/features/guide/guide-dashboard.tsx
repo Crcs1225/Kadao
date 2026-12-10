@@ -6,6 +6,7 @@ import { useMutation, useQuery } from "convex/react";
 import { BadgeCheck, CalendarDays, Clock3, MessageSquareReply, Star, Users } from "lucide-react";
 import { useState } from "react";
 
+import { CancelWithReason } from "@/components/ui/cancel-with-reason";
 import { DashboardColumns } from "@/components/ui/dashboard";
 
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
@@ -155,6 +156,7 @@ function RequestRow({ r }: { r: Booking }) {
       <p className="mt-1 text-sm text-muted">
         {requestLabel(r)} · <b className="text-ink">{pesoExact(r.quote.total)}</b> cash
       </p>
+      {r.answerBy ? <p className="mt-1 text-xs font-semibold text-warning">Answer by {manilaDateTime(r.answerBy)}, or the request closes.</p> : null}
       {r.note ? <p className="mt-2 rounded-xl bg-white p-2 text-sm text-ink">&ldquo;{r.note}&rdquo;</p> : null}
       <label className="mt-3 block">
         <span className="sr-only">Plan for the day (optional, sent when you accept)</span>
@@ -175,6 +177,7 @@ function RequestRow({ r }: { r: Booking }) {
 
 function Upcoming({ upcoming, today }: { upcoming: Booking[]; today: string }) {
   const complete = useMutation(api.guides.complete);
+  const cancel = useMutation(api.guides.cancelByGuide);
   const [error, setError] = useState<string | null>(null);
   return (
     <section className={card} aria-labelledby="upcoming">
@@ -208,6 +211,9 @@ function Upcoming({ upcoming, today }: { upcoming: Booking[]; today: string }) {
               ) : (
                 <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">Upcoming</span>
               )}
+              {b.canCancel ? (
+                <CancelWithReason label="Cancel tour" confirmLabel="Cancel this tour" note="The tourist is told at once and the day closes in your calendar." onCancel={(reason) => cancel({ guideBookingId: b._id as Id<"guideBookings">, reason })} />
+              ) : null}
             </li>
           ))}
         </ul>

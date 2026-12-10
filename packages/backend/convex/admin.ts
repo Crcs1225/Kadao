@@ -337,6 +337,23 @@ export const createSettingsVersion = mutation({
 // ───────────────────────── ride places ─────────────────────────
 
 /** Add a place tourists can pick for a ride (hotels, restaurants, landmarks). */
+/** The town's own emergency numbers on every SOS page. 911 is always shown first and is not saved here. */
+export const setEmergencyNumbers = mutation({
+  args: { numbers: v.array(v.object({ label: v.string(), number: v.string(), verified: v.boolean() })) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "queue_rules:edit");
+    const numbers = args.numbers.map((n) => ({ label: n.label.replace(/\s+/g, " ").trim(), number: n.number.replace(/\s+/g, " ").trim(), verified: n.verified }));
+    const digits = (s: string) => s.replace(/\D/g, "").length;
+    const bad = numbers.some((n) => n.label.length < 2 || n.label.length > 60 || !/^\+?[0-9 ()-]+$/.test(n.number) || digits(n.number) < 3 || digits(n.number) > 13);
+    const labels = new Set(numbers.map((n) => n.label.toLowerCase()));
+    if (bad || numbers.length > 12 || labels.size !== numbers.length) throw new ConvexError({ code: "invalid_emergency_numbers" });
+    await ctx.db.patch("tenants", me.tenantId, { emergencyNumbers: numbers });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "safety.emergency_numbers", entity: "tenants", entityId: me.tenantId, detail: numbers.map((n) => `${n.label}: ${n.number}${n.verified ? "" : " (not checked)"}`).join("; ") });
+    return null;
+  },
+});
+
 export const addRideCatalogPlace = mutation({
   args: {
     name: v.string(),

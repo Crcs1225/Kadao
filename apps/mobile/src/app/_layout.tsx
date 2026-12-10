@@ -21,6 +21,7 @@ import { BackendProvider } from '@/lib/auth';
 import { errorMessage } from '@/lib/format';
 import { LanguageProvider } from '@/lib/i18n';
 import { PushSetup } from '@/lib/push';
+import { EmergencyNumbersKeeper } from '@/features/safety/emergency-numbers';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -51,6 +52,7 @@ export default function RootLayout() {
       <LanguageProvider>
       <BackendProvider>
         <PushSetup />
+        <EmergencyNumbersKeeper />
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFF4F4' } }} />
         <OfflineBanner />

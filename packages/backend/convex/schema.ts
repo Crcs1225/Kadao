@@ -2,6 +2,9 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export const launchService = v.union(v.literal("rides"), v.literal("stays"), v.literal("restaurants"), v.literal("guides"), v.literal("tours"));
+/** The guide or place cancelled after accepting, or never answered (core requests.ts `Closed`). */
+const closed = v.object({ by: v.union(v.literal("partner"), v.literal("no_answer")), reason: v.optional(v.string()) });
+
 export const serviceAvailability = v.object({ rides: v.boolean(), stays: v.boolean(), restaurants: v.boolean(), guides: v.boolean(), tours: v.boolean() });
 
 /**
@@ -287,6 +290,11 @@ export default defineSchema({
     birthday: v.optional(v.string()),
     address: v.optional(v.object({ street: v.string(), city: v.string(), province: v.string() })),
     emergencyContact: v.optional(v.object({ name: v.string(), relationship: v.string(), phone: v.string() })),
+    /** Where notices are emailed when the sign-in is a username: confirmed with a code (email.ts). */
+    alertEmail: v.optional(v.string()),
+    alertEmailCheck: v.optional(v.object({ email: v.string(), code: v.string(), expiresAt: v.number(), tries: v.number(), since: v.number(), codes: v.number() })),
+    /** Codes sent since `since`, so one account cannot mail many addresses. */
+    alertEmailSent: v.optional(v.object({ since: v.number(), codes: v.number() })),
     /** Set when the person deleted their account: personal details were erased and the sign-in unlinked. */
     deletedAt: v.optional(v.number()),
     /** Kadao credit balance after the latest ledger entry (kept by appendCredit), for the staff balances list. */
@@ -619,6 +627,7 @@ export default defineSchema({
     chargeId: v.optional(v.id("gatewayCharges")),
     /** When the place confirmed; the deposit is due within stays.payWithinHours. */
     confirmedAt: v.optional(v.number()),
+    closed: v.optional(closed),
   })
     .index("by_touristId_and_resortId_and_status_and_checkIn", ["touristId", "resortId", "status", "checkIn"])
     .index("by_roomId_and_status_and_checkOut", ["roomId", "status", "checkOut"])
@@ -1066,6 +1075,7 @@ export default defineSchema({
     status: v.union(v.literal("requested"), v.literal("accepted"), v.literal("declined"), v.literal("cancelled"), v.literal("completed")),
     /** The guide's plan for the day, added when accepting. */
     itinerary: v.optional(v.string()),
+    closed: v.optional(closed),
   })
     .index("by_guideId_and_status", ["guideId", "status"])
     .index("by_guideId_and_status_and_date", ["guideId", "status", "date"])

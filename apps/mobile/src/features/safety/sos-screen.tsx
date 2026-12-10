@@ -6,20 +6,16 @@ import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
 import { Badge, Button, Card, ErrorText, Screen, Text } from '@/components/ui';
-import { useTenant } from '@/lib/session';
 
+import { useEmergencyNumbers } from './emergency-numbers';
 import { shareSos, SOS_FALLBACK_ERROR, type SosTrip } from './sos';
-
-/** Offline fallback so the screen is useful with no signal (D-09 / P1-14). */
-const BUNDLED = [{ label: 'National emergency', number: '911', verified: true }];
 
 /**
  * SOS (D-09): share location and trip details with a contact, and call emergency numbers. Drivers and guides
  * use it without a tourist's rides (`withRides={false}`); a driver's ride under way is given as `trip`.
  */
 export function SosScreen({ withRides = true, trip }: { withRides?: boolean; trip?: SosTrip } = {}) {
-  const { tenantSlug } = useTenant();
-  const numbers = useQuery(api.catalog.emergencyNumbers, { tenantSlug }) ?? BUNDLED;
+  const numbers = useEmergencyNumbers();
   const bookings = useQuery(api.bookings.mine, withRides ? {} : 'skip');
   const logSos = useMutation(api.safety.logSos);
   const [sharing, setSharing] = useState(false);
@@ -73,7 +69,7 @@ export function SosScreen({ withRides = true, trip }: { withRides?: boolean; tri
             {n.verified ? (
               <Pressable
                 accessibilityLabel={`Call ${n.label}`}
-                onPress={() => void Linking.openURL(`tel:${n.number}`).catch(() => setError(`Could not open the dialer. Dial ${n.number} yourself.`))}
+                onPress={() => void Linking.openURL(`tel:${n.number.replace(/[^+\d]/g, '')}`).catch(() => setError(`Could not open the dialer. Dial ${n.number} yourself.`))}
                 className="h-12 w-12 items-center justify-center rounded-full bg-danger active:opacity-80">
                 <Phone size={20} color={colors.white} />
               </Pressable>

@@ -3,7 +3,7 @@ import { colors } from '@kadao/ui';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { CalendarCheck, ShieldCheck, TicketPercent, type LucideIcon } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Card, Chip, EmptyState, Header, IconTile, Loading, Screen, TabHeader, Text, TextButton, type Tone } from '@/components/ui';
@@ -25,8 +25,8 @@ function ago(ms: number) {
   return h < 24 ? `${h}h` : `${Math.round(h / 24)}d`;
 }
 
-/** Every notice for the signed-in person. In the menu for drivers and guides; tourists open it from the bell. */
-export function UpdatesScreen({ role }: { role: 'tourist' | 'driver' | 'guide' }) {
+/** Every notice for the signed-in person. In the menu for drivers and guides; tourists open it from the bell; `work`: owners and staff. */
+export function UpdatesScreen({ role, top }: { role: 'tourist' | 'driver' | 'guide' | 'work'; top?: ReactNode }) {
   const t = useT();
   const markAllRead = useMutation(api.notifications.markAllRead);
   const markRead = useMutation(api.notifications.markRead);
@@ -37,11 +37,12 @@ export function UpdatesScreen({ role }: { role: 'tourist' | 'driver' | 'guide' }
 
   const open = (bookingId: string) => {
     if (role === 'tourist') router.push({ pathname: '/tourist/booking/[bookingId]', params: { bookingId } });
-    else router.navigate(role === 'driver' ? '/driver' : '/guide');
+    else if (role !== 'work') router.navigate(role === 'driver' ? '/driver' : '/guide');
   };
 
   return (
     <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(20) : undefined} header={role === 'tourist' ? <Header title={t('Notifications')} /> : <TabHeader title={t('Updates')} right={readAll} />}>
+      {top}
       {role === 'tourist' ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-6 pb-2">
           {(['all', 'booking', 'promotion', 'system'] as const).map((f) => <Chip key={f} label={t(f === 'all' ? 'All' : KIND[f].label)} selected={filter === f} onPress={() => setFilter(f)} />)}

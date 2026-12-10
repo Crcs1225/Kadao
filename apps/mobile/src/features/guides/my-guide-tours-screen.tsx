@@ -1,5 +1,6 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
+import { closedNote } from '@kadao/core';
 import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
@@ -8,7 +9,7 @@ import { View } from 'react-native';
 
 import { Badge, Button, Card, Chip, EmptyState, ErrorText, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
-import { clockLabel, manilaToday } from '@/lib/time';
+import { clockLabel, manilaToday, whenLabel } from '@/lib/time';
 
 type Booking = FunctionReturnType<typeof api.guides.touristHistory>['page'][number];
 type Filter = 'all' | Booking['status'];
@@ -70,6 +71,8 @@ function TourCard({ b }: { b: Booking }) {
         ))}
         <View className="flex-row justify-between border-t border-line pt-1"><Text weight="bold" className="text-sm">Total · cash to the guide</Text><Text weight="bold" className="text-sm">{pesoExact(b.quote.total)}</Text></View>
       </View>
+      {b.closed ? <Text className="rounded-xl bg-warning-soft p-3 text-sm">{closedNote(b.closed, b.guideName)}</Text> : null}
+      {b.answerBy ? <Text className="text-sm text-muted">The guide has until {whenLabel(b.answerBy)} to answer.</Text> : null}
       {b.itinerary ? <Text className="rounded-xl bg-primary-soft p-3 text-sm">Plan from your guide: {b.itinerary}</Text> : null}
       <ErrorText>{error}</ErrorText>
       {canCancel ? <Button title={b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request'} variant="outline" loading={busy} onPress={() => act(() => cancel({ guideBookingId: id }))} /> : null}
