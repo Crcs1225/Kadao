@@ -1,7 +1,6 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
-import { useAuthActions } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { AlertTriangle, KeyRound, LogOut } from 'lucide-react-native';
@@ -9,6 +8,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Badge, Button, Card, Chip, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
+import { useSession } from '@/lib/auth';
 import { errorMessage, peso } from '@/lib/format';
 import { forgetThisPhone } from '@/lib/push';
 import { manilaToday } from '@/lib/time';
@@ -29,7 +29,7 @@ export function GuideHomeScreen() {
   const respond = useMutation(api.guides.respond);
   const complete = useMutation(api.guides.complete);
   const setDay = useMutation(api.guides.setDay);
-  const { signOut } = useAuthActions();
+  const { signOut } = useSession();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [plans, setPlans] = useState<Record<string, string>>({});

@@ -1,7 +1,6 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
-import { useAuthActions } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
@@ -12,6 +11,7 @@ import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { Avatar, Badge, Button, Card, Chip, Input, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
 import { ContactButtons } from '@/features/booking/contact-buttons';
 import { TripMap } from '@/features/booking/trip-map';
+import { useSession } from '@/lib/auth';
 import { forgetThisPhone } from '@/lib/push';
 import { errorMessage, peso, pesoExact } from '@/lib/format';
 import { translate, useLanguage, useT, type Lang } from '@/lib/i18n';
@@ -30,7 +30,7 @@ const cashToCollect = (trip: { fare: number; prepaid?: boolean; overtime: Overti
 /** A pending application or a suspension gets an explanation instead of the dashboard. */
 export function DriverHomeScreen() {
   const account = useQuery(api.dispatch.driverAccount, {});
-  const { signOut } = useAuthActions();
+  const { signOut } = useSession();
   const t = useT();
   if (account === undefined) {
     return (
@@ -139,7 +139,7 @@ function DriverHome() {
   const endTrip = useMutation(api.dispatch.endTrip);
   const cancelTrip = useMutation(api.dispatch.cancelTrip);
   const markArrived = useMutation(api.dispatch.markArrived);
-  const { signOut } = useAuthActions();
+  const { signOut } = useSession();
   const t = useT();
   const { lang, setLang } = useLanguage();
   const [tracking, setTracking] = useState<TrackingState>('off');

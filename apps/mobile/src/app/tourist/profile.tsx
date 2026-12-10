@@ -1,12 +1,12 @@
 import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
-import { useAuthActions } from '@convex-dev/auth/react';
 import { useConvex, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Bell, CalendarCheck, ChevronRight, Download, FileText, Heart, HelpCircle, Info, KeyRound, LogOut, ReceiptText, ShieldCheck, Trash2, UserRound, Wallet, type LucideIcon } from 'lucide-react-native';
 import { Alert, Pressable, Share, View } from 'react-native';
 
 import { Avatar, Badge, Card, Chip, Header, Label, Screen, Text } from '@/components/ui';
+import { useSession } from '@/lib/auth';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useProfile } from '@/lib/session';
 import { forgetThisPhone } from '@/lib/push';
@@ -19,7 +19,7 @@ export default function Profile() {
   const { lang, setLang } = useLanguage();
   const profile = useProfile();
   const credit = useQuery(api.bookings.creditBalance, {});
-  const { signOut } = useAuthActions();
+  const { signOut } = useSession();
   const convex = useConvex();
 
   async function shareMyData() {

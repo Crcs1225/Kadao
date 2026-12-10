@@ -26,8 +26,8 @@ async function readPendingName(): Promise<string | undefined> {
 }
 
 /** Link (or create) the caller's profile, passing the sign-up name once, then forget it. */
-export async function linkProfile(ensureProfile: (args: { name?: string }) => Promise<unknown>) {
+export async function linkProfile(ensureProfile: (args: { name?: string }) => Promise<unknown>, clerkName?: string) {
   const name = await readPendingName();
-  await ensureProfile(name ? { name } : {});
+  await ensureProfile(clerkName || name ? { name: clerkName || name } : {});
   if (name && Platform.OS !== 'web') await SecureStore.deleteItemAsync(KEY).catch(() => undefined);
 }

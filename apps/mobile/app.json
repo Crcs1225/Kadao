@@ -37,6 +37,7 @@
         }
       ],
       "expo-secure-store",
+      ["@clerk/expo", { "appleSignIn": false }],
       [
         "expo-audio",
         {
