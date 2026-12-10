@@ -32,7 +32,7 @@ const reason = v.union(v.literal("missing_item"), v.literal("wrong_item"), v.lit
 const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"profiles"> | null | undefined, title: string, body: string) {
-  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body });
 }
 
 const notifyAdmins = (ctx: MutationCtx, tenantId: Id<"tenants">, title: string, body: string) =>

@@ -116,7 +116,7 @@ async function subjectLabel(ctx: QueryCtx, subject: Subject) {
 async function tellCustomer(ctx: MutationCtx, row: Doc<"manualPayments">, title: string, body: string) {
   await addNotification(ctx, {
     tenantId: row.tenantId, profileId: row.profileId, type: row.subject.kind === "booking" ? "booking" : "system", title, body,
-    bookingId: row.subject.kind === "booking" ? row.subject.id : null, read: false,
+    bookingId: row.subject.kind === "booking" ? row.subject.id : null,
   });
 }
 

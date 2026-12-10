@@ -57,9 +57,8 @@ export const ensureProfile = mutation({
         await ctx.db.patch("profiles", reserved._id, { clerkTokenIdentifier: identity.tokenIdentifier });
         await audit(ctx, { tenantId: reserved.tenantId, actorId: reserved._id, action: "account.clerk_linked", entity: "profiles", entityId: reserved._id });
         await addNotification(ctx, {
-          tenantId: reserved.tenantId, profileId: reserved._id, type: "system", title: "New sign-in linked",
+          tenantId: reserved.tenantId, profileId: reserved._id, title: "New sign-in linked",
           body: "Your new sign-in method is now linked to your Kadao account, with your bookings and credit. If this was not you, contact Kadao now.",
-          bookingId: null, read: false,
         });
         return reserved._id;
       }

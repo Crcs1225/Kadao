@@ -1,39 +1,14 @@
+import { cartConflicts, cartCount, cartQty, parseCart, setCartLine, type Cart } from '@kadao/core';
 import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
 
-/**
- * The food cart: one restaurant at a time, kept on this phone (the same rules as the website's cart). Only ids
- * and quantities are kept; names and prices always come from the live menu, and the server prices the order again.
- */
-export type Cart = { restaurantId: string; restaurantName: string; lines: Record<string, number> };
-
+/** Keeps the food cart on this phone. Its rules are in packages/core cart.ts, shared with the website. */
 const KEY = 'kadao.restaurantCart.v1';
-const MAX_QTY = 20;
 const listeners = new Set<() => void>();
 let current: Cart | null = null;
 let touched = false;
 
 const emit = () => listeners.forEach((l) => l());
-
-export function parseCart(raw: string | null): Cart | null {
-  try {
-    const c = raw ? (JSON.parse(raw) as Cart) : null;
-    if (!c || typeof c.restaurantId !== 'string' || typeof c.restaurantName !== 'string' || !c.lines || typeof c.lines !== 'object') return null;
-    return withLines(c, Object.fromEntries(Object.entries(c.lines).filter(([, n]) => Number.isInteger(n) && n > 0)));
-  } catch {
-    return null;
-  }
-}
-
-const withLines = (cart: Cart, lines: Cart['lines']): Cart | null => (Object.keys(lines).length ? { ...cart, lines } : null);
-
-/** The cart after setting one dish. A dish from another restaurant starts a new cart (the screen asks first). */
-export function setLine(cart: Cart | null, restaurant: { _id: string; name: string }, itemId: string, qty: number): Cart | null {
-  const base = cart?.restaurantId === restaurant._id ? cart : { restaurantId: restaurant._id, restaurantName: restaurant.name, lines: {} };
-  const n = Math.max(0, Math.min(MAX_QTY, Math.floor(qty)));
-  const { [itemId]: _old, ...others } = base.lines;
-  return withLines(base, n > 0 ? { ...base.lines, [itemId]: n } : others);
-}
 
 // Read once at start, unless the person was faster.
 void (async () => {
@@ -61,11 +36,11 @@ export function useCart() {
   const cart = useSyncExternalStore(subscribe, () => current, () => null);
   return {
     cart,
-    count: cart ? Object.values(cart.lines).reduce((a, b) => a + b, 0) : 0,
-    qty: (restaurantId: string, itemId: string) => (cart?.restaurantId === restaurantId ? cart.lines[itemId] ?? 0 : 0),
+    count: cartCount(cart),
+    qty: (restaurantId: string, itemId: string) => cartQty(cart, restaurantId, itemId),
     /** Adding from this restaurant would replace another restaurant's cart. */
-    conflicts: (restaurantId: string) => cart !== null && cart.restaurantId !== restaurantId,
-    set: (restaurant: { _id: string; name: string }, itemId: string, qty: number) => write(setLine(current, restaurant, itemId, qty)),
+    conflicts: (restaurantId: string) => cartConflicts(cart, restaurantId),
+    set: (restaurant: { _id: string; name: string }, itemId: string, qty: number) => write(setCartLine(current, restaurant, itemId, qty)),
     clear: () => write(null),
   };
 }

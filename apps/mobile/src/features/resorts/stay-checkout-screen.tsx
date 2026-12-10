@@ -11,7 +11,7 @@ import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 import { Button, Card, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
-import { useKeyedMutation } from '@/lib/keyed-mutation';
+import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 
 /** Stay checkout: the place confirmed, the guest pays its deposit + Kadao's fee; the rest at check-in. */
 export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> }) {

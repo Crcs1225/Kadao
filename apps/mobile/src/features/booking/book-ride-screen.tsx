@@ -9,8 +9,8 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Button, Card, Chip, DayPicker, Header, Input, Label, Screen, SearchBar, SelectRow, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { useKeyedMutation } from '@/lib/keyed-mutation';
-import { codeMessage, errorMessage, pesoExact } from '@/lib/format';
+import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
+import { errorMessage, messageForCode, pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
 import { manilaAt, manilaToday } from '@/lib/time';
 
@@ -103,7 +103,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
     }
   }
 
-  const unavailable = quote && 'unavailable' in quote ? codeMessage(quote.unavailable ?? '') : null;
+  const unavailable = quote && 'unavailable' in quote ? messageForCode(quote.unavailable ?? '') : null;
   return (
     <Screen
       header={<Header title={t("Book a private ride")} />}

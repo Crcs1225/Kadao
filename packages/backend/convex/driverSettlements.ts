@@ -160,9 +160,8 @@ export const record = mutation({
     const to = args.method === "cash" ? "in cash" : `to ${ACCOUNT_LABEL[account!.method]} ••••${account!.accountNumber.slice(-4)}`;
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.fee_share_settled", entity: "driverSettlements", entityId: id, detail: `${formatPeso(due)} for ${trips.length} trips ${to}, ref ${reference}` });
     await addNotification(ctx, {
-      tenantId: me.tenantId, profileId: driver.profileId, type: "system", title: "Weekly pay sent",
+      tenantId: me.tenantId, profileId: driver.profileId, title: "Weekly pay sent",
       body: `${formatPeso(due)} for ${trips.length} trip${trips.length === 1 ? "" : "s"} was paid to you ${args.method === "cash" ? "in cash" : `by ${METHOD_LABEL[args.method]}`}. Reference ${reference}.`,
-      bookingId: null, read: false,
     });
     return id;
   },
@@ -219,7 +218,7 @@ export const setMyPayoutAccount = mutation({
     if (before) {
       const body = `${me.name} changed their payout account from ${ACCOUNT_LABEL[before.method]} ••••${before.accountNumber.slice(-4)} to ${ACCOUNT_LABEL[next.method]} ••••${next.accountNumber.slice(-4)}. Payouts wait ${ACCOUNT_CHANGE_HOLD_MS / 3_600_000} hours.`;
       await notifyActiveRoles(ctx, driver.tenantId, ["admin", "super_admin"], "Driver payout account changed", body);
-      await addNotification(ctx, { tenantId: driver.tenantId, profileId: me._id, type: "system", title: "Payout account changed", body: `${body} If this was not you, contact Kadao now.`, bookingId: null, read: false });
+      await addNotification(ctx, { tenantId: driver.tenantId, profileId: me._id, title: "Payout account changed", body: `${body} If this was not you, contact Kadao now.` });
     }
     return null;
   },

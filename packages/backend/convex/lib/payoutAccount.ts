@@ -50,7 +50,7 @@ export async function changePayoutAccount(ctx: MutationCtx, me: Doc<"profiles">,
   if (before) {
     const body = `${r.name} changed its payout account from ${ACCOUNT_LABEL[before.method]} ••••${before.accountNumber.slice(-4)} to ${ACCOUNT_LABEL[a.method]} ••••${accountNumber.slice(-4)}. Payouts wait ${ACCOUNT_CHANGE_HOLD_MS / 3_600_000} hours.`;
     await notifyActiveRoles(ctx, r.tenantId, ["admin", "super_admin"], "Payout account changed", body);
-    await addNotification(ctx, { tenantId: r.tenantId, profileId: me._id, type: "system", title: "Payout account changed", body: `${body} If this was not you, contact Kadao now.`, bookingId: null, read: false });
+    await addNotification(ctx, { tenantId: r.tenantId, profileId: me._id, title: "Payout account changed", body: `${body} If this was not you, contact Kadao now.` });
   }
 }
 

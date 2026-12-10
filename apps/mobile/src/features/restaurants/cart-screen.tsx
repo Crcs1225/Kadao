@@ -1,6 +1,6 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { openAt, weekdayOf } from '@kadao/core';
+import { MAX_DISH_QTY, openAt, weekdayOf } from '@kadao/core';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Plus, UtensilsCrossed } from 'lucide-react-native';
@@ -10,7 +10,7 @@ import { Alert, View } from 'react-native';
 import { Button, Card, Chip, DayPicker, EmptyState, ErrorText, Header, Input, Label, Loading, Photo, Screen, Stepper, Text, TextButton, TimePicker } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { useKeyedMutation } from '@/lib/keyed-mutation';
+import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { imageUri } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 import { clockLabel, manilaToday } from '@/lib/time';
@@ -113,7 +113,7 @@ function FilledCart({ restaurantId, restaurantName }: { restaurantId: string; re
                 <Text weight="bold" numberOfLines={2}>{d.name}</Text>
                 <Text className="text-sm text-muted">{pesoExact(d.price * qty(r._id, d._id))}</Text>
               </View>
-              <Stepper label={d.name} value={qty(r._id, d._id)} max={20} trash onChange={(n) => set(r, d._id, n)} />
+              <Stepper label={d.name} value={qty(r._id, d._id)} max={MAX_DISH_QTY} trash onChange={(n) => set(r, d._id, n)} />
             </View>
           ))}
           <View className="flex-row justify-between border-t border-line pt-2">

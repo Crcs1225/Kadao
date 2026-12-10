@@ -11,7 +11,7 @@ import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading, DashboardMetric } from "@/components/ui/dashboard";
 import { downloadText, toCsv } from "@/lib/csv";
 import { errorText } from "@/lib/errors";
-import { useKeyedMutation } from "@/lib/keyed-mutation";
+import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";

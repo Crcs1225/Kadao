@@ -73,7 +73,7 @@ const contact = (p: Doc<"profiles"> | null) => ({
 });
 
 async function notifyCustomer(ctx: MutationCtx, r: Doc<"refundRequests">, title: string, body: string) {
-  await addNotification(ctx, { tenantId: r.tenantId, profileId: r.profileId, type: "system", title, body, bookingId: null, read: false });
+  await addNotification(ctx, { tenantId: r.tenantId, profileId: r.profileId, title, body });
 }
 
 const peso = (centavos: number) => `₱${(centavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -360,8 +360,8 @@ export const issuePromoCredit = idempotentMutation("refunds.issuePromoCredit", {
     await appendCredit(ctx, { tenantId: me.tenantId, profileId: customer._id, kind: "credit_promo", amount: args.amount, ref: `promo:${me._id}` });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "credit.promo", entity: "profiles", entityId: customer._id, detail: `${peso(args.amount)}: ${reason}` });
     await addNotification(ctx, {
-      tenantId: me.tenantId, profileId: customer._id, type: "system", title: "Kadao credit added",
-      body: `${peso(args.amount)} was added to your Kadao credit: ${reason}. Use it on your next booking; it cannot be cashed out.`, bookingId: null, read: false,
+      tenantId: me.tenantId, profileId: customer._id, title: "Kadao credit added",
+      body: `${peso(args.amount)} was added to your Kadao credit: ${reason}. Use it on your next booking; it cannot be cashed out.`,
     });
     return null;
   },

@@ -9,7 +9,7 @@ import { PayMethodChips, payMethodName, type PayMethod } from '@/components/pay-
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 import { Badge, Button, Card, ErrorText, Header, Input, Label, Loading, MonthCalendar, Screen, Text, TimePicker } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
-import { useKeyedMutation } from '@/lib/keyed-mutation';
+import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { addDays } from '@/lib/stay-dates';
 import { clockLabel, manilaToday } from '@/lib/time';
 import { ChatButton } from '@/features/chat/chat-button';

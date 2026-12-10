@@ -8,7 +8,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { errorText } from "@/lib/errors";
-import { useKeyedMutation } from "@/lib/keyed-mutation";
+import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { CheckoutSteps, creditNote, PayMethods, PayPanel, SummaryCard, type PayMethod } from "./checkout-parts";

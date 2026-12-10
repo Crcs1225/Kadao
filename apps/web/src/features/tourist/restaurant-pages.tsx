@@ -17,7 +17,7 @@ import { METHOD_ICON, METHOD_LABEL, RestaurantDirectory } from "@/features/resta
 import { cartLines, RestaurantMenu, type RestaurantDetail } from "@/features/restaurants/restaurant-menu";
 import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { errorText } from "@/lib/errors";
-import { useKeyedMutation } from "@/lib/keyed-mutation";
+import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { manilaDate, manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 

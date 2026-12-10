@@ -10,7 +10,7 @@ Owner: @Marc · Status: Accepted · Last reviewed: 2026-11-28
 - **Domain language** from the [glossary](../product/glossary.md) in names: `bookingFee`, `rotation`, `freeSkipsPerDay`, not `fee2`, `list`, `skips`.
 - **Money:** `Centavos` (integer). Never floats, never strings. Format only at the edge with `formatPeso()`.
 - **Time:** pass `now` in; never call `Date.now()` in `packages/core`. Store UTC, display `Asia/Manila`.
-- **Errors:** throw typed errors in core (`class OfferExpiredError extends Error`); map to user messages in apps. Never swallow errors silently.
+- **Errors:** throw typed errors in core (`class OfferExpiredError extends Error`); give each code its sentence in `packages/core/src/errors.ts`. Never swallow errors silently.
 - **No magic numbers** for business rules: they come from `TenantConfig` / settings versions.
 - Prefer small pure functions and plain data over classes.
 - Comments explain *why* (a TODA rule, an LGU constraint), not *what*.
@@ -29,7 +29,7 @@ Owner: @Marc · Status: Accepted · Last reviewed: 2026-11-28
 
 See [project structure](project-structure.md) for the feature folders and dependency direction.
 
-Never duplicate a rule in an app. If you need it in two places, it belongs in core.
+Never duplicate a rule in an app. If you need it in two places, it belongs in core. The same goes for wording, dates and amounts: see [ADR 0007](../architecture/decisions/0007-deep-modules.md). Apps show the amounts the server gives; they never add them up.
 
 ## Mobile (Expo / React Native)
 

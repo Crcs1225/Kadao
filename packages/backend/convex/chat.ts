@@ -195,7 +195,7 @@ export const send = mutation({
     if (to && !burst) {
       const from = side === "tourist" ? chat.tourist.name : chat.other!.name;
       await addNotification(ctx, {
-        tenantId: chat.tenantId, profileId: to.profileId, type: "booking", read: false,
+        tenantId: chat.tenantId, profileId: to.profileId, type: "booking",
         title: `Message from ${from}`, body: body.length > 120 ? `${body.slice(0, 117)}…` : body,
         bookingId: chat.bookingId, chat: args.thread,
       });

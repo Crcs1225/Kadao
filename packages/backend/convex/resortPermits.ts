@@ -22,7 +22,7 @@ import { notifyActiveRoles } from "./lib/notify";
 const MAX_PERMIT_BYTES = 10 * 1024 * 1024;
 
 async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"profiles"> | null, title: string, body: string) {
-  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body });
 }
 
 async function deleteFile(ctx: MutationCtx, id: Id<"_storage"> | undefined) {

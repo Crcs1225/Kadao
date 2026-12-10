@@ -91,6 +91,8 @@ async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
     touristPhone: b.status === "accepted" || b.status === "in_progress" ? tourist?.phone ?? null : null,
     arrivedAt: b.arrivedAt ?? null,
     tour: tour ? { stops: tour.stops, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, durationHours: tour.durationHours } : null,
+    /** Cash the driver collects at the end, as `endTrip` expects it in `cashShown`. */
+    cashDue: cashFor(b),
     overtime: b.overtime ?? null,
     extras: b.extras ?? null,
     /** The rates for extras saved with the booking. */

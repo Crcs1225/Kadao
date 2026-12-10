@@ -139,7 +139,7 @@ export const approve = mutation({
     const effectiveFrom = s.effectiveFrom < today ? today : s.effectiveFrom;
     await ctx.db.patch("feeSchedules", s._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), effectiveFrom, ...(ref ? { note: ref } : {}) });
     await audit(ctx, { tenantId: s.tenantId, actorId: me._id, action: "fees.publish", entity: "feeSchedules", entityId: String(s.version), detail: `from ${effectiveFrom}${ref ? `, ref ${ref}` : ""}` });
-    await addNotification(ctx, { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fees published", body: `A Super Admin published the fees from ${effectiveFrom}: ${summary(complete(s.fees))}.`, bookingId: null, read: false });
+    await addNotification(ctx, { tenantId: s.tenantId, profileId: s.proposedBy, title: "Kadao fees published", body: `A Super Admin published the fees from ${effectiveFrom}: ${summary(complete(s.fees))}.` });
     return null;
   },
 });
@@ -154,7 +154,7 @@ export const reject = mutation({
     if (note.length < 3 || note.length > 500) throw new ConvexError({ code: "invalid_reason" });
     await ctx.db.patch("feeSchedules", s._id, { status: "rejected", decidedBy: me._id, decidedAt: Date.now(), note });
     await audit(ctx, { tenantId: s.tenantId, actorId: me._id, action: "fees.reject", entity: "feeSchedules", entityId: String(s.version), detail: note });
-    await addNotification(ctx, { tenantId: s.tenantId, profileId: s.proposedBy, type: "system", title: "Kadao fee draft sent back", body: `The fee draft was sent back from ${s.effectiveFrom}: ${note}`, bookingId: null, read: false });
+    await addNotification(ctx, { tenantId: s.tenantId, profileId: s.proposedBy, title: "Kadao fee draft sent back", body: `The fee draft was sent back from ${s.effectiveFrom}: ${note}` });
     return null;
   },
 });

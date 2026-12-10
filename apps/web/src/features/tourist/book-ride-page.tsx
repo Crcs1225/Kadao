@@ -10,7 +10,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { errorText } from "@/lib/errors";
-import { useKeyedMutation } from "@/lib/keyed-mutation";
+import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { manilaToday, pesoExact } from "@/lib/format";
 
 import { RidePlacePicker } from "./ride-place-picker";

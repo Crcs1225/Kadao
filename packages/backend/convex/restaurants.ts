@@ -424,7 +424,7 @@ export const setStatus = mutation({
     if (r.ownerId) {
       const title = args.status === "approved" ? "Your restaurant is listed" : args.status === "suspended" ? "Your restaurant is hidden" : "Your restaurant is under review";
       const body = args.status === "approved" ? `${r.name} is now visible to tourists on Kadao.` : args.status === "suspended" ? `${r.name} is hidden from tourists. Contact the Kadao admin.` : `${r.name} is waiting for the Kadao admin's review.`;
-      await addNotification(ctx, { tenantId: r.tenantId, profileId: r.ownerId, type: "system", title, body, bookingId: null, read: false });
+      await addNotification(ctx, { tenantId: r.tenantId, profileId: r.ownerId, title, body });
     }
     return null;
   },

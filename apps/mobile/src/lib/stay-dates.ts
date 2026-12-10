@@ -1,5 +1,6 @@
-const DAY_MS = 86_400_000;
-export const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY_MS).toISOString().slice(0, 10);
+import { addDays, DAY_MS } from '@kadao/core';
+
+export { addDays };
 export const nightsBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 
 /** `choosingEnd`: the check-in was just tapped, so the next later day is the check-out. */

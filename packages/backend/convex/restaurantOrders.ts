@@ -48,7 +48,7 @@ async function orderCode(ctx: QueryCtx, tenantId: Id<"tenants">) {
 }
 
 async function notify(ctx: MutationCtx, o: Doc<"restaurantOrders">, profileId: Id<"profiles"> | null, title: string, body: string) {
-  if (profileId) await addNotification(ctx, { tenantId: o.tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  if (profileId) await addNotification(ctx, { tenantId: o.tenantId, profileId, type: "booking", title, body });
 }
 
 
