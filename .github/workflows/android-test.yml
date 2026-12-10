@@ -1,0 +1,63 @@
+# R-16 / R-02: an installable Android test app ("Kadao Test") that talks to staging. It needs no Expo or
+# Play account: it is signed with the public debug key and has its own ID, so it can never be mistaken for,
+# or replace, the store app. Push notifications need the store setup and do not work in it.
+# Start it from the Actions tab, or by pushing to the android-test branch; download the APK from the run.
+name: Android test app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android-test]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-test
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build the test APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      # Staging only. These values are public: they are inside every build.
+      EXPO_PUBLIC_CONVEX_URL: https://energized-manatee-889.convex.cloud
+      EXPO_PUBLIC_WEB_URL: https://kadao.vercel.app
+      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_cHJvdWQtYmVldGxlLTQ3OS5jbGVyay5hY2NvdW50cy5kZXYk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: npm install -g npm@11.6.1
+      - run: npm ci
+      - name: Name it Kadao Test
+        working-directory: apps/mobile
+        run: |
+          node -e '
+            const fs = require("fs"); const app = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            app.expo.name = "Kadao Test"; app.expo.android.package = "ph.kadao.app.test";
+            app.expo.android.versionCode = Number(process.env.GITHUB_RUN_NUMBER);
+            fs.writeFileSync("app.json", JSON.stringify(app, null, 2));'
+      - name: Make the Android project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Build
+        working-directory: apps/mobile/android
+        # Phones made since about 2017.
+        run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kadao-test-android
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
