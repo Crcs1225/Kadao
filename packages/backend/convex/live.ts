@@ -2,6 +2,7 @@ import { v } from "convex/values";
 
 import { query } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
+import { localDate } from "./lib/time";
 
 /**
  * The tourist's live view: everything happening now, with the points to draw on one map.
@@ -21,12 +22,13 @@ export const mine = query({
       const rows = await ctx.db.query("bookings").withIndex("by_touristId_and_status", (q) => q.eq("touristId", me._id).eq("status", status)).take(10);
       for (const b of rows) {
         if (status === "offering" && b.dispatchScheduled) continue; // scheduled for later: not live yet
+        if (b.pickupAt !== undefined && status !== "in_progress" && localDate(b.pickupAt) > today) continue; // booked for another day
         const live = status === "offering" ? null : await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).unique();
         const driver = b.driverId ? await ctx.db.get("drivers", b.driverId) : null;
         const driverProfile = driver ? await ctx.db.get("profiles", driver.profileId) : null;
         rides.push({
           bookingId: b._id, kind: b.kind, status,
-          headline: status === "offering" ? "Finding your driver" : status === "accepted" ? "Your driver is on the way" : `On the way to ${b.dropoffName ?? "your destination"}`,
+          headline: status === "offering" ? "Finding your driver" : status === "accepted" ? (live ? "Your driver is on the way" : "Your driver is confirmed") : `On the way to ${b.dropoffName ?? "your destination"}`,
           pickupName: b.pickup, dropoffName: b.dropoffName ?? null, tripCode: status === "accepted" ? b.tripCode : null,
           pickup: b.pickupLocation ?? null, dropoff: b.dropoffLocation ?? null,
           driver: live && live.driverId === b.driverId ? { lat: live.lat, lng: live.lng, at: live.updatedAt } : null,

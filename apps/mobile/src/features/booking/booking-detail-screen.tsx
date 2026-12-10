@@ -8,7 +8,7 @@ import { CheckCircle, CreditCard, Flag, Search, Share2, ShieldCheck, Star, XCirc
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, TextInput, View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Chip, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, Header, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
 import { shareSos, SOS_FALLBACK_ERROR } from '@/features/safety/sos';
 import { OvertimeCard } from '@/features/tours/overtime-card';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -32,6 +32,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
   const [changing, setChanging] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [openedAt] = useState(() => Date.now());
   const [refundToCredit, setRefundToCredit] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [sosError, setSosError] = useState<string | null>(null);
@@ -40,7 +41,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
   if (!booking) {
     return (
       <Screen header={<Header title={t("Booking Status")} />}>
-        <ActivityIndicator className="mt-16" color={colors.primary} />
+        <Loading />
       </Screen>
     );
   }
@@ -49,7 +50,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
     setCancelling(true);
     try {
       const r = await cancel({ bookingId, refundTo: refundToCredit ? 'credit' : 'method' });
-      setMessage(r.message ? `Cancelled. ${r.message}` : 'Booking cancelled.');
+      setMessage(r.message ? `${t('Booking cancelled.')} ${r.message}` : t('Booking cancelled.'));
     } catch (e) {
       setMessage(errorMessage(e));
     } finally {
@@ -57,25 +58,27 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
     }
   }
 
+  // Booked ahead: the driver is confirmed first and only on the way near the pickup time.
+  const ahead = booking.charter !== null && booking.pickupAt !== null && booking.pickupAt - openedAt > 60 * 60_000;
   // A booked ride with a driver can still be cancelled: free until 24 h before pickup, then partly kept.
   const charterCancel = booking.charterCancel;
   const canCancel = booking.status === 'pending_payment' || booking.status === 'offering' || charterCancel !== null;
 
   function confirmCancel() {
     if (!charterCancel || charterCancel.free) return void onCancel();
-    Alert.alert('Cancel this ride?', `${pesoExact(charterCancel.kept)} is kept (your driver's part and Kadao's fee); the rest is refunded.`, [
-      { text: 'Keep the ride', style: 'cancel' },
-      { text: 'Cancel ride', style: 'destructive', onPress: () => void onCancel() },
+    Alert.alert(t('Cancel this ride?'), t("{amount} is kept (your driver's part and Kadao's fee); the rest is refunded.", { amount: pesoExact(charterCancel.kept) }), [
+      { text: t('Keep the ride'), style: 'cancel' },
+      { text: t('Cancel ride'), style: 'destructive', onPress: () => void onCancel() },
     ]);
   }
 
   function confirmOtherDriver() {
-    Alert.alert('Ask for a different driver?', 'Your driver is told, it is not held against them, and we find you another driver. You can do this once for this ride.', [
-      { text: 'Keep this driver', style: 'cancel' },
-      { text: 'Find another driver', onPress: () => {
+    Alert.alert(t('Ask for a different driver?'), t('Your driver is told, it is not held against them, and we find you another driver. You can do this once for this ride.'), [
+      { text: t('Keep this driver'), style: 'cancel' },
+      { text: t('Find another driver'), onPress: () => {
         setChanging(true);
         void askOtherDriver({ bookingId })
-          .then(() => setMessage('We are finding you another driver. What you paid stays the same.'))
+          .then(() => setMessage(t('We are finding you another driver. What you paid stays the same.')))
           .catch((e: unknown) => setMessage(errorMessage(e)))
           .finally(() => setChanging(false));
       } },
@@ -91,7 +94,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
             {message ? <Text className="text-sm text-muted">{message}</Text> : null}
             {booking.status === 'pending_payment' ? (
               <Button
-                title={booking.quote.prepaid ? `Pay ${pesoExact(booking.quote.total)}` : `Pay ${pesoExact(booking.quote.bookingFee + booking.quote.deposit)} booking fee`}
+                title={t('Pay {amount}', { amount: pesoExact(booking.quote.prepaid ? booking.quote.total : booking.quote.bookingFee + booking.quote.deposit) })}
                 onPress={() => router.push({ pathname: '/tourist/checkout/[bookingId]', params: { bookingId } })}
               />
             ) : null}
@@ -101,13 +104,13 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
             {charterCancel ? (
               <Text className="text-xs text-muted">
                 {charterCancel.free
-                  ? `Free cancellation until ${pickupTimeLabel(charterCancel.freeUntil)}: you get everything back.`
-                  : `Cancelling now: your driver keeps ${pesoExact(charterCancel.driverFee)} and Kadao keeps its ${pesoExact(charterCancel.kadaoKeeps)} fee. The rest goes back to you.`}
+                  ? t('Free cancellation until {when}: you get everything back.', { when: pickupTimeLabel(charterCancel.freeUntil) })
+                  : t('Cancelling now: your driver keeps {driver} and Kadao keeps its {kadao} fee. The rest goes back to you.', { driver: pesoExact(charterCancel.driverFee), kadao: pesoExact(charterCancel.kadaoKeeps) })}
               </Text>
             ) : null}
             {(booking.status === 'offering' || charterCancel) && (booking.payment?.method === 'gcash' || booking.payment?.method === 'maya') ? (
               <Chip
-                label={refundToCredit ? 'Refund as Kadao credit' : `Refund to my ${booking.payment.method === 'maya' ? 'Maya' : 'GCash'}`}
+                label={refundToCredit ? t('Refund as Kadao credit') : t('Refund to my {method}', { method: booking.payment.method === 'maya' ? 'Maya' : 'GCash' })}
                 selected={refundToCredit}
                 onPress={() => setRefundToCredit(!refundToCredit)}
               />
@@ -119,7 +122,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
         )
       }>
       <View className="gap-5 px-6">
-        <StatusHero status={booking.dispatchScheduled ? 'scheduled' : booking.status} />
+        <StatusHero status={booking.dispatchScheduled ? 'scheduled' : booking.status === 'offering' && booking.charter ? 'booked' : booking.status === 'accepted' && ahead ? 'confirmed' : booking.status} />
 
         {booking.status === 'accepted' && booking.arrivedAt !== null ? (
           <Card className="gap-1 border-success bg-success-soft">
@@ -127,7 +130,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
               <CheckCircle size={18} color={colors.success} />
               <Text accessibilityRole="alert" weight="extrabold" className="text-base">{t("Your driver has arrived")}</Text>
             </View>
-            <Text className="text-sm">{booking.driver?.name.split(/\s+/)[0] ?? 'Your driver'} is waiting at {booking.pickup}. Show your trip code to start the ride.</Text>
+            <Text className="text-sm">{t('{name} is waiting at {place}. Show your trip code to start the ride.', { name: booking.driver?.name.split(/\s+/)[0] ?? t('Your driver'), place: booking.pickup })}</Text>
           </Card>
         ) : null}
 
@@ -148,12 +151,12 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
             <RatingPill value={booking.driver.rating} count={booking.driver.tripCount} />
           </View>
           {booking.status === 'accepted' || booking.status === 'in_progress'
-            ? <ContactButtons phone={booking.driver.phone} who={booking.driver.name.split(/\s+/)[0] ?? 'your driver'} /> : null}
-          {booking.status !== 'cancelled' ? <ChatButton thread={{ kind: 'ride', id: bookingId }} label={`Message ${booking.driver.name.split(/\s+/)[0] ?? 'your driver'}`} className="mt-3" /> : null}
+            ? <ContactButtons phone={booking.driver.phone} who={booking.driver.name.split(/\s+/)[0] ?? t('Your driver')} /> : null}
+          {booking.status !== 'cancelled' ? <ChatButton thread={{ kind: 'ride', id: bookingId }} label={t('Message {name}', { name: booking.driver.name.split(/\s+/)[0] ?? '' })} className="mt-3" /> : null}
           </Card>
         ) : null}
 
-        {booking.status === 'accepted' || booking.status === 'in_progress' ? <TripMap key={bookingId} bookingId={bookingId} role="passenger" /> : null}
+        {(booking.status === 'accepted' && !ahead) || booking.status === 'in_progress' ? <TripMap key={bookingId} bookingId={bookingId} role="passenger" /> : null}
 
         <Card className="items-center gap-1">
           <Label>{t("Trip code — show this to your driver")}</Label>
@@ -196,7 +199,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
 
         {booking.tour ? (
           <Card className="gap-2">
-            <Label>Tour · back by {booking.tour.cutoffTime}</Label>
+            <Label>{t('Tour · back by {time}', { time: booking.tour.cutoffTime })}</Label>
             <Text className="text-sm text-muted">{booking.destinationName}</Text>
           </Card>
         ) : null}
@@ -207,7 +210,8 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
             fare={booking.quote.fare}
             bookingFee={booking.quote.bookingFee}
             total={booking.quote.total}
-            overtime={booking.overtime?.status === 'confirmed' ? booking.overtime.amount : 0}
+            overtime={(booking.overtime?.status === 'confirmed' ? booking.overtime.amount : 0) + (booking.extras?.status === 'confirmed' ? booking.extras.amount : 0)}
+            prepaid={booking.quote.prepaid === true}
             note={false}
           />
           {booking.payment ? (
@@ -215,9 +219,9 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
               <CreditCard size={16} color={colors.success} />
               <Text className="flex-1 text-xs text-success">
                 {booking.payment.method === 'resort'
-                  ? 'Pick-up booked and paid by your resort'
-                  : `${booking.quote.prepaid ? 'Paid in full' : 'Booking fee paid'}${booking.payment.method === 'credit' ? ' with credit' : ` via ${booking.payment.method === 'gcash' ? 'GCash' : 'Maya'}`}`}{' '}
-                · Ref: {booking.payment.reference}
+                  ? t('Pick-up booked and paid by your resort')
+                  : `${booking.quote.prepaid ? t('Paid in full') : t('Booking fee paid')} · ${booking.payment.method === 'credit' ? t('Kadao credit') : booking.payment.method === 'gcash' ? 'GCash' : 'Maya'}`}{' '}
+                · {t('ref')} {booking.payment.reference}
               </Text>
             </View>
           ) : null}
@@ -225,12 +229,12 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
 
         {booking.myReport ? (
           <Card className="gap-1">
-            <Text weight="bold">Your report: {booking.myReport.categoryLabel}</Text>
+            <Text weight="bold">{t('Your report: {what}', { what: t(booking.myReport.categoryLabel) })}</Text>
             <Text className="text-sm text-muted">
-              {booking.myReport.status === 'open' ? 'Kadao is looking into it. You will get a notification when it is reviewed.' : booking.myReport.reply ?? 'Kadao reviewed your report and closed it.'}
+              {booking.myReport.status === 'open' ? t('Kadao is looking into it. You will get a notification when it is reviewed.') : booking.myReport.reply ?? t('Kadao reviewed your report and closed it.')}
             </Text>
           </Card>
-        ) : booking.driver && booking.status !== 'cancelled' ? (
+        ) : booking.canReport ? (
           <Pressable onPress={() => router.push({ pathname: '/tourist/report/[bookingId]', params: { bookingId } })} className="flex-row items-center justify-center gap-2 py-2">
             <Flag size={14} color={colors.muted} />
             <Text weight="semibold" className="text-sm text-muted">
@@ -263,7 +267,7 @@ function RateTrip({ bookingId, driverName }: { bookingId: Id<'bookings'>; driver
   }
   return (
     <Card className="gap-3">
-      <Label>How was your ride with {driverName.split(' ')[0]}?</Label>
+      <Label>{t('How was your ride with {name}?', { name: driverName.split(' ')[0] ?? '' })}</Label>
       <Stars value={rating} onChange={setRating} />
       <TextInput
         multiline
@@ -314,14 +318,21 @@ function DriverPortrait({ driver }: { driver: { name: string; photoUrl: string |
 }
 
 function StatusHero({ status }: { status: string }) {
+  const t = useT();
   const content: Record<string, { icon: React.ReactNode; title: string; body: string }> = {
-    pending_payment: { icon: <CreditCard size={36} color={colors.warning} />, title: 'Waiting for payment', body: 'Pay to send your ride to the driver line.' },
+    pending_payment: { icon: <CreditCard size={36} color={colors.warning} />, title: 'Waiting for payment', body: 'Pay to send your ride to drivers.' },
     offering: {
       icon: <Search size={36} color={colors.primary} />,
       title: 'Finding your driver',
-      body: 'Your ride is offered to Kadao drivers in turn. Each driver has 30 seconds to accept.',
+      body: 'Your trip is offered to drivers in turn. You get a notification when one accepts.',
     },
-    scheduled: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Ride scheduled', body: 'We’ll find your driver before your pickup time.' },
+    booked: {
+      icon: <Search size={36} color={colors.primary} />,
+      title: 'Finding your driver',
+      body: 'We are asking drivers for your ride now. You get a notification when one accepts, and a full refund if nobody can take it.',
+    },
+    confirmed: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Driver confirmed', body: 'Your driver picks you up at the time below. Show your trip code to start.' },
+    scheduled: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Ride scheduled', body: "We'll find your driver before your pickup time." },
     accepted: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Driver assigned', body: 'Your driver is on the way. Show your trip code to start.' },
     in_progress: { icon: <CheckCircle size={36} color={colors.primary} />, title: 'On your trip', body: 'Enjoy Bolinao! Use SOS if you need help.' },
     completed: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Trip completed', body: 'Thanks for riding with Kadao.' },
@@ -333,10 +344,10 @@ function StatusHero({ status }: { status: string }) {
     <View className="items-center gap-2 py-4">
       <View className="h-20 w-20 items-center justify-center rounded-full bg-white shadow-soft">{c.icon}</View>
       <Text weight="extrabold" className="mt-2 text-2xl tracking-tight">
-        {c.title}
+        {t(c.title)}
       </Text>
-      <Text className="text-center text-sm text-muted">{c.body}</Text>
-      {status === 'offering' ? <ActivityIndicator className="mt-2" color={colors.primary} /> : null}
+      <Text className="text-center text-sm text-muted">{t(c.body)}</Text>
+      {status === 'offering' || status === 'booked' ? <ActivityIndicator className="mt-2" color={colors.primary} /> : null}
     </View>
   );
 }

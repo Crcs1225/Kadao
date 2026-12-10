@@ -12,31 +12,33 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { useAction } from "./use-action";
 
-type Status = "submitted" | "confirmed" | "rejected";
+type Status = "submitted" | "confirmed" | "rejected" | "returned";
 const TABS: { status: Status; label: string }[] = [
   { status: "submitted", label: "To confirm" },
   { status: "confirmed", label: "Confirmed" },
   { status: "rejected", label: "Rejected" },
+  { status: "returned", label: "Sent back" },
 ];
 
 /**
  * QR payments customers say they sent (decided 2026-12-07, until a gateway is connected). Check each
- * one in Kadao's GCash or Maya app: same amount, same reference. Confirm pays the booking; reject
- * tells the customer why.
+ * one in Kadao's GCash or Maya app: same amount, same reference. Confirm pays the booking; reject (no
+ * money found) or send back (money found, but the booking cannot use it) tells the customer why.
  */
 export function ManualPaymentsPanel() {
   const [status, setStatus] = useState<Status>("submitted");
   const { results, status: pageStatus, loadMore } = usePaginatedQuery(api.manualPayments.page, { status }, { initialNumItems: 25 });
   const confirm = useMutation(api.manualPayments.confirm);
   const reject = useMutation(api.manualPayments.reject);
+  const sendBack = useMutation(api.manualPayments.sendBack);
   const { error, pending, run } = useAction();
-  const [rejecting, setRejecting] = useState<Id<"manualPayments"> | null>(null);
+  const [rejecting, setRejecting] = useState<{ id: Id<"manualPayments">; how: "reject" | "return" } | null>(null);
   const [reason, setReason] = useState("");
 
   return (
     <Section variant="admin" title="QR payments" count={status === "submitted" ? results.length : undefined}>
       <p className="mb-4 text-sm text-muted">
-        Open Kadao&apos;s wallet app and find each payment by its reference number. Confirm only when the amount matches. Confirming pays the booking (the driver is dispatched, the place is told); rejecting asks the customer to send again.
+        Open Kadao&apos;s wallet app and find each payment by its reference number. Confirm only when the amount matches. Confirming pays the booking (the driver is dispatched, the place is told); <b>Reject</b> when the money is not there; <b>Send back</b> when it is there but the booking cannot be paid (it then waits under Refunds until you send it).
       </p>
       <div role="tablist" aria-label="Payment status" className="mb-4 flex flex-wrap gap-2">
         {TABS.map((tab) => (
@@ -67,21 +69,22 @@ export function ManualPaymentsPanel() {
                   </td>
                   <td className="py-3">
                     {status === "submitted" ? (
-                      rejecting === row._id ? (
+                      rejecting?.id === row._id ? (
                         <form className="grid gap-2" onSubmit={(e) => {
                           e.preventDefault();
-                          void run(async () => { await reject({ paymentId: row._id, reason }); setRejecting(null); setReason(""); });
+                          void run(async () => { await (rejecting.how === "reject" ? reject : sendBack)({ paymentId: row._id, reason }); setRejecting(null); setReason(""); });
                         }}>
                           <input className={field} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Reason the customer sees" aria-label="Reason" />
                           <div className="flex gap-2">
-                            <button type="submit" className={btn.danger} disabled={pending || reason.trim().length < 3}>Reject</button>
+                            <button type="submit" className={btn.danger} disabled={pending || reason.trim().length < 3}>{rejecting.how === "reject" ? "Reject" : "Send back"}</button>
                             <button type="button" className={btn.outline} onClick={() => setRejecting(null)}>Back</button>
                           </div>
                         </form>
                       ) : (
                         <div className="flex flex-wrap gap-2">
                           <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => confirm({ paymentId: row._id }))}>Confirm</button>
-                          <button type="button" className={btn.outline} disabled={pending} onClick={() => { setRejecting(row._id); setReason(""); }}>Reject</button>
+                          <button type="button" className={btn.outline} disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "reject" }); setReason(""); }}>Reject</button>
+                          <button type="button" className={btn.outline} disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "return" }); setReason(""); }}>Send back</button>
                         </div>
                       )
                     ) : (

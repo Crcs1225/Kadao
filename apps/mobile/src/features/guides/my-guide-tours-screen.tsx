@@ -1,13 +1,12 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { colors } from '@kadao/ui';
 import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, EmptyState, Header, Input, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, EmptyState, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 
@@ -33,7 +32,7 @@ export function MyGuideToursScreen() {
           <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
           {(Object.keys(STATUS) as Booking['status'][]).map((s) => <Chip key={s} label={STATUS[s].label} selected={filter === s} onPress={() => setFilter(s)} />)}
         </View>
-        {status === 'LoadingFirstPage' ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
+        {status === 'LoadingFirstPage' ? <Loading /> : null}
         {status !== 'LoadingFirstPage' && results.length === 0 ? <EmptyState title="No guide tours yet" body="Pick a certified guide and an open day." /> : null}
         {results.map((b) => <TourCard key={b._id} b={b} />)}
         {status === 'CanLoadMore' ? <Button title="Show older tours" variant="outline" onPress={() => loadMore(12)} /> : null}

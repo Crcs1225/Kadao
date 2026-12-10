@@ -2,6 +2,7 @@ import { MessageSquare, Phone } from 'lucide-react-native';
 import { Linking, View } from 'react-native';
 
 import { Button, Text } from '@/components/ui';
+import { useT } from '@/lib/i18n';
 import { colors } from '@kadao/ui';
 
 /**
@@ -9,12 +10,13 @@ import { colors } from '@kadao/ui';
  * is on). Opens the phone's own dialer or messages app, so it works on load-only plans too.
  */
 export function ContactButtons({ phone, who }: { phone: string | null; who: string }) {
-  if (!phone) return <Text className="text-sm text-muted">{who} has no mobile number on file.</Text>;
+  const t = useT();
+  if (!phone) return <Text className="text-sm text-muted">{t('{name} has no mobile number on file.', { name: who })}</Text>;
   const tel = phone.replace(/[^\d+]/g, '');
   return (
     <View className="flex-row gap-2">
-      <Button className="flex-1" title="Call" variant="outline" accessibilityLabel={`Call ${who}`} icon={<Phone size={16} color={colors.ink} />} onPress={() => void Linking.openURL(`tel:${tel}`)} />
-      <Button className="flex-1" title="Text" variant="outline" accessibilityLabel={`Text ${who}`} icon={<MessageSquare size={16} color={colors.ink} />} onPress={() => void Linking.openURL(`sms:${tel}`)} />
+      <Button className="flex-1" title={t('Call')} variant="outline" accessibilityLabel={`Call ${who}`} icon={<Phone size={16} color={colors.ink} />} onPress={() => void Linking.openURL(`tel:${tel}`)} />
+      <Button className="flex-1" title={t('Text')} variant="outline" accessibilityLabel={`Text ${who}`} icon={<MessageSquare size={16} color={colors.ink} />} onPress={() => void Linking.openURL(`sms:${tel}`)} />
     </View>
   );
 }

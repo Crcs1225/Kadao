@@ -135,6 +135,7 @@ export const record = mutation({
     const me = await requirePermission(ctx, "payout:manage");
     const driver = await ctx.db.get("drivers", args.driverId);
     if (!driver || driver.tenantId !== me.tenantId) throw new ConvexError({ code: "driver_not_found" });
+    if (driver.profileId === me._id) throw new ConvexError({ code: "own_payment" });
     const reference = args.reference.trim();
     const note = args.note?.trim();
     if (reference.length < 3 || reference.length > 80 || (note && note.length > 300)) throw new ConvexError({ code: "invalid_reference" });

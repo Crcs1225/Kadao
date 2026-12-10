@@ -86,7 +86,7 @@ const TABLES = {
     ],
   },
   resorts: {
-    label: "Resorts", group: "Places", description: "Resort listings. Permits are set on the Resorts page.", manageAt: "/admin/resorts",
+    label: "Resorts", group: "Places", description: "Resort listings. Permits are set on the Resorts page.", manageAt: "/admin/resorts", masked: ["payoutAccount"],
     fields: [
       { name: "name", label: "Name", type: "string" },
       { name: "description", label: "Description", type: "text", ...TEXT },
@@ -104,7 +104,7 @@ const TABLES = {
     ],
   },
   profiles: { label: "Accounts", group: "People", description: "Everyone with a Kadao account. Suspensions happen on the driver and incident pages.", manageAt: "/admin/drivers", masked: ["phone", "birthday", "address", "emergencyContact", "photoId"] },
-  drivers: { label: "Drivers", group: "People", description: "Independent drivers under contract with Kadao.", manageAt: "/admin/drivers", masked: ["photoId"] },
+  drivers: { label: "Drivers", group: "People", description: "Independent drivers under contract with Kadao.", manageAt: "/admin/drivers", masked: ["photoId", "payoutAccount", "licenseNo", "registrationNo"] },
   guides: { label: "Guides", group: "People", description: "Local tour guides.", manageAt: "/admin/guides" },
   notifications: {
     label: "Notifications", group: "People", description: "Messages shown in an account's inbox.",
@@ -124,7 +124,7 @@ const TABLES = {
   resortBookings: { label: "Resort bookings", group: "Trips", description: "Stay requests and inquiries.", masked: ["message"] },
   guideBookings: { label: "Guide bookings", group: "Trips", description: "Requests for guided tours." },
   guideDays: { label: "Guide days", group: "Trips", description: "Days guides marked available." },
-  restaurants: { label: "Restaurants", group: "Trips", description: "Restaurant listings and their services.", manageAt: "/admin/restaurants" },
+  restaurants: { label: "Restaurants", group: "Trips", description: "Restaurant listings and their services.", manageAt: "/admin/restaurants", masked: ["payoutAccount"] },
   menuItems: { label: "Menu items", group: "Trips", description: "Dishes on restaurant menus. Owners edit them in their console." },
   restaurantRiders: { label: "Restaurant riders", group: "People", description: "Restaurants' own delivery riders.", masked: ["phone", "photoId"] },
   restaurantOrders: { label: "Restaurant orders", group: "Trips", description: "Meal pre-orders. Changed only by the order flow.", masked: ["deliveryAddress", "deliveryPin", "riderToken", "riderLocation", "note"] },
@@ -138,9 +138,10 @@ const TABLES = {
   gatewayCharges: { label: "Gateway charges", group: "Money", description: "Split payments for stays and restaurant orders. Never edited.", masked: ["reference"] },
   roomClosures: { label: "Room closures", group: "Places", description: "Nights a resort owner took room units off sale (maintenance, private use).", manageAt: "/resort/calendar" },
   stayRefundRequests: { label: "Stay refund requests", group: "Money", description: "Guests asking for a paid stay deposit back; the admin decides.", manageAt: "/admin/refunds", masked: ["reason"] },
+  refundTransfers: { label: "Refunds to send back", group: "Money", description: "QR payments staff send back to the customer's GCash or Maya.", manageAt: "/admin/refunds", masked: ["paidReference", "reference"] },
   ledgerEntries: { label: "Credit ledger", group: "Money", description: "Append-only credit ledger. Never edited." },
   settingsVersions: { label: "Settings versions", group: "Rules & records", description: "Versioned fees and queue rules.", manageAt: "/admin/settings" },
-  fareTables: { label: "Fare tables", group: "Rules & records", description: "Older TODA fare tables (rides now use Ride Rates). Approved versions are locked.", manageAt: "/admin/fares" },
+  fareTables: { label: "Fare tables", group: "Rules & records", description: "Older TODA fare tables (rides now use Ride Rates). Read only." },
   tenants: { label: "Town", group: "Rules & records", description: "This town's settings and emergency numbers." },
   auditLog: { label: "Activity log", group: "Rules & records", description: "Append-only record of admin and system actions.", manageAt: "/admin/activity" },
 } as const satisfies Partial<Record<TableNames, TableSpec>>;

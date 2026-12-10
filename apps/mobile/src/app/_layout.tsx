@@ -8,7 +8,7 @@ import {
   PlusJakartaSans_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -16,11 +16,20 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // Defines the driver's background location task at load (expo-task-manager needs it in global scope).
 import '@/features/dispatch/driver-tracking';
+import { ErrorScreen, OfflineBanner } from '@/components/ui';
 import { BackendProvider } from '@/lib/convex';
+import { errorMessage } from '@/lib/format';
 import { LanguageProvider } from '@/lib/i18n';
 import { PushSetup } from '@/lib/push';
 
 SplashScreen.preventAutoHideAsync();
+
+/** Last resort: sign-in, chat or the layout itself failed. The role areas have their own. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  // The splash screen may still cover the app if the failure came first.
+  useEffect(() => { void SplashScreen.hideAsync(); }, []);
+  return <ErrorScreen message={errorMessage(error)} onRetry={() => void retry()} />;
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -44,6 +53,7 @@ export default function RootLayout() {
         <PushSetup />
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFF4F4' } }} />
+        <OfflineBanner />
       </BackendProvider>
       </LanguageProvider>
     </SafeAreaProvider>

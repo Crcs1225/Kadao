@@ -9,6 +9,9 @@ const pickupTimeFormat = new Intl.DateTimeFormat('en-PH', {
 
 export const pickupTimeLabel = (ms: number) => `${pickupTimeFormat.format(ms)} (Manila time)`;
 
+/** "Sat, Dec 12, 9:00 AM" in Manila time. */
+export const whenLabel = (ms: number) => new Date(ms).toLocaleString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
 /** Tenant-local date "YYYY-MM-DD". */
 export const manilaToday = (now = Date.now()) => new Date(now + MANILA_OFFSET_MS).toISOString().slice(0, 10);
 

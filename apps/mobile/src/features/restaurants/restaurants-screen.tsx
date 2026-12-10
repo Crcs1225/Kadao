@@ -5,9 +5,9 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Clock3, MapPin, Search, UtensilsCrossed } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, EmptyState, Header, Input, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, EmptyState, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { imageUri } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
@@ -45,7 +45,7 @@ export function RestaurantsScreen() {
         <View className="flex-row flex-wrap gap-2">
           {METHODS.map((m) => <Chip key={m.id} label={m.label} selected={method === m.id} onPress={() => setMethod(m.id)} />)}
         </View>
-        {status === 'LoadingFirstPage' ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
+        {status === 'LoadingFirstPage' ? <Loading /> : null}
         {status === 'Exhausted' && results.length === 0 ? <EmptyState title="No restaurant matches" body="Try another search or filter." /> : null}
         {results.map((r) => (
           <Card key={r._id} onPress={() => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: r._id } })} className="flex-row gap-4">

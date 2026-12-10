@@ -3,9 +3,9 @@ import { colors } from '@kadao/ui';
 import { usePaginatedQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { BadgeCheck, Star } from 'lucide-react-native';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Button, Card, EmptyState, Header, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Header, Loading, Screen, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
 
@@ -18,7 +18,7 @@ export function GuidesScreen() {
       <View className="gap-4 px-6">
         <Text className="text-sm text-muted">LGU-certified guides, some with a photographer add-on. Nothing is paid in the app: you pay your guide in cash on the day.</Text>
         <Button title="Your guide tours" variant="outline" onPress={() => router.push('/tourist/guides/mine')} />
-        {status === 'LoadingFirstPage' ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
+        {status === 'LoadingFirstPage' ? <Loading /> : null}
         {status !== 'LoadingFirstPage' && results.length === 0 ? <EmptyState title="No guides available right now" body="Check back later." /> : null}
         {results.map((g) => (
           <Card key={g._id} onPress={() => router.push({ pathname: '/tourist/guides/[guideId]', params: { guideId: g._id } })} className="gap-2">

@@ -12,9 +12,10 @@ Before working, read:
 1. `docs/product/glossary.md` — use these terms in code.
 2. `docs/guidelines/coding.md` — rules and definition of done.
 3. The roadmap task you are working on in `docs/roadmap/phase-*.md` — its AC and TCs are the spec.
-4. The matching playbook in `docs/skills/`.
+4. The matching playbook in `docs/skills/`. For a bug hunt or a check before a release: `.claude/skills/kadao-audit`.
 
 Checks before done: `npm run typecheck && npm run lint && npm test` (and `npm run build` for web changes).
 Money is integer centavos. Fairness rules (rotation, skips, timeouts) are enforced on the server, never only on the client.
+Rides are private charters at Kadao's rates, paid in full online (decided 2026-12-07): no TODA, terminal or cash fare. Do not build on the leftovers (`fareTables`, `toda_dispatcher`).
 
-Naming: the product is **Kadao** (app name, URL scheme `kadao://`, sender "Kadao"). "Bolinao" is only the first tenant (town): keep it for the tenant slug, destinations and place names. The Kadao domain is not bought yet; email links and the sender come from env (`SITE_URL`, `AUTH_EMAIL_FROM`).
+Naming: the product is **Kadao** (app name, URL scheme `kadao://`, sender "Kadao"). "Bolinao" is only the first tenant (town): keep it for the tenant slug, destinations and place names. The domain is kadao.app (production); staging is kadao.vercel.app. Email links and the sender come from env (`SITE_URL`, `AUTH_EMAIL_FROM`).

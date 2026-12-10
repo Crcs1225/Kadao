@@ -6,9 +6,9 @@ import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Star } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Button, Card, Chip, EmptyState, Header, Input, Label, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, EmptyState, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 
@@ -18,7 +18,7 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
   const [today] = useState(() => manilaToday());
   const g = useQuery(api.guides.get, { guideId, onDate: today });
-  if (g === undefined) return <Screen header={<Header title="Guide" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
+  if (g === undefined) return <Screen header={<Header title="Guide" />}><Loading /></Screen>;
   if (g === null) return <Screen header={<Header title="Guide" />}><EmptyState title="This guide is not available" body="They may be paused or their certificate is being renewed." /></Screen>;
   return (
     <Screen header={<Header title={g.name} />}>

@@ -19,6 +19,7 @@ import { configToday, settingsInForce } from "./tenant";
 import { DAY_MS, localDate } from "./time";
 import { notifyActiveRoles } from "./notify";
 import { addNotification } from "./notifications";
+import { pickupCancelled } from "./resortPickup";
 
 /**
  * Offer rounds and the dispatch window are tenant settings (queue.maxOfferRounds, dispatchWaitMinutes).
@@ -137,8 +138,8 @@ export function driverFitsBooking(driver: Doc<"drivers">, booking: Doc<"bookings
 async function canReceiveOffers(ctx: QueryCtx, driverId: Id<"drivers">, booking: Doc<"bookings">) {
   const d = await ctx.db.get("drivers", driverId);
   if (!d || d.tenantId !== booking.tenantId || d.status !== "approved" || !driverFitsBooking(d, booking)) return false;
-  // R-07: a driver whose license or OR/CR expired gets no offers.
-  if (!papersAllowOffers(d.papers, localDate(Date.now()))) return false;
+  // R-07: the license and OR/CR must be valid on the day of the ride, not only today (booked days ahead).
+  if (!papersAllowOffers(d.papers, localDate(Math.max(Date.now(), booking.charter?.returnAt ?? booking.pickupAt ?? 0)))) return false;
   if (booking.notDriverIds?.includes(driverId)) return false;
   const p = await ctx.db.get("profiles", d.profileId);
   if (!p || p.tenantId !== booking.tenantId || p.suspended || p.activeRole !== "driver") return false;
@@ -227,6 +228,7 @@ async function giveUp(ctx: MutationCtx, booking: Doc<"bookings">) {
   if (isBookedCharter(booking)) {
     await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], "Booked ride without a driver", `No driver accepted ride ${booking.tripCode} for ${manilaWhen(booking.pickupAt)}. It was cancelled and refunded.`);
   }
+  await pickupCancelled(ctx, booking);
   const out = await refundRide(ctx, booking);
   // No way there means no way back: the return ride is cancelled and refunded too.
   const back = await cancelReturnLeg(ctx, booking);
@@ -413,7 +415,7 @@ export async function notifyDriver(ctx: MutationCtx, driver: Doc<"drivers">, tit
 export async function giveTripBack(ctx: MutationCtx, b: Doc<"bookings">, body: string) {
   const past = await ctx.db.query("offers").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).take(500);
   const reofferAfterRound = past.reduce((m, o) => Math.max(m, o.round), b.reofferAfterRound ?? 0);
-  await ctx.db.patch("bookings", b._id, { status: "offering", driverId: null, assignedAt: undefined, reofferAfterRound });
+  await ctx.db.patch("bookings", b._id, { status: "offering", driverId: null, assignedAt: undefined, arrivedAt: undefined, arrivalVerified: undefined, reofferAfterRound });
   // The old driver's reminder for a booked ride finds the booking no longer theirs and does nothing.
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
@@ -425,15 +427,16 @@ export async function giveTripBack(ctx: MutationCtx, b: Doc<"bookings">, body: s
  * Take a driver off duty right away (suspension): an open offer goes to the next driver without
  * using a skip, and the driver leaves both lines. An accepted trip that has not started goes back
  * to the rotation for another driver. A trip already under way is not interrupted: the dispatcher
- * can finish it on the board (see dispatch.board / requireAssistedTrip).
+ * can finish it on the board (see dispatch.board / requireAssistedTrip). With `keepBooked` (the driver
+ * only switches dashboards) the rides they accepted for later stay theirs.
  */
-export async function takeDriverOffDuty(ctx: MutationCtx, driver: Doc<"drivers">) {
+export async function takeDriverOffDuty(ctx: MutationCtx, driver: Doc<"drivers">, { keepBooked = false } = {}) {
   const open = await openOfferForDriver(ctx, driver._id);
   if (open) await ctx.db.patch("offers", open._id, { response: "expired" });
-  const notStarted = await ctx.db
+  const notStarted = keepBooked ? [] : await ctx.db
     .query("bookings")
     .withIndex("by_driverId_and_status", (q) => q.eq("driverId", driver._id).eq("status", "accepted"))
-    .take(10);
+    .take(100);
   for (const b of notStarted) {
     await giveTripBack(ctx, b, "Your driver can no longer take this trip. We are offering it to another driver.");
   }

@@ -4,17 +4,20 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 
 | Term | Meaning | In code |
 | --- | --- | --- |
-| **TODA** | Tricycle Operators and Drivers' Association. Since 2026-12-07 Kadao has **no TODA partnership**: its fares are only a price reference. Older code and data still say TODA (role `toda_dispatcher`, `fareTables`, `todaMemberNo`). | — |
+| **TODA** | Tricycle Operators and Drivers' Association. Since 2026-12-07 Kadao has **no TODA partnership**: its fares are only a price reference. Only leftovers remain in code: the role id `toda_dispatcher` (shown as "Dispatcher"), and the unused `fareTables` and `todaMemberNo`. | — |
 | **Private charter (arkila)** | Every ride since 2026-12-07: the vehicle and driver for one party only, at Kadao's price, paid in full online. Trip types `one_way`, `two_way`, `half_day`, `whole_day`. | `booking.charter`, `quote.prepaid` |
 | **Rate card** | Kadao's ride prices per vehicle (base fare and km, per km, minimum, waiting, packages, overtime, extra km), versioned, published by the Super Admin. | `rideRates`, `RateCard` |
 | **Independent driver** | A driver under contract with Kadao (license and OR/CR checked), not through a TODA. | `driver.licenseNo`, `termsAcceptedAt` |
 | **LGU** | Local Government Unit (municipal hall). Approves fares/fees and the pilot; read-only viewer role. | `lgu_viewer` |
 | **Tenant** | A municipality. Every record belongs to exactly one. Bolinao is the first. | `TenantConfig`, `tenant_id` |
-| **Terminal** | A driver base where drivers check in and queue (formerly a TODA terminal). | `terminal_id` |
+| **Dispatch area** | The town's one hidden record the turn orders belong to, created automatically. Shown to people as the town center; code still calls it a terminal. | `terminals`, `dispatchAreaFor` |
+| **Go online / offline** | How a driver says they are ready for rides due now. Replaced checking in at a terminal (2026-12-09). | `dispatch.goOnline` |
+| **Pay week, payday** | Monday to Sunday, Manila time; Kadao pays it the Monday after. | `payWeekStart`, `nextPayday` |
+| **Driver papers** | The license and OR/CR expiry dates an admin recorded. | `driver.papers` |
 | **Affiliated driver** | A driver approved to receive app bookings. Only they are in the app queue. | `driver.status = 'approved'` |
 | **Rotation** | Turn-based order for offers. Separate rotations for rides, tours and advance bookings. | `Rotation` |
 | **Offer** | A booking presented to one driver with a 30-second accept window. | `Offer` |
-| **Free skip** | A decline that keeps the driver's place in line. Limited per day. | `freeSkipsPerDay` |
+| **Free skip** | A decline that keeps the driver's turn. Limited per day. | `freeSkipsPerDay` |
 | **Assisted mode** | A dispatcher accepts an offer on behalf of a driver by call or SMS. | `offer:respond_for_driver` |
 | **TODA fare** | Older: the approved fare for a destination, paid in **cash** to the driver. Replaced by the rate card for new rides. | `FareEntry.fare` |
 | **Booking fee** | Flat platform fee, paid **online**. Split between driver and platform. | `fees.bookingFee` |
@@ -37,4 +40,5 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 | **Net booking fees** | Booking fees (and deposits) charged online, with credit or by a resort, minus those refunded (to the original method or to credit). Kadao's sales. Cash fares are never sales. | `SalesTotals.netFees` |
 | **Kadao revenue** | Kadao's part of the fee once a trip is completed (or the tourist did not show), plus fees kept on cancelled resort pick-ups. | `SalesTotals.platformRevenue`, `saleRevenue()` |
 | **Cash-out** | Paying a customer's in-app credit back in cash to their own GCash, Maya or bank account. For now sent by hand; staff record the transfer reference. | `refundRequests`, `debit_cash_refund` |
+| **Refund to send back** | A QR payment that staff return by hand to the customer's GCash or Maya, open until the transfer reference is recorded. | `refundTransfers` |
 | **Reference data** | Data with no money, fairness or trip rules: destinations, terminals, tours, resorts, rooms, notifications. The only data the data console can change. | `data.ts` `TABLES` |

@@ -4,9 +4,9 @@ import { colors } from '@kadao/ui';
 import { usePaginatedQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { ShieldCheck } from 'lucide-react-native';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Button, Card, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Header, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
 import { useTenant } from '@/lib/session';
 
 import { TIER_BADGE } from './tier-badge';
@@ -23,7 +23,7 @@ export function ResortsScreen() {
     <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(15) : undefined} header={<Header title="Resorts" right={<Button title="My stays" variant="ghost" onPress={() => router.push('/tourist/resorts/stays')} />} />}>
       <View className="gap-4 px-6">
         <Text className="text-sm text-muted">Verified resorts have a valid business permit on file with the LGU. Others take inquiries only.</Text>
-        {resorts.status === 'LoadingFirstPage' ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
+        {resorts.status === 'LoadingFirstPage' ? <Loading /> : null}
         {rankResorts(resorts.results).map((r) => (
           <Card key={r._id} onPress={() => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: r._id } })} className="gap-2">
             <View className="flex-row items-start justify-between gap-3">

@@ -21,8 +21,9 @@ import { AdminTable, adminFilterPill, adminSearchInput, adminTableHeader, adminT
 import { fareCentavos } from "./money-input";
 import { useAction } from "./use-action";
 
-type Tab = "requests" | "stays" | "balances" | "cancelled" | "history";
+type Tab = "sendBack" | "requests" | "stays" | "balances" | "cancelled" | "history";
 const TABS: { id: Tab; label: string }[] = [
+  { id: "sendBack", label: "To send back" },
   { id: "requests", label: "Cash-out requests" },
   { id: "stays", label: "Stay deposits" },
   { id: "balances", label: "Credit balances" },
@@ -60,7 +61,7 @@ function CustomerCell({ c }: { c: Customer }) {
 }
 
 export function RefundsPanel() {
-  const [tab, setTab] = useState<Tab>("requests");
+  const [tab, setTab] = useState<Tab>("sendBack");
   const [cashout, setCashout] = useState<{ customer: Customer; balance: number } | null>(null);
   const overview = useQuery(api.refunds.overview, {});
   const balances = useQuery(api.refunds.balances, {});
@@ -68,10 +69,11 @@ export function RefundsPanel() {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted">
-        Cancelled paid bookings return their fee as in-app credit. When a customer wants that credit in cash, send it by hand to their own GCash, Maya or bank account,
-        then record the transfer reference here. That takes the amount off their credit, logs it and notifies them.
+        Refunds of QR payments wait under To send back: send each one from Kadao&apos;s wallet to the customer who paid, then record the transfer reference.
+        Cash-outs are for customers who want their Kadao credit in cash; recording one takes the amount off their credit. Both are logged and the customer is told.
       </p>
-      <section aria-label="Refund totals" className="grid gap-4 sm:grid-cols-3">
+      <section aria-label="Refund totals" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <DashboardMetric label="To send back" value={overview ? overview.toSendBack.toLocaleString("en-PH") : "—"} hint={overview ? `${pesoExact(overview.toSendBackAmount)} owed to customers` : undefined} />
         <DashboardMetric label="Open cash-out requests" value={overview ? overview.openRequests.toLocaleString("en-PH") : "—"} hint={overview ? `${pesoExact(overview.openAmount)} requested` : undefined} />
         <DashboardMetric label="Credit held by customers" value={balances ? pesoExact(balances.total) : "—"} hint={balances ? `${balances.rows.length.toLocaleString("en-PH")} customers with credit` : undefined} />
         <DashboardMetric label="Flagged for review" value={overview ? overview.flagged.toLocaleString("en-PH") : "—"} hint="3rd request or more in 30 days" />
@@ -83,11 +85,12 @@ export function RefundsPanel() {
           <div role="group" aria-label="View" className="flex flex-wrap gap-2">
             {TABS.map((t) => (
               <button key={t.id} type="button" aria-pressed={tab === t.id} className={adminFilterPill(tab === t.id)} onClick={() => setTab(t.id)}>
-                {t.label}{t.id === "requests" && overview?.openRequests ? ` (${overview.openRequests})` : ""}
+                {t.label}{t.id === "sendBack" && overview?.toSendBack ? ` (${overview.toSendBack})` : ""}{t.id === "requests" && overview?.openRequests ? ` (${overview.openRequests})` : ""}
               </button>
             ))}
           </div>
         </div>
+        {tab === "sendBack" ? <SendBack /> : null}
         {tab === "requests" ? <Requests /> : null}
         {tab === "stays" ? <StayRefunds /> : null}
         {tab === "balances" ? <Balances onCashout={(b) => setCashout({ customer: b, balance: b.balance })} /> : null}
@@ -97,6 +100,82 @@ export function RefundsPanel() {
 
       {cashout ? <CashoutDialog customer={cashout.customer} balance={cashout.balance} onClose={() => setCashout(null)} /> : null}
     </div>
+  );
+}
+
+// ───────────── QR payments to send back ─────────────
+
+type Transfer = FunctionReturnType<typeof api.refundTransfers.page>["page"][number];
+
+function SendBack() {
+  const [view, setView] = useState<"waiting" | "sent">("waiting");
+  const { results: rows, status, loadMore } = usePaginatedQuery(api.refundTransfers.page, { status: view }, { initialNumItems: 20 });
+  const [sending, setSending] = useState<Transfer | null>(null);
+  return (
+    <>
+      <div role="group" aria-label="Show" className="flex flex-wrap gap-2 px-5 pt-5 sm:px-8">
+        <button type="button" aria-pressed={view === "waiting"} className={adminFilterPill(view === "waiting")} onClick={() => setView("waiting")}>Waiting</button>
+        <button type="button" aria-pressed={view === "sent"} className={adminFilterPill(view === "sent")} onClick={() => setView("sent")}>Sent</button>
+      </div>
+      <AdminTable label="Refunds to send back" className="mt-4 min-w-[52rem]">
+        <thead className={adminTableHeader}>
+          <tr>
+            <th scope="col" className="px-5 py-4 sm:px-8">Customer</th>
+            <th scope="col" className="px-4 py-4 text-right">Amount</th>
+            <th scope="col" className="px-4 py-4">Paid with</th>
+            <th scope="col" className="px-4 py-4">For</th>
+            <th scope="col" className="px-4 py-4">Contact</th>
+            <th scope="col" className="px-5 py-4 text-right sm:px-8">{view === "waiting" ? "Action" : "Sent"}</th>
+          </tr>
+        </thead>
+        <tbody className={adminTableRows}>
+          {rows.map((r) => (
+            <tr key={r._id} className="align-top hover:bg-slate-50">
+              <td className="px-5 py-4 sm:px-8"><CustomerCell c={r} /><p className="mt-1 text-xs text-muted">{manilaDateTime(r.at)}</p></td>
+              <td className="px-4 py-4 text-right font-bold tabular-nums text-ink">{pesoExact(r.amount)}</td>
+              <td className="px-4 py-4"><p className="text-ink">{METHOD[r.method]}</p><p className="font-mono text-xs text-muted">{r.paidReference}</p></td>
+              <td className="max-w-xs px-4 py-4 text-sm break-words">{r.reason}</td>
+              <td className="px-4 py-4"><ContactLinks c={r} /></td>
+              <td className="px-5 py-4 text-right sm:px-8">
+                {r.status === "waiting"
+                  ? <button type="button" className={btn.primary} onClick={() => setSending(r)}>Mark sent</button>
+                  : <><p className="font-mono text-xs text-ink">{r.reference}</p><p className="text-xs text-muted">{r.sentBy ?? "Staff"}{r.sentAt ? `, ${manilaDateTime(r.sentAt)}` : ""}</p></>}
+              </td>
+            </tr>
+          ))}
+          {!rows.length ? <tr><td colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">{status === "LoadingFirstPage" ? "Loading refunds…" : view === "waiting" ? "No refunds to send." : "None sent yet."}</td></tr> : null}
+        </tbody>
+      </AdminTable>
+      <AdminLoadMore status={status} loadMore={loadMore} label="refunds" />
+      {sending ? <SendBackDialog r={sending} onClose={() => setSending(null)} /> : null}
+    </>
+  );
+}
+
+function SendBackDialog({ r, onClose }: { r: Transfer; onClose: () => void }) {
+  const send = useKeyedMutation(api.refundTransfers.send);
+  const { error, pending, run } = useAction();
+  const [reference, setReference] = useState("");
+  return (
+    <AdminDialog title={`Send ${pesoExact(r.amount)} back`} pending={pending} onClose={onClose}>
+      <form className="space-y-4" onSubmit={(e) => {
+        e.preventDefault();
+        void run(() => send({ transferId: r._id, reference })).then((ok) => { if (ok) onClose(); });
+      }}>
+        <p className="text-sm text-muted">
+          In Kadao&apos;s {METHOD[r.method]}, find the payment <b className="text-ink">{r.paidReference}</b> and send {pesoExact(r.amount)} back to the number it came from. Then enter the transfer reference; {r.name} is told.
+        </p>
+        {error ? <Alert>{error}</Alert> : null}
+        <label className="block text-sm font-semibold">
+          Transfer reference
+          <input className={`${field} mt-1`} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} placeholder="e.g. GCash ref 1234 567 890" autoFocus />
+        </label>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
+          <button type="submit" className={btn.primary} disabled={pending || reference.trim().length < 3}>{pending ? "Saving…" : "Mark sent"}</button>
+        </div>
+      </form>
+    </AdminDialog>
   );
 }
 

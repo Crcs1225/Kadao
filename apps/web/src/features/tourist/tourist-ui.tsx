@@ -21,7 +21,7 @@ export const STATUS: Record<string, { label: string; tone: Tone }> = {
   pending_payment: { label: "Unpaid", tone: "warning" },
   offering: { label: "Finding driver", tone: "primary" },
   scheduled: { label: "Scheduled", tone: "primary" },
-  accepted: { label: "Driver on the way", tone: "primary" },
+  accepted: { label: "Driver assigned", tone: "primary" },
   in_progress: { label: "On trip", tone: "primary" },
   completed: { label: "Completed", tone: "success" },
   cancelled: { label: "Cancelled", tone: "neutral" },

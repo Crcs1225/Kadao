@@ -13,7 +13,7 @@ describe("SMS fallback (R-03)", () => {
     expect(smsNumber("0917-123-4567")).toBe("09171234567");
     expect(smsNumber("02 8123 4567")).toBeNull();
     expect(smsNumber(null)).toBeNull();
-    expect(smsText("Driver assigned!", "Ricardo is on the way.")).toBe("Kadao: Driver assigned!. Ricardo is on the way.");
+    expect(smsText("Driver assigned!", "Ricardo is on the way.")).toBe("Kadao: Driver assigned! Ricardo is on the way.");
     expect(smsText("x", "y".repeat(400)).length).toBe(300);
   });
 
@@ -36,6 +36,12 @@ describe("SMS fallback (R-03)", () => {
     await notice();
     expect(await scheduled()).toBe(0);
     vi.stubEnv("SEMAPHORE_API_KEY", "test-key");
+    // A demo or local backend never texts: its phone numbers are made up.
+    vi.stubEnv("DEMO_MODE", "true");
+    await notice();
+    expect(await scheduled()).toBe(0);
+    vi.stubEnv("DEMO_MODE", undefined);
+    vi.stubEnv("CONVEX_CLOUD_URL", "https://kadao-test.convex.cloud");
     await notice();
     expect(await scheduled()).toBe(1);
     const sms = await t.query(internal.sms.toSend, { notificationId: (await t.run(async (ctx) => (await ctx.db.query("notifications").order("desc").first())!._id)) });

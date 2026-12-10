@@ -1,3 +1,4 @@
+import { CHARTER_DUE_MS } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
@@ -40,11 +41,23 @@ export async function uniqueTripCode(ctx: QueryCtx, tenantId: Id<"tenants">): Pr
 
 /**
  * An unpaid booking can be paid until `payWithinMinutes` after its pickup time ("now" rides: after
- * booking). Unpaid bookings per tourist are capped (anti-spam; they never reach drivers). Both are
+ * booking). A booked charter must be paid while there is still time to find its driver: until an hour
+ * before pickup (or, with a very short lead time, `payWithinMinutes` after booking). Unpaid bookings per tourist are capped (anti-spam; they never reach drivers). Both are
  * tenant settings (queue.payWithinMinutes, maxUnpaidBookings).
  */
 export function unpaidExpiresAt(booking: Doc<"bookings">, payWithinMinutes: number) {
+  if (booking.charter && booking.pickupAt !== undefined) {
+    return Math.min(booking.pickupAt, Math.max(booking.pickupAt - CHARTER_DUE_MS, booking._creationTime + payWithinMinutes * 60_000));
+  }
   return (booking.pickupAt ?? booking._creationTime) + payWithinMinutes * 60_000;
+}
+
+/**
+ * A QR payment sent in time but confirmed so late that the trip makes no sense any more: a booked
+ * charter after its pickup time, another trip an hour after it could last be paid.
+ */
+export function confirmedTooLate(booking: Doc<"bookings">, payWithinMinutes: number, now: number) {
+  return now >= (booking.charter && booking.pickupAt !== undefined ? booking.pickupAt : unpaidExpiresAt(booking, payWithinMinutes) + 3_600_000);
 }
 
 export async function assertUnpaidLimit(ctx: MutationCtx, touristId: Id<"profiles">, queue: { payWithinMinutes: number; maxUnpaidBookings: number }) {

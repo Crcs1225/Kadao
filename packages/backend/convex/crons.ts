@@ -18,6 +18,8 @@ crons.interval("purge stale live trips", { minutes: 15 }, internal.bookings.purg
 // Idempotency keys only need to outlive a client's retries.
 crons.hourly("purge old idempotency keys", { minuteUTC: 7 }, internal.maintenance.purgeIdempotencyKeys, {});
 
+crons.hourly("close unpaid bookings", { minuteUTC: 37 }, internal.maintenance.expireUnpaid, {});
+
 crons.hourly("purge unused media uploads", { minuteUTC: 13 }, internal.media.expireUploads, {});
 
 // Privacy: refund-claim photos are deleted a year after the claim ended (docs/security/privacy.md).

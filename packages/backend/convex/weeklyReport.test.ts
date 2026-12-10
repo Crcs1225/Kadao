@@ -33,4 +33,33 @@ describe("weekly pilot report (P1-18)", () => {
     expect(r.gate1.find((g) => g.id === "acceptance")).toMatchObject({ value: 100, result: "met" });
     await expect(tourist.query(api.weeklyReport.weekly, { weekStart: monday() })).rejects.toThrow(/forbidden/);
   });
+
+  it("ignores checkouts that were never paid, and counts only complaints an admin confirmed", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const admin = await signInAs(t, "admin");
+    const book = (destinationSlug: string) => tourist.mutation(internal.bookings.createRide, { destinationSlug, pickup: "Hotel lobby", pickupAt: null });
+    await tourist.mutation(api.bookings.cancel, { bookingId: await book("patar") });
+    const report = () => admin.query(api.weeklyReport.weekly, { weekStart: monday() });
+    expect((await report()).rides).toMatchObject({ booked: 0, cancelled: 0 });
+    expect((await report()).gate1.find((g) => g.id === "completion")).toMatchObject({ value: null, result: "no_data" });
+
+    // A paid booking the tourist cancels is a cancelled trip.
+    const paid = await book("falls");
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId: paid, method: "gcash" });
+    await tourist.mutation(api.bookings.cancel, { bookingId: paid });
+    expect((await report()).rides).toMatchObject({ booked: 1, cancelled: 1 });
+
+    const driverId = await t.run(async (ctx) => (await ctx.db.query("drivers").first())!._id);
+    const file = async (confirmed: boolean) => {
+      const bookingId = await book("patar");
+      await t.run((ctx) => ctx.db.patch("bookings", bookingId, { status: "completed", driverId, finishedAt: Date.now() }));
+      await tourist.mutation(api.safety.createReport, { bookingId, category: "rude", text: "", photoId: null });
+      const open = (await admin.query(api.admin.reports, {})).find((r) => r.status === "open")!;
+      await admin.mutation(api.admin.resolveReport, { reportId: open._id, confirmed });
+    };
+    await file(false);
+    await file(true);
+    expect((await report()).gate1.find((g) => g.id === "complaints")).toMatchObject({ value: 1 });
+  });
 });

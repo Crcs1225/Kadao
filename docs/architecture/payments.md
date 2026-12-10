@@ -29,7 +29,10 @@ The tourist sees every amount before paying. The server recomputes every quote f
 - The tourist may choose **Kadao credit** for the whole refund when they cancel (`refundTo: "credit"` on `bookings.cancel` and `bookings.giveUpOnDriver`).
 - System cancellations (no driver, dispatch window over, a way back cancelled with its way there) always refund to the original method.
 - A fee paid by a resort for its guest's pick-up is never refunded to the tourist.
-- Demo gateway: the refund to the method is recorded on the payment (`payments.refund = { toMethod, toCredit, at }`); the real gateway sends it (C-08). Each payment is refunded once.
+- The refund is recorded on the payment (`payments.refund = { toMethod, toCredit, at }`). Each payment is refunded once.
+- **QR payments (until a gateway is connected, C-08):** money that goes back to GCash or Maya becomes a `refundTransfers` row. Staff see it under Refunds → To send back, send it from Kadao's wallet and record the transfer reference; the customer sees it in their Wallet and is told when it is sent. After a day without an answer the admins are alerted. Simulated demo payments create no row.
+- A booked ride can be paid until an hour before pickup. A QR payment confirmed after the pickup time is recorded, then cancelled and refunded in full.
+- **QR Payments has three answers:** confirm; reject (the money is not in the wallet); send back (it is there, but the booking cannot use it).
 - Restaurant orders, event deposits and stay deposits already refund to the original method through the gateway (`refundInFull`, `refundPart`, `refundAfterRelease`).
 
 ## Credits (MVP)
@@ -56,6 +59,10 @@ ledger: debit_cash_refund (amount, refund_request_id, payment_ref) + audit entry
 - MVP (2026-11): transfers are made by hand. Staff can also record a cash-out arranged by phone, SMS or email (`refunds.recordCashout`); it follows the same rules (amount ≤ balance, transfer reference, ledger + audit + notification).
 - Accountant role sees refund requests and payment references only.
 - Flag: more than 2 refund requests per user in 30 days → admin review.
+
+## Business payouts
+
+Staff send the pending amount from Kadao's wallet or bank to the account shown, then record it (`payouts.send`) with its transfer reference. The amount must still be what is pending, and nobody records a payout for their own business. Changing the owner of a resort clears the old owner's payout account.
 
 ## Driver payouts
 

@@ -11,9 +11,11 @@ import { Pressable, TextInput, View } from 'react-native';
 
 import { Button, Card, Chip, Header, Label, Screen, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 
 /** Report a driver (D-09): category, details and an optional photo. Serious reports are flagged for staff review. */
 export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
+  const t = useT();
   const booking = useQuery(api.bookings.get, { bookingId });
   const categories = useQuery(api.safety.reportCategories, {});
   const submitReport = useAction(api.safety.submitReport);
@@ -85,7 +87,7 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
           <Label>What happened?</Label>
           <View className="flex-row flex-wrap gap-2">
             {(categories ?? []).map((c) => (
-              <Chip key={c.id} label={c.label} selected={c.id === category} onPress={() => setCategory(c.id)} />
+              <Chip key={c.id} label={t(c.label)} selected={c.id === category} onPress={() => setCategory(c.id)} />
             ))}
           </View>
           {selected?.serious ? (

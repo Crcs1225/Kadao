@@ -1,9 +1,9 @@
 import { canBookOnline, quoteStayTotal, verificationTier } from "@kadao/core";
-import { paginationOptsValidator } from "convex/server";
+import { paginationOptsValidator, type FilterBuilder, type NamedTableInfo } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { DataModel, Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission } from "./lib/auth";
@@ -26,16 +26,20 @@ function nights(checkIn: string, checkOut: string) {
 
 const selectedPromotion = v.optional(v.union(v.string(), v.null()));
 
+/** A request the place declined, or that was cancelled, does not use up a promotion. */
+const wentAhead = (q: FilterBuilder<NamedTableInfo<DataModel, "resortBookings">>) =>
+  q.and(q.neq(q.field("status"), "declined"), q.neq(q.field("status"), "cancelled"));
+
 async function bookingPromotions(ctx: QueryCtx, resort: Doc<"resorts">, profile: Doc<"profiles"> | null) {
   const promos = (resort.promos ?? []).filter((promo) => promo.through >= localDate(Date.now()));
   const touristId = profile?.tenantId === resort.tenantId && profile.activeRole === "tourist" ? profile._id : undefined;
   return Promise.all(promos.map(async (promo) => {
     if (!touristId) return { ...promo, used: false };
     const prior = await ctx.db.query("resortBookings").withIndex("by_touristId_and_resortId_and_promoId",
-      (q) => q.eq("touristId", touristId).eq("resortId", resort._id).eq("promoId", promo.id)).first();
+      (q) => q.eq("touristId", touristId).eq("resortId", resort._id).eq("promoId", promo.id)).filter(wentAhead).first();
     // Older requests saved the promotion's name in the price snapshot.
     const legacy = prior ? null : await ctx.db.query("resortBookings").withIndex("by_touristId_and_resortId_and_promoName_and_promoId",
-      (q) => q.eq("touristId", touristId).eq("resortId", resort._id).eq("stayPrice.promoName", promo.name).eq("promoId", undefined)).first();
+      (q) => q.eq("touristId", touristId).eq("resortId", resort._id).eq("stayPrice.promoName", promo.name).eq("promoId", undefined)).filter(wentAhead).first();
     return { ...promo, used: Boolean(prior || legacy) };
   }));
 }
@@ -539,6 +543,8 @@ export const settleStayDeposit = internalMutation({
       return null;
     }
     await releaseToBusiness(ctx, stay.chargeId);
+    // Closed for the place, so the guest can review the stay.
+    if (stay.completedAt === undefined) await ctx.db.patch("resortBookings", stay._id, { completedAt: Date.now() });
     return null;
   },
 });

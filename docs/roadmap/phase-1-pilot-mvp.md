@@ -1,36 +1,38 @@
 # Phase 1 — Pilot MVP
 
-Target: hardening **Jan 2027** (4 weeks, while approvals land) · pilot **Feb 2027** (one month) · Status: Todo
-Scope: one terminal, 15–20 affiliated drivers, 3 tourist spots, 2–3 verified resorts.
+Target: hardening **Jan 2027** (4 weeks, while approvals land) · pilot **Feb 2027** (one month) · Status: In progress (mostly built early)
+Scope: 15–20 drivers under contract with Kadao, 3 tourist spots, 2–3 verified resorts.
 Goal: find what breaks before building more.
 
 **Builds on the demo.** Most tasks below already have a first slice from [Phase 0](phase-0-demo-mvp.md) (`D-nn`). Phase 1 replaces the demo's mocks with the real thing: payments, SMS OTP, signed QR, document verification, offline sync, refunds, payouts, store release. Go-live still needs the TODA agreement, LGU approval, terms and insurance (business track `B-02`–`B-07`).
 
 **Out of scope (on purpose):** guides, advance bookings, motorbike drivers, automatic overtime billing, nearest-driver dispatch. A cancelled booking goes to the next driver in rotation; overtime is confirmed in the app and charged in cash.
 
+> **Read this with the private-charter decision (2026-12-07).** There is no TODA partnership, terminal or cash fare. Where a task below says TODA, terminal QR, fare table or "booking fee only", the [dispatch engine](../architecture/dispatch-engine.md) and [business model](../product/business-model.md) describe what was built instead. Statuses were checked against the code on 2026-12-10.
+
 ## Task list
 
 | ID | Task | Pilot week | Depends | Status |
 | --- | --- | --- | --- | --- |
-| P1-01 | App shell, sign-in, role routing, i18n base | Pre | D-02 | Todo |
-| P1-02 | Driver onboarding and document verification | Pre | P1-01 | Todo |
-| P1-03 | Terminal QR check-in and duty status | 1–2 | P1-02 | Todo |
-| P1-04 | Versioned fare tables and tenant settings (admin) | Pre | D-01 | Todo |
-| P1-05 | Ride booking, quote and booking-fee payment | 1–2 | P1-04, B-05 | Todo |
-| P1-06 | Rotation queue and offer engine (worker) | 1–2 | P1-03, P1-05 | Todo |
-| P1-07 | Driver offer screen (30 s accept / decline) | 1–2 | P1-06 | Todo |
-| P1-08 | Assisted mode: dispatcher console | 1–2 | P1-06 | Todo |
-| P1-09 | Trip run: start/end by code, offline sync | 1–2 | P1-07 | Todo |
-| P1-10 | Cancellations and no-shows (pilot rules) | 1–2 | P1-06 | Todo |
-| P1-11 | Ratings, reviews and rebook favorite driver | 1–2 | P1-09 | Todo |
-| P1-12 | Simple tour packages and overtime confirmation | 3–4 | P1-06 | Todo |
-| P1-13 | Resort listings, tiers, booking requests, pick-up | 3–4 | P1-05 | Todo |
-| P1-14 | Safety: SOS, trip share, reports, incidents, suspension | 3–4 (SOS pre) | P1-09 | Todo |
-| P1-15 | Credits and cash refund requests (accountant) | 1–2 | P1-05 | Todo |
+| P1-01 | App shell, sign-in, role routing, i18n base | Pre | D-02 | In progress: role routing, access rules and the Filipino switch are done. **Open:** people who sign up on the website (Clerk) cannot sign in to the phone app (R-16) |
+| P1-02 | Driver onboarding and document verification | Pre | P1-01 | In progress: sign-up details, admin approval, expiry dates with reminders, no offers once expired. **Open:** uploading the documents |
+| P1-03 | Terminal QR check-in and duty status | 1–2 | P1-02 | Replaced (2026-12-09): drivers tap **Go online**; no terminal or QR |
+| P1-04 | Versioned fare tables and tenant settings (admin) | Pre | D-01 | Done, changed: the Super Admin publishes ride rates and fees; settings are versioned |
+| P1-05 | Ride booking, quote and booking-fee payment | 1–2 | P1-04, B-05 | Done, with QR payments an admin confirms. **Open:** payment gateway (C-08) |
+| P1-06 | Rotation queue and offer engine (worker) | 1–2 | P1-03, P1-05 | Done |
+| P1-07 | Driver offer screen (30 s accept / decline) | 1–2 | P1-06 | Built. **Open:** sound, push and 3G timing on a real phone |
+| P1-08 | Assisted mode: dispatcher console | 1–2 | P1-06 | Done |
+| P1-09 | Trip run: start/end by code, offline sync | 1–2 | P1-07 | In progress: start and end by trip code, online. **Open:** working without signal (R-17) |
+| P1-10 | Cancellations and no-shows (pilot rules) | 1–2 | P1-06 | Done on the web. **Open:** "passenger did not show" in the phone app (R-18) |
+| P1-11 | Ratings, reviews and rebook favorite driver | 1–2 | P1-09 | Done: ratings, and asking for a driver you rode with before |
+| P1-12 | Simple tour packages and overtime confirmation | 3–4 | P1-06 | Done. **Open:** agreeing to waiting, overtime and extra km in the phone app (R-18) |
+| P1-13 | Resort listings, tiers, booking requests, pick-up | 3–4 | P1-05 | Done |
+| P1-14 | Safety: SOS, trip share, reports, incidents, suspension | 3–4 (SOS pre) | P1-09 | In progress: SOS, reports with admin replies, suspension by an admin. **Open:** SOS that retries without signal, a live trip link for a family member (R-17, R-19) |
+| P1-15 | Credits and cash refund requests (accountant) | 1–2 | P1-05 | Done: cash-outs by web and phone, sent by hand and recorded |
 | P1-16 | Driver earnings and fee-share payouts | 3–4 | P1-09 | Done (2026-12-09) |
-| P1-17 | Audit log views and LGU viewer dashboard | 3–4 | D-01 | In progress (web activity log done early) |
-| P1-18 | Pilot metrics and weekly report | 1–4 | P1-06 | Todo |
-| P1-19 | Launch readiness: pen test, store release, training | Pre | all | Todo |
+| P1-17 | Audit log views and LGU viewer dashboard | 3–4 | D-01 | Done, except before/after details on fee and settings versions |
+| P1-18 | Pilot metrics and weekly report | 1–4 | P1-06 | Done (2026-12-10): Admin → Weekly Report |
+| P1-19 | Launch readiness: pen test, store release, training | Pre | all | In progress: internal security review done 2026-12-10. **Open:** external pen test, store release, training, restore drill |
 
 ---
 

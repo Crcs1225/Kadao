@@ -107,6 +107,8 @@ export function rateCardProblems(card: RateCard): string[] {
     const label = VEHICLE_LABEL[type];
     const money = [r.baseFare, r.perKm, r.minimumFare, r.waitingPerHour, r.halfDay.price, r.wholeDay.price, r.overtimePerHour, r.extraKm];
     if (!money.every((m) => int(m) && m <= pesos(100_000))) problems.push(`${label}: prices must be whole centavos up to ₱100,000.`);
+    // A bookable vehicle with no price would give free rides.
+    if (r.enabled && !(r.minimumFare > 0 && r.halfDay.price > 0 && r.wholeDay.price > 0)) problems.push(`${label}: set a minimum fare and day-tour prices above ₱0.`);
     if (!int(r.seats) || r.seats < 1 || r.seats > 20) problems.push(`${label}: seats must be 1 to 20.`);
     if (!(r.baseKm >= 0 && r.baseKm <= 50)) problems.push(`${label}: base distance must be 0 to 50 km.`);
     if (!int(r.waitingFreeMinutes) || r.waitingFreeMinutes > 24 * 60) problems.push(`${label}: free waiting must be 0 to 1,440 minutes.`);
@@ -139,7 +141,8 @@ const wholePeso = (c: Centavos): Centavos => Math.ceil(c / 100) * 100;
 
 /** One-way fare for `km` road kilometres. */
 export function oneWayFare(r: VehicleRates, km: number): Centavos {
-  return wholePeso(Math.max(r.minimumFare, r.baseFare + Math.max(0, km - r.baseKm) * r.perKm));
+  // Drop floating-point noise before rounding up: 8.8 km − 2 km is 6.800000000000001 in floating point, which added a peso.
+  return wholePeso(Math.max(r.minimumFare, r.baseFare + Math.round(Math.max(0, km - r.baseKm) * r.perKm * 100) / 100));
 }
 
 export interface CharterTerms {

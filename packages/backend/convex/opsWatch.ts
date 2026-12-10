@@ -1,14 +1,20 @@
+import { CHARTER_DUE_MS } from "@kadao/core";
 import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { isBookedCharter, manilaWhen } from "./lib/dispatch";
 import { notifyActiveRoles } from "./lib/notify";
 
 /**
  * R-04 alerts (2026-12-10): every 10 minutes, tell the admins once about anything that needs a person,
  * so a stuck booking is not first noticed by a tourist's complaint:
- * - a paid ride or tour still without a driver 15 minutes after it was due;
+ * - a booked ride still without a driver an hour before pickup (half an hour before pickup it is
+ *   cancelled and refunded, so this leaves time to call a driver), or any other paid trip 15 minutes
+ *   after drivers could first take it;
  * - a GCash/Maya QR payment waiting more than 30 minutes for confirmation;
+ * - a trip with a driver that was never started (2 hours after pickup) or never ended (18 hours after);
+ * - a refund not sent back to the customer's wallet, or a cash-out not answered, after a day;
  * - an SOS nobody acknowledged after 5 minutes;
  * - a serious report still open after 24 hours.
  * Each alert goes out once (opsAlerts); records older than 30 days are dropped.
@@ -16,7 +22,7 @@ import { notifyActiveRoles } from "./lib/notify";
 
 const MIN = 60_000;
 const LIMIT = 200;
-export const OPS_LIMITS = { noDriverMs: 15 * MIN, qrWaitMs: 30 * MIN, sosMs: 5 * MIN, seriousReportMs: 24 * 60 * MIN } as const;
+export const OPS_LIMITS = { noDriverMs: 15 * MIN, qrWaitMs: 30 * MIN, sosMs: 5 * MIN, seriousReportMs: 24 * 60 * MIN, notStartedMs: 120 * MIN, notEndedMs: 18 * 60 * MIN, refundMs: 24 * 60 * MIN } as const;
 
 async function once(ctx: MutationCtx, tenantId: Id<"tenants">, key: string, title: string, body: string) {
   if (await ctx.db.query("opsAlerts").withIndex("by_key", (q) => q.eq("key", key)).first()) return false;
@@ -35,9 +41,27 @@ export const check = internalMutation({
       const tenantId = tenant._id;
       const offering = await ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "offering")).take(LIMIT);
       for (const b of offering) {
-        const due = Math.max(b.pickupAt ?? 0, b._creationTime);
-        if (now - due < OPS_LIMITS.noDriverMs) continue;
-        if (await once(ctx, tenantId, `no_driver:${b._id}`, "No driver yet", `Trip ${b.tripCode} (${b.pickup}) has had no driver for ${Math.round((now - due) / MIN)} minutes. Call online drivers or the tourist from the dispatcher board.`)) sent++;
+        const booked = isBookedCharter(b);
+        if (now < (booked ? b.pickupAt - CHARTER_DUE_MS : Math.max(b.pickupAt ?? 0, b._creationTime) + OPS_LIMITS.noDriverMs)) continue;
+        const when = booked ? ` is at ${manilaWhen(b.pickupAt)} and` : "";
+        if (await once(ctx, tenantId, `no_driver:${b._id}`, "No driver yet", `Trip ${b.tripCode} (${b.pickup})${when} still has no driver. Call a driver now: without one it is cancelled and refunded.`)) sent++;
+      }
+      for (const status of ["accepted", "in_progress"] as const) {
+        const trips = await ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", status)).take(LIMIT);
+        for (const b of trips) {
+          const from = Math.max(b.pickupAt ?? 0, b.assignedAt ?? b._creationTime);
+          if (status === "accepted" && now > from + OPS_LIMITS.notStartedMs) {
+            if (await once(ctx, tenantId, `not_started:${b._id}`, "Trip not started", `Trip ${b.tripCode} (${b.pickup}) has a driver but was never started. Call the driver and the passenger.`)) sent++;
+          } else if (status === "in_progress" && now > Math.max(from, b.charter?.returnAt ?? 0) + OPS_LIMITS.notEndedMs) {
+            if (await once(ctx, tenantId, `not_ended:${b._id}`, "Trip not ended", `Trip ${b.tripCode} (${b.pickup}) was never ended. Ask the driver to end it: they are paid only for ended trips.`)) sent++;
+          }
+        }
+      }
+      const toSend = await ctx.db.query("refundTransfers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "waiting")).take(LIMIT);
+      const cashOuts = await ctx.db.query("refundRequests").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "requested")).take(LIMIT);
+      for (const r of [...toSend, ...cashOuts]) {
+        if (now - r._creationTime < OPS_LIMITS.refundMs) continue;
+        if (await once(ctx, tenantId, `refund:${r._id}`, "Refund still not sent", "A customer has waited more than a day for their money. Open Refunds.")) sent++;
       }
       const qr = await ctx.db.query("manualPayments").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "submitted")).take(LIMIT);
       for (const p of qr) {

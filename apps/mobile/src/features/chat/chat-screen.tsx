@@ -6,7 +6,7 @@ import { Flag, Send } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
-import { Button, Card, Chip, Header, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, Header, Loading, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/format';
 
@@ -62,7 +62,7 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
   }, [last, markRead, thread]);
 
   if (chat === undefined) {
-    return <Screen header={<Header title="Chat" />}><ActivityIndicator className="mt-16" color={colors.primary} /></Screen>;
+    return <Screen header={<Header title="Chat" />}><Loading /></Screen>;
   }
 
   async function submit(body: string) {

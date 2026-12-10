@@ -5,9 +5,9 @@ import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { Banknote, Check, Lock } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Badge, Button, Card, Header, Label, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
@@ -38,7 +38,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   if (!booking || credit === undefined) {
     return (
       <Screen header={<Header title={t("Checkout")} />}>
-        <ActivityIndicator className="mt-16" color={colors.primary} />
+        <Loading />
       </Screen>
     );
   }
@@ -63,7 +63,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
     setPaying(true);
     try {
       const r = await pay({ bookingId, method, simulateFailure, creditOnly });
-      if (r.status === 'failed') setError('Payment did not go through. You were not charged. Try again or use another method.');
+      if (r.status === 'failed') setError(t('Payment did not go through. You were not charged. Try again or use another method.'));
       else router.replace({ pathname: '/tourist/booking/[bookingId]', params: { bookingId } });
     } catch (e) {
       setError(errorMessage(e));
@@ -83,7 +83,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
         <View className="gap-2">
           {mode === 'unavailable' ? <Text className="text-sm text-danger">{t("Online payments are currently unavailable.")}</Text> : error ? <Text className="text-sm text-danger">{error}</Text> : null}
           <Button
-            title={mode === 'unavailable' ? 'Payment unavailable' : toPay === 0 ? 'Confirm with credit' : prepaid ? `Pay ${pesoExact(toPay)}` : `Pay ${pesoExact(toPay)} ${booking.kind === "tour" ? "service" : "booking"} fee`}
+            title={mode === 'unavailable' ? t('Payment unavailable') : toPay === 0 ? t('Confirm with credit') : t('Pay {amount}', { amount: pesoExact(toPay) })}
             icon={<Lock size={16} color={colors.white} />}
             loading={paying || mode === 'loading'}
             disabled={mode === 'unavailable'}
@@ -98,7 +98,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
       }>
       <View className="gap-6 px-6">
         <Card>
-          <Label className="mb-2">Payment Summary · {booking.destinationName}</Label>
+          <Label className="mb-2">{t('Payment summary')} · {booking.destinationName}</Label>
           <FareBreakdown kind={booking.kind} prepaid={prepaid} fare={booking.quote.fare} bookingFee={booking.quote.bookingFee} total={booking.quote.total} creditApplied={creditApplied} note={false} />
         </Card>
 
@@ -112,10 +112,10 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
         {mode === 'qr' ? <QrPay subject={{ kind: 'booking', id: bookingId }} amount={toPay} /> : null}
 
         {mode === 'demo' ? (<View>
-          <Label className="mb-3">{prepaid ? 'Pay with' : `Pay ${booking.kind === "tour" ? "service" : "booking"} fee with`}</Label>
+          <Label className="mb-3">{t('Pay with')}</Label>
           <View className="gap-3">
-            <MethodRow name="GCash" detail="Demo wallet" selected={method === 'gcash'} onPress={() => setMethod('gcash')} />
-            <MethodRow name="Maya" detail="Demo wallet" selected={method === 'maya'} onPress={() => setMethod('maya')} />
+            <MethodRow name="GCash" detail={t('Demo wallet')} selected={method === 'gcash'} onPress={() => setMethod('gcash')} />
+            <MethodRow name="Maya" detail={t('Demo wallet')} selected={method === 'maya'} onPress={() => setMethod('maya')} />
           </View>
         </View>) : null}
 
@@ -124,9 +124,9 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
             <Banknote size={22} color={colors.success} />
             <View className="flex-1">
               <Text weight="bold" className="text-sm">
-                {pesoExact(booking.quote.fare)} cash to your driver
+                {t('{amount} cash to your driver', { amount: pesoExact(booking.quote.fare) })}
               </Text>
-              <Text className="text-xs text-muted">Pay the {booking.kind === 'tour' ? 'package price' : 'fare'} directly to the driver at the end of the trip.</Text>
+              <Text className="text-xs text-muted">{t('Pay this directly to the driver at the end of the trip.')}</Text>
             </View>
           </Card>
         )}

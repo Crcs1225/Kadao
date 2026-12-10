@@ -4,6 +4,8 @@ import { AlertCircle, Bell, Briefcase, Home, type LucideIcon } from 'lucide-reac
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useT } from '@/lib/i18n';
+
 import { Text } from './text';
 
 const ITEMS: Record<string, { label: string; Icon: LucideIcon; danger?: boolean }> = {
@@ -15,6 +17,7 @@ const ITEMS: Record<string, { label: string; Icon: LucideIcon; danger?: boolean 
 
 /** Design system "BottomNavigation": Home · Trips · Updates · SOS (red). */
 export function BottomNav({ state, navigateToTab }: BottomTabBarProps) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   return (
     <View
@@ -36,7 +39,7 @@ export function BottomNav({ state, navigateToTab }: BottomTabBarProps) {
             className="min-w-14 items-center gap-1">
             <item.Icon size={24} color={color} />
             <Text weight={active ? 'bold' : 'medium'} className="text-[10px] uppercase tracking-wider" style={{ color }}>
-              {item.label}
+              {t(item.label)}
             </Text>
           </Pressable>
         );

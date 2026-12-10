@@ -432,6 +432,8 @@ export default defineSchema({
     notDriverIds: v.optional(v.array(v.id("drivers"))),
     /** When the driver said they are at the pickup (the tourist is alerted). */
     arrivedAt: v.optional(v.number()),
+    /** The driver's GPS was at the pickup when they said so: the tourist cannot call them late any more. */
+    arrivalVerified: v.optional(v.boolean()),
     /** The settlement that paid the driver's share of this booking fee (driverSettlements). */
     feeShareSettlementId: v.optional(v.id("driverSettlements")),
     /** The tourist cancelled a booked charter late (after the free time): what the driver and Kadao kept. */
@@ -646,6 +648,8 @@ export default defineSchema({
     /** What the admin told the tourist when resolving it (R-06). */
     reply: v.optional(v.string()),
     resolvedAt: v.optional(v.number()),
+    /** The admin found the complaint to be true (the weekly report's "confirmed complaints"). */
+    confirmed: v.optional(v.boolean()),
   })
     .index("by_tenantId", ["tenantId"])
     .index("by_tenantId_and_status", ["tenantId", "status"])
@@ -941,6 +945,7 @@ export default defineSchema({
     .index("by_restaurantId_and_status", ["restaurantId", "status"])
     .index("by_restaurantId", ["restaurantId"])
     .index("by_tenantId", ["tenantId"])
+    .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_tenantId_and_code", ["tenantId", "code"])
     .index("by_riderToken", ["riderToken"]),
 
@@ -1225,7 +1230,8 @@ export default defineSchema({
     /** The customer's wallet reference number (upper case). */
     reference: v.string(),
     proofId: v.optional(v.id("_storage")),
-    status: v.union(v.literal("submitted"), v.literal("confirmed"), v.literal("rejected")),
+    /** "returned": the money arrived but the booking cannot use it, so it is sent back (refundTransfers). */
+    status: v.union(v.literal("submitted"), v.literal("confirmed"), v.literal("rejected"), v.literal("returned")),
     reviewedBy: v.optional(v.id("profiles")),
     reviewedAt: v.optional(v.number()),
     reason: v.optional(v.string()),
@@ -1234,6 +1240,24 @@ export default defineSchema({
     .index("by_subjectId", ["subject.id"])
     .index("by_tenantId_and_reference", ["tenantId", "reference"])
     .index("by_profileId", ["profileId"]),
+
+  /** QR money staff must send back to the customer's GCash or Maya by hand (refundTransfers.ts). */
+  refundTransfers: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    method: v.union(v.literal("gcash"), v.literal("maya")),
+    amount: v.number(),
+    /** Reference of the original payment. */
+    paidReference: v.string(),
+    reason: v.string(),
+    status: v.union(v.literal("waiting"), v.literal("sent")),
+    /** Reference of the transfer back. */
+    reference: v.optional(v.string()),
+    sentBy: v.optional(v.id("profiles")),
+    sentAt: v.optional(v.number()),
+  })
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_profileId_and_status", ["profileId", "status"]),
 
   /** R-04: admin alerts already sent (opsWatch.ts), so each goes out once. */
   opsAlerts: defineTable({
