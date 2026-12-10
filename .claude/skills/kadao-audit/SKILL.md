@@ -43,6 +43,7 @@ Goal: a list of real bugs, each proven by a test that failed first, then fixed. 
 
 **Screens**
 - Look at them, at phone width: splash, loading, slow, offline, error, missing page, empty list. No template logo or colour may be left. To cut the connection in Playwright, close the WebSocket (`routeWebSocket`); `setOffline` leaves it open.
+- Move through the app by tapping links, not only by opening URLs: the phone menu once left the Sign in page untouchable until a reload.
 - Is every new status, error code and required argument handled on web and phone?
 - For `.take(n)`: what happens to row n + 1, especially when finished rows are never skipped?
 
