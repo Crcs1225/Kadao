@@ -1,21 +1,21 @@
 # Phase 2 — Expand in Bolinao
 
-Target: Mar–May 2027 (after Gate 1) · Status: Todo
+Target: Mar–May 2027 (after Gate 1) · Status: In progress (several parts built early)
 Goal: grow income beyond rides — tours, guides and resort bookings — and add the features left out of the pilot.
 
 ## Task list
 
 | ID | Task | Depends | Status |
 | --- | --- | --- | --- |
-| P2-01 | Guides: onboarding, certificate verification, profile | Gate 1 | **Done early (web, demo)**: guide dashboard `/guide`, admin Guides tab, daily expiry notice. Mobile app screens still Todo |
+| P2-01 | Guides: onboarding, certificate verification, profile | Gate 1 | **Done early (web, demo)**: guide dashboard `/guide`, admin Guides tab, daily expiry notice. Phone guide home done 2026-12-10; profile, rates and certificate stay on the web |
 | P2-02 | Guide booking, availability, photographer-assistant | P2-01 | **Done early (web, demo)**: availability calendar, rates, requests with itinerary, ratings and replies. Mobile (tourist, 2026-12-01): guide directory, profile and request, your guide tours with cancel and rating. Guide-side mobile screens and guide SOS done 2026-12-10 (requests, upcoming tours, open days, earnings). Todo: reports for guided tours |
-| P2-03 | Advance bookings with deposit and advance rotation | Gate 1 | Todo |
+| P2-03 | Advance bookings with deposit and advance rotation | Gate 1 | **Replaced (2026-12-08)**: every ride is booked ahead (up to 14 days), paid in full and matched to a driver at once |
 | P2-04 | Online resort booking and deposits (verified only) | P2-03 | **Partly done early (web, demo)**: request, the place confirms, then the guest pays the place's own deposit % plus Kadao's fee (mock gateway). Decision (2026-11-30): request-then-confirm instead of instant booking until availability is trusted. Cancellation after the deposit waits for Q22 |
 | P2-05 | Cancellation fallback: reopen, tourist picks, nearest near pick-up | Gate 1 | Todo |
 | P2-06 | Automatic overtime billing | Gate 1 | Todo |
-| P2-07 | Motorbike drivers | Q17 | Todo |
-| P2-08 | Multiple terminals | Gate 1 | Todo |
-| P2-09 | Filipino localization and accessibility pass | P1-01 | Todo |
+| P2-07 | Motorbike drivers | Q17 | Todo: motorcycles and cars show as "coming soon" |
+| P2-08 | Multiple terminals | Gate 1 | **Not needed** since private charters: no terminals |
+| P2-09 | Filipino localization and accessibility pass | P1-01 | In progress: Filipino for the driver screens and the tourist booking path in the phone app (2026-12-10). **Open:** other tourist and guide screens, error messages, notifications, the website, the accessibility pass |
 | P2-10 | Masked calling between tourist and driver | Gate 1 | Todo |
 | P2-11 | Resort commission and reporting | P2-04 | Todo |
 | P2-12 | Restaurants: listing, menus and the restaurant account | Gate 1 | **Done early (web, demo)**: owner console `/restaurant`, public `/restaurants`, admin Restaurants tab. Mobile (tourist, 2026-12-01): restaurants, pre-orders, event inquiries with deposit. Owner screens stay on the web |

@@ -1,48 +1,62 @@
 # Roadmap
 
-Owner: @Marc · Status: Proposed · Last reviewed: 2026-11-28
+Owner: @Marc · Status: Accepted · Last reviewed: 2026-12-10
 
-**Strategy: demo first, approvals in parallel.** With AI-assisted development the build is not the slow part; TODA and LGU approvals are. So we build a working demo MVP in 3 weeks with mocked payments and sample fares, and use it to win the TODA and LGU agreements. Nothing in the build waits for paperwork; only the **live pilot with real money and real drivers** does.
+## Where Kadao is today (2026-12-10)
 
-```
- Phase 0: Demo MVP     Phase 1: Pilot hardening → Pilot   Gate 1   Phase 2: Expand    Gate 2   Phase 3
- 30 Nov – 18 Dec 2026  Jan 2027 (4 wk)   Feb 2027 (4 wk)  early    Mar – May 2027     Jun      Jul 2027+
- build + pitch         real payments,    one terminal,    Mar      guides, advance,   2027     more towns
-                       offline, store    15–20 drivers             online resorts
- ─────────────────────────────────────────────────────────
- Business track: demo to TODA (Dec) → TODA agreement + fares (Jan) → LGU approval (Jan) → pilot go-live (Feb)
-```
+- **The website is live** at kadao.app, with every console. It cannot take bookings yet: a Super Admin must publish the fees, the operations settings and the ride rates (R-01). kadao.app/healthz shows what is missing.
+- **The phone app is not released.** Its screens work against staging, but it has never run on a real phone, and people who sign up on the website cannot sign in to it yet (R-16).
+- **Payments** go to Kadao's own GCash or Maya QR and an admin confirms each one. A payment gateway is still to come (C-08).
+- **Rides are private charters** (decided 2026-12-07): Kadao sets the price, drivers contract with Kadao, and there is no TODA partnership or terminal.
 
-| Phase | When | Goal | Exit |
+What each role can do: [features](../product/features.md). What is left before the first real ride: [launch checklist §10](launch-checklist.md#10-pilot-readiness-backlog-agreed-2026-12-10).
+
+## Next, in order
+
+| # | Step | Who | Why now |
 | --- | --- | --- | --- |
-| [0 — Demo MVP](phase-0-demo-mvp.md) | **30 Nov – 18 Dec 2026** | Working, deployed end-to-end demo to present the business | Demo shown to TODA |
-| [1 — Pilot](phase-1-pilot-mvp.md) | Jan 2027 hardening · Feb 2027 pilot | Real payments, OTP, offline, store release; run one terminal for a month | **Gate 1** |
-| [2 — Expand in Bolinao](phase-2-expand-bolinao.md) | Mar – May 2027 | Income beyond rides: guides, advance bookings, online resort booking, Kadao Business subscriptions | **Gate 2** |
-| [3 — More towns](phase-3-multi-town.md) | Jul 2027+ | Repeatable tenant onboarding | — |
+| 1 | Publish fees, settings and ride rates; add the GCash/Maya QR | Owner | Nothing can be booked until this is done |
+| 2 | Start the legal work: driver contract, NPC registration, insurance, BIR | Owner | Takes the longest |
+| 3 | Phone sign-in with the website's accounts (R-16) | Code | Tourists cannot use the phone app without it |
+| 4 | A test build on real phones (R-02): GPS, push, offer sound, battery | Code + owner | Cannot be tested any other way |
+| 5 | Local emergency numbers in SOS (R-20) | Code + owner | Only 911 is listed today |
+| 6 | Trips that keep working without signal (R-17) | Code | Some Bolinao spots have no signal |
+| 7 | Practice run in Bolinao: 10 bookings with real drivers, one cancellation, one SOS | Both | Last check before real tourists |
+| 8 | Pilot: 15–20 drivers for a month, then Gate 1 | Both | — |
 
-## What actually gates what
+The website can start a small pilot after steps 1, 2, 5 and 7 without waiting for the phone app: tourists and drivers can both work from a phone browser, but the driver's page must stay open to hear offers.
 
-| Needs outside approval | Blocks | Does **not** block |
+## Phases
+
+| Phase | When | Goal | Status |
+| --- | --- | --- | --- |
+| [0 — Demo MVP](phase-0-demo-mvp.md) | 30 Nov – 18 Dec 2026 | A working, deployed demo | Built; the interviews and partner meetings are the owner's |
+| [1 — Pilot](phase-1-pilot-mvp.md) | Jan – Feb 2027 | Real rides with 15–20 drivers for a month | Mostly built early; see the open items there |
+| [2 — Expand in Bolinao](phase-2-expand-bolinao.md) | Mar – May 2027 | Income beyond rides | Guides, restaurants and stays built early |
+| [3 — More towns](phase-3-multi-town.md) | Jul 2027+ | Repeatable town onboarding | Not started |
+
+## What waits for someone outside
+
+| Needs | Blocks | Does **not** block |
 | --- | --- | --- |
-| TODA agreement, fares (Q1–Q4) | Real drivers in the pilot | Demo, all of Phase 1 build |
-| LGU approval (Q6, Q11) | Pilot go-live | Demo, Phase 1 build |
-| Payment aggregator (Q8) | Real money | Demo uses mock checkout |
-| Lawyer (Q9, Q10) | Go-live terms, refunds | Demo, build |
-| Insurance (Q7) | Go-live | Demo, build |
+| LGU permits or pilot memorandum (Q6, Q11) | Pilot go-live | Building and testing |
+| Lawyer: driver contract, terms, privacy (Q9, Q10) | Pilot go-live | Building and testing |
+| Passenger insurance (Q7) | Pilot go-live | Building and testing |
+| Payment gateway (Q8, Q18) | Automatic payments, "ride now" | The pilot: QR payments are confirmed by hand |
 
-If approvals come early, the pilot moves up: hardening can finish in 2–3 weeks.
+## Gate 1 — continue to Phase 2?
 
-## Gate 1 — continue to Phase 2? (targets set with TODA before launch)
+Admin → **Weekly Report** shows the first five every week, with met or missed.
 
-| Measure | Proposed target |
+| Measure | Target |
 | --- | --- |
 | Offers accepted within the window | ≥ 80 % |
-| Completed / (completed + cancelled + no-show) | ≥ 85 % |
-| Queue-unfairness or off-app-deal complaints | ≤ 2 substantiated per week |
-| Driver earnings vs normal day on the line | ≥ 100 % (no driver worse off on average) |
-| Tourist rating | ≥ 4.3 / 5; rebook rate ≥ 15 % |
-| TODA and LGU | Written agreement to continue |
+| Completed / (completed + cancelled + no-show), paid trips only | ≥ 85 % |
+| Complaints an admin confirmed | ≤ 2 per week |
+| Tourist rating | ≥ 4.3 / 5; returning tourists ≥ 15 % |
 | Incidents | No unresolved serious safety incident |
+| Driver earnings vs their usual day | ≥ 100 % (no driver worse off on average; compare by hand) |
+| LGU | Written agreement to continue |
 
 ## Gate 2 — expand to another town?
 
@@ -56,5 +70,5 @@ If approvals come early, the pilot moves up: hardening can finish in 2–3 weeks
 
 ## Task ID scheme
 
-Demo build `D-nn`, business track `B-nn`, later phases `P<phase>-nn`. Test cases `TC-<task>-<mm>`.
-Status per task: `Todo` · `In progress` · `Blocked (external)` · `Done`.
+Demo build `D-nn`, business track `B-nn`, later phases `P<phase>-nn`, launch backlog `R-nn`. Test cases `TC-<task>-<mm>`.
+Status per task: `Todo` · `In progress` · `Blocked (external)` · `Done` · `Replaced`.

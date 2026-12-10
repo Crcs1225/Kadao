@@ -1,6 +1,6 @@
 # Privacy and data handling
 
-Owner: @Marc · Status: Proposed — **needs legal review (Q10)** · Last reviewed: 2026-11-28
+Owner: @Marc · Status: Proposed — **needs legal review (Q10)** · Last reviewed: 2026-12-10
 
 The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm with counsel: personal information controller registration, Data Protection Officer appointment, privacy notice wording, breach notification duties.
 
@@ -12,7 +12,9 @@ The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm 
 | Booking chat messages | Tourist and the driver, resort or restaurant of one booking | Coordinate that booking (decided 2026-12-09) | The two people of that booking; Kadao staff only after a report (each look in the audit log) | 90 days (daily job); a chat closes about a day after the booking ends |
 | Push token | People who use the phone app | Phone alerts for their notices | Kadao only (sent to Expo to deliver) | Until sign-out or the app is uninstalled |
 | Emergency contacts | Tourists, drivers | SOS | Self; SOS recipients | Account life |
-| Driver license, OR/CR, franchise, TODA ID | Drivers | Verification | Admin; LGU viewer if agreed | While active + 3 years |
+| Driver payout account (GCash, Maya or bank) | Drivers | Weekly pay | Self (last 4 digits); admins who pay drivers; hidden in the data console | While active; on past payments 10 years (confirm) |
+| Mobile number and ride notice text, sent by SMS | People without the phone app | Ride updates | Semaphore (SMS provider), once switched on | Per the provider; confirm before switching it on |
+| License and OR/CR numbers and expiry dates | Drivers | Verification | Admin; hidden in the data console | While active + 3 years |
 | Guide certificate | Guides | Verification | Admin | While active + 3 years |
 | Business permit | Resorts | Verification tier | Admin; LGU viewer | While active + 3 years |
 | Live trip location | Tourist, driver | Active trip only (on the driver's phone also with the screen off, with Android's "sharing your location" notice, decided 2026-12-08) | Counterpart of that trip | Deleted when the trip ends, or within 15 minutes of going stale |

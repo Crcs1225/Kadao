@@ -1,6 +1,6 @@
 # Security
 
-Owner: @Marc · Status: Proposed · Last reviewed: 2026-11-28
+Owner: @Marc · Status: Proposed · Last reviewed: 2026-12-10
 
 ## Principles
 
@@ -10,6 +10,8 @@ Owner: @Marc · Status: Proposed · Last reviewed: 2026-11-28
 4. **Collect less.** Location only during an active trip or SOS. Documents visible only to admin (and LGU viewer where agreed).
 
 ## Authentication
+
+**The table is the target. Today (2026-12-10):** the website uses Clerk (email, Google; two-factor if the person turns it on) plus Kadao usernames for staff and drivers; the phone app only takes Kadao usernames (R-16); two-factor is not enforced for staff (SEC-14).
 
 | Surface | Method |
 | --- | --- |
@@ -52,6 +54,7 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 | Nobody can grant themselves super admin | Granted by the internal mutation `data:grantSuperAdmin` (dashboard or CLI; logged as `role.grant`), or by an existing super admin's email invitation (decided 2026-12-07): the invitee accepts with that verified email through Clerk, the inviter must still be an active super admin, and it is audited (`user.invite_sent`, `user.invite_accepted`). A super admin who joined by invitation can remove only the access they granted themselves |
 | Data console never edits money, trips or records | Writes only to reference tables (`data.ts` `TABLES` with `fields`); ledger, payments, audit log, bookings, offers, queues are read-only; deletes refused while a row is still used |
 | Cash-outs never edit credit directly | `refund:process` (admin, super admin, accountant); only `debit_cash_refund` ledger rows via `refunds.ts`, amount ≤ balance, transfer reference required, audited; account numbers shown only to refund staff and masked in the activity log |
+| Staff never handle their own money | `own_payment`, `own_cashout`: nobody confirms their own QR payment, sends their own cash-out, gives themselves promo credit or records their own driver pay |
 | Sales are read-only reports | `sales:view` (admin, super admin); no mutation in `convex/sales.ts`; payment references are shown shortened |
 | Admins read the activity log; nobody edits it | `audit:view` (admin, super admin); no mutation writes to `auditLog` except `audit()` |
 | Onboarding records | A driver or guide account without a record registers its own details as **pending** (`dispatch.registerDriver`, `guides.register`); only the admin approves. Resort owners are linked by the admin (`admin.assignResortOwner`, audited) |
@@ -66,12 +69,12 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 ## Data protection
 
 - TLS everywhere. Database encryption at rest (provider default).
-- Documents and report photos in Convex file storage; URLs issued only by authorized queries.
+- Documents and report photos in Convex file storage; URLs issued only by authorized queries. They expire only when `MEDIA_URL_SECRET` is set (shown in Platform Health).
 - PII never in logs, analytics events or URLs. Use IDs.
-- Data console: phone numbers, trip codes, pick-up text, SOS coordinates, payment references, document and report photo ids and resort messages are hidden. They are not searchable, filterable or sortable, are exported as `[hidden]`, and each reveal writes a `data.reveal` audit entry.
+- Data console: phone numbers, trip codes, pick-up text, SOS coordinates, payment references, payout accounts, license and OR/CR numbers, document and report photo ids and resort messages are hidden. **A new personal field must be added to `masked` in `data.ts`:** fields are visible unless listed. They are not searchable, filterable or sortable, are exported as `[hidden]`, and each reveal writes a `data.reveal` audit entry.
 - CSV exports prefix cells starting with `= + - @` so spreadsheets never run them as formulas.
 - Phone numbers masked between tourist and driver where possible (show first name + plate; contact via in-app call relay later).
-- Backups: daily, 30-day retention, restore tested once per phase.
+- Backups: the target is daily, 30-day retention, with a restore tested once per phase. **Not turned on yet (R-04).**
 
 ## Payments
 
@@ -90,7 +93,7 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 
 | Threat | Example | Mitigation |
 | --- | --- | --- |
-| Spoofing | Fake driver signs up | TODA + admin approval, document check, photo |
+| Spoofing | Fake driver signs up | Admin approval after checking the license and OR/CR |
 | Tampering | Modified app accepts after timeout / skips queue | Server-owned `expires_at`, transactional accept |
 | Tampering | Client sends lower fare | Server recomputes quote from versions in force |
 | Repudiation | Driver denies overtime | Overtime confirmed by both parties in app, stored as trip event |

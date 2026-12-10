@@ -6,11 +6,11 @@ Each question blocks specific roadmap tasks. Close a question by recording the a
 
 | # | Question | Ask | Blocks | Status |
 | --- | --- | --- | --- | --- |
-| Q1 | Will TODA join, and how do app bookings enter the physical line? | TODA officers | B-02, P1 all | Open |
-| Q2 | Booking fee amount and driver/platform split (example ₱10 = ₱5/₱5) | TODA → LGU | B-02, P1-05 | Open |
-| Q3 | TODA fare per destination | TODA | B-03, P1-04 | Open |
-| Q4 | Free skips per driver per day | TODA | P1-06 | Open |
-| Q5 | Tour cutoff time, overtime rate, return fee for far spots | TODA | P1-12 | Open |
+| Q1 | Will TODA join, and how do app bookings enter the physical line? | TODA officers | B-02, P1 all | **Closed 2026-12-07:** no TODA partnership; drivers contract with Kadao |
+| Q2 | Booking fee amount and driver/platform split (example ₱10 = ₱5/₱5) | TODA → LGU | B-02, P1-05 | Open. Kadao decides since 2026-12-07 (a Super Admin setting); check it with the first drivers |
+| Q3 | TODA fare per destination | TODA | B-03, P1-04 | **Closed 2026-12-07:** Kadao publishes its own ride rates |
+| Q4 | Free skips per driver per day | TODA | P1-06 | Open. Kadao decides since 2026-12-07 (a Super Admin setting); check it with the first drivers |
+| Q5 | Tour cutoff time, overtime rate, return fee for far spots | TODA | P1-12 | Open. Kadao decides since 2026-12-07 (a Super Admin setting); check it with the first drivers |
 | Q6 | Which ordinance/approval covers fares, fees and the platform? | LGU | B-03, launch | Open |
 | Q7 | Passenger accident insurance required/available? | LGU, TODA, insurer | Launch | Open |
 | Q8 | Online payment route for booking fee (GCash / Maya / aggregator) | Payment providers | B-05, P1-05 | Open |

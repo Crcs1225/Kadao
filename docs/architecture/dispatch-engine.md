@@ -1,17 +1,17 @@
 # Dispatch engine
 
-Owner: @Marc · Status: Accepted · Last reviewed: 2026-12-08
+Owner: @Marc · Status: Accepted · Last reviewed: 2026-12-10
 Code: rules `packages/core/src/queue.ts` · engine `packages/backend/convex/lib/dispatch.ts` · API `packages/backend/convex/dispatch.ts`
 
-## Rules (from the TODA agreement draft)
+## Rules
 
-1. Only **affiliated, approved, on-duty, checked-in** drivers are in the app queue.
+1. Only **approved, online** drivers with valid papers are in the turn order. A ride booked ahead needs papers that are still valid on the day of the ride.
 2. Offers go by **rotation**, never by proximity or phone speed.
 3. A driver sees destination and fare, then has **30 s** (tenant setting) to accept or decline.
 4. A decline or timeout keeps the driver's place while **free skips** remain (tenant setting); after that the driver moves to the back.
 5. **Separate rotations** for `ride`, `tour` (arkila) and `advance` (Phase 2).
 6. **No terminal (private charters, 2026-12-07; check-in removed 2026-12-09).** Drivers tap **Go online** in the app instead of entering a terminal code. Online drivers form the rotation for rides that are due now. The town's dispatch area (the `terminals` record the rotations hang off) is created automatically with the first booking or the first driver going online, so it is not a setup step and `/healthz` does not check it.
-7. **Assisted mode:** a TODA dispatcher can accept for a driver by call or SMS. For a driver without a smartphone, the dispatcher can also start an assisted trip using the tourist's trip code and complete it after confirming the driver received the cash fare.
+7. **Assisted mode:** a dispatcher can accept for a driver by call or SMS. For a driver without a smartphone, the dispatcher can also start an assisted trip using the tourist's trip code and complete it after confirming the driver received the cash fare.
 8. **Cancellation (Phase 1):** a driver-cancelled booking goes to the next driver in rotation and counts against the canceller.
    Built 2026-12-01: the driver (or the dispatcher for an assisted driver) gives back an accepted trip before it starts. The trip gets fresh offer rounds and a new dispatch window, the tourist keeps the paid fee, and a `driver_cancelled` trip event is recorded. A 3rd cancel within 7 days (`DRIVER_CANCEL_ALERT`, to confirm with TODA) notifies the admins. A trip taken back from a suspended driver also gets fresh offer rounds.
    **Phase 2:** reopen to same-destination drivers, tourist picks; near pick-up time, nearest driver along route.
@@ -28,7 +28,7 @@ Private charters (2026-12-07) are booked ahead and paid in full. So that drivers
 
 1. **Who is asked:** every approved driver with the booked vehicle, whether or not they are online, whose other booked rides leave room for it (each ride's busy time, from pickup to its expected end, plus a 30-minute gap). Order: fewer upcoming booked rides first, then whoever last got a charter longest ago, then the longest on Kadao. One driver at a time; each driver once per round, `maxOfferRounds` rounds.
 2. **Time to answer:** `advanceAcceptMinutes` (15) for a ride more than 3 hours away, the usual accept window otherwise. A driver gets a notification with the date. Passing or missing such an offer costs no place in the online rotation and does not count toward being set offline.
-3. **Nobody accepts:** the admins are told, and the ride is offered again every 2 hours. An hour before pickup it is offered to online drivers in turn; still without a driver half an hour before pickup, it is cancelled, refunded in full, and the admins are told.
+3. **Nobody accepts:** the admins are told, and the ride is offered again every 2 hours. An hour before pickup it is offered to online drivers in turn; still without a driver half an hour before pickup, it is cancelled, refunded in full, and the admins are told. An hour before pickup the admins also get a "No driver yet" alert (`opsWatch.ts`), while there is still time to call a driver.
 4. **Accepted for later:** the driver keeps working (stays in line, takes trips that fit around it) and sees it under *Booked rides*. The tourist is told who is coming and when. **An hour before pickup** it is due: the driver leaves the line, and both are reminded.
 5. **The driver gives it back:** it is offered to other drivers again. Long before pickup (more than `freeCancelHours`, 24 h) it is not counted against the driver; later it is a `driver_cancelled` strike like any give-back.
 6. **The tourist cancels after a driver accepted:** free, with everything back, until `freeCancelHours` (24 h) before pickup. Later, the driver keeps `lateCancelPercent` (50%) of the fare, paid with their weekly earnings; Kadao keeps its booking fee; the rest is refunded (`bookings.lateCancel`). Before a driver accepts, cancelling is always free.
@@ -40,7 +40,7 @@ Rides are booked ahead only for now (decided 2026-12-08). "Ride now" with nearby
 
 **Contact and arrival (decided 2026-12-08):** a ride needs the tourist's mobile number (`phone_required`; the booking form asks for it). While a ride is accepted or under way, the driver sees the tourist's number and the tourist sees the driver's, with Call and Text buttons; before and after, neither. When the driver is at the pickup they tap "I've arrived" (`dispatch.markArrived`, only for the ride they are serving now): the tourist is alerted once.
 
-**Phone alerts:** every notice (`lib/notifications.ts`) is also sent to the person's phones that have the Kadao app (Expo push tokens, `push.register`); a notice to someone without the app schedules nothing.
+**Phone alerts:** every notice (`lib/notifications.ts`) is also sent to the person's phones that have the Kadao app (Expo push tokens, `push.register`); a ride notice to someone without the app goes by SMS when `SEMAPHORE_API_KEY` is set (`sms.ts`; never from a demo backend), otherwise nothing is scheduled.
 
 Resort pick-ups are charters for right now: they go to online drivers in turn like any ride.
 

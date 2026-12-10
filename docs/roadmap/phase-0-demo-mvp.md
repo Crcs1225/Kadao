@@ -1,6 +1,6 @@
 # Phase 0 — Demo MVP (3-week sprint) + partnerships in parallel
 
-Target: **Mon 30 Nov → Fri 18 Dec 2026** · Status: In progress
+Target: **Mon 30 Nov → Fri 18 Dec 2026** · Status: Built and deployed; the business track (B-nn) is open. TODA steps no longer apply (private charters, 2026-12-07)
 Goal: a **working, deployed MVP** that shows the full Bolinao story end to end, to pitch TODA, the LGU, resorts and investors.
 
 AI-assisted build, so nothing here waits on outside approvals. Anything that needs TODA, the LGU, lawyers or a payment contract is **mocked or seeded** in the demo and done for real in Phase 1.
@@ -209,11 +209,11 @@ Uses Convex ([ADR 0006](../architecture/decisions/0006-backend-convex.md)) in `p
 | ID | Task | When | Unblocks | Status |
 | --- | --- | --- | --- | --- |
 | B-01 | Interview tourists, drivers, resort owners (use the demo in weeks 2–3) | Wk 1–3 | Validation | Todo |
-| B-02 | TODA: present the demo, agree on joining, queue rules, booking fee (Q1, Q2, Q4) | Wk 3 → Jan | Pilot | Todo |
-| B-03 | TODA fare table; LGU approval and pilot memorandum (Q3, Q6, Q11) | Jan | Pilot | Todo |
+| B-02 | ~~TODA agreement~~ → sign up 15–20 independent drivers with a Kadao contract (L-10) | Wk 3 → Jan | Pilot | Todo |
+| B-03 | ~~TODA fare table~~; LGU approval and pilot memorandum (Q3, Q6, Q11) | Jan | Pilot | Todo |
 | B-04 | Driver terms, tourist terms, privacy notice reviewed by a lawyer (Q9, Q10) | Jan | Pilot | Todo |
 | B-05 | Payment aggregator account (GCash / Maya) and sandbox (Q8) | Dec → Jan | P1-05 | Todo |
-| B-06 | Pick pilot terminal, 3 spots, 2–3 resorts; verify emergency numbers (Q12) | Jan | Pilot | Todo |
+| B-06 | Pick 3 spots, 2–3 resorts; verify emergency numbers (Q12) | Jan | Pilot | Todo |
 | B-07 | Insurance answer from LGU / TODA / insurer (Q7) | Jan | Pilot | Todo |
 
 **AC for Track B:** each task closes its open questions in [open-questions.md](../product/open-questions.md) with source and date.
