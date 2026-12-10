@@ -1,10 +1,10 @@
 # Kadao features (what is built)
 
-Owner: product · Last reviewed: 2026-12-06 · Status: Accepted
+Owner: product · Last reviewed: 2026-12-10 · Status: Accepted
 
 What the app does today, by who uses it. The roadmap phase files hold the specs (AC and TCs); this page is the short map. Update it in the same PR as a feature.
 
-**Apps:** one web app (public site, tourist dashboard and every console) and one phone app for tourists, drivers and guides. The phone app is **paused** (2026-12-06): it builds and its tests run, but device checks wait in the [launch checklist §9](../roadmap/launch-checklist.md). **Payments:** until a real provider is connected (C-08), customers pay by **Kadao's own GCash or Maya QR** (decided 2026-12-07). At checkout they scan the QR, send the exact amount, and enter the wallet's reference number (a screenshot is optional). An admin checks the wallet and confirms, which pays the booking exactly as a gateway payment would, or rejects with a reason. A booking with a QR payment waiting does not expire and cannot be cancelled until it is checked. Refunds "to the original method" are sent back by hand from Kadao's wallet. Demo deployments without QR codes still simulate GCash, Maya and card.
+**Apps:** one web app (public site, tourist dashboard and every console) and one phone app for tourists, drivers and guides. The phone app is **not released**: its screens work against staging, but it has not run on a real phone ([launch checklist §9](../roadmap/launch-checklist.md)), and people who sign up on the website cannot sign in to it yet (R-16). **Payments:** until a real provider is connected (C-08), customers pay by **Kadao's own GCash or Maya QR** (decided 2026-12-07). At checkout they scan the QR, send the exact amount, and enter the wallet's reference number (a screenshot is optional). An admin checks the wallet and confirms, which pays the booking exactly as a gateway payment would, or rejects with a reason. A booking with a QR payment waiting does not expire and cannot be cancelled until it is checked. Refunds "to the original method" are sent back by hand from Kadao's wallet. Demo deployments without QR codes still simulate GCash, Maya and card.
 
 ## Public site (no sign-in)
 
@@ -16,11 +16,13 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 ## Tourist (web dashboard and phone app)
 
 - **Account:** email sign-up and sign-in (Clerk on the web, with Google; legacy email and password), password reset, profile details and photo, emergency contact.
-- **Rides (private charter, decided 2026-12-07):** no TODA partnership; Kadao sets its own prices (TODA fares only as a reference) and drivers are independent operators under contract with Kadao. Every ride is private ("arkila"): the driver takes no other passengers, and a breach by either side breaks the terms. Choose a vehicle (tricycle now; motorcycle and car shown as "coming soon"), a trip type (one-way, two-way with the same driver waiting, half-day or whole-day), places and a time. One and two-way are priced by road distance (straight line × a road factor) from the rate card; half and whole day are packages (hours and included km). Booked ahead only (at least 2 hours, up to 14 days) while payments are confirmed by hand; the full price is paid online and Kadao pays the driver weekly. The driver is found about an hour before pickup. Then: track the driver live, trip code, share location, rate, report a problem, SOS. Extras (waiting, overtime, extra km) are cash to the driver only if the tourist agrees in the app. The phone app (paused) books the same private rides. Rides booked before the change keep their cash-fare terms. A charter is offered only to drivers whose vehicle matches the one booked.
+- **Rides (private charter, decided 2026-12-07):** no TODA partnership; Kadao sets its own prices (TODA fares only as a reference) and drivers are independent operators under contract with Kadao. Every ride is private ("arkila"): the driver takes no other passengers, and a breach by either side breaks the terms. Choose a vehicle (tricycle now; motorcycle and car shown as "coming soon"), a trip type (one-way, two-way with the same driver waiting, half-day or whole-day), places and a time. One and two-way are priced by road distance (straight line × a road factor) from the rate card; half and whole day are packages (hours and included km). Booked ahead only (at least 2 hours, up to 14 days) while payments are confirmed by hand; the full price is paid online and Kadao pays the driver weekly. A driver is asked as soon as the ride is paid; the tourist may ask for a driver they rode with before. Then: track the driver live from an hour before pickup, trip code, share location, chat, rate, SOS. Extras (waiting, overtime, extra km) are cash to the driver only if the tourist agrees in the app. The phone app books the same rides; agreeing to extras is on the web only (R-18). Rides booked before the change keep their cash-fare terms. A charter is offered only to drivers whose vehicle matches the one booked.
+- **Report a problem** (driver didn't come, wrong price, lost item, behaviour), with a photo; the tourist sees the status and the admin's reply on the booking.
+- **Language:** English or Filipino in the phone app (booking path).
 - **Late driver:** after the expected travel time plus grace, ask for another driver or cancel.
 - **Cancel and refunds:** a cancelled ride's fee goes back to the GCash or Maya it was paid with, or to Kadao credit if the tourist chooses; credit used comes back as credit.
 - **Tours:** browse tour packages and book them (offered to drivers through the tour rotation); overtime confirmed in the app.
-- **Stays:** browse resorts, rooms and availability, request or book a stay with an online deposit (due within 24 hours of the place confirming, a tenant setting; unpaid stays are then cancelled and the dates freed), promotions, cancel, ask for a deposit refund, review after the stay, request a driver pick-up through the resort (a private one-way ride from the terminal at Kadao's rates, paid in full by the resort).
+- **Stays:** browse resorts, rooms and availability, request or book a stay with an online deposit (due within 24 hours of the place confirming, a tenant setting; unpaid stays are then cancelled and the dates freed), promotions, cancel, ask for a deposit refund, review after the stay, request a driver pick-up through the resort (a private one-way ride from the town center at Kadao's rates, paid in full by the resort).
 - **Restaurants:** browse menus, pre-order (dine-in, pickup or delivery) and pay online, follow the kitchen phases, cancel before cooking, event inquiries with a deposit, refund claims with photos (taken to Kadao within 7 days of a decline).
 - **Guides:** browse accredited guides, request a guide for a date, see requests.
 - **Wallet:** Kadao credit balance and history; cash-out requests to GCash, Maya or bank.
@@ -29,16 +31,17 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 
 ## Driver (web and phone)
 
-- Check in at the terminal (code or QR), join the fair rotation queue, check out.
-- Receive offers with an accept window; accept or decline (free skips, then back of the line); missed offers in a row check the driver out.
+- **Go online** and offline; online drivers get rides that are due soon in turn. Booked rides reach every fitting driver, online or not, with the pickup date and time.
+- Receive offers with an accept window; accept or decline (free skips, then the end of the turn order); missed offers in a row set the driver offline.
 - Run the trip: start with the tourist's trip code, share GPS (screen kept awake), open the pickup or destination in Maps, end the trip, mark a no-show (after waiting, with location), give a trip back ("I can't make this pickup").
-- Sign up with a driver's license, OR/CR, plate and seats, and accept the private-charter terms; the admin checks the papers before approving.
-- Charter trips show the trip type, times and "paid online: Kadao pays you ₱…"; the driver collects no cash except agreed extras, and is paid their share weekly (recorded by the admin).
+- Sign up with a driver's license, OR/CR, plate and seats, and accept the private-charter terms; the admin checks the papers before approving and records when they expire. Reminders go out 30, 7 and 1 day before; a driver with lapsed papers gets no offers.
+- Charter trips show the trip type, times and "paid online: Kadao pays you ₱…"; the driver collects no cash except agreed extras, and is paid their share weekly.
+- **Weekly pay:** what is due this payday, next payday's total, each trip and past payments, and the GCash, Maya or bank account it goes to (a change waits 48 hours).
 - Earnings and activity for the day; ratings; updates.
 
 ## Guide (web and phone)
 
-- Profile and certificate (expiry tracked), availability calendar, answer requests, complete bookings, reply to reviews.
+- Profile and certificate (expiry tracked), availability calendar, answer requests, complete bookings, reply to reviews. On the phone: requests, upcoming tours, open days, earnings and SOS; the rest is on the web.
 
 ## Resort owner (web console)
 
@@ -53,16 +56,18 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 
 ## Dispatcher (web console)
 
-- Live queue board; check drivers in and out; assisted mode for drivers without smartphones (accept for them, start and end their trips, give a trip back).
+- Live board of online, busy and offline drivers; set a driver online or offline; assisted mode for drivers without smartphones (accept for them, start and end their trips, give a trip back).
 
 ## Admin (web console)
 
 - Dashboard, analytics and sales (net booking fees, refunds, Kadao revenue, driver fee share; exports).
 - QR payments: confirm or reject what customers say they sent (amount, wallet, reference, screenshot), with the confirmed and rejected history.
-- Refunds (cash-out queue, record cash-outs, balances, cancellations), promo credit (up to ₱1,000, audited), payouts to restaurants and resorts (send, pause), drivers' fee-share settlements (recorded with a reference), stay refund requests.
+- Refunds (cash-out queue, record cash-outs, balances, cancellations), promo credit (up to ₱1,000, audited), payouts to restaurants and resorts (send, pause), the drivers' payday list (due now, next payday, where to send it, recorded with a reference), stay refund requests.
 - Driver queue and verification, guides, resorts (tiers, permits), restaurants (approval).
-- Disputes (escalated restaurant claims), incidents and safety reports, SOS log.
-- Ride Rates (read only; the dashboard shows them), older TODA fare tables (kept for past bookings only), Kadao fees per service (only the super admin publishes them), first-time platform setup (operations settings, terminal and queue), settings (queue, tours, restaurants, stays, guides, refunds), users (suspend, personal details with logged reveals), activity log.
+- Disputes (money reports, escalated restaurant claims), incidents and safety reports with a reply to the tourist, SOS log.
+- **Weekly Report:** one Monday-to-Sunday week against the Gate 1 targets; CSV and print.
+- **Alerts** for a booked ride with no driver an hour before pickup, a QR payment waiting, an unanswered SOS and an old serious report.
+- Ride Rates (read only; the dashboard shows them), Kadao fees per service (only the super admin publishes them), first-time platform setup (fees, then operations settings), settings (queue, tours, restaurants, stays, guides, refunds), users (suspend, personal details with logged reveals), activity log.
 
 ## Super admin (web console)
 
@@ -70,7 +75,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 
 ## LGU viewer (web console)
 
-- Read-only town dashboard (fare table in force, resorts by tier, bookings by day, no tourist names); monitor fare and fee versions and send advisory pricing change requests (they do not change or block pricing).
+- Read-only town dashboard (ride rates in force, resorts by tier, bookings by day, no tourist names); monitor Kadao fee versions and send advisory pricing change requests (they do not change or block pricing).
 
 ## Accountant (web console)
 
@@ -80,5 +85,6 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 
 - Fairness and money rules run on the server: rotation, skips, timeouts, quotes, fees, refunds, payouts (pure rules in `packages/core`).
 - Integer centavos everywhere; append-only credit ledger; idempotency keys on money mutations; audit log of staff actions.
-- Scheduled jobs: dispatch deadlines, order and event settlement, permit and certificate reminders, purging old SOS locations, stale trip points, unused uploads, idempotency keys and year-old claim photos.
+- **SMS** for ride notices to people without the phone app, once `SEMAPHORE_API_KEY` is set (off today).
+- Scheduled jobs: dispatch deadlines, admin alerts, driver paper reminders, order and event settlement, permit and certificate reminders, purging old SOS locations, stale trip points, unused uploads, idempotency keys and year-old claim photos.
 - Security: role permissions in `packages/core/src/roles.ts`, tenant isolation, upload checks and rate limits, browser security headers. See [security](../security/security.md) and [privacy](../security/privacy.md).
