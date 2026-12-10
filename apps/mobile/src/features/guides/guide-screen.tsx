@@ -8,7 +8,7 @@ import { Star } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chip, DayPicker, EmptyState, ErrorText, Header, Input, Label, Loading, Screen, Stepper, Text, TimePicker } from '@/components/ui';
+import { Button, CalendarLegend, Card, Chip, EmptyState, ErrorText, Header, Input, Label, Loading, MonthCalendar, Screen, Stepper, Text, TimePicker } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 
@@ -74,7 +74,8 @@ function RequestForm({ guideId, name, rates, freeDates }: { guideId: Id<'guides'
   return (
     <Card className="gap-3">
       <Label>{`Request ${name.split(' ')[0]}`}</Label>
-      <DayPicker days={freeDates} value={date} onChange={setDate} />
+      <MonthCalendar min={freeDates[0]!} max={freeDates.at(-1)!} start={date} onPress={setDate} mark={(day) => (freeDates.includes(day) ? { look: 'open', note: 'open' } : { off: true })} />
+      <CalendarLegend items={[{ look: 'open', label: `Days ${name.split(' ')[0]} can guide` }]} />
       <TimePicker value={startTime} onChange={setStartTime} />
       <View className="flex-row items-center justify-between">
         <Text weight="semibold">People</Text>

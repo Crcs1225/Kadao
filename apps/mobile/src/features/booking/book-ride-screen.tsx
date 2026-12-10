@@ -7,12 +7,12 @@ import { CircleDot, MapPin } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { Button, Card, Chip, Header, Input, Label, Screen, SearchBar, SelectRow, Text } from '@/components/ui';
+import { Button, Card, Chip, DayPicker, Header, Input, Label, Screen, SearchBar, SelectRow, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { codeMessage, errorMessage, pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
-import { manilaAt, pickupTimeLabel } from '@/lib/time';
+import { manilaAt, manilaToday } from '@/lib/time';
 
 import { FareBreakdown } from './fare-breakdown';
 import { useT } from '@/lib/i18n';
@@ -60,7 +60,8 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
 
   const card = rates?.card;
   const minLead = card?.minLeadMinutes ?? 120;
-  const days = Array.from({ length: Math.min(card?.bookAheadDays ?? 7, 7) }, (_, i) => i);
+  const dateOf = (d: number) => manilaToday(manilaAt(d, 12, openedAt));
+  const days = Array.from({ length: card?.bookAheadDays ?? 7 }, (_, i) => i);
   const pickupAt = hour === null ? NaN : manilaAt(day, hour, openedAt);
   const returnAt = returnHour === null ? NaN : manilaAt(day, returnHour, openedAt);
   const timeProblem = hour === null ? t('Choose a pickup time.')
@@ -153,9 +154,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
 
         <View>
           <Label className="mb-3">{t("Pickup day")}</Label>
-          <View className="flex-row flex-wrap gap-2">
-            {days.map((d) => <Chip key={d} label={d === 0 ? t('Today') : d === 1 ? t('Tomorrow') : pickupTimeLabel(manilaAt(d, 12, openedAt)).split(',')[0]!} selected={day === d} onPress={() => setDay(d)} />)}
-          </View>
+          <DayPicker days={days.map(dateOf)} value={dateOf(day)} onChange={(date) => setDay(days.find((d) => dateOf(d) === date) ?? 0)} />
         </View>
 
         <View>

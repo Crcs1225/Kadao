@@ -108,6 +108,7 @@ Screens use the shared pieces in `apps/mobile/src/components/ui`; a screen does 
 | Bottom menu | `BottomNav`. Five places per role, SOS fourth, Account last. Tourist: Home, Explore, Bookings. Driver: Home, Earnings, Updates. Guide: Home, Calendar, Updates |
 | Page top | `TabHeader` (page in the menu), `Header` (with back), `WaveHeader` (Home, Account, sign-in; blue to violet, darker at night) |
 | Search | `SearchBar`; `SearchLink` only opens the page that searches |
+| Calendar | `MonthCalendar` (one day, a range, or what each day is) with `CalendarLegend`; built on react-native-calendars. `DayPicker` for the next week or two |
 | Forms | `Input` (`multiline` for long text), `DayPicker`, `TimePicker`, `Stepper`, `Segmented`, `SelectRow`, `CodeInput`, `StarRating`. Dates and times are tapped, never typed |
 | Places and photos | `PhotoCard` (sideways row), `PlaceRow` (list), `Photo` (color and icon when there is no photo) |
 | Buttons | `Button`, `TextButton`, `RoundButton` (header, with a count), `MenuRow` |

@@ -5,24 +5,24 @@ import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { BedDouble, CheckCircle2, MapPin, MessageSquareQuote, Star, TicketPercent, Users } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { FavoriteButton } from '@/components/favorite-button';
-import { Badge, Button, Card, Chip, ErrorText, Header, Input, Label, Loading, RatingPill, Screen, Stepper, Text } from '@/components/ui';
+import { Badge, Button, Card, ErrorText, Header, Input, Label, Loading, MonthCalendar, RatingPill, Screen, Stepper, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { stayCover } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
+import { addDays, canEndOn, tapStayDay } from '@/lib/stay-dates';
 import { manilaToday } from '@/lib/time';
 
 import { TIER_BADGE } from './tier-badge';
 
-const DAY = 86_400_000;
 const MAX_NIGHTS = 30;
-const CHECK_IN_DAYS = 60;
-const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
+/** How far ahead a stay can start. */
+const CHECK_IN_DAYS = 365;
 const shortDay = new Intl.DateTimeFormat('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const dayLabel = (day: string) => shortDay.format(new Date(day));
 
@@ -188,6 +188,17 @@ function RoomCard({ room, selected, onPress }: { room: Room; selected: boolean; 
   );
 }
 
+const monthAfter = (first: string) => `${addDays(first, 31).slice(0, 7)}-01`;
+
+function StayDay({ label, day, active }: { label: string; day: string; active: boolean }) {
+  return (
+    <View className={cn('flex-1 items-center rounded-2xl border-2 py-2', active ? 'border-primary bg-primary-soft' : 'border-line bg-white')}>
+      <Label>{label}</Label>
+      <Text weight="bold">{day}</Text>
+    </View>
+  );
+}
+
 function StayRequest(props: {
   resortId: Id<'resorts'>; room: Room; today: string;
   checkIn: string; setCheckIn: (d: string) => void; nights: number; setNights: (n: number) => void;
@@ -203,7 +214,18 @@ function StayRequest(props: {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
-  const [days] = useState(() => Array.from({ length: CHECK_IN_DAYS }, (_, i) => addDays(today, i)));
+  const [choosingEnd, setChoosingEnd] = useState(false);
+  const [month, setMonth] = useState(`${checkIn.slice(0, 7)}-01`);
+  // This month and the next, for a stay over the month's end.
+  const days = useQuery(api.resorts.availability, { resortId, roomId: room._id, checkIn: month, checkOut: monthAfter(monthAfter(month)) });
+  const full = useMemo(() => new Set((days ?? []).filter((d) => d.available === 0 && d.date >= today).map((d) => d.date)), [days, today]);
+
+  function tap(day: string) {
+    const next = tapStayDay({ checkIn, nights, choosingEnd }, day, full, MAX_NIGHTS);
+    props.setCheckIn(next.checkIn);
+    props.setNights(next.nights);
+    setChoosingEnd(next.choosingEnd);
+  }
 
   async function submit() {
     if (inFlight.current || !quote?.available || quote.promotionUnavailable) return;
@@ -242,16 +264,25 @@ function StayRequest(props: {
   return (
     <View className="gap-4 px-6">
       <Card className="gap-3">
-        <Label>Check-in</Label>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-          {days.map((d, i) => (
-            <Chip key={d} label={i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayLabel(d)} selected={checkIn === d} onPress={() => props.setCheckIn(d)} />
-          ))}
-        </ScrollView>
-        <Label>Nights</Label>
-        <View className="flex-row items-center gap-4"><Stepper label="nights" value={nights} min={1} max={MAX_NIGHTS} onChange={props.setNights} /><Text className="flex-1 text-sm text-muted">{dayLabel(checkIn)} → {dayLabel(checkOut)}</Text></View>
-        <Label>Guests (max {room.capacity})</Label>
-        <Stepper label="guests" value={guests} min={1} max={room.capacity} onChange={props.setGuests} />
+        <View className="flex-row gap-2">
+          <StayDay label="Check-in" day={dayLabel(checkIn)} active={!choosingEnd} />
+          <StayDay label="Check-out" day={dayLabel(checkOut)} active={choosingEnd} />
+        </View>
+        <Text accessibilityLiveRegion="polite" className="text-center text-sm text-muted">{choosingEnd ? 'Now tap the day you leave.' : `${nights} ${nights === 1 ? 'night' : 'nights'}. Tap a day to change your dates.`}</Text>
+        <MonthCalendar
+          min={today}
+          max={addDays(today, CHECK_IN_DAYS)}
+          start={checkIn}
+          end={checkOut}
+          onMonth={setMonth}
+          onPress={tap}
+          mark={(day) => (full.has(day) ? { look: 'full', note: 'full', off: !(choosingEnd && canEndOn(checkIn, day, full, MAX_NIGHTS)) } : undefined)}
+        />
+        {full.size ? <Text className="text-xs text-muted">Crossed-out days are fully booked.</Text> : null}
+        <View className="flex-row items-center justify-between border-t border-line pt-3">
+          <Text weight="semibold">Guests <Text className="text-sm text-muted">(up to {room.capacity})</Text></Text>
+          <Stepper label="guests" value={guests} min={1} max={room.capacity} onChange={props.setGuests} />
+        </View>
       </Card>
 
       <Card className="gap-2">
