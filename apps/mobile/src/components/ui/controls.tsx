@@ -67,9 +67,10 @@ export function Button({
       accessibilityRole="button"
       disabled={off}
       {...props}
-      className={cn('min-h-14 flex-row items-center justify-center gap-2 rounded-input px-5 active:opacity-85', s.box, off && 'opacity-50', className)}>
+      className={cn('min-h-14 flex-row items-center justify-center gap-2 rounded-input px-5 py-2 active:opacity-85', s.box, off && 'opacity-50', className)}>
       {loading ? <ActivityIndicator color={s.spinner} /> : icon}
-      <Text weight="bold" className={cn('text-base', s.text)}>
+      {/* Long or translated titles wrap: both lines stay centered, beside the icon. */}
+      <Text weight="bold" className={cn('shrink text-center text-base', s.text)}>
         {title}
       </Text>
     </Pressable>
@@ -84,7 +85,7 @@ export function Chip({ label, selected, disabled, onPress }: { label: string; se
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
       className={cn('min-h-10 justify-center rounded-full px-4', selected ? 'bg-primary' : 'border border-line bg-white', disabled && 'opacity-40')}>
-      <Text weight="semibold" className={cn('text-sm', selected ? 'text-white' : 'text-muted')}>
+      <Text weight="semibold" className={cn('text-center text-sm', selected ? 'text-white' : 'text-muted')}>
         {label}
       </Text>
     </Pressable>

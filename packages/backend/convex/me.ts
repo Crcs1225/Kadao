@@ -11,7 +11,7 @@ import { role, tenantSettings } from "./schema";
 import { audit } from "./lib/audit";
 import { requireProfile, signedInProfile } from "./lib/auth";
 import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
-import { availableCredit } from "./lib/ledger";
+import { availableCredit, creditParts } from "./lib/ledger";
 import { localDate } from "./lib/time";
 import { activeBookingForDriver, openOfferForDriver, takeDriverOffDuty } from "./lib/dispatch";
 import { addNotification } from "./lib/notifications";
@@ -393,7 +393,8 @@ async function deletionBlocker(ctx: QueryCtx, me: Doc<"profiles">, today: string
   const payments = await ctx.db.query("manualPayments").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).filter((q) => q.eq(q.field("status"), "submitted")).first();
   const refund = await ctx.db.query("refundTransfers").withIndex("by_profileId_and_status", (q) => q.eq("profileId", me._id).eq("status", "waiting")).first();
   if (payments || refund) return "account_has_payment";
-  if ((await availableCredit(ctx, me._id)) > 0) return "account_has_credit";
+  // Promo credit cannot be cashed out, so it does not keep the account: it is lost with it.
+  if ((await creditParts(ctx, me._id)).cashable > 0) return "account_has_credit";
   return null;
 }
 

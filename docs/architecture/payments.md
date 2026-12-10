@@ -40,13 +40,14 @@ The tourist sees every amount before paying. The server recomputes every quote f
 - Sources: a cancellation refunded as credit (the part paid with credit, or the whole fee when the tourist chooses credit), approved refund reversal, admin promo. **No top-ups.**
 - Uses: booking fee and deposit at checkout only.
 - Stored as append-only `ledger_entries`; balance = sum. See `balance()` and `append()` in core.
+- **Promo credit pays bookings only and is never cashed out** (owner, 2026-12-10). Checkout uses promo credit first. A cancelled booking gives back as promo credit what was paid with it, so cancelling cannot turn it into cash. Each ledger entry keeps its promo part and the promo credit left (`promo`, `promoAfter`; `promoPart()` in core). An account with only promo credit left can be deleted; the credit is lost.
 - Promo credit issuance writes an audit entry with the issuing admin.
 - Expiry: **disabled** until legal advice (Q9).
 
 ## Cash refunds (MVP)
 
 ```
-Tourist requests refund (amount ≤ balance, reason)
+Tourist requests refund (amount ≤ balance without promo credit, reason)
    ▼
 Accountant queue ── reject (reason) ──► tourist notified, credit untouched
    │ approve
@@ -56,7 +57,7 @@ Accountant sends money to ORIGINAL GCash/Maya/bank account, records payment refe
 ledger: debit_cash_refund (amount, refund_request_id, payment_ref) + audit entry
 ```
 
-- MVP (2026-11): transfers are made by hand. Staff can also record a cash-out arranged by phone, SMS or email (`refunds.recordCashout`); it follows the same rules (amount ≤ balance, transfer reference, ledger + audit + notification).
+- MVP (2026-11): transfers are made by hand. Staff can also record a cash-out arranged by phone, SMS or email (`refunds.recordCashout`); it follows the same rules (amount ≤ balance without promo credit, transfer reference, ledger + audit + notification).
 - Accountant role sees refund requests and payment references only.
 - Flag: more than 2 refund requests per user in 30 days → admin review.
 

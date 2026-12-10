@@ -22,6 +22,21 @@ body {
   font-family: var(--font-jakarta), system-ui, sans-serif;
 }
 
+/* Buttons, and links that look like buttons: text that wraps on a phone stays centered, in even lines,
+   with room above and below, and its icon keeps its size. In the base layer, so any utility class wins. */
+@layer base {
+  :where(a, button, label, summary):where(.justify-center) {
+    text-align: center;
+    text-wrap: balance;
+  }
+  :where(a, button, label, summary):where(.justify-center):where([class*="min-h-"]) {
+    padding-block: 0.375rem;
+  }
+  :where(a, button, label, summary):where(.justify-center) > svg {
+    flex-shrink: 0;
+  }
+}
+
 /* Phone navigation drawer (components/ui/mobile-drawer.tsx): the page behind it does not scroll.
    Set from script (not html:has(...)), so opening it does not re-check the whole page's styles. */
 html[data-drawer-open] {

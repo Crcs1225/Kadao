@@ -111,7 +111,7 @@ function DriverHome() {
           {home.upcoming.length ? <UpcomingRides rides={home.upcoming} /> : null}
 
           {trip ? (
-            <TripCard key={trip.bookingId} trip={trip} />
+            <TripCard key={trip.bookingId} trip={trip} noShowWait={home.noShowWaitMinutes} />
           ) : (
             <section className={`${card} scroll-mt-24`} id="queue" aria-labelledby="queue-title">
               <h2 id="queue-title" className="text-lg font-bold text-ink">{home.checkedIn ? "You are online" : "You are offline"}</h2>
@@ -386,7 +386,7 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
 }
 
 /** The trip being served: start with the tourist's code, end by confirming the exact cash amount. */
-function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boolean }) {
+function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; finishOnly?: boolean; noShowWait?: number }) {
   const startTrip = useMutation(api.dispatch.startTrip);
   const endTrip = useMutation(api.dispatch.endTrip);
   const markNoShow = useMutation(api.dispatch.markNoShow);
@@ -472,7 +472,7 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
             {busy === "start" ? "Starting…" : "Start trip"}
           </button>
           <button type="button" disabled={busy !== null} className={button.outline} onClick={async () => {
-            if (!(await confirm({ title: "Mark the passenger as a no-show?", body: "You must wait 15 minutes and share your pickup location.", confirmLabel: "Mark no-show" }))) return;
+            if (!(await confirm({ title: "Mark the passenger as a no-show?", body: `You can do this at the pickup, ${noShowWait} minutes after the pickup time. Kadao checks your location.`, confirmLabel: "Mark no-show" }))) return;
             void act("no_show", async () => {
               if (!navigator.geolocation) throw new Error("Location is unavailable.");
               const { coords } = await new Promise<GeolocationPosition>((resolve, reject) => {

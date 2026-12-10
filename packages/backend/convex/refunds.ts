@@ -6,7 +6,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission, requireProfile } from "./lib/auth";
-import { appendCredit, availableCredit } from "./lib/ledger";
+import { appendCredit, availableCredit, creditParts } from "./lib/ledger";
 import { idempotentMutation } from "./lib/idempotency";
 import { configToday } from "./lib/tenant";
 import { addNotification } from "./lib/notifications";
@@ -19,6 +19,7 @@ import { notifyActiveRoles } from "./lib/notify";
  * ask for that credit in cash. For the MVP staff send the money by hand to the customer's own
  * GCash, Maya or bank account and record the transfer reference here; that writes a
  * `debit_cash_refund` ledger entry and an audit entry. Credit is never edited directly.
+ * Promo credit pays bookings only and cannot be cashed out (decided 2026-12-10, lib/ledger.ts).
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,6 +53,13 @@ function assertAmount(amount: number, balance: number) {
   if (amount > balance) throw new ConvexError({ code: "credit_insufficient", balance });
 }
 
+/** A cash-out is within the credit that can be cashed out: not the promo credit. */
+async function assertCashable(ctx: QueryCtx, profileId: Id<"profiles">, amount: number) {
+  const { balance, cashable } = await creditParts(ctx, profileId);
+  if (Number.isInteger(amount) && amount > cashable && amount <= balance) throw new ConvexError({ code: "promo_not_cashable", cashable });
+  assertAmount(amount, cashable);
+}
+
 async function recentRequests(ctx: QueryCtx, profileId: Id<"profiles">, now: number) {
   const rows = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", profileId)).order("desc").take(20);
   return rows.filter((r) => r._creationTime >= now - 30 * DAY_MS);
@@ -72,6 +80,7 @@ const peso = (centavos: number) => `₱${(centavos / 100).toLocaleString("en-PH"
 
 /** Write the cash-out to the ledger and mark the request sent. The transfer was made by hand. */
 async function markSent(ctx: MutationCtx, staff: Doc<"profiles">, r: Doc<"refundRequests">, paymentRef: string) {
+  // What can be cashed out was checked when it was asked for, and is held since then.
   const balance = await availableCredit(ctx, r.profileId);
   assertAmount(r.amount, balance);
   await appendCredit(ctx, { tenantId: r.tenantId, profileId: r.profileId, kind: "debit_cash_refund", amount: r.amount, ref: r._id }, balance);
@@ -91,7 +100,7 @@ export const request = idempotentMutation("refunds.request", {
   handler: async (ctx, args) => {
     const me = await requireProfile(ctx);
     if (me.activeRole !== "tourist") throw new ConvexError({ code: "forbidden" });
-    assertAmount(args.amount, await availableCredit(ctx, me._id));
+    await assertCashable(ctx, me._id, args.amount);
     const reason = cleanText(args.reason, "invalid_reason", 500, 3);
     // Any open request, however old: a request outside the recent window must still block a second one.
     const open = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).filter((q) => q.eq(q.field("status"), "requested")).first();
@@ -121,7 +130,8 @@ export const mine = query({
     const rows = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(20);
     const ledger = await ctx.db.query("ledgerEntries").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(30);
     return {
-      balance: await availableCredit(ctx, me._id),
+      /** `promo` pays bookings only; `cashable` is the rest. */
+      ...(await creditParts(ctx, me._id)),
       history: ledger.map((e) => ({
         _id: e._id, at: e._creationTime, label: LEDGER_LABEL[e.kind],
         amount: e.kind.startsWith("debit") ? -e.amount : e.amount, balanceAfter: e.balanceAfter ?? null,
@@ -180,7 +190,7 @@ export const balances = query({
       const c = contact(p);
       if (needle && ![c.name, c.phone ?? "", c.email ?? "", p.username].some((x) => x.toLowerCase().includes(needle))) continue;
       const open = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", p._id)).filter((q) => q.eq(q.field("status"), "requested")).first();
-      rows.push({ profileId: p._id, ...c, balance: p.creditBalance ?? 0, lastActivity: p.creditUpdatedAt ?? p._creationTime, openRequestId: open?._id ?? null });
+      rows.push({ profileId: p._id, ...c, balance: p.creditBalance ?? 0, cashable: (await creditParts(ctx, p._id)).cashable, lastActivity: p.creditUpdatedAt ?? p._creationTime, openRequestId: open?._id ?? null });
     }
     return { rows, total: rows.reduce((sum, r) => sum + r.balance, 0), limited: holders.length > MAX_LIST };
   },
@@ -227,7 +237,7 @@ export const cancellations = query({
         // Before 2026-12-06 every refund went to credit (no `refund` record on the payment).
         credited: payment.method === "resort" ? 0 : payment.refund ? payment.refund.toCredit : payment.amount + payment.creditApplied,
         toMethod: payment.refund?.toMethod ?? 0,
-        balance: await availableCredit(ctx, b.touristId),
+        ...(await creditParts(ctx, b.touristId)),
       });
     }
     return { ...result, page };
@@ -313,7 +323,7 @@ export const recordCashout = idempotentMutation("refunds.recordCashout", {
     const customer = await ctx.db.get("profiles", args.profileId);
     if (!customer || customer.tenantId !== me.tenantId) throw new ConvexError({ code: "profile_missing" });
     if (customer._id === me._id) throw new ConvexError({ code: "own_cashout" });
-    assertAmount(args.amount, await availableCredit(ctx, customer._id));
+    await assertCashable(ctx, customer._id, args.amount);
     const paymentRef = cleanText(args.paymentRef, "invalid_reference", 80, 3);
     const note = args.note?.trim() ? cleanText(args.note, "invalid_reason", 500) : "Arranged with the customer by staff";
     // A customer who already asked: this cash-out answers that request instead of adding another.
@@ -333,9 +343,8 @@ export const recordCashout = idempotentMutation("refunds.recordCashout", {
 const PROMO_MAX = 100_000;
 
 /**
- * Promo credit (for example a goodwill gesture after a bad trip). Only Kadao's booking fees can be paid
- * with credit, and it can be cashed out like any credit, so the amount is capped. Audited; the
- * customer is told.
+ * Promo credit (for example a goodwill gesture after a bad trip). It pays bookings and cannot be cashed
+ * out; a cancelled booking gives it back as promo credit. Capped and audited; the customer is told.
  */
 export const issuePromoCredit = idempotentMutation("refunds.issuePromoCredit", {
   permission: "credit:issue_promo",
@@ -352,7 +361,7 @@ export const issuePromoCredit = idempotentMutation("refunds.issuePromoCredit", {
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "credit.promo", entity: "profiles", entityId: customer._id, detail: `${peso(args.amount)}: ${reason}` });
     await addNotification(ctx, {
       tenantId: me.tenantId, profileId: customer._id, type: "system", title: "Kadao credit added",
-      body: `${peso(args.amount)} was added to your Kadao credit: ${reason}. It pays booking fees.`, bookingId: null, read: false,
+      body: `${peso(args.amount)} was added to your Kadao credit: ${reason}. Use it on your next booking; it cannot be cashed out.`, bookingId: null, read: false,
     });
     return null;
   },

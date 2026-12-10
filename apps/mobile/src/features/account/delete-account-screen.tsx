@@ -7,7 +7,7 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { Button, Card, Header, Input, Screen, Text } from '@/components/ui';
 import { useSession } from '@/lib/auth';
-import { errorMessage, messageForCode } from '@/lib/format';
+import { errorMessage, messageForCode, pesoExact } from '@/lib/format';
 
 /** Delete the account (app store and Data Privacy Act): erases personal details and unlinks the sign-in. */
 export function DeleteAccountScreen() {
@@ -47,6 +47,7 @@ export function DeleteAccountScreen() {
           </View>
         ) : (
           <View className="gap-3">
+            {check.credit > 0 ? <Text className="text-sm text-danger">You lose your {pesoExact(check.credit)} of promo credit.</Text> : null}
             <Text weight="semibold" className="text-sm">Type DELETE to confirm. This cannot be undone.</Text>
             <Input value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} accessibilityLabel="Type DELETE to confirm" />
             {error ? <Text className="text-sm text-danger">{error}</Text> : null}

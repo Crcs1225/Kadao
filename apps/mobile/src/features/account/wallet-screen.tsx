@@ -60,17 +60,18 @@ export function WalletScreen() {
           <View className="flex-1">
             <Label>Kadao credit</Label>
             <Text weight="extrabold" className="text-2xl">{pesoExact(w.balance)}</Text>
-            <Text className="text-xs text-muted">From cancelled bookings and promos. Pays for rides, and Kadao’s fee on tours, stays and orders. Or cash it out.</Text>
+            <Text className="text-xs text-muted">From cancelled bookings and promos. Pays for rides, and Kadao’s fee on tours, stays and orders.</Text>
+            {w.promo > 0 ? <Text className="text-xs text-muted">{pesoExact(w.promo)} is promo credit: it is used first on bookings and cannot be cashed out.</Text> : null}
           </View>
         </Card>
 
         {sent ? <Text className="text-sm text-success">Cash-out request sent. The Kadao accountant sends it and you get a notification.</Text> : null}
-        {!open && w.balance > 0 && !hasOpen ? <Button title="Cash out credit" variant="outline" onPress={() => { setOpen(true); setSent(false); }} /> : null}
+        {!open && w.cashable > 0 && !hasOpen ? <Button title="Cash out credit" variant="outline" onPress={() => { setOpen(true); setSent(false); }} /> : null}
         {hasOpen ? <Text className="text-sm text-muted">You have a cash-out request waiting. You can ask again once it is answered.</Text> : null}
         {open ? (
           <Card className="gap-3">
             <Label>Cash out</Label>
-            <Input placeholder={`Amount in pesos (up to ${pesoExact(w.balance)})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" accessibilityLabel="Amount" />
+            <Input placeholder={`Amount in pesos (up to ${pesoExact(w.cashable)})`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" accessibilityLabel="Amount" />
             <View className="flex-row gap-2">{(Object.keys(PAYOUT) as Payout[]).map((m) => <Chip key={m} label={PAYOUT[m]} selected={method === m} onPress={() => setMethod(m)} />)}</View>
             <Input placeholder="Account name" value={accountName} onChangeText={setAccountName} maxLength={80} accessibilityLabel="Account name" />
             <Input placeholder={method === 'bank' ? 'Bank and account number' : 'Mobile number'} value={accountNumber} onChangeText={setAccountNumber} maxLength={40} accessibilityLabel="Account number" />

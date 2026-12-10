@@ -1,6 +1,6 @@
 import type { TripPoint } from '@kadao/core';
-﻿import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 
 import { Text } from '@/components/ui';
@@ -9,7 +9,20 @@ export type TripPin = { id: string; title: string; color: string; lat: number; l
 
 const coordinate = (pin: TripPoint) => ({ latitude: pin.lat, longitude: pin.lng });
 
-export function TripMapView({ pins, direction, follow }: { pins: TripPin[]; direction?: TripPoint[]; follow?: TripPoint | null }) {
+type Props = { pins: TripPin[]; direction?: TripPoint[]; follow?: TripPoint | null };
+
+/**
+ * Android needs a Google Maps key in the build: without one, opening the map closes the app. Set
+ * EXPO_PUBLIC_ANDROID_MAPS=true only for builds that have the key (R-22); others name the places instead.
+ */
+const hasMap = Platform.OS !== 'android' || process.env.EXPO_PUBLIC_ANDROID_MAPS === 'true';
+
+export function TripMapView(props: Props) {
+  if (hasMap) return <LiveMap {...props} />;
+  return <Text className="text-sm text-muted">{props.pins.map((pin) => pin.title).join(' · ') || 'Waiting for a map location.'}</Text>;
+}
+
+function LiveMap({ pins, direction, follow }: Props) {
   const map = useRef<MapView>(null);
   const [ready, setReady] = useState(false);
   const [following, setFollowing] = useState(true);

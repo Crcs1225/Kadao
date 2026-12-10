@@ -1144,8 +1144,12 @@ export default defineSchema({
     amount: v.number(),
     ref: v.string(),
     balanceAfter: v.optional(v.number()),
+    /** The part of `amount` that is promo credit, and the promo credit left after it (missing before 2026-12-10). */
+    promo: v.optional(v.number()),
+    promoAfter: v.optional(v.number()),
   })
     .index("by_profileId", ["profileId"])
+    .index("by_profileId_and_ref", ["profileId", "ref"])
     .index("by_tenantId", ["tenantId"]),
 
   /**

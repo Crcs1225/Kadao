@@ -9,6 +9,7 @@ import { useId, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { WithSignOut } from "@/features/auth/sign-out-button";
 import { errorText, messageForCode } from "@/lib/errors";
+import { pesoExact } from "@/lib/format";
 import { leaveTo } from "@/lib/leave-to";
 
 import { ErrorNote, input } from "./tourist-ui";
@@ -55,6 +56,7 @@ function DeleteAccountCard({ signOut }: { signOut: () => Promise<unknown> }) {
       ) : open ? (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           <label htmlFor={confirmId} className="grid gap-1 text-sm font-semibold text-ink">
+            {check.credit > 0 ? <span className="text-danger">You lose your {pesoExact(check.credit)} of promo credit.</span> : null}
             Type DELETE to confirm. This cannot be undone.
             <input id={confirmId} className={input} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
           </label>
