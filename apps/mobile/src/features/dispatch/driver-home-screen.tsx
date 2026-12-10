@@ -19,13 +19,16 @@ import { manilaToday, whenLabel } from '@/lib/time';
 import { TRIP_LABEL } from '@kadao/core';
 
 import { startDriverTracking, stopDriverTracking, type TrackingState } from './driver-tracking';
+import { ExtrasControls } from './extras-controls';
+import { whereAmI } from './here';
 import { OfferSheet } from './offer-sheet';
 import { ChatButton } from '@/features/chat/chat-button';
 
 type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
 
-/** The fare plus overtime the tourist confirmed. A private ride is paid online: no fare in cash. */
-const cashToCollect = (trip: { fare: number; prepaid?: boolean; overtime: Overtime }) => (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === 'confirmed' ? trip.overtime.amount : 0);
+/** The fare plus overtime or extras the tourist confirmed. A private ride is paid online: no fare in cash. */
+const cashToCollect = (trip: { fare: number; prepaid?: boolean; overtime: Overtime; extras: { amount: number; status: string } | null }) =>
+  (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === 'confirmed' ? trip.overtime.amount : 0) + (trip.extras?.status === 'confirmed' ? trip.extras.amount : 0);
 
 /** A pending application or a suspension gets an explanation instead of the dashboard. */
 export function DriverHomeScreen() {
@@ -139,6 +142,7 @@ function DriverHome() {
   const endTrip = useMutation(api.dispatch.endTrip);
   const cancelTrip = useMutation(api.dispatch.cancelTrip);
   const markArrived = useMutation(api.dispatch.markArrived);
+  const markNoShow = useMutation(api.dispatch.markNoShow);
   const { signOut } = useSession();
   const t = useT();
   const { lang, setLang } = useLanguage();
@@ -262,6 +266,8 @@ function DriverHome() {
             </View>
             <TripMap key={trip.bookingId} bookingId={trip.bookingId} role="driver" autoSharing={tracking === 'on'} />
             {trip.kind === 'tour' && trip.status === 'in_progress' ? <OvertimeControls bookingId={trip.bookingId} overtime={trip.overtime} cutoff={trip.tour?.cutoffTime ?? ''} /> : null}
+            {trip.charter && trip.extraRates && trip.status === 'in_progress' && trip.charter.tripType !== 'one_way'
+              ? <ExtrasControls key={trip.bookingId} bookingId={trip.bookingId} tripType={trip.charter.tripType} extras={trip.extras} rates={trip.extraRates} /> : null}
             {trip.status === 'accepted' ? (
               <>
                 <Input
@@ -285,6 +291,21 @@ function DriverHome() {
                   }
                 />
                 <Button
+                  title={t('Passenger did not show')}
+                  variant="outline"
+                  loading={busy === 'no_show'}
+                  onPress={() =>
+                    Alert.alert(t('Passenger did not show?'), t('Call or message them first. You can do this at the pickup, {minutes} minutes after the pickup time. Kadao checks your location and closes the trip.', { minutes: home.noShowWaitMinutes }), [
+                      { text: t('Keep waiting'), style: 'cancel' },
+                      { text: t('They did not show'), style: 'destructive', onPress: () => void run('no_show', async () => {
+                        const here = await whereAmI();
+                        if (typeof here === 'string') throw new ConvexError({ code: here === 'denied' ? 'location_denied' : 'invalid_trip_location' });
+                        await markNoShow({ bookingId: trip.bookingId, ...here });
+                      }) },
+                    ])
+                  }
+                />
+                <Button
                   title={t("I can't make this pickup")}
                   variant="ghost"
                   loading={busy === 'cancel'}
@@ -298,7 +319,7 @@ function DriverHome() {
               </>
             ) : (
               <Button
-                title={t('End trip · {amount} received', { amount: pesoExact(cashToCollect(trip)) })}
+                title={cashToCollect(trip) > 0 ? t('End trip · {amount} received', { amount: pesoExact(cashToCollect(trip)) }) : t('End trip')}
                 loading={busy === 'end'}
                 onPress={() => void run('end', () => endTrip({ bookingId: trip.bookingId, clientEventId: `${trip.bookingId}:end`, cashShown: cashToCollect(trip) }))}
               />

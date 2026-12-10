@@ -10,6 +10,7 @@ import { ActivityIndicator, Alert, Pressable, TextInput, View } from 'react-nati
 
 import { Avatar, Badge, Button, Card, Chip, Header, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
 import { shareSos, SOS_FALLBACK_ERROR } from '@/features/safety/sos';
+import { ExtrasCard } from './extras-card';
 import { OvertimeCard } from '@/features/tours/overtime-card';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { pickupTimeLabel } from '@/lib/time';
@@ -174,6 +175,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
         {booking.status === 'accepted' && booking.driverLateAt !== null ? <LateDriverCard bookingId={bookingId} lateAt={booking.driverLateAt} /> : null}
 
         {booking.overtime?.status === 'proposed' && booking.status === 'in_progress' ? <OvertimeCard key={booking.overtime.proposedAt} bookingId={bookingId} overtime={booking.overtime} cutoff={booking.tour?.cutoffTime ?? ''} /> : null}
+        {booking.extras?.status === 'proposed' && booking.status === 'in_progress' ? <ExtrasCard key={booking.extras.proposedAt} bookingId={bookingId} extras={booking.extras} /> : null}
 
         {booking.status === 'accepted' || booking.status === 'in_progress' ? (
           <Button

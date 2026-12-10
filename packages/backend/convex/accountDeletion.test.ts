@@ -36,11 +36,19 @@ describe("account deletion", () => {
 
     const me = await signUpTourist(t, "has.credit@example.com");
     const p = (await t.run((ctx) => ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "has.credit@example.com")).unique()))!;
-    await t.run((ctx) => ctx.db.insert("ledgerEntries", { tenantId: p.tenantId, profileId: p._id, kind: "credit_promo", amount: 5000, ref: "promo", balanceAfter: 5000 }));
+    await t.run((ctx) => ctx.db.insert("ledgerEntries", { tenantId: p.tenantId, profileId: p._id, kind: "credit_cancellation", amount: 5000, ref: "ride", balanceAfter: 5000 }));
     expect(await me.query(api.me.deletionCheck, {})).toEqual({ blocker: "account_has_credit", credit: 5000 });
     await expect(me.mutation(api.me.deleteAccount, { confirm: "DELETE" })).rejects.toThrow(/account_has_credit/);
     // @ts-expect-error the confirmation word is required
     await expect(me.mutation(api.me.deleteAccount, { confirm: "yes" })).rejects.toThrow();
+  });
+
+  it("is not blocked by promo credit, which cannot be cashed out", async () => {
+    const t = await seededBackend();
+    const me = await signUpTourist(t, "has.promo@example.com");
+    await (await signInAs(t, "admin")).mutation(api.refunds.issuePromoCredit, { account: "has.promo@example.com", amount: 5000, reason: "Welcome" });
+    expect(await me.query(api.me.deletionCheck, {})).toEqual({ blocker: null, credit: 5000 });
+    await me.mutation(api.me.deleteAccount, { confirm: "DELETE" });
   });
 });
 

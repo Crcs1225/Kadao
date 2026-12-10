@@ -23,9 +23,9 @@ Goal: find what breaks before building more.
 | P1-07 | Driver offer screen (30 s accept / decline) | 1–2 | P1-06 | Built. **Open:** sound, push and 3G timing on a real phone |
 | P1-08 | Assisted mode: dispatcher console | 1–2 | P1-06 | Done |
 | P1-09 | Trip run: start/end by code, offline sync | 1–2 | P1-07 | In progress: start and end by trip code, online. **Open:** working without signal (R-17) |
-| P1-10 | Cancellations and no-shows (pilot rules) | 1–2 | P1-06 | Done on the web. **Open:** "passenger did not show" in the phone app (R-18) |
+| P1-10 | Cancellations and no-shows (pilot rules) | 1–2 | P1-06 | Done, web and phone app |
 | P1-11 | Ratings, reviews and rebook favorite driver | 1–2 | P1-09 | Done: ratings, and asking for a driver you rode with before |
-| P1-12 | Simple tour packages and overtime confirmation | 3–4 | P1-06 | Done. **Open:** agreeing to waiting, overtime and extra km in the phone app (R-18) |
+| P1-12 | Simple tour packages and overtime confirmation | 3–4 | P1-06 | Done, web and phone app |
 | P1-13 | Resort listings, tiers, booking requests, pick-up | 3–4 | P1-05 | Done |
 | P1-14 | Safety: SOS, trip share, reports, incidents, suspension | 3–4 (SOS pre) | P1-09 | In progress: SOS, reports with admin replies, suspension by an admin. **Open:** SOS that retries without signal, a live trip link for a family member (R-17, R-19) |
 | P1-15 | Credits and cash refund requests (accountant) | 1–2 | P1-05 | Done: cash-outs by web and phone, sent by hand and recorded |

@@ -161,3 +161,68 @@ it("the balances list reads each account's kept balance; a backfill fills older 
   expect((await admin.query(api.refunds.balances, {})).rows.find((r) => r.profileId === touristId)).toMatchObject({ balance: 2500 });
 });
 
+
+// ───────────── promo credit pays bookings only (decided 2026-12-10) ─────────────
+
+const givePromo = async (t: TestBackend, amount: number) =>
+  (await signInAs(t, "admin")).mutation(api.refunds.issuePromoCredit, { account: "tourist", amount, reason: "Sorry for the late driver" });
+const bookRide = (tourist: Awaited<ReturnType<typeof signInAs>>) =>
+  tourist.mutation(internal.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
+
+it("promo credit cannot be cashed out, by the customer or by staff; other credit can", async () => {
+  const t = await seededBackend();
+  const tourist = await signInAs(t, "tourist");
+  const admin = await signInAs(t, "admin");
+  await givePromo(t, 5000);
+  const ask = (amount: number) => tourist.mutation(api.refunds.request, { amount, reason: "Need cash", payout: gcash });
+  await expect(ask(100)).rejects.toThrow(/promo_not_cashable/);
+
+  const touristId = await giveCredit(t, 2000);
+  expect(await tourist.query(api.refunds.mine, {})).toMatchObject({ balance: 7000, promo: 5000, cashable: 2000 });
+  expect((await admin.query(api.refunds.balances, {})).rows[0]).toMatchObject({ balance: 7000, cashable: 2000 });
+  await expect(ask(2001)).rejects.toThrow(/promo_not_cashable/);
+  await expect(ask(7001)).rejects.toThrow(/credit_insufficient/);
+  await expect(admin.mutation(api.refunds.recordCashout, { profileId: touristId, amount: 2001, payout: gcash, paymentRef: "GC-1" })).rejects.toThrow(/promo_not_cashable/);
+
+  // Paying a booking while the cash-out waits uses the promo credit; the cash is still there to send.
+  const requestId = await ask(2000);
+  expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId: await bookRide(tourist), method: "gcash" })).toMatchObject({ creditApplied: 1000 });
+  await admin.mutation(api.refunds.send, { requestId, paymentRef: "GC-2" });
+  expect(await tourist.query(api.refunds.mine, {})).toMatchObject({ balance: 4000, promo: 4000, cashable: 0 });
+});
+
+it("cancelling a booking paid with promo credit gives promo credit back, not cash", async () => {
+  const t = await seededBackend();
+  const tourist = await signInAs(t, "tourist");
+  await givePromo(t, 400);
+  await giveCredit(t, 300);
+  // ₱10: ₱4 promo, ₱3 other credit, ₱3 by GCash.
+  const bookingId = await bookRide(tourist);
+  expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" })).toMatchObject({ creditApplied: 700, charged: 300 });
+  expect(await tourist.query(api.refunds.mine, {})).toMatchObject({ balance: 0, promo: 0, cashable: 0 });
+  await tourist.mutation(api.bookings.cancel, { bookingId, refundTo: "credit" });
+  expect(await tourist.query(api.refunds.mine, {})).toMatchObject({ balance: 1000, promo: 400, cashable: 600 });
+});
+
+it("credit from before promo was tracked follows the same rule, and a cash-out already asked for is honoured", async () => {
+  const t = await seededBackend();
+  const tourist = await signInAs(t, "tourist");
+  const admin = await signInAs(t, "admin");
+  const bookingId = await bookRide(tourist);
+  const requestId = await t.run(async (ctx) => {
+    const p = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
+    const old = { tenantId: p.tenantId, profileId: p._id };
+    await ctx.db.insert("ledgerEntries", { ...old, kind: "credit_promo", amount: 5000, ref: "promo:x", balanceAfter: 5000 });
+    await ctx.db.insert("ledgerEntries", { ...old, kind: "debit_checkout", amount: 1000, ref: bookingId, balanceAfter: 4000 });
+    return await ctx.db.insert("refundRequests", { ...old, amount: 1500, reason: "Asked before the rule", payout: gcash, status: "requested", source: "customer", flagged: false });
+  });
+  expect(await tourist.query(api.refunds.mine, {})).toMatchObject({ balance: 4000, promo: 4000, cashable: 0 });
+  await admin.mutation(api.refunds.send, { requestId, paymentRef: "GC-3" });
+  expect(await tourist.query(api.refunds.mine, {})).toMatchObject({ balance: 2500, promo: 2500, cashable: 0 });
+  // The old booking is cancelled now: its promo credit comes back as promo credit.
+  await t.run(async (ctx) => {
+    const b = (await ctx.db.get("bookings", bookingId))!;
+    await appendCredit(ctx, { tenantId: b.tenantId, profileId: b.touristId, kind: "credit_cancellation", amount: 1000, ref: bookingId });
+  });
+  expect(await tourist.query(api.refunds.mine, {})).toMatchObject({ balance: 3500, promo: 3500, cashable: 0 });
+});

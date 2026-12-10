@@ -11,7 +11,7 @@ import { pesoExact } from "@/lib/format";
 import { toCentavos } from "./money-input";
 import { useAction } from "./use-action";
 
-/** Give a tourist promo credit (up to ₱1,000), for example after a bad trip. Audited; the customer is told. */
+/** Give a tourist promo credit (up to ₱1,000), for example after a bad trip. It pays bookings only. Audited; the customer is told. */
 export function PromoCredit() {
   const profile = useQuery(api.me.profile, {});
   if (profile?.activeRole !== "admin" && profile?.activeRole !== "super_admin") return null;
@@ -28,6 +28,7 @@ function PromoCreditForm() {
   const centavos = toCentavos(amount);
   return (
     <Section variant="admin" title="Give promo credit">
+      <p className="mb-3 text-sm text-muted">Pays bookings only: it cannot be cashed out.</p>
       <form className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,3fr)_auto] sm:items-end" onSubmit={(e) => {
         e.preventDefault();
         setDone(null);

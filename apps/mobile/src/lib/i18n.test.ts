@@ -7,7 +7,7 @@ import { FIL } from './fil';
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 const SCREENS = [
-  'features/dispatch/driver-home-screen.tsx', 'features/dispatch/offer-sheet.tsx', 'features/earnings/earnings-screen.tsx',
+  'features/dispatch/driver-home-screen.tsx', 'features/dispatch/offer-sheet.tsx', 'features/dispatch/extras-controls.tsx', 'features/booking/extras-card.tsx', 'features/earnings/earnings-screen.tsx',
   'features/booking/book-ride-screen.tsx', 'features/booking/checkout-screen.tsx', 'features/booking/booking-detail-screen.tsx',
   'features/booking/trips-screen.tsx', 'app/tourist/(tabs)/index.tsx', 'app/tourist/profile.tsx',
   'features/booking/fare-breakdown.tsx', 'features/booking/contact-buttons.tsx', 'features/booking/late-driver-card.tsx',

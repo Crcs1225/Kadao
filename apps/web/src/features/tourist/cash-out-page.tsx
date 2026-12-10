@@ -48,10 +48,10 @@ export function WalletPage() {
 
   if (data === undefined) return <PageLoading label="Loading your credit…" />;
   const open = data.requests.find((r) => r.status === "requested");
-  const amountText = amount ?? (data.balance > 0 ? (data.balance / 100).toFixed(2) : "");
+  const amountText = amount ?? (data.cashable > 0 ? (data.cashable / 100).toFixed(2) : "");
   const centavos = parsePesos(amountText);
-  const tooMuch = centavos !== null && centavos > data.balance;
-  const ready = !open && data.balance > 0 && centavos !== null && !tooMuch && accountName.trim().length >= 2 && accountNumber.trim().length >= 4 && reason.trim().length >= 3;
+  const tooMuch = centavos !== null && centavos > data.cashable;
+  const ready = !open && data.cashable > 0 && centavos !== null && !tooMuch && accountName.trim().length >= 2 && accountNumber.trim().length >= 4 && reason.trim().length >= 3;
   const numberLabel = METHODS.find((m) => m.id === method)!.numberLabel;
 
   async function submit(e: React.FormEvent) {
@@ -74,15 +74,16 @@ export function WalletPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageTitle title="Wallet">
-        Your Kadao credit comes from cancelled bookings and promos and is used first on your next booking. You can also cash it out:
+        Your Kadao credit comes from cancelled bookings and promos and is used first on your next booking. You can also cash it out, except promo credit:
         Kadao sends it to your own GCash, Maya or bank account and notifies you with the transfer reference.
       </PageTitle>
 
       <section className="mb-6 rounded-[1.75rem] bg-gradient-to-br from-blue-700 to-violet-700 p-5 text-white sm:p-6" aria-label="Your credit">
         <p className="flex items-center gap-2 text-xs font-bold tracking-widest text-white/90 uppercase"><Wallet size={16} aria-hidden /> Kadao credit</p>
         <p className="mt-1 text-4xl font-extrabold tabular-nums">{pesoExact(data.balance)}</p>
-        <p className="mt-3 text-sm text-white/90">{open ? `Cash-out of ${pesoExact(open.amount)} is waiting for Kadao.` : data.balance > 0 ? "Used first on your next booking, or cash it out below." : "Credit from cancelled bookings and promos shows here."}</p>
-        {data.balance > 0 && !open ? <a href="#cash-out" className="mt-4 inline-flex min-h-11 items-center rounded-2xl bg-white/20 px-4 text-sm font-bold text-white hover:bg-white/30">Cash out</a> : null}
+        <p className="mt-3 text-sm text-white/90">{open ? `Cash-out of ${pesoExact(open.amount)} is waiting for Kadao.` : data.balance > 0 ? (data.cashable > 0 ? "Used first on your next booking, or cash it out below." : "Used first on your next booking.") : "Credit from cancelled bookings and promos shows here."}</p>
+        {data.promo > 0 ? <p className="mt-1 text-sm text-white/90">{pesoExact(data.promo)} is promo credit: it pays bookings and cannot be cashed out.</p> : null}
+        {data.cashable > 0 && !open ? <a href="#cash-out" className="mt-4 inline-flex min-h-11 items-center rounded-2xl bg-white/20 px-4 text-sm font-bold text-white hover:bg-white/30">Cash out</a> : null}
       </section>
 
       {walletRefunds?.length ? (
@@ -129,7 +130,7 @@ export function WalletPage() {
         </p>
       ) : null}
 
-      {open ? null : data.balance <= 0 ? (
+      {open ? null : data.cashable <= 0 ? (
         <p className={`${card} mb-6 text-muted`}>You have no credit to cash out right now.</p>
       ) : (
         <form onSubmit={(e) => void submit(e)} className={`${card} mb-6 space-y-5`} aria-label="Cash-out request">
@@ -138,7 +139,7 @@ export function WalletPage() {
             Amount (₱)
             <input inputMode="decimal" className={`${input} mt-1.5`} value={amountText} onChange={(e) => setAmount(e.target.value)} aria-describedby="amount-hint" />
             <span id="amount-hint" className={`mt-1 block text-xs ${tooMuch ? "text-danger" : "text-muted"}`}>
-              {tooMuch ? "More than your credit." : `Up to ${pesoExact(data.balance)}.`}
+              {tooMuch ? "More than you can cash out." : `Up to ${pesoExact(data.cashable)}.`}
             </span>
           </label>
 

@@ -107,6 +107,7 @@ const MESSAGES: Record<string, string> = {
   booking_not_found: "Booking not found.",
   too_many_unpaid: "You have unpaid bookings. Pay or cancel them in My bookings before booking again.",
   booking_expired: "This booking was not paid in time. Book again to get a driver.",
+  promo_not_cashable: "Promo credit pays for bookings and cannot be cashed out. Enter a smaller amount.",
   credit_insufficient: "Your credit no longer covers the fee. Choose how to pay the rest.",
   overtime_changed: "Your driver changed the request. Check the new amount and answer again.",
   no_overtime_to_confirm: "There is no extra time to answer any more.",

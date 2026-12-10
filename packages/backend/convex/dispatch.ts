@@ -541,6 +541,7 @@ export const driverHome = query({
       lineLength: ride.line.length,
       skipsLeft: remainingSkips({ rotation: "ride", line: ride.line, skipsUsed: skipsUsedToday }, driver._id, config.queue.freeSkipsPerDay),
       acceptWindowSeconds: config.queue.acceptWindowSeconds,
+      noShowWaitMinutes: config.queue.noShowWaitMinutes,
       offer:
         offerDoc && offerBooking
           ? { offerId: offerDoc._id, createdAt: offerDoc._creationTime, expiresAt: offerDoc.expiresAt, rotation: offerDoc.rotation, /** Booked ahead: passing costs no turn or free skip. */ advance: offerDoc.advance === true, ...(await bookingSummary(ctx, offerBooking)) }
