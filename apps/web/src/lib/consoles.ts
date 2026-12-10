@@ -93,6 +93,10 @@ export const CONSOLES: ConsoleInfo[] = [
     href: "/accountant",
     title: "Accountant",
     summary: "Cash refund requests and payment references, nothing else.",
+    sections: [
+      { href: "/accountant", title: "Cash-outs" },
+      { href: "/accountant/updates", title: "Updates" },
+    ],
     features: ["Queue of refund requests with booking details", "Approve or reject", "Mark as sent with a payment reference"],
   },
 ];

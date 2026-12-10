@@ -28,6 +28,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 - **Guides:** browse accredited guides, request a guide for a date, see requests.
 - **Explore and cart (phone):** one search over places, stays, food, tours and guides; a food cart for one restaurant at a time, kept on the phone, as on the website.
 - **Wallet:** Kadao credit balance and history; cash-out requests to GCash, Maya or bank (not promo credit).
+- **When plans change:** a stay or guide request closes by itself if nobody answers within a day; a guide, place or restaurant that cancels after accepting must say why, and everything paid online goes back in full.
 - **Favorites** (stays, restaurants, dishes, tours, guides), **notifications** and booking history with receipts.
 - **Privacy:** download my data (JSON) and delete my account.
 
@@ -36,6 +37,8 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 - **Apply** to be a driver, guide, resort or restaurant from any account: one form per kind, with photos of the papers. Follow the status, read why it was declined, correct it and send it again, or withdraw it. The forms are defined once (`packages/core/src/partners.ts`), so a new kind is one entry plus what approving it creates.
 - **Approved:** the same account gets the role and its record at once. On the phone, Account switches between travelling, driving and guiding; resorts and restaurants are run on the website.
 - **Own photo and details** (name, mobile, birthday, address, emergency contact) for every role. Passengers see their driver's profile photo; admins are told when a driver changes it.
+
+- **How Kadao reaches people (2026-12-11):** every notice is in the Updates list. With the phone app it also arrives as a phone alert; without it by SMS (rides, once switched on) or email. Staff alerts (SOS, payments to confirm) always go by email too. Accounts with a username add an email address and confirm it with a code. An open console rings on new notices. Owners and staff who open the phone app see their news there.
 
 ## Driver (web and phone)
 
@@ -49,17 +52,17 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 
 ## Guide (web and phone)
 
-- Profile and certificate (expiry tracked), availability calendar, answer requests, complete bookings, reply to reviews. On the phone: requests, upcoming tours, open days, earnings and SOS; the rest is on the web.
+- Profile and certificate (expiry tracked), availability calendar, answer requests, cancel an accepted tour with a reason (the day closes), complete bookings, reply to reviews. On the phone: requests, upcoming tours, open days, earnings and SOS; the rest is on the web.
 
 ## Resort owner (web console)
 
 - Listing, photos and logo, location, rooms and rates, availability calendar (close nights), promotions, deposit percent, payout account, business permit upload (tier and expiry reminders).
-- Bookings: answer requests, manual bookings, complete stays, reply to inquiries; guest reviews and replies; driver pick-up requests; reports; updates.
+- Bookings: answer requests, manual bookings, complete stays, cancel a confirmed stay with a reason (full refund), reply to inquiries; guest reviews and replies; driver pick-up requests; reports; updates.
 
 ## Restaurant owner (web console)
 
 - Profile, opening hours, services (pre-orders, pickup, delivery, events), menu with photos and a sold-out switch, own delivery riders.
-- Orders through the kitchen phases (paged inbox), event inquiries and deposits, refund claims (refund, refunded in person, decline with photos).
+- Orders through the kitchen phases (paged inbox), cancelling a confirmed order with a reason (full refund), event inquiries and deposits, refund claims (refund, refunded in person, decline with photos).
 - **Payouts:** statement (earned, refunds owed, held, paid out, pending), per-order lines and payout history, payout account (a change holds payouts for 48 hours).
 
 ## Dispatcher (web console)
@@ -77,6 +80,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 - **Alerts** for a booked ride with no driver an hour before pickup, a QR payment waiting, an unanswered SOS and an old serious report.
 - Ride Rates (read only; the dashboard shows them), Kadao fees per service (only the super admin publishes them), first-time platform setup (fees, then operations settings), settings (queue, tours, restaurants, stays, guides, refunds), users (suspend, personal details with logged reveals), activity log.
 
+- **Updates** (every alert for admins), **emergency numbers** shown on SOS (Settings), and **Reset password** for a driver or staff member with a username (Users).
 - **Applications:** check the answers and papers, approve or decline with a reason; or create an account for someone who came in person (any kind, approved at once).
 
 ## Super admin (web console)

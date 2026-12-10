@@ -103,7 +103,7 @@ const TABLES = {
       { name: "capacity", label: "Capacity", type: "integer", min: 1, max: 50 },
     ],
   },
-  profiles: { label: "Accounts", group: "People", description: "Everyone with a Kadao account. Suspensions happen on the driver and incident pages.", manageAt: "/admin/drivers", masked: ["phone", "birthday", "address", "emergencyContact", "photoId"] },
+  profiles: { label: "Accounts", group: "People", description: "Everyone with a Kadao account. Suspensions happen on the driver and incident pages.", manageAt: "/admin/drivers", masked: ["phone", "birthday", "address", "emergencyContact", "photoId", "alertEmail", "alertEmailCheck"] },
   drivers: { label: "Drivers", group: "People", description: "Independent drivers under contract with Kadao.", manageAt: "/admin/drivers", masked: ["photoId", "payoutAccount", "licenseNo", "registrationNo"] },
   guides: { label: "Guides", group: "People", description: "Local tour guides.", manageAt: "/admin/guides" },
   notifications: {

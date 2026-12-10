@@ -13,6 +13,7 @@ import { SidebarGroup } from "@/components/ui/sidebar-group";
 import { manilaToday } from "@/lib/format";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { AppIcon } from "@/components/ui/app-icon";
+import { DeskAlerts } from "@/features/updates/desk-alerts";
 
 /**
  * Console layout. Desktop: a fixed left sidebar. Phone and small tablet: a top bar whose menu
@@ -21,7 +22,7 @@ import { AppIcon } from "@/components/ui/app-icon";
 export function ConsoleShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isResortRoute = pathname === "/resort" || pathname.startsWith("/resort/");
-  return <ConsoleLayout pathname={pathname} isResortRoute={isResortRoute}>{children}</ConsoleLayout>;
+  return <><DeskAlerts /><ConsoleLayout pathname={pathname} isResortRoute={isResortRoute}>{children}</ConsoleLayout></>;
 }
 
 function ConsoleLayout({ children, pathname, isResortRoute }: { children: React.ReactNode; pathname: string; isResortRoute: boolean }) {

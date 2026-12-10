@@ -8,7 +8,9 @@ import { action, env, internalAction, internalMutation, internalQuery, mutation,
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { activeBookingForDriver, takeDriverOffDuty } from "./lib/dispatch";
+import { addNotification } from "./lib/notifications";
 import { localDate } from "./lib/time";
+import { hasUsernameSignIn, resetUsernamePassword } from "./lib/usernameAccount";
 import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
 import { role } from "./schema";
 
@@ -82,6 +84,7 @@ export const detail = query({
       ...accountRow(target),
       manageable: canManage(actor, target),
       detailsManageable: canManageDetails(actor, target),
+      passwordResettable: canManage(actor, target) && hasUsernameSignIn(target),
       driver: driver?.tenantId === actor.tenantId ? { status: driver.status, plate: driver.plate, licenseNo: driver.licenseNo ?? "" } : null,
       guide: guide?.tenantId === actor.tenantId ? { status: guide.status, certificate: guide.certificate } : null,
       resorts: resorts.slice(0, 10).map((resort) => ({ id: resort._id, name: resort.name, status: verificationTier(resort.permit, today) })),
@@ -167,6 +170,25 @@ export const update = mutation({
       });
     }
     return null;
+  },
+});
+
+/** For a driver or staff member who forgot their password: the admin reads the new one to them. Shown once. */
+export const resetPassword = mutation({
+  args: { profileId: v.id("profiles") },
+  returns: v.string(),
+  handler: async (ctx, { profileId }) => {
+    const actor = await requirePermission(ctx, "user:suspend");
+    const target = await ctx.db.get("profiles", profileId);
+    if (!target || target.tenantId !== actor.tenantId) throw new ConvexError({ code: "profile_missing" });
+    if (!canManage(actor, target)) throw new ConvexError({ code: "forbidden" });
+    const password = await resetUsernamePassword(ctx, target);
+    await audit(ctx, { tenantId: actor.tenantId, actorId: actor._id, action: "user.reset_password", entity: "profiles", entityId: target._id });
+    await addNotification(ctx, {
+      tenantId: target.tenantId, profileId: target._id, email: true, title: "Your password was reset",
+      body: "Kadao gave you a new starter password. Change it now in your account. If you did not ask for this, write to support@kadao.app.",
+    });
+    return password;
   },
 });
 

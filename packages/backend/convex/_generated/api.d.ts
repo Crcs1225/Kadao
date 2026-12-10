@@ -23,6 +23,7 @@ import type * as data from "../data.js";
 import type * as dispatch from "../dispatch.js";
 import type * as driverPapers from "../driverPapers.js";
 import type * as driverSettlements from "../driverSettlements.js";
+import type * as email from "../email.js";
 import type * as favorites from "../favorites.js";
 import type * as fees from "../fees.js";
 import type * as guides from "../guides.js";
@@ -108,6 +109,7 @@ declare const fullApi: ApiFromModules<{
   dispatch: typeof dispatch;
   driverPapers: typeof driverPapers;
   driverSettlements: typeof driverSettlements;
+  email: typeof email;
   favorites: typeof favorites;
   fees: typeof fees;
   guides: typeof guides;

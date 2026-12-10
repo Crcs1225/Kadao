@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Activity, Banknote, Building2, ChartNoAxesColumn, ClipboardList, Database, Handshake, History, Landmark, LayoutDashboard, LogOut, MessageSquare, Percent, QrCode, Settings, ShieldAlert, Table2, Undo2, UserCheck, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { Activity, Banknote, Bell, Building2, ChartNoAxesColumn, ClipboardList, Database, Handshake, History, Landmark, LayoutDashboard, LogOut, MessageSquare, Percent, QrCode, Settings, ShieldAlert, Table2, Undo2, UserCheck, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -17,6 +17,7 @@ const navigation = [
     title: "Overview",
     links: [
       { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
+      { label: "Updates", href: "/admin/updates", icon: Bell },
       { label: "Analytics", href: "/admin/analytics", icon: ChartNoAxesColumn },
       { label: "Weekly Report", href: "/admin/weekly-report", icon: ClipboardList },
       { label: "Sales", href: "/admin/sales", icon: Wallet },
@@ -65,7 +66,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const name = profile?.name;
   const initials = name?.split(/\s+/).slice(0, 2).map((word) => word[0]).join("");
   const isSuperAdmin = profile?.activeRole === "super_admin";
-  const waiting = useQuery(api.partners.openCount, isSuperAdmin || profile?.activeRole === "admin" ? {} : "skip");
+  const isAdmin = isSuperAdmin || profile?.activeRole === "admin";
+  const waiting = useQuery(api.partners.openCount, isAdmin ? {} : "skip");
+  const unread = useQuery(api.notifications.unreadCount, isAdmin ? {} : "skip");
 
   const brand = (
     <Link href="/admin" className="flex min-w-0 items-center gap-2">
@@ -84,6 +87,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Link href={href} aria-current={pathname === href ? "page" : undefined} className={`flex min-h-11 items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition lg:min-h-10 ${pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`)) ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}>
                 <Icon className="shrink-0" size={18} aria-hidden="true" />
                 {label}
+                {href === "/admin/updates" && unread ? <span className="ml-auto rounded-full bg-danger px-2 text-xs font-bold text-white">{unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span></span> : null}
                 {href === "/admin/applications" && waiting ? <span className="ml-auto rounded-full bg-accent px-2 text-xs font-bold text-on-accent">{waiting}<span className="sr-only"> to check</span></span> : null}
               </Link>
             </li>

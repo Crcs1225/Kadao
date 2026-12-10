@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { CalendarDays, ClipboardList, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
+import { Bell, CalendarDays, ClipboardList, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 
@@ -12,12 +12,14 @@ import { Logo } from "@/features/site/site-nav";
 import { homeForRole } from "@/lib/consoles";
 import { PageLoading } from "@/components/ui/loading";
 import { GuideRegistration } from "@/features/auth/role-registration";
+import { DeskAlerts } from "@/features/updates/desk-alerts";
 
 /** Guide area on the web (P2-01/P2-02). Only guide accounts use it. */
 export function GuideShell({ children }: { children: React.ReactNode }) {
   const profile = useQuery(api.me.profile, {});
   const isGuide = profile?.activeRole === "guide" && !profile.suspended;
   const record = useQuery(api.guides.myStatus, isGuide ? {} : "skip");
+  const unread = useQuery(api.notifications.unreadCount, isGuide ? {} : "skip");
   const pathname = usePathname();
   const link = (href: string) =>
     `inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-semibold ${pathname === href ? "bg-primary-soft text-primary" : "text-muted hover:bg-primary-soft hover:text-primary"}`;
@@ -33,6 +35,9 @@ export function GuideShell({ children }: { children: React.ReactNode }) {
       <Link href="/guide#calendar" className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-semibold text-muted hover:bg-primary-soft hover:text-primary">
         <CalendarDays size={16} aria-hidden /> Calendar
       </Link>
+      <Link href="/guide/updates" aria-current={pathname === "/guide/updates" ? "page" : undefined} className={link("/guide/updates")}>
+        <Bell size={16} aria-hidden /> Updates {unread ? <span className="ml-auto rounded-full bg-danger px-2 text-xs font-bold text-white">{unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span></span> : null}
+      </Link>
       <Link href="/guide/account" aria-current={pathname === "/guide/account" ? "page" : undefined} className={link("/guide/account")}>
         <KeyRound size={16} aria-hidden /> Account
       </Link>
@@ -44,6 +49,7 @@ export function GuideShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col lg:flex-row">
+      <DeskAlerts />
       <MobileDrawer brand={<><Logo /><span className="rounded-full bg-accent/30 px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary">Guide</span></>} label="Guide" hideAt="lg">
         <div className="flex flex-col gap-1 [&>*]:w-full">
           {items}

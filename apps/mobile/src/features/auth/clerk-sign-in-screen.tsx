@@ -237,7 +237,7 @@ export function ClerkSignInScreen() {
                     {step === 'signUp' ? (
                       <Input icon={<User size={18} color={colors.primary} />} placeholder={t('First name (shown to your driver)')} accessibilityLabel={t('First name (shown to your driver)')} autoCapitalize="words" autoComplete="given-name" maxLength={40} value={name} onChangeText={setName} />
                     ) : null}
-                    {step === 'forgot' ? <Text className="text-sm text-muted">{t('We will email you a code to choose a new password.')}</Text> : null}
+                    {step === 'forgot' ? <Text className="text-sm text-muted">{t('We will email you a code to choose a new password.')}{'\n\n'}{t('Drivers and staff with a username: write to support@kadao.app and Kadao gives you a new password.')}</Text> : null}
                     {step !== 'newPassword' ? (
                       <View className="gap-1">
                         <Input
