@@ -10,7 +10,8 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { notifyActiveRoles } from "./lib/notify";
 import { METHOD_LABEL, refundAfterRelease } from "./lib/gateway";
-import { configToday } from "./lib/tenant";
+import { configToday, operationsVersionInForce } from "./lib/tenant";
+import { localDate } from "./lib/time";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { addNotification } from "./lib/notifications";
 
@@ -333,6 +334,8 @@ export const decide = mutation({
     if (note.length < 3 || note.length > 1000) throw new ConvexError({ code: "invalid_reason" });
     const order = await ctx.db.get("restaurantOrders", c.orderId);
     const r = await ctx.db.get("restaurants", c.restaurantId);
+    // Nobody decides a claim on their own order or their own restaurant.
+    if (c.touristId === me._id || r?.ownerId === me._id) throw new ConvexError({ code: "own_payment" });
     const now = Date.now();
     if (args.outcome === "refund") {
       const amount = args.amount ?? c.amount;
@@ -376,9 +379,12 @@ export const purgeOldClaimPhotos = internalMutation({
     const now = Date.now();
     let purged = 0;
     for (const tenant of await ctx.db.query("tenants").take(50)) {
+      // A town that has not published its settings has no claims yet.
+      if (!(await operationsVersionInForce(ctx, tenant._id, localDate(now)))) continue;
       const { restaurants } = await configToday(ctx, tenant._id);
       for (const status of ["refunded", "closed", "declined"] as const) {
-        const claims = await ctx.db.query("restaurantClaims").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", status)).take(500);
+        const claims = await ctx.db.query("restaurantClaims").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", status))
+          .filter((q) => q.eq(q.field("photosPurgedAt"), undefined)).take(500);
         for (const c of claims) {
           if (c.photosPurgedAt !== undefined || purged >= 100) continue;
           const ended = claimEndedAt(c, restaurants.claimEscalateHours);

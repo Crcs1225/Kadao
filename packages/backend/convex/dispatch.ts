@@ -1,4 +1,4 @@
-import { can, driverCancelCounts, driverFeeShareOf, papersAllowOffers, papersStatus, remainingSkips } from "@kadao/core";
+import { atPickup, can, driverCancelCounts, driverFeeShareOf, papersAllowOffers, papersStatus, remainingSkips } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -319,7 +319,10 @@ export const markArrived = mutation({
     if (booking.arrivedAt !== undefined) return null;
     const active = await activeBookingForDriver(ctx, driver._id);
     if (booking.status !== "accepted" || active?._id !== booking._id) throw new ConvexError({ code: "cannot_mark_arrived" });
-    await ctx.db.patch("bookings", booking._id, { arrivedAt: Date.now() });
+    const now = Date.now();
+    const point = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
+    const verified = !!point && point.driverId === driver._id && now - point.updatedAt < 5 * 60_000 && !!booking.pickupLocation && atPickup(point, booking.pickupLocation);
+    await ctx.db.patch("bookings", booking._id, { arrivedAt: now, ...(verified ? { arrivalVerified: true } : {}) });
     const profile = await ctx.db.get("profiles", driver.profileId);
     const who = profile ? profile.name.split(/\s+/)[0] : "Your driver";
     await notify(ctx, booking, "Your driver has arrived", `${who} is waiting at ${booking.pickup}${driver.plate ? ` (plate ${driver.plate})` : ""}. Show your trip code ${booking.tripCode} to start the ride.`);
@@ -339,7 +342,7 @@ export const startTrip = mutation({
 
 const noShowArgs = { bookingId: v.id("bookings"), lat: v.number(), lng: v.number() };
 
-async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: Id<"profiles">, lat: number, lng: number) {
+async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: Id<"profiles">, lat: number, lng: number, atPlace: boolean) {
   if (booking.status === "no_show") return null;
   if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_mark_no_show" });
   const accepted = booking.assignedAt === undefined
@@ -353,6 +356,8 @@ async function closeNoShow(ctx: MutationCtx, booking: Doc<"bookings">, actorId: 
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
     throw new ConvexError({ code: "invalid_trip_location" });
   }
+  // The driver is paid for a no-show, so they must really be at the pickup.
+  if (atPlace && booking.pickupLocation && !atPickup({ lat, lng }, booking.pickupLocation)) throw new ConvexError({ code: "not_at_pickup" });
   await ctx.db.patch("bookings", booking._id, { status: "no_show", noShowLocation: { lat, lng }, finishedAt: Date.now() });
   await chargeResortForPickup(ctx, { ...booking, status: "no_show" });
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
@@ -374,7 +379,7 @@ export const markNoShow = mutation({
   handler: async (ctx, { bookingId, lat, lng }) => {
     const actor = await requirePermission(ctx, "trip:run");
     const { booking } = await ownTrip(ctx, bookingId);
-    return await closeNoShow(ctx, booking, actor._id, lat, lng);
+    return await closeNoShow(ctx, booking, actor._id, lat, lng, true);
   },
 });
 
@@ -384,7 +389,8 @@ export const markNoShowForDriver = mutation({
   handler: async (ctx, { bookingId, lat, lng }) => {
     const actor = await requirePermission(ctx, "offer:respond_for_driver");
     const { booking } = await requireAssistedTrip(ctx, bookingId);
-    return await closeNoShow(ctx, booking, actor._id, lat, lng);
+    // The position is the dispatcher's own: they confirmed with the driver by phone.
+    return await closeNoShow(ctx, booking, actor._id, lat, lng, false);
   },
 });
 

@@ -4,9 +4,9 @@ import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Card, Chip, EmptyState, Header, Label, Screen, Text } from '@/components/ui';
+import { Badge, Card, Chip, EmptyState, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { mobileRoute } from '@/lib/routes';
 import { manilaToday } from '@/lib/time';
@@ -28,7 +28,7 @@ export function MyBookingsScreen() {
     <Screen header={<Header title="My bookings" />}>
       <View className="gap-4 px-6">
         <View className="flex-row flex-wrap gap-2">{TYPES.map((t) => <Chip key={t.id} label={t.label} selected={type === t.id} onPress={() => setType(t.id)} />)}</View>
-        {data === undefined ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
+        {data === undefined ? <Loading /> : null}
         {data && data.rows.length === 0 ? <EmptyState title="Nothing booked yet" body="Rides, stays, food and tours you book show up here." /> : null}
         {groups.filter((g) => g.rows.length).map((g) => (
           <View key={g.phase} className="gap-3">

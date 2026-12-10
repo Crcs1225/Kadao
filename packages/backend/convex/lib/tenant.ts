@@ -52,8 +52,9 @@ export async function operationsVersionInForce(ctx: QueryCtx, tenantId: Id<"tena
   return null;
 }
 
-export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onDate: string) {
-  const doc = await operationsVersionInForce(ctx, tenant._id, onDate);
+/** `version`: read this version as of `onDate` instead of the one in force. */
+export async function settingsInForce(ctx: QueryCtx, tenant: Doc<"tenants">, onDate: string, version?: Doc<"settingsVersions">) {
+  const doc = version ?? await operationsVersionInForce(ctx, tenant._id, onDate);
   if (!doc) throw new ConvexError({ code: "no_settings_in_force", onDate });
   const config = toConfig(tenant, doc);
   const schedule = await feeScheduleInForce(ctx, tenant._id, onDate);

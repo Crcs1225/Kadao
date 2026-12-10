@@ -4,9 +4,9 @@ import { colors } from '@kadao/ui';
 import { usePaginatedQuery, useQuery } from 'convex/react';
 import { Wallet } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact, shortDateTime } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 
@@ -21,6 +21,7 @@ export function WalletScreen() {
   const w = useQuery(api.refunds.mine, {});
   const history = usePaginatedQuery(api.refunds.historyPage, {}, { initialNumItems: 20 });
   const request = useKeyedMutation(api.refunds.request);
+  const walletRefunds = useQuery(api.refundTransfers.mine, {});
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<Payout>('gcash');
@@ -30,7 +31,7 @@ export function WalletScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
-  if (w === undefined) return <Screen header={<Header title="Wallet" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
+  if (w === undefined) return <Screen header={<Header title="Wallet" />}><Loading /></Screen>;
   const hasOpen = w.requests.some((r) => r.status === 'requested');
   const centavos = parsePesos(amount, { allowZero: false });
 
@@ -78,6 +79,18 @@ export function WalletScreen() {
             <Button title="Send request" loading={busy} disabled={!amount || !accountName || !accountNumber || reason.trim().length < 3} onPress={() => void send()} />
             <Button title="Back" variant="ghost" onPress={() => setOpen(false)} />
           </Card>
+        ) : null}
+
+        {walletRefunds?.length ? (
+          <View className="gap-2">
+            <Label>Refunds to GCash or Maya</Label>
+            {walletRefunds.map((r) => (
+              <Card key={r._id} className="gap-1">
+                <View className="flex-row items-center justify-between"><Text weight="bold">{pesoExact(r.amount)} to {PAYOUT[r.method]}</Text><Badge label={r.status === 'sent' ? 'Sent' : 'Being sent'} tone={r.status === 'sent' ? 'success' : 'primary'} /></View>
+                <Text className="text-xs text-muted">{r.reason}{r.reference ? ` · reference ${r.reference}` : ''}</Text>
+              </Card>
+            ))}
+          </View>
         ) : null}
 
         {w.requests.length ? (

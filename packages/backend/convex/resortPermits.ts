@@ -11,6 +11,7 @@ import { localDate } from "./lib/time";
 import { ownResort } from "./resorts";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { addNotification } from "./lib/notifications";
+import { notifyActiveRoles } from "./lib/notify";
 
 /**
  * P1-13 AC1 and AC6: the resort owner uploads the business permit (photo or PDF) with its expiry
@@ -59,6 +60,7 @@ export const submit = mutation({
     if (!isStayDate(args.expiresOn) || args.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "invalid_permit_expiry" });
     if (resort.permitUpload && resort.permitUpload.fileId !== args.fileId) await deleteFile(ctx, resort.permitUpload.fileId);
     await ctx.db.patch("resorts", resort._id, { permitUpload: { fileId: args.fileId, expiresOn: args.expiresOn, submittedAt: Date.now(), status: "submitted" } });
+    await notifyActiveRoles(ctx, resort.tenantId, ["admin", "super_admin"], "Business permit to check", `${resort.name} uploaded a permit valid until ${args.expiresOn}. Check it in Resorts.`);
     await audit(ctx, { tenantId: resort.tenantId, actorId: me._id, action: "resort.permit_submitted", entity: "resorts", entityId: resort._id, detail: `expires ${args.expiresOn}` });
     return null;
   },

@@ -62,7 +62,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 
 - Dashboard, analytics and sales (net booking fees, refunds, Kadao revenue, driver fee share; exports).
 - QR payments: confirm or reject what customers say they sent (amount, wallet, reference, screenshot), with the confirmed and rejected history.
-- Refunds (cash-out queue, record cash-outs, balances, cancellations), promo credit (up to ₱1,000, audited), payouts to restaurants and resorts (send, pause), the drivers' payday list (due now, next payday, where to send it, recorded with a reference), stay refund requests.
+- Refunds (QR payments to send back, cash-out queue, record cash-outs, balances, cancellations), promo credit (up to ₱1,000, audited), payouts to restaurants and resorts (send, pause), the drivers' payday list (due now, next payday, where to send it, recorded with a reference), stay refund requests.
 - Driver queue and verification, guides, resorts (tiers, permits), restaurants (approval).
 - Disputes (money reports, escalated restaurant claims), incidents and safety reports with a reply to the tourist, SOS log.
 - **Weekly Report:** one Monday-to-Sunday week against the Gate 1 targets; CSV and print.

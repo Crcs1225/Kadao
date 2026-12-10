@@ -5,9 +5,9 @@ import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Clock, Info, MapPin } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { FareBreakdown } from '@/features/booking/fare-breakdown';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
@@ -30,7 +30,7 @@ export function TourDetailScreen({ tourId }: { tourId: Id<'tours'> }) {
   if (tours === undefined) {
     return (
       <Screen header={<Header title="Tour" />}>
-        <ActivityIndicator className="mt-16" color={colors.primary} />
+        <Loading />
       </Screen>
     );
   }

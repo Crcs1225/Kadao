@@ -30,8 +30,8 @@ const category = v.union(...(Object.keys(REPORT_CATEGORIES) as Category[]).map((
 const SOS_DEDUPE_MS = 30 * 1000;
 
 /**
- * D-09: record an SOS press. The phone shares the location itself (share sheet / SMS); this only
- * logs it so the LGU sees incidents. Works with or without a booking, and without a location.
+ * D-09: record an SOS press. The phone shares the location itself (share sheet / SMS); this
+ * logs it as an incident and alerts the admins at once. Works with or without a booking, and without a location.
  */
 export const logSos = mutation({
   args: { bookingId: v.union(v.id("bookings"), v.null()), lat: v.union(v.number(), v.null()), lng: v.union(v.number(), v.null()) },
@@ -62,6 +62,9 @@ export const logSos = mutation({
       return null;
     }
     await ctx.db.insert("sosEvents", { tenantId: me.tenantId, profileId: me._id, bookingId, lat: located ? lat : null, lng: located ? lng : null, located });
+    // At once: the 5-minute check in opsWatch is only a reminder that nobody answered.
+    const trip = bookingId ? await ctx.db.get("bookings", bookingId) : null;
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "SOS: call now", `${me.name}${me.phone ? ` (${me.phone})` : ""} pressed SOS${trip ? ` on trip ${trip.tripCode}` : ""}. Call them now and open Incidents for their location.`);
     return null;
   },
 });

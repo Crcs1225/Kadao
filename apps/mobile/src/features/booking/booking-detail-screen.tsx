@@ -8,7 +8,7 @@ import { CheckCircle, CreditCard, Flag, Search, Share2, ShieldCheck, Star, XCirc
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, TextInput, View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Chip, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, Header, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
 import { shareSos, SOS_FALLBACK_ERROR } from '@/features/safety/sos';
 import { OvertimeCard } from '@/features/tours/overtime-card';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -41,7 +41,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
   if (!booking) {
     return (
       <Screen header={<Header title={t("Booking Status")} />}>
-        <ActivityIndicator className="mt-16" color={colors.primary} />
+        <Loading />
       </Screen>
     );
   }

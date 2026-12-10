@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/kadao-waves-icon.png",
     "scheme": "kadao",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "ph.kadao.app"
     },
@@ -31,9 +31,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#3A86FF",
+          "image": "./assets/images/kadao-mark.png",
+          "imageWidth": 150
         }
       ],
       "expo-secure-store",

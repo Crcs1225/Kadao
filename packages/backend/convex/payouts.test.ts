@@ -1,3 +1,4 @@
+import type { FunctionArgs } from "convex/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
@@ -26,6 +27,13 @@ async function serve(t: TestBackend, qty: number) {
   for (let i = 0; i < 3; i++) await owner.mutation(api.restaurantOrders.advance, { orderId });
   await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" });
   return { owner, tourist, orderId, itemsTotal: (await tourist.query(api.restaurantOrders.get, { orderId })).quote.itemsTotal, restaurantId: mine.restaurant._id };
+}
+
+let transfers = 0;
+/** The admin sends what the statement shows and records the transfer. */
+async function pay(admin: Awaited<ReturnType<typeof signInAs>>, business: FunctionArgs<typeof api.payouts.recordDirectPayment>["business"]) {
+  const { totals } = await admin.query(api.payouts.statement, { business });
+  return await admin.mutation(api.payouts.send, { business, amount: totals.pending, reference: `GC-${++transfers}` });
 }
 
 const account = { method: "gcash" as const, accountName: "Kubo sa Dagat", accountNumber: "09171234567" };
@@ -62,14 +70,14 @@ describe("P2-15 restaurant payouts and statements", () => {
     const base = (await (await signInAs(t, "restaurant")).query(api.payouts.mine, {})).totals;
     const a = await serve(t, 2);
     const admin = await signInAs(t, "admin");
-    await expect(admin.mutation(api.payouts.send, { restaurantId: a.restaurantId })).rejects.toThrow(/no_payout_account/);
+    await expect(pay(admin, { kind: "restaurant", id: a.restaurantId })).rejects.toThrow(/no_payout_account/);
     await a.owner.mutation(api.payouts.setAccount, { account });
 
     const row = (await admin.query(api.payouts.overview, {})).find((r) => r._id === a.restaurantId)!;
     expect(row).toMatchObject({ hasAccount: true, paused: null, totals: { pending: base.pending + a.itemsTotal } });
-    const sent = await admin.mutation(api.payouts.send, { restaurantId: a.restaurantId });
+    const sent = await pay(admin, { kind: "restaurant", id: a.restaurantId });
     expect(sent.amount).toBe(base.pending + a.itemsTotal);
-    await expect(admin.mutation(api.payouts.send, { restaurantId: a.restaurantId })).rejects.toThrow(/nothing_to_pay_out/);
+    await expect(pay(admin, { kind: "restaurant", id: a.restaurantId })).rejects.toThrow(/nothing_to_pay_out/);
 
     const s = await a.owner.query(api.payouts.mine, {});
     expect(s.totals).toMatchObject({ paidOut: base.paidOut + sent.amount, pending: 0, reconciles: true });
@@ -85,7 +93,7 @@ describe("P2-15 restaurant payouts and statements", () => {
     await a.owner.mutation(api.restaurantClaims.answer, { claimId, kind: "refund", note: "", photos: [] });
     expect((await a.owner.query(api.payouts.mine, {})).totals).toMatchObject({ pending: -3000, reconciles: true });
     const b = await serve(t, 3);
-    const next = await admin.mutation(api.payouts.send, { restaurantId: a.restaurantId });
+    const next = await pay(admin, { kind: "restaurant", id: a.restaurantId });
     expect(next.amount).toBe(b.itemsTotal - 3000);
     expect((await a.owner.query(api.payouts.mine, {})).totals).toMatchObject({ pending: 0, deductions: base.deductions + 3000, reconciles: true });
 
@@ -100,12 +108,12 @@ describe("P2-15 restaurant payouts and statements", () => {
     await a.owner.mutation(api.payouts.setAccount, { account });
     const admin = await signInAs(t, "admin");
     await admin.mutation(api.payouts.setPaused, { restaurantId: a.restaurantId, paused: true, reason: "Open dispute on order R-1" });
-    await expect(admin.mutation(api.payouts.send, { restaurantId: a.restaurantId })).rejects.toThrow(/payouts_paused/);
+    await expect(pay(admin, { kind: "restaurant", id: a.restaurantId })).rejects.toThrow(/payouts_paused/);
     expect((await a.owner.query(api.payouts.mine, {})).paused).toMatchObject({ reason: "Open dispute on order R-1" });
     await admin.mutation(api.payouts.setPaused, { restaurantId: a.restaurantId, paused: false });
-    await admin.mutation(api.payouts.send, { restaurantId: a.restaurantId });
+    await pay(admin, { kind: "restaurant", id: a.restaurantId });
 
-    await expect(a.owner.mutation(api.payouts.send, { restaurantId: a.restaurantId })).rejects.toThrow(/forbidden/);
+    await expect(a.owner.mutation(api.payouts.send, { restaurantId: a.restaurantId, amount: 1, reference: "GC-1" })).rejects.toThrow(/forbidden/);
     await expect(a.tourist.query(api.payouts.overview, {})).rejects.toThrow(/forbidden/);
     await expect(a.owner.mutation(api.payouts.setAccount, { account: { ...account, accountNumber: "12" } })).rejects.toThrow(/invalid_payout/);
   });
@@ -119,12 +127,12 @@ describe("payout account changes and running totals", () => {
     await a.owner.mutation(api.payouts.setAccount, { account });
     const startCount = (await a.owner.query(api.payouts.mine, {})).payoutCount;
     // The first account is used at once.
-    const first = await admin.mutation(api.payouts.send, { restaurantId: a.restaurantId });
+    const first = await pay(admin, { kind: "restaurant", id: a.restaurantId });
 
     const b = await serve(t, 2);
     const changed = { ...account, accountNumber: "09998887777" };
     await a.owner.mutation(api.payouts.setAccount, { account: changed });
-    await expect(admin.mutation(api.payouts.send, { restaurantId: a.restaurantId })).rejects.toThrow(/payout_account_on_hold/);
+    await expect(pay(admin, { kind: "restaurant", id: a.restaurantId })).rejects.toThrow(/payout_account_on_hold/);
     const row = (await admin.query(api.payouts.overview, {})).find((r) => r._id === a.restaurantId)!;
     expect(row.accountOnHoldUntil).toBeGreaterThan(Date.now());
     const notes = await t.run((ctx) => ctx.db.query("notifications").collect());
@@ -133,9 +141,8 @@ describe("payout account changes and running totals", () => {
 
     try {
       vi.useFakeTimers({ now: Date.now() + 49 * 60 * 60 * 1000, toFake: ["Date"] });
-      const second = await admin.mutation(api.payouts.send, { restaurantId: a.restaurantId });
+      const second = await pay(admin, { kind: "restaurant", id: a.restaurantId });
       expect(second.amount).toBe(b.itemsTotal);
-      expect(second.reference).toMatch(new RegExp(`-${startCount + 2}$`));
       const s = await a.owner.query(api.payouts.mine, {});
       expect(s.payoutCount).toBe(startCount + 2);
       expect(s.totals).toMatchObject({ pending: 0, reconciles: true });
@@ -178,7 +185,7 @@ describe("resort payouts", () => {
     expect((await admin.query(api.payouts.overview, {})).find((r) => r._id === resortId)).toMatchObject({ kind: "resort", totals: { pending: base.pending } });
 
     await owner.mutation(api.resorts.setPayoutAccount, { method: "gcash", accountName: "Cove Owner", accountNumber: "09171234567" });
-    const first = await admin.mutation(api.payouts.send, { business });
+    const first = await pay(admin, business);
     expect(first.amount).toBe(base.pending);
     expect((await t.run((ctx) => ctx.db.get("gatewayCharges", chargeId)))!.payoutId).toBeDefined();
 
@@ -187,6 +194,6 @@ describe("resort payouts", () => {
     expect((await admin.query(api.payouts.statement, { business })).accountOnHoldUntil).toBeGreaterThan(Date.now());
     const notes = await t.run((ctx) => ctx.db.query("notifications").collect());
     expect(notes.filter((n) => n.title === "Payout account changed").length).toBeGreaterThanOrEqual(2);
-    await expect(owner.mutation(api.payouts.send, { business })).rejects.toThrow(/forbidden/);
+    await expect(owner.mutation(api.payouts.send, { business, amount: 1, reference: "GC-1" })).rejects.toThrow(/forbidden/);
   });
 });

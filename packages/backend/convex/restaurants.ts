@@ -9,6 +9,7 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { canBrowseService, tenantBySlug } from "./lib/tenant";
 import { addNotification } from "./lib/notifications";
+import { notifyActiveRoles } from "./lib/notify";
 
 /**
  * P2-12: restaurants and menus. Owners (role `restaurant`) manage their listing; the admin approves
@@ -239,7 +240,10 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const { me, restaurant } = await owner(ctx);
     if (restaurant) throw new ConvexError({ code: "restaurant_exists" });
-    return await ctx.db.insert("restaurants", { tenantId: me.tenantId, ownerId: me._id, ...cleanProfile(args), status: "pending", acceptsPreorders: false });
+    const profile = cleanProfile(args);
+    const id = await ctx.db.insert("restaurants", { tenantId: me.tenantId, ownerId: me._id, ...profile, status: "pending", acceptsPreorders: false });
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "Restaurant to approve", `${profile.name} was added by ${me.name}. Check it and approve it in Restaurants.`);
+    return id;
   },
 });
 

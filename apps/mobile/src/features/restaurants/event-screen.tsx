@@ -1,14 +1,13 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, View } from 'react-native';
+import { Alert, Linking, View } from 'react-native';
 
 import { PayMethodChips, payMethodName, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
-import { Badge, Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { manilaToday } from '@/lib/time';
@@ -28,7 +27,7 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
   const e = useQuery(api.restaurantEvents.get, { eventId, today });
   const cancel = useMutation(api.restaurantEvents.cancel);
   const [error, setError] = useState<string | null>(null);
-  if (e === undefined) return <Screen header={<Header title="Event" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
+  if (e === undefined) return <Screen header={<Header title="Event" />}><Loading /></Screen>;
   const st = STATUS[e.status] ?? STATUS.requested!;
   const canCancel = (e.status === 'requested' || e.status === 'accepted') && !e.payment && !e.completedAt;
 

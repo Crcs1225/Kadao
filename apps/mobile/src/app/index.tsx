@@ -1,12 +1,10 @@
 import { api } from '@kadao/backend/api';
-import { colors } from '@kadao/ui';
 import { useAuthActions } from '@convex-dev/auth/react';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
 
-import { Button, Screen, Text } from '@/components/ui';
+import { Button, LaunchScreen, MessageScreen } from '@/components/ui';
 import { linkProfile } from '@/features/auth/pending-name';
 import { errorMessage } from '@/lib/format';
 
@@ -26,34 +24,25 @@ export default function Index() {
 
   if (linkError) {
     return (
-      <Screen className="px-6">
-        <Text weight="extrabold" className="mt-24 text-2xl">
-          {"Can't open your account"}
-        </Text>
-        <Text className="mt-2 text-muted">{linkError}</Text>
-        <Button title="Sign out" variant="outline" className="mt-8" onPress={() => void signOut().then(() => setLinkError(null))} />
-      </Screen>
+      <MessageScreen title="Can't open your account" actions={<>
+        <Button title="Try again" onPress={() => setLinkError(null)} />
+        <Button title="Sign out" variant="outline" onPress={() => void signOut().then(() => setLinkError(null))} />
+      </>}>
+        {linkError}
+      </MessageScreen>
     );
   }
 
   if (isLoading || (isAuthenticated && !profile)) {
-    return (
-      <View className="flex-1 items-center justify-center bg-cream">
-        <ActivityIndicator color={colors.primary} />
-      </View>
-    );
+    return <LaunchScreen />;
   }
   if (!isAuthenticated) return <Redirect href="/sign-in" />;
 
   if (profile!.suspended) {
     return (
-      <Screen className="px-6">
-        <Text weight="extrabold" className="mt-24 text-2xl">
-          Account suspended
-        </Text>
-        <Text className="mt-2 text-muted">This account ({profile!.username}) cannot be used right now. Contact Kadao support.</Text>
-        <Button title="Sign out" variant="outline" className="mt-8" onPress={() => void signOut()} />
-      </Screen>
+      <MessageScreen title="Account suspended" actions={<Button title="Sign out" variant="outline" onPress={() => void signOut()} />}>
+        This account ({profile!.username}) cannot be used right now. Write to support@kadao.app.
+      </MessageScreen>
     );
   }
 
@@ -66,15 +55,9 @@ export default function Index() {
       return <Redirect href="/guide" />;
     default:
       return (
-        <Screen className="px-6">
-          <Text weight="extrabold" className="mt-24 text-2xl">
-            Use the web console
-          </Text>
-          <Text className="mt-2 text-muted">
-            This account ({profile!.username}) is for the resort, dispatcher, admin or LGU console on the web.
-          </Text>
-          <Button title="Sign out" variant="outline" className="mt-8" onPress={() => void signOut()} />
-        </Screen>
+        <MessageScreen title="Use the website" actions={<Button title="Sign out" variant="outline" onPress={() => void signOut()} />}>
+          This account ({profile!.username}) works on the Kadao website, not in the phone app.
+        </MessageScreen>
       );
   }
 }

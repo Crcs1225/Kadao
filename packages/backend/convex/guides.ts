@@ -266,6 +266,8 @@ export const cancel = mutation({
     const b = await ctx.db.get("guideBookings", args.guideBookingId);
     if (!b || b.touristId !== me._id) throw new ConvexError({ code: "booking_not_found" });
     if ((b.status !== "requested" && b.status !== "accepted") || b.date < localDate(Date.now())) throw new ConvexError({ code: "cannot_cancel", status: b.status });
+    // Once the tour has started, the guide closes it (and is paid).
+    if (b.status === "accepted" && startInstant(b.date, b.startTime) <= Date.now()) throw new ConvexError({ code: "cannot_cancel", status: b.status });
     await ctx.db.patch("guideBookings", b._id, { status: "cancelled" });
     const g = await ctx.db.get("guides", b.guideId);
     if (g) await notifyProfile(ctx, g.profileId, g.tenantId, "Tour cancelled", `${firstName(me)} cancelled the tour on ${b.date}. The day is free again.`);
@@ -373,13 +375,14 @@ export const submitCertificate = mutation({
   args: { number: v.string(), expiresOn: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { guide } = await ownGuide(ctx);
+    const { me, guide } = await ownGuide(ctx);
     const number = args.number.trim();
     if (number.length < 3 || number.length > 40) throw new ConvexError({ code: "invalid_certificate" });
     if (!isCalendarDate(args.expiresOn) || args.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "invalid_certificate" });
     if (guide.status === "rejected") throw new ConvexError({ code: "guide_rejected" });
     // The admin must check the new certificate before the guide is listed again (suspensions stay).
     await ctx.db.patch("guides", guide._id, { certificate: { number, expiresOn: args.expiresOn }, status: guide.status === "suspended" ? "suspended" : "pending", expiryNotifiedOn: undefined });
+    await notifyActiveRoles(ctx, guide.tenantId, ["admin", "super_admin"], "Guide certificate to verify", `${me.name} sent certificate ${number}, valid until ${args.expiresOn}. Check it with the LGU and approve it in Guides.`);
     return null;
   },
 });

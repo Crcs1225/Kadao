@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { AppIcon } from "@/components/ui/app-icon";
 
@@ -13,6 +13,10 @@ const TIPS = [
   "When your meal is ready, come any time that suits you.",
   "Your wallet, credits and cash-out are on one Wallet page.",
 ];
+
+/** After this long without the page, the loading screen says so and offers a reload. */
+const SLOW_MS = 10_000;
+const noChanges = () => () => {};
 
 /** Three hopping dots in the palette colours. */
 function Dots({ size = "size-2" }: { size?: string }) {
@@ -54,7 +58,8 @@ export function SkeletonRows({ rows = 3, className = "" }: { rows?: number; clas
 
 /**
  * The branded loading screen: the Kadao icon bobbing, a progress bar, and a tip that changes
- * every few seconds (or when tapped). `fullScreen` fills the window; otherwise it fills the page area.
+ * every few seconds (or when tapped). Tips are for tourists, so only their pages show them. When loading
+ * takes long it says so and offers a reload. `fullScreen` fills the window; otherwise it fills the page area.
  */
 export function PageLoading({ label = "Loading…", fullScreen = false }: { label?: string; fullScreen?: boolean }) {
   const [tip, setTip] = useState(0);
@@ -62,6 +67,13 @@ export function PageLoading({ label = "Loading…", fullScreen = false }: { labe
     const timer = window.setInterval(() => setTip((t) => (t + 1) % TIPS.length), 4000);
     return () => window.clearInterval(timer);
   }, [tip]);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  // Not usePathname: this is the fallback of prerendered pages, which may not read the URL.
+  const tips = useSyncExternalStore(noChanges, () => window.location.pathname.startsWith("/dashboard"), () => false);
 
   return (
     <div role="status" aria-live="polite" className={`kadao-motion flex flex-col items-center justify-center px-4 text-center ${fullScreen ? "min-h-dvh flex-1 bg-cream" : "min-h-[60vh] py-10"}`}>
@@ -77,7 +89,13 @@ export function PageLoading({ label = "Loading…", fullScreen = false }: { labe
       <div aria-hidden className="mt-4 h-1.5 w-48 overflow-hidden rounded-full bg-primary-soft">
         <div className="h-full w-2/5 animate-kadao-slide rounded-full bg-linear-to-r from-primary via-accent to-pink" />
       </div>
-      <button
+      {slow ? (
+        <div className="mt-6 text-sm text-muted">
+          <p>This is taking longer than usual. Check your connection.</p>
+          <button type="button" onClick={() => window.location.reload()} className="mt-3 inline-flex min-h-11 items-center rounded-full border border-line bg-white px-5 font-bold text-ink">Reload the page</button>
+        </div>
+      ) : null}
+      {tips ? <button
         type="button"
         onClick={() => setTip((t) => (t + 1) % TIPS.length)}
         className="mt-8 w-full max-w-sm rounded-card bg-white p-4 text-left shadow-soft transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary"
@@ -90,7 +108,7 @@ export function PageLoading({ label = "Loading…", fullScreen = false }: { labe
           </span>
           <span>Tap for another tip</span>
         </span>
-      </button>
+      </button> : null}
     </div>
   );
 }

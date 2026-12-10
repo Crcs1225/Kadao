@@ -3,6 +3,8 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
+import { ModalGuard } from "@/components/ui/modal-guard";
+import { OfflineBanner } from "@/components/ui/offline-banner";
 import { PageLoading } from "@/components/ui/loading";
 import { publicSiteUrl } from "@/lib/site-url";
 
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary", title: "Kadao | Explore Bolinao", description: "Discover rides, tours, stays, restaurants and local guides in Bolinao.", images: ["/icon-512.png"] },
 };
 
-export const viewport: Viewport = { themeColor: "#3d8bff" };
+export const viewport: Viewport = { themeColor: "#3a86ff" };
 
 /** No session here: each area adds AuthBoundary in its own layout, so the landing page can be served from cache. */
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -33,6 +35,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={<PageLoading fullScreen />}>
           <ConfirmProvider>{children}</ConfirmProvider>
         </Suspense>
+        <Suspense fallback={null}><ModalGuard /></Suspense>
+        <OfflineBanner />
       </body>
     </html>
   );

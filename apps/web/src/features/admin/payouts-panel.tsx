@@ -13,8 +13,8 @@ import { useAction } from "./use-action";
 
 /**
  * P2-15: every restaurant's and resort's money on Kadao. Send a payout (released shares not paid yet, minus
- * what the business owes: claim refunds, guest pick-ups), record a direct payment to Kadao, or pause payouts. Demo gateway: payouts are recorded with a
- * DEMO reference; the real gateway sends them.
+ * what the business owes: claim refunds, guest pick-ups), record a direct payment to Kadao, or pause payouts. Staff send the money
+ * from Kadao's wallet or bank and record its reference here.
  */
 export function PayoutsPanel() {
   const rows = useQuery(api.payouts.overview, {});
@@ -76,7 +76,7 @@ function BusinessPayout({ row }: { row: NonNullable<ReturnType<typeof useQuery<t
   const [direct, setDirect] = useState<{ method: "cash" | "gcash" | "maya" | "bank"; reference: string }>({ method: "gcash", reference: "" });
   const { error, pending, run } = useAction();
   const [reason, setReason] = useState("");
-  const [confirming, setConfirming] = useState(false);
+  const [reference, setReference] = useState("");
   const [sent, setSent] = useState<string | null>(null);
   if (!s) return <PageLoading />;
   const canSend = !s.paused && !!s.account && !s.accountOnHoldUntil && s.totals.pending > 0;
@@ -85,25 +85,27 @@ function BusinessPayout({ row }: { row: NonNullable<ReturnType<typeof useQuery<t
     <div className="space-y-6">
       <Section variant="admin" title={`${s.business.name}: payout`}>
         <div className="space-y-3">
-          <p className="text-sm">{s.account ? `Payout account: ${s.account.method.toUpperCase()} · ${s.account.accountName} · ${s.account.accountNumber}` : "The business has not set a payout account yet."}</p>
+          <p className="text-sm">{s.sendTo ? `Payout account: ${s.sendTo.method.toUpperCase()} · ${s.sendTo.accountName} · ${s.sendTo.accountNumber}` : "The business has not set a payout account yet."}</p>
           {row.openDisputes ? <Alert>{`${row.openDisputes} claim${row.openDisputes === 1 ? " is" : "s are"} waiting for a decision on Disputes. Consider pausing payouts until it is decided.`}</Alert> : null}
           {error ? <Alert>{error}</Alert> : null}
           {sent ? <p role="status" className="text-sm font-semibold text-success">{sent}</p> : null}
-          <div className="flex flex-wrap items-end gap-2">
-            {confirming ? (
-              <>
-                <span className="text-sm">Send {pesoExact(s.totals.pending)} to {s.account?.accountNumber}?</span>
-                <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(async () => {
-                  const r = await send({ business });
-                  setSent(`Sent ${pesoExact(r.amount)} · ${r.reference}`);
-                  setConfirming(false);
-                })}>{pending ? "Sending…" : "Yes, send"}</button>
-                <button type="button" className={btn.outline} onClick={() => setConfirming(false)}>Cancel</button>
-              </>
-            ) : (
-              <button type="button" className={btn.primary} disabled={!canSend} onClick={() => setConfirming(true)}>Send payout · {pesoExact(Math.max(0, s.totals.pending))}</button>
-            )}
-          </div>
+          {canSend ? (
+            <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => {
+                const r = await send({ business, amount: s.totals.pending, reference });
+                setSent(`Recorded ${pesoExact(r.amount)} sent · ${r.reference}`);
+                setReference("");
+              });
+            }}>
+              <p className="w-full text-sm">First send <b className="tabular-nums">{pesoExact(s.totals.pending)}</b> to the account above from Kadao&apos;s wallet or bank. Then record the transfer here; the owner is told.</p>
+              <label className="grid min-w-56 flex-1 gap-1 text-sm font-semibold">
+                Transfer reference
+                <input className={field} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} placeholder="e.g. GCash ref 1234 5678 9012" />
+              </label>
+              <button type="submit" className={btn.primary} disabled={pending || reference.trim().length < 3}>{pending ? "Saving…" : `Record payout · ${pesoExact(s.totals.pending)}`}</button>
+            </form>
+          ) : <p className="text-sm text-muted">Nothing can be paid out now.</p>}
           {s.owedTotal > 0 ? (
             <form className="flex flex-wrap items-end gap-2 border-t border-line pt-3" onSubmit={(e) => {
               e.preventDefault();

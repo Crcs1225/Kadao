@@ -4,9 +4,9 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
-import { Badge, Button, Card, EmptyState, Header, Label, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { manilaToday } from '@/lib/time';
 
 import { TileMap, type MapPoint } from './tile-map';
@@ -22,7 +22,7 @@ export function LiveScreen() {
     const id = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(id);
   }, []);
-  if (live === undefined) return <Screen header={<Header title="Live" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
+  if (live === undefined) return <Screen header={<Header title="Live" />}><Loading /></Screen>;
 
   const points: MapPoint[] = [];
   for (const r of live.rides) {

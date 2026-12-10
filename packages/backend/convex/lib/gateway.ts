@@ -4,6 +4,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { env, type MutationCtx } from "../_generated/server";
 import { appendCredit, spendableCredit } from "./ledger";
+import { manualReference, oweRefund } from "./refundTransfer";
 
 /**
  * Mock payment gateway with marketplace split payments (demo). The business share is held by the
@@ -34,8 +35,6 @@ export function assertManualAmount(manual: ManualCharge, due: number) {
   if (manual.amount !== due) throw new ConvexError({ code: "manual_payment_amount_changed", due, sent: manual.amount });
 }
 
-export const manualReference = (method: string, manual: ManualCharge) => `QR-${method.toUpperCase()}-${manual.reference}`;
-
 export async function chargeWithSplit(ctx: MutationCtx, input: {
   tenantId: Id<"tenants">;
   profileId: Id<"profiles">;
@@ -65,6 +64,13 @@ export async function chargeWithSplit(ctx: MutationCtx, input: {
   return { status: "paid" as const, chargeId, reference, charged, creditApplied };
 }
 
+const SUBJECT_LABEL = { stay: "Stay deposit refunded", restaurantOrder: "Restaurant order refunded", event: "Event deposit refunded" } as const;
+
+/** The part of a charge going back to the customer's wallet (a QR payment is sent back by staff). */
+const sendBack = (ctx: MutationCtx, charge: Doc<"gatewayCharges">, amount: number) => oweRefund(ctx, {
+  tenantId: charge.tenantId, profileId: charge.profileId, method: charge.method, amount, paidReference: charge.reference, reason: SUBJECT_LABEL[charge.subject.kind],
+});
+
 async function heldCharge(ctx: MutationCtx, chargeId: Id<"gatewayCharges">) {
   const charge = await ctx.db.get("gatewayCharges", chargeId);
   if (!charge) throw new ConvexError({ code: "payment_not_found" });
@@ -78,13 +84,14 @@ export async function releaseToBusiness(ctx: MutationCtx, chargeId: Id<"gatewayC
 }
 
 /**
- * Full refund of a held charge: the charged amount back to the customer's original method (demo:
- * recorded only) and any credit used back as credit. Returns what went back where.
+ * Full refund of a held charge: the charged amount back to the customer's original method (a QR
+ * payment becomes a transfer for staff to send) and any credit used back as credit. Returns what went back where.
  */
 export async function refundInFull(ctx: MutationCtx, chargeId: Id<"gatewayCharges">) {
   const charge = await heldCharge(ctx, chargeId);
   if (charge.status !== "held") throw new ConvexError({ code: "payment_not_refundable" });
   await ctx.db.patch("gatewayCharges", charge._id, { status: "refunded", refunded: charge.charged });
+  await sendBack(ctx, charge, charge.charged);
   if (charge.creditApplied > 0) {
     await appendCredit(ctx, { tenantId: charge.tenantId, profileId: charge.profileId, kind: "credit_cancellation", amount: charge.creditApplied, ref: charge.subject.id });
   }
@@ -101,6 +108,7 @@ export async function refundPart(ctx: MutationCtx, chargeId: Id<"gatewayCharges"
   // Credit only ever pays Kadao's fee, so the business share was all paid by the method.
   if (!Number.isInteger(amount) || amount <= 0 || amount >= charge.businessShare) throw new ConvexError({ code: "invalid_refund_amount" });
   await ctx.db.patch("gatewayCharges", charge._id, { status: "released", refunded: amount });
+  await sendBack(ctx, charge, amount);
   return { toMethod: amount, toBusiness: charge.businessShare - amount, method: charge.method };
 }
 
@@ -114,6 +122,7 @@ export async function refundAfterRelease(ctx: MutationCtx, chargeId: Id<"gateway
   if (charge.status !== "released") throw new ConvexError({ code: "payment_not_refundable" });
   if (!Number.isInteger(amount) || amount < 1 || amount > charge.businessShare - charge.refunded) throw new ConvexError({ code: "invalid_refund_amount" });
   await ctx.db.patch("gatewayCharges", charge._id, { refunded: charge.refunded + amount });
+  await sendBack(ctx, charge, amount);
   await ctx.db.insert("businessDeductions", { tenantId: charge.tenantId, business: charge.business, chargeId: charge._id, ...(deduction.claimId ? { claimId: deduction.claimId } : {}), amount, reason: deduction.reason, status: "pending" });
   return { toMethod: amount, method: charge.method };
 }

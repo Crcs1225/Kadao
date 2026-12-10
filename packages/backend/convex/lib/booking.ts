@@ -4,6 +4,7 @@ import { formatPeso } from "@kadao/core";
 
 import { appendCredit } from "./ledger";
 import { addNotification } from "./notifications";
+import { oweRefund } from "./refundTransfer";
 
 export async function notify(ctx: MutationCtx, booking: Doc<"bookings">, title: string, body: string) {
   await addNotification(ctx, {
@@ -34,7 +35,7 @@ export function refundSentence(r: RideRefund): string {
 
 /**
  * Give back what the tourist paid online for a cancelled booking (decided 2026-12-06): the part paid by
- * GCash or Maya goes back to that method (demo gateway: recorded on the payment), the part paid with
+ * GCash or Maya goes back to that method (a QR payment: a transfer for staff to send), the part paid with
  * credit goes back as credit. The tourist may ask for credit instead (`prefer: "credit"`). A fee a resort
  * paid for its guest is not the tourist's money and is not refunded. Runs once per payment.
  */
@@ -55,6 +56,10 @@ export async function refundRide(ctx: MutationCtx, booking: Doc<"bookings">, pre
     await appendCredit(ctx, { tenantId: booking.tenantId, profileId: booking.touristId, kind: "credit_cancellation", amount: toCredit, ref: booking._id });
   }
   await ctx.db.patch("payments", payment._id, { refund: { toMethod, toCredit, at: Date.now() } });
+  await oweRefund(ctx, {
+    tenantId: booking.tenantId, profileId: booking.touristId, method: payment.method, amount: toMethod, paidReference: payment.reference,
+    reason: `${booking.kind === "tour" ? "Tour" : "Ride"} ${booking.tripCode} cancelled`,
+  });
   return { toMethod, toCredit, method: toMethod > 0 ? (payment.method as "gcash" | "maya") : null };
 }
 

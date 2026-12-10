@@ -5,11 +5,11 @@ import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { Lock } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
-import { Button, Card, Header, Label, Screen, Text } from '@/components/ui';
+import { Button, Card, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 
@@ -25,7 +25,7 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
   const payOptions = usePayOptions();
 
   if (stay === undefined || credit === undefined) {
-    return <Screen header={<Header title="Pay the deposit" />}><ActivityIndicator className="mt-16" color={colors.primary} /></Screen>;
+    return <Screen header={<Header title="Pay the deposit" />}><Loading /></Screen>;
   }
   if (!stay.depositDue || !stay.stayQuote) return <Redirect href="/tourist/resorts/stays" />;
 

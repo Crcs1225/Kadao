@@ -1,9 +1,8 @@
-import { colors } from '@kadao/ui';
 import { useConvexAuth } from 'convex/react';
 import { Redirect } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, View } from 'react-native';
 
+import { LaunchScreen } from '@/components/ui';
 import { useProfile } from '@/lib/session';
 
 /**
@@ -16,11 +15,7 @@ export function RoleGate({ role, children }: { role: 'tourist' | 'driver' | 'gui
   const profile = useProfile();
   if (!isLoading && !isAuthenticated) return <Redirect href="/sign-in" />;
   if (isLoading || profile === undefined) {
-    return (
-      <View className="flex-1 items-center justify-center bg-cream">
-        <ActivityIndicator color={colors.primary} />
-      </View>
-    );
+    return <LaunchScreen />;
   }
   if (profile === null || profile.suspended || profile.activeRole !== role) return <Redirect href="/" />;
   return children;

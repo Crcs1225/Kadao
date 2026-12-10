@@ -210,7 +210,7 @@ export const switchRole = mutation({
         const trip = await activeBookingForDriver(ctx, driver._id);
         const offer = await openOfferForDriver(ctx, driver._id);
         if (trip || offer) throw new ConvexError({ code: "driver_role_busy" });
-        await takeDriverOffDuty(ctx, driver);
+        await takeDriverOffDuty(ctx, driver, { keepBooked: true });
       }
     }
     await ctx.db.patch("profiles", p._id, { activeRole: args.role });
@@ -389,6 +389,10 @@ async function deletionBlocker(ctx: QueryCtx, me: Doc<"profiles">, today: string
   if (claims.some((c) => OPEN_CLAIM.has(c.status))) return "account_has_open_claims";
   const cashOut = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).filter((q) => q.eq(q.field("status"), "requested")).first();
   if (cashOut) return "account_has_open_claims";
+  // QR money still being checked, or to be sent back: staff need to reach the person.
+  const payments = await ctx.db.query("manualPayments").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).filter((q) => q.eq(q.field("status"), "submitted")).first();
+  const refund = await ctx.db.query("refundTransfers").withIndex("by_profileId_and_status", (q) => q.eq("profileId", me._id).eq("status", "waiting")).first();
+  if (payments || refund) return "account_has_payment";
   if ((await availableCredit(ctx, me._id)) > 0) return "account_has_credit";
   return null;
 }
@@ -431,6 +435,14 @@ export const deleteAccount = mutation({
     for (const n of await ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(1000)) {
       await ctx.db.delete("notifications", n._id);
     }
+    // This phone gets no more alerts, and contact details copied onto bookings go too.
+    for (const token of await ctx.db.query("pushTokens").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(100)) await ctx.db.delete("pushTokens", token._id);
+    for (const s of await ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).take(1000)) {
+      if (s.contact) await ctx.db.patch("resortBookings", s._id, { contact: undefined });
+    }
+    for (const o of await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).take(1000)) {
+      if (o.deliveryAddress || o.deliveryPin) await ctx.db.patch("restaurantOrders", o._id, { deliveryAddress: undefined, deliveryPin: undefined });
+    }
     if (me.photoId) await ctx.storage.delete(me.photoId);
     // A Clerk sign-in is deleted at Clerk too (when the deployment has its Backend API key).
     const clerkSubject = me.clerkTokenIdentifier?.split("|").at(-1);
@@ -455,7 +467,7 @@ export const deleteAccount = mutation({
 
 const EXPORT_ROWS = 500;
 /** Internal or other people's fields left out of a person's own export. */
-const NOT_EXPORTED = new Set(["tenantId", "touristId", "profileId", "userId", "clerkTokenIdentifier", "uploadBudget", "riderToken", "tripCodeFailures", "tripCodeLockedUntil", "photoId", "photos", "requestHash"]);
+const NOT_EXPORTED = new Set(["tenantId", "touristId", "profileId", "userId", "clerkTokenIdentifier", "uploadBudget", "riderToken", "tripCodeFailures", "tripCodeLockedUntil", "photoId", "photos", "requestHash", "proofId", "reviewedBy", "sentBy"]);
 
 function exported<T extends { _id: string; _creationTime: number }>(doc: T) {
   const out: Record<string, unknown> = { id: doc._id, createdAt: new Date(doc._creationTime).toISOString() };
@@ -507,6 +519,8 @@ export const exportData = query({
       refundClaims: mine(claims),
       // Payout details are the person's own; only the last digits are kept in the file.
       cashOuts: cashOuts.map((r) => ({ ...exported(r), payout: { method: r.payout.method, accountName: r.payout.accountName, accountNumber: `••••${r.payout.accountNumber.slice(-4)}` } })),
+      qrPayments: mine(await ctx.db.query("manualPayments").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS)),
+      refundsToWallet: mine(await ctx.db.query("refundTransfers").withIndex("by_profileId_and_status", (q) => q.eq("profileId", me._id)).take(EXPORT_ROWS)),
       favorites: mine(favorites),
       sosAlerts: mine(sos),
       notifications: mine(notifications),
