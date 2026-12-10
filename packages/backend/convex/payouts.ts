@@ -271,9 +271,8 @@ export const send = mutation({
     });
     if (r.ownerId) {
       await addNotification(ctx, {
-        tenantId: r.tenantId, profileId: r.ownerId, type: "system", title: "Payout sent",
+        tenantId: r.tenantId, profileId: r.ownerId, title: "Payout sent",
         body: `${peso(amount)} was sent to your ${ACCOUNT_LABEL[r.payoutAccount.method]} (${peso(gross)} earned${owedTotal ? ` − ${peso(owedTotal)} refunds` : ""}). Reference ${reference}.`,
-        bookingId: null, read: false,
       });
     }
     return { amount, reference };
@@ -309,8 +308,8 @@ export const recordDirectPayment = mutation({
     });
     if (b.doc.ownerId) {
       await addNotification(ctx, {
-        tenantId: me.tenantId, profileId: b.doc.ownerId, type: "system", title: "Payment to Kadao recorded",
-        body: `Kadao recorded your payment of ${peso(total)} by ${DIRECT_LABEL[args.method]} (reference ${reference}). Your statement is settled.`, bookingId: null, read: false,
+        tenantId: me.tenantId, profileId: b.doc.ownerId, title: "Payment to Kadao recorded",
+        body: `Kadao recorded your payment of ${peso(total)} by ${DIRECT_LABEL[args.method]} (reference ${reference}). Your statement is settled.`,
       });
     }
     return null;

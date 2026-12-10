@@ -9,7 +9,7 @@ import { creditNote, useDemoPaymentsAvailable } from "@/features/tourist/checkou
 import { QrPay, useQrAccounts } from "@/features/tourist/qr-pay";
 import { ErrorNote } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
-import { useKeyedMutation } from "@/lib/keyed-mutation";
+import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { pesoExact } from "@/lib/format";
 
 type Method = "gcash" | "maya" | "card";

@@ -5,7 +5,7 @@ import { useQuery } from "convex/react";
 import { useState } from "react";
 
 import { Alert, btn, field, Section } from "@/components/ui/console-ui";
-import { useKeyedMutation } from "@/lib/keyed-mutation";
+import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { pesoExact } from "@/lib/format";
 
 import { toCentavos } from "./money-input";

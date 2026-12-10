@@ -16,3 +16,6 @@ export function parsePesos(text: string | undefined | null, { allowZero = false 
   const centavos = Math.round(Number(t) * 100);
   return centavos > 0 || (allowZero && centavos === 0) ? centavos : null;
 }
+
+/** Always two decimals (₱60.00), for amounts people pay or receive. */
+export const formatPesoExact = (value: Centavos): string => `₱${(value / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

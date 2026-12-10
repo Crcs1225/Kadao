@@ -8,7 +8,7 @@ import { View } from 'react-native';
 
 import { Badge, Button, Card, Chip, ErrorText, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact, shortDateTime } from '@/lib/format';
-import { useKeyedMutation } from '@/lib/keyed-mutation';
+import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 
 type Payout = 'gcash' | 'maya' | 'bank';
 const PAYOUT: Record<Payout, string> = { gcash: 'GCash', maya: 'Maya', bank: 'Bank' };

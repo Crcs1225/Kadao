@@ -6,7 +6,7 @@ import { CheckCircle2, Wallet } from "lucide-react";
 import { useState } from "react";
 
 import { errorText } from "@/lib/errors";
-import { useKeyedMutation } from "@/lib/keyed-mutation";
+import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
 

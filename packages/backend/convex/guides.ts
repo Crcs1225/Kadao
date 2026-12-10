@@ -42,7 +42,7 @@ async function assertPlanningDate(ctx: QueryCtx, tenantId: Id<"tenants">, date: 
 }
 
 async function notifyProfile(ctx: MutationCtx, profileId: Id<"profiles">, tenantId: Id<"tenants">, title: string, body: string) {
-  await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  await addNotification(ctx, { tenantId, profileId, type: "booking", title, body });
 }
 
 const firstName = (p: Doc<"profiles"> | null) => p?.name.split(" ")[0] ?? "Tourist";

@@ -24,10 +24,6 @@ import { ChatButton } from '@/features/chat/chat-button';
 
 type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
 
-/** The fare plus overtime or extras the tourist confirmed. A private ride is paid online: no fare in cash. */
-const cashToCollect = (trip: { fare: number; prepaid?: boolean; overtime: Overtime; extras: { amount: number; status: string } | null }) =>
-  (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === 'confirmed' ? trip.overtime.amount : 0) + (trip.extras?.status === 'confirmed' ? trip.extras.amount : 0);
-
 /** A pending application or a suspension gets an explanation instead of the dashboard. */
 export function DriverHomeScreen() {
   const account = useQuery(api.dispatch.driverAccount, {});
@@ -233,7 +229,7 @@ function DriverHome() {
             <View className="flex-row items-center gap-3 rounded-2xl bg-success-soft p-3">
               <Banknote size={20} color={colors.success} />
               <Text weight="bold" className="flex-1 text-success">
-                {cashToCollect(trip) > 0 ? t('Collect {amount} cash at the end', { amount: pesoExact(cashToCollect(trip)) }) : t('Paid online: collect no cash. Kadao pays your share weekly.')}
+                {trip.cashDue > 0 ? t('Collect {amount} cash at the end', { amount: pesoExact(trip.cashDue) }) : t('Paid online: collect no cash. Kadao pays your share weekly.')}
               </Text>
             </View>
             <TripMap key={trip.bookingId} bookingId={trip.bookingId} role="driver" autoSharing={tracking === 'on'} />
@@ -291,9 +287,9 @@ function DriverHome() {
               </>
             ) : (
               <Button
-                title={cashToCollect(trip) > 0 ? t('End trip · {amount} received', { amount: pesoExact(cashToCollect(trip)) }) : t('End trip')}
+                title={trip.cashDue > 0 ? t('End trip · {amount} received', { amount: pesoExact(trip.cashDue) }) : t('End trip')}
                 loading={busy === 'end'}
-                onPress={() => void run('end', () => endTrip({ bookingId: trip.bookingId, clientEventId: `${trip.bookingId}:end`, cashShown: cashToCollect(trip) }))}
+                onPress={() => void run('end', () => endTrip({ bookingId: trip.bookingId, clientEventId: `${trip.bookingId}:end`, cashShown: trip.cashDue }))}
               />
             )}
           </Card>

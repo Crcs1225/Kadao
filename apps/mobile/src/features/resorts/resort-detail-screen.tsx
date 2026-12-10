@@ -12,7 +12,7 @@ import { FavoriteButton } from '@/components/favorite-button';
 import { Badge, Button, Card, ErrorText, Header, Input, Label, Loading, MonthCalendar, RatingPill, Screen, Stepper, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { errorMessage, pesoExact } from '@/lib/format';
-import { useKeyedMutation } from '@/lib/keyed-mutation';
+import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { stayCover } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 import { addDays, canEndOn, tapStayDay } from '@/lib/stay-dates';

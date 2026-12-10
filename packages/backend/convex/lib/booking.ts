@@ -14,7 +14,6 @@ export async function notify(ctx: MutationCtx, booking: Doc<"bookings">, title: 
     title,
     body,
     bookingId: booking._id,
-    read: false,
   });
 }
 

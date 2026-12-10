@@ -92,7 +92,7 @@ async function assertFewOpenRequests(ctx: QueryCtx, touristId: Id<"profiles">, r
 }
 
 async function notifyProfile(ctx: MutationCtx, profileId: Id<"profiles">, tenantId: Id<"tenants">, title: string, body: string) {
-  await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  await addNotification(ctx, { tenantId, profileId, type: "booking", title, body });
 }
 
 /** Public resort page: tier, rooms and whether it can be booked online. */

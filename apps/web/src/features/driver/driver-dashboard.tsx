@@ -32,10 +32,6 @@ type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHom
 type Trip = NonNullable<Home["trip"]>;
 type Offer = NonNullable<Home["offer"]>;
 
-/** A cash fare plus overtime or extras the tourist confirmed: what the driver collects in cash. */
-const cashToCollect = (trip: Pick<Trip, "fare" | "overtime" | "extras" | "prepaid">) =>
-  (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0) + (trip.extras?.status === "confirmed" ? trip.extras.amount : 0);
-
 /** A pending application or a suspension gets an explanation instead of the dashboard (as in the app). */
 export function DriverDashboard() {
   const account = useQuery(api.dispatch.driverAccount, {});
@@ -396,7 +392,7 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"start" | "end" | "no_show" | "cancel" | "arrived" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const cash = cashToCollect(trip);
+  const cash = trip.cashDue;
 
   async function act(label: "start" | "end" | "no_show" | "cancel" | "arrived", fn: () => Promise<unknown>) {
     setBusy(label);

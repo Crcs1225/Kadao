@@ -226,8 +226,7 @@ export const decide = mutation({
     }
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: args.approve ? "partner.approved" : "partner.declined", entity: "partnerApplications", entityId: a._id, detail: args.approve ? a.kind : `${a.kind}: ${note}` });
     await addNotification(ctx, {
-      tenantId: a.tenantId, profileId: a.profileId, type: "system", bookingId: null, read: false,
-      ...(args.approve ? { title: `Welcome to Kadao: ${title}`, body: `Your application is approved. ${NEXT[a.kind]}` }
+      tenantId: a.tenantId, profileId: a.profileId, ...(args.approve ? { title: `Welcome to Kadao: ${title}`, body: `Your application is approved. ${NEXT[a.kind]}` }
         : { title: `${title} application not approved`, body: `${note} You can correct it and apply again in Account.` }),
     });
     return null;

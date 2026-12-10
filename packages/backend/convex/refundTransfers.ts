@@ -64,8 +64,8 @@ export const send = idempotentMutation("refundTransfers.send", {
     await ctx.db.patch("refundTransfers", r._id, { status: "sent", reference, sentBy: me._id, sentAt: Date.now() });
     await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "refund.sent_back", entity: "refundTransfers", entityId: r._id, detail: `${formatPeso(r.amount)} by ${METHOD_NAME[r.method]} for ${r.paidReference}, ref ${reference}` });
     await addNotification(ctx, {
-      tenantId: r.tenantId, profileId: r.profileId, type: "system", title: "Refund sent",
-      body: `We sent ${formatPeso(r.amount)} back to your ${METHOD_NAME[r.method]} (${r.reason}). Reference: ${reference}.`, bookingId: null, read: false,
+      tenantId: r.tenantId, profileId: r.profileId, title: "Refund sent",
+      body: `We sent ${formatPeso(r.amount)} back to your ${METHOD_NAME[r.method]} (${r.reason}). Reference: ${reference}.`,
     });
     return null;
   },

@@ -9,7 +9,7 @@ import { View } from 'react-native';
 
 import { Button, Card, Header, Label, Loading, Screen, SelectRow, Text, TextButton } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { useKeyedMutation } from '@/lib/keyed-mutation';
+import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';

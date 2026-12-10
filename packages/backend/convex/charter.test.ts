@@ -415,13 +415,16 @@ describe("private charter rides", () => {
     const rates = DEFAULT_RATE_CARD.vehicles.tricycle;
     expect(amount).toBe(2 * rates.overtimePerHour + 3 * rates.extraKm);
     // Proposed is not owed: ending now confirms no cash.
-    expect((await driver.query(api.dispatch.driverHome, { onDate: today() })).trip).toMatchObject({ extras: { status: "proposed", amount } });
+    expect((await driver.query(api.dispatch.driverHome, { onDate: today() })).trip).toMatchObject({ cashDue: 0, extras: { status: "proposed", amount } });
     const proposedAt = (await tourist.query(api.bookings.get, { bookingId })).extras!.proposedAt;
     await expect(tourist.mutation(api.charterExtras.respond, { bookingId, proposedAt: proposedAt + 1, accept: true })).rejects.toThrow(/extras_changed/);
     await expect(driver.mutation(api.charterExtras.respond, { bookingId, proposedAt, accept: true })).rejects.toThrow();
     await tourist.mutation(api.charterExtras.respond, { bookingId, proposedAt, accept: true });
     await expect(driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: 0 })).rejects.toThrow(/cash_amount_changed/);
-    await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: amount });
+    // The apps show this amount and send it back: they never add it up.
+    const { cashDue } = (await driver.query(api.dispatch.driverHome, { onDate: today() })).trip!;
+    expect(cashDue).toBe(amount);
+    await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: cashDue });
     expect(q.total).toBeGreaterThan(0);
   });
 });

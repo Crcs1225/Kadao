@@ -170,9 +170,9 @@ async function saveReport(ctx: MutationCtx, args: { bookingId: Id<"bookings">; c
     const driver = await ctx.db.get("drivers", driverId);
     if (driver) {
       await addNotification(ctx, {
-        tenantId: booking.tenantId, profileId: driver.profileId, type: "system", title: "A passenger left something",
+        tenantId: booking.tenantId, profileId: driver.profileId, title: "A passenger left something",
         body: `Your passenger on trip ${booking.tripCode} left something in your vehicle${text ? `: ${text.slice(0, 200)}` : ""}. Please keep it safe; Kadao will contact you.`,
-        bookingId: booking._id, read: false,
+        bookingId: booking._id,
       });
     }
   }

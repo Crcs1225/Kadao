@@ -37,7 +37,7 @@ function eventAt(date: string, time: string) {
 }
 
 async function notify(ctx: MutationCtx, e: Doc<"restaurantEvents">, profileId: Id<"profiles"> | null, title: string, body: string) {
-  if (profileId) await addNotification(ctx, { tenantId: e.tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  if (profileId) await addNotification(ctx, { tenantId: e.tenantId, profileId, type: "booking", title, body });
 }
 
 async function paymentOf(ctx: QueryCtx, e: Doc<"restaurantEvents">) {

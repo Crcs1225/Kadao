@@ -1,5 +1,6 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
+import { MAX_DISH_QTY } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
@@ -81,7 +82,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
                 </View>
                 {!d.available ? <Text className="text-right text-xs text-muted">{t('Not today')}</Text>
                   : !d.orderable || r.methods.length === 0 ? null
-                    : n > 0 ? <View className="flex-row justify-end"><Stepper label={d.name} value={n} max={20} trash onChange={(x) => change(d._id, x)} /></View>
+                    : n > 0 ? <View className="flex-row justify-end"><Stepper label={d.name} value={n} max={MAX_DISH_QTY} trash onChange={(x) => change(d._id, x)} /></View>
                       : <Button title={t('Add to cart')} variant="soft" icon={<Plus size={16} color={colors.primary} />} accessibilityLabel={`${t('Add to cart')}: ${d.name}`} onPress={() => change(d._id, 1)} />}
               </Card>
             </View>

@@ -526,8 +526,8 @@ export const assignResortOwner = mutation({
     await ctx.db.patch("resorts", resort._id, { ownerId: owner._id, ...(resort.ownerId ? { payoutAccount: undefined, payoutAccountChangedAt: undefined } : {}) });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.assign_owner", entity: "resorts", entityId: resort._id, detail: `${owner.username}${resort.ownerId ? ` (replaced ${resort.ownerId})` : ""}` });
     await addNotification(ctx, {
-      tenantId: me.tenantId, profileId: owner._id, type: "system", title: "Your resort listing is ready",
-      body: `You now manage ${resort.name} on Kadao. Switch to your resort account to set rooms, rates and photos.`, bookingId: null, read: false,
+      tenantId: me.tenantId, profileId: owner._id, title: "Your resort listing is ready",
+      body: `You now manage ${resort.name} on Kadao. Switch to your resort account to set rooms, rates and photos.`,
     });
     return null;
   },
@@ -599,7 +599,7 @@ export const setGuideStatus = mutation({
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "guide.set_status", entity: "guides", entityId: g._id, detail: `${g.status} -> ${args.status}${g.certificate ? `, cert ${g.certificate.number} until ${g.certificate.expiresOn}` : ""}` });
     const title = args.status === "approved" ? "You are verified as a Kadao guide" : args.status === "suspended" ? "Your guide profile is paused" : "Your guide application was not approved";
     const body = args.status === "approved" ? "Tourists can now find and book you on the days you mark available." : "Contact the Kadao admin or the LGU tourism office.";
-    await addNotification(ctx, { tenantId: g.tenantId, profileId: g.profileId, type: "system", title, body, bookingId: null, read: false });
+    await addNotification(ctx, { tenantId: g.tenantId, profileId: g.profileId, title, body });
     return null;
   },
 });
@@ -724,9 +724,9 @@ export const resolveReport = mutation({
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "report.resolve", entity: "reports", entityId: r._id, detail: `${args.confirmed ? "confirmed" : "not confirmed"}${reply ? `: ${reply.slice(0, 300)}` : ""}` });
     const label = REPORT_CATEGORIES[r.category as keyof typeof REPORT_CATEGORIES]?.label ?? "Your report";
     await addNotification(ctx, {
-      tenantId: r.tenantId, profileId: r.reporterId, type: "system", title: "Your report was reviewed",
+      tenantId: r.tenantId, profileId: r.reporterId, title: "Your report was reviewed",
       body: reply ? `${label}: ${reply}` : `${label}: Kadao reviewed your report and closed it. Reply to support@kadao.app if you need more help.`,
-      bookingId: r.bookingId, read: false,
+      bookingId: r.bookingId,
     });
     return null;
   },

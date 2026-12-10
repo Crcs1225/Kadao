@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Badge, Button, Card, Chip, ErrorText, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { clockLabel } from '@/lib/time';
-import { useKeyedMutation } from '@/lib/keyed-mutation';
+import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 
 import { OrderClaim } from './order-claim';

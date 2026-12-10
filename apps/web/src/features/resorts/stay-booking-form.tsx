@@ -9,7 +9,7 @@ import { useState } from "react";
 
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
-import { useKeyedMutation } from "@/lib/keyed-mutation";
+import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { manilaToday, pesoExact } from "@/lib/format";
 
 import { StayDatePicker, type StayDates } from "./stay-date-picker";
