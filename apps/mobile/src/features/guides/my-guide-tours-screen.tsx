@@ -6,9 +6,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, EmptyState, Header, Input, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, EmptyState, ErrorText, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
-import { manilaToday } from '@/lib/time';
+import { clockLabel, manilaToday } from '@/lib/time';
 
 type Booking = FunctionReturnType<typeof api.guides.touristHistory>['page'][number];
 type Filter = 'all' | Booking['status'];
@@ -63,7 +63,7 @@ function TourCard({ b }: { b: Booking }) {
         <Text weight="bold" className="flex-1 text-base">{b.guideName}</Text>
         <Badge label={s.label} tone={s.tone} />
       </View>
-      <Text className="text-sm text-muted">{b.date} · {b.startTime} · {b.groupSize} pax</Text>
+      <Text className="text-sm text-muted">{b.date} · {clockLabel(b.startTime)} · {b.groupSize} pax</Text>
       <View className="gap-1 rounded-xl bg-cream p-3">
         {b.quote.lines.map((l) => (
           <View key={l.label} className="flex-row justify-between"><Text className="text-sm text-muted">{l.label}</Text><Text weight="semibold" className="text-sm">{pesoExact(l.amount)}</Text></View>
@@ -71,7 +71,7 @@ function TourCard({ b }: { b: Booking }) {
         <View className="flex-row justify-between border-t border-line pt-1"><Text weight="bold" className="text-sm">Total · cash to the guide</Text><Text weight="bold" className="text-sm">{pesoExact(b.quote.total)}</Text></View>
       </View>
       {b.itinerary ? <Text className="rounded-xl bg-primary-soft p-3 text-sm">Plan from your guide: {b.itinerary}</Text> : null}
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       {canCancel ? <Button title={b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request'} variant="outline" loading={busy} onPress={() => act(() => cancel({ guideBookingId: id }))} /> : null}
       {b.status === 'completed' ? (
         b.myRating !== null ? <Text className="text-sm text-muted">You rated this tour {'★'.repeat(b.myRating)}</Text> : (

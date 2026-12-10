@@ -67,7 +67,7 @@ async function presentItems(ctx: QueryCtx, r: Doc<"restaurants">, items: Doc<"me
   const sorted = [...items].sort((a, b) => categoryOrder(a.category) - categoryOrder(b.category) || a.name.localeCompare(b.name));
   return await Promise.all(sorted.map(async (i) => ({
     _id: i._id, name: i.name, description: i.description, category: i.category, price: i.price, serves: i.serves,
-    available: i.available, orderable: menuItemOrderable(r, i), photoUrl: await photoUrl(ctx, i.photoId, i.demoPhoto),
+    available: i.available, orderable: r.ownerId !== null && menuItemOrderable(r, i), photoUrl: await photoUrl(ctx, i.photoId, i.demoPhoto),
   })));
 }
 
@@ -83,7 +83,8 @@ export function restaurantServices(r: Doc<"restaurants">) {
     acceptsPreorders: r.acceptsPreorders,
     hours: r.hours ?? null,
     fulfillment,
-    methods: r.acceptsPreorders ? offeredFulfillment(fulfillment) : [],
+    // Nobody can answer an order for a place without an owner account (restaurantOrders.create refuses it).
+    methods: r.acceptsPreorders && r.ownerId ? offeredFulfillment(fulfillment) : [],
     deliveryFee: r.deliveryFee ?? 0,
     deliveryArea: r.deliveryArea ?? "",
     acceptsEvents: (r.acceptsEvents ?? false) && !!r.ownerId,

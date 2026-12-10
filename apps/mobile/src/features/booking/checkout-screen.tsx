@@ -3,11 +3,11 @@ import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
-import { Banknote, Check, Lock } from 'lucide-react-native';
+import { Banknote, Lock } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Button, Card, Header, Label, Loading, Screen, Text } from '@/components/ui';
+import { Button, Card, Header, Label, Loading, Screen, SelectRow, Text, TextButton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
@@ -90,9 +90,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
             onPress={() => void submit(false, toPay === 0)}
           />
           {mode === 'demo' ? (
-            <Pressable onPress={() => void submit(true)} className="items-center py-1">
-              <Text className="text-xs text-faint">{t("Demo: simulate a failed payment")}</Text>
-            </Pressable>
+            <TextButton title={t("Demo: simulate a failed payment")} tone="muted" onPress={() => void submit(true)} />
           ) : null}
         </View>
       }>
@@ -114,8 +112,8 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
         {mode === 'demo' ? (<View>
           <Label className="mb-3">{t('Pay with')}</Label>
           <View className="gap-3">
-            <MethodRow name="GCash" detail={t('Demo wallet')} selected={method === 'gcash'} onPress={() => setMethod('gcash')} />
-            <MethodRow name="Maya" detail={t('Demo wallet')} selected={method === 'maya'} onPress={() => setMethod('maya')} />
+            <SelectRow title="GCash" detail={t('Demo wallet')} icon={<WalletMark name="GCash" />} selected={method === 'gcash'} onPress={() => setMethod('gcash')} />
+            <SelectRow title="Maya" detail={t('Demo wallet')} icon={<WalletMark name="Maya" />} selected={method === 'maya'} onPress={() => setMethod('maya')} />
           </View>
         </View>) : null}
 
@@ -142,30 +140,10 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   );
 }
 
-function MethodRow({ name, detail, selected, onPress }: { name: string; detail: string; selected: boolean; onPress: () => void }) {
-  const t = useT();
+function WalletMark({ name }: { name: 'GCash' | 'Maya' }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
-      className={cn('min-h-16 flex-row items-center gap-4 rounded-card border bg-white px-5 py-4', selected ? 'border-primary' : 'border-line')}>
-      <View className={cn('h-10 w-10 items-center justify-center rounded-xl', name === 'GCash' ? 'bg-primary' : 'bg-success')}>
-        <Text weight="extrabold" className="text-sm text-white">
-          {name[0]}
-        </Text>
-      </View>
-      <View className="flex-1">
-        <Text weight="bold">{name}</Text>
-        <Text className="text-xs text-muted">{detail}</Text>
-      </View>
-      {selected ? (
-        <View className="h-6 w-6 items-center justify-center rounded-full bg-primary">
-          <Check size={14} color={colors.white} />
-        </View>
-      ) : (
-        <Badge label={t("Select")} tone="neutral" />
-      )}
-    </Pressable>
+    <View className={cn('h-10 w-10 items-center justify-center rounded-xl', name === 'GCash' ? 'bg-primary' : 'bg-success')}>
+      <Text weight="extrabold" className="text-sm text-white">{name[0]}</Text>
+    </View>
   );
 }

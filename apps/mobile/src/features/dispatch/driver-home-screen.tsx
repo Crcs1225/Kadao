@@ -4,24 +4,22 @@ import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
-import { Banknote, Clock, Hash, KeyRound, LogOut, MapPin, Power, ShieldCheck } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { Banknote, Clock, Hash, MapPin, Power, ShieldCheck } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { Alert, View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Chip, Input, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, ErrorText, Input, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
 import { ContactButtons } from '@/features/booking/contact-buttons';
 import { TripMap } from '@/features/booking/trip-map';
 import { useSession } from '@/lib/auth';
-import { forgetThisPhone } from '@/lib/push';
 import { errorMessage, peso, pesoExact } from '@/lib/format';
 import { translate, useLanguage, useT, type Lang } from '@/lib/i18n';
 import { manilaToday, whenLabel } from '@/lib/time';
 import { TRIP_LABEL } from '@kadao/core';
 
-import { startDriverTracking, stopDriverTracking, type TrackingState } from './driver-tracking';
+import { useDriverTracking } from './driver-runtime';
 import { ExtrasControls } from './extras-controls';
 import { whereAmI } from './here';
-import { OfferSheet } from './offer-sheet';
 import { ChatButton } from '@/features/chat/chat-button';
 
 type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
@@ -111,7 +109,7 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'book
         ))}
       </View>
       <Input icon={<MapPin size={18} color={colors.faint} />} placeholder={t('Extra stop (optional)')} value={stop} onChangeText={setStop} maxLength={80} />
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <View className="flex-row gap-2">
         <Button title={t('Cancel')} variant="ghost" className="flex-1" onPress={() => setOpen(false)} />
         <Button
@@ -137,34 +135,21 @@ function DriverHome() {
   const home = useQuery(api.dispatch.driverHome, { onDate: manilaToday() });
   const goOnline = useMutation(api.dispatch.goOnline);
   const checkOut = useMutation(api.dispatch.checkOut);
-  const respond = useMutation(api.dispatch.respond);
   const startTrip = useMutation(api.dispatch.startTrip);
   const endTrip = useMutation(api.dispatch.endTrip);
   const cancelTrip = useMutation(api.dispatch.cancelTrip);
   const markArrived = useMutation(api.dispatch.markArrived);
   const markNoShow = useMutation(api.dispatch.markNoShow);
-  const { signOut } = useSession();
   const t = useT();
-  const { lang, setLang } = useLanguage();
-  const [tracking, setTracking] = useState<TrackingState>('off');
-  const sharingFor = home?.trip?.bookingId ?? null;
-  const loaded = home !== undefined;
-
-  // Share GPS for the ride being served, also with the screen off; stop when it ends (decided 2026-12-08).
-  useEffect(() => {
-    if (!loaded) return;
-    let cancelled = false;
-    if (sharingFor) void startDriverTracking(sharingFor).then((s) => { if (!cancelled) setTracking(s); }).catch(() => { if (!cancelled) setTracking('unavailable'); });
-    else void stopDriverTracking().then(() => { if (!cancelled) setTracking('off'); });
-    return () => { cancelled = true; };
-  }, [loaded, sharingFor]);
+  const { lang } = useLanguage();
+  const tracking = useDriverTracking();
 
   const [tripCode, setTripCode] = useState('');
-  const [error, setError] = useState<{ message: string; offerId?: Id<'offers'> } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const pending = useRef(false);
 
-  async function run(label: string, fn: () => Promise<unknown>, offerId?: Id<'offers'>) {
+  async function run(label: string, fn: () => Promise<unknown>) {
     if (pending.current) return;
     pending.current = true;
     setBusy(label);
@@ -172,7 +157,7 @@ function DriverHome() {
     try {
       await fn();
     } catch (e) {
-      setError({ message: errorMessage(e), offerId });
+      setError(errorMessage(e));
     } finally {
       pending.current = false;
       setBusy(null);
@@ -187,21 +172,10 @@ function DriverHome() {
     );
   }
 
-  const { driver, trip, offer } = home;
+  const { driver, trip } = home;
 
   return (
     <Screen>
-      {offer ? (
-        <OfferSheet
-          key={offer.offerId}
-          offer={offer}
-          skipsLeft={home.skipsLeft}
-          busy={busy}
-          error={error?.offerId === offer.offerId ? error.message : null}
-          onRespond={(accept) => run(accept ? 'accept' : 'decline', () => respond({ offerId: offer.offerId, accept }), offer.offerId)}
-        />
-      ) : null}
-
       {papersNotice(home.papers, lang) ? (
         <View className={`mx-6 mt-6 rounded-2xl p-4 ${papersNotice(home.papers, lang)!.urgent ? 'bg-danger-soft' : 'bg-warning-soft'}`}>
           <Text weight="semibold" className={papersNotice(home.papers, lang)!.urgent ? 'text-danger' : ''}>{papersNotice(home.papers, lang)!.text}</Text>
@@ -225,11 +199,7 @@ function DriverHome() {
       </View>
 
       <View className="mt-6 gap-4 px-6">
-        {error && (!offer || error.offerId !== offer.offerId) ? (
-          <View className="rounded-2xl bg-danger-soft p-3">
-            <Text accessibilityRole="alert" className="text-sm text-danger">{error.message}</Text>
-          </View>
-        ) : null}
+        <ErrorText>{error}</ErrorText>
 
         {trip ? (
           <Card className="gap-4 border-primary">
@@ -380,47 +350,9 @@ function DriverHome() {
             <Stat label={t('Your pay')} value={peso(home.today.feeShare)} />
           </View>
           <Text className="text-xs text-muted">{t('Kadao pays what it owes you every Monday for the week before.')}</Text>
-          <Button title={t('Earnings and pay')} variant="outline" icon={<Banknote size={18} color={colors.ink} />} onPress={() => router.push('/driver/earnings')} />
+          <Button title={t('Earnings and pay')} variant="outline" icon={<Banknote size={18} color={colors.ink} />} onPress={() => router.navigate('/driver/earnings')} />
         </Card>
 
-        <Card className="gap-1">
-          <Label>{t('Offer rules')}</Label>
-          <Text className="text-sm">• {t('{seconds} seconds to accept or decline an offer', { seconds: home.acceptWindowSeconds })}</Text>
-          <Text className="text-sm">• {t('Free skips keep your place; after that you move to the back')}</Text>
-          <Text className="text-sm">• {t('Tours have their own rotation · after a trip, go online again')}</Text>
-        </Card>
-
-        <Card className="gap-2">
-          <Label>{t('Language')}</Label>
-          <View className="flex-row gap-2">
-            <Chip label="English" selected={lang === 'en'} onPress={() => setLang('en')} />
-            <Chip label="Filipino" selected={lang === 'fil'} onPress={() => setLang('fil')} />
-          </View>
-        </Card>
-
-        <Pressable onPress={() => router.push('/change-password')} className="min-h-14 flex-row items-center justify-center gap-2 rounded-card border border-line bg-white active:opacity-80">
-          <KeyRound size={18} color={colors.muted} />
-          <Text weight="semibold">{t('Change password')}</Text>
-        </Pressable>
-        <Pressable
-          disabled={busy !== null}
-          onPress={() =>
-            void run('signout', async () => {
-              // A signed-out phone cannot answer offers: leave the line first, so the rotation
-              // skips this driver instead of timing out on them and using their free skips.
-              if (home.checkedIn) await checkOut({});
-              await stopDriverTracking();
-              await forgetThisPhone();
-              await signOut();
-              router.replace('/sign-in');
-            })
-          }
-          className="min-h-14 flex-row items-center justify-center gap-2 rounded-card bg-danger-soft active:opacity-80">
-          {busy === 'signout' ? <ActivityIndicator color={colors.danger} /> : <LogOut size={18} color={colors.danger} />}
-          <Text weight="bold" className="text-danger">
-            {home.checkedIn ? t('Go off duty and sign out') : t('Sign out')}
-          </Text>
-        </Pressable>
       </View>
     </Screen>
   );

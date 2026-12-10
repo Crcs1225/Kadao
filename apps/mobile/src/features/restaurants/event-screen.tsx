@@ -7,10 +7,10 @@ import { Alert, Linking, View } from 'react-native';
 
 import { PayMethodChips, payMethodName, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
-import { Badge, Button, Card, Chip, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, DayPicker, ErrorText, Header, Input, Label, Loading, Screen, Text, TimePicker } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
-import { manilaToday } from '@/lib/time';
+import { clockLabel, manilaToday } from '@/lib/time';
 import { ChatButton } from '@/features/chat/chat-button';
 
 const STATUS: Record<string, { label: string; tone: 'warning' | 'success' | 'neutral' }> = {
@@ -39,14 +39,14 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
             <Text weight="bold" className="flex-1 text-base">{e.occasion}</Text>
             <Badge label={st.label} tone={st.tone} />
           </View>
-          <Text className="text-sm text-muted">{e.restaurant.name} · {e.date} at {e.time} · {e.guests} guests</Text>
+          <Text className="text-sm text-muted">{e.restaurant.name} · {e.date} at {clockLabel(e.time)} · {e.guests} guests</Text>
           {e.restaurant.address ? <Text className="text-xs text-muted">{e.restaurant.address}</Text> : null}
           {e.message ? <Text className="text-sm">Your message: {e.message}</Text> : null}
           {e.reply ? <Text className="rounded-xl bg-cream p-3 text-sm">{e.restaurant.name}: {e.reply}</Text> : null}
           {e.status === 'requested' ? <Text className="text-xs text-muted">You get a notification as soon as the place answers.</Text> : null}
         </Card>
         {e.status === 'accepted' || e.payment ? <EventDeposit e={e} /> : null}
-        {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+        <ErrorText>{error}</ErrorText>
         {canCancel ? (
           <Button
             title={e.status === 'accepted' ? 'Cancel event' : 'Withdraw inquiry'}
@@ -111,7 +111,6 @@ function EventDeposit({ e }: { e: Event }) {
 }
 
 const DAY = 86_400_000;
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Ask a restaurant to host an event in its space; opens the inquiry once sent. */
 export function EventInquiryForm({ restaurantId, name, capacity }: { restaurantId: Id<'restaurants'>; name: string; capacity: number }) {
@@ -126,20 +125,18 @@ export function EventInquiryForm({ restaurantId, name, capacity }: { restaurantI
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const n = Number(guests);
-  const ready = TIME.test(time) && Number.isInteger(n) && n >= 2 && n <= capacity && occasion.trim().length >= 3;
+  const ready = Number.isInteger(n) && n >= 2 && n <= capacity && occasion.trim().length >= 3;
 
   return (
     <View className="gap-3">
       <Label>Event place inquiry</Label>
       <Text className="text-sm text-muted">{name} hosts up to {capacity} guests. Ask first: the place answers with its terms, and a deposit if it wants one.</Text>
       <Input placeholder="Occasion, e.g. Birthday dinner" value={occasion} onChangeText={setOccasion} maxLength={80} accessibilityLabel="Occasion" />
-      <View className="flex-row flex-wrap gap-2">
-        {days.slice(0, 14).map((d) => <Chip key={d} label={d.slice(5)} selected={date === d} onPress={() => setDate(d)} />)}
-      </View>
-      <Input placeholder="Time (24h), e.g. 17:00" value={time} onChangeText={setTime} keyboardType="numbers-and-punctuation" accessibilityLabel="Time" />
+      <DayPicker days={days} value={date} onChange={setDate} />
+      <TimePicker value={time} onChange={setTime} />
       <Input placeholder={`Guests (2 to ${capacity})`} value={guests} onChangeText={setGuests} keyboardType="number-pad" accessibilityLabel="Guests" />
       <Input placeholder="Message (optional): food, setup, budget…" value={message} onChangeText={setMessage} maxLength={1000} multiline accessibilityLabel="Message" />
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <Button title="Send inquiry" loading={busy} disabled={!ready} onPress={() => {
         setBusy(true);
         setError(null);

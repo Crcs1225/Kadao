@@ -7,7 +7,7 @@ import { Clock } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Chip, Input, Label, Text } from '@/components/ui';
+import { Button, Chip, ErrorText, Input, Label, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
@@ -78,7 +78,7 @@ export function ExtrasControls({ bookingId, tripType, extras, rates }: { booking
         </>
       )}
       {amount !== null ? <Text weight="bold">{t('The passenger is asked for {amount} in cash.', { amount: pesoExact(amount) })}</Text> : null}
-      {error ? <Text accessibilityRole="alert" className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <View className="flex-row gap-2">
         <Button title={t('Cancel')} variant="ghost" className="flex-1" disabled={pending} onPress={() => setOpen(false)} />
         <Button

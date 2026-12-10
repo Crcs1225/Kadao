@@ -4,12 +4,12 @@ import { colors } from '@kadao/ui';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { BedDouble, CheckCircle2, MapPin, MessageSquareQuote, Minus, Plus, Star, TicketPercent, Users } from 'lucide-react-native';
-import { useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { BedDouble, CheckCircle2, MapPin, MessageSquareQuote, Star, TicketPercent, Users } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { FavoriteButton } from '@/components/favorite-button';
-import { Badge, Button, Card, Chip, Header, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, ErrorText, Header, Input, Label, Loading, RatingPill, Screen, Stepper, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
@@ -188,21 +188,6 @@ function RoomCard({ room, selected, onPress }: { room: Room; selected: boolean; 
   );
 }
 
-function Stepper({ label, value, min, max, onChange, suffix }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; suffix?: ReactNode }) {
-  return (
-    <View className="flex-row items-center gap-4">
-      <Pressable accessibilityLabel={`Fewer ${label}`} disabled={value <= min} onPress={() => onChange(value - 1)} className={cn('h-11 w-11 items-center justify-center rounded-full border border-line bg-white', value <= min && 'opacity-40')}>
-        <Minus size={18} color={colors.ink} />
-      </Pressable>
-      <Text weight="extrabold" className="min-w-6 text-center text-xl" accessibilityLabel={`${value} ${label}`}>{value}</Text>
-      <Pressable accessibilityLabel={`More ${label}`} disabled={value >= max} onPress={() => onChange(value + 1)} className={cn('h-11 w-11 items-center justify-center rounded-full border border-line bg-white', value >= max && 'opacity-40')}>
-        <Plus size={18} color={colors.ink} />
-      </Pressable>
-      {suffix}
-    </View>
-  );
-}
-
 function StayRequest(props: {
   resortId: Id<'resorts'>; room: Room; today: string;
   checkIn: string; setCheckIn: (d: string) => void; nights: number; setNights: (n: number) => void;
@@ -264,7 +249,7 @@ function StayRequest(props: {
           ))}
         </ScrollView>
         <Label>Nights</Label>
-        <Stepper label="nights" value={nights} min={1} max={MAX_NIGHTS} onChange={props.setNights} suffix={<Text className="flex-1 text-sm text-muted">{dayLabel(checkIn)} → {dayLabel(checkOut)}</Text>} />
+        <View className="flex-row items-center gap-4"><Stepper label="nights" value={nights} min={1} max={MAX_NIGHTS} onChange={props.setNights} /><Text className="flex-1 text-sm text-muted">{dayLabel(checkIn)} → {dayLabel(checkOut)}</Text></View>
         <Label>Guests (max {room.capacity})</Label>
         <Stepper label="guests" value={guests} min={1} max={room.capacity} onChange={props.setGuests} />
       </Card>
@@ -299,11 +284,11 @@ function StayRequest(props: {
       <Card className="gap-3">
         <Text weight="bold">Contact for this booking</Text>
         <Text className="text-xs text-muted">The property can use these to reach you about your stay. Left blank, your account phone is used.</Text>
-        <TextInput accessibilityLabel="Phone number (optional)" placeholder="Phone number (optional)" placeholderTextColor={colors.faint} keyboardType="phone-pad" maxLength={40} value={phone} onChangeText={setPhone} className="rounded-xl border border-line bg-white px-4 py-3 font-sans text-ink" />
-        <TextInput accessibilityLabel="Facebook or Messenger link (optional)" placeholder="https://facebook.com/..." placeholderTextColor={colors.faint} autoCapitalize="none" keyboardType="url" maxLength={500} value={facebook} onChangeText={setFacebook} className="rounded-xl border border-line bg-white px-4 py-3 font-sans text-ink" />
+        <Input accessibilityLabel="Phone number (optional)" placeholder="Phone number (optional)" keyboardType="phone-pad" maxLength={40} value={phone} onChangeText={setPhone} />
+        <Input accessibilityLabel="Facebook or Messenger link (optional)" placeholder="https://facebook.com/... (optional)" autoCapitalize="none" keyboardType="url" maxLength={500} value={facebook} onChangeText={setFacebook} />
       </Card>
 
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <Button
         title={quote?.available ? `Request this room · ${pesoExact(quote.total)}` : 'Request this room'}
         disabled={!quote?.available || quote.promotionUnavailable}
@@ -350,19 +335,9 @@ function Inquiry({ r }: { r: Resort }) {
       <Card className="gap-3">
         <Label>Send an inquiry</Label>
         <Text className="text-xs text-muted">{why}</Text>
-        <TextInput
-          multiline
-          maxLength={500}
-          value={message}
-          onChangeText={setMessage}
-          placeholder="Dates, number of guests, questions…"
-          placeholderTextColor={colors.faint}
-          className="min-h-28 rounded-field bg-cream p-4 font-sans text-base text-ink"
-          textAlignVertical="top"
-          accessibilityLabel="Inquiry message"
-        />
+        <Input multiline maxLength={500} value={message} onChangeText={setMessage} placeholder="Dates, number of guests, questions…" accessibilityLabel="Inquiry message" />
       </Card>
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <Button title="Send inquiry" disabled={!message.trim()} loading={busy} onPress={() => {
         setBusy(true);
         setError(null);

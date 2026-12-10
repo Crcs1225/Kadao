@@ -7,7 +7,7 @@ import { CheckCircle2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Header, Screen, Text } from '@/components/ui';
+import { Button, Card, ErrorText, Header, Screen, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { useProfile } from '@/lib/session';
 
@@ -89,7 +89,7 @@ function PasswordForm({ change, needsCurrent = true }: { change: Change; needsCu
             <PasswordInput placeholder="New password" autoComplete="new-password" value={pw.password} onChangeText={pw.setPassword} />
             <PasswordInput placeholder="Repeat new password" autoComplete="new-password" value={pw.confirm} onChangeText={pw.setConfirm} onSubmitEditing={() => void submit()} />
             {pw.password.length > 0 ? <PasswordStrength check={pw.check} confirm={{ value: pw.confirm, matches: pw.matches }} /> : null}
-            {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+            <ErrorText>{error}</ErrorText>
             <Button title="Change password" loading={pending} disabled={(needsCurrent && !current) || !pw.ready} onPress={() => void submit()} />
           </Card>
         )}

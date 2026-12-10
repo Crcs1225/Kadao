@@ -17,6 +17,7 @@ export function Screen({
   scroll = true,
   className,
   onEndReached,
+  topColor,
 }: {
   children: ReactNode;
   footer?: ReactNode;
@@ -25,6 +26,8 @@ export function Screen({
   className?: string;
   /** Lazy loading: called when the user scrolls near the end (load the next page of a list). */
   onEndReached?: () => void;
+  /** Color behind the phone's status bar, for a page that starts with a colored header. */
+  topColor?: string;
 }) {
   const insets = useSafeAreaInsets();
   // Fire once per content height, so one scroll near the end loads one page.
@@ -43,6 +46,7 @@ export function Screen({
   };
   return (
     <View className="flex-1 bg-cream" style={{ paddingTop: insets.top }}>
+      {topColor ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: topColor }} /> : null}
       {header}
       {scroll ? (
         <ScrollView className="flex-1" contentContainerClassName={cn('pb-8', className)} showsVerticalScrollIndicator={false} onScroll={onEndReached ? onScroll : undefined} scrollEventThrottle={onEndReached ? 200 : undefined}>
@@ -75,6 +79,16 @@ export function Header({ title, right, onBack }: { title: string; right?: ReactN
         {title}
       </Text>
       <View className="h-11 min-w-11 items-center justify-center">{right}</View>
+    </View>
+  );
+}
+
+/** Title of a page in the bottom menu: no back button. */
+export function TabHeader({ title, right }: { title: string; right?: ReactNode }) {
+  return (
+    <View className="min-h-16 flex-row items-center justify-between gap-3 px-6 pb-2 pt-4">
+      <Text weight="extrabold" accessibilityRole="header" className="flex-1 text-2xl tracking-tight">{title}</Text>
+      {right}
     </View>
   );
 }

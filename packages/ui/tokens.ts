@@ -14,11 +14,19 @@ export const colors = {
   warning: "#D97706",
   danger: "#DC2626",
   star: "#FACC15",
+  /** Text and icons on lavender and on pink (the website's pairs). */
+  onAccent: "#554398",
+  onPink: "#9B3658",
+  /** The website's "rider" pin. */
+  rose: "#E85D75",
 } as const;
 
 export const gradients = {
   ride: [colors.primary, colors.accent],
   resort: [colors.pink, colors.cream],
+  /** Colored headers with white text: the website's hero by day, its wallet by night. */
+  day: ["#3A86FF", "#7C3AED"],
+  night: ["#1D4ED8", "#6D28D9"],
   photoCaption: ["transparent", "rgba(0,0,0,0.8)"],
 } as const;
 

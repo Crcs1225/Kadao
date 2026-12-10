@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
-import { Button, Screen, Text } from '@/components/ui';
+import { Button, MessageScreen, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 
 import { describeAuthError } from './auth-errors';
@@ -41,13 +41,5 @@ function Complete({ emailCode }: { emailCode: string }) {
 }
 
 function Failed({ message }: { message: string }) {
-  return (
-    <Screen className="px-6">
-      <Text weight="extrabold" className="mt-24 text-2xl">
-        {"Couldn't confirm your email"}
-      </Text>
-      <Text className="mt-2 text-muted">{message}</Text>
-      <Button title="Back to sign in" variant="outline" className="mt-8" onPress={() => router.replace('/sign-in')} />
-    </Screen>
-  );
+  return <MessageScreen title="Couldn't confirm your email" actions={<Button title="Back to sign in" onPress={() => router.replace('/sign-in')} />}>{message}</MessageScreen>;
 }

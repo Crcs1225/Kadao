@@ -2,22 +2,22 @@ import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { AlertTriangle, Phone, Share2 } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
-import { Badge, Button, Card, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, ErrorText, Screen, Text } from '@/components/ui';
 import { useTenant } from '@/lib/session';
 
-import { shareSos, SOS_FALLBACK_ERROR } from './sos';
+import { shareSos, SOS_FALLBACK_ERROR, type SosTrip } from './sos';
 
 /** Offline fallback so the screen is useful with no signal (D-09 / P1-14). */
 const BUNDLED = [{ label: 'National emergency', number: '911', verified: true }];
 
 /**
- * SOS (D-09): share location and trip details with a contact, and call emergency numbers. Guides use it
- * without ride details (`withRides={false}`): it shares their location and logs the SOS for the LGU.
+ * SOS (D-09): share location and trip details with a contact, and call emergency numbers. Drivers and guides
+ * use it without a tourist's rides (`withRides={false}`); a driver's ride under way is given as `trip`.
  */
-export function SosScreen({ withRides = true, header }: { withRides?: boolean; header?: ReactNode } = {}) {
+export function SosScreen({ withRides = true, trip }: { withRides?: boolean; trip?: SosTrip } = {}) {
   const { tenantSlug } = useTenant();
   const numbers = useQuery(api.catalog.emergencyNumbers, { tenantSlug }) ?? BUNDLED;
   const bookings = useQuery(api.bookings.mine, withRides ? {} : 'skip');
@@ -33,7 +33,7 @@ export function SosScreen({ withRides = true, header }: { withRides?: boolean; h
       await shareSos(
         active
           ? { bookingId: active._id, driverName: active.driver?.name, plate: active.driver?.plate, vehicle: active.driver?.vehicleDescription, tripCode: active.tripCode, destination: active.destinationName }
-          : { bookingId: null },
+          : trip ?? { bookingId: null },
         logSos,
       );
     } catch {
@@ -44,7 +44,7 @@ export function SosScreen({ withRides = true, header }: { withRides?: boolean; h
   }
 
   return (
-    <Screen header={header}>
+    <Screen>
       <View className="items-center px-6 pt-10">
         <View className="h-24 w-24 items-center justify-center rounded-full bg-danger-soft">
           <AlertTriangle size={44} color={colors.danger} />
@@ -58,7 +58,7 @@ export function SosScreen({ withRides = true, header }: { withRides?: boolean; h
       </View>
       <View className="mt-6 px-6">
         <Button title="Share my location" variant="danger" icon={<Share2 size={18} color={colors.white} />} loading={sharing} onPress={() => void onShare()} />
-        {error ? <Text className="mt-2 text-center text-sm text-danger">{error}</Text> : null}
+        <ErrorText>{error}</ErrorText>
       </View>
       <View className="mt-8 gap-3 px-6">
         {numbers.map((n) => (

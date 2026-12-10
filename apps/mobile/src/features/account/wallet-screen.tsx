@@ -6,7 +6,7 @@ import { Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, ErrorText, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact, shortDateTime } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 
@@ -76,7 +76,7 @@ export function WalletScreen() {
             <Input placeholder="Account name" value={accountName} onChangeText={setAccountName} maxLength={80} accessibilityLabel="Account name" />
             <Input placeholder={method === 'bank' ? 'Bank and account number' : 'Mobile number'} value={accountNumber} onChangeText={setAccountNumber} maxLength={40} accessibilityLabel="Account number" />
             <Input placeholder="Reason (e.g. leaving Bolinao)" value={reason} onChangeText={setReason} maxLength={500} accessibilityLabel="Reason" />
-            {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+            <ErrorText>{error}</ErrorText>
             <Button title="Send request" loading={busy} disabled={!amount || !accountName || !accountNumber || reason.trim().length < 3} onPress={() => void send()} />
             <Button title="Back" variant="ghost" onPress={() => setOpen(false)} />
           </Card>

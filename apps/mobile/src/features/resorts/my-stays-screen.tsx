@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
-import { Badge, Button, Card, Chip, EmptyState, Header, Input, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, EmptyState, ErrorText, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 import { ChatButton } from '@/features/chat/chat-button';
@@ -71,7 +71,7 @@ function StayCard({ s }: { s: Stay }) {
       ) : null}
       {s.status !== 'declined' && s.status !== 'cancelled' ? <ChatButton thread={{ kind: 'stay', id: s._id }} label={`Message ${s.resortName}`} /> : null}
       {s.canReview ? <StayReview stayId={s._id} /> : null}
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
     </Card>
   );
 }
@@ -114,7 +114,7 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<'resortBookings'>; 
               }}
             />
             <Button title="Back" variant="ghost" onPress={() => setOpen(false)} />
-            {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+            <ErrorText>{error}</ErrorText>
           </View>
         ) : (
           <Button title="Cancel and ask for a refund" variant="outline" onPress={() => setOpen(true)} />
@@ -150,7 +150,7 @@ function StayReview({ stayId }: { stayId: Id<'resortBookings'> }) {
             .finally(() => setBusy(false));
         }}
       />
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
     </View>
   );
 }

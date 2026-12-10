@@ -25,7 +25,7 @@ describe("restaurant services: pickup, delivery and events", () => {
     const t = await seededBackend();
     const list = (await t.query(api.restaurants.list, { tenantSlug: "bolinao", paginationOpts: { numItems: 24, cursor: null } })).page;
     expect(list.find((r) => r.name === "Kubo sa Dagat")).toMatchObject({ methods: ["dine_in", "pickup", "delivery"], deliveryFee: 5000, acceptsEvents: true });
-    expect(list.find((r) => r.name === "Lighthouse Grill")).toMatchObject({ methods: ["dine_in", "pickup"], acceptsEvents: false });
+    expect(list.find((r) => r.name === "Lighthouse Grill"), "no owner account: nobody could answer").toMatchObject({ methods: [], acceptsEvents: false });
     expect(list.find((r) => r.name === "Bolinao Bay Pavilion")).toMatchObject({ methods: ["pickup"], acceptsEvents: true, eventCapacity: 120 });
   });
 

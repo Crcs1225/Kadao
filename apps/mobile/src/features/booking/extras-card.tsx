@@ -4,7 +4,7 @@ import { useMutation } from 'convex/react';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Label, Text } from '@/components/ui';
+import { Button, Card, ErrorText, Label, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
@@ -32,7 +32,7 @@ export function ExtrasCard({ bookingId, extras }: { bookingId: Id<'bookings'>; e
         {pesoExact(extras.amount)} <Text className="text-sm text-muted">{t('cash to your driver')}</Text>
       </Text>
       <Text className="text-xs text-muted">{t('At the rates shown when you booked, per started hour or km. If you decline, nothing is added.')}</Text>
-      {error ? <Text accessibilityRole="alert" className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <View className="flex-row gap-3">
         <Button title={t('Decline')} variant="outline" className="flex-1" loading={pending === 'no'} disabled={pending !== null} onPress={() => answer(false)} />
         <Button title={t('Confirm')} className="flex-1" loading={pending === 'yes'} disabled={pending !== null} onPress={() => answer(true)} />

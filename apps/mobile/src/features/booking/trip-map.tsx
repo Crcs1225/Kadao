@@ -8,7 +8,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking } from 'react-native';
 
-import { Button, Card, Text } from '@/components/ui';
+import { Button, Card, ErrorText, Text } from '@/components/ui';
 
 import { LiveMap } from '@/features/maps/live-map';
 import type { MapPin } from '@/features/maps/map-pin';
@@ -155,7 +155,7 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
     </Text>
     {other && updated !== undefined ? <Text className="text-xs text-muted">{`${driver ? 'Passenger' : "Driver's"} location updated ${agoLabel(now - updated)}.`}</Text> : null}
     {state === 'on' && !currentPosition ? <Text className="text-sm text-muted">Waiting for a GPS fix.</Text> : null}
-    {message ? <Text accessibilityRole="alert" className="text-sm text-danger">{message}</Text> : null}
+    <ErrorText>{message}</ErrorText>
     {autoSharing ? null : <Button title={state === 'on' || state === 'stopping' ? 'Stop sharing GPS' : 'Share my GPS'}
       variant="outline" loading={state === 'starting' || state === 'stopping'}
       onPress={() => void (state === 'on' ? stop() : start())} />}

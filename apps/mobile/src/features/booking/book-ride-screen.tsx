@@ -7,7 +7,7 @@ import { CircleDot, MapPin } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, Header, Input, Label, Screen, SearchBar, SelectRow, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { codeMessage, errorMessage, pesoExact } from '@/lib/format';
@@ -42,6 +42,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
   const [day, setDay] = useState(0);
   const [hour, setHour] = useState<number | null>(null);
   const [returnHour, setReturnHour] = useState<number | null>(null);
+  const [placeQuery, setPlaceQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
@@ -142,15 +143,10 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
           <Label className="mb-3">{picking === 'from' || !needsDropoff ? t('Choose the pickup') : t('Choose where to')}</Label>
           {!places ? <ActivityIndicator color={colors.primary} /> : (
             <View className="gap-2">
-              {places.map((p) => {
-                const selected = (picking === 'from' || !needsDropoff ? fromId : toId) === p.id;
-                return (
-                  <Pressable key={p.id} onPress={() => (picking === 'from' || !needsDropoff ? setFrom(p.id) : setTo(p.id))} accessibilityState={{ selected }}
-                    className={cn('min-h-12 justify-center rounded-input border px-4 py-3', selected ? 'border-primary bg-primary-soft' : 'border-line bg-white')}>
-                    <Text weight="semibold">{p.name}</Text>
-                  </Pressable>
-                );
-              })}
+              <SearchBar placeholder={t('Search places')} value={placeQuery} onChangeText={setPlaceQuery} />
+              {places.filter((p) => p.name.toLowerCase().includes(placeQuery.trim().toLowerCase())).map((p) => (
+                <SelectRow key={p.id} title={p.name} selected={(picking === 'from' || !needsDropoff ? fromId : toId) === p.id} onPress={() => { (picking === 'from' || !needsDropoff ? setFrom : setTo)(p.id); setPlaceQuery(''); }} />
+              ))}
             </View>
           )}
         </View>

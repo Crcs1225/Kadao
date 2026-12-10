@@ -3,10 +3,13 @@ import { rankResorts } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { usePaginatedQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { ShieldCheck } from 'lucide-react-native';
+import { Hotel, ShieldCheck } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { Badge, Button, Card, Header, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Header, Label, Loading, PlaceRow, Screen, SearchBar, Text } from '@/components/ui';
+import { useT } from '@/lib/i18n';
+import { stayCover } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 
 import { TIER_BADGE } from './tier-badge';
@@ -15,32 +18,38 @@ const STAY_STATUS: Record<string, string> = { requested: 'Waiting for the resort
 
 /** Draft 03 — Resort Browse (D-08). Ranked by permit tier, then rating. Only verified resorts take online requests. */
 export function ResortsScreen() {
+  const t = useT();
+  const [q, setQ] = useState('');
   const { tenantSlug, onDate } = useTenant();
   const resorts = usePaginatedQuery(api.catalog.resortDirectory, { tenantSlug, onDate }, { initialNumItems: 20 });
   const { results: mine, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
 
+  const needle = q.trim().toLowerCase();
+  const shown = rankResorts(resorts.results).filter((r) => `${r.name} ${r.description}`.toLowerCase().includes(needle));
+  // Searching looks through every resort, not only the first page.
+  const { status: listStatus, loadMore: loadResorts } = resorts;
+  useEffect(() => { if (needle && listStatus === 'CanLoadMore') loadResorts(20); }, [needle, listStatus, loadResorts]);
+
   return (
     <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(15) : undefined} header={<Header title="Resorts" right={<Button title="My stays" variant="ghost" onPress={() => router.push('/tourist/resorts/stays')} />} />}>
       <View className="gap-4 px-6">
+        <SearchBar placeholder={t('Search stays')} value={q} onChangeText={setQ} />
         <Text className="text-sm text-muted">Verified resorts have a valid business permit on file with the LGU. Others take inquiries only.</Text>
         {resorts.status === 'LoadingFirstPage' ? <Loading /> : null}
-        {rankResorts(resorts.results).map((r) => (
-          <Card key={r._id} onPress={() => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: r._id } })} className="gap-2">
-            <View className="flex-row items-start justify-between gap-3">
-              <Text weight="bold" className="flex-1 text-base">
-                {r.name}
-              </Text>
-              <RatingPill value={r.rating} />
-            </View>
-            <Text className="text-xs text-muted" numberOfLines={2}>
-              {r.description}
-            </Text>
-            <View className="flex-row items-center gap-2">
-              <Badge label={TIER_BADGE[r.tier].label} tone={TIER_BADGE[r.tier].tone} icon={r.tier === 'verified' ? <ShieldCheck size={10} color={colors.success} /> : undefined} />
-              {!r.canBookOnline ? <Text className="text-xs text-faint">Inquiry only</Text> : null}
-            </View>
-          </Card>
+        {shown.map((r) => (
+          <PlaceRow
+            key={r._id}
+            photo={stayCover(r.cover, r.demoMedia)}
+            Icon={Hotel}
+            tone="pink"
+            title={r.name}
+            subtitle={r.description}
+            rating={r.rating}
+            badge={<><Badge label={t(TIER_BADGE[r.tier].label)} tone={TIER_BADGE[r.tier].tone} icon={r.tier === 'verified' ? <ShieldCheck size={10} color={colors.success} /> : undefined} />{!r.canBookOnline ? <Text className="text-xs text-muted">{t('Inquiry only')}</Text> : null}</>}
+            onPress={() => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: r._id } })}
+          />
         ))}
+        {resorts.status === 'Exhausted' && shown.length === 0 ? <EmptyState title={t('Nothing matches')} body={t('Try another word.')} /> : null}
 
         {resorts.status === 'CanLoadMore' || resorts.status === 'LoadingMore' ? (
           <Button title="Show more resorts" loading={resorts.status === 'LoadingMore'} onPress={() => resorts.loadMore(20)} />
@@ -57,7 +66,7 @@ export function ResortsScreen() {
                 </View>
                 <Text className="text-xs text-muted">{s.roomName ? `${s.roomName} · ${s.checkIn} → ${s.checkOut}` : s.message}</Text>
                 {s.reply ? <Text className="text-sm text-ink">Reply: “{s.reply}”</Text> : null}
-                {s.pickupBookingId ? <Text className="text-xs text-primary">The resort booked a pick-up for you. See Trips.</Text> : null}
+                {s.pickupBookingId ? <Text className="text-xs text-primary">The resort booked a pick-up for you. See Bookings.</Text> : null}
               </Card>
             ))}
             {status === 'CanLoadMore' || status === 'LoadingMore' ? (
