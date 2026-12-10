@@ -3,8 +3,10 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import type { TripPoint } from "@kadao/core";
-import { LngLatBounds, Map as LibreMap, Marker, NavigationControl, type GeoJSONSource } from "maplibre-gl";
+import { LngLatBounds, Marker, type GeoJSONSource, type Map as LibreMap } from "maplibre-gl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { createBaseMap } from "./base-map";
 
 export type MapPin = {
   /** Stable id: the map keeps one marker per id and moves it when the position changes. */
@@ -28,7 +30,7 @@ export const PIN = {
 } as const;
 
 /**
- * Interactive map with live pins (OpenStreetMap tiles through MapLibre). Frames all pins the first
+ * Interactive map with live pins (base-map.ts). Frames all pins the first
  * time and whenever a new pin appears; after that the user can pan and zoom freely.
  */
 export function LiveMap({ pins, label = "Live map", className = "h-72 sm:h-96", direction, follow, overlay, onSelect }: { pins: MapPin[]; label?: string; className?: string; direction?: TripPoint[]; follow?: TripPoint | null; overlay?: ReactNode; onSelect?: (point: { lat: number; lng: number }) => void }) {
@@ -40,6 +42,7 @@ export function LiveMap({ pins, label = "Live map", className = "h-72 sm:h-96", 
   const framed = useRef(new Set<string>());
   const [following, setFollowing] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!container.current) return;
@@ -47,16 +50,8 @@ export function LiveMap({ pins, label = "Live map", className = "h-72 sm:h-96", 
     const placed = markers.current;
     const seen = framed.current;
     try {
-      const tiles = process.env.NEXT_PUBLIC_RIDE_MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-      view = new LibreMap({
-        container: container.current, center: [119.848, 16.365], zoom: 12, dragRotate: false, maxZoom: 19, cooperativeGestures: true,
-        style: {
-          version: 8,
-          sources: { basemap: { type: "raster", tiles: [tiles], tileSize: 256, maxzoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' } },
-          layers: [{ id: "basemap", type: "raster", source: "basemap" }],
-        },
-      });
-      view.addControl(new NavigationControl({ showCompass: false }));
+      view = createBaseMap(container.current, { cooperativeGestures: true });
+      view.once("load", () => setLoaded(true));
       view.on("click", (event) => onSelectRef.current?.({ lat: event.lngLat.lat, lng: event.lngLat.lng }));
       view.on("dragstart", () => setFollowing(false));
       map.current = view;
@@ -118,27 +113,22 @@ export function LiveMap({ pins, label = "Live map", className = "h-72 sm:h-96", 
 
   useEffect(() => {
     const view = map.current;
-    if (!view) return;
-    function update() {
-      const data = {
-        type: "FeatureCollection" as const,
-        features: direction ? [{
-          type: "Feature" as const, properties: {},
-          geometry: { type: "LineString" as const, coordinates: direction.map((point) => [point.lng, point.lat]) },
-        }] : [],
-      };
-      const source = view?.getSource<GeoJSONSource>("trip-direction");
-      if (source) source.setData(data);
-      else if (direction && view) {
-        view.addSource("trip-direction", { type: "geojson", data });
-        view.addLayer({ id: "trip-direction", type: "line", source: "trip-direction",
-          paint: { "line-color": "#2868d4", "line-width": 4, "line-dasharray": [2, 2] } });
-      }
+    if (!view || !loaded) return;
+    const data = {
+      type: "FeatureCollection" as const,
+      features: direction ? [{
+        type: "Feature" as const, properties: {},
+        geometry: { type: "LineString" as const, coordinates: direction.map((point) => [point.lng, point.lat]) },
+      }] : [],
+    };
+    const source = view.getSource<GeoJSONSource>("trip-direction");
+    if (source) source.setData(data);
+    else if (direction) {
+      view.addSource("trip-direction", { type: "geojson", data });
+      view.addLayer({ id: "trip-direction", type: "line", source: "trip-direction",
+        paint: { "line-color": "#2868d4", "line-width": 4, "line-dasharray": [2, 2] } });
     }
-    if (view.getSource("trip-direction") || view.isStyleLoaded()) update();
-    else view.on("load", update);
-    return () => { view.off("load", update); };
-  }, [direction]);
+  }, [direction, loaded]);
 
   if (unavailable) return <p role="status" className="text-sm text-muted">The live map needs WebGL. Statuses are still shown below.</p>;
 

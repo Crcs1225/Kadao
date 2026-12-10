@@ -2,8 +2,10 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { GeolocateControl, LngLatBounds, Map as LibreMap, Marker, NavigationControl } from "maplibre-gl";
+import { GeolocateControl, LngLatBounds, Marker, type Map as LibreMap } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+
+import { createBaseMap } from "@/features/maps/base-map";
 
 type Point = { lat: number; lng: number };
 type MapPoints = { pickup: Point | null; dropoff: Point | null; driver: Point | null };
@@ -26,17 +28,7 @@ export function LiveTripMap({ pickup, dropoff, driver, driverLabel = "Driver" }:
     if (!container.current) return;
     let view: LibreMap | undefined;
     try {
-      const tiles = process.env.NEXT_PUBLIC_RIDE_MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-      view = new LibreMap({
-        container: container.current, center: [119.848, 16.365], zoom: 12,
-        scrollZoom: false, dragRotate: false, maxZoom: 19,
-        style: {
-          version: 8,
-          sources: { basemap: { type: "raster", tiles: [tiles], tileSize: 256, maxzoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' } },
-          layers: [{ id: "basemap", type: "raster", source: "basemap" }],
-        },
-      });
-      view.addControl(new NavigationControl({ showCompass: false }));
+      view = createBaseMap(container.current, { scrollZoom: false });
       view.addControl(new GeolocateControl({ trackUserLocation: true, positionOptions: { enableHighAccuracy: true } }));
       map.current = view;
     } catch {

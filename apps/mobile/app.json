@@ -38,6 +38,7 @@
       ],
       "expo-secure-store",
       ["@clerk/expo", { "appleSignIn": false }],
+      "@maplibre/maplibre-react-native",
       [
         "expo-audio",
         {
