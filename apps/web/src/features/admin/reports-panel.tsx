@@ -105,7 +105,7 @@ function SosAlerts() {
     <DashboardHeading title="Active SOS alerts" icon={<ShieldAlert size={20} className="text-danger" aria-hidden />} />
     <ul className="divide-y divide-line">
       {alerts.map((event) => <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-        <div><p className="font-bold">{event.name}</p><p className="text-sm text-muted">{manilaDateTime(event.time)}</p>
+        <div><p className="font-bold">{event.name}</p><p className="text-sm text-muted">{event.pressedAt ? `Pressed ${manilaDateTime(event.pressedAt)} without signal · received ${manilaDateTime(event.time)}` : manilaDateTime(event.time)}</p>
           {event.lat !== null && event.lng !== null && <p className="text-sm text-muted">Reported coordinates {event.lat.toFixed(5)}, {event.lng.toFixed(5)}</p>}
           {event.phone ? <p className="text-sm"><a className="font-semibold text-primary underline" href={`tel:${event.phone}`}>Call {event.name}: {event.phone}</a></p> : null}
           {event.emergencyContact ? <p className="text-sm"><a className="font-semibold text-danger underline" href={`tel:${event.emergencyContact.phone}`}>Emergency contact: {event.emergencyContact.name}{event.emergencyContact.relationship ? ` (${event.emergencyContact.relationship})` : ""} · {event.emergencyContact.phone}</a></p> : <p className="text-xs text-muted">No emergency contact on the account.</p>}

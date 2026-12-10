@@ -1159,7 +1159,12 @@ export default defineSchema({
     lng: v.union(v.number(), v.null()),
     /** True while precise coordinates are stored; cleared after 30 days (safety.purgeOldSosLocations). */
     located: v.optional(v.boolean()),
+    /** Pressed without signal: when it was pressed (it arrived at _creationTime). */
+    pressedAt: v.optional(v.number()),
+    /** The phone's id for this press, so a resend is not a second incident. */
+    clientEventId: v.optional(v.string()),
   })
+    .index("by_clientEventId", ["clientEventId"])
     .index("by_tenantId", ["tenantId"])
     .index("by_tenantId_and_acknowledgedAt", ["tenantId", "acknowledgedAt"])
     .index("by_located", ["located"])

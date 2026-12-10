@@ -13,6 +13,7 @@ import { shareSos, SOS_FALLBACK_ERROR } from '@/features/safety/sos';
 import { ExtrasCard } from './extras-card';
 import { OvertimeCard } from '@/features/tours/overtime-card';
 import { errorMessage, pesoExact } from '@/lib/format';
+import { useProfile } from '@/lib/session';
 import { pickupTimeLabel } from '@/lib/time';
 
 import { ContactButtons } from './contact-buttons';
@@ -37,7 +38,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
   const [refundToCredit, setRefundToCredit] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [sosError, setSosError] = useState<string | null>(null);
-  const logSos = useMutation(api.safety.logSos);
+  const me = useProfile()?._id ?? null;
 
   if (!booking) {
     return (
@@ -187,8 +188,8 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
               setSharing(true);
               setSosError(null);
               void shareSos(
+                me,
                 { bookingId, driverName: booking.driver?.name, plate: booking.driver?.plate, vehicle: booking.driver?.vehicleDescription, tripCode: booking.tripCode, destination: booking.destinationName },
-                logSos,
               )
                 .catch(() => setSosError(SOS_FALLBACK_ERROR))
                 .finally(() => setSharing(false));

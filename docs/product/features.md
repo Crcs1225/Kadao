@@ -40,6 +40,8 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 
 - **How Kadao reaches people (2026-12-11):** every notice is in the Updates list. With the phone app it also arrives as a phone alert; without it by SMS (rides, once switched on) or email. Staff alerts (SOS, payments to confirm) always go by email too. Accounts with a username add an email address and confirm it with a code. An open console rings on new notices. Owners and staff who open the phone app see their news there.
 
+- **Without signal (phone app):** a ride with a driver starts and ends with the trip code, the passenger sees the code and the driver, and SOS works. Everything is kept on the phone and sent when signal returns, also after the app was closed; the server checks it then ([offline](../architecture/offline.md)).
+
 ## Driver (web and phone)
 
 - **Go online** and offline; online drivers get rides that are due soon in turn. Booked rides reach every fitting driver, online or not, with the pickup date and time.
