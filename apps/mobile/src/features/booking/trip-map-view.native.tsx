@@ -13,7 +13,7 @@ type Props = { pins: TripPin[]; direction?: TripPoint[]; follow?: TripPoint | nu
 
 /**
  * Android needs a Google Maps key in the build: without one, opening the map closes the app. Set
- * EXPO_PUBLIC_ANDROID_MAPS=true only for builds that have the key (R-21); others name the places instead.
+ * EXPO_PUBLIC_ANDROID_MAPS=true only for builds that have the key (R-22); others name the places instead.
  */
 const hasMap = Platform.OS !== 'android' || process.env.EXPO_PUBLIC_ANDROID_MAPS === 'true';
 
