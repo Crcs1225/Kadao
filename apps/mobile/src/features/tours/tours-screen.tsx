@@ -3,9 +3,9 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { ChevronRight, Clock, MapPin, UserCheck } from 'lucide-react-native';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Card, Header, Screen, Text } from '@/components/ui';
+import { Badge, Card, Header, Loading, Screen, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
 
@@ -26,7 +26,7 @@ export function ToursScreen() {
           <ChevronRight size={18} color={colors.faint} />
         </Card>
         <Text className="text-sm text-muted">Fixed routes set by Kadao. The package price is paid in cash to your driver; only the service fee is paid online.</Text>
-        {tours === undefined ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
+        {tours === undefined ? <Loading /> : null}
         {(tours ?? []).map((t) => (
           <Card key={t._id} onPress={() => router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: t._id } })} className="gap-3">
             <View className="flex-row items-start justify-between gap-3">

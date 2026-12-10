@@ -17,8 +17,8 @@ import { addNotification } from "./lib/notifications";
  *
  * The released share of each served (or no-show) order, event deposit or completed stay is the business's.
  * A payout sends everything released and not paid yet, minus the claim refunds it owes back
- * (businessDeductions). Demo gateway: payouts are recorded with a DEMO reference; the real
- * gateway sends them (Q18), and withholding tax is not applied until the tax adviser decides.
+ * (businessDeductions). Staff send the money from Kadao's wallet or bank and record the transfer
+ * reference; a gateway will send it later (Q18). Withholding tax is not applied until the tax adviser decides.
  * The schedule is decided with the restaurants; for now the admin sends payouts from Payouts.
  */
 
@@ -222,23 +222,26 @@ export const statement = query({
     const me = await requirePermission(ctx, "payout:manage");
     const ref = business ?? (restaurantId ? { kind: "restaurant" as const, id: restaurantId } : null);
     if (!ref) throw new ConvexError({ code: "restaurant_not_found" });
-    return await statementView(ctx, await businessFor(ctx, me.tenantId, ref));
+    const b = await businessFor(ctx, me.tenantId, ref);
+    // Staff send the money, so they (and only they) see the full account number.
+    return { ...(await statementView(ctx, b)), sendTo: b.doc.payoutAccount ?? null };
   },
 });
 
 /**
- * Pay out what is pending: every released share not paid before, minus the deductions owed.
- * Refused while payouts are paused, without a payout account, or when nothing is owed.
+ * Record a payout staff sent: every released share not paid before, minus the deductions owed. The
+ * amount must be what is pending now, with the transfer's reference. Refused for one's own business, while payouts are paused, without a payout account, or when nothing is owed.
  */
 export const send = mutation({
-  args: { restaurantId: v.optional(v.id("restaurants")), business: v.optional(businessRef) },
+  args: { restaurantId: v.optional(v.id("restaurants")), business: v.optional(businessRef), amount: v.number(), reference: v.string() },
   returns: v.object({ amount: v.number(), reference: v.string() }),
-  handler: async (ctx, { restaurantId, business }) => {
+  handler: async (ctx, { restaurantId, business, amount: sentAmount, reference: rawReference }) => {
     const me = await requirePermission(ctx, "payout:manage");
     const ref = business ?? (restaurantId ? { kind: "restaurant" as const, id: restaurantId } : null);
     if (!ref) throw new ConvexError({ code: "restaurant_not_found" });
     const b = await businessFor(ctx, me.tenantId, ref);
     const r = b.doc;
+    if (r.ownerId === me._id) throw new ConvexError({ code: "own_payment" });
     if (r.payoutsPaused) throw new ConvexError({ code: "payouts_paused" });
     if (!r.payoutAccount) throw new ConvexError({ code: "no_payout_account" });
     const holdUntil = accountHoldUntil(r);
@@ -250,8 +253,11 @@ export const send = mutation({
     const owedTotal = owed.reduce((s, d) => s + d.amount, 0);
     const amount = gross - owedTotal;
     if (amount <= 0) throw new ConvexError({ code: "nothing_to_pay_out", pending: amount });
+    // An order served or refunded since the admin opened the page changes what is owed.
+    if (sentAmount !== amount) throw new ConvexError({ code: "settlement_amount_changed", owed: amount });
+    const reference = rawReference.trim();
+    if (reference.length < 3 || reference.length > 80) throw new ConvexError({ code: "invalid_reference" });
     const sequence = paid.count + 1;
-    const reference = `DEMO-PAYOUT-${r._id.slice(-5).toUpperCase()}-${sequence}`;
     const payoutId = await ctx.db.insert("businessPayouts", {
       tenantId: r.tenantId, business: refOf(b), amount, gross, deductions: owedTotal, charges: unpaid.length,
       account: r.payoutAccount, reference, sentBy: me._id, sequence,
@@ -288,6 +294,7 @@ export const recordDirectPayment = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "payout:manage");
     const b = await businessFor(ctx, me.tenantId, args.business);
+    if (b.doc.ownerId === me._id) throw new ConvexError({ code: "own_payment" });
     const reference = args.reference.trim();
     if (reference.length < 3 || reference.length > 80) throw new ConvexError({ code: "invalid_reference" });
     const owed = await ctx.db.query("businessDeductions").withIndex("by_businessId_and_status", (q) => q.eq("business.id", b.doc._id).eq("status", "pending")).take(MAX_OPEN_ROWS);

@@ -6,9 +6,9 @@ import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { AlertTriangle, KeyRound, LogOut } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Badge, Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, peso } from '@/lib/format';
 import { forgetThisPhone } from '@/lib/push';
 import { manilaToday } from '@/lib/time';
@@ -50,7 +50,7 @@ export function GuideHomeScreen() {
   return (
     <Screen header={<Header title="Guide" />}>
       <View className="gap-4 px-6 pb-10">
-        {d === undefined ? <ActivityIndicator className="mt-10" color={colors.primary} /> : d === null ? (
+        {d === undefined ? <Loading /> : d === null ? (
           <Card className="gap-1">
             <Text weight="bold">Finish your guide sign-up on the website</Text>
             <Text className="text-sm text-muted">Add your tour guide certificate and profile on the Kadao website with this account. Kadao checks it before tourists can book you.</Text>

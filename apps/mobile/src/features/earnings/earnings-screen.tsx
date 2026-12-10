@@ -1,9 +1,9 @@
 import { api } from '@kadao/backend/api';
 import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact, shortDateTime } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { manilaToday } from '@/lib/time';
@@ -21,7 +21,7 @@ export function EarningsScreen() {
   return (
     <Screen header={<Header title={t('Earnings')} />}>
       <View className="gap-4 px-6 pb-10">
-        {data === undefined ? <ActivityIndicator className="mt-10" /> : data === null ? (
+        {data === undefined ? <Loading /> : data === null ? (
           <Card><Text className="text-muted">{t('No driver profile on this account.')}</Text></Card>
         ) : (
           <>

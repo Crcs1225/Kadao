@@ -324,4 +324,13 @@ export const FIL: Record<string, string> = {
   "{n} trips": "{n} biyahe",
   "{n} trips from past weeks.": "{n} biyahe mula sa mga nakaraang linggo.",
   "{seconds} seconds to accept or decline an offer": "{seconds} segundo para tanggapin o tanggihan ang alok",
+  "Go to Kadao": "Pumunta sa Kadao",
+  "Loading…": "Naglo-load…",
+  "No connection. What you see may be old.": "Walang koneksyon. Maaaring luma na ang nakikita mo.",
+  "Page not found": "Hindi makita ang page",
+  "Something went wrong": "May naging problema",
+  "Still connecting. Check your mobile data or Wi-Fi.": "Kumokonekta pa. Tingnan ang mobile data o Wi-Fi mo.",
+  "The link may be old or mistyped.": "Baka luma na o mali ang link.",
+  "This is taking long. Check your mobile data or Wi-Fi.": "Medyo matagal ito. Tingnan ang mobile data o Wi-Fi mo.",
+  "Try again": "Subukan ulit",
 };

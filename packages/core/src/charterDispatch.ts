@@ -1,5 +1,5 @@
 import type { Centavos } from "./money";
-import type { TripType } from "./charter";
+import { straightKm, type TripType } from "./charter";
 
 /**
  * Booked charters (decided 2026-12-08): a paid charter is matched to a driver at once, even days
@@ -15,6 +15,10 @@ export const CHARTER_DUE_MS = HOUR;
 const KM_PER_HOUR = 20;
 /** Time between two trips of the same driver (travel to the next pickup, a short rest). */
 export const CHARTER_GAP_MS = 30 * MIN;
+
+/** A driver counts as "at the pickup" within this distance (phone GPS and big resorts need some room). */
+export const AT_PICKUP_KM = 1;
+export const atPickup = (driver: { lat: number; lng: number }, pickup: { lat: number; lng: number }) => straightKm(driver, pickup) <= AT_PICKUP_KM;
 
 export interface CharterTiming {
   pickupAt: number;

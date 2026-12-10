@@ -7,11 +7,11 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Clock3, MapPin, Minus, Phone, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 
 import { FavoriteButton } from '@/components/favorite-button';
 
-import { Button, Card, Chip, EmptyState, Header, Input, Label, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, EmptyState, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { useTenant } from '@/lib/session';
@@ -42,7 +42,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'order' | 'event'>('order');
 
-  if (r === undefined) return <Screen header={<Header title="Restaurant" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
+  if (r === undefined) return <Screen header={<Header title="Restaurant" />}><Loading /></Screen>;
   if (r === null) return <Screen header={<Header title="Restaurant" />}><EmptyState title="This restaurant is not available." /></Screen>;
 
   const how = method ?? r.methods[0] ?? null;

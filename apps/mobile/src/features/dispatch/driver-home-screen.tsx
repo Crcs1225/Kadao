@@ -9,7 +9,7 @@ import { Banknote, Clock, Hash, KeyRound, LogOut, MapPin, Power, ShieldCheck } f
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Chip, Input, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, Input, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
 import { ContactButtons } from '@/features/booking/contact-buttons';
 import { TripMap } from '@/features/booking/trip-map';
 import { forgetThisPhone } from '@/lib/push';
@@ -35,7 +35,7 @@ export function DriverHomeScreen() {
   if (account === undefined) {
     return (
       <Screen>
-        <ActivityIndicator className="mt-24" color={colors.primary} />
+        <Loading />
       </Screen>
     );
   }
@@ -178,7 +178,7 @@ function DriverHome() {
   if (!home) {
     return (
       <Screen>
-        <ActivityIndicator className="mt-24" color={colors.primary} />
+        <Loading />
       </Screen>
     );
   }

@@ -8,10 +8,12 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { addRefunds, cancelReturnLeg, NO_REFUND, notify, refundRide, refundSentence, withdrawOffers, type RideRefund } from "./lib/booking";
-import { assertUnpaidLimit, cleanPickup, pickupDayFor, startDispatch, dispatchAreaFor, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
+import { assertUnpaidLimit, cleanPickup, confirmedTooLate, pickupDayFor, startDispatch, dispatchAreaFor, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
 import { dispatchWaiting, DRIVER_VEHICLE, giveTripBack, isBookedCharter, leaveLines, manilaWhen, notifyDriver, offerFrom, offerNext, recordDriverStrike } from "./lib/dispatch";
 import { appendCredit, spendableCredit } from "./lib/ledger";
-import { assertManualAmount, demoPaymentsEnabled, manualReference, type ManualCharge } from "./lib/gateway";
+import { assertManualAmount, demoPaymentsEnabled, type ManualCharge } from "./lib/gateway";
+import { manualReference } from "./lib/refundTransfer";
+import { pickupCancelled } from "./lib/resortPickup";
 import { oneWayQuote, returnQuote, ridePlaces } from "./lib/rideRoutes";
 import { configToday, fareTableFor, settingsInForce, tourCutoffFor, requireOpenService } from "./lib/tenant";
 import { idempotentMutation } from "./lib/idempotency";
@@ -298,6 +300,7 @@ export async function payRideFee(ctx: MutationCtx, me: Doc<"profiles">, booking:
     // A QR payment was sent in time (checked when it was submitted); the admin may confirm it later.
     const { queue } = await configToday(ctx, booking.tenantId);
     if (!args.manual && Date.now() >= unpaidExpiresAt(booking, queue.payWithinMinutes)) throw new ConvexError({ code: "booking_expired" });
+    const tooLate = args.manual !== undefined && confirmedTooLate(booking, queue.payWithinMinutes, Date.now());
 
     const amounts = await rideAmountDue(ctx, me, booking);
     const { legs, totalFee, due } = amounts;
@@ -332,11 +335,21 @@ export async function payRideFee(ctx: MutationCtx, me: Doc<"profiles">, booking:
       });
       charged += toCharge;
       creditUsed += creditApplied;
-      if (leg._id !== booking._id) {
+      if (leg._id !== booking._id && !tooLate) {
         // The way back is always scheduled for its own pickup time.
         await ctx.db.patch("bookings", leg._id, { status: "offering", dispatchScheduled: true });
         await ctx.scheduler.runAt(Math.max(leg.pickupAt!, Date.now()), internal.bookings.dispatchScheduledRide, { bookingId: leg._id });
       }
+    }
+    if (tooLate) {
+      // The admin found the money only after the trip should have started: give it all back.
+      let refund = NO_REFUND;
+      for (const leg of legs) {
+        await ctx.db.patch("bookings", leg._id, { status: "cancelled" });
+        refund = addRefunds(refund, await refundRide(ctx, leg));
+      }
+      await notify(ctx, booking, "Booking cancelled and refunded", `We confirmed your payment too late for trip ${booking.tripCode}. We are sorry. ${refundSentence(refund)}`.trim());
+      return { status: "paid" as const, reference, creditApplied: creditUsed, charged, legs: legs.length };
     }
     await dispatchPaidOutbound(ctx, booking);
     return { status: "paid" as const, reference, creditApplied: creditUsed, charged, legs: legs.length };
@@ -453,6 +466,7 @@ export const expireUnassigned = internalMutation({
     await ctx.db.patch("bookings", bookingId, { status: "cancelled" });
     const refund = addRefunds(await refundRide(ctx, booking), await cancelReturnLeg(ctx, booking));
     await withdrawOffers(ctx, booking);
+    await pickupCancelled(ctx, booking);
     await notify(ctx, booking, "No driver available", `The dispatch window ended without a driver. ${refundSentence(refund)}`.trim());
     await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], "Ride cancelled: no driver", `Nobody took trip ${booking.tripCode} (${booking.pickup})${booking.pickupAt ? ` for ${manilaWhen(booking.pickupAt)}` : ""}. It was cancelled and refunded.`);
     await dispatchWaiting(ctx, booking.terminalId);
@@ -482,6 +496,7 @@ export const cancel = mutation({
     if (booking.status === "offering") {
       refund = await refundRide(ctx, booking, args.refundTo);
       await withdrawOffers(ctx, booking);
+      await pickupCancelled(ctx, booking);
       // The driver who held the offer is free again: give them the next waiting booking.
       await dispatchWaiting(ctx, booking.terminalId);
     }
@@ -514,7 +529,8 @@ async function cancelAcceptedCharter(ctx: MutationCtx, me: Doc<"profiles">, book
 
 /** When the tourist may give up on the assigned driver (null when no driver is on the way). */
 async function lateAtFor(ctx: QueryCtx, b: Doc<"bookings">) {
-  if (b.status !== "accepted" || b.assignedAt === undefined) return null;
+  // A driver whose GPS was at the pickup when they said so is not late: they are waiting for the tourist.
+  if (b.status !== "accepted" || b.assignedAt === undefined || b.arrivalVerified) return null;
   const tenant = await ctx.db.get("tenants", b.tenantId);
   if (!tenant) return null;
   const { config } = await settingsInForce(ctx, tenant, localDate(b.assignedAt));
@@ -543,6 +559,7 @@ export const giveUpOnDriver = mutation({
       await ctx.db.patch("bookings", booking._id, { status: "cancelled", driverId: null });
       const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
       if (location) await ctx.db.delete("liveTripLocations", location._id);
+      await pickupCancelled(ctx, booking);
       refund = addRefunds(await refundRide(ctx, booking, prefer), await cancelReturnLeg(ctx, booking, prefer));
     }
     await recordDriverStrike(ctx, booking, driver, "driver_late", me._id);

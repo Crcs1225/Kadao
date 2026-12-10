@@ -6,6 +6,7 @@ import { query, type QueryCtx } from "./_generated/server";
 import { earnedAt, owedForTrip } from "./driverSettlements";
 import { requirePermission } from "./lib/auth";
 import { pilotMetrics } from "./lgu";
+import { rateCardFor } from "./rideRates";
 import { REPORT_CATEGORIES } from "./safety";
 
 /**
@@ -46,9 +47,10 @@ export const weekly = query({
     const to = Date.parse(`${addDays(weekStart, 7)}T00:00:00${MANILA}`);
     const tenantId = me.tenantId;
 
-    // Trips count in the week they ended; rides are booked up to 14 days ahead, so look back 3 weeks.
+    // Trips count in the week they ended, so look back as far as rides can be booked ahead (a rate card setting).
+    const lookBack = Math.max(21, (await rateCardFor(ctx, tenantId)).card.bookAheadDays + 7) * 86_400_000;
     const [recent, offers, reports, sos, settlements, reviews] = await Promise.all([
-      ctx.db.query("bookings").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", from - 21 * 86_400_000).lt("_creationTime", to)).take(LIMIT),
+      ctx.db.query("bookings").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", from - lookBack).lt("_creationTime", to)).take(LIMIT),
       ctx.db.query("offers").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", from).lt("_creationTime", to)).take(LIMIT),
       ctx.db.query("reports").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", from).lt("_creationTime", to)).take(LIMIT),
       ctx.db.query("sosEvents").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", from).lt("_creationTime", to)).take(LIMIT),

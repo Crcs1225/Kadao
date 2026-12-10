@@ -138,6 +138,7 @@ const TABLES = {
   gatewayCharges: { label: "Gateway charges", group: "Money", description: "Split payments for stays and restaurant orders. Never edited.", masked: ["reference"] },
   roomClosures: { label: "Room closures", group: "Places", description: "Nights a resort owner took room units off sale (maintenance, private use).", manageAt: "/resort/calendar" },
   stayRefundRequests: { label: "Stay refund requests", group: "Money", description: "Guests asking for a paid stay deposit back; the admin decides.", manageAt: "/admin/refunds", masked: ["reason"] },
+  refundTransfers: { label: "Refunds to send back", group: "Money", description: "QR payments staff send back to the customer's GCash or Maya.", manageAt: "/admin/refunds", masked: ["paidReference", "reference"] },
   ledgerEntries: { label: "Credit ledger", group: "Money", description: "Append-only credit ledger. Never edited." },
   settingsVersions: { label: "Settings versions", group: "Rules & records", description: "Versioned fees and queue rules.", manageAt: "/admin/settings" },
   fareTables: { label: "Fare tables", group: "Rules & records", description: "Older TODA fare tables (rides now use Ride Rates). Read only." },

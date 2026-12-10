@@ -51,6 +51,19 @@ describe("private charter pricing", () => {
     expect(rateCardProblems(bad)).toHaveLength(2);
   });
 
+  it("charges exactly the per-km price (no extra peso from floating point)", () => {
+    for (let tenths = 1; tenths <= 5000; tenths++) {
+      const centavos = Math.max(5000, 5000 + Math.max(0, tenths - 20) * 150);
+      expect(oneWayFare(trike, tenths / 10)).toBe(Math.ceil(centavos / 100) * 100);
+    }
+  });
+
+  it("refuses a bookable vehicle without prices", () => {
+    const free = JSON.parse(JSON.stringify(DEFAULT_RATE_CARD)) as typeof DEFAULT_RATE_CARD;
+    Object.assign(free.vehicles.tricycle, { baseFare: 0, perKm: 0, minimumFare: 0 });
+    expect(rateCardProblems(free)).toHaveLength(1);
+  });
+
   it("extras: started hours of waiting (two-way) or overtime and started km (day tours), at the booked rates", () => {
     const twoWay = { tripType: "two_way" as const, waitingPerHour: pesos(100) };
     expect(charterExtrasAmount(twoWay, { waitingMinutes: 61, overtimeMinutes: 0, extraKm: 0 })).toBe(pesos(200));

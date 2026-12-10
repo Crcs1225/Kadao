@@ -11,7 +11,7 @@ const SCREENS = [
   'features/booking/book-ride-screen.tsx', 'features/booking/checkout-screen.tsx', 'features/booking/booking-detail-screen.tsx',
   'features/booking/trips-screen.tsx', 'app/tourist/(tabs)/index.tsx', 'app/tourist/profile.tsx',
   'features/booking/fare-breakdown.tsx', 'features/booking/contact-buttons.tsx', 'features/booking/late-driver-card.tsx',
-  'features/dispatch/countdown-ring.tsx', 'components/ui/bottom-nav.tsx',
+  'features/dispatch/countdown-ring.tsx', 'components/ui/bottom-nav.tsx', 'components/ui/status-screens.tsx', 'app/+not-found.tsx',
 ];
 
 describe('Filipino translations (R-12)', () => {

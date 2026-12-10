@@ -36,6 +36,7 @@ export function WalletPage() {
   const data = useQuery(api.refunds.mine, {});
   const history = usePaginatedQuery(api.refunds.historyPage, {}, { initialNumItems: 20 });
   const request = useKeyedMutation(api.refunds.request);
+  const walletRefunds = useQuery(api.refundTransfers.mine, {});
   const [amount, setAmount] = useState<string | null>(null);
   const [method, setMethod] = useState<Method>("gcash");
   const [accountName, setAccountName] = useState("");
@@ -83,6 +84,23 @@ export function WalletPage() {
         <p className="mt-3 text-sm text-white/90">{open ? `Cash-out of ${pesoExact(open.amount)} is waiting for Kadao.` : data.balance > 0 ? "Used first on your next booking, or cash it out below." : "Credit from cancelled bookings and promos shows here."}</p>
         {data.balance > 0 && !open ? <a href="#cash-out" className="mt-4 inline-flex min-h-11 items-center rounded-2xl bg-white/20 px-4 text-sm font-bold text-white hover:bg-white/30">Cash out</a> : null}
       </section>
+
+      {walletRefunds?.length ? (
+        <section className={`${card} mb-6`} aria-labelledby="wallet-refunds">
+          <h2 id="wallet-refunds" className="mb-3 text-lg font-bold text-ink">Refunds to GCash or Maya</h2>
+          <ul className="divide-y divide-line">
+            {walletRefunds.map((r) => (
+              <li key={r._id} className="flex items-start justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink">{r.reason}</p>
+                  <p className="text-xs text-muted">{r.status === "sent" ? `Sent${r.sentAt ? ` ${manilaDateTime(r.sentAt)}` : ""} · reference ${r.reference}` : "Kadao is sending it back"}</p>
+                </div>
+                <span className="shrink-0 font-bold tabular-nums text-ink">{pesoExact(r.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className={`${card} mb-6`} aria-labelledby="credit-history">
         <h2 id="credit-history" className="mb-3 text-lg font-bold text-ink">Credit history</h2>

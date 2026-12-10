@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
+import { localDate } from "./lib/time";
 import { unansweredAfter } from "@kadao/core";
 
 /**
@@ -37,7 +38,7 @@ type Row = {
 
 const manilaAt = (date: string, time = "12:00") => Date.parse(`${date}T${time}:00+08:00`);
 
-async function rides(ctx: QueryCtx, touristId: Id<"profiles">): Promise<Row[]> {
+async function rides(ctx: QueryCtx, touristId: Id<"profiles">, today: string): Promise<Row[]> {
   const rows = await ctx.db.query("bookings").withIndex("by_touristId", (q) => q.eq("touristId", touristId)).order("desc").take(PER_TYPE);
   const places = new Map<string, string>();
   const tours = new Map<string, string>();
@@ -54,13 +55,15 @@ async function rides(ctx: QueryCtx, touristId: Id<"profiles">): Promise<Row[]> {
       }
       title = places.get(b.destinationSlug)!;
     }
-    const s = RIDE[b.status] ?? RIDE.offering!;
+    // A ride booked for another day has its driver, but nobody is on the way yet.
+    const later = b.status === "accepted" && b.pickupAt !== undefined && localDate(b.pickupAt) > today;
+    const s = later ? { label: "Driver confirmed", phase: "upcoming" as const, tone: "success" as const } : RIDE[b.status] ?? RIDE.offering!;
     const scheduled = b.dispatchScheduled && b.status === "offering";
     out.push({
       key: `b:${b._id}`, type: b.kind === "tour" ? "tour" : "ride", title,
       detail: `${b.returnOf ? "Way back · " : ""}From ${b.pickup}`,
       at: b.pickupAt ?? b._creationTime, phase: s.phase, status: scheduled ? "Scheduled" : s.label, tone: s.tone,
-      amount: b.quote.total, action: b.status === "pending_payment" ? "Pay the booking fee" : null,
+      amount: b.quote.total, action: b.status === "pending_payment" ? b.quote.prepaid ? "Pay for the ride" : "Pay the booking fee" : null,
       href: b.status === "pending_payment" ? `/dashboard/checkout/${b._id}` : `/dashboard/bookings/${b._id}`,
     });
   }
@@ -70,7 +73,7 @@ async function rides(ctx: QueryCtx, touristId: Id<"profiles">): Promise<Row[]> {
 const RIDE: Record<string, { label: string; phase: Phase; tone: Tone }> = {
   pending_payment: { label: "Unpaid", phase: "upcoming", tone: "warning" },
   offering: { label: "Finding a driver", phase: "upcoming", tone: "primary" },
-  accepted: { label: "Driver on the way", phase: "active", tone: "primary" },
+  accepted: { label: "Driver assigned", phase: "active", tone: "primary" },
   in_progress: { label: "On the trip", phase: "active", tone: "primary" },
   completed: { label: "Completed", phase: "past", tone: "success" },
   cancelled: { label: "Cancelled", phase: "closed", tone: "neutral" },
@@ -194,7 +197,7 @@ export const list = query({
     const me = await requirePermission(ctx, "booking:create");
     const want = (t: BookingType | "rides") => type === "all" || type === t || (t === "rides" && (type === "ride" || type === "tour"));
     const groups = await Promise.all([
-      want("rides") ? rides(ctx, me._id) : [],
+      want("rides") ? rides(ctx, me._id, today) : [],
       want("stay") ? stays(ctx, me._id, today) : [],
       want("restaurant") ? orders(ctx, me._id) : [],
       want("event") ? events(ctx, me._id, today) : [],

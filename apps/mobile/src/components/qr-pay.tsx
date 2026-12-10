@@ -111,6 +111,13 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
 
   return (
     <View className="gap-4">
+      {latest?.status === 'returned' ? (
+        <Card className="gap-1 border border-warning bg-warning-soft">
+          <Text weight="bold">Your last payment is being sent back</Text>
+          {latest.reason ? <Text className="text-sm">{latest.reason}</Text> : null}
+          <Text className="text-xs text-muted">We tell you when the {pesoExact(latest.amount)} is sent. See it in your Wallet. You can pay again here.</Text>
+        </Card>
+      ) : null}
       {latest?.status === 'rejected' ? (
         <Card className="gap-1 border border-danger bg-danger-soft">
           <View className="flex-row items-center gap-2">

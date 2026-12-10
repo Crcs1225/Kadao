@@ -10,6 +10,7 @@ import { appendCredit, availableCredit } from "./lib/ledger";
 import { idempotentMutation } from "./lib/idempotency";
 import { configToday } from "./lib/tenant";
 import { addNotification } from "./lib/notifications";
+import { notifyActiveRoles } from "./lib/notify";
 
 /**
  * P1-15: refunds and cash-outs of in-app credit (docs/architecture/payments.md).
@@ -96,10 +97,12 @@ export const request = idempotentMutation("refunds.request", {
     const open = await ctx.db.query("refundRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).filter((q) => q.eq(q.field("status"), "requested")).first();
     if (open) throw new ConvexError({ code: "refund_already_open" });
     const recent = await recentRequests(ctx, me._id, Date.now());
-    return await ctx.db.insert("refundRequests", {
+    const id = await ctx.db.insert("refundRequests", {
       tenantId: me.tenantId, profileId: me._id, amount: args.amount, reason, payout: cleanPayout(args.payout),
       status: "requested", source: "customer", flagged: recent.length >= (await configToday(ctx, me.tenantId)).refunds.cashOutsBeforeFlag,
     });
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin", "accountant"], "Cash-out to send", `${me.name} asked for ${peso(args.amount)} of their credit in cash. See Refunds.`);
+    return id;
   },
 });
 
@@ -153,7 +156,10 @@ export const overview = query({
   handler: async (ctx) => {
     const me = await requirePermission(ctx, "refund:process");
     const open = await ctx.db.query("refundRequests").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "requested")).take(MAX_LIST + 1);
+    const toSendBack = await ctx.db.query("refundTransfers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "waiting")).take(MAX_LIST);
     return {
+      /** QR payments to send back to the customer's wallet (refundTransfers.ts). */
+      toSendBack: toSendBack.length, toSendBackAmount: toSendBack.reduce((sum, r) => sum + r.amount, 0),
       openRequests: Math.min(open.length, MAX_LIST),
       openAmount: open.slice(0, MAX_LIST).reduce((sum, r) => sum + r.amount, 0),
       flagged: open.filter((r) => r.flagged).length,
@@ -214,7 +220,7 @@ export const cancellations = query({
       const p = await ctx.db.get("profiles", b.touristId);
       const tour = b.tourId ? await ctx.db.get("tours", b.tourId) : null;
       page.push({
-        bookingId: b._id, at: b._creationTime, kind: b.kind, item: tour?.name ?? b.dropoffName ?? b.destinationSlug ?? "—",
+        bookingId: b._id, at: payment.refund?.at ?? b._creationTime, kind: b.kind, item: tour?.name ?? b.dropoffName ?? b.destinationSlug ?? "—",
         profileId: b.touristId, ...contact(p),
         method: payment.method,
         // A fee the resort paid for its guest is not the customer's money: it is not refunded.

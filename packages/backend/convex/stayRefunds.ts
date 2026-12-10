@@ -8,6 +8,7 @@ import { requirePermission } from "./lib/auth";
 import { METHOD_LABEL, refundInFull, refundPart } from "./lib/gateway";
 import { idempotentMutation } from "./lib/idempotency";
 import { addNotification } from "./lib/notifications";
+import { notifyActiveRoles } from "./lib/notify";
 
 /**
  * Q22 (decided 2026-11-30): a paid stay deposit goes back to the guest only when the guest asks
@@ -58,6 +59,7 @@ export const request = idempotentMutation("stayRefunds.request", {
     const id = await ctx.db.insert("stayRefundRequests", { tenantId: stay.tenantId, stayId: stay._id, resortId: stay.resortId, touristId: me._id, reason, status: "requested" });
     const resort = await ctx.db.get("resorts", stay.resortId);
     await notify(ctx, stay.tenantId, resort?.ownerId, "Guest asked for a refund", `The guest for ${stay.checkIn} to ${stay.checkOut} asked for the deposit back. Kadao will contact you before deciding.`);
+    await notifyActiveRoles(ctx, stay.tenantId, ["admin", "super_admin"], "Stay refund to decide", `${me.name} asked for the deposit back for ${resort?.name ?? "a stay"}, ${stay.checkIn} to ${stay.checkOut}. See Refunds.`);
     await audit(ctx, { tenantId: stay.tenantId, actorId: me._id, action: "stay_refund.requested", entity: "stayRefundRequests", entityId: id, detail: reason });
     return id;
   },
@@ -103,6 +105,7 @@ async function openRequest(ctx: MutationCtx, requestId: Id<"stayRefundRequests">
   const r = await ctx.db.get("stayRefundRequests", requestId);
   if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "request_not_found" });
   if (r.status !== "requested") throw new ConvexError({ code: "refund_not_open" });
+  if (r.touristId === me._id) throw new ConvexError({ code: "own_payment" });
   const stay = (await ctx.db.get("resortBookings", r.stayId))!;
   return { me, r, stay };
 }

@@ -178,6 +178,7 @@ What Kadao still needs besides the payment gateway (C-08). Code items are built 
 | R-13 | `https://` app links for sign-in and shared bookings | D-06, SEC-08 | ☐ |
 | R-14 | Weekly pilot report: rides, cancellations, ratings, driver earnings, complaints | P1-18 | ✅ 2026-12-10: Admin → Weekly Report (Gate 1 measures, trips, driver earnings, reports, SOS; CSV and print) |
 | R-15 | Security review before money and personal data grow | P1-19, SEC-07 | ◐ 2026-12-10: internal review done and its findings fixed ([report](../test-reports/2026-12-10-review.md)). Open: SEC-07, SEC-14 |
+| R-21 | Full audit of business rules, money and general screens, with a reusable skill for the next one | P1-19 | ✅ 2026-12-10 ([report](../test-reports/2026-12-10-audit.md)). Repeat before each release that touches money or dispatch: `/kadao-audit` |
 | R-19 | A live trip link a tourist can send to family, which stops when the trip ends | P1-14 | ☐ |
 
 **Later:** iPhone App Store (C-07), vehicle rentals and open driver sign-up, more towns, the accountant console page, restaurant console styling.

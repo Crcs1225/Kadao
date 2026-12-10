@@ -33,7 +33,8 @@ export const propose = mutation({
       if (error instanceof CharterExtrasError) throw new ConvexError({ code: "invalid_extras" });
       throw error;
     }
-    const proposedAt = Date.now();
+    // Strictly increasing, so the tourist answers exactly the amount they saw.
+    const proposedAt = Math.max(Date.now(), (booking.extras?.proposedAt ?? 0) + 1);
     await ctx.db.patch("bookings", booking._id, {
       extras: { waitingMinutes: args.waitingMinutes, overtimeMinutes: args.overtimeMinutes, extraKm: args.extraKm, amount, status: "proposed", proposedAt },
     });

@@ -5,9 +5,9 @@ import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { Banknote, Check, Lock } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Badge, Button, Card, Header, Label, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
@@ -38,7 +38,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   if (!booking || credit === undefined) {
     return (
       <Screen header={<Header title={t("Checkout")} />}>
-        <ActivityIndicator className="mt-16" color={colors.primary} />
+        <Loading />
       </Screen>
     );
   }

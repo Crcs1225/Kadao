@@ -2,6 +2,7 @@ import { formatPeso, splitCheckout } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
@@ -11,6 +12,7 @@ import { spendableCredit } from "./lib/ledger";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { notifyActiveRoles } from "./lib/notify";
 import { privateMediaUrl } from "./lib/privateMedia";
+import { manualReference, oweRefund } from "./lib/refundTransfer";
 import { configToday } from "./lib/tenant";
 import { attachOwnedUpload } from "./media";
 import { manualPaymentSubject, qrAccount } from "./schema";
@@ -27,10 +29,11 @@ import { addNotification } from "./lib/notifications";
  * 2. At checkout the customer pays the amount shown by scanning the QR in their own wallet app, then
  *    sends the wallet's reference number, and optionally a screenshot (`submit`).
  * 3. An admin checks the wallet and confirms (`confirm`: the booking is then paid through the same
- *    code as a gateway payment, so dispatch, holds and payouts work unchanged) or rejects (`reject`).
+ *    code as a gateway payment, so dispatch, holds and payouts work unchanged), rejects it when the money
+ *    is not there (`reject`), or sends it back when it is there but cannot be used (`sendBack`).
  *
  * While a payment waits for the admin, the booking does not expire. Refunds to "the original method"
- * are sent back by hand from Kadao's wallet (the refunds page lists them).
+ * are sent back by hand from Kadao's wallet (refundTransfers.ts lists them until they are sent).
  */
 
 type Subject = Infer<typeof manualPaymentSubject>;
@@ -173,7 +176,7 @@ export const submit = mutation({
 // ───────────────────────── admin ─────────────────────────
 
 export const page = query({
-  args: { status: v.union(v.literal("submitted"), v.literal("confirmed"), v.literal("rejected")), paginationOpts: paginationOptsValidator },
+  args: { status: v.union(v.literal("submitted"), v.literal("confirmed"), v.literal("rejected"), v.literal("returned")), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { status, paginationOpts }) => {
     const admin = await requirePermission(ctx, "payment:confirm");
     const result = await ctx.db.query("manualPayments")
@@ -262,8 +265,39 @@ export const reject = mutation({
     const reason = raw.trim();
     if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
     await ctx.db.patch("manualPayments", row._id, { status: "rejected", reviewedBy: admin._id, reviewedAt: Date.now(), reason });
+    await freeUnpaidStay(ctx, row);
     await tellCustomer(ctx, row, "Payment not confirmed", `Your ${METHOD_NAME[row.method]} payment (reference ${row.reference}) could not be confirmed: ${reason} If you sent the money, reply through Help with a screenshot.`);
     await audit(ctx, { tenantId: row.tenantId, actorId: admin._id, action: "manual_payment.reject", entity: "manualPayments", entityId: row._id, detail: reason });
+    return null;
+  },
+});
+
+/** A stay whose time to pay ran out while its QR payment was being checked is freed now. */
+async function freeUnpaidStay(ctx: MutationCtx, row: Doc<"manualPayments">) {
+  if (row.subject.kind === "stay") await ctx.scheduler.runAfter(0, internal.resorts.expireUnpaidStay, { resortBookingId: row.subject.id });
+}
+
+/**
+ * The money arrived but the booking cannot use it (the amount changed, the place closed, it was cancelled
+ * or is too late): it becomes a refund for staff to send back. The customer is told and may pay again.
+ */
+export const sendBack = mutation({
+  args: { paymentId: v.id("manualPayments"), reason: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { paymentId, reason: raw }) => {
+    const admin = await requirePermission(ctx, "payment:confirm");
+    const row = await waitingRow(ctx, admin, paymentId);
+    if (row.profileId === admin._id) throw new ConvexError({ code: "own_payment" });
+    const reason = raw.trim();
+    if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
+    await ctx.db.patch("manualPayments", row._id, { status: "returned", reviewedBy: admin._id, reviewedAt: Date.now(), reason });
+    await oweRefund(ctx, {
+      tenantId: row.tenantId, profileId: row.profileId, method: row.method, amount: row.amount, paidReference: manualReference(row.method, row),
+      reason: `${await subjectLabel(ctx, row.subject)}: payment not used`,
+    });
+    await freeUnpaidStay(ctx, row);
+    await tellCustomer(ctx, row, "Payment on its way back", `We received your ${formatPeso(row.amount)} ${METHOD_NAME[row.method]} payment (reference ${row.reference}) but could not use it: ${reason} We are sending it back and will tell you when it is sent.`);
+    await audit(ctx, { tenantId: row.tenantId, actorId: admin._id, action: "manual_payment.send_back", entity: "manualPayments", entityId: row._id, detail: `${row.method} ${row.reference} ${row.amount}: ${reason}` });
     return null;
   },
 });

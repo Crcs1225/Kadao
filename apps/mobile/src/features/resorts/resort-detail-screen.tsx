@@ -9,7 +9,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { FavoriteButton } from '@/components/favorite-button';
-import { Badge, Button, Card, Chip, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, Header, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
@@ -37,7 +37,7 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
   if (resort === undefined) {
     return (
       <Screen header={<Header title="Resort" />}>
-        <ActivityIndicator className="mt-16" color={colors.primary} />
+        <Loading />
       </Screen>
     );
   }

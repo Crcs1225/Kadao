@@ -4,9 +4,9 @@ import { useMutation, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Heart } from 'lucide-react-native';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Card, EmptyState, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { Card, EmptyState, Header, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { mobileRoute } from '@/lib/routes';
 import { imageUri } from '@/lib/photos';
@@ -17,7 +17,7 @@ const KIND = { stay: 'Stays', restaurant: 'Restaurants', dish: 'Dishes', tour: '
 export function FavoritesScreen() {
   const data = useQuery(api.favorites.list, {});
   const toggle = useMutation(api.favorites.toggle);
-  if (data === undefined) return <Screen header={<Header title="Favorites" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
+  if (data === undefined) return <Screen header={<Header title="Favorites" />}><Loading /></Screen>;
   const kinds = (Object.keys(KIND) as (keyof typeof KIND)[]).filter((k) => data.items.some((i) => i.kind === k));
 
   return (

@@ -1,11 +1,10 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
-import { Linking, ActivityIndicator, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useState } from 'react';
 
-import { Badge, Button, Card, Chip, Header, Label, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
@@ -31,7 +30,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const payOptions = usePayOptions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (o === undefined) return <Screen header={<Header title="Order" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
+  if (o === undefined) return <Screen header={<Header title="Order" />}><Loading /></Screen>;
 
   // Credit is used first, on Kadao's fee only (never on the meal).
   const creditApplied = o ? Math.min(credit, o.quote.bookingFee) : 0;

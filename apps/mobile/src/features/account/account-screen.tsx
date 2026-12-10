@@ -1,11 +1,10 @@
 import { api } from '@kadao/backend/api';
-import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Button, Header, Input, Label, Screen, Text } from '@/components/ui';
+import { Button, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 
 type Form = {
@@ -24,7 +23,7 @@ const FIELD_HELP: Record<string, string> = {
 /** Name, mobile, birthday, address and the emergency contact Kadao calls after an SOS. */
 export function AccountScreen() {
   const details = useQuery(api.me.details, {});
-  if (!details) return <Screen header={<Header title="Account details" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
+  if (!details) return <Screen header={<Header title="Account details" />}><Loading /></Screen>;
   return (
     <AccountForm initial={{
       name: details.name, phone: details.phone ?? '', birthday: details.birthday ?? '',

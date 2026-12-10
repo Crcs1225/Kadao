@@ -18,6 +18,8 @@ export const book = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
     await requireOpenService(ctx, me.tenantId, "tours");
+    // The driver must be able to reach the tourist, as for rides.
+    if (!me.phone) throw new ConvexError({ code: "phone_required" });
     const tour = await ctx.db.get("tours", args.tourId);
     if (!tour || tour.tenantId !== me.tenantId) throw new ConvexError({ code: "unknown_tour" });
     const now = Date.now();

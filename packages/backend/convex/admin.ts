@@ -283,7 +283,8 @@ export const createSettingsVersion = mutation({
     } else if (a.initial) {
       throw new ConvexError({ code: "initial_settings_already_published" });
     }
-    const c = current ? (await settingsInForce(ctx, tenant, today)).config : BOLINAO_PILOT;
+    // Start from what will be in force on that day, so a change already scheduled before it is kept.
+    const c = current ? (await settingsInForce(ctx, tenant, a.effectiveFrom)).config : BOLINAO_PILOT;
     const next = {
       queue: { ...c.queue }, tours: { ...c.tours }, restaurants: { ...c.restaurants }, stays: { ...c.stays }, guides: { ...c.guides }, refunds: { ...c.refunds },
       fees: { ...c.fees, ...initialSchedule?.fees },
@@ -304,9 +305,30 @@ export const createSettingsVersion = mutation({
     const latest = await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId)).order("desc").first();
     const version = (latest?.version ?? 0) + 1;
     await ctx.db.insert("settingsVersions", { tenantId: me.tenantId, version, effectiveFrom: a.effectiveFrom, approvalRef: ref, settings: next });
+    // The newest version in force wins, so versions scheduled for later are issued again with this change
+    // (unless they set the same value themselves); otherwise they would never take effect.
+    const all = await ctx.db.query("settingsVersions").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", me.tenantId).lt("version", version)).order("desc").take(200);
+    const scheduled = new Map<string, Doc<"settingsVersions">>();
+    for (const s of all) {
+      if (s.approvalRef === null || s.effectiveFrom <= a.effectiveFrom || scheduled.has(s.effectiveFrom)) continue;
+      // A newer version with an earlier date already replaced this one.
+      if (all.some((x) => x.version > s.version && x.approvalRef !== null && x.effectiveFrom <= s.effectiveFrom)) continue;
+      scheduled.set(s.effectiveFrom, s);
+    }
+    let again = version;
+    for (const s of [...scheduled.values()].sort((x, y) => x.effectiveFrom.localeCompare(y.effectiveFrom))) {
+      const { config } = await settingsInForce(ctx, tenant, s.effectiveFrom, s);
+      const merged = { queue: { ...config.queue }, tours: { ...config.tours }, restaurants: { ...config.restaurants }, stays: { ...config.stays }, guides: { ...config.guides }, refunds: { ...config.refunds }, fees: { ...config.fees } };
+      for (const [key, value] of Object.entries(a.values)) {
+        const setting = OPS_SETTINGS.find((x) => `${x.group}.${x.key}` === key)!;
+        const group = merged[setting.group] as Record<string, number | string>;
+        if (group[setting.key] === (c[setting.group] as unknown as Record<string, number | string>)[setting.key]) group[setting.key] = value;
+      }
+      await ctx.db.insert("settingsVersions", { tenantId: me.tenantId, version: ++again, effectiveFrom: s.effectiveFrom, approvalRef: s.approvalRef, settings: merged });
+    }
     await audit(ctx, {
       tenantId: me.tenantId, actorId: me._id, action: "settings.create_version", entity: "settingsVersions", entityId: String(version),
-      detail: `from ${a.effectiveFrom}, ref ${ref}${changed.length ? `. ${changed.join("; ")}` : ""}`.slice(0, 4000),
+      detail: `from ${a.effectiveFrom}, ref ${ref}${changed.length ? `. ${changed.join("; ")}` : ""}${again > version ? `. Scheduled versions issued again as ${version + 1} to ${again}` : ""}`.slice(0, 4000),
     });
     return { version };
   },
@@ -521,7 +543,8 @@ export const assignResortOwner = mutation({
     const other = await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", owner._id)).first();
     if (other) throw new ConvexError({ code: "owner_has_resort", resort: other.name });
     if (!owner.roles.includes("resort")) await ctx.db.patch("profiles", owner._id, { roles: [...owner.roles, "resort"] });
-    await ctx.db.patch("resorts", resort._id, { ownerId: owner._id });
+    // The old owner's payout account goes with them: the new owner sets their own.
+    await ctx.db.patch("resorts", resort._id, { ownerId: owner._id, ...(resort.ownerId ? { payoutAccount: undefined, payoutAccountChangedAt: undefined } : {}) });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.assign_owner", entity: "resorts", entityId: resort._id, detail: `${owner.username}${resort.ownerId ? ` (replaced ${resort.ownerId})` : ""}` });
     await addNotification(ctx, {
       tenantId: me.tenantId, profileId: owner._id, type: "system", title: "Your resort listing is ready",
