@@ -58,7 +58,8 @@ export function DriverHomeScreen() {
         </Text>
       ) : null}
       <Text className="mt-3 text-muted">{copy.body}</Text>
-      <Button title={t('Sign out')} variant="outline" className="mt-8" onPress={() => void signOut().then(() => router.replace('/sign-in'))} />
+      {account === null || account.status === 'rejected' ? <Button title={t('Fill in the driver form')} className="mt-8" onPress={() => router.push('/partner/driver')} /> : null}
+      <Button title={t('Sign out')} variant="outline" className="mt-3" onPress={() => void signOut().then(() => router.replace('/sign-in'))} />
     </Screen>
   );
 }
@@ -143,6 +144,7 @@ function DriverHome() {
   const t = useT();
   const { lang } = useLanguage();
   const tracking = useDriverTracking();
+  const details = useQuery(api.me.details, {});
 
   const [tripCode, setTripCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -183,7 +185,7 @@ function DriverHome() {
       ) : null}
 
       <View className="flex-row items-center gap-4 px-6 pt-6">
-        <Avatar name={driver.name} size={56} />
+        <Avatar name={driver.name} photoUrl={details?.photoUrl} size={56} />
         <View className="flex-1 gap-1">
           <Text weight="extrabold" className="text-xl">
             {driver.name}

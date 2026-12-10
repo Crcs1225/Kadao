@@ -10,6 +10,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 
 - Landing page with the services and what is open in the town (service launch controls).
 - Discover tourist spots; directories of resorts, restaurants (with menus) and local guides (profiles).
+- Become a partner: who can work with Kadao, what to have ready, and how to start.
 - About, Terms, Privacy, Refunds and Cookies pages.
 - Rider delivery page: a restaurant's rider opens a secret link to see where to deliver and share their location.
 
@@ -29,6 +30,12 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 - **Wallet:** Kadao credit balance and history; cash-out requests to GCash, Maya or bank (not promo credit).
 - **Favorites** (stays, restaurants, dishes, tours, guides), **notifications** and booking history with receipts.
 - **Privacy:** download my data (JSON) and delete my account.
+
+## Working with Kadao (web and phone, 2026-12-10)
+
+- **Apply** to be a driver, guide, resort or restaurant from any account: one form per kind, with photos of the papers. Follow the status, read why it was declined, correct it and send it again, or withdraw it. The forms are defined once (`packages/core/src/partners.ts`), so a new kind is one entry plus what approving it creates.
+- **Approved:** the same account gets the role and its record at once. On the phone, Account switches between travelling, driving and guiding; resorts and restaurants are run on the website.
+- **Own photo and details** (name, mobile, birthday, address, emergency contact) for every role. Passengers see their driver's profile photo; admins are told when a driver changes it.
 
 ## Driver (web and phone)
 
@@ -69,6 +76,8 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 - **Weekly Report:** one Monday-to-Sunday week against the Gate 1 targets; CSV and print.
 - **Alerts** for a booked ride with no driver an hour before pickup, a QR payment waiting, an unanswered SOS and an old serious report.
 - Ride Rates (read only; the dashboard shows them), Kadao fees per service (only the super admin publishes them), first-time platform setup (fees, then operations settings), settings (queue, tours, restaurants, stays, guides, refunds), users (suspend, personal details with logged reveals), activity log.
+
+- **Applications:** check the answers and papers, approve or decline with a reason; or create an account for someone who came in person (any kind, approved at once).
 
 ## Super admin (web console)
 

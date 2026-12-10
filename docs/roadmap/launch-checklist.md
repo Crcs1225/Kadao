@@ -182,6 +182,6 @@ What Kadao still needs besides the payment gateway (C-08). Code items are built 
 | R-21 | Full audit of business rules, money and general screens, with a reusable skill for the next one | P1-19 | ✅ 2026-12-10 ([report](../test-reports/2026-12-10-audit.md)). Repeat before each release that touches money or dispatch: `/kadao-audit` |
 | R-19 | A live trip link a tourist can send to family, which stops when the trip ends | P1-14 | ☐ |
 
-**Later:** iPhone App Store (C-07), vehicle rentals and open driver sign-up, more towns, the accountant console page, restaurant console styling.
+**Later:** iPhone App Store (C-07), vehicle rentals (open sign-up for drivers, guides, resorts and restaurants: built 2026-12-10), more towns, the accountant console page, restaurant console styling.
 
 **Done:** weekly driver pay with payout accounts (P1-16, 2026-12-09); TODA fare tables removed after the private-charter pivot (2026-12-09).

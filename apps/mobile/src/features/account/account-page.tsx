@@ -1,13 +1,16 @@
 import { router } from 'expo-router';
-import { FileText, Info, KeyRound, LogOut, Mail, ReceiptText, ShieldCheck } from 'lucide-react-native';
+import { FileText, Handshake, Info, KeyRound, LogOut, Mail, ReceiptText, ShieldCheck, UserRoundPen } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, View } from 'react-native';
 
-import { Avatar, Chip, ErrorText, MenuRow, Screen, sky, Text, WaveHeader } from '@/components/ui';
+import { Chip, ErrorText, MenuRow, Screen, sky, Text, WaveHeader } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
 import { openWebPage } from '@/lib/web';
 import { colors } from '@kadao/ui';
+
+import { ProfilePhoto } from './profile-photo';
+import { RoleSwitch } from './role-switch';
 
 export function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -42,7 +45,7 @@ export function AccountPage({ name, detail, children, onSignOut }: { name: strin
     <Screen topColor={sky()[0]}>
       <WaveHeader boat={false}>
         <View className="flex-row items-center gap-4">
-          <View className="rounded-full border-4 border-white bg-white"><Avatar name={name} size={72} /></View>
+          <ProfilePhoto name={name} />
           <View className="flex-1">
             <Text weight="extrabold" accessibilityRole="header" className="text-2xl text-white" numberOfLines={2}>{name}</Text>
             {detail ? <Text className="text-sm text-white" numberOfLines={1}>{detail}</Text> : null}
@@ -50,6 +53,11 @@ export function AccountPage({ name, detail, children, onSignOut }: { name: strin
         </View>
       </WaveHeader>
       <View className="gap-6 px-6">
+        <MenuGroup title={t('Me and my work')}>
+          <MenuRow Icon={UserRoundPen} tone="primary" label={t('Edit my name, mobile and contacts')} onPress={() => router.push('/my-details')} />
+          <RoleSwitch />
+          <MenuRow Icon={Handshake} tone="success" label={t('Work with Kadao')} onPress={() => router.push('/partner')} />
+        </MenuGroup>
         {children}
         <MenuGroup title={t('Language')}>
           <View className="flex-row gap-2">

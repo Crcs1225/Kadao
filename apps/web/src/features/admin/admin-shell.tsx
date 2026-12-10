@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Activity, Banknote, ChartNoAxesColumn, ClipboardList, Landmark, Percent, LayoutDashboard, LogOut, MessageSquare, Settings, ShieldAlert, UserCheck, Users, Building2, Database, History, Table2, Undo2, Wallet, UtensilsCrossed, QrCode } from "lucide-react";
+import { Activity, Banknote, Building2, ChartNoAxesColumn, ClipboardList, Database, Handshake, History, Landmark, LayoutDashboard, LogOut, MessageSquare, Percent, QrCode, Settings, ShieldAlert, Table2, Undo2, UserCheck, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -28,6 +28,7 @@ const navigation = [
   {
     title: "Operations",
     links: [
+      { label: "Applications", href: "/admin/applications", icon: Handshake },
       { label: "Driver Queue", href: "/admin/drivers", icon: UserCheck },
       { label: "Ride Rates", href: "/admin/rates", icon: Banknote },
       { label: "Guides", href: "/admin/guides", icon: Users },
@@ -64,6 +65,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const name = profile?.name;
   const initials = name?.split(/\s+/).slice(0, 2).map((word) => word[0]).join("");
   const isSuperAdmin = profile?.activeRole === "super_admin";
+  const waiting = useQuery(api.partners.openCount, isSuperAdmin || profile?.activeRole === "admin" ? {} : "skip");
 
   const brand = (
     <Link href="/admin" className="flex min-w-0 items-center gap-2">
@@ -82,6 +84,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Link href={href} aria-current={pathname === href ? "page" : undefined} className={`flex min-h-11 items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition lg:min-h-10 ${pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`)) ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}>
                 <Icon className="shrink-0" size={18} aria-hidden="true" />
                 {label}
+                {href === "/admin/applications" && waiting ? <span className="ml-auto rounded-full bg-accent px-2 text-xs font-bold text-on-accent">{waiting}<span className="sr-only"> to check</span></span> : null}
               </Link>
             </li>
           ))}

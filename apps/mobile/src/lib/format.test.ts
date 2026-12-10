@@ -10,7 +10,7 @@ import { errorMessage, messageForCode } from './format';
 const GENERIC = 'Something went wrong. Please try again.';
 const BACKEND = join(__dirname, '../../../../packages/backend/convex');
 /** Backend modules the tourist, driver and guide app calls (plus the shared helpers they use). */
-const PHONE_MODULES = ['bookings', 'dispatch', 'guides', 'restaurantOrders', 'restaurantClaims', 'refunds', 'media', 'me', 'safety', 'restaurantEvents', 'stayRefunds', 'favorites', 'resorts', 'restaurants', 'catalog', 'tours', 'touristDrivers', 'myBookings'];
+const PHONE_MODULES = ['bookings', 'dispatch', 'guides', 'restaurantOrders', 'restaurantClaims', 'refunds', 'media', 'me', 'safety', 'restaurantEvents', 'stayRefunds', 'favorites', 'resorts', 'restaurants', 'catalog', 'tours', 'touristDrivers', 'myBookings', 'partners'];
 
 function codesIn(source: string) {
   return [...source.matchAll(/code: "([a-z_]+)"/g)].map((m) => m[1]!);

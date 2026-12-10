@@ -4,6 +4,7 @@ import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { Button, LaunchScreen, MessageScreen } from '@/components/ui';
+import { RoleSwitch } from '@/features/account/role-switch';
 import { linkProfile } from '@/features/auth/pending-name';
 import { useClerkName, useSession } from '@/lib/auth';
 import { errorMessage } from '@/lib/format';
@@ -67,8 +68,8 @@ export default function Index() {
       return <Redirect href="/guide" />;
     default:
       return (
-        <MessageScreen title="Use the website" actions={<Button title="Sign out" variant="outline" onPress={() => void signOut()} />}>
-          This account ({profile!.username}) works on the Kadao website, not in the phone app.
+        <MessageScreen title="Use the website" actions={<><RoleSwitch /><Button title="Sign out" variant="outline" onPress={() => void signOut()} /></>}>
+          This role works on the Kadao website, not in the phone app.
         </MessageScreen>
       );
   }

@@ -22,6 +22,8 @@ const speak = (lang: 'en' | 'fil') => { LocaleConfig.defaultLocale = lang; };
 
 /** How a day looks and why. `off`: it cannot be tapped. */
 export type DayMark = { look?: 'open' | 'booked' | 'full'; off?: boolean; note?: string };
+export const monthNames = (lang: 'en' | 'fil') => (lang === 'fil' ? FIL : EN);
+
 type Cells = { min: string; max: string; start: string | null; end: string | null; mark?: (day: string) => DayMark | undefined; onPress: (day: string) => void };
 const CellsContext = createContext<Cells | null>(null);
 

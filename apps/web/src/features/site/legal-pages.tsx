@@ -106,6 +106,7 @@ export function PrivacyPage() {
           <li><strong>Bookings:</strong> pickup and drop-off, dates, stays, orders, delivery address, notes, ratings and reports.</li>
           <li><strong>Payments:</strong> amounts, method, the wallet or provider reference, and the receipt screenshot if you add one to a QR payment. Card and wallet log-ins stay with your wallet or the payment provider; Kadao never sees them.</li>
           <li><strong>Location:</strong> only when you use it: your SOS position, a driver&apos;s position during a trip (on the driver&apos;s phone this continues with the screen off, shown by a &quot;sharing your location&quot; notice, until the trip ends), a rider&apos;s position during a delivery.</li>
+          <li><strong>Applying to work with Kadao:</strong> your answers and photos of your papers (license, OR/CR, certificate or business permit). Only Kadao&apos;s admins see them. If you are not approved they are deleted after 30 days; if you withdraw, at once.</li>
           <li><strong>Drivers:</strong> license and vehicle paper numbers with their expiry dates, and the GCash, Maya or bank account your pay is sent to.</li>
           <li><strong>Messages:</strong> what you write in a booking chat with your driver, resort or restaurant.</li>
           <li><strong>Phone alerts:</strong> if you allow notifications in the app, a push token for your phone, so we can send your booking updates. It is removed when you sign out.</li>

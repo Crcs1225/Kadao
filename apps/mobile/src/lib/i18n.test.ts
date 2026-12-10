@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkPassword, TRIP_LABEL, VEHICLE_LABEL } from '@kadao/core';
+import { checkPassword, PARTNER_FORMS, TRIP_LABEL, VEHICLE_LABEL } from '@kadao/core';
 import { describe, expect, it } from 'vitest';
 
 import { FIL } from './fil';
@@ -10,7 +10,7 @@ const SCREENS = [
   'features/dispatch/driver-home-screen.tsx', 'features/dispatch/offer-sheet.tsx', 'features/dispatch/extras-controls.tsx', 'features/booking/extras-card.tsx', 'features/earnings/earnings-screen.tsx',
   'features/booking/book-ride-screen.tsx', 'features/booking/checkout-screen.tsx', 'features/booking/booking-detail-screen.tsx',
   'features/home/tourist-home-screen.tsx', 'features/explore/explore-screen.tsx', 'features/account/my-bookings-screen.tsx', 'features/account/account-page.tsx', 'features/account/tourist-account-screen.tsx',
-  'features/updates/updates-screen.tsx', 'features/restaurants/cart-screen.tsx', 'features/restaurants/restaurant-screen.tsx', 'features/restaurants/restaurants-screen.tsx', 'features/dispatch/driver-account-screen.tsx', 'components/ui/forms.tsx', 'features/auth/password-field.tsx', 'features/auth/auth-header.tsx',
+  'features/updates/updates-screen.tsx', 'features/restaurants/cart-screen.tsx', 'features/restaurants/restaurant-screen.tsx', 'features/restaurants/restaurants-screen.tsx', 'features/dispatch/driver-account-screen.tsx', 'components/ui/forms.tsx', 'components/ui/date-picker.tsx', 'features/account/profile-photo.tsx', 'features/partners/partner-screen.tsx', 'features/partners/partner-form-screen.tsx', 'features/auth/password-field.tsx', 'features/auth/auth-header.tsx',
   'features/booking/fare-breakdown.tsx', 'features/booking/contact-buttons.tsx', 'features/booking/late-driver-card.tsx',
   'features/dispatch/countdown-ring.tsx', 'components/ui/bottom-nav.tsx', 'components/ui/status-screens.tsx', 'app/+not-found.tsx', 'features/auth/clerk-sign-in-screen.tsx',
 ];
@@ -35,6 +35,7 @@ describe('Filipino translations (R-12)', () => {
     const labels = tables.flatMap((file) => [...readFileSync(join(__dirname, '..', file), 'utf8').matchAll(/\b(?:title|body|label|hint): (['"])((?:\\.|(?!\1).)+)\1/g)].map((m) => m[2]!));
     const reports = readFileSync(join(__dirname, '../../../../packages/backend/convex/safety.ts'), 'utf8');
     labels.push(...[...reports.matchAll(/label: "([^"]+)", serious/g)].map((m) => m[1]!), ...Object.values(TRIP_LABEL), ...Object.values(VEHICLE_LABEL), ...checkPassword('x').rules.map((r) => r.label), 'Weak', 'Fair', 'Good', 'Strong');
+    for (const f of Object.values(PARTNER_FORMS)) labels.push(f.title, f.intro, f.need, f.terms, ...f.files.map((x) => x.label), ...f.fields.flatMap((x) => [x.label, ...(x.hint ? [x.hint] : []), ...(x.choices ?? []).map((c) => c.label)]));
     expect(labels.length).toBeGreaterThan(40);
     expect(labels.filter((text) => FIL[text] === undefined)).toEqual([]);
   });

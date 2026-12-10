@@ -26,6 +26,19 @@ export function shortDateTime(ms: number) {
 }
 
 const MESSAGES: Record<string, string> = {
+  driver_username_taken: 'That username is already in use. Choose another.',
+  owner_account_not_found: 'This account cannot be used for this.',
+  already_partner: 'You already work with Kadao as this. Look in your account.',
+  application_open: 'You already sent this application. Kadao is checking it.',
+  too_many_applications: 'Too many applications this month. Write to support@kadao.app.',
+  application_needs_phone: 'Add your mobile number first: Kadao calls you on it.',
+  application_needs_photo: 'Add your profile photo first.',
+  application_needs_papers: 'Add a photo of every paper asked for.',
+  invalid_application: 'Check your answers: something is missing or not valid.',
+  application_not_found: 'This application is no longer here.',
+  application_closed: 'This application was already answered.',
+  own_application: 'Someone else has to decide your own application.',
+  invalid_new_account: 'Check the name, username (3 to 32 letters, numbers or _) and password (12 to 72 characters).',
   driver_already_registered: "Your driver details are already on file.",
   invalid_driver_account: "Check the license, OR/CR and plate numbers.",
   guide_already_registered: "Your guide profile is already set up.",

@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
+import { driverPhotoUrl } from "./lib/driverPhoto";
 
 const MAX_FAVORITES = 12;
 
@@ -19,7 +20,7 @@ async function present(ctx: QueryCtx, driver: Doc<"drivers">) {
   return {
     id: driver._id, name: driverShortName(profile.name),
     vehicleDescription: driver.vehicleDescription, rating: driver.rating,
-    demoPortrait: driver.demoPortrait ?? false, photoUrl: driver.photoId ? await ctx.storage.getUrl(driver.photoId) : null,
+    demoPortrait: driver.demoPortrait ?? false, photoUrl: await driverPhotoUrl(ctx, driver),
   };
 }
 

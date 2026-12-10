@@ -7,6 +7,7 @@ import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { env, internalAction, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
+import { deleteApplicationsOf } from "./partners";
 import { role, tenantSettings } from "./schema";
 import { audit } from "./lib/audit";
 import { requireProfile, signedInProfile } from "./lib/auth";
@@ -15,6 +16,7 @@ import { availableCredit, creditParts } from "./lib/ledger";
 import { localDate } from "./lib/time";
 import { activeBookingForDriver, openOfferForDriver, takeDriverOffDuty } from "./lib/dispatch";
 import { addNotification } from "./lib/notifications";
+import { notifyActiveRoles } from "./lib/notify";
 
 const DEFAULT_TENANT = "bolinao";
 
@@ -279,6 +281,11 @@ export const setPhoto = mutation({
     }
     if (me.photoId && me.photoId !== photoId) await ctx.storage.delete(me.photoId);
     await ctx.db.patch("profiles", me._id, { photoId: photoId ?? undefined });
+    // Passengers recognise their driver by it: an admin looks at each change.
+    if (me.roles.includes("driver") && photoId !== (me.photoId ?? null)) {
+      await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.photo_changed", entity: "profiles", entityId: me._id });
+      await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "Driver changed their photo", `${me.name} (${me.username}) ${photoId ? "has a new photo" : "removed their photo"}. Check in Users that it is really them.`);
+    }
     return null;
   },
 });
@@ -444,6 +451,7 @@ export const deleteAccount = mutation({
     for (const o of await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).take(1000)) {
       if (o.deliveryAddress || o.deliveryPin) await ctx.db.patch("restaurantOrders", o._id, { deliveryAddress: undefined, deliveryPin: undefined });
     }
+    await deleteApplicationsOf(ctx, me._id);
     if (me.photoId) await ctx.storage.delete(me.photoId);
     // A Clerk sign-in is deleted at Clerk too (when the deployment has its Backend API key).
     const clerkSubject = me.clerkTokenIdentifier?.split("|").at(-1);
