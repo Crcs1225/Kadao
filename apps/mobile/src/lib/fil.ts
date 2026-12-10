@@ -23,7 +23,7 @@ export const FIL: Record<string, string> = {
   "Km past the included {km} km": "Km na lampas sa kasamang {km} km",
   "{amount} per started km": "{amount} bawat nasimulang km",
   "The passenger is asked for {amount} in cash.": "Hihingan ang pasahero ng {amount} na cash.",
-  "Ask the passenger": "Itanong sa pasahero",
+  "Send request": "Ipadala ang hiling",
   "Your driver asks for extras": "Humihiling ng dagdag ang driver mo",
   "{minutes} min of waiting past the free time": "{minutes} min na paghihintay lampas sa libreng oras",
   "{minutes} min past your package": "{minutes} min na lampas sa package mo",

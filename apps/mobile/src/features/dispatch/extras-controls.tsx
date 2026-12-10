@@ -82,7 +82,7 @@ export function ExtrasControls({ bookingId, tripType, extras, rates }: { booking
       <View className="flex-row gap-2">
         <Button title={t('Cancel')} variant="ghost" className="flex-1" disabled={pending} onPress={() => setOpen(false)} />
         <Button
-          title={t('Ask the passenger')}
+          title={t('Send request')}
           className="flex-1"
           loading={pending}
           disabled={amount === null}

@@ -267,7 +267,7 @@ function DriverHome() {
             <TripMap key={trip.bookingId} bookingId={trip.bookingId} role="driver" autoSharing={tracking === 'on'} />
             {trip.kind === 'tour' && trip.status === 'in_progress' ? <OvertimeControls bookingId={trip.bookingId} overtime={trip.overtime} cutoff={trip.tour?.cutoffTime ?? ''} /> : null}
             {trip.charter && trip.extraRates && trip.status === 'in_progress' && trip.charter.tripType !== 'one_way'
-              ? <ExtrasControls key={trip.bookingId} bookingId={trip.bookingId} tripType={trip.charter.tripType} extras={trip.extras} rates={trip.extraRates} /> : null}
+              ? <ExtrasControls key={`extras-${trip.bookingId}`} bookingId={trip.bookingId} tripType={trip.charter.tripType} extras={trip.extras} rates={trip.extraRates} /> : null}
             {trip.status === 'accepted' ? (
               <>
                 <Input

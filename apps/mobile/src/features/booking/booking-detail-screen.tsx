@@ -125,6 +125,9 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
       <View className="gap-5 px-6">
         <StatusHero status={booking.dispatchScheduled ? 'scheduled' : booking.status === 'offering' && booking.charter ? 'booked' : booking.status === 'accepted' && ahead ? 'confirmed' : booking.status} />
 
+        {booking.overtime?.status === 'proposed' && booking.status === 'in_progress' ? <OvertimeCard key={booking.overtime.proposedAt} bookingId={bookingId} overtime={booking.overtime} cutoff={booking.tour?.cutoffTime ?? ''} /> : null}
+        {booking.extras?.status === 'proposed' && booking.status === 'in_progress' ? <ExtrasCard key={booking.extras.proposedAt} bookingId={bookingId} extras={booking.extras} /> : null}
+
         {booking.status === 'accepted' && booking.arrivedAt !== null ? (
           <Card className="gap-1 border-success bg-success-soft">
             <View className="flex-row items-center gap-2">
@@ -173,9 +176,6 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
         </Card>
 
         {booking.status === 'accepted' && booking.driverLateAt !== null ? <LateDriverCard bookingId={bookingId} lateAt={booking.driverLateAt} /> : null}
-
-        {booking.overtime?.status === 'proposed' && booking.status === 'in_progress' ? <OvertimeCard key={booking.overtime.proposedAt} bookingId={bookingId} overtime={booking.overtime} cutoff={booking.tour?.cutoffTime ?? ''} /> : null}
-        {booking.extras?.status === 'proposed' && booking.status === 'in_progress' ? <ExtrasCard key={booking.extras.proposedAt} bookingId={bookingId} extras={booking.extras} /> : null}
 
         {booking.status === 'accepted' || booking.status === 'in_progress' ? (
           <Button
