@@ -537,7 +537,7 @@ export const driverHome = query({
       acceptWindowSeconds: config.queue.acceptWindowSeconds,
       offer:
         offerDoc && offerBooking
-          ? { offerId: offerDoc._id, createdAt: offerDoc._creationTime, expiresAt: offerDoc.expiresAt, rotation: offerDoc.rotation, ...(await bookingSummary(ctx, offerBooking)) }
+          ? { offerId: offerDoc._id, createdAt: offerDoc._creationTime, expiresAt: offerDoc.expiresAt, rotation: offerDoc.rotation, /** Booked ahead: passing costs no turn or free skip. */ advance: offerDoc.advance === true, ...(await bookingSummary(ctx, offerBooking)) }
           : null,
       trip: active ? { ...(await bookingSummary(ctx, active)), tripCodeLength: active.tripCode.length } : null,
       /** Booked rides this driver accepted for later (not due yet), soonest first. */

@@ -1,13 +1,17 @@
+import { CHARTER_DUE_MS } from "@kadao/core";
 import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { isBookedCharter, manilaWhen } from "./lib/dispatch";
 import { notifyActiveRoles } from "./lib/notify";
 
 /**
  * R-04 alerts (2026-12-10): every 10 minutes, tell the admins once about anything that needs a person,
  * so a stuck booking is not first noticed by a tourist's complaint:
- * - a paid ride or tour still without a driver 15 minutes after it was due;
+ * - a booked ride still without a driver an hour before pickup (half an hour before pickup it is
+ *   cancelled and refunded, so this leaves time to call a driver), or any other paid trip 15 minutes
+ *   after drivers could first take it;
  * - a GCash/Maya QR payment waiting more than 30 minutes for confirmation;
  * - an SOS nobody acknowledged after 5 minutes;
  * - a serious report still open after 24 hours.
@@ -35,9 +39,10 @@ export const check = internalMutation({
       const tenantId = tenant._id;
       const offering = await ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "offering")).take(LIMIT);
       for (const b of offering) {
-        const due = Math.max(b.pickupAt ?? 0, b._creationTime);
-        if (now - due < OPS_LIMITS.noDriverMs) continue;
-        if (await once(ctx, tenantId, `no_driver:${b._id}`, "No driver yet", `Trip ${b.tripCode} (${b.pickup}) has had no driver for ${Math.round((now - due) / MIN)} minutes. Call online drivers or the tourist from the dispatcher board.`)) sent++;
+        const booked = isBookedCharter(b);
+        if (now < (booked ? b.pickupAt - CHARTER_DUE_MS : Math.max(b.pickupAt ?? 0, b._creationTime) + OPS_LIMITS.noDriverMs)) continue;
+        const when = booked ? ` is at ${manilaWhen(b.pickupAt)} and` : "";
+        if (await once(ctx, tenantId, `no_driver:${b._id}`, "No driver yet", `Trip ${b.tripCode} (${b.pickup})${when} still has no driver. Call a driver now: without one it is cancelled and refunded.`)) sent++;
       }
       const qr = await ctx.db.query("manualPayments").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "submitted")).take(LIMIT);
       for (const p of qr) {

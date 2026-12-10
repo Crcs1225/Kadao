@@ -29,7 +29,7 @@ export function EarningsScreen() {
               <Label>{t('Due this payday')}</Label>
               <Text weight="extrabold" className="text-3xl">{pesoExact(data.due)}</Text>
               <Text className="text-sm text-muted">
-                {t('{n} trips from past weeks. Kadao pays every Monday for the week before (Monday to Sunday).', { n: data.dueTrips })}
+                {data.dueTrips === 1 ? t('1 trip from past weeks.') : t('{n} trips from past weeks.', { n: data.dueTrips })} {t('Kadao pays every Monday for the week before (Monday to Sunday).')}
               </Text>
               <View className="flex-row gap-3">
                 <View className="flex-1 rounded-2xl bg-cream p-3">
@@ -64,7 +64,7 @@ export function EarningsScreen() {
                 <Label>{t('Payments')}</Label>
                 {data.history.map((h) => (
                   <View key={h.at} className="gap-1 border-b border-line py-2">
-                    <Text weight="semibold">{pesoExact(h.amount)} · {t('{n} trips', { n: h.trips })}</Text>
+                    <Text weight="semibold">{pesoExact(h.amount)} · {h.trips === 1 ? t('1 trip') : t('{n} trips', { n: h.trips })}</Text>
                     <Text className="text-xs text-muted">{shortDateTime(h.at)} · {h.method} · {t('ref')} {h.reference}</Text>
                   </View>
                 ))}

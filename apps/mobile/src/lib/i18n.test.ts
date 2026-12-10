@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { TRIP_LABEL, VEHICLE_LABEL } from '@kadao/core';
 import { describe, expect, it } from 'vitest';
 
 import { FIL } from './fil';
@@ -9,6 +10,8 @@ const SCREENS = [
   'features/dispatch/driver-home-screen.tsx', 'features/dispatch/offer-sheet.tsx', 'features/earnings/earnings-screen.tsx',
   'features/booking/book-ride-screen.tsx', 'features/booking/checkout-screen.tsx', 'features/booking/booking-detail-screen.tsx',
   'features/booking/trips-screen.tsx', 'app/tourist/(tabs)/index.tsx', 'app/tourist/profile.tsx',
+  'features/booking/fare-breakdown.tsx', 'features/booking/contact-buttons.tsx', 'features/booking/late-driver-card.tsx',
+  'features/dispatch/countdown-ring.tsx', 'components/ui/bottom-nav.tsx',
 ];
 
 describe('Filipino translations (R-12)', () => {
@@ -23,6 +26,24 @@ describe('Filipino translations (R-12)', () => {
         const text = m[2]!.replace(/\\'/g, "'");
         expect(FIL[text], `${file}: ${text}`).toBeDefined();
       }
+    }
+  });
+
+  it('cover labels kept in tables and shared packages', () => {
+    const tables = ['features/booking/booking-detail-screen.tsx', 'features/booking/trips-screen.tsx', 'features/booking/book-ride-screen.tsx', 'features/resorts/tier-badge.ts', 'components/ui/bottom-nav.tsx'];
+    const labels = tables.flatMap((file) => [...readFileSync(join(__dirname, '..', file), 'utf8').matchAll(/\b(?:title|body|label|hint): (['"])((?:\\.|(?!\1).)+)\1/g)].map((m) => m[2]!));
+    const reports = readFileSync(join(__dirname, '../../../../packages/backend/convex/safety.ts'), 'utf8');
+    labels.push(...[...reports.matchAll(/label: "([^"]+)", serious/g)].map((m) => m[1]!), ...Object.values(TRIP_LABEL), ...Object.values(VEHICLE_LABEL));
+    expect(labels.length).toBeGreaterThan(40);
+    expect(labels.filter((text) => FIL[text] === undefined)).toEqual([]);
+  });
+
+  it('leave no plain English text on the tourist booking screens', () => {
+    for (const file of ['features/booking/booking-detail-screen.tsx', 'features/booking/book-ride-screen.tsx', 'features/booking/checkout-screen.tsx', 'features/booking/late-driver-card.tsx', 'features/booking/fare-breakdown.tsx']) {
+      const src = readFileSync(join(__dirname, '..', file), 'utf8');
+      const plain = [...src.matchAll(/>\s*([A-Z][a-z]+(?: [a-z']+)+[^<>{}]*)\s*</g)].map((m) => m[1]!.trim());
+      const props = [...src.matchAll(/\b(?:title|placeholder|label|hint)="([^"]*[a-z][^"]*)"/g)].map((m) => m[1]!);
+      expect([...plain, ...props], file).toEqual([]);
     }
   });
 });

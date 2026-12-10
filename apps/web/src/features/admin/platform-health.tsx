@@ -37,6 +37,7 @@ const impact: Record<string, string> = {
   settings: "Checkout fees, dispatch timers, and services that read operations rules.",
   fees: "Fee amounts shown and charged at checkout.",
   rates: "Ride prices tourists see and pay when booking.",
+  privateFiles: "Report photos, payment screenshots and business permits.",
   dispatch: "Online drivers, ride matching, and tour dispatch.",
   drivers: "Driver availability for rides and tours.",
   stays: "Online stay requests and room bookings.",

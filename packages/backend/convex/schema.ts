@@ -646,6 +646,8 @@ export default defineSchema({
     /** What the admin told the tourist when resolving it (R-06). */
     reply: v.optional(v.string()),
     resolvedAt: v.optional(v.number()),
+    /** The admin found the complaint to be true (the weekly report's "confirmed complaints"). */
+    confirmed: v.optional(v.boolean()),
   })
     .index("by_tenantId", ["tenantId"])
     .index("by_tenantId_and_status", ["tenantId", "status"])

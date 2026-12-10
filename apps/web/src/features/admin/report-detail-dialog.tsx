@@ -43,6 +43,7 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
   const canSuspend = report.driverStatus === "approved";
   const canReinstate = report.driverStatus === "suspended";
   const [reply, setReply] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
 
   return (
       <div className="grid sm:max-h-[calc(100dvh-2rem-2px)] sm:grid-rows-[auto_minmax(0,1fr)_auto]">
@@ -90,13 +91,20 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
             <section>
               <h3 className="text-sm font-bold">Reply to the tourist</h3>
               <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted">{report.reply ?? "Closed without a reply."}</p>
+              {report.confirmed ? <p className="mt-2 text-sm font-semibold">Complaint confirmed.</p> : null}
             </section>
           ) : (
+            <>
+            <label className="flex items-start gap-2 text-sm font-semibold">
+              <input type="checkbox" className="mt-1 accent-primary" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+              <span>The complaint is true<span className="block text-xs font-normal text-muted">Counted as a confirmed complaint in the Weekly Report. The tourist does not see this.</span></span>
+            </label>
             <label className="block text-sm font-bold">Reply to the tourist (optional)
               <textarea className={`${field} mt-1 min-h-20 py-2`} maxLength={1000} value={reply} onChange={(e) => setReply(e.target.value)}
                 placeholder="What Kadao did, for example: the driver has your item and will bring it to your hotel at 6 PM." />
               <span className="mt-1 block text-xs font-normal text-muted">The tourist sees this on the booking and gets a notification.</span>
             </label>
+            </>
           )}
         </div>
 
@@ -111,7 +119,7 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
                     {canSuspend ? "Suspend driver" : "Reinstate driver"}
                   </button>
                 ) : null}
-                <button type="button" disabled={pending} className={btn.primary} onClick={() => void run(() => resolve({ reportId: report._id, ...(reply.trim() ? { reply } : {}) }))}>{reply.trim() ? "Reply and resolve" : "Mark resolved"}</button>
+                <button type="button" disabled={pending} className={btn.primary} onClick={() => void run(() => resolve({ reportId: report._id, confirmed, ...(reply.trim() ? { reply } : {}) }))}>{reply.trim() ? "Reply and resolve" : "Mark resolved"}</button>
               </div>
             ) : null}
           </div>

@@ -97,6 +97,9 @@ export const platformHealth = query({
         const { version } = await rateCardFor(ctx, tenant._id);
         return version > 0 ? ready(`Ride rate card v${version} is in force.`) : setup("Publish the first ride rate card in Ride Rates. Until then tourists see the starting prices and production stays in setup.");
       }),
+      inspect("privateFiles", "Private file links", async () => (env.MEDIA_URL_SECRET?.length ?? 0) >= 32
+        ? ready("Links to report photos, payment screenshots and permits are signed and expire.")
+        : setup("Set MEDIA_URL_SECRET (32+ random characters) on this Convex deployment. Until then, links to private files never expire.")),
       inspect("dispatch", "Dispatch area", async () => {
         // Private charters (2026-12-07): no physical terminal. The area and its rotations are created on first use.
         const area = await terminalSetup(ctx, tenant._id);
@@ -610,7 +613,7 @@ async function reportRow(ctx: QueryCtx, r: Doc<"reports">) {
   return {
     _id: r._id, _creationTime: r._creationTime, status: r.status, serious: r.serious, text: r.text,
     category: r.category, categoryLabel: REPORT_CATEGORIES[r.category as keyof typeof REPORT_CATEGORIES]?.label ?? r.category,
-    reply: r.reply ?? null, resolvedAt: r.resolvedAt ?? null,
+    reply: r.reply ?? null, resolvedAt: r.resolvedAt ?? null, confirmed: r.confirmed ?? false,
     driverId: r.driverId, driverName: driverProfile?.name ?? "", plate: driver?.plate ?? "", driverStatus: driver?.status ?? null,
     reporterFirstName: reporter?.name.split(" ")[0] ?? "Tourist", tripCode: booking?.tripCode ?? null,
     photoUrls: (await Promise.all(r.photoIds.map((id) => privateMediaUrl(ctx, id)))).filter((u): u is string => u !== null),
@@ -706,7 +709,7 @@ export const reports = query({
 
 /** Close a report, optionally with a reply the tourist sees on the booking and in a notification. */
 export const resolveReport = mutation({
-  args: { reportId: v.id("reports"), reply: v.optional(v.string()) },
+  args: { reportId: v.id("reports"), reply: v.optional(v.string()), confirmed: v.optional(v.boolean()) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "dispute:resolve");
@@ -715,8 +718,8 @@ export const resolveReport = mutation({
     if (r.status === "resolved") return null;
     const reply = args.reply?.trim() ?? "";
     if (reply.length > 1000) throw new ConvexError({ code: "report_too_long" });
-    await ctx.db.patch("reports", r._id, { status: "resolved", resolvedAt: Date.now(), ...(reply ? { reply } : {}) });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "report.resolve", entity: "reports", entityId: r._id, ...(reply ? { detail: reply.slice(0, 300) } : {}) });
+    await ctx.db.patch("reports", r._id, { status: "resolved", resolvedAt: Date.now(), confirmed: args.confirmed ?? false, ...(reply ? { reply } : {}) });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "report.resolve", entity: "reports", entityId: r._id, detail: `${args.confirmed ? "confirmed" : "not confirmed"}${reply ? `: ${reply.slice(0, 300)}` : ""}` });
     const label = REPORT_CATEGORIES[r.category as keyof typeof REPORT_CATEGORIES]?.label ?? "Your report";
     await addNotification(ctx, {
       tenantId: r.tenantId, profileId: r.reporterId, type: "system", title: "Your report was reviewed",
