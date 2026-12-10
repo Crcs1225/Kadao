@@ -212,6 +212,8 @@ export const confirm = mutation({
   handler: async (ctx, { paymentId }) => {
     const admin = await requirePermission(ctx, "payment:confirm");
     const row = await waitingRow(ctx, admin, paymentId);
+    // Someone who is both a customer and staff cannot confirm their own payment.
+    if (row.profileId === admin._id) throw new ConvexError({ code: "own_payment" });
     const customer = await ctx.db.get("profiles", row.profileId);
     if (!customer) throw new ConvexError({ code: "payment_not_found" });
     const manual = { amount: row.amount, reference: row.reference };

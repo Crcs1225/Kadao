@@ -15,15 +15,12 @@ import { TripMap } from '@/features/booking/trip-map';
 import { forgetThisPhone } from '@/lib/push';
 import { errorMessage, peso, pesoExact } from '@/lib/format';
 import { translate, useLanguage, useT, type Lang } from '@/lib/i18n';
-import { manilaToday } from '@/lib/time';
+import { manilaToday, whenLabel } from '@/lib/time';
 import { TRIP_LABEL } from '@kadao/core';
 
 import { startDriverTracking, stopDriverTracking, type TrackingState } from './driver-tracking';
 import { OfferSheet } from './offer-sheet';
 import { ChatButton } from '@/features/chat/chat-button';
-
-/** "Sat, Dec 12, 9:00 AM" in Manila time. */
-const manilaWhen = (at: number) => new Date(at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
 
@@ -340,7 +337,7 @@ function DriverHome() {
             <Label>{t('Booked rides')}</Label>
             {home.upcoming.map((r) => (
               <View key={r.bookingId} className="gap-2 rounded-2xl bg-cream p-3">
-                <Text weight="bold">{r.charter?.pickupAt ? manilaWhen(r.charter.pickupAt) : t('Booked')} · {r.charter ? t(TRIP_LABEL[r.charter.tripType]) : t('Ride')}</Text>
+                <Text weight="bold">{r.charter?.pickupAt ? whenLabel(r.charter.pickupAt) : t('Booked')} · {r.charter ? t(TRIP_LABEL[r.charter.tripType]) : t('Ride')}</Text>
                 <Text className="text-sm text-muted">{r.touristFirstName} · {r.pickup}{r.destinationName ? ` → ${r.destinationName}` : ''}</Text>
                 <Text className="text-xs text-muted">{t('Kadao pays you {amount}. An hour before pickup it becomes your current trip.', { amount: pesoExact(r.feeShare) })}</Text>
                 <ChatButton thread={{ kind: 'ride', id: r.bookingId }} label={t('Message {name}', { name: r.touristFirstName })} />

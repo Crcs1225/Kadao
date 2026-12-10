@@ -1,8 +1,8 @@
 import { ConvexError, v } from "convex/values";
 
-import { action, internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
+import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { offerNext, openOfferForDriver } from "./lib/dispatch";
@@ -69,14 +69,25 @@ export const logSos = mutation({
 const reportFields = { bookingId: v.id("bookings"), category, text: v.string() };
 const reportResult = v.object({ suspended: v.boolean() });
 
-async function reportableBooking(ctx: Parameters<typeof requirePermission>[0], bookingId: Id<"bookings">) {
+/**
+ * Who a report about this booking is about. Giving up on a late driver takes them off the booking, so
+ * "The driver didn't come" looks for the driver the tourist gave up on before the one assigned now.
+ */
+export async function driverToReport(ctx: QueryCtx, booking: Doc<"bookings">, category?: Category): Promise<Id<"drivers"> | null> {
+  if (booking.driverId && category !== "driver_no_show") return booking.driverId;
+  const events = await ctx.db.query("tripEvents").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).order("desc").take(50);
+  return events.find((e) => e.type === "driver_late")?.driverId ?? booking.driverId;
+}
+
+async function reportableBooking(ctx: QueryCtx, bookingId: Id<"bookings">, category?: Category) {
   const me = await requirePermission(ctx, "booking:report");
   const booking = await ctx.db.get("bookings", bookingId);
   if (!booking || booking.touristId !== me._id || booking.tenantId !== me.tenantId) throw new ConvexError({ code: "booking_not_found" });
-  if (!booking.driverId) throw new ConvexError({ code: "no_driver_to_report" });
+  const driverId = await driverToReport(ctx, booking, category);
+  if (!driverId) throw new ConvexError({ code: "no_driver_to_report" });
   const existing = await ctx.db.query("reports").withIndex("by_bookingId_and_reporterId", (q) => q.eq("bookingId", bookingId).eq("reporterId", me._id)).first();
   if (existing) throw new ConvexError({ code: "already_reported" });
-  return { me, booking, driverId: booking.driverId };
+  return { me, booking, driverId };
 }
 
 export const createReport = mutation({
@@ -134,7 +145,7 @@ function validPhoto(data: ArrayBuffer, mime: string) {
 }
 
 async function saveReport(ctx: MutationCtx, args: { bookingId: Id<"bookings">; category: Category; text: string; photoId: Id<"_storage"> | null }) {
-  const { me, booking, driverId } = await reportableBooking(ctx, args.bookingId);
+  const { me, booking, driverId } = await reportableBooking(ctx, args.bookingId, args.category);
   const text = args.text.trim();
   if (text.length > 1000) throw new ConvexError({ code: "report_too_long" });
   const { serious } = REPORT_CATEGORIES[args.category];

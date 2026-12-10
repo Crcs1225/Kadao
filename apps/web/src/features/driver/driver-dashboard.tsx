@@ -344,7 +344,7 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
             <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Zap size={23} aria-hidden /></span>
             <div>
               <h2 id="offer" className="text-xl font-extrabold text-ink sm:text-2xl">Incoming Booking Offer</h2>
-              <p className="text-sm text-muted">Accept within <span className={seconds !== null && seconds <= 10 ? "font-bold text-danger" : "font-bold text-primary"}>{seconds === null ? "syncing..." : `${seconds} seconds`}</span></p>
+              <p className="text-sm text-muted">Accept within <span className={seconds !== null && seconds <= 10 ? "font-bold text-danger" : "font-bold text-primary"}>{seconds === null ? "syncing..." : seconds > 90 ? `${Math.ceil(seconds / 60)} minutes` : `${seconds} seconds`}</span></p>
             </div>
           </div>
           <div className="sm:text-right">
@@ -364,8 +364,9 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
             </div>
           </div>
           <dl className="space-y-3 rounded-3xl border border-line bg-slate-50 p-5 text-sm">
+            {offer.charter?.pickupAt ? <div className="flex justify-between gap-3"><dt className="text-muted">Pickup time</dt><dd className="text-right font-bold text-ink">{manilaDateTime(offer.charter.pickupAt)}</dd></div> : null}
             <div className="flex justify-between gap-3"><dt className="text-muted">Passenger</dt><dd className="font-bold text-ink">{offer.touristFirstName}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-muted">Trip type</dt><dd className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold uppercase text-primary">{offer.kind === "tour" ? "Tour" : "Ride"}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Trip type</dt><dd className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold uppercase text-primary">{offer.kind === "tour" ? "Tour" : offer.charter ? TRIP_LABEL[offer.charter.tripType] : "Ride"}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted">{offer.prepaid ? "You earn (paid by Kadao)" : "Kadao fee share"}</dt><dd className="font-bold text-ink">{pesoExact(offer.feeShare)}</dd></div>
           </dl>
         </div>
@@ -376,7 +377,7 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
           </button>
           <button type="button" disabled={!open || busy !== null} onClick={() => answer(false)} className={`${button.outline} min-h-14 rounded-2xl ${skipsLeft > 0 ? "border-transparent bg-cream text-primary" : ""}`}>
             <CircleX size={18} aria-hidden />
-            <span>{busy === "decline" ? "Saving..." : skipsLeft > 0 ? "Skip" : "Decline"}<span className="block text-[10px] font-semibold">{skipsLeft > 0 ? `${skipsLeft} left` : "Moves you to the back"}</span></span>
+            <span>{busy === "decline" ? "Saving..." : offer.advance ? "Decline" : skipsLeft > 0 ? "Skip" : "Decline"}<span className="block text-[10px] font-semibold">{offer.advance ? "Keeps your turn" : skipsLeft > 0 ? `${skipsLeft} left` : "Moves you to the back"}</span></span>
           </button>
         </div>
       </div>

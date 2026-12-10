@@ -13,6 +13,7 @@ import { pickupTimeLabel } from '@/lib/time';
 import { useT } from '@/lib/i18n';
 
 type Tab = 'all' | 'upcoming' | 'completed' | 'cancelled';
+const TAB_LABEL: Record<Tab, string> = { all: 'All', upcoming: 'Upcoming', completed: 'Completed', cancelled: 'Cancelled' };
 const UPCOMING = new Set(['pending_payment', 'offering', 'accepted', 'in_progress']);
 
 const STATUS: Record<string, { label: string; tone: 'primary' | 'success' | 'warning' | 'neutral' | 'danger' }> = {
@@ -42,14 +43,14 @@ export function TripsScreen() {
         {t("Trip History")}
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-6 py-5">
-        {(['all', 'upcoming', 'completed', 'cancelled'] as const).map((t) => (
-          <Chip key={t} label={t[0]!.toUpperCase() + t.slice(1)} selected={tab === t} onPress={() => setTab(t)} />
+        {(['all', 'upcoming', 'completed', 'cancelled'] as const).map((x) => (
+          <Chip key={x} label={t(TAB_LABEL[x])} selected={tab === x} onPress={() => setTab(x)} />
         ))}
       </ScrollView>
       {!bookings ? (
         <ActivityIndicator color={colors.primary} />
       ) : rows.length === 0 ? (
-        <EmptyState title={t("No trips here yet")} body="Book a private ride from Home." />
+        <EmptyState title={t("No trips here yet")} body={t('Book a private ride from Home.')} />
       ) : (
         <View className="gap-4 px-6">
           {rows.map((b) => {
@@ -62,11 +63,11 @@ export function TripsScreen() {
                       <Car size={20} color={colors.primary} />
                     </View>
                     <View className="flex-1">
-                      <Text weight="bold">{b.kind === 'tour' ? 'Tour package' : b.charter ? `${TRIP_LABEL[b.charter.tripType]}${b.charter.tripType.endsWith('_way') ? ' ride' : ''}` : 'Ride'}</Text>
+                      <Text weight="bold">{b.kind === 'tour' ? t('Tour package') : b.charter ? t(TRIP_LABEL[b.charter.tripType]) : t('Ride')}</Text>
                       <Text className="text-xs text-muted">{b.pickupAt != null ? pickupTimeLabel(b.pickupAt) : shortDateTime(b._creationTime)}</Text>
                     </View>
                   </View>
-                  <Badge label={s.label} tone={s.tone} />
+                  <Badge label={t(s.label)} tone={s.tone} />
                 </View>
                 <View className="flex-row items-center gap-2">
                   <MapPin size={14} color={colors.faint} />

@@ -3,7 +3,7 @@ import { colors } from '@kadao/ui';
 import { useServerClock } from '@kadao/ui/use-server-clock';
 import { useConvexConnectionState, useMutation } from 'convex/react';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { CircleDot, MapPin } from 'lucide-react-native';
+import { CircleDot, Clock, MapPin } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Modal, ScrollView, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Button, Card, Label, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { whenLabel } from '@/lib/time';
+import { TRIP_LABEL, type TripType } from '@kadao/core';
 
 import { CountdownRing } from './countdown-ring';
 
@@ -19,6 +21,9 @@ export type Offer = {
   createdAt: number;
   expiresAt: number;
   rotation: 'ride' | 'tour' | 'advance';
+  /** Booked ahead: passing costs no turn or free skip. */
+  advance: boolean;
+  charter: { tripType: TripType; pickupAt: number | null } | null;
   kind: 'ride' | 'tour';
   pickup: string;
   destinationName: string;
@@ -110,6 +115,17 @@ export function OfferSheet({
         </View>
 
         <Card className="mt-8 gap-4">
+          {offer.charter?.pickupAt ? (
+            <View className="flex-row items-start gap-3">
+              <Clock size={18} color={colors.primary} />
+              <View className="flex-1">
+                <Label>{t('Pickup time')} · {t(TRIP_LABEL[offer.charter.tripType])}</Label>
+                <Text weight="bold" className="text-lg">
+                  {whenLabel(offer.charter.pickupAt)}
+                </Text>
+              </View>
+            </View>
+          ) : null}
           <View className="flex-row items-start gap-3">
             <CircleDot size={18} color={colors.primary} />
             <View className="flex-1">
@@ -153,7 +169,7 @@ export function OfferSheet({
           <Text accessibilityRole="alert" className="mt-4 text-center text-sm text-danger">{t('This offer has expired.')}</Text>
         ) : null}
         <Text className="mb-3 mt-4 text-center text-sm text-muted">
-          {skipsLeft > 0 ? t('Declining keeps your turn ({n} free skips left today).', { n: skipsLeft }) : t('No free skips left: declining moves you to the end of the turn order.')}
+          {offer.advance ? t('Declining a booked ride does not cost you a turn or a free skip.') : skipsLeft === 1 ? t('Declining keeps your turn (1 free skip left today).') : skipsLeft > 0 ? t('Declining keeps your turn ({n} free skips left today).', { n: skipsLeft }) : t('No free skips left: declining moves you to the end of the turn order.')}
         </Text>
         <View className="flex-row gap-3">
           <Button title={t('Decline')} variant="outline" className="min-h-16 flex-1" loading={busy === 'decline'} disabled={busy !== null || !playable} onPress={() => void onRespond(false)} />

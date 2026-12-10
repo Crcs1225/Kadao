@@ -19,7 +19,8 @@ import { charterBookingFields, priceCharter } from "./rideRates";
 import { tripType, vehicleType } from "./schema";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { DAY_MS, localDate } from "./lib/time";
-import { REPORT_CATEGORIES } from "./safety";
+import { notifyActiveRoles } from "./lib/notify";
+import { driverToReport, REPORT_CATEGORIES } from "./safety";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
   const me = await requireProfile(ctx);
@@ -453,6 +454,7 @@ export const expireUnassigned = internalMutation({
     const refund = addRefunds(await refundRide(ctx, booking), await cancelReturnLeg(ctx, booking));
     await withdrawOffers(ctx, booking);
     await notify(ctx, booking, "No driver available", `The dispatch window ended without a driver. ${refundSentence(refund)}`.trim());
+    await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], "Ride cancelled: no driver", `Nobody took trip ${booking.tripCode} (${booking.pickup})${booking.pickupAt ? ` for ${manilaWhen(booking.pickupAt)}` : ""}. It was cancelled and refunded.`);
     await dispatchWaiting(ctx, booking.terminalId);
     return null;
   },
@@ -617,6 +619,8 @@ export const get = query({
       .filter((q) => q.eq(q.field("status"), "paid"))
       .first();
     return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null, returnLeg: returnLeg ? await present(ctx, returnLeg) : null,
+      /** A driver served (or let down) this booking and the tourist has not reported it yet. */
+      canReport: report === null && (await driverToReport(ctx, booking)) !== null,
       myReport: report ? { category: report.category, categoryLabel: REPORT_CATEGORIES[report.category as keyof typeof REPORT_CATEGORIES]?.label ?? report.category, status: report.status, reply: report.reply ?? null, at: report._creationTime } : null };
   },
 });

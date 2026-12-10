@@ -39,7 +39,7 @@ export default function Home() {
             {t("Welcome to Bolinao")}
           </Text>
           <Text weight="extrabold" className="text-2xl tracking-tight">
-            {greeting()}
+            {t(greeting())}
             {firstName ? `, ${firstName}!` : '!'} 👋
           </Text>
         </View>
@@ -53,7 +53,7 @@ export default function Home() {
 
       {/* Where to stay */}
       <View className="mt-8">
-        <SectionHeader title={t("Resorts & stays")} action={on('stays') ? 'See all' : undefined} onAction={() => router.push('/tourist/resorts')} />
+        <SectionHeader title={t("Resorts & stays")} action={on('stays') ? t('See all') : undefined} onAction={() => router.push('/tourist/resorts')} />
         {!on('stays') ? <ComingSoon what="Resort bookings" /> : (
           <Shelf loading={resorts === undefined} empty={resorts?.length === 0 ? 'No resorts listed yet.' : null}>
             {(resorts ?? []).slice(0, SHOWN).map((r) => (
@@ -62,9 +62,9 @@ export default function Home() {
                 photo={stayCover(r.cover, r.demoMedia, 600)}
                 fallback={<Hotel size={28} color={colors.primary} />}
                 title={r.name}
-                subtitle={r.canBookOnline ? 'Book online' : 'Inquiry only'}
+                subtitle={r.canBookOnline ? t('Book online') : t('Inquiry only')}
                 rating={r.rating}
-                badge={<Badge label={TIER_BADGE[r.tier].label} tone={TIER_BADGE[r.tier].tone} />}
+                badge={<Badge label={t(TIER_BADGE[r.tier].label)} tone={TIER_BADGE[r.tier].tone} />}
                 onPress={() => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: r._id } })}
               />
             ))}
@@ -74,7 +74,7 @@ export default function Home() {
 
       {/* Where to eat */}
       <View className="mt-8">
-        <SectionHeader title={t("Restaurants")} action={on('restaurants') ? 'See all' : undefined} onAction={() => router.push('/tourist/restaurants')} />
+        <SectionHeader title={t("Restaurants")} action={on('restaurants') ? t('See all') : undefined} onAction={() => router.push('/tourist/restaurants')} />
         {!on('restaurants') ? <ComingSoon what="Restaurant pre-orders" /> : (
           <Shelf
             loading={restaurants.status === 'LoadingFirstPage'}

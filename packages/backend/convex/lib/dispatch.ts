@@ -137,8 +137,8 @@ export function driverFitsBooking(driver: Doc<"drivers">, booking: Doc<"bookings
 async function canReceiveOffers(ctx: QueryCtx, driverId: Id<"drivers">, booking: Doc<"bookings">) {
   const d = await ctx.db.get("drivers", driverId);
   if (!d || d.tenantId !== booking.tenantId || d.status !== "approved" || !driverFitsBooking(d, booking)) return false;
-  // R-07: a driver whose license or OR/CR expired gets no offers.
-  if (!papersAllowOffers(d.papers, localDate(Date.now()))) return false;
+  // R-07: the license and OR/CR must be valid on the day of the ride, not only today (booked days ahead).
+  if (!papersAllowOffers(d.papers, localDate(Math.max(Date.now(), booking.charter?.returnAt ?? booking.pickupAt ?? 0)))) return false;
   if (booking.notDriverIds?.includes(driverId)) return false;
   const p = await ctx.db.get("profiles", d.profileId);
   if (!p || p.tenantId !== booking.tenantId || p.suspended || p.activeRole !== "driver") return false;

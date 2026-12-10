@@ -62,9 +62,9 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
   const days = Array.from({ length: Math.min(card?.bookAheadDays ?? 7, 7) }, (_, i) => i);
   const pickupAt = hour === null ? NaN : manilaAt(day, hour, openedAt);
   const returnAt = returnHour === null ? NaN : manilaAt(day, returnHour, openedAt);
-  const timeProblem = hour === null ? 'Choose a pickup time.'
-    : pickupAt < openedAt + minLead * 60_000 ? `Book at least ${Math.ceil(minLead / 60)} hour${minLead > 60 ? 's' : ''} ahead.`
-    : trip === 'two_way' && (Number.isNaN(returnAt) || returnAt <= pickupAt) ? 'Choose a later time for the way back.'
+  const timeProblem = hour === null ? t('Choose a pickup time.')
+    : pickupAt < openedAt + minLead * 60_000 ? t('Book at least {hours} h ahead.', { hours: Math.ceil(minLead / 60) })
+    : trip === 'two_way' && (Number.isNaN(returnAt) || returnAt <= pickupAt) ? t('Choose a later time for the way back.')
     : null;
   // The driver calls or texts the tourist (decided 2026-12-08): ask for a mobile number if none is saved.
   const details = useQuery(api.me.details, {});
@@ -109,18 +109,18 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
         <View className="gap-2">
           {error ?? unavailable ? <Text className="text-sm text-danger">{error ?? unavailable}</Text> : null}
           {priced && timeProblem ? <Text className="text-sm text-muted">{timeProblem}</Text> : null}
-          <Button title={priced ? `Book · ${pesoExact(priced.total)}` : needsDropoff ? 'Choose where to' : 'Choose a pickup'} disabled={!ready} loading={submitting} onPress={() => void book()} />
+          <Button title={priced ? t('Book · {amount}', { amount: pesoExact(priced.total) }) : needsDropoff ? t('Choose where to') : t('Choose the pickup')} disabled={!ready} loading={submitting} onPress={() => void book()} />
         </View>
       }>
       <View className="gap-6 px-6">
-        <Text className="text-sm text-muted">A driver and vehicle for you only, at Kadao&apos;s set price. Pay online before the ride; your driver takes no other passengers.</Text>
+        <Text className="text-sm text-muted">{t("A driver and vehicle for you only, at Kadao's set price. Pay online before the ride; your driver takes no other passengers.")}</Text>
 
         <View>
           <Label className="mb-3">{t("Vehicle")}</Label>
           <View className="flex-row flex-wrap gap-2">
             {VEHICLE_TYPES.map((type) => {
               const enabled = card?.vehicles[type].enabled ?? type === 'tricycle';
-              return <Chip key={type} label={enabled ? VEHICLE_LABEL[type] : `${VEHICLE_LABEL[type]} · soon`} selected={vehicle === type} disabled={!enabled} onPress={() => setVehicle(type)} />;
+              return <Chip key={type} label={enabled ? t(VEHICLE_LABEL[type]) : `${t(VEHICLE_LABEL[type])} · ${t('Soon')}`} selected={vehicle === type} disabled={!enabled} onPress={() => setVehicle(type)} />;
             })}
           </View>
         </View>
@@ -128,18 +128,18 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
         <View>
           <Label className="mb-3">{t("Trip")}</Label>
           <View className="flex-row flex-wrap gap-2">
-            {TRIPS.map((t) => <Chip key={t.value} label={TRIP_LABEL[t.value]} selected={trip === t.value} onPress={() => { setTrip(t.value); if (t.value === 'half_day' || t.value === 'whole_day') setPicking('from'); }} />)}
+            {TRIPS.map(({ value }) => <Chip key={value} label={t(TRIP_LABEL[value])} selected={trip === value} onPress={() => { setTrip(value); if (value === 'half_day' || value === 'whole_day') setPicking('from'); }} />)}
           </View>
-          <Text className="mt-2 text-xs text-muted">{TRIPS.find((t) => t.value === trip)?.hint}</Text>
+          <Text className="mt-2 text-xs text-muted">{t(TRIPS.find((x) => x.value === trip)!.hint)}</Text>
         </View>
 
         <Card className="gap-3">
-          <PlaceRow icon={<CircleDot size={18} color={colors.primary} />} label={from?.name ?? 'Pickup'} active={picking === 'from'} onPress={() => setPicking('from')} />
-          {needsDropoff ? <PlaceRow icon={<MapPin size={18} color={colors.danger} />} label={to?.name ?? 'Where to?'} muted={!to} active={picking === 'to'} onPress={() => setPicking('to')} /> : null}
+          <PlaceRow icon={<CircleDot size={18} color={colors.primary} />} label={from?.name ?? t('Pickup')} active={picking === 'from'} onPress={() => setPicking('from')} />
+          {needsDropoff ? <PlaceRow icon={<MapPin size={18} color={colors.danger} />} label={to?.name ?? t('Where to?')} muted={!to} active={picking === 'to'} onPress={() => setPicking('to')} /> : null}
         </Card>
 
         <View>
-          <Label className="mb-3">{picking === 'from' || !needsDropoff ? 'Choose the pickup' : 'Choose where to'}</Label>
+          <Label className="mb-3">{picking === 'from' || !needsDropoff ? t('Choose the pickup') : t('Choose where to')}</Label>
           {!places ? <ActivityIndicator color={colors.primary} /> : (
             <View className="gap-2">
               {places.map((p) => {
@@ -158,7 +158,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
         <View>
           <Label className="mb-3">{t("Pickup day")}</Label>
           <View className="flex-row flex-wrap gap-2">
-            {days.map((d) => <Chip key={d} label={d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : pickupTimeLabel(manilaAt(d, 12, openedAt)).split(',')[0]!} selected={day === d} onPress={() => setDay(d)} />)}
+            {days.map((d) => <Chip key={d} label={d === 0 ? t('Today') : d === 1 ? t('Tomorrow') : pickupTimeLabel(manilaAt(d, 12, openedAt)).split(',')[0]!} selected={day === d} onPress={() => setDay(d)} />)}
           </View>
         </View>
 
@@ -185,7 +185,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
               <Chip label={t("Any available")} selected={!requested} onPress={() => setAskFor(null)} />
               {pastDrivers.map((d) => <Chip key={d.driverId} label={d.name} selected={requested?.driverId === d.driverId} onPress={() => setAskFor(d.driverId)} />)}
             </View>
-            <Text className="mt-2 text-xs text-muted">{requested ? `${requested.name} is asked first. If they can't make it, the next available driver takes your ride.` : 'You can ask for a driver you rode with before.'}</Text>
+            <Text className="mt-2 text-xs text-muted">{requested ? t("{name} is asked first. If they can't make it, the next available driver takes your ride.", { name: requested.name }) : t('You can ask for a driver you rode with before.')}</Text>
           </View>
         ) : null}
 
@@ -201,8 +201,8 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
           <Card>
             <Label className="mb-2">{t("Price")}</Label>
             <FareBreakdown prepaid fare={priced.fare} bookingFee={priced.bookingFee} total={priced.total} />
-            {priced.terms.hours ? <Text className="mt-2 text-xs text-muted">Includes {priced.terms.hours} h and {priced.terms.includedKm} km.</Text> : null}
-            {trip === 'two_way' && priced.terms.waitingFreeMinutes ? <Text className="mt-2 text-xs text-muted">The driver waits up to {priced.terms.waitingFreeMinutes} min free.</Text> : null}
+            {priced.terms.hours ? <Text className="mt-2 text-xs text-muted">{t('Includes {hours} h and {km} km.', { hours: priced.terms.hours, km: priced.terms.includedKm ?? 0 })}</Text> : null}
+            {trip === 'two_way' && priced.terms.waitingFreeMinutes ? <Text className="mt-2 text-xs text-muted">{t('The driver waits up to {minutes} min free.', { minutes: priced.terms.waitingFreeMinutes })}</Text> : null}
           </Card>
         ) : null}
       </View>

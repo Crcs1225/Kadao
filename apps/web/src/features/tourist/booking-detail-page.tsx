@@ -22,8 +22,10 @@ import { PageLoading } from "@/components/ui/loading";
 import { ChatToggle } from "@/features/chat/chat-panel";
 
 const HERO: Record<string, { icon: typeof Search; tone: string; title: string; body: string }> = {
-  pending_payment: { icon: CreditCard, tone: "text-warning", title: "Waiting for payment", body: "Pay to send your ride to the driver line." },
-  offering: { icon: Search, tone: "text-primary", title: "Finding your driver", body: "Your ride is offered to drivers in turn. Each driver has 30 seconds to accept." },
+  pending_payment: { icon: CreditCard, tone: "text-warning", title: "Waiting for payment", body: "Pay to send your ride to drivers." },
+  offering: { icon: Search, tone: "text-primary", title: "Finding your driver", body: "Your trip is offered to drivers in turn. You get a notification when one accepts." },
+  booked: { icon: Search, tone: "text-primary", title: "Finding your driver", body: "We are asking drivers for your ride now. You get a notification when one accepts, and a full refund if nobody can take it." },
+  confirmed: { icon: CheckCircle2, tone: "text-success", title: "Driver confirmed", body: "Your driver picks you up at the time below. Show your trip code to start." },
   scheduled: { icon: CheckCircle2, tone: "text-success", title: "Ride scheduled", body: "We'll find your driver before your pickup time." },
   accepted: { icon: CheckCircle2, tone: "text-success", title: "Driver assigned", body: "Your driver is on the way. Show your trip code to start." },
   in_progress: { icon: CheckCircle2, tone: "text-primary", title: "On your trip", body: "Enjoy Bolinao! Use SOS if you need help." },
@@ -42,6 +44,7 @@ export function BookingDetailPage() {
   const logSos = useMutation(api.safety.logSos);
   const [message, setMessage] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [openedAt] = useState(() => Date.now());
   const [refundToCredit, setRefundToCredit] = useState(false);
   const confirm = useConfirm();
   const [sos, setSos] = useState<{ pending: boolean; note: string | null }>({ pending: false, note: null });
@@ -49,7 +52,9 @@ export function BookingDetailPage() {
   if (booking === undefined) return <PageLoading />;
 
   const key = statusKey(booking);
-  const hero = HERO[key] ?? HERO.offering!;
+  // A ride booked ahead: the driver is confirmed first and only on the way near the pickup time.
+  const ahead = booking.charter !== null && booking.pickupAt !== null && booking.pickupAt - openedAt > 60 * 60_000;
+  const hero = HERO[key === "offering" && booking.charter ? "booked" : key === "accepted" && ahead ? "confirmed" : key] ?? HERO.offering!;
   const charterCancel = booking.charterCancel;
   const canCancel = booking.status === "pending_payment" || booking.status === "offering" || charterCancel !== null;
   const onTrip = booking.status === "accepted" || booking.status === "in_progress";
@@ -115,7 +120,7 @@ export function BookingDetailPage() {
             </div>
           </section>
 
-          {onTrip && <TripTrackingCard key={bookingId} bookingId={bookingId} />}
+          {onTrip && !(booking.status === "accepted" && ahead) && <TripTrackingCard key={bookingId} bookingId={bookingId} />}
 
           {booking.status === "accepted" && booking.arrivedAt !== null ? (
             <section role="status" className={`${card} border-success bg-success-soft`}>
@@ -274,7 +279,7 @@ export function BookingDetailPage() {
               <p className="font-bold text-ink">Your report: {booking.myReport.categoryLabel}</p>
               <p className="mt-1 text-muted">{booking.myReport.status === "open" ? "Kadao is looking into it. You will get a notification when it is reviewed." : booking.myReport.reply ?? "Kadao reviewed your report and closed it."}</p>
             </section>
-          ) : booking.driver && booking.status !== "cancelled" ? (
+          ) : booking.canReport ? (
             <Link href={`/dashboard/bookings/${bookingId}/report`} className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-muted hover:text-danger">
               <Flag size={14} aria-hidden /> Report a problem
             </Link>

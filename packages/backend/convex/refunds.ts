@@ -273,6 +273,7 @@ export const send = idempotentMutation("refunds.send", {
     const r = await ctx.db.get("refundRequests", args.requestId);
     if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "request_not_found" });
     if (r.status !== "requested") throw new ConvexError({ code: "refund_not_open" });
+    if (r.profileId === me._id) throw new ConvexError({ code: "own_cashout" });
     await markSent(ctx, me, r, cleanText(args.paymentRef, "invalid_reference", 80, 3));
     return null;
   },
