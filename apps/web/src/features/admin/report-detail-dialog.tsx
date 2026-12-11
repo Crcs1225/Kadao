@@ -6,16 +6,20 @@ import type { FunctionReturnType } from "convex/server";
 import { ExternalLink, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
-import { dialogFrame } from "@/components/ui/dialog-styles";
+import { Alert, Pill } from "@/components/ui/console-ui";
 import { manilaDateTime } from "@/lib/format";
 
 import { useAction } from "./use-action";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { DialogClose } from "@/components/ui/dialog";
+import { Modal, type ModalHandle } from "@/components/ui/modal";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export type AdminReport = NonNullable<FunctionReturnType<typeof api.admin.reportDetail>>;
 
 export function ReportDetailDialog({ reportId, onClose }: { reportId: AdminReport["_id"]; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<ModalHandle>(null);
   const titleId = useId();
   const report = useQuery(api.admin.reportDetail, { reportId });
 
@@ -24,15 +28,15 @@ export function ReportDetailDialog({ reportId, onClose }: { reportId: AdminRepor
   }, []);
 
   return (
-    <dialog ref={dialog} onClose={onClose} aria-labelledby={titleId} className={`${dialogFrame} max-w-3xl overflow-y-auto overscroll-contain`}>
+    <Modal title="" ref={dialog} onClose={onClose} labelledBy={titleId} className="max-w-3xl p-0 sm:p-0">
       {report ? <ReportContent report={report} titleId={titleId} /> : (
         <div className="space-y-4 p-4 sm:p-6">
           <h2 id={titleId} className="text-xl font-bold">Report details</h2>
           <p role="status" className="text-sm text-muted">{report === undefined ? "Loading report…" : "This report is no longer available."}</p>
-          <form method="dialog"><button type="submit" className={btn.outline}>Close</button></form>
+          <Button type="button" variant="outline" onClick={() => dialog.current?.close()}>Close</Button>
         </div>
       )}
-    </dialog>
+    </Modal>
   );
 }
 
@@ -56,9 +60,9 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
               <time className="text-xs text-muted" dateTime={new Date(report._creationTime).toISOString()}>{manilaDateTime(report._creationTime)}</time>
             </div>
           </div>
-          <form method="dialog">
-            <button type="submit" aria-label="Close report" className="grid size-10 place-items-center rounded-full text-muted hover:bg-primary-soft"><X size={19} aria-hidden="true" /></button>
-          </form>
+          <DialogClose asChild>
+            <button type="button" aria-label="Close report" className="grid size-10 place-items-center rounded-full text-muted hover:bg-primary-soft"><X size={19} aria-hidden="true" /></button>
+            </DialogClose>
         </header>
 
         <div className="min-w-0 space-y-5 px-4 py-4 sm:overflow-y-auto sm:px-6 sm:py-5">
@@ -96,11 +100,11 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
           ) : (
             <>
             <label className="flex items-start gap-2 text-sm font-semibold">
-              <input type="checkbox" className="mt-1 accent-primary" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+              <Checkbox className="mt-1" checked={confirmed} onCheckedChange={(checked) => setConfirmed(checked === true)} />
               <span>The complaint is true<span className="block text-xs font-normal text-muted">Counted as a confirmed complaint in the Weekly Report. The tourist does not see this.</span></span>
             </label>
             <label className="block text-sm font-bold">Reply to the tourist (optional)
-              <textarea className={`${field} mt-1 min-h-20 py-2`} maxLength={1000} value={reply} onChange={(e) => setReply(e.target.value)}
+              <Textarea className="mt-1 min-h-20 py-2" maxLength={1000} value={reply} onChange={(e) => setReply(e.target.value)}
                 placeholder="What Kadao did, for example: the driver has your item and will bring it to your hotel at 6 PM." />
               <span className="mt-1 block text-xs font-normal text-muted">The tourist sees this on the booking and gets a notification.</span>
             </label>
@@ -115,11 +119,11 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
             {report.status === "open" ? (
               <div className="flex flex-wrap gap-2">
                 {canSuspend || canReinstate ? (
-                  <button type="button" disabled={pending} className={canSuspend ? btn.outline : btn.soft} onClick={() => void run(() => setStatus({ driverId: report.driverId, status: canSuspend ? "suspended" : "approved" }))}>
+                  <Button type="button" disabled={pending} variant={canSuspend ? "outline" : "soft"} onClick={() => void run(() => setStatus({ driverId: report.driverId, status: canSuspend ? "suspended" : "approved" }))}>
                     {canSuspend ? "Suspend driver" : "Reinstate driver"}
-                  </button>
+                  </Button>
                 ) : null}
-                <button type="button" disabled={pending} className={btn.primary} onClick={() => void run(() => resolve({ reportId: report._id, confirmed, ...(reply.trim() ? { reply } : {}) }))}>{reply.trim() ? "Reply and resolve" : "Mark resolved"}</button>
+                <Button type="button" disabled={pending} onClick={() => void run(() => resolve({ reportId: report._id, confirmed, ...(reply.trim() ? { reply } : {}) }))}>{reply.trim() ? "Reply and resolve" : "Mark resolved"}</Button>
               </div>
             ) : null}
           </div>

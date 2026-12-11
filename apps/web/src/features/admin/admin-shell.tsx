@@ -11,6 +11,7 @@ import { MobileDrawer } from "@/components/ui/mobile-drawer";
 import { SidebarGroup } from "@/components/ui/sidebar-group";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { AppIcon } from "@/components/ui/app-icon";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 const navigation = [
   {
@@ -99,7 +100,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const account = (
     <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/40 text-sm font-bold text-ink">{initials || "…"}</span>
+      <Avatar className="size-10 shrink-0"><AvatarFallback className="bg-accent/40 text-sm font-bold text-ink">{initials || "…"}</AvatarFallback></Avatar>
       <Link href="/account" className="min-w-0">
         <span className="block truncate text-sm font-bold">{name ?? "Admin account"}</span>
         <span className="block text-xs text-muted">{isSuperAdmin ? "Super admin" : "Administrator"}</span>

@@ -11,6 +11,7 @@ import { manilaToday, peso } from "@/lib/format";
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { BarChart, ChartCard, count, DonutChart, SalesTrend } from "./analytics-charts";
 import { Loading } from "@/components/ui/loading";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export type SalesRange = 1 | 7 | 30 | 90;
 export const SALES_RANGES: { days: SalesRange; label: string }[] = [
@@ -83,24 +84,24 @@ export function SalesOverview({ days, compact = false }: { days: SalesRange; com
           </ChartCard>
           <ChartCard title="Rides and tours" hint="Net fees and Kadao revenue by booking type.">
             <AdminTable label="Sales by booking type" className="tabular-nums">
-              <thead className={adminTableHeader}>
-                <tr>
-                  <th scope="col" className="px-4 py-3">Type</th>
-                  <th scope="col" className="px-4 py-3 text-right">Paid</th>
-                  <th scope="col" className="px-4 py-3 text-right">Net fees</th>
-                  <th scope="col" className="px-4 py-3 text-right">Revenue</th>
-                </tr>
-              </thead>
-              <tbody className={adminTableRows}>
+              <TableHeader className={adminTableHeader}>
+                <TableRow>
+                  <TableHead scope="col" className="px-4 py-3">Type</TableHead>
+                  <TableHead scope="col" className="px-4 py-3 text-right">Paid</TableHead>
+                  <TableHead scope="col" className="px-4 py-3 text-right">Net fees</TableHead>
+                  <TableHead scope="col" className="px-4 py-3 text-right">Revenue</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className={adminTableRows}>
                 {(["ride", "tour"] as const).map((k) => (
-                  <tr key={k} className="hover:bg-slate-50">
-                    <th scope="row" className="px-4 py-3 text-left font-semibold">{k === "ride" ? "Rides" : "Tours"}</th>
-                    <td className="px-4 py-3 text-right">{count.format(t.byKind[k].bookings)}</td>
-                    <td className="px-4 py-3 text-right">{peso(t.byKind[k].netFees)}</td>
-                    <td className="px-4 py-3 text-right">{peso(t.byKind[k].platformRevenue)}</td>
-                  </tr>
+                  <TableRow key={k} className="hover:bg-slate-50">
+                    <TableHead scope="row" className="px-4 py-3 text-left font-semibold">{k === "ride" ? "Rides" : "Tours"}</TableHead>
+                    <TableCell className="px-4 py-3 text-right">{count.format(t.byKind[k].bookings)}</TableCell>
+                    <TableCell className="px-4 py-3 text-right">{peso(t.byKind[k].netFees)}</TableCell>
+                    <TableCell className="px-4 py-3 text-right">{peso(t.byKind[k].platformRevenue)}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
+              </TableBody>
             </AdminTable>
           </ChartCard>
           <ChartCard title="Top destinations and tours" hint="By net booking fees.">

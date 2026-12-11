@@ -17,9 +17,12 @@ import { DriverPhoto } from "./driver-photo";
 import { LateDriverCard } from "./late-driver-card";
 import { TripTrackingCard } from "./trip-tracking-card";
 import { shareSos } from "./sos";
-import { button, card, ErrorNote, FareBreakdown, input, StatusPill, statusKey } from "./tourist-ui";
+import { button, card, ErrorNote, FareBreakdown, StatusPill, statusKey } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { ChatToggle } from "@/features/chat/chat-panel";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const HERO: Record<string, { icon: typeof Search; tone: string; title: string; body: string }> = {
   pending_payment: { icon: CreditCard, tone: "text-warning", title: "Waiting for payment", body: "Pay to send your ride to drivers." },
@@ -171,9 +174,9 @@ export function BookingDetailPage() {
 
           {onTrip ? (
             <section className="rounded-[2rem] border border-danger/20 bg-danger-soft p-6">
-              <button type="button" disabled={sos.pending} onClick={() => void onSos()} className={`${button.danger} w-full`}>
+              <Button type="button" disabled={sos.pending} onClick={() => void onSos()} variant="destructive" size="lg" className="w-full">
                 <Share2 size={18} aria-hidden /> {sos.pending ? "Getting your location…" : "SOS · share my location"}
-              </button>
+              </Button>
               <p className="mt-3 text-center text-sm text-ink">
                 In an emergency call <a href="tel:911" className="font-bold text-danger underline">911</a>.
               </p>
@@ -219,7 +222,7 @@ export function BookingDetailPage() {
               overtime={(booking.overtime?.status === "confirmed" ? booking.overtime.amount : 0) + (booking.extras?.status === "confirmed" ? booking.extras.amount : 0)}
               prepaid={booking.quote.prepaid === true}
               note={false}
-            />
+ />
             {booking.payment && booking.status !== "cancelled" ? (
               <Link href={`/dashboard/bookings/${bookingId}/receipt`} className={`${button.outline} mt-4`}>View receipt</Link>
             ) : null}
@@ -243,9 +246,9 @@ export function BookingDetailPage() {
               ) : null}
               {booking.otherDriver?.allowed ? (
                 <div className="space-y-2">
-                  <button type="button" disabled={changing} onClick={() => void onOtherDriver()} className={`${button.outline} w-full`}>
+                  <Button type="button" disabled={changing} onClick={() => void onOtherDriver()} variant="outline" size="lg" className="w-full">
                     {changing ? "Asking…" : "Ask for a different driver"}
-                  </button>
+                  </Button>
                   <p className="text-xs text-muted">Free, once, until {manilaDateTime(booking.otherDriver.until)}.</p>
                 </div>
               ) : null}
@@ -258,16 +261,16 @@ export function BookingDetailPage() {
               ) : null}
               {(booking.status === "offering" || charterCancel) && (booking.payment?.method === "gcash" || booking.payment?.method === "maya") ? (
                 <label className="flex items-start gap-2 text-sm text-muted">
-                  <input type="checkbox" className="mt-1" checked={refundToCredit} onChange={(e) => setRefundToCredit(e.target.checked)} />
+                  <Checkbox className="mt-1" checked={refundToCredit} onCheckedChange={(checked) => setRefundToCredit(checked === true)} />
                   <span>If I cancel, keep the refund as Kadao credit instead of sending it back to my {booking.payment.method === "maya" ? "Maya" : "GCash"}.</span>
                 </label>
               ) : null}
-              <button type="button" disabled={cancelling} onClick={async () => {
+              <Button type="button" disabled={cancelling} onClick={async () => {
                 if (charterCancel && !charterCancel.free && !(await confirm({ title: "Cancel this ride?", body: `${pesoExact(charterCancel.kept)} is kept (driver and Kadao fee); the rest is refunded.`, confirmLabel: "Cancel ride", danger: true }))) return;
                 void onCancel();
-              }} className={`${button.outline} w-full`}>
+              }} variant="outline" size="lg" className="w-full">
                 {cancelling ? "Cancelling…" : "Cancel booking"}
-              </button>
+              </Button>
               {message ? <p className="text-sm text-muted">{message}</p> : null}
             </section>
           ) : message ? (
@@ -317,8 +320,8 @@ function ExtrasCard({ bookingId, extras }: { bookingId: Id<"bookings">; extras: 
       <p className="mt-1 text-xs text-muted">At the rates shown when you booked, per started hour or km. If you decline, nothing is added.</p>
       {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <button type="button" disabled={pending !== null} onClick={() => answer(false)} className={button.outline}>{pending === "no" ? "…" : "Decline"}</button>
-        <button type="button" disabled={pending !== null} onClick={() => answer(true)} className={button.primary}>{pending === "yes" ? "…" : "Confirm"}</button>
+        <Button type="button" disabled={pending !== null} onClick={() => answer(false)} variant="outline" size="lg">{pending === "no" ? "…" : "Decline"}</Button>
+        <Button type="button" disabled={pending !== null} onClick={() => answer(true)} size="lg">{pending === "yes" ? "…" : "Confirm"}</Button>
       </div>
     </section>
   );
@@ -348,12 +351,12 @@ function OvertimeCard({ bookingId, overtime, cutoff }: { bookingId: Id<"bookings
       <p className="mt-1 text-xs text-muted">Per started hour plus the return fee for far spots. If you decline, nothing is added.</p>
       {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <button type="button" disabled={pending !== null} onClick={() => answer(false)} className={button.outline}>
+        <Button type="button" disabled={pending !== null} onClick={() => answer(false)} variant="outline" size="lg">
           {pending === "no" ? "…" : "Decline"}
-        </button>
-        <button type="button" disabled={pending !== null} onClick={() => answer(true)} className={button.primary}>
+        </Button>
+        <Button type="button" disabled={pending !== null} onClick={() => answer(true)} size="lg">
           {pending === "yes" ? "…" : "Confirm"}
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -384,12 +387,11 @@ function RateTrip({ bookingId, driverName }: { bookingId: Id<"bookings">; driver
       </div>
       <label className="mt-4 block">
         <span className="sr-only">Comment (optional)</span>
-        <textarea value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} placeholder="Anything to add? (optional)" className={`${input} min-h-24 py-3`} />
+        <Textarea value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} placeholder="Anything to add? (optional)" className={`min-h-11 rounded-2xl px-4 min-h-24 py-3`} />
       </label>
       <p className="mt-2 text-xs text-faint">Tips are given in cash to your driver.</p>
       {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
-      <button
-        type="button"
+      <Button type="button"
         disabled={rating === 0 || pending}
         onClick={() => {
           setPending(true);
@@ -398,10 +400,10 @@ function RateTrip({ bookingId, driverName }: { bookingId: Id<"bookings">; driver
             .catch((e: unknown) => setError(errorText(e)))
             .finally(() => setPending(false));
         }}
-        className={`${button.primary} mt-4`}
-      >
+        size="lg" className="mt-4"
+ >
         {pending ? "Sending…" : "Send rating"}
-      </button>
+      </Button>
     </section>
   );
 }

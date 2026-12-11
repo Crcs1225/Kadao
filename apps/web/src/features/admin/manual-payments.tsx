@@ -6,11 +6,15 @@ import { useAction as useConvexAction, useMutation, usePaginatedQuery, useQuery 
 import { FileUp, QrCode } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { Alert, btn, field, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, Pill, Section, TableScroll } from "@/components/ui/console-ui";
 import { UserFacingError } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { useAction } from "./use-action";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Status = "submitted" | "confirmed" | "rejected" | "returned";
 const TABS: { status: Status; label: string }[] = [
@@ -40,51 +44,52 @@ export function ManualPaymentsPanel() {
       <p className="mb-4 text-sm text-muted">
         Open Kadao&apos;s wallet app and find each payment by its reference number. Confirm only when the amount matches. Confirming pays the booking (the driver is dispatched, the place is told); <b>Reject</b> when the money is not there; <b>Send back</b> when it is there but the booking cannot be paid (it then waits under Refunds until you send it).
       </p>
-      <div role="tablist" aria-label="Payment status" className="mb-4 flex flex-wrap gap-2">
-        {TABS.map((tab) => (
-          <button key={tab.status} type="button" role="tab" aria-selected={status === tab.status} onClick={() => setStatus(tab.status)}
-            className={`min-h-9 rounded-full border px-4 text-sm font-bold ${status === tab.status ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>{tab.label}</button>
-        ))}
-      </div>
+      <Tabs value={status} onValueChange={(next) => setStatus(next as typeof status)} className="mb-4">
+        <TabsList aria-label="Payment status" className="h-auto flex-wrap rounded-full bg-cream p-1">
+          {TABS.map((tab) => (
+            <TabsTrigger key={tab.status} value={tab.status} className="h-auto min-h-9 rounded-full px-4 font-bold data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm">{tab.label}</TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       {error ? <div className="mb-3"><Alert>{error}</Alert></div> : null}
       {pageStatus === "LoadingFirstPage" ? <p className="text-sm text-muted">Loading…</p> : results.length === 0 ? (
         <p className="text-sm text-muted">{status === "submitted" ? "Nothing to confirm." : "None yet."}</p>
       ) : (
         <TableScroll label="QR payments">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="text-xs uppercase tracking-wider text-muted">
-              <tr><th className="py-2 pr-3">Sent</th><th className="py-2 pr-3">Customer</th><th className="py-2 pr-3">For</th><th className="py-2 pr-3">Amount</th><th className="py-2 pr-3">Wallet and reference</th><th className="py-2">{status === "submitted" ? "Action" : "Checked"}</th></tr>
-            </thead>
-            <tbody>
+          <Table className="w-full min-w-[760px] text-left text-sm">
+            <TableHeader className="text-xs uppercase tracking-wider text-muted">
+              <TableRow><TableHead className="py-2 pr-3">Sent</TableHead><TableHead className="py-2 pr-3">Customer</TableHead><TableHead className="py-2 pr-3">For</TableHead><TableHead className="py-2 pr-3">Amount</TableHead><TableHead className="py-2 pr-3">Wallet and reference</TableHead><TableHead className="py-2">{status === "submitted" ? "Action" : "Checked"}</TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
               {results.map((row) => (
-                <tr key={row._id} className="border-t border-line align-top">
-                  <td className="py-3 pr-3 whitespace-nowrap">{manilaDateTime(row.submittedAt)}</td>
-                  <td className="py-3 pr-3">{row.customer?.name ?? "Deleted account"}{row.customer?.phone ? <span className="block text-xs text-muted">{row.customer.phone}</span> : null}</td>
-                  <td className="py-3 pr-3">{row.what}</td>
-                  <td className="py-3 pr-3 font-bold tabular-nums">{pesoExact(row.amount)}</td>
-                  <td className="py-3 pr-3">
+                <TableRow key={row._id} className="border-t border-line align-top">
+                  <TableCell className="py-3 pr-3 whitespace-nowrap">{manilaDateTime(row.submittedAt)}</TableCell>
+                  <TableCell className="py-3 pr-3">{row.customer?.name ?? "Deleted account"}{row.customer?.phone ? <span className="block text-xs text-muted">{row.customer.phone}</span> : null}</TableCell>
+                  <TableCell className="py-3 pr-3">{row.what}</TableCell>
+                  <TableCell className="py-3 pr-3 font-bold tabular-nums">{pesoExact(row.amount)}</TableCell>
+                  <TableCell className="py-3 pr-3">
                     <Pill tone={row.method === "gcash" ? "primary" : "success"}>{row.methodName}</Pill>
                     <span className="ml-2 font-mono font-semibold">{row.reference}</span>
                     {row.proofUrl ? <a href={row.proofUrl} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold text-primary underline">View screenshot</a> : null}
-                  </td>
-                  <td className="py-3">
+                  </TableCell>
+                  <TableCell className="py-3">
                     {status === "submitted" ? (
                       rejecting?.id === row._id ? (
                         <form className="grid gap-2" onSubmit={(e) => {
                           e.preventDefault();
                           void run(async () => { await (rejecting.how === "reject" ? reject : sendBack)({ paymentId: row._id, reason }); setRejecting(null); setReason(""); });
                         }}>
-                          <input className={field} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Reason the customer sees" aria-label="Reason" />
+                          <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Reason the customer sees" aria-label="Reason" />
                           <div className="flex gap-2">
-                            <button type="submit" className={btn.danger} disabled={pending || reason.trim().length < 3}>{rejecting.how === "reject" ? "Reject" : "Send back"}</button>
-                            <button type="button" className={btn.outline} onClick={() => setRejecting(null)}>Back</button>
+                            <Button type="submit" variant="destructive" disabled={pending || reason.trim().length < 3}>{rejecting.how === "reject" ? "Reject" : "Send back"}</Button>
+                            <Button type="button" variant="outline" onClick={() => setRejecting(null)}>Back</Button>
                           </div>
                         </form>
                       ) : (
                         <div className="flex flex-wrap gap-2">
-                          <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => confirm({ paymentId: row._id }))}>Confirm</button>
-                          <button type="button" className={btn.outline} disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "reject" }); setReason(""); }}>Reject</button>
-                          <button type="button" className={btn.outline} disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "return" }); setReason(""); }}>Send back</button>
+                          <Button type="button" disabled={pending} onClick={() => void run(() => confirm({ paymentId: row._id }))}>Confirm</Button>
+                          <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "reject" }); setReason(""); }}>Reject</Button>
+                          <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "return" }); setReason(""); }}>Send back</Button>
                         </div>
                       )
                     ) : (
@@ -93,14 +98,14 @@ export function ManualPaymentsPanel() {
                         {row.reason ? <span className="block text-ink">{row.reason}</span> : null}
                       </span>
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </TableScroll>
       )}
-      {pageStatus === "CanLoadMore" ? <button type="button" className={`${btn.outline} mt-4`} onClick={() => loadMore(25)}>Load more</button> : null}
+      {pageStatus === "CanLoadMore" ? <Button type="button" variant="outline" className="mt-4" onClick={() => loadMore(25)}>Load more</Button> : null}
     </Section>
   );
 }
@@ -164,15 +169,15 @@ function QrAccountCard({ method, name, account }: {
           <img src={account.qrUrl} alt={`${name} QR code`} width={128} height={128} className="size-32 rounded-xl border border-line object-contain p-1" />
         ) : <span className="flex size-32 items-center justify-center rounded-xl border border-dashed border-line text-muted"><QrCode size={36} aria-hidden /></span>}
         <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); void run(send); }}>
-          <label className="grid gap-1 text-sm font-semibold">Account name<input className={field} value={accountName} onChange={(e) => setAccountName(e.target.value)} maxLength={80} /></label>
-          <label className="grid gap-1 text-sm font-semibold">Mobile number<input className={field} value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} inputMode="tel" maxLength={20} placeholder="0917 123 4567" /></label>
+          <label className="grid gap-1 text-sm font-semibold">Account name<Input value={accountName} onChange={(e) => setAccountName(e.target.value)} maxLength={80} /></label>
+          <label className="grid gap-1 text-sm font-semibold">Mobile number<Input value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} inputMode="tel" maxLength={20} placeholder="0917 123 4567" /></label>
           <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={`${btn.outline} inline-flex items-center gap-2`} onClick={() => input.current?.click()}>
+            <Button type="button" variant="outline" className="inline-flex items-center gap-2" onClick={() => input.current?.click()}>
               <FileUp size={16} aria-hidden />{file ? file.name.slice(0, 24) : account ? "Replace QR image" : "Choose QR image"}
-            </button>
-            <button type="submit" className={btn.primary} disabled={pending || accountName.trim().length < 2 || accountNumber.trim().length < 7 || (!account && !file)}>{pending ? "Saving…" : "Save"}</button>
-            {account ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => remove({ method }))}>Turn off</button> : null}
+            </Button>
+            <Button type="submit" disabled={pending || accountName.trim().length < 2 || accountNumber.trim().length < 7 || (!account && !file)}>{pending ? "Saving…" : "Save"}</Button>
+            {account ? <Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => remove({ method }))}>Turn off</Button> : null}
           </div>
         </form>
       </div>

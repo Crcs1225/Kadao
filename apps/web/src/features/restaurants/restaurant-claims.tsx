@@ -6,7 +6,7 @@ import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
-import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { useAction } from "@/features/admin/use-action";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
@@ -14,6 +14,10 @@ import { parsePesos } from "@/lib/money-input";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
 
 import { CLAIM_STATUS, PhotoPicker, PhotoStrip, usePhotoUpload } from "./claim-parts";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 type Claim = FunctionReturnType<typeof api.restaurantClaims.inbox>[number];
 
@@ -32,11 +36,11 @@ export function RestaurantClaims() {
       <p className="mb-3 text-sm text-muted">Answer before the time shown. A refund goes back to the customer&apos;s payment method and is taken from your next payout. If you decline or do not answer, the customer can ask Kadao to decide.</p>
       <ul className="space-y-3">{claims.map((c) => <ClaimCard key={c._id} c={c} />)}</ul>
       {decided.results.length ? (
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm font-semibold">Decided claims</summary>
-          <ul className="mt-3 space-y-3">{decided.results.map((c) => <ClaimCard key={c._id} c={c} />)}</ul>
-          <LoadOlder status={decided.status} onLoad={() => decided.loadMore(10)} label="Show older claims" />
-        </details>
+        <Collapsible className="mt-4">
+          <CollapsibleTrigger className="block w-full text-left cursor-pointer text-sm font-semibold">Decided claims</CollapsibleTrigger>
+          <CollapsibleContent><ul className="mt-3 space-y-3">{decided.results.map((c) => <ClaimCard key={c._id} c={c} />)}</ul>
+          <LoadOlder status={decided.status} onLoad={() => decided.loadMore(10)} label="Show older claims" /></CollapsibleContent>
+        </Collapsible>
       ) : null}
     </Section>
   );
@@ -76,9 +80,9 @@ function ClaimCard({ c }: { c: Claim }) {
       {error ? <Alert>{error}</Alert> : null}
       {c.status === "open" && mode === null ? (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={btn.primary} onClick={() => setMode("refund")}>Refund</button>
-          <button type="button" className={btn.outline} onClick={() => setMode("in_person")}>I refunded in person</button>
-          <button type="button" className={btn.outline} onClick={() => setMode("decline")}>Decline</button>
+          <Button type="button" onClick={() => setMode("refund")}>Refund</Button>
+          <Button type="button" variant="outline" onClick={() => setMode("in_person")}>I refunded in person</Button>
+          <Button type="button" variant="outline" onClick={() => setMode("decline")}>Decline</Button>
         </div>
       ) : null}
       {c.status === "open" && mode !== null ? (
@@ -86,23 +90,23 @@ function ClaimCard({ c }: { c: Claim }) {
           {mode === "refund" ? (
             <label className="grid gap-1 text-sm font-semibold">
               Amount to refund (₱)
-              <input className={field} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
               <span className="text-xs font-normal text-muted">Up to {pesoExact(c.amount)}. It goes back to the customer&apos;s {c.paidWith ?? "payment method"}.</span>
             </label>
           ) : null}
           <label className="grid gap-1 text-sm font-semibold">
             {mode === "decline" ? "Why are you declining?" : "Note for the customer (optional)"}
-            <textarea className={`${field} h-20 py-2`} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Textarea className="h-20 py-2" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           <div className="grid gap-1 text-sm font-semibold">
             Your photos (optional, up to 4)
             <PhotoPicker id={`answer-${c._id}`} files={photos} onChange={setPhotos} />
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={mode === "decline" ? btn.danger : btn.primary} disabled={pending || (mode === "decline" && note.trim().length < 3) || (mode === "refund" && (centavos === null || centavos < 1 || centavos > c.amount))} onClick={send}>
+            <Button type="button" variant={mode === "decline" ? "destructive" : "default"} disabled={pending || (mode === "decline" && note.trim().length < 3) || (mode === "refund" && (centavos === null || centavos < 1 || centavos > c.amount))} onClick={send}>
               {pending ? "Sending…" : mode === "refund" ? "Refund the customer" : mode === "in_person" ? "Send" : "Decline the claim"}
-            </button>
-            <button type="button" className={btn.outline} disabled={pending} onClick={() => setMode(null)}>Back</button>
+            </Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setMode(null)}>Back</Button>
           </div>
         </div>
       ) : null}

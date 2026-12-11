@@ -4,6 +4,8 @@ import { Card } from "@/components/ui/card";
 import { DashboardHeading } from "@/components/ui/dashboard";
 
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 export const count = new Intl.NumberFormat("en-PH");
 const colors = ["var(--color-primary)", "var(--color-accent)", "var(--color-warning)", "var(--color-danger)", "var(--color-success)", "var(--color-pink)", "var(--color-muted)"];
@@ -47,29 +49,29 @@ export function BookingTrend({ days }: { days: Day[] }) {
       <div className="flex justify-between text-xs text-muted" aria-hidden="true">
         <span>{days[0]?.date}</span><span>{days.at(-1)?.date}</span>
       </div>
-      <details className="rounded-input border border-line">
-        <summary className="cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily booking counts</summary>
-        <div className="overflow-hidden rounded-b-input border-t border-line">
+      <Collapsible className="rounded-input border border-line">
+        <CollapsibleTrigger className="block w-full text-left cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily booking counts</CollapsibleTrigger>
+        <CollapsibleContent><div className="overflow-hidden rounded-b-input border-t border-line">
           <AdminTable label="Daily booking counts" className="tabular-nums">
-            <thead className={adminTableHeader}>
-              <tr>
-                <th scope="col" className="px-4 py-3">Date</th>
-                <th scope="col" className="w-1/4 px-4 py-3 text-right">Rides</th>
-                <th scope="col" className="w-1/4 px-4 py-3 text-right">Tours</th>
-              </tr>
-            </thead>
-            <tbody className={adminTableRows}>
+            <TableHeader className={adminTableHeader}>
+              <TableRow>
+                <TableHead scope="col" className="px-4 py-3">Date</TableHead>
+                <TableHead scope="col" className="w-1/4 px-4 py-3 text-right">Rides</TableHead>
+                <TableHead scope="col" className="w-1/4 px-4 py-3 text-right">Tours</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className={adminTableRows}>
               {days.map((day) => (
-                <tr key={day.date} className="hover:bg-slate-50">
-                  <th scope="row" className="whitespace-nowrap px-4 py-3 text-left font-semibold"><time dateTime={day.date}>{day.date}</time></th>
-                  <td className="px-4 py-3 text-right">{count.format(day.rides)}</td>
-                  <td className="px-4 py-3 text-right">{count.format(day.tours)}</td>
-                </tr>
+                <TableRow key={day.date} className="hover:bg-slate-50">
+                  <TableHead scope="row" className="whitespace-nowrap px-4 py-3 text-left font-semibold"><time dateTime={day.date}>{day.date}</time></TableHead>
+                  <TableCell className="px-4 py-3 text-right">{count.format(day.rides)}</TableCell>
+                  <TableCell className="px-4 py-3 text-right">{count.format(day.tours)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
+            </TableBody>
           </AdminTable>
-        </div>
-      </details>
+        </div></CollapsibleContent>
+      </Collapsible>
     </>
   );
 }
@@ -188,31 +190,31 @@ export function SalesTrend({ days, format }: { days: SalesDay[]; format: Format 
       <div className="flex justify-between text-xs text-muted" aria-hidden="true">
         <span>{days[0]?.date}</span><span>{days.length > 1 ? days.at(-1)?.date : null}</span>
       </div>
-      <details className="rounded-input border border-line">
-        <summary className="cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily sales</summary>
-        <div className="overflow-hidden rounded-b-input border-t border-line">
+      <Collapsible className="rounded-input border border-line">
+        <CollapsibleTrigger className="block w-full text-left cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily sales</CollapsibleTrigger>
+        <CollapsibleContent><div className="overflow-hidden rounded-b-input border-t border-line">
           <AdminTable label="Daily sales" className="tabular-nums">
-            <thead className={adminTableHeader}>
-              <tr>
-                <th scope="col" className="px-4 py-3">Date</th>
-                <th scope="col" className="px-4 py-3 text-right">Paid bookings</th>
-                <th scope="col" className="px-4 py-3 text-right">Net fees</th>
-                <th scope="col" className="px-4 py-3 text-right">Kadao revenue</th>
-              </tr>
-            </thead>
-            <tbody className={adminTableRows}>
+            <TableHeader className={adminTableHeader}>
+              <TableRow>
+                <TableHead scope="col" className="px-4 py-3">Date</TableHead>
+                <TableHead scope="col" className="px-4 py-3 text-right">Paid bookings</TableHead>
+                <TableHead scope="col" className="px-4 py-3 text-right">Net fees</TableHead>
+                <TableHead scope="col" className="px-4 py-3 text-right">Kadao revenue</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className={adminTableRows}>
               {days.map((day) => (
-                <tr key={day.date} className="hover:bg-slate-50">
-                  <th scope="row" className="whitespace-nowrap px-4 py-3 text-left font-semibold"><time dateTime={day.date}>{day.date}</time></th>
-                  <td className="px-4 py-3 text-right">{count.format(day.bookings)}</td>
-                  <td className="px-4 py-3 text-right">{format(day.netFees)}</td>
-                  <td className="px-4 py-3 text-right">{format(day.platformRevenue)}</td>
-                </tr>
+                <TableRow key={day.date} className="hover:bg-slate-50">
+                  <TableHead scope="row" className="whitespace-nowrap px-4 py-3 text-left font-semibold"><time dateTime={day.date}>{day.date}</time></TableHead>
+                  <TableCell className="px-4 py-3 text-right">{count.format(day.bookings)}</TableCell>
+                  <TableCell className="px-4 py-3 text-right">{format(day.netFees)}</TableCell>
+                  <TableCell className="px-4 py-3 text-right">{format(day.platformRevenue)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
+            </TableBody>
           </AdminTable>
-        </div>
-      </details>
+        </div></CollapsibleContent>
+      </Collapsible>
     </>
   );
 }

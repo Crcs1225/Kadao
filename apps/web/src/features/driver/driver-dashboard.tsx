@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/card";
 import { ContactButtons } from "@/components/ui/contact-buttons";
 import { DashboardColumns, dashboardCard } from "@/components/ui/dashboard";
 
-import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
+import { card, ErrorNote } from "@/features/tourist/tourist-ui";
 import { chime } from "@/lib/chime";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
@@ -28,6 +28,8 @@ import { DriverTripMap } from "./driver-trip-map";
 import { Loading, PageLoading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHome>>>;
 type Trip = Omit<NonNullable<Home["trip"]>, "codeCheck">;
@@ -115,16 +117,16 @@ function DriverHome() {
               {home.checkedIn ? (
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-muted">Ride offers arrive here in turn; no need to refresh. Booked rides still reach you when you are offline.</p>
-                  <button type="button" disabled={busy !== null} onClick={() => void run("out", () => checkOut({}))} className={button.outline}>
+                  <Button type="button" disabled={busy !== null} onClick={() => void run("out", () => checkOut({}))} variant="outline" size="lg">
                     <Power size={16} aria-hidden /> {busy === "out" ? "Going offline…" : "Go offline"}
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-muted">Go online when you are ready to drive. Rides due soon are offered to online drivers in turn; booked rides reach you either way.</p>
-                  <button type="button" disabled={busy !== null} onClick={() => void run("in", () => goOnline({}))} className={button.primary}>
+                  <Button type="button" disabled={busy !== null} onClick={() => void run("in", () => goOnline({}))} size="lg">
                     <Power size={16} aria-hidden /> {busy === "in" ? "Going online…" : "Go online"}
-                  </button>
+                  </Button>
                 </div>
               )}
             </section>
@@ -352,13 +354,13 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
         </div>
         {error ? <div className="mb-4"><ErrorNote>{error}</ErrorNote></div> : null}
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-          <button type="button" disabled={!open || busy !== null} onClick={() => answer(true)} className={`${button.primary} min-h-14 rounded-2xl`}>
+          <Button type="button" disabled={!open || busy !== null} onClick={() => answer(true)} size="lg" className="min-h-14 rounded-2xl">
             <CircleCheck size={20} aria-hidden /> {busy === "accept" ? "Accepting..." : "Accept Offer"}
-          </button>
-          <button type="button" disabled={!open || busy !== null} onClick={() => answer(false)} className={`${button.outline} min-h-14 rounded-2xl ${skipsLeft > 0 ? "border-transparent bg-cream text-primary" : ""}`}>
+          </Button>
+          <Button type="button" disabled={!open || busy !== null} onClick={() => answer(false)} variant="outline" size="lg" className={`min-h-14 rounded-2xl ${skipsLeft > 0 ? "border-transparent bg-cream text-primary" : ""}`}>
             <CircleX size={18} aria-hidden />
             <span>{busy === "decline" ? "Saving..." : offer.advance ? "Decline" : skipsLeft > 0 ? "Skip" : "Decline"}<span className="block text-[10px] font-semibold">{offer.advance ? "Keeps your turn" : skipsLeft > 0 ? `${skipsLeft} left` : "Moves you to the back"}</span></span>
-          </button>
+          </Button>
         </div>
       </div>
     </section>
@@ -413,10 +415,10 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
       {!finishOnly && trip.status === "accepted" ? (
         trip.arrivedAt !== null
           ? <p role="status" className="mt-3 flex items-center gap-2 text-sm font-bold text-success"><CircleCheck size={16} aria-hidden /> {trip.touristFirstName} was told you arrived ({manilaDateTime(trip.arrivedAt)}).</p>
-          : <button type="button" disabled={busy !== null} className={`${button.outline} mt-3 w-full`}
+          : <Button type="button" disabled={busy !== null} variant="outline" size="lg" className="mt-3 w-full"
               onClick={() => void act("arrived", () => markArrived({ bookingId: trip.bookingId as Id<"bookings"> }))}>
               <MapPin size={16} aria-hidden /> {busy === "arrived" ? "Telling the passenger…" : "I've arrived at the pickup"}
-            </button>
+            </Button>
       ) : null}
       <p className="mt-4 flex items-center gap-3 rounded-2xl bg-success-soft p-4 font-bold text-success">
         <Banknote size={20} aria-hidden /> {trip.prepaid ? (cash > 0 ? `Collect ${pesoExact(cash)} cash for the extras` : `Paid online: Kadao pays you ${pesoExact(trip.feeShare)}. Collect nothing.`) : `Collect ${pesoExact(cash)} cash at the end`}
@@ -440,18 +442,18 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
               setCode("");
             });
           }}
-        >
+ >
           <label className="min-w-56 flex-1">
             <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-muted">Tourist&apos;s trip code</span>
             <span className="relative block">
               <Hash size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
-              <input className={`${input} pl-10 uppercase`} placeholder="e.g. BLN-7K2Q" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+              <Input className={`min-h-11 rounded-2xl px-4 pl-10 uppercase`} placeholder="e.g. BLN-7K2Q" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
             </span>
           </label>
-          <button type="submit" disabled={busy !== null || code.trim().length < 4} className={button.primary}>
+          <Button type="submit" disabled={busy !== null || code.trim().length < 4} size="lg">
             {busy === "start" ? "Starting…" : "Start trip"}
-          </button>
-          <button type="button" disabled={busy !== null} className={button.outline} onClick={async () => {
+          </Button>
+          <Button type="button" disabled={busy !== null} variant="outline" size="lg" onClick={async () => {
             if (!(await confirm({ title: "Mark the passenger as a no-show?", body: `You can do this at the pickup, ${noShowWait} minutes after the pickup time. Kadao checks your location.`, confirmLabel: "Mark no-show" }))) return;
             void act("no_show", async () => {
               if (!navigator.geolocation) throw new Error("Location is unavailable.");
@@ -460,21 +462,20 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
               });
               await markNoShow({ bookingId: trip.bookingId as Id<"bookings">, lat: coords.latitude, lng: coords.longitude });
             });
-          }}>{busy === "no_show" ? "Saving..." : "Mark no-show"}</button>
-          <button type="button" disabled={busy !== null} className={button.outline} onClick={async () => {
+          }}>{busy === "no_show" ? "Saving..." : "Mark no-show"}</Button>
+          <Button type="button" disabled={busy !== null} variant="outline" size="lg" onClick={async () => {
             if (!(await confirm({ title: "Give this trip back?", body: "It goes to another driver and counts as a cancel on your record.", confirmLabel: "Give the trip back", danger: true }))) return;
             void act("cancel", () => cancelTrip({ bookingId: trip.bookingId as Id<"bookings"> }));
-          }}>{busy === "cancel" ? "Giving back..." : "I can't make this pickup"}</button>
+          }}>{busy === "cancel" ? "Giving back..." : "I can't make this pickup"}</Button>
         </form>
       ) : (
-        <button
-          type="button"
+        <Button type="button"
           disabled={busy !== null}
           onClick={() => void act("end", () => endTrip({ bookingId: trip.bookingId as Id<"bookings">, clientEventId: `${trip.bookingId}:end`, cashShown: cash }))}
-          className={`${button.primary} mt-5 w-full`}
-        >
+          size="lg" className="mt-5 w-full"
+ >
           {busy === "end" ? "Ending…" : cash > 0 ? `End trip · ${pesoExact(cash)} received` : "End trip"}
-        </button>
+        </Button>
       )}
     </section>
   );
@@ -502,12 +503,12 @@ function UpcomingRides({ rides }: { rides: Home["upcoming"] }) {
               <p className="text-muted">{r.touristFirstName} · {r.pickup}{r.destinationName ? ` to ${r.destinationName}` : ""}</p>
               <p className="text-muted">Kadao pays you {pesoExact(r.feeShare)}</p>
             </div>
-            <button type="button" className={button.outline} disabled={busy !== null} onClick={async () => {
+            <Button type="button" variant="outline" size="lg" disabled={busy !== null} onClick={async () => {
               if (!(await confirm({ title: "Give this booked ride back?", body: "It goes to another driver. Close to pickup it counts as a cancel on your record.", confirmLabel: "Give it back", danger: true }))) return;
               setBusy(r.bookingId);
               setError(null);
               try { await cancelTrip({ bookingId: r.bookingId as Id<"bookings"> }); } catch (e) { setError(errorText(e)); } finally { setBusy(null); }
-            }}>{busy === r.bookingId ? "Giving back…" : "Give back"}</button>
+            }}>{busy === r.bookingId ? "Giving back…" : "Give back"}</Button>
           </li>
         ))}
       </ul>
@@ -541,9 +542,9 @@ function ExtrasControls({ bookingId, tripType, extras, rates }: { bookingId: Id<
     return (
       <div className="mt-4 space-y-2">
         {extras?.status === "declined" ? <p className="text-sm text-danger">The passenger declined the extras.</p> : null}
-        <button type="button" onClick={() => setOpen(true)} className={button.outline}>
+        <Button type="button" onClick={() => setOpen(true)} variant="outline" size="lg">
           <Clock size={16} aria-hidden /> {twoWay ? "Ask for waiting time" : "Ask for overtime or extra km"}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -560,20 +561,20 @@ function ExtrasControls({ bookingId, tripType, extras, rates }: { bookingId: Id<
     }}>
       <label className="grid gap-1 text-sm font-semibold text-ink">
         {twoWay ? `Minutes waited past the free ${rates.waitingFreeMinutes ?? 0} min` : "Minutes past the package"}
-        <input className={input} type="number" min="0" max="720" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+        <Input className="min-h-11 rounded-2xl px-4" type="number" min="0" max="720" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
         <span className="text-xs font-normal text-muted">{pesoExact((twoWay ? rates.waitingPerHour : rates.overtimePerHour) ?? 0)} per started hour</span>
       </label>
       {twoWay ? null : (
         <label className="grid gap-1 text-sm font-semibold text-ink">
           Kilometres past the included {rates.includedKm ?? 0} km
-          <input className={input} type="number" min="0" max="300" step="0.1" inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} />
+          <Input className="min-h-11 rounded-2xl px-4" type="number" min="0" max="300" step="0.1" inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} />
           <span className="text-xs font-normal text-muted">{pesoExact(rates.extraKm ?? 0)} per started km</span>
         </label>
       )}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       <div className="flex gap-2">
-        <button type="button" onClick={() => setOpen(false)} className={button.outline}>Cancel</button>
-        <button type="submit" disabled={pending} className={button.primary}>{pending ? "Sending…" : "Ask the passenger"}</button>
+        <Button type="button" onClick={() => setOpen(false)} variant="outline" size="lg">Cancel</Button>
+        <Button type="submit" disabled={pending} size="lg">{pending ? "Sending…" : "Ask the passenger"}</Button>
       </div>
     </form>
   );
@@ -603,9 +604,9 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<"book
     return (
       <div className="mt-4 space-y-2">
         {overtime?.status === "declined" ? <p className="text-sm text-danger">The tourist declined the extra time. Finish by {cutoff}.</p> : null}
-        <button type="button" onClick={() => setOpen(true)} className={button.outline}>
+        <Button type="button" onClick={() => setOpen(true)} variant="outline" size="lg">
           <Clock size={16} aria-hidden /> Add time / one more stop
-        </button>
+        </Button>
       </div>
     );
   }
@@ -622,14 +623,13 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<"book
           ))}
         </div>
       </fieldset>
-      <input className={input} placeholder="Extra stop (optional)" maxLength={80} value={stop} onChange={(e) => setStop(e.target.value)} />
+      <Input className="min-h-11 rounded-2xl px-4" placeholder="Extra stop (optional)" maxLength={80} value={stop} onChange={(e) => setStop(e.target.value)} />
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       <div className="flex gap-2">
-        <button type="button" onClick={() => setOpen(false)} className={button.outline}>
+        <Button type="button" onClick={() => setOpen(false)} variant="outline" size="lg">
           Cancel
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button type="button"
           disabled={pending}
           onClick={() => {
             setPending(true);
@@ -639,10 +639,10 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<"book
               .catch((e: unknown) => setError(errorText(e)))
               .finally(() => setPending(false));
           }}
-          className={button.primary}
-        >
+          size="lg"
+ >
           {pending ? "Sending…" : "Ask the tourist"}
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@
 import { ExternalLink, MapPin, Search } from "lucide-react";
 import { useState } from "react";
 
-import { input } from "./tourist-ui";
+import { Input } from "@/components/ui/input";
 
 export type RideSearchPlace = { id: string; name: string; kind: string };
 
@@ -34,7 +34,7 @@ export function RidePlacePicker({ label, places, selected, onSelect, onSearch, a
         {label}
         <span className="relative block">
           <Search size={18} className="pointer-events-none absolute left-3 top-3.5 text-muted" aria-hidden />
-          <input type="search" className={`${input} pl-10`} value={selected?.name ?? search} maxLength={120}
+          <Input type="search" className={`min-h-11 rounded-2xl px-4 pl-10`} value={selected?.name ?? search} maxLength={120}
             placeholder="Search a restaurant, hotel, resort, or landmark"
             onFocus={onSearch}
             onChange={(event) => { setSearch(event.target.value); onSelect(""); }} />

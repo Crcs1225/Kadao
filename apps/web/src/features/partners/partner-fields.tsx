@@ -3,8 +3,10 @@
 import { PARTNER_FORMS, type PartnerKind } from "@kadao/core";
 import { useId } from "react";
 
-import { input } from "@/features/tourist/tourist-ui";
 import { manilaToday } from "@/lib/format";
+import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
 
 /** The questions of one kind of partner (packages/core partners.ts), with what is wrong under each. */
 export function PartnerFields({ kind, values, problems, onChange }: { kind: PartnerKind; values: Record<string, string>; problems: Record<string, string>; onChange: (key: string, value: string) => void }) {
@@ -19,14 +21,14 @@ export function PartnerFields({ kind, values, problems, onChange }: { kind: Part
         return (
           <div key={f.key} className={f.type === "long" ? "sm:col-span-2" : undefined}>
             <label htmlFor={common.id} className="mb-1 block text-sm font-semibold text-ink">{f.label}{f.optional ? <span className="font-normal text-muted"> (optional)</span> : null}</label>
-            {f.type === "long" ? <textarea {...common} className={`${input} h-28 py-3`} maxLength={f.max} placeholder={f.hint} />
+            {f.type === "long" ? <Textarea {...common} className={`min-h-11 rounded-2xl px-4 h-28 py-3`} maxLength={f.max} placeholder={f.hint} />
               : f.type === "choice" ? (
-                <select {...common} className={input}>
+                <NativeSelect {...common} className="min-h-11 rounded-2xl px-4">
                   <option value="">Choose</option>
                   {f.choices!.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                </select>
+                </NativeSelect>
               ) : (
-                <input {...common} className={input} placeholder={f.hint} type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
+                <Input {...common} className="min-h-11 rounded-2xl px-4" placeholder={f.hint} type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
                   {...(f.type === "date" ? { min: manilaToday() } : f.type === "number" ? { min: f.min, max: f.max } : f.type === "pesos" ? { inputMode: "decimal" as const, maxLength: 10 } : { maxLength: f.max })} />
               )}
             {f.key in problems ? <p id={`${id}-${f.key}-problem`} className="mt-1 text-xs text-danger">{problems[f.key]}</p> : null}

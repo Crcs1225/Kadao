@@ -8,7 +8,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
 import { CancelWithReason } from "@/components/ui/cancel-with-reason";
-import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { Alert, btn, Pill, Section } from "@/components/ui/console-ui";
 import { fareCentavos } from "@/features/admin/money-input";
 import { useAction } from "@/features/admin/use-action";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
@@ -19,6 +19,11 @@ import { pinMapsUrl } from "@/lib/maps";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { RestaurantClaims } from "./restaurant-claims";
 import { ChatToggle } from "@/features/chat/chat-panel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { Choice, Choices } from "@/components/ui/choices";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.inboxPage>["page"][number];
 type EventRow = FunctionReturnType<typeof api.restaurantEvents.inboxPage>["page"][number];
@@ -54,11 +59,11 @@ function RestaurantOrdersContent() {
     <RestaurantClaims />
     <Section title="Pre-orders">
       <p className="mb-3 text-sm text-muted">Customers pay the whole order online; the money is held for you and released when you mark the order served (or no-show once cooking started). Move each order through preparing, cooking and ready: the customer sees every step and can cancel only until you start cooking. Declining or not answering in time refunds the customer in full.</p>
-      <div role="group" aria-label="Order status" className="mb-4 flex flex-wrap gap-2">
+      <Choices value={String(group)} aria-label="Order status" className="mb-4 flex flex-wrap gap-2">
         {GROUPS.map((g) => (
-          <button key={g.id} type="button" aria-pressed={group === g.id} onClick={() => setGroup(g.id)} className={group === g.id ? btn.primary : btn.outline}>{g.label} ({count(g.id)})</button>
+          <Choice key={g.id} value={String(g.id)} onClick={() => setGroup(g.id)}>{g.label} ({count(g.id)})</Choice>
         ))}
-      </div>
+      </Choices>
       {status === "LoadingFirstPage" ? <Loading /> : shown.length === 0 ? <p className="text-sm text-muted">No orders here.</p> : (
         <ul className="space-y-3">{shown.map((o) => <OrderCard key={o._id} o={o} />)}</ul>
       )}
@@ -107,33 +112,33 @@ function OrderCard({ o }: { o: Order }) {
       <div className="mt-3 flex flex-wrap gap-2">
         {o.status === "requested" && !declining ? (
           <>
-            <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => respond({ orderId: o._id, accept: true }))}>Accept</button>
-            <button type="button" className={btn.outline} disabled={pending} onClick={() => setDeclining(true)}>Decline</button>
+            <Button type="button" disabled={pending} onClick={() => void run(() => respond({ orderId: o._id, accept: true }))}>Accept</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setDeclining(true)}>Decline</Button>
           </>
         ) : null}
         {declining ? (
           <div className="w-full space-y-2">
-            <input className={field} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Reason shown to the customer, e.g. fully booked" autoFocus />
+            <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Reason shown to the customer, e.g. fully booked" autoFocus />
             <div className="flex gap-2">
-              <button type="button" className={btn.danger} disabled={pending || reason.trim().length < 3} onClick={() => void run(async () => { await respond({ orderId: o._id, accept: false, reason }); setDeclining(false); })}>Decline and refund</button>
-              <button type="button" className={btn.outline} disabled={pending} onClick={() => setDeclining(false)}>Back</button>
+              <Button type="button" variant="destructive" disabled={pending || reason.trim().length < 3} onClick={() => void run(async () => { await respond({ orderId: o._id, accept: false, reason }); setDeclining(false); })}>Decline and refund</Button>
+              <Button type="button" variant="outline" disabled={pending} onClick={() => setDeclining(false)}>Back</Button>
             </div>
           </div>
         ) : null}
         {o.next === "out_for_delivery" ? (
           <span className="flex w-full flex-wrap items-center gap-2">
-            <select className={`${field} w-auto min-w-48`} value={riderId} onChange={(e) => setRiderId(e.target.value)} aria-label="Rider for this delivery">
+            <NativeSelect wrapperClassName="w-auto min-w-48" value={riderId} onChange={(e) => setRiderId(e.target.value)} aria-label="Rider for this delivery">
               <option value="">Choose a rider…</option>
               {riders.filter((r) => r.active).map((r) => <option key={r._id} value={r._id}>{r.name} · {r.plate}</option>)}
-            </select>
-            <button type="button" className={btn.primary} disabled={pending || !riderId} onClick={() => void run(() => advance({ orderId: o._id, riderId: riderId as Id<"restaurantRiders"> }))}>Send out for delivery</button>
+            </NativeSelect>
+            <Button type="button" disabled={pending || !riderId} onClick={() => void run(() => advance({ orderId: o._id, riderId: riderId as Id<"restaurantRiders"> }))}>Send out for delivery</Button>
           </span>
         ) : o.next === "cooking" && !canStartCooking(visit, now, cookWindowMs) ? (
           <span className="text-sm text-muted">Cooking can start from {manilaDateTime(cookFrom)}. Until then the customer can still cancel.</span>
-        ) : o.next ? <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => advance({ orderId: o._id }))}>{NEXT_LABEL[o.next] ?? "Next step"}</button> : null}
+        ) : o.next ? <Button type="button" disabled={pending} onClick={() => void run(() => advance({ orderId: o._id }))}>{NEXT_LABEL[o.next] ?? "Next step"}</Button> : null}
         {o.status === "out_for_delivery" && o.riderToken ? <RiderLink o={o} token={o.riderToken} /> : null}
-        {o.status === "ready" || o.status === "out_for_delivery" ? <button type="button" className={btn.soft} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "served" }))}>{{ dine_in: "Served", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment]}</button> : null}
-        {(o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") && canRecordNoShow(visit, now, graceMs) ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</button> : null}
+        {o.status === "ready" || o.status === "out_for_delivery" ? <Button type="button" variant="soft" disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "served" }))}>{{ dine_in: "Served", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment]}</Button> : null}
+        {(o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") && canRecordNoShow(visit, now, graceMs) ? <Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</Button> : null}
         {(o.status === "cooking" || o.status === "ready") && !canRecordNoShow(visit, now, graceMs) ? <span className="text-xs text-muted">&ldquo;Customer did not come&rdquo; is available from {manilaDateTime(noShowFrom)}.</span> : null}
       </div>
       {(GROUPS[1].statuses as readonly string[]).includes(o.status) ? (
@@ -157,8 +162,8 @@ export function RestaurantEvents() {
   return (
     <Section title="Event inquiries">
       <div role="group" aria-label="Inquiry status" className="mb-4 flex flex-wrap gap-2">
-        <button type="button" aria-pressed={open} onClick={() => setOpen(true)} className={open ? btn.primary : btn.outline}>New ({waiting})</button>
-        <button type="button" aria-pressed={!open} onClick={() => setOpen(false)} className={!open ? btn.primary : btn.outline}>Answered</button>
+        <Button type="button" aria-pressed={open} onClick={() => setOpen(true)} variant={open ? "default" : "outline"}>New ({waiting})</Button>
+        <Button type="button" aria-pressed={!open} onClick={() => setOpen(false)} variant={!open ? "default" : "outline"}>Answered</Button>
       </div>
       {status === "LoadingFirstPage" ? <Loading /> : shown.length === 0 ? <p className="text-sm text-muted">No inquiries here.</p> : (
         <ul className="space-y-3">{shown.map((e) => <EventCard key={e._id} e={e} />)}</ul>
@@ -199,33 +204,33 @@ function EventCard({ e }: { e: EventRow }) {
       {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
       {e.status === "requested" ? (
         <div className="mt-3 space-y-2">
-          <textarea className={`${field} h-20 py-2`} value={reply} maxLength={1000} onChange={(ev) => setReply(ev.target.value)} placeholder="Your terms (package, price per head) or why you cannot host it" />
+          <Textarea className="h-20 py-2" value={reply} maxLength={1000} onChange={(ev) => setReply(ev.target.value)} placeholder="Your terms (package, price per head) or why you cannot host it" />
           <label className="block text-sm font-semibold text-ink">Deposit paid in Kadao (₱, optional)
-            <input className={`${field} mt-1 max-w-40`} inputMode="decimal" value={depositText} placeholder="0" onChange={(ev) => setDepositText(ev.target.value)} />
+            <Input className="mt-1 max-w-40" inputMode="decimal" value={depositText} placeholder="0" onChange={(ev) => setDepositText(ev.target.value)} />
             <span className="mt-1 block text-xs font-normal text-muted">The customer pays it online with Kadao&apos;s booking fee on top. It is released to you once the event is done.</span>
           </label>
           {deposit === null ? <p className="text-sm text-danger">Enter the deposit in pesos, e.g. 5000.</p> : null}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={btn.primary} disabled={pending || reply.trim().length < 3 || deposit === null} onClick={() => void run(() => answer({ eventId: e._id, accept: true, reply, deposit: deposit ?? 0 }))}>Accept{deposit ? ` with ${pesoExact(deposit)} deposit` : ""}</button>
-            <button type="button" className={btn.outline} disabled={pending || reply.trim().length < 3} onClick={() => void run(() => answer({ eventId: e._id, accept: false, reply }))}>Decline</button>
+            <Button type="button" disabled={pending || reply.trim().length < 3 || deposit === null} onClick={() => void run(() => answer({ eventId: e._id, accept: true, reply, deposit: deposit ?? 0 }))}>Accept{deposit ? ` with ${pesoExact(deposit)} deposit` : ""}</Button>
+            <Button type="button" variant="outline" disabled={pending || reply.trim().length < 3} onClick={() => void run(() => answer({ eventId: e._id, accept: false, reply }))}>Decline</Button>
           </div>
         </div>
       ) : null}
       {e.status === "accepted" && !e.completedAt ? (
         <div className="mt-3 space-y-2">
           <div className="flex flex-wrap gap-2">
-            {e.date <= today ? <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => complete({ eventId: e._id }))}>Mark event done</button> : null}
-            {!cancelling ? <button type="button" className={btn.outline} disabled={pending} onClick={() => setCancelling(true)}>Cancel event</button> : null}
+            {e.date <= today ? <Button type="button" disabled={pending} onClick={() => void run(() => complete({ eventId: e._id }))}>Mark event done</Button> : null}
+            {!cancelling ? <Button type="button" variant="outline" disabled={pending} onClick={() => setCancelling(true)}>Cancel event</Button> : null}
           </div>
           {cancelling ? (
             <div className="space-y-2">
               <label className="block text-sm font-semibold text-ink">Why you cancel (the customer sees this)
-                <input className={`${field} mt-1`} maxLength={500} value={reason} onChange={(ev) => setReason(ev.target.value)} />
+                <Input className="mt-1" maxLength={500} value={reason} onChange={(ev) => setReason(ev.target.value)} />
               </label>
               {e.payment ? <p className="text-xs text-muted">The customer gets the deposit and Kadao&apos;s fee back in full.</p> : null}
               <div className="flex gap-2">
-                <button type="button" className={btn.danger} disabled={pending || reason.trim().length < 3} onClick={() => void run(async () => { await cancelByPlace({ eventId: e._id, reason }); setCancelling(false); })}>Cancel the event</button>
-                <button type="button" className={btn.outline} onClick={() => setCancelling(false)}>Back</button>
+                <Button type="button" variant="destructive" disabled={pending || reason.trim().length < 3} onClick={() => void run(async () => { await cancelByPlace({ eventId: e._id, reason }); setCancelling(false); })}>Cancel the event</Button>
+                <Button type="button" variant="outline" onClick={() => setCancelling(false)}>Back</Button>
               </div>
             </div>
           ) : null}
@@ -247,7 +252,7 @@ function RiderLink({ o, token }: { o: Order; token: string }) {
       <p className="font-semibold text-ink">Out with {o.rider?.name ?? "your rider"}{o.rider?.location ? " · sharing location" : " · not sharing location yet"}</p>
       <p className="mt-1 break-all text-xs text-muted">{url}</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" className={btn.outline} onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true)); }}>{copied ? "Copied" : "Copy rider link"}</button>
+        <Button type="button" variant="outline" onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true)); }}>{copied ? "Copied" : "Copy rider link"}</Button>
         <a className={btn.outline} href={sms}>Text it to the rider</a>
       </div>
     </div>

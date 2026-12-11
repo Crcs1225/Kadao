@@ -9,10 +9,15 @@ import { useState } from "react";
 import { CancelWithReason } from "@/components/ui/cancel-with-reason";
 import { DashboardColumns } from "@/components/ui/dashboard";
 
-import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
+import { button, card, ErrorNote } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { PageLoading } from "@/components/ui/loading";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 type Dashboard = NonNullable<ReturnType<typeof useQuery<typeof api.guides.dashboard>>>;
 type Booking = Dashboard["requests"][number];
@@ -49,7 +54,7 @@ export function GuideDashboard() {
     <div className="mx-auto max-w-[88rem] space-y-6">
       <header className="grid min-w-0 overflow-hidden rounded-[2rem] border border-line bg-white shadow-soft lg:grid-cols-[1.25fr_1fr]">
         <div className="flex min-w-0 gap-4 p-5 sm:p-7">
-          <div className="grid size-16 shrink-0 place-items-center rounded-3xl bg-primary-soft text-2xl font-extrabold text-primary" aria-hidden>{d.name.trim()[0]}</div>
+          <Avatar aria-hidden className="size-16 shrink-0 rounded-3xl"><AvatarFallback className="rounded-3xl bg-primary-soft text-2xl font-extrabold text-primary">{d.name.trim()[0]}</AvatarFallback></Avatar>
           <div className="min-w-0">
             <h1 className="break-words text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{d.name}</h1>
             <p className="mt-1 text-sm font-semibold text-primary">{d.specialties.join(" / ") || "Local guide"}</p>
@@ -72,11 +77,11 @@ export function GuideDashboard() {
         <section className={`${card} space-y-2`}>
           <label className="flex cursor-pointer items-center justify-between gap-3">
             <span><span className="block text-xs font-semibold text-muted">Current visibility</span><span className="font-bold text-ink">{d.listed ? "Publicly online" : "Hidden from tourists"}</span></span>
-            <input type="checkbox" role="switch" aria-label="Show me to tourists" checked={d.visible} disabled={d.status !== "approved"}
-              onChange={(event) => {
+            <Switch aria-label="Show me to tourists" checked={d.visible} disabled={d.status !== "approved"}
+              onCheckedChange={(checked) => {
                 setError(null);
-                void updateProfile({ bio: d.bio, specialties: d.specialties, rates: d.rates, visible: event.target.checked }).catch((err: unknown) => setError(errorText(err)));
-              }} className="size-5 accent-primary" />
+                void updateProfile({ bio: d.bio, specialties: d.specialties, rates: d.rates, visible: checked === true }).catch((err: unknown) => setError(errorText(err)));
+              }} />
           </label>
         </section>
         <a href="#cert" className={`${card} flex items-center gap-3 hover:border-primary`}>
@@ -160,16 +165,16 @@ function RequestRow({ r }: { r: Booking }) {
       {r.note ? <p className="mt-2 rounded-xl bg-white p-2 text-sm text-ink">&ldquo;{r.note}&rdquo;</p> : null}
       <label className="mt-3 block">
         <span className="sr-only">Plan for the day (optional, sent when you accept)</span>
-        <textarea value={itinerary} maxLength={500} onChange={(e) => setItinerary(e.target.value)} placeholder="Plan for the day (optional, sent when you accept)" className={`${input} min-h-16 py-2`} />
+        <Textarea value={itinerary} maxLength={500} onChange={(e) => setItinerary(e.target.value)} placeholder="Plan for the day (optional, sent when you accept)" className={`min-h-11 rounded-2xl px-4 min-h-16 py-2`} />
       </label>
       {error ? <div className="mt-2"><ErrorNote>{error}</ErrorNote></div> : null}
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" disabled={busy !== null} onClick={() => answer(false)} className={button.outline}>
+        <Button type="button" disabled={busy !== null} onClick={() => answer(false)} variant="outline" size="lg">
           {busy === "no" ? "…" : "Decline"}
-        </button>
-        <button type="button" disabled={busy !== null} onClick={() => answer(true)} className={button.primary}>
+        </Button>
+        <Button type="button" disabled={busy !== null} onClick={() => answer(true)} size="lg">
           {busy === "yes" ? "…" : "Accept"}
-        </button>
+        </Button>
       </div>
     </li>
   );
@@ -198,16 +203,15 @@ function Upcoming({ upcoming, today }: { upcoming: Booking[]; today: string }) {
                 </span>
               </span>
               {b.date <= today ? (
-                <button
-                  type="button"
+                <Button type="button"
                   onClick={() => {
                     setError(null);
                     complete({ guideBookingId: b._id as Id<"guideBookings"> }).catch((e: unknown) => setError(errorText(e)));
                   }}
-                  className={button.primary}
-                >
+                  size="lg"
+ >
                   Mark done · cash received
-                </button>
+                </Button>
               ) : (
                 <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">Upcoming</span>
               )}
@@ -263,7 +267,7 @@ function Calendar({ calendar }: { calendar: Dashboard["calendar"] }) {
             className={`flex h-11 flex-col items-center justify-center rounded-xl font-bold sm:h-12 ${
               c.state === "booked" ? "bg-primary text-white" : c.state === "available" ? "bg-success-soft text-success ring-1 ring-success/40 hover:bg-success/20" : "bg-cream text-muted hover:ring-1 hover:ring-primary/30"
             } ${pending === c.date ? "opacity-50" : ""}`}
-          >
+ >
             {Number(c.date.slice(8))}
           </button>
         ))}
@@ -307,19 +311,18 @@ function ReviewRow({ r }: { r: Dashboard["reviews"][number] }) {
         </p>
       ) : open ? (
         <div className="mt-3 space-y-2">
-          <textarea value={text} maxLength={500} onChange={(e) => setText(e.target.value)} className={`${input} min-h-16 py-2`} aria-label="Your reply" />
+          <Textarea value={text} maxLength={500} onChange={(e) => setText(e.target.value)} className={`min-h-11 rounded-2xl px-4 min-h-16 py-2`} aria-label="Your reply" />
           {error ? <ErrorNote>{error}</ErrorNote> : null}
-          <button
-            type="button"
+          <Button type="button"
             disabled={!text.trim()}
             onClick={() => {
               setError(null);
               reply({ reviewId: r._id as Id<"guideReviews">, reply: text }).catch((e: unknown) => setError(errorText(e)));
             }}
-            className={button.primary}
-          >
+            size="lg"
+ >
             Send reply
-          </button>
+          </Button>
         </div>
       ) : (
         <button type="button" onClick={() => setOpen(true)} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">
@@ -373,14 +376,14 @@ function Certificate({ certificate, valid, status }: { certificate: Dashboard["c
             .catch((err: unknown) => setError(errorText(err)))
             .finally(() => setPending(false));
         }}
-      >
+ >
         <p className="text-xs font-bold uppercase tracking-widest text-muted">{certificate ? "Renewed certificate" : "Add your certificate"}</p>
-        <input className={input} placeholder="Certificate number" value={number} maxLength={40} onChange={(e) => setNumber(e.target.value)} aria-label="Certificate number" />
-        <input className={input} type="date" value={expiresOn} min={manilaToday()} onChange={(e) => setExpiresOn(e.target.value)} aria-label="Expiry date" />
+        <Input className="min-h-11 rounded-2xl px-4" placeholder="Certificate number" value={number} maxLength={40} onChange={(e) => setNumber(e.target.value)} aria-label="Certificate number" />
+        <Input className="min-h-11 rounded-2xl px-4" type="date" value={expiresOn} min={manilaToday()} onChange={(e) => setExpiresOn(e.target.value)} aria-label="Expiry date" />
         {error ? <ErrorNote>{error}</ErrorNote> : null}
-        <button type="submit" disabled={pending || number.trim().length < 3 || !expiresOn} className={`${button.outline} w-full`}>
+        <Button type="submit" disabled={pending || number.trim().length < 3 || !expiresOn} variant="outline" size="lg" className="w-full">
           {pending ? "Sending…" : "Send to the admin"}
-        </button>
+        </Button>
         <p className="text-xs text-muted">The admin checks it with the LGU tourism office before you are listed.</p>
       </form>
     </section>
@@ -414,14 +417,14 @@ function ProfileEditor({ bio, specialties, rates, visible }: Pick<Dashboard, "bi
             .then(() => setState({ pending: false, error: null, saved: true }))
             .catch((err: unknown) => setState({ pending: false, error: errorText(err), saved: false }));
         }}
-      >
+ >
         <label className="block">
           <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">About you</span>
-          <textarea className={`${input} min-h-24 py-2`} maxLength={500} value={form.bio} onChange={(e) => set({ bio: e.target.value })} />
+          <Textarea className={`min-h-11 rounded-2xl px-4 min-h-24 py-2`} maxLength={500} value={form.bio} onChange={(e) => set({ bio: e.target.value })} />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">Specialties (comma-separated, up to 5)</span>
-          <input className={input} value={form.specialties} onChange={(e) => set({ specialties: e.target.value })} />
+          <Input className="min-h-11 rounded-2xl px-4" value={form.specialties} onChange={(e) => set({ specialties: e.target.value })} />
         </label>
         <div className="grid gap-3">
           <RateField label="Guiding per hour (₱)" value={form.hourly} onChange={(hourly) => set({ hourly })} required />
@@ -433,9 +436,9 @@ function ProfileEditor({ bio, specialties, rates, visible }: Pick<Dashboard, "bi
         </p>
         {state.error ? <ErrorNote>{state.error}</ErrorNote> : null}
         {state.saved ? <p className="text-sm font-semibold text-success">Saved.</p> : null}
-        <button type="submit" disabled={state.pending} className={`${button.primary} w-full`}>
+        <Button type="submit" disabled={state.pending} size="lg" className="w-full">
           {state.pending ? "Saving…" : "Save profile"}
-        </button>
+        </Button>
       </form>
     </section>
   );
@@ -445,7 +448,7 @@ function RateField({ label, value, onChange, required }: { label: string; value:
   return (
     <label className="block">
       <span className="mb-1 block text-xs font-semibold text-muted">{label}</span>
-      <input className={input} type="number" min="1" step="1" inputMode="numeric" required={required} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Input className="min-h-11 rounded-2xl px-4" type="number" min="1" step="1" inputMode="numeric" required={required} value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }

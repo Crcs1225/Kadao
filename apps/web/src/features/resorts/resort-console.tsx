@@ -1,6 +1,6 @@
 "use client";
 
-import { dialogActions, dialogContent } from "@/components/ui/dialog-styles";
+import { dialogActions } from "@/components/ui/dialog-styles";
 
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -10,7 +10,7 @@ import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { BedDouble, Camera, MapPin, Plus, ShieldCheck, X } from "lucide-react";
 
 import { DashboardColumns, DashboardMetric } from "@/components/ui/dashboard";
-import { Alert, btn, field, PageHeader, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, PageHeader, Pill, Section, TableScroll } from "@/components/ui/console-ui";
 import { CancelWithReason } from "@/components/ui/cancel-with-reason";
 import { Badge } from "@/components/ui/badge";
 import { Loading, PageLoading } from "@/components/ui/loading";
@@ -25,6 +25,12 @@ import { ResortLocationForm } from "./resort-location-form";
 import { ResortReviews } from "./resort-reviews";
 import { StayOwnerTools } from "./stay-owner-tools";
 import { ChatToggle } from "@/features/chat/chat-panel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { Modal, type ModalHandle } from "@/components/ui/modal";
 
 export type ResortSection = "bookings" | "calendar" | "rooms" | "reviews" | "listing";
 
@@ -64,7 +70,7 @@ type Dashboard = FunctionReturnType<typeof api.resorts.dashboard>;
 
 function ListingPage({ d }: { d: Dashboard }) {
   const tier = TIER_PILL[d.resort.tier];
-  const permitDialog = useRef<HTMLDialogElement>(null);
+  const permitDialog = useRef<ModalHandle>(null);
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -73,12 +79,12 @@ function ListingPage({ d }: { d: Dashboard }) {
         <DashboardMetric label="Property photos" value={d.resort.photoCount} hint="In your gallery" icon={<Camera size={20} className="text-primary" aria-hidden />} />
         <DashboardMetric label="Pickup location" value={d.resort.location ? "Set" : "Not set"} hint="Resort entrance" icon={<MapPin size={20} className="text-primary" aria-hidden />} />
       </div>
-      <Section variant="admin" title="Verification" action={<button type="button" className={btn.outline} onClick={() => permitDialog.current?.showModal()}>Manage permit</button>}>
+      <Section variant="admin" title="Verification" action={<Button type="button" variant="outline" onClick={() => permitDialog.current?.showModal()}>Manage permit</Button>}>
         <div className="flex flex-wrap items-center gap-3"><Pill tone={tier.tone}>{tier.label}</Pill><p className="text-sm text-muted">{d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "not specified"}.` : d.resort.permit ? "Business permit in process." : "Add a business permit to enable online bookings."}</p></div>
-        <dialog ref={permitDialog} aria-labelledby="permit-dialog-title" className={`${dialogContent} max-w-2xl`}>
+        <Modal title="" ref={permitDialog} labelledBy="permit-dialog-title" className="max-w-2xl">
           <div className="flex items-center justify-between"><h2 id="permit-dialog-title" className="text-xl font-bold">Business permit</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => permitDialog.current?.close()}><X size={20} aria-hidden /></button></div>
           <PermitUpload />
-        </dialog>
+        </Modal>
       </Section>
       <StayOwnerTools resort={d.resort} rooms={d.rooms} part="listing" />
       <div className="rounded-[2rem] border border-primary/20 bg-primary-soft p-6 sm:p-8">
@@ -153,30 +159,28 @@ function BookingsPage({ d }: { d: Dashboard }) {
                   </div>
                   {r.status === "requested" ? (
                     <span className="flex flex-wrap gap-2 sm:justify-end">
-                      <button disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => respond({ resortBookingId: r._id, confirm: false }))}>
+                      <Button disabled={pending !== null} variant="outline" onClick={() => act(r._id, () => respond({ resortBookingId: r._id, confirm: false }))}>
                         Decline
-                      </button>
-                      <button disabled={pending !== null || r.checkIn < today} className={btn.primary} onClick={() => act(r._id, () => respond({ resortBookingId: r._id, confirm: true }))}>
+                      </Button>
+                      <Button disabled={pending !== null || r.checkIn < today} onClick={() => act(r._id, () => respond({ resortBookingId: r._id, confirm: true }))}>
                         Confirm
-                      </button>
+                      </Button>
                     </span>
                   ) : (
                     <span className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
-                      <input
-                        aria-label={`Reply to ${r.guestFirstName}`}
-                        className={`${field} h-9 min-w-0 flex-1 sm:min-w-64`}
+                      <Input aria-label={`Reply to ${r.guestFirstName}`}
+                        className="h-9 min-w-0 flex-1 sm:min-w-64"
                         maxLength={1000}
                         placeholder="Reply to the guest"
                         value={replies[r._id] ?? ""}
                         onChange={(ev) => setReplies({ ...replies, [r._id]: ev.target.value })}
-                      />
-                      <button
-                        disabled={pending !== null || !(replies[r._id] ?? "").trim()}
-                        className={btn.primary}
+ />
+                      <Button disabled={pending !== null || !(replies[r._id] ?? "").trim()}
+                        
                         onClick={() => act(r._id, () => replyInquiry({ resortBookingId: r._id, reply: replies[r._id] ?? "" }))}
-                      >
+ >
                         Send reply
-                      </button>
+                      </Button>
                     </span>
                   )}
                 </li>
@@ -186,24 +190,24 @@ function BookingsPage({ d }: { d: Dashboard }) {
 
           <Section variant="admin" title="Confirmed stays">
             <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <label className="text-xs font-semibold text-muted">Status<select className={`${field} mt-1`} value={stayStatus} onChange={(event) => setStayStatus(event.target.value)}><option value="all">All stays</option><option value="upcoming">Upcoming or current</option><option value="ready">Ready to complete</option><option value="completed">Completed</option></select></label>
-              <label className="text-xs font-semibold text-muted">Check-in from<input type="date" className={`${field} mt-1`} value={stayFrom} max={stayUntil || undefined} onChange={(event) => setStayFrom(event.target.value)} /></label>
-              <label className="text-xs font-semibold text-muted">Check-in through<input type="date" className={`${field} mt-1`} value={stayUntil} min={stayFrom || undefined} onChange={(event) => setStayUntil(event.target.value)} /></label>
-              <label className="text-xs font-semibold text-muted">Sort loaded stays<select className={`${field} mt-1`} value={staySort} onChange={(event) => setStaySort(event.target.value)}><option value="newest">Latest check-in</option><option value="oldest">Earliest check-in</option></select></label>
+              <label className="text-xs font-semibold text-muted">Status<NativeSelect wrapperClassName="mt-1" value={stayStatus} onChange={(event) => setStayStatus(event.target.value)}><option value="all">All stays</option><option value="upcoming">Upcoming or current</option><option value="ready">Ready to complete</option><option value="completed">Completed</option></NativeSelect></label>
+              <label className="text-xs font-semibold text-muted">Check-in from<Input type="date" className="mt-1" value={stayFrom} max={stayUntil || undefined} onChange={(event) => setStayFrom(event.target.value)} /></label>
+              <label className="text-xs font-semibold text-muted">Check-in through<Input type="date" className="mt-1" value={stayUntil} min={stayFrom || undefined} onChange={(event) => setStayUntil(event.target.value)} /></label>
+              <label className="text-xs font-semibold text-muted">Sort loaded stays<NativeSelect wrapperClassName="mt-1" value={staySort} onChange={(event) => setStaySort(event.target.value)}><option value="newest">Latest check-in</option><option value="oldest">Earliest check-in</option></NativeSelect></label>
             </div>
             <p className="mb-3 text-xs text-muted">Filters and sorting apply to the stays loaded below. Load older stays to include them.</p>
             {confirmedPage.status === "LoadingFirstPage" ? <Loading label="Loading confirmed stays..." /> : visibleStays.length === 0 ? <p className="py-3 text-sm text-muted">No loaded stays match these filters.</p> : (
               <TableScroll label="Confirmed stays">
-                <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted"><tr><th className="px-3 py-3">Guest</th><th className="px-3 py-3">Room</th><th className="px-3 py-3">Check-in</th><th className="px-3 py-3">Check-out</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Action</th></tr></thead>
-                  <tbody className="divide-y divide-line">{visibleStays.map((r) => <tr id={`booking-${r._id}`} key={r._id} className="scroll-mt-24">
-                    <td className="px-3 py-4 font-bold text-ink">{r.guestName ?? r.guestFirstName}{r.depositPaid && <span className="block text-xs font-normal text-success">Deposit paid</span>}{r.guestPhone && <a href={`tel:${r.guestPhone.replace(/[^+0-9]/g, "")}`} className="block text-xs font-normal text-primary">{r.guestPhone}</a>}{r.guestFacebook && <a href={r.guestFacebook} target="_blank" rel="noopener noreferrer" className="block text-xs font-normal text-primary underline">Facebook or Messenger</a>}{!r.isManual ? <div className="mt-2 min-w-72 font-normal"><ChatToggle thread={{ kind: "stay", id: r._id }} label="Message" /></div> : null}</td>
-                    <td className="px-3 py-4">{r.roomName ?? "Room"}</td><td className="whitespace-nowrap px-3 py-4">{r.checkIn}</td><td className="whitespace-nowrap px-3 py-4">{r.checkOut}</td>
-                    <td className="px-3 py-4"><Pill tone={r.completedAt !== null ? "success" : r.checkOut <= today ? "warning" : "primary"}>{r.completedAt !== null ? "Completed" : r.checkOut <= today ? "Ready to complete" : "Confirmed"}</Pill></td>
-                    <td className="px-3 py-4">{r.completedAt !== null ? <span className="text-muted">—</span> : r.checkOut <= today ? <button type="button" disabled={pending !== null} className={btn.outline} onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <button type="button" disabled={pending !== null} className={btn.soft} onClick={() => act(r._id, () => requestPickup({ resortBookingId: r._id }))}>Request a pick-up</button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}
-                      {r.completedAt === null && r.checkIn >= today && !r.pickupBookingId ? <div className="mt-2 font-normal"><CancelWithReason label="Cancel stay" confirmLabel="Cancel this stay" note={r.depositPaid ? "The guest gets the deposit and Kadao's fee back in full." : "The dates open again."} onCancel={(reason) => cancelByPlace({ resortBookingId: r._id, reason })} /></div> : null}</td>
-                  </tr>)}</tbody>
-                </table>
+                <Table className="w-full min-w-[760px] text-left text-sm">
+                  <TableHeader className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted"><TableRow><TableHead className="px-3 py-3">Guest</TableHead><TableHead className="px-3 py-3">Room</TableHead><TableHead className="px-3 py-3">Check-in</TableHead><TableHead className="px-3 py-3">Check-out</TableHead><TableHead className="px-3 py-3">Status</TableHead><TableHead className="px-3 py-3">Action</TableHead></TableRow></TableHeader>
+                  <TableBody className="divide-y divide-line">{visibleStays.map((r) => <TableRow id={`booking-${r._id}`} key={r._id} className="scroll-mt-24">
+                    <TableCell className="px-3 py-4 font-bold text-ink">{r.guestName ?? r.guestFirstName}{r.depositPaid && <span className="block text-xs font-normal text-success">Deposit paid</span>}{r.guestPhone && <a href={`tel:${r.guestPhone.replace(/[^+0-9]/g, "")}`} className="block text-xs font-normal text-primary">{r.guestPhone}</a>}{r.guestFacebook && <a href={r.guestFacebook} target="_blank" rel="noopener noreferrer" className="block text-xs font-normal text-primary underline">Facebook or Messenger</a>}{!r.isManual ? <div className="mt-2 min-w-72 font-normal"><ChatToggle thread={{ kind: "stay", id: r._id }} label="Message" /></div> : null}</TableCell>
+                    <TableCell className="px-3 py-4">{r.roomName ?? "Room"}</TableCell><TableCell className="whitespace-nowrap px-3 py-4">{r.checkIn}</TableCell><TableCell className="whitespace-nowrap px-3 py-4">{r.checkOut}</TableCell>
+                    <TableCell className="px-3 py-4"><Pill tone={r.completedAt !== null ? "success" : r.checkOut <= today ? "warning" : "primary"}>{r.completedAt !== null ? "Completed" : r.checkOut <= today ? "Ready to complete" : "Confirmed"}</Pill></TableCell>
+                    <TableCell className="px-3 py-4">{r.completedAt !== null ? <span className="text-muted">—</span> : r.checkOut <= today ? <Button type="button" disabled={pending !== null} variant="outline" onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</Button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <Button type="button" disabled={pending !== null} variant="soft" onClick={() => act(r._id, () => requestPickup({ resortBookingId: r._id }))}>Request a pick-up</Button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}
+                      {r.completedAt === null && r.checkIn >= today && !r.pickupBookingId ? <div className="mt-2 font-normal"><CancelWithReason label="Cancel stay" confirmLabel="Cancel this stay" note={r.depositPaid ? "The guest gets the deposit and Kadao's fee back in full." : "The dates open again."} onCancel={(reason) => cancelByPlace({ resortBookingId: r._id, reason })} /></div> : null}</TableCell>
+                  </TableRow>)}</TableBody>
+                </Table>
               </TableScroll>
             )}
             <LoadOlder status={confirmedPage.status} onLoad={() => confirmedPage.loadMore(15)} label="Show older stays" />
@@ -254,7 +258,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
 }
 
 function ManualRequest({ rooms }: { rooms: Dashboard["rooms"] }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<ModalHandle>(null);
   const submitting = useRef(false);
   const create = useMutation(api.resorts.manualRequest);
   const [pending, setPending] = useState(false);
@@ -274,20 +278,20 @@ function ManualRequest({ rooms }: { rooms: Dashboard["rooms"] }) {
     } catch (failure) { setError(errorText(failure)); } finally { submitting.current = false; setPending(false); }
   }
   return <>
-    <button type="button" id="manual-request" className={btn.primary} disabled={!rooms.length} onClick={() => { setError(""); dialog.current?.showModal(); }}><Plus size={16} className="inline" aria-hidden /> Add booking request</button>
-    <dialog ref={dialog} aria-labelledby="manual-request-title" onCancel={(event) => { if (pending) event.preventDefault(); }} className={`${dialogContent} max-w-xl`}>
+    <Button type="button" id="manual-request" disabled={!rooms.length} onClick={() => { setError(""); dialog.current?.showModal(); }}><Plus size={16} className="inline" aria-hidden /> Add booking request</Button>
+    <Modal title="" ref={dialog} labelledBy="manual-request-title" onCancel={(event) => { if (pending) event.preventDefault(); }} className="max-w-xl">
       <div className="mb-5 flex items-center justify-between"><h2 id="manual-request-title" className="text-xl font-bold">Add booking request</h2><button type="button" aria-label="Close" disabled={pending} className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button></div>
       <p className="mb-4 text-sm text-muted">Record a walk-in or a request received outside Kadao. Confirm it to reserve the room. Payment is arranged with the guest.</p>
       <form className="space-y-4" onSubmit={(event) => void submit(event)}><fieldset disabled={pending} className="space-y-4">
-        <label className="block text-sm font-bold">Guest name<input name="name" className={`${field} mt-1`} maxLength={120} required /></label>
-        <label className="block text-sm font-bold">Phone number (optional)<input name="phone" type="tel" className={`${field} mt-1`} maxLength={40} /></label>
-        <label className="block text-sm font-bold">Facebook or Messenger link (optional)<input name="facebook" type="url" placeholder="https://facebook.com/..." className={`${field} mt-1`} maxLength={500} /></label>
-        <label className="block text-sm font-bold">Room type<select name="room" className={`${field} mt-1`} required>{rooms.map((room) => <option key={room._id} value={room._id}>{room.name} - up to {room.capacity} guests</option>)}</select></label>
-        <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">Check-in<input name="checkIn" type="date" className={`${field} mt-1`} min={manilaToday()} value={checkIn} onChange={(event) => setCheckIn(event.target.value)} required /></label><label className="block text-sm font-bold">Check-out<input name="checkOut" type="date" className={`${field} mt-1`} min={checkIn} required /></label></div>
-        <label className="block text-sm font-bold">Guests<input name="guests" type="number" className={`${field} mt-1`} min={1} max={50} defaultValue={1} required /></label>
-        <label className="block text-sm font-bold">Notes<textarea name="note" className={`${field} mt-1 min-h-20 py-2`} maxLength={500} /></label>
-      </fieldset>{error && <Alert>{error}</Alert>}<div className={dialogActions}><button type="button" className={btn.outline} disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button><button type="submit" className={btn.primary} disabled={pending}>{pending ? "Saving..." : "Save request"}</button></div></form>
-    </dialog>
+        <label className="block text-sm font-bold">Guest name<Input name="name" className="mt-1" maxLength={120} required /></label>
+        <label className="block text-sm font-bold">Phone number (optional)<Input name="phone" type="tel" className="mt-1" maxLength={40} /></label>
+        <label className="block text-sm font-bold">Facebook or Messenger link (optional)<Input name="facebook" type="url" placeholder="https://facebook.com/..." className="mt-1" maxLength={500} /></label>
+        <label className="block text-sm font-bold">Room type<NativeSelect name="room" wrapperClassName="mt-1" required>{rooms.map((room) => <option key={room._id} value={room._id}>{room.name} - up to {room.capacity} guests</option>)}</NativeSelect></label>
+        <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">Check-in<Input name="checkIn" type="date" className="mt-1" min={manilaToday()} value={checkIn} onChange={(event) => setCheckIn(event.target.value)} required /></label><label className="block text-sm font-bold">Check-out<Input name="checkOut" type="date" className="mt-1" min={checkIn} required /></label></div>
+        <label className="block text-sm font-bold">Guests<Input name="guests" type="number" className="mt-1" min={1} max={50} defaultValue={1} required /></label>
+        <label className="block text-sm font-bold">Notes<Textarea name="note" className="mt-1 min-h-20 py-2" maxLength={500} /></label>
+      </fieldset>{error && <Alert>{error}</Alert>}<div className={dialogActions}><Button type="button" variant="outline" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</Button><Button type="submit" disabled={pending}>{pending ? "Saving..." : "Save request"}</Button></div></form>
+    </Modal>
   </>;
 }
 

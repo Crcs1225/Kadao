@@ -99,6 +99,23 @@ A modern, happy, and minimal travel booking app for Bolinao, Philippines featuri
 - **Confirmations (web)**: never `window.confirm` or `window.alert`. Use `useConfirm()` from `components/ui/confirm-dialog.tsx` (`await confirm({ title, body, confirmLabel, danger })`); `cancelLabel: null` makes a one-button notice. Native dialogs look unstyled on phones and some in-app browsers block them.
 - **Errors and missing pages (web)**: `app/error.tsx`, `app/not-found.tsx` and `app/global-error.tsx` show the Kadao error screen; error codes always go through `errorText()` (every backend code has a message, checked by `apps/web/src/lib/errors.test.ts`).
 
+## Website components: shadcn/ui (2026-12-11)
+
+The website builds its screens from shadcn/ui pieces in `apps/web/src/components/ui` (`components.json`), in Kadao's palette: shadcn's color names point at Kadao's tokens in `globals.css`. `accent` (purple) and `muted` (gray text) keep Kadao's meaning, so the shadcn pieces use cream for hovers. Add more with `npx shadcn@<version> add <name>` from `apps/web`, then check its imports use `@/lib/cn` and its borders `border-line`.
+
+| Need | Use |
+| --- | --- |
+| Buttons | `Button` (`variant`: default, outline, destructive, soft, secondary, ghost, link; `size`: default, sm, lg for the tourist area, icon). Links that look like buttons: `btn.*` / `button.*`, which are `buttonVariants` |
+| Fields | `Input`, `Textarea`, `NativeSelect` (a real select; `wrapperClassName` sizes it), `Label` |
+| Status | `Pill` (a `Badge` in a Kadao tone), `Alert` for errors |
+| Boxes | `Card`, `Section`, `Table` and its parts |
+| Dialogs | `Modal` (opened with `ref.current?.showModal()` or `defaultOpen`), `AdminDialog`, `useConfirm()` (an AlertDialog), `Sheet` (phone menu, cart) |
+| Choosing | `Choices` / `Choice` (a ToggleGroup: filters, periods), `Tabs`, `RadioGroup`, `Checkbox`, `Switch` (on/off settings), `InputOTP` (sign-in codes) |
+| Showing | `Avatar` (initials), `Progress`, `Collapsible` (fold-outs), `DropdownMenu` (row actions), `Tooltip` (icon-only buttons; `TooltipProvider` is in the root layout), `Breadcrumb`, `Empty`, `Separator` |
+| Waiting | `Spinner` (in a pending button), `Skeleton` (`SkeletonRows`), Kadao’s own `Loading` and `PageLoading` |
+
+Not used yet, and so not added: calendar (the stay picker uses react-day-picker 10, newer than shadcn’s calendar), sidebar (the consoles keep their own menus), popover, hover card, scroll area, accordion, kbd.
+
 ## Phone app components (2026-12-10)
 
 Screens use the shared pieces in `apps/mobile/src/components/ui`; a screen does not make its own version of one.

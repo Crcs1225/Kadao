@@ -5,13 +5,18 @@ import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-import { Alert, btn, field, PageHeader, Section } from "@/components/ui/console-ui";
+import { Alert, btn, PageHeader, Section } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { AccountSettings } from "@/features/auth/account-settings";
 import { stayDemoMedia } from "@/features/resorts/stay-demo-media";
 import { stayTypes } from "@/features/resorts/stay-directory";
 import { errorText } from "@/lib/errors";
 import { manilaToday } from "@/lib/format";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Tab = "business" | "payout" | "security";
 
@@ -21,10 +26,14 @@ export function ResortSettings() {
   if (data === undefined) return <PageLoading label="Loading settings..." />;
   return <div className="mx-auto max-w-[88rem] space-y-6">
     <PageHeader title="Settings" summary="Manage your business profile, payout details and account security." />
-    <div role="tablist" aria-label="Resort settings" className="flex flex-wrap gap-2 rounded-2xl border border-line bg-white p-2">
-      {([ ["business", "Business profile"], ["payout", "Payout details"], ["security", "Security"] ] as const).map(([id, label]) => <button type="button" key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-11 rounded-xl px-4 text-sm font-bold ${tab === id ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}>{label}</button>)}
-    </div>
-    <div role="tabpanel">{tab === "business" ? <BusinessProfile resort={data.resort} /> : tab === "payout" ? <PayoutDetails account={data.resort.payoutAccount} /> : <AccountSettings />}</div>
+    <Tabs value={tab} onValueChange={(next) => setTab(next as typeof tab)} className="gap-6">
+      <TabsList aria-label="Resort settings" className="h-auto w-full flex-wrap justify-start gap-2 rounded-2xl border border-line bg-white p-2 sm:w-fit">
+        {([ ["business", "Business profile"], ["payout", "Payout details"], ["security", "Security"] ] as const).map(([id, label]) => <TabsTrigger key={id} value={id} className="h-auto min-h-11 flex-none rounded-xl px-4 font-bold text-muted hover:bg-primary-soft hover:text-primary data-[state=active]:bg-primary data-[state=active]:text-white">{label}</TabsTrigger>)}
+      </TabsList>
+      <TabsContent value="business"><BusinessProfile resort={data.resort} /></TabsContent>
+      <TabsContent value="payout"><PayoutDetails account={data.resort.payoutAccount} /></TabsContent>
+      <TabsContent value="security"><AccountSettings /></TabsContent>
+    </Tabs>
   </div>;
 }
 
@@ -54,10 +63,10 @@ function BusinessProfile({ resort }: { resort: Resort }) {
       <div><p className="font-bold text-ink">Business logo</p><p className="text-xs text-muted">Shown as the profile image on your public listing.</p><Link href="/resort/listing#property-photos" className="mt-2 inline-flex text-sm font-bold text-primary hover:underline">Upload or choose logo</Link></div>
     </div>
     <form onSubmit={(event) => void submit(event)} className="max-w-2xl space-y-4"><fieldset disabled={pending} className="space-y-4">
-      <label className="block text-sm font-bold">Business name<input name="name" className={`${field} mt-1`} defaultValue={resort.name} maxLength={120} required /></label>
-      <label className="block text-sm font-bold">Property type<select name="type" className={`${field} mt-1`} defaultValue={resort.stayType}>{Object.entries(stayTypes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-      <label className="block text-sm font-bold">Description<textarea name="description" className={`${field} mt-1 min-h-28 py-2`} defaultValue={resort.description} maxLength={2000} /></label>
-    </fieldset>{error && <Alert>{error}</Alert>}{message && <p role="status" className="text-sm text-success">{message}</p>}<button className={btn.primary} disabled={pending}>{pending ? "Saving..." : "Save business profile"}</button></form>
+      <label className="block text-sm font-bold">Business name<Input name="name" className="mt-1" defaultValue={resort.name} maxLength={120} required /></label>
+      <label className="block text-sm font-bold">Property type<NativeSelect name="type" wrapperClassName="mt-1" defaultValue={resort.stayType}>{Object.entries(stayTypes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</NativeSelect></label>
+      <label className="block text-sm font-bold">Description<Textarea name="description" className="mt-1 min-h-28 py-2" defaultValue={resort.description} maxLength={2000} /></label>
+    </fieldset>{error && <Alert>{error}</Alert>}{message && <p role="status" className="text-sm text-success">{message}</p>}<Button disabled={pending}>{pending ? "Saving..." : "Save business profile"}</Button></form>
   </Section>;
 }
 
@@ -76,9 +85,9 @@ function PayoutDetails({ account }: { account: Resort["payoutAccount"] }) {
   }
   return <Section variant="admin" title="Payout details"><p className="mb-5 text-sm text-muted">Save the business account details for future payouts. The current payment gateway is in demo mode.</p>
     <form onSubmit={(event) => void submit(event)} className="max-w-xl space-y-4"><fieldset disabled={pending} className="space-y-4">
-      <label className="block text-sm font-bold">Method<select name="method" className={`${field} mt-1`} defaultValue={account?.method ?? "gcash"}><option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank account</option></select></label>
-      <label className="block text-sm font-bold">Account name<input name="accountName" className={`${field} mt-1`} defaultValue={account?.accountName ?? ""} maxLength={100} autoComplete="name" required /></label>
-      <label className="block text-sm font-bold">Account number<input name="accountNumber" className={`${field} mt-1`} defaultValue={account?.accountNumber ?? ""} maxLength={40} inputMode="numeric" autoComplete="off" required /></label>
-    </fieldset>{error && <Alert>{error}</Alert>}{message && <p role="status" className="text-sm text-success">{message}</p>}<button className={btn.primary} disabled={pending}>{pending ? "Saving..." : "Save payout details"}</button></form>
+      <label className="block text-sm font-bold">Method<NativeSelect name="method" wrapperClassName="mt-1" defaultValue={account?.method ?? "gcash"}><option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank account</option></NativeSelect></label>
+      <label className="block text-sm font-bold">Account name<Input name="accountName" className="mt-1" defaultValue={account?.accountName ?? ""} maxLength={100} autoComplete="name" required /></label>
+      <label className="block text-sm font-bold">Account number<Input name="accountNumber" className="mt-1" defaultValue={account?.accountNumber ?? ""} maxLength={40} inputMode="numeric" autoComplete="off" required /></label>
+    </fieldset>{error && <Alert>{error}</Alert>}{message && <p role="status" className="text-sm text-success">{message}</p>}<Button disabled={pending}>{pending ? "Saving..." : "Save payout details"}</Button></form>
   </Section>;
 }

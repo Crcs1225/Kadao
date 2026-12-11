@@ -7,13 +7,16 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { Card } from "@/components/ui/card";
-import { Alert, btn, Pill } from "@/components/ui/console-ui";
+import { Alert, Pill } from "@/components/ui/console-ui";
 import { manilaDateTime } from "@/lib/format";
 
 import { AlertSettings } from "@/features/updates/alert-settings";
 
-import { input, LoadOlder, PageTitle } from "./tourist-ui";
+import { LoadOlder, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
 const icons = { booking: Car, promotion: Tag, system: Bell };
 
@@ -42,21 +45,21 @@ export function TouristUpdatesPage({ bookingLinks = true, heading = true }: { bo
   return (
     <div className="min-w-0 space-y-5">
       {heading ? <PageTitle title="Updates" actions={unread || failed ? (
-        <button type="button" className={btn.outline} disabled={pending} onClick={() => void retryMarkRead()}>
+        <Button type="button" variant="outline" disabled={pending} onClick={() => void retryMarkRead()}>
           {pending ? "Marking…" : "Mark all read"}
-        </button>
+        </Button>
       ) : null}>
         Booking activity, promotions, and safety notices.
       </PageTitle> : null}
       <AlertSettings browserAlerts={!bookingLinks} />
       <label className="block w-fit">
         <span className="sr-only">Filter updates by category</span>
-        <select className={input} value={type} onChange={(event) => setType(event.target.value as typeof type)}>
+        <NativeSelect className="min-h-11 rounded-2xl px-4" value={type} onChange={(event) => setType(event.target.value as typeof type)}>
           <option value="all">All updates</option>
           <option value="booking">Bookings</option>
           <option value="promotion">Promotions</option>
           <option value="system">System and safety</option>
-        </select>
+        </NativeSelect>
       </label>
       {failed ? <Alert>Couldn’t mark updates as read. Try again.</Alert> : null}
       {status === "LoadingFirstPage" ? <Loading label="Loading updates…" /> : (
@@ -81,7 +84,15 @@ export function TouristUpdatesPage({ bookingLinks = true, heading = true }: { bo
                 );
               })}
             </ul>
-          ) : <p className="p-5 text-sm text-muted">{type === "all" ? "No updates yet." : status === "Exhausted" ? "No updates in this category." : "No matches in this batch."}</p>}
+          ) : (
+            <Empty className="border-0 p-8 md:p-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon" className="bg-primary-soft text-primary"><Bell aria-hidden /></EmptyMedia>
+                <EmptyTitle className="font-bold text-ink">{type === "all" ? "No updates yet" : "Nothing here"}</EmptyTitle>
+                <EmptyDescription className="text-muted">{type === "all" ? "News about bookings, payments and safety shows here." : status === "Exhausted" ? "No updates in this category." : "No matches in this batch."}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
         </Card>
       )}
       <LoadOlder status={status} onLoad={() => loadMore(20)} label="Load older updates" />

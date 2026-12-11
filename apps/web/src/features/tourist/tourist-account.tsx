@@ -12,8 +12,11 @@ import { AccountSettings } from "@/features/auth/account-settings";
 import { errorText } from "@/lib/errors";
 
 import { DeleteAccount, DownloadMyData } from "./delete-account";
-import { button, ErrorNote, input, PageTitle } from "./tourist-ui";
+import { ErrorNote, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 
 type Details = NonNullable<FunctionReturnType<typeof api.me.details>>;
 
@@ -61,7 +64,7 @@ function DetailsForm({ d }: { d: Details }) {
   const [saving, setSaving] = useState(false);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => { setForm({ ...form, [k]: e.target.value }); setMessage(null); };
   const field = (k: keyof typeof form, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <label className="block text-sm font-semibold text-ink">{label}<input className={`${input} mt-1.5`} value={form[k]} onChange={set(k)} {...props} /></label>
+    <label className="block text-sm font-semibold text-ink">{label}<Input className={`min-h-11 rounded-2xl px-4 mt-1.5`} value={form[k]} onChange={set(k)} {...props} /></label>
   );
   const pct = completeness(d);
 
@@ -93,9 +96,7 @@ function DetailsForm({ d }: { d: Details }) {
         <div className="min-w-0 flex-1">
           <h2 id="profile-title" className="text-xl font-extrabold text-ink">{d.name}</h2>
           <p className="text-sm break-all text-muted">{d.username.includes("@") ? <>Email: {d.username} <span className="text-xs">(your sign-in; change it in Settings)</span></> : <>Sign-in: {d.username}</>}</p>
-          <div className="mt-2 h-2 w-full max-w-xs overflow-hidden rounded-full bg-cream" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Profile complete">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-          </div>
+          <Progress value={pct} aria-label="Profile complete" className="mt-2 h-2 max-w-xs bg-cream" />
           <p className="mt-1 text-xs text-muted">Profile {pct}% complete</p>
         </div>
       </div>
@@ -123,7 +124,7 @@ function DetailsForm({ d }: { d: Details }) {
           {field("province", "Province", { autoComplete: "address-level1", maxLength: 80 })}
         </fieldset>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className={button.primary} disabled={saving}>{saving ? "Saving…" : "Save details"}</button>
+          <Button type="submit" size="lg" disabled={saving}>{saving ? "Saving…" : "Save details"}</Button>
           {message ? <span role="status" className={message === "Saved." ? "text-sm text-success" : "text-sm text-danger"}>{message}</span> : null}
         </div>
       </form>

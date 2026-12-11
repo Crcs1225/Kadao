@@ -14,6 +14,7 @@ import { Logo } from "@/features/site/site-nav";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { PageLoading } from "@/components/ui/loading";
 import { DriverRegistration } from "@/features/auth/role-registration";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 /** Driver area on the web: a top bar (works on a phone browser too). Only driver accounts use it. */
 export function DriverShell({ children }: { children: React.ReactNode }) {
@@ -76,7 +77,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
             {account && <details className="relative border-l border-line pl-4">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
                 <div className="text-right"><p className="text-sm font-bold text-ink">{account.name}</p><p className="text-[10px] font-bold uppercase tracking-wider text-muted">{account.plate}</p></div>
-                <span aria-hidden className="grid size-9 place-items-center rounded-full bg-primary-soft font-extrabold text-primary">{account.name.trim()[0]}</span>
+                <Avatar aria-hidden className="size-9"><AvatarFallback className="bg-primary-soft font-extrabold text-primary">{account.name.trim()[0]}</AvatarFallback></Avatar>
                 <ChevronDown size={14} className="text-muted" aria-hidden />
               </summary>
               <div className="absolute right-0 top-full mt-2 flex w-48 flex-col rounded-2xl border border-line bg-white p-2 shadow-lg">

@@ -9,6 +9,7 @@ import { PageLoading } from "@/components/ui/loading";
 import { publicSiteUrl } from "@/lib/site-url";
 
 import "./globals.css";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
@@ -33,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${jakarta.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <Suspense fallback={<PageLoading fullScreen />}>
-          <ConfirmProvider>{children}</ConfirmProvider>
+          <TooltipProvider delayDuration={300}><ConfirmProvider>{children}</ConfirmProvider></TooltipProvider>
         </Suspense>
         <Suspense fallback={null}><ModalGuard /></Suspense>
         <OfflineBanner />

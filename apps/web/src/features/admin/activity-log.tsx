@@ -6,14 +6,17 @@ import { Download, History, Search } from "lucide-react";
 import { useState } from "react";
 
 import { Card } from "@/components/ui/card";
-import { Alert, btn, Pill } from "@/components/ui/console-ui";
+import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
 import { downloadText, toCsv } from "@/lib/csv";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, peso } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminControl, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { AdminTable, adminControl, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { Button } from "@/components/ui/button";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Choice, Choices } from "@/components/ui/choices";
 
 export const AREAS: Record<string, string> = {
   settingsVersions: "Settings", fareTables: "Older fares", rideRates: "Ride rates", drivers: "Drivers", guides: "Guides", resorts: "Resorts", reports: "Reports",
@@ -108,19 +111,19 @@ export function ActivityLog() {
       <div className="space-y-5 border-b border-line px-5 py-6 sm:px-8">
         <DashboardHeading title="Activity Log" icon={<History className="text-primary" aria-hidden="true" />}
           action={
-            <button type="button" className={`${btn.outline} inline-flex items-center gap-2`} disabled={exporting || rangeInvalid} onClick={() => void exportCsv()}>
+            <Button type="button" variant="outline" className="inline-flex items-center gap-2" disabled={exporting || rangeInvalid} onClick={() => void exportCsv()}>
               <Download size={16} aria-hidden /> {exporting ? "Preparing…" : "Export CSV"}
-            </button>
+            </Button>
           } />
         <p className="text-sm text-muted">Every change to fares, settings, verification, suspensions, roles and records, with who made it. Entries cannot be edited or deleted.</p>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Area" className="flex flex-wrap gap-2">
-            <button type="button" aria-pressed={entity === ""} onClick={() => setEntity("")} className={adminFilterPill(entity === "")}>All</button>
+          <Choices value={String(entity)} aria-label="Area" className="flex flex-wrap gap-2">
+            <Choice value={String("")} onClick={() => setEntity("")}>All</Choice>
             {options?.entities.map((e) => (
-              <button key={e} type="button" aria-pressed={entity === e} onClick={() => setEntity(e)} className={adminFilterPill(entity === e)}>{areaLabel(e)}</button>
+              <Choice key={e} value={String(e)} onClick={() => setEntity(e)}>{areaLabel(e)}</Choice>
             ))}
-          </div>
+          </Choices>
           <label className="relative w-full sm:w-72">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
             <input type="search" aria-label="Search activity" placeholder="Search activity…" value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
@@ -150,41 +153,41 @@ export function ActivityLog() {
       </div>
 
       <AdminTable label="Activity log entries" className="min-w-[48rem]">
-        <thead className={adminTableHeader}>
-          <tr>
-            <th scope="col" className="px-5 py-4 sm:px-8">When (Manila)</th>
-            <th scope="col" className="px-4 py-4">Who</th>
-            <th scope="col" className="px-4 py-4">Action</th>
-            <th scope="col" className="px-4 py-4">Area</th>
-            <th scope="col" className="px-5 py-4 sm:px-8">Details</th>
-          </tr>
-        </thead>
-        <tbody className={adminTableRows}>
+        <TableHeader className={adminTableHeader}>
+          <TableRow>
+            <TableHead scope="col" className="px-5 py-4 sm:px-8">When (Manila)</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Who</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Action</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Area</TableHead>
+            <TableHead scope="col" className="px-5 py-4 sm:px-8">Details</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className={adminTableRows}>
           {rows.map((r) => (
-            <tr key={r._id} className="align-top hover:bg-slate-50">
-              <td className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{manilaDateTime(r.at)}</td>
-              <td className="px-4 py-4">
+            <TableRow key={r._id} className="align-top hover:bg-slate-50">
+              <TableCell className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{manilaDateTime(r.at)}</TableCell>
+              <TableCell className="px-4 py-4">
                 {r.actor.kind === "system" ? <Pill>System</Pill> : (
                   <>
                     <p className="font-semibold text-ink">{r.actor.name}</p>
                     {r.actor.username ? <p className="text-xs text-muted">@{r.actor.username}</p> : null}
                   </>
                 )}
-              </td>
-              <td className="px-4 py-4 font-bold text-ink">{r.label}</td>
-              <td className="px-4 py-4">
+              </TableCell>
+              <TableCell className="px-4 py-4 font-bold text-ink">{r.label}</TableCell>
+              <TableCell className="px-4 py-4">
                 <p className="text-ink">{areaLabel(r.entity)}</p>
                 <p className="font-mono text-[11px] text-muted" title={r.entityId}>{r.entityId.slice(0, 10)}…</p>
-              </td>
-              <td className="max-w-md px-5 py-4 text-xs sm:px-8"><Detail action={r.action} detail={r.detail} /></td>
-            </tr>
+              </TableCell>
+              <TableCell className="max-w-md px-5 py-4 text-xs sm:px-8"><Detail action={r.action} detail={r.detail} /></TableCell>
+            </TableRow>
           ))}
           {!rows.length ? (
-            <tr><td colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">
+            <TableRow><TableCell colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">
               {pageStatus === "LoadingFirstPage" ? "Loading activity…" : pageStatus === "Exhausted" ? (search || entity || narrowed ? "No entries match these filters." : "No activity yet.") : "No matches in the entries checked so far."}
-            </td></tr>
+            </TableCell></TableRow>
           ) : null}
-        </tbody>
+        </TableBody>
       </AdminTable>
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="entries" searching={Boolean(search.trim())} />
     </Card>

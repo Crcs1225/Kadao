@@ -5,13 +5,16 @@ import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
-import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { CLAIM_STATUS, PhotoStrip } from "@/features/restaurants/claim-parts";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
 
 import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 type Claim = FunctionReturnType<typeof api.restaurantClaims.disputes>["open"][number];
 
@@ -29,17 +32,17 @@ export function ClaimDisputes() {
         <ul className="space-y-4">{data.open.map((c) => <OpenClaim key={c._id} c={c} />)}</ul>
       )}
       {decided.results.length ? (
-        <details className="mt-5">
-          <summary className="cursor-pointer text-sm font-semibold">Decided claims</summary>
-          <ul className="mt-3 space-y-2 text-sm">
+        <Collapsible className="mt-5">
+          <CollapsibleTrigger className="block w-full text-left cursor-pointer text-sm font-semibold">Decided claims</CollapsibleTrigger>
+          <CollapsibleContent><ul className="mt-3 space-y-2 text-sm">
             {decided.results.map((c) => (
               <li key={c._id} className="rounded-xl border border-line p-3">
                 <span className="font-semibold">Order {c.order?.code} · {c.restaurant.name}</span> · {c.decision?.outcome === "refund" ? `refunded ${pesoExact(c.decision.amount ?? c.amount)}` : "closed, no refund"} · {c.decision?.note}
               </li>
             ))}
           </ul>
-          <AdminLoadMore status={decided.status} loadMore={decided.loadMore} label="decided claims" />
-        </details>
+          <AdminLoadMore status={decided.status} loadMore={decided.loadMore} label="decided claims" /></CollapsibleContent>
+        </Collapsible>
       ) : null}
     </Section>
   );
@@ -86,20 +89,20 @@ function OpenClaim({ c }: { c: Claim }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-sm font-semibold">
           Refund amount (₱)
-          <input className={field} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           <span className="text-xs font-normal text-muted">Up to {pesoExact(c.amount)}. Kadao refunds now and takes it from the restaurant&apos;s next payout.</span>
         </label>
         <label className="grid gap-1 text-sm font-semibold">
           Decision note (both sides see it)
-          <input className={field} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Input maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
       </div>
       {error ? <Alert>{error}</Alert> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={btn.primary} disabled={pending || note.trim().length < 3 || centavos === null || centavos < 1 || centavos > c.amount}
-          onClick={() => void run(() => decide({ claimId: c._id, outcome: "refund", amount: centavos!, note }))}>Refund {centavos ? pesoExact(centavos) : ""}</button>
-        <button type="button" className={btn.outline} disabled={pending || note.trim().length < 3}
-          onClick={() => void run(() => decide({ claimId: c._id, outcome: "close", note }))}>Close without refund</button>
+        <Button type="button" disabled={pending || note.trim().length < 3 || centavos === null || centavos < 1 || centavos > c.amount}
+          onClick={() => void run(() => decide({ claimId: c._id, outcome: "refund", amount: centavos!, note }))}>Refund {centavos ? pesoExact(centavos) : ""}</Button>
+        <Button type="button" variant="outline" disabled={pending || note.trim().length < 3}
+          onClick={() => void run(() => decide({ claimId: c._id, outcome: "close", note }))}>Close without refund</Button>
       </div>
       <p className="text-xs text-muted">The decision is final and recorded in the Activity Log.</p>
     </li>

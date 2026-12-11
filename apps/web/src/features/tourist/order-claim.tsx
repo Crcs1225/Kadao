@@ -12,7 +12,10 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
 import { useNow } from "@/lib/use-now";
 
-import { button, card, ErrorNote, input } from "./tourist-ui";
+import { card, ErrorNote } from "./tourist-ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 /**
  * P2-14: after a served order, the customer can ask for money back once, with photos. Shows the
@@ -44,7 +47,7 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<"restaurant
     return (
       <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
         <p className="text-sm text-muted">Something wrong with the order? You can ask for money back until {manilaDateTime(fileUntil)}.</p>
-        <button type="button" className={button.outline} onClick={() => setOpen(true)}>Ask for a refund</button>
+        <Button type="button" variant="outline" size="lg" onClick={() => setOpen(true)}>Ask for a refund</Button>
       </section>
     );
   }
@@ -54,17 +57,17 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<"restaurant
       <p className="text-sm text-muted">The restaurant answers first. If it declines or does not answer, you can ask Kadao to decide. Add photos, for example of the receipt or the dish.</p>
       <div role="radiogroup" aria-label="What went wrong" className="flex flex-wrap gap-2">
         {CLAIM_REASONS.map((r) => (
-          <button key={r} type="button" role="radio" aria-checked={reason === r} onClick={() => setReason(r)} className={reason === r ? button.primary : button.outline}>{CLAIM_REASON_LABEL[r]}</button>
+          <Button key={r} type="button" role="radio" aria-checked={reason === r} onClick={() => setReason(r)} variant={reason === r ? "default" : "outline"} size="lg">{CLAIM_REASON_LABEL[r]}</Button>
         ))}
       </div>
       <label className="grid gap-1 text-sm font-semibold">
         Amount to get back (₱)
-        <input className={input} inputMode="decimal" placeholder={`Up to ${pesoExact(itemsTotal)}`} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Input className="min-h-11 rounded-2xl px-4" inputMode="decimal" placeholder={`Up to ${pesoExact(itemsTotal)}`} value={amount} onChange={(e) => setAmount(e.target.value)} />
         <span className="text-xs font-normal text-muted">At most the dishes total, {pesoExact(itemsTotal)}.</span>
       </label>
       <label className="grid gap-1 text-sm font-semibold">
         What happened?
-        <textarea className={`${input} min-h-24`} maxLength={1000} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="e.g. The halo-halo never came to the table." />
+        <Textarea className={`min-h-11 rounded-2xl px-4 min-h-24`} maxLength={1000} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="e.g. The halo-halo never came to the table." />
       </label>
       <div className="grid gap-1 text-sm font-semibold">
         Photos (up to 4)
@@ -72,7 +75,7 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<"restaurant
       </div>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={button.primary} disabled={busy || !valid} onClick={() => {
+        <Button type="button" size="lg" disabled={busy || !valid} onClick={() => {
           setBusy(true);
           setError(null);
           (async () => {
@@ -80,8 +83,8 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<"restaurant
             for (const p of photos) ids.push(await upload(p));
             await file({ orderId, reason, amount: centavos!, details, photos: ids });
           })().catch((e: unknown) => setError(errorText(e))).finally(() => setBusy(false));
-        }}>{busy ? "Sending…" : "Send to the restaurant"}</button>
-        <button type="button" className={button.outline} disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+        }}>{busy ? "Sending…" : "Send to the restaurant"}</Button>
+        <Button type="button" variant="outline" size="lg" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
       </div>
     </section>
   );
@@ -125,20 +128,20 @@ function ClaimStatus({ claim: c, now }: { claim: Claim; now: number }) {
       {c.decision ? <p className="text-sm">Kadao&apos;s decision: {c.decision.note}</p> : null}
       {c.status === "in_person" && c.confirmBy ? <p className="text-sm text-muted">If you do nothing, this closes on {manilaDateTime(c.confirmBy)}.</p> : null}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      {c.status === "in_person" ? <button type="button" className={button.primary} disabled={busy} onClick={() => act(() => confirm({ claimId: c._id }))}>Yes, I got the money back</button> : null}
+      {c.status === "in_person" ? <Button type="button" size="lg" disabled={busy} onClick={() => act(() => confirm({ claimId: c._id }))}>Yes, I got the money back</Button> : null}
       {canEscalate ? (escalating ? (
         <div className="space-y-2">
           <label className="grid gap-1 text-sm font-semibold">
             Tell Kadao what happened
-            <textarea className={`${input} min-h-20`} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Textarea className={`min-h-11 rounded-2xl px-4 min-h-20`} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={button.primary} disabled={busy || note.trim().length < 5} onClick={() => act(() => escalate({ claimId: c._id, note }))}>Ask Kadao to decide</button>
-            <button type="button" className={button.outline} onClick={() => setEscalating(false)}>Cancel</button>
+            <Button type="button" size="lg" disabled={busy || note.trim().length < 5} onClick={() => act(() => escalate({ claimId: c._id, note }))}>Ask Kadao to decide</Button>
+            <Button type="button" variant="outline" size="lg" onClick={() => setEscalating(false)}>Cancel</Button>
           </div>
         </div>
       ) : (
-        <button type="button" className={button.outline} onClick={() => setEscalating(true)}>{c.status === "in_person" ? "I did not get it back" : "Ask Kadao to decide"}</button>
+        <Button type="button" variant="outline" size="lg" onClick={() => setEscalating(true)}>{c.status === "in_person" ? "I did not get it back" : "Ask Kadao to decide"}</Button>
       )) : null}
     </section>
   );

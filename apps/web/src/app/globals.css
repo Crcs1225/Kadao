@@ -1,10 +1,26 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /* Shared Kadao tokens (also used by apps/mobile). */
 @import "../../../../packages/ui/theme.css";
 
 @theme inline {
   --font-sans: var(--font-jakarta);
+  /* shadcn/ui (components/ui), on Kadao's palette (packages/ui/theme.css). */
+  --color-background: #fff;
+  --color-foreground: var(--color-ink);
+  --color-card: #fff;
+  --color-card-foreground: var(--color-ink);
+  --color-popover: #fff;
+  --color-popover-foreground: var(--color-ink);
+  --color-primary-foreground: #fff;
+  --color-secondary: var(--color-cream);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted-foreground: var(--color-muted);
+  --color-destructive: var(--color-danger);
+  --color-border: var(--color-line);
+  --color-input: #e5e7eb;
+  --color-ring: var(--color-primary);
 }
 
 :root {
@@ -35,12 +51,6 @@ body {
   :where(a, button, label, summary):where(.justify-center) > svg {
     flex-shrink: 0;
   }
-}
-
-/* Phone navigation drawer (components/ui/mobile-drawer.tsx): the page behind it does not scroll.
-   Set from script (not html:has(...)), so opening it does not re-check the whole page's styles. */
-html[data-drawer-open] {
-  overflow: hidden;
 }
 
 /* Loading states (components/ui/loading.tsx). Motion is skipped for people who ask for less. */

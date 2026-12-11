@@ -12,6 +12,10 @@ import { btn, Pill, TableScroll } from "@/components/ui/console-ui";
 import { ListCard, SetupChecklist, TakingsCard } from "@/features/business/overview-ui";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { manilaToday, pesoExact } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const SETUP_LINKS = { permit: "/resort/listing", photos: "/resort/listing", rooms: "/resort/rooms", location: "/resort/listing", deposit: "/resort/listing" };
 const shortDate = (date: string) => new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
@@ -115,33 +119,33 @@ export function ResortOverview() {
                   <option value="Confirmed">Confirmed</option>
                   <option value="Completed">Completed</option>
                 </select>
-              </label><button type="button" onClick={downloadRecentBookings} className={btn.outline}>Download report</button></div>
+              </label><Button type="button" onClick={downloadRecentBookings} variant="outline">Download report</Button></div>
             </div>
             <TableScroll label="Recent bookings">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted">
-                  <tr><th className="px-3 py-3">Guest</th><th className="px-3 py-3">Stay dates</th><th className="px-3 py-3">Room</th><th className="px-3 py-3">Total</th><th className="px-3 py-3">Status</th><th className="px-3 py-3"><span className="sr-only">Actions</span></th></tr>
-                </thead>
-                <tbody className="divide-y divide-line">
+              <Table className="w-full min-w-[640px] text-left text-sm">
+                <TableHeader className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted">
+                  <TableRow><TableHead className="px-3 py-3">Guest</TableHead><TableHead className="px-3 py-3">Stay dates</TableHead><TableHead className="px-3 py-3">Room</TableHead><TableHead className="px-3 py-3">Total</TableHead><TableHead className="px-3 py-3">Status</TableHead><TableHead className="px-3 py-3"><span className="sr-only">Actions</span></TableHead></TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-line">
                   {visibleStays.map((stay) => (
-                    <tr key={stay.id}>
-                      <td className="px-3 py-4"><div className="flex items-center gap-3"><span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary">{stay.guest.trim().charAt(0).toUpperCase()}</span><span className="font-semibold text-ink">{stay.guest}</span></div></td>
-                      <td className="whitespace-nowrap px-3 py-4 text-muted">{shortDate(stay.checkIn)} ? {shortDate(stay.checkOut)}</td>
-                      <td className="px-3 py-4 text-ink">{stay.room ?? "Room"}</td>
-                      <td className="whitespace-nowrap px-3 py-4 font-bold text-ink">{stay.amount !== null ? pesoExact(stay.amount) : "?"}</td>
-                      <td className="px-3 py-4"><Pill tone={stay.status === "Requested" ? "warning" : stay.status === "Completed" ? "neutral" : "success"}>{stay.status}</Pill></td>
-                      <td className="px-3 py-4">
-                        <details className="relative">
-                          <summary aria-label={`Actions for ${stay.guest}'s booking`} className="grid size-10 cursor-pointer list-none place-items-center rounded-xl text-muted hover:bg-slate-100 [&::-webkit-details-marker]:hidden"><MoreVertical size={18} aria-hidden /></summary>
-                          <div className="absolute right-0 z-20 w-44 rounded-xl border border-line bg-white p-1 shadow-lg">
-                            <Link href={`/resort/bookings#booking-${stay.id}`} className="block rounded-lg px-3 py-2 text-sm font-semibold text-ink hover:bg-primary-soft">Manage booking</Link>
-                          </div>
-                        </details>
-                      </td>
-                    </tr>
+                    <TableRow key={stay.id}>
+                      <TableCell className="px-3 py-4"><div className="flex items-center gap-3"><Avatar aria-hidden className="size-9 shrink-0"><AvatarFallback className="bg-primary-soft text-xs font-bold text-primary">{stay.guest.trim().charAt(0).toUpperCase()}</AvatarFallback></Avatar><span className="font-semibold text-ink">{stay.guest}</span></div></TableCell>
+                      <TableCell className="whitespace-nowrap px-3 py-4 text-muted">{shortDate(stay.checkIn)} – {shortDate(stay.checkOut)}</TableCell>
+                      <TableCell className="px-3 py-4 text-ink">{stay.room ?? "Room"}</TableCell>
+                      <TableCell className="whitespace-nowrap px-3 py-4 font-bold text-ink">{stay.amount !== null ? pesoExact(stay.amount) : "—"}</TableCell>
+                      <TableCell className="px-3 py-4"><Pill tone={stay.status === "Requested" ? "warning" : stay.status === "Completed" ? "neutral" : "success"}>{stay.status}</Pill></TableCell>
+                      <TableCell className="px-3 py-4">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger aria-label={`Actions for ${stay.guest}'s booking`} className="grid size-10 place-items-center rounded-xl text-muted hover:bg-slate-100"><MoreVertical size={18} aria-hidden /></DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuItem asChild><Link href={`/resort/bookings#booking-${stay.id}`} className="font-semibold">Manage booking</Link></DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </TableScroll>
             {visibleStays.length === 0 && <p className="py-5 text-sm text-muted">No recent bookings match this status.</p>}
             <p className="mt-3 text-xs text-muted">The report includes the recent bookings shown here.</p>

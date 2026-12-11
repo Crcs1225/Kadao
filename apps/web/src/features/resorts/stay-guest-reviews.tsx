@@ -7,10 +7,11 @@ import { Maximize2, Star } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState } from "react";
 
-import { btn } from "@/components/ui/console-ui";
 import { card } from "@/features/tourist/tourist-ui";
 import { Loading } from "@/components/ui/loading";
 import { StayPhotoViewer } from "./stay-photo-viewer";
+import { Button } from "@/components/ui/button";
+import type { ModalHandle } from "@/components/ui/modal";
 
 const PAGE_SIZE = 5;
 
@@ -18,7 +19,7 @@ const reviewDate = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZ
 
 export function StayGuestReviews({ resortId }: { resortId: Id<"resorts"> }) {
   const { results: reviews, status, loadMore } = usePaginatedQuery(api.resorts.approvedReviewPage, { resortId }, { initialNumItems: PAGE_SIZE });
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<ModalHandle>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const [photo, setPhoto] = useState<{ url: string; caption: string } | null>(null);
   const [requestedPage, setRequestedPage] = useState(0);
@@ -81,12 +82,12 @@ export function StayGuestReviews({ resortId }: { resortId: Id<"resorts"> }) {
         )}
       {reviews.length > 0 && (hasMore || page > 0) && (
         <nav aria-label="Guest review pages" className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
-          <button type="button" className={btn.outline} disabled={page === 0} onClick={() => setRequestedPage(page - 1)}>Previous</button>
+          <Button type="button" variant="outline" disabled={page === 0} onClick={() => setRequestedPage(page - 1)}>Previous</Button>
           <span className="text-sm text-muted" role="status">Page {page + 1}</span>
-          <button type="button" className={btn.outline} disabled={!hasMore || status === "LoadingMore"} onClick={() => {
+          <Button type="button" variant="outline" disabled={!hasMore || status === "LoadingMore"} onClick={() => {
             setRequestedPage(page + 1);
             if (page === lastLoadedPage) loadMore(PAGE_SIZE);
-          }}>{status === "LoadingMore" ? "Loading…" : "Next"}</button>
+          }}>{status === "LoadingMore" ? "Loading…" : "Next"}</Button>
         </nav>
       )}
       <StayPhotoViewer dialog={dialog} title={photo?.caption ?? "Guest photo"} photo={photo?.url}

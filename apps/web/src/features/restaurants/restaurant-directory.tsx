@@ -12,6 +12,7 @@ import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 import { Loading } from "@/components/ui/loading";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
+import { Choice, Choices } from "@/components/ui/choices";
 
 type Restaurant = FunctionReturnType<typeof api.restaurants.list>["page"][number];
 type Method = Restaurant["methods"][number];
@@ -30,8 +31,6 @@ const PAGE = 12;
 
 const range = (r: Restaurant["priceRange"]) => (r ? (r.min === r.max ? pesoExact(r.min) : `${pesoExact(r.min)} – ${pesoExact(r.max)}`) : "Menu coming soon");
 
-const pill = (on: boolean) =>
-  `inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors ${on ? "border-primary bg-primary text-white" : "border-line bg-white text-ink hover:border-primary"}`;
 
 /** Restaurants of the town with search and filters. Shared by the public site and the tourist dashboard. */
 export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "/dashboard/restaurants" }) {
@@ -64,22 +63,22 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, cuisine or dish (e.g. seafood, desserts)"
             className="h-12 w-full rounded-full border border-line bg-cream pr-4 pl-11 text-base text-ink outline-none focus:border-primary" />
         </label>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Service">
+        <Choices value={String(service)} className="flex flex-wrap items-center gap-2" aria-label="Service">
           {SERVICES.map((s) => (
-            <button key={s.id} type="button" aria-pressed={service === s.id} className={pill(service === s.id)} onClick={() => setService(s.id)}>
+            <Choice key={s.id} value={String(s.id)} onClick={() => setService(s.id)}>
               {s.id === "event" ? <PartyPopper size={15} aria-hidden /> : null}{s.label}
-            </button>
+            </Choice>
           ))}
-        </div>
+        </Choices>
         {service !== "event" ? (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="How you get your meal">
+          <Choices value={String(method)} className="flex flex-wrap items-center gap-2" aria-label="How you get your meal">
             <span className="mr-1 text-xs font-bold tracking-wider text-muted uppercase">Get it by</span>
-            <button type="button" aria-pressed={method === "any"} className={pill(method === "any")} onClick={() => setMethod("any")}>Any</button>
+            <Choice value={String("any")} onClick={() => setMethod("any")}>Any</Choice>
             {(Object.keys(METHOD_LABEL) as Method[]).map((m) => {
               const Icon = METHOD_ICON[m];
-              return <button key={m} type="button" aria-pressed={method === m} className={pill(method === m)} onClick={() => setMethod(m)}><Icon size={15} aria-hidden />{METHOD_LABEL[m]}</button>;
+              return <Choice key={m} value={String(m)} onClick={() => setMethod(m)}><Icon size={15} aria-hidden />{METHOD_LABEL[m]}</Choice>;
             })}
-          </div>
+          </Choices>
         ) : null}
       </div>
 

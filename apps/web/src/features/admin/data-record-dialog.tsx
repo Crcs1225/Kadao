@@ -5,42 +5,44 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Eye, Pencil, Trash2, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { Alert, btn, field } from "@/components/ui/console-ui";
-import { dialogFrame } from "@/components/ui/dialog-styles";
+import { Alert } from "@/components/ui/console-ui";
+import { DialogClose } from "@/components/ui/dialog";
+import { Modal as KadaoModal } from "@/components/ui/modal";
 import { manilaDateTime, peso } from "@/lib/format";
 
 import { fareCentavos } from "./money-input";
 import { useAction } from "./use-action";
 import { Loading } from "@/components/ui/loading";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export type TableInfo = FunctionReturnType<typeof api.data.tables>[number];
 type FieldInfo = NonNullable<TableInfo["fields"]>[number];
 type FormValues = Record<string, string | boolean>;
 
-/** A native modal dialog that is open while mounted. */
+/** A data-console record in a shadcn/ui Dialog, open while mounted. */
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-  }, []);
   return (
-    <dialog ref={ref} onClose={onClose} aria-label={title}
-      className={`${dialogFrame} max-w-2xl overflow-hidden p-0`}>
+    <KadaoModal defaultOpen title={title} labelledBy={titleIdOf(title)} onClose={onClose} className="max-w-2xl overflow-hidden p-0 sm:p-0">
       <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-          <h2 className="truncate text-lg font-bold">{title}</h2>
-          <button type="button" aria-label="Close" className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-cream" onClick={() => ref.current?.close()}>
-            <X size={20} aria-hidden />
-          </button>
+          <h2 id={titleIdOf(title)} className="truncate text-lg font-bold">{title}</h2>
+          <DialogClose asChild>
+            <Button type="button" variant="ghost" size="icon" aria-label="Close"><X className="size-5" aria-hidden /></Button>
+          </DialogClose>
         </div>
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere] sm:p-5">{children}</div>
       </div>
-    </dialog>
+    </KadaoModal>
   );
 }
+
+const titleIdOf = (title: string) => `record-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
 /** How a stored value reads in the grid and the record view. */
 export function formatValue(key: string, value: unknown): string {
@@ -80,12 +82,12 @@ function fromForm(f: FieldInfo, raw: string | boolean): unknown {
 function RefSelect({ f, value, onChange }: { f: FieldInfo; value: string; onChange: (v: string) => void }) {
   const options = useQuery(api.data.browse, { table: f.ref!, page: 0, pageSize: 500, sort: { field: "name", dir: "asc" } });
   return (
-    <select className={field} value={value} onChange={(e) => onChange(e.target.value)} required>
+    <NativeSelect value={value} onChange={(e) => onChange(e.target.value)} required>
       <option value="">{options ? `Choose ${f.label.toLowerCase()}…` : "Loading…"}</option>
       {options?.rows.map((r) => (
         <option key={r._id} value={r._id}>{String(r.name)}{typeof r.username === "string" ? ` (${r.username})` : ""}</option>
       ))}
-    </select>
+    </NativeSelect>
   );
 }
 
@@ -93,35 +95,35 @@ function FieldInput({ f, value, onChange }: { f: FieldInfo; value: string | bool
   const s = String(value);
   switch (f.type) {
     case "boolean":
-      return <input type="checkbox" className="size-5 accent-primary" checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
+      return <Checkbox checked={value === true} onCheckedChange={(checked) => onChange(checked === true)} />;
     case "text":
-      return <textarea className={`${field} h-28 py-2`} value={s} onChange={(e) => onChange(e.target.value)} maxLength={f.max ?? 2000} />;
+      return <Textarea className="h-28 py-2" value={s} onChange={(e) => onChange(e.target.value)} maxLength={f.max ?? 2000} />;
     case "stringList":
-      return <textarea className={`${field} h-28 py-2`} value={s} onChange={(e) => onChange(e.target.value)} placeholder="One per line" />;
+      return <Textarea className="h-28 py-2" value={s} onChange={(e) => onChange(e.target.value)} placeholder="One per line" />;
     case "enum":
       return (
-        <select className={field} value={s} onChange={(e) => onChange(e.target.value)}>
+        <NativeSelect value={s} onChange={(e) => onChange(e.target.value)}>
           <option value="">Choose…</option>
           {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
-        </select>
+        </NativeSelect>
       );
     case "time":
-      return <input type="time" className={field} value={s} onChange={(e) => onChange(e.target.value)} />;
+      return <Input type="time" value={s} onChange={(e) => onChange(e.target.value)} />;
     case "money":
     case "nullableMoney":
       return (
         <div className="relative">
           <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted">₱</span>
-          <input inputMode="decimal" className={`${field} pl-7`} value={s} onChange={(e) => onChange(e.target.value)} placeholder={f.type === "nullableMoney" ? "None" : "0"} />
+          <Input inputMode="decimal" className="pl-7" value={s} onChange={(e) => onChange(e.target.value)} placeholder={f.type === "nullableMoney" ? "None" : "0"} />
         </div>
       );
     case "number":
     case "integer":
-      return <input type="number" step={f.type === "integer" ? 1 : "any"} min={f.min} max={f.max} className={field} value={s} onChange={(e) => onChange(e.target.value)} />;
+      return <Input type="number" step={f.type === "integer" ? 1 : "any"} min={f.min} max={f.max} value={s} onChange={(e) => onChange(e.target.value)} />;
     case "ref":
       return <RefSelect f={f} value={s} onChange={onChange} />;
     default:
-      return <input className={field} value={s} onChange={(e) => onChange(e.target.value)} placeholder={f.type === "nullableString" || f.type === "optionalString" ? "None" : undefined} />;
+      return <Input value={s} onChange={(e) => onChange(e.target.value)} placeholder={f.type === "nullableString" || f.type === "optionalString" ? "None" : undefined} />;
   }
 }
 
@@ -155,8 +157,8 @@ export function RecordForm({ table, row, onDone }: { table: TableInfo; row?: Rec
         </label>
       ))}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
-        <button type="button" className={btn.outline} onClick={() => onDone()} disabled={pending}>Cancel</button>
-        <button type="submit" className={btn.primary} disabled={pending}>{pending ? "Saving…" : row ? "Save changes" : "Create"}</button>
+        <Button type="button" variant="outline" onClick={() => onDone()} disabled={pending}>Cancel</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : row ? "Save changes" : "Create"}</Button>
       </div>
     </form>
   );
@@ -187,13 +189,13 @@ export function RecordView({ table, id, onClose }: { table: TableInfo; id: strin
             <dt className="font-semibold text-muted">{key}</dt>
             <dd className="min-w-0 break-words text-ink">
               {hidden.has(key) && !(key in revealed) ? (
-                <button type="button" className={`${btn.soft} inline-flex items-center gap-1.5`} disabled={pending}
+                <Button type="button" variant="soft" className="inline-flex items-center gap-1.5" disabled={pending}
                   onClick={() => void run(async () => {
                     const r = await reveal({ table: table.name, id, field: key });
                     setRevealed((cur) => ({ ...cur, [key]: r.value }));
                   })}>
                   <Eye size={14} aria-hidden /> Hidden · reveal (logged)
-                </button>
+                </Button>
               ) : (
                 <>
                   <span className={typeof value === "object" && value !== null ? "font-mono text-xs" : undefined}>
@@ -213,21 +215,21 @@ export function RecordView({ table, id, onClose }: { table: TableInfo; id: strin
           <div className="rounded-2xl bg-danger-soft p-4 text-sm text-danger">
             <p className="font-semibold">Delete this record? This cannot be undone. Its values stay in the activity log.</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className={btn.outline} onClick={() => setMode("view")} disabled={pending}>Keep it</button>
-              <button type="button" className={btn.danger} disabled={pending} onClick={() => void run(async () => {
+              <Button type="button" variant="outline" onClick={() => setMode("view")} disabled={pending}>Keep it</Button>
+              <Button type="button" variant="destructive" disabled={pending} onClick={() => void run(async () => {
                 await remove({ table: table.name, id });
                 onClose();
-              })}>{pending ? "Deleting…" : "Delete"}</button>
+              })}>{pending ? "Deleting…" : "Delete"}</Button>
             </div>
           </div>
         ) : (
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className={`${btn.outline} inline-flex items-center gap-1.5 text-danger`} onClick={() => setMode("confirmDelete")}>
+            <Button type="button" variant="outline" className="inline-flex items-center gap-1.5 text-danger" onClick={() => setMode("confirmDelete")}>
               <Trash2 size={16} aria-hidden /> Delete
-            </button>
-            <button type="button" className={`${btn.primary} inline-flex items-center gap-1.5`} onClick={() => setMode("edit")}>
+            </Button>
+            <Button type="button" className="inline-flex items-center gap-1.5" onClick={() => setMode("edit")}>
               <Pencil size={16} aria-hidden /> Edit
-            </button>
+            </Button>
           </div>
         )
       ) : (

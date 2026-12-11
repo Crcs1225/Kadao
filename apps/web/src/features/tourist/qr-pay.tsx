@@ -9,7 +9,8 @@ import { useRef, useState } from "react";
 import { errorText, UserFacingError } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
-import { button, ErrorNote } from "./tourist-ui";
+import { ErrorNote } from "./tourist-ui";
+import { Button } from "@/components/ui/button";
 
 /** What a QR payment pays for (same shape as the backend's manualPaymentSubject). */
 export type QrSubject =
@@ -134,9 +135,9 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
         {proof ? <button type="button" className="text-muted underline" onClick={() => setProof(null)}>Remove</button> : null}
       </div>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <button type="button" disabled={sending || reference.trim().length < 6} onClick={() => void send()} className={`${button.primary} w-full`}>
+      <Button type="button" disabled={sending || reference.trim().length < 6} onClick={() => void send()} size="lg" className="w-full">
         {sending ? "Sending…" : `I paid ${pesoExact(amount)}: send for confirmation`}
-      </button>
+      </Button>
     </div>
   );
 }

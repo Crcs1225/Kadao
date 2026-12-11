@@ -1,21 +1,25 @@
 import { Info } from "lucide-react";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Pill, type Tone } from "@/components/ui/console-ui";
 import { pesoExact } from "@/lib/format";
 import { useAutoLoad } from "@/components/ui/auto-load";
+import { Spinner } from "@/components/ui/spinner";
 
 /** Shared look of the tourist area: glass cards on cream, pill buttons, booking status labels. */
 
 export const card = "rounded-[2rem] border border-white/60 bg-white/80 p-6 shadow-soft";
 
+/** Class names of the tourist area's larger shadcn/ui buttons, for links. Real buttons use <Button size="lg">. */
 export const button = {
-  primary:
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-primary px-5 font-bold text-white shadow-cta transition-colors hover:bg-primary/85 disabled:cursor-not-allowed disabled:opacity-50",
-  outline: "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 font-semibold text-ink hover:bg-cream disabled:opacity-50",
-  danger: "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-danger px-5 font-bold text-white disabled:opacity-50",
+  primary: buttonVariants({ size: "lg" }),
+  outline: buttonVariants({ variant: "outline", size: "lg" }),
+  danger: buttonVariants({ variant: "destructive", size: "lg" }),
 };
 
-export const input = "min-h-11 w-full rounded-2xl border border-line bg-white px-4 text-sm text-ink outline-none focus:ring-2 focus:ring-primary/20";
+/** The tourist area's rounder fields (shadcn/ui Input with this class). */
+export const input = "min-h-11 w-full rounded-2xl border border-line bg-white px-4 text-sm text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-primary/20";
 
 export const STATUS: Record<string, { label: string; tone: Tone }> = {
   pending_payment: { label: "Unpaid", tone: "warning" },
@@ -61,18 +65,18 @@ export function LoadOlder({
   if (status !== "CanLoadMore" && status !== "LoadingMore") return null;
   return (
     <div ref={ref} className="mt-4 flex justify-center">
-      <button type="button" className={button.outline} disabled={status === "LoadingMore"} onClick={onLoad}>
-        {status === "LoadingMore" ? "Loading…" : label}
-      </button>
+      <Button variant="outline" size="lg" disabled={status === "LoadingMore"} onClick={onLoad}>
+        {status === "LoadingMore" ? <><Spinner />Loading…</> : label}
+      </Button>
     </div>
   );
 }
 
 export function ErrorNote({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className="rounded-2xl bg-danger-soft p-3 text-sm text-danger">
-      {children}
-    </p>
+    <Alert variant="destructive" className="rounded-2xl">
+      <AlertDescription>{children}</AlertDescription>
+    </Alert>
   );
 }
 

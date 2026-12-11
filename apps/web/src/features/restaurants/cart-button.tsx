@@ -4,7 +4,9 @@ import { api } from "@kadao/backend/api";
 import { useConvexAuth, useQuery } from "convex/react";
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import Link from "next/link";
-import { useRef } from "react";
+import { useState } from "react";
+
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 import { TENANT } from "@/features/site/site-parts";
 import { pesoExact } from "@/lib/format";
@@ -20,34 +22,35 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
  */
 export function CartButton({ hideWhenEmpty = false, checkoutBase = "/dashboard/restaurants", browseHref = checkoutBase }: { hideWhenEmpty?: boolean; checkoutBase?: string; browseHref?: string }) {
   const { cart, count } = useCart();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
   if (hideWhenEmpty && count === 0) return null;
   return (
-    <>
-      <button type="button" onClick={() => dialog.current?.showModal()} aria-label={count ? `Cart, ${count} ${count === 1 ? "dish" : "dishes"}` : "Cart, empty"}
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <button type="button" aria-label={count ? `Cart, ${count} ${count === 1 ? "dish" : "dishes"}` : "Cart, empty"}
         className="relative grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white text-ink hover:border-primary hover:text-primary">
         <ShoppingBag size={20} aria-hidden />
         {count ? <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] leading-5 font-bold text-white" aria-hidden>{count > 99 ? "99+" : count}</span> : null}
       </button>
-      <dialog ref={dialog} aria-labelledby="cart-title" onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}
-        className="m-0 ml-auto h-dvh max-h-none w-full max-w-md bg-white p-0 backdrop:bg-ink/40 sm:rounded-l-[2rem]">
+      </SheetTrigger>
+      <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} className="w-full gap-0 p-0 sm:max-w-md sm:rounded-l-[2rem]">
         <div className="flex h-full flex-col">
           <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-            <h2 id="cart-title" className="inline-flex items-center gap-2 text-xl font-extrabold text-ink"><ShoppingBag size={20} className="text-primary" aria-hidden /> Your cart</h2>
-            <button type="button" aria-label="Close cart" className="grid size-11 place-items-center rounded-full hover:bg-cream" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button>
+            <SheetTitle id="cart-title" className="inline-flex items-center gap-2 text-xl font-extrabold text-ink"><ShoppingBag size={20} className="text-primary" aria-hidden /> Your cart</SheetTitle>
+            <button type="button" aria-label="Close cart" className="grid size-11 place-items-center rounded-full hover:bg-cream" onClick={() => setOpen(false)}><X size={20} aria-hidden /></button>
           </header>
-          {cart && count ? <CartBody restaurantId={cart.restaurantId} restaurantName={cart.restaurantName} checkoutBase={checkoutBase} onNavigate={() => dialog.current?.close()} /> : (
+          {cart && count ? <CartBody restaurantId={cart.restaurantId} restaurantName={cart.restaurantName} checkoutBase={checkoutBase} onNavigate={() => setOpen(false)} /> : (
             <div className="grid flex-1 place-items-center p-8 text-center">
               <div>
                 <p className="font-bold text-ink">Your cart is empty.</p>
                 <p className="mt-1 text-sm text-muted">Add dishes from a restaurant&apos;s menu to pre-order them.</p>
-                <Link href={browseHref} onClick={() => dialog.current?.close()} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-primary px-5 font-bold text-white">Browse restaurants</Link>
+                <Link href={browseHref} onClick={() => setOpen(false)} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-primary px-5 font-bold text-white">Browse restaurants</Link>
               </div>
             </div>
           )}
         </div>
-      </dialog>
-    </>
+      </SheetContent>
+    </Sheet>
   );
 }
 

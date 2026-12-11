@@ -12,12 +12,14 @@ import { Card } from "@/components/ui/card";
 import { Pill } from "@/components/ui/console-ui";
 import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
-import { button, input, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
+import { button, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
 import { manilaToday } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 
 import { stayDemoMedia } from "./stay-demo-media";
 import { Loading } from "@/components/ui/loading";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export const stayTypes = { resort: "Resort", hotel: "Hotel", transient: "Transient stay" } as const;
 
@@ -36,13 +38,13 @@ export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) 
       </PageTitle>
       <div className="mb-6 flex flex-wrap gap-3">
         <label className="w-full sm:max-w-sm"><span className="sr-only">Search stays</span>
-          <input className={input} type="search" placeholder="Search stays" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input className="min-h-11 rounded-2xl px-4" type="search" placeholder="Search stays" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
         <label><span className="sr-only">Property type</span>
-          <select className={input} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <NativeSelect className="min-h-11 rounded-2xl px-4" value={kind} onChange={(e) => setKind(e.target.value)}>
             <option value="all">All property types</option>
             {Object.entries(stayTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          </NativeSelect>
         </label>
       </div>
       {status === "LoadingFirstPage" ? <Loading label="Loading stays…" /> : matching.length === 0 ? <p>{status === "Exhausted" ? "No stays match your search." : "No matches in the stays loaded so far."}</p> : (

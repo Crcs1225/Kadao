@@ -6,11 +6,13 @@ import { useState, type FormEvent } from "react";
 
 import { errorText } from "@/lib/errors";
 import { manilaDate, manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const ACCOUNT_LABEL = { gcash: "GCash", maya: "Maya", bank: "Bank account" } as const;
 const STATE_LABEL = { due: "Due this payday", next_week: "Next payday", paid: "Paid" } as const;
 const KIND_LABEL = { trip: "Trip", no_show: "No-show", late_cancel: "Late cancellation" } as const;
-const input = "mt-1 h-11 w-full rounded-xl border border-line bg-white px-3 text-sm";
 
 /** The driver's weekly pay: due on payday, next week's, each trip, the payments made and where pay goes. */
 export function DriverFeeShareCard() {
@@ -29,17 +31,17 @@ export function DriverFeeShareCard() {
       </dl>
       <PayoutAccountForm account={data.account} holdUntil={data.accountOnHoldUntil} />
       {data.lines.length ? (
-        <details>
-          <summary className="cursor-pointer text-sm font-bold text-ink">Trips ({data.lines.length})</summary>
-          <ul className="mt-2 divide-y divide-line text-sm">
+        <Collapsible>
+          <CollapsibleTrigger className="block w-full text-left cursor-pointer text-sm font-bold text-ink">Trips ({data.lines.length})</CollapsibleTrigger>
+          <CollapsibleContent><ul className="mt-2 divide-y divide-line text-sm">
             {data.lines.map((l) => (
               <li key={l.bookingId} className="flex justify-between gap-3 py-2">
                 <span>{manilaDateTime(l.at)} · {KIND_LABEL[l.kind]} from {l.pickup}<span className="block text-xs text-muted">{STATE_LABEL[l.state]}</span></span>
                 <span className="font-semibold tabular-nums">{pesoExact(l.amount)}</span>
               </li>
             ))}
-          </ul>
-        </details>
+          </ul></CollapsibleContent>
+        </Collapsible>
       ) : null}
       {data.history.length ? (
         <div>
@@ -78,9 +80,9 @@ function PayoutAccountForm({ account, holdUntil }: { account: { method: "gcash" 
         </div>
       ) : (
         <form onSubmit={(e) => void submit(e)} className="mt-2 grid gap-3 sm:grid-cols-3">
-          <label className="text-xs font-semibold">Method<select name="method" className={input} defaultValue={account?.method ?? "gcash"}><option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank account</option></select></label>
-          <label className="text-xs font-semibold">Account name<input name="accountName" className={input} maxLength={80} autoComplete="name" required /></label>
-          <label className="text-xs font-semibold">Account number<input name="accountNumber" className={input} maxLength={40} inputMode="numeric" autoComplete="off" required /></label>
+          <label className="text-xs font-semibold">Method<NativeSelect name="method" className="min-h-11 rounded-2xl px-4" defaultValue={account?.method ?? "gcash"}><option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank account</option></NativeSelect></label>
+          <label className="text-xs font-semibold">Account name<Input name="accountName" className="min-h-11 rounded-2xl px-4" maxLength={80} autoComplete="name" required /></label>
+          <label className="text-xs font-semibold">Account number<Input name="accountNumber" className="min-h-11 rounded-2xl px-4" maxLength={40} inputMode="numeric" autoComplete="off" required /></label>
           <div className="flex gap-2 sm:col-span-3">
             <button className="rounded-full bg-primary px-5 py-2 text-sm font-bold text-white disabled:opacity-60" disabled={pending}>{pending ? "Saving…" : "Save account"}</button>
             {account ? <button type="button" className="rounded-full border border-line px-5 py-2 text-sm font-semibold" onClick={() => setEditing(false)}>Cancel</button> : null}

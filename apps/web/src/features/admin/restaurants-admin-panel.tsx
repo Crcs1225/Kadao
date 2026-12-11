@@ -7,12 +7,15 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Card } from "@/components/ui/card";
-import { Alert, btn, Pill } from "@/components/ui/console-ui";
+import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { AdminTable, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Choice, Choices } from "@/components/ui/choices";
 
 const FILTERS = ["all", "pending", "approved", "suspended"] as const;
 const TONE = { pending: "warning", approved: "success", suspended: "danger" } as const;
@@ -36,13 +39,13 @@ export function RestaurantsAdminPanel() {
         <DashboardHeading title="Restaurants" icon={<UtensilsCrossed className="text-primary" aria-hidden="true" />} />
         <p className="text-sm text-muted">Approve a restaurant after checking its business permit. Only listed restaurants are shown to tourists. Every change is logged.</p>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Restaurant status" className="flex flex-wrap gap-2">
+          <Choices value={String(filter)} aria-label="Restaurant status" className="flex flex-wrap gap-2">
             {FILTERS.map((f) => (
-              <button key={f} type="button" aria-pressed={filter === f} className={`${adminFilterPill(filter === f)} capitalize`} onClick={() => setFilter(f)}>
+              <Choice key={f} value={String(f)} className="capitalize" onClick={() => setFilter(f)}>
                 {f === "all" ? "All" : LABEL[f]}
-              </button>
+              </Choice>
             ))}
-          </div>
+          </Choices>
           <label className="relative w-full sm:w-72">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
             <input type="search" aria-label="Search restaurants" placeholder="Search restaurants…" maxLength={160} value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
@@ -52,44 +55,44 @@ export function RestaurantsAdminPanel() {
       </div>
 
       <AdminTable label="Restaurants" className="min-w-[48rem]">
-        <thead className={adminTableHeader}>
-          <tr>
-            <th scope="col" className="px-5 py-4 sm:px-8">Restaurant</th>
-            <th scope="col" className="px-4 py-4">Owner</th>
-            <th scope="col" className="px-4 py-4">Menu</th>
-            <th scope="col" className="px-4 py-4">Status</th>
-            <th scope="col" className="px-5 py-4 text-right sm:px-8">Action</th>
-          </tr>
-        </thead>
-        <tbody className={adminTableRows}>
+        <TableHeader className={adminTableHeader}>
+          <TableRow>
+            <TableHead scope="col" className="px-5 py-4 sm:px-8">Restaurant</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Owner</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Menu</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Status</TableHead>
+            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className={adminTableRows}>
           {shown.map((r) => (
-            <tr key={r._id} className="hover:bg-slate-50">
-              <td className="px-5 py-4 sm:px-8">
+            <TableRow key={r._id} className="hover:bg-slate-50">
+              <TableCell className="px-5 py-4 sm:px-8">
                 <p className="font-bold text-ink">{r.name}</p>
                 <p className="text-xs text-muted">{r.cuisine} · {r.address}{r.phone ? ` · ${r.phone}` : ""}</p>
-              </td>
-              <td className="px-4 py-4">{r.owner ? <><p className="text-ink">{r.owner.name}</p><p className="text-xs text-muted">@{r.owner.username}</p></> : <span className="text-muted">No owner account</span>}</td>
-              <td className="px-4 py-4">
+              </TableCell>
+              <TableCell className="px-4 py-4">{r.owner ? <><p className="text-ink">{r.owner.name}</p><p className="text-xs text-muted">@{r.owner.username}</p></> : <span className="text-muted">No owner account</span>}</TableCell>
+              <TableCell className="px-4 py-4">
                 <p>{r.dishes} dishes</p>
                 <p className="text-xs text-muted">{r.acceptsPreorders ? "Takes pre-orders" : "No pre-orders"}</p>
-              </td>
-              <td className="px-4 py-4"><Pill tone={TONE[r.status]}>{LABEL[r.status]}</Pill></td>
-              <td className="space-x-2 whitespace-nowrap px-5 py-4 text-right sm:px-8">
+              </TableCell>
+              <TableCell className="px-4 py-4"><Pill tone={TONE[r.status]}>{LABEL[r.status]}</Pill></TableCell>
+              <TableCell className="space-x-2 whitespace-nowrap px-5 py-4 text-right sm:px-8">
                 {r.status === "approved" ? <Link href={`/restaurants/${r._id}`} className="text-sm font-semibold text-primary underline">Public page</Link> : null}
                 {r.status !== "approved" ? (
-                  <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(() => setStatus({ restaurantId: r._id, status: "approved" }))}>
+                  <Button type="button" disabled={pending} onClick={() => void run(() => setStatus({ restaurantId: r._id, status: "approved" }))}>
                     {r.status === "suspended" ? "Reinstate" : "Approve"}
-                  </button>
+                  </Button>
                 ) : (
-                  <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => setStatus({ restaurantId: r._id, status: "suspended" }))}>Hide</button>
+                  <Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => setStatus({ restaurantId: r._id, status: "suspended" }))}>Hide</Button>
                 )}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
           {!shown.length ? (
-            <tr><td colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{pageStatus === "LoadingFirstPage" || pageStatus === "LoadingMore" ? "Loading restaurants..." : pageStatus === "Exhausted" ? "No restaurants match." : "No matches in the restaurants checked so far."}</td></tr>
+            <TableRow><TableCell colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{pageStatus === "LoadingFirstPage" || pageStatus === "LoadingMore" ? "Loading restaurants..." : pageStatus === "Exhausted" ? "No restaurants match." : "No matches in the restaurants checked so far."}</TableCell></TableRow>
           ) : null}
-        </tbody>
+        </TableBody>
       </AdminTable>
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" searching={Boolean(needle)} automatic={false} />
     </Card>

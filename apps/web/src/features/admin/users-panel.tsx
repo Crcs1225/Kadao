@@ -9,7 +9,7 @@ import { useParams } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
-import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
+import { Alert, Pill } from "@/components/ui/console-ui";
 import { dialogActions } from "@/components/ui/dialog-styles";
 
 import { AdminDialog } from "./admin-dialog";
@@ -18,6 +18,11 @@ import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
 import { roleLabel } from "@/lib/role-labels";
 import { Loading } from "@/components/ui/loading";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
 type User = NonNullable<FunctionReturnType<typeof api.adminUsers.detail>>;
 type PersonalDetails = FunctionReturnType<typeof api.adminUsers.revealPersonalDetails>;
@@ -54,42 +59,42 @@ export function UsersPanel({ inviteRole }: { inviteRole?: Role }) {
         <h2 id="user-directory" className="text-lg font-bold">User directory</h2>
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className="min-w-48 flex-1 text-sm font-semibold">Search users
-            <input type="search" className={field} placeholder="Name or username" maxLength={160} value={search} onChange={(event) => setSearch(event.target.value)} />
+            <Input type="search" placeholder="Name or username" maxLength={160} value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
           <label className="text-sm font-semibold">Active role
-            <select className={field} value={role} onChange={(event) => setRole(event.target.value as typeof role)}>
+            <NativeSelect value={role} onChange={(event) => setRole(event.target.value as typeof role)}>
               <option value="all">All roles</option>
               {Object.entries(roleLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            </NativeSelect>
           </label>
           <label className="text-sm font-semibold">Access
-            <select className={field} value={access} onChange={(event) => setAccess(event.target.value as typeof access)}>
+            <NativeSelect value={access} onChange={(event) => setAccess(event.target.value as typeof access)}>
               <option value="all">All statuses</option>
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
               <option value="unlinked">Unlinked</option>
-            </select>
+            </NativeSelect>
           </label>
-          {filtered && <button type="button" className={btn.outline} onClick={() => { setSearch(""); setRole("all"); setAccess("all"); }}>Clear filters</button>}
+          {filtered && <Button type="button" variant="outline" onClick={() => { setSearch(""); setRole("all"); setAccess("all"); }}>Clear filters</Button>}
         </div>
       </div>
       <AdminTable label="User directory" className="min-w-[30rem] [&_td]:px-5 [&_td]:py-4 [&_th]:px-5 [&_th]:py-3">
-        <thead className={adminTableHeader}><tr>
-          <th scope="col">Account</th><th scope="col">Active role</th><th scope="col">Access</th><th scope="col" className="text-right">Action</th>
-        </tr></thead>
-        <tbody className={adminTableRows}>
+        <TableHeader className={adminTableHeader}><TableRow>
+          <TableHead scope="col">Account</TableHead><TableHead scope="col">Active role</TableHead><TableHead scope="col">Access</TableHead><TableHead scope="col" className="text-right">Action</TableHead>
+        </TableRow></TableHeader>
+        <TableBody className={adminTableRows}>
           {results.map((user) => (
-            <tr key={user.id}>
-              <td><p className="font-semibold">{user.name}</p><p className="break-all text-xs text-muted">{user.username}</p></td>
-              <td>{roleLabel[user.activeRole]}</td>
-              <td><Pill tone={user.suspended ? "danger" : user.linked ? "success" : "neutral"}>{user.suspended ? "Suspended" : user.linked ? "Active" : "Unlinked"}</Pill></td>
-              <td className="text-right"><Link href={`/admin/users/${user.id}`} className="whitespace-nowrap font-semibold text-primary hover:underline" aria-label={`View account for ${user.name}`}>View account</Link></td>
-            </tr>
+            <TableRow key={user.id}>
+              <TableCell><p className="font-semibold">{user.name}</p><p className="break-all text-xs text-muted">{user.username}</p></TableCell>
+              <TableCell>{roleLabel[user.activeRole]}</TableCell>
+              <TableCell><Pill tone={user.suspended ? "danger" : user.linked ? "success" : "neutral"}>{user.suspended ? "Suspended" : user.linked ? "Active" : "Unlinked"}</Pill></TableCell>
+              <TableCell className="text-right"><Link href={`/admin/users/${user.id}`} className="whitespace-nowrap font-semibold text-primary hover:underline" aria-label={`View account for ${user.name}`}>View account</Link></TableCell>
+            </TableRow>
           ))}
-          {!results.length && <tr><td colSpan={4} className="text-muted">
+          {!results.length && <TableRow><TableCell colSpan={4} className="text-muted">
             {status === "Exhausted" ? "No matching users." : status === "CanLoadMore" ? "No matches in the users checked so far." : <Loading label="Searching users…" />}
-          </td></tr>}
-        </tbody>
+          </TableCell></TableRow>}
+        </TableBody>
       </AdminTable>
       <AdminLoadMore status={status} loadMore={loadMore} label="users" searching={filtered} automatic={!filtered} />
     </Card>
@@ -120,51 +125,51 @@ function UserInvitations({ initialRole }: { initialRole?: Role }) {
     <Card as="section" aria-labelledby="user-invites" className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <h2 id="user-invites" className="text-lg font-bold">Invitations</h2>
-        <button type="button" className={btn.primary} onClick={() => setOpen(true)}>Invite user</button>
+        <Button type="button" onClick={() => setOpen(true)}>Invite user</Button>
       </div>
       {revocation.error && <p role="alert" className="px-5 py-2 text-sm text-danger">{revocation.error}</p>}
       <AdminTable label="Invitations" className="min-w-[32rem] [&_td]:px-5 [&_td]:py-3 [&_th]:px-5 [&_th]:py-3">
-        <thead className={adminTableHeader}><tr>
-          <th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Action</th>
-        </tr></thead>
-        <tbody className={adminTableRows}>
+        <TableHeader className={adminTableHeader}><TableRow>
+          <TableHead scope="col">Email</TableHead><TableHead scope="col">Role</TableHead><TableHead scope="col">Status</TableHead><TableHead scope="col">Action</TableHead>
+        </TableRow></TableHeader>
+        <TableBody className={adminTableRows}>
           {results.map((invite) => {
             const awaiting = ["pending", "sending", "delivery_unknown"].includes(invite.status);
             const state = awaiting && invite.expiresAt <= now ? "expired" : invite.status;
             const recipient = invite.email ?? invite.name ?? "Email removed";
             const label = state === "delivery_unknown" ? "Delivery unconfirmed" : state === "access_removed" ? "Access removed" : state[0].toUpperCase() + state.slice(1);
             return (
-              <tr key={invite._id}>
-                <td className="break-all">{recipient}</td>
-                <td>{roleLabel[invite.role]}</td>
-                <td>
+              <TableRow key={invite._id}>
+                <TableCell className="break-all">{recipient}</TableCell>
+                <TableCell>{roleLabel[invite.role]}</TableCell>
+                <TableCell>
                   <Pill tone={state === "accepted" ? "success" : state === "failed" ? "danger" : "neutral"}>{label}</Pill>
                   {invite.clerkRevocation === "failed" && <p className="mt-1 text-xs text-muted">Clerk link revocation unconfirmed</p>}
-                </td>
-                <td><div className="flex flex-wrap gap-2">
-                  {state === "delivery_unknown" && <button type="button" className={btn.outline} disabled={revocation.pending}
-                    onClick={() => void revocation.run(() => checkDelivery({ inviteId: invite._id }))}>Check delivery</button>}
-                  {(state === "pending" || state === "delivery_unknown") && <button type="button" className={btn.outline} disabled={revocation.pending}
+                </TableCell>
+                <TableCell><div className="flex flex-wrap gap-2">
+                  {state === "delivery_unknown" && <Button type="button" variant="outline" disabled={revocation.pending}
+                    onClick={() => void revocation.run(() => checkDelivery({ inviteId: invite._id }))}>Check delivery</Button>}
+                  {(state === "pending" || state === "delivery_unknown") && <Button type="button" variant="outline" disabled={revocation.pending}
                     aria-label={`Revoke invitation for ${recipient}`}
-                    onClick={() => void revocation.run(() => revoke({ inviteId: invite._id }))}>Revoke</button>}
-                  {invite.removable && <button type="button" className={btn.outline} disabled={revocation.pending}
-                    onClick={() => setRemoval({ id: invite._id, name: recipient, role: invite.role })}>Remove access</button>}
-                </div></td>
-              </tr>
+                    onClick={() => void revocation.run(() => revoke({ inviteId: invite._id }))}>Revoke</Button>}
+                  {invite.removable && <Button type="button" variant="outline" disabled={revocation.pending}
+                    onClick={() => setRemoval({ id: invite._id, name: recipient, role: invite.role })}>Remove access</Button>}
+                </div></TableCell>
+              </TableRow>
             );
           })}
-          {!results.length && <tr><td colSpan={4} className="text-muted">{status === "Exhausted" ? "No invitations yet." : "Loading invitations..."}</td></tr>}
-        </tbody>
+          {!results.length && <TableRow><TableCell colSpan={4} className="text-muted">{status === "Exhausted" ? "No invitations yet." : "Loading invitations..."}</TableCell></TableRow>}
+        </TableBody>
       </AdminTable>
       <AdminLoadMore status={status} loadMore={loadMore} label="invitations" />
       {removal && <AdminDialog title="Remove invited access" pending={revocation.pending} onClose={() => setRemoval(null)}>
         <p className="text-sm text-muted">Remove {roleLabel[removal.role]} access for {removal.name}?</p>
         {revocation.error && <p role="alert" className="text-sm text-danger">{revocation.error}</p>}
         <div className={dialogActions}>
-          <button type="button" className={btn.outline} disabled={revocation.pending} onClick={() => setRemoval(null)}>Cancel</button>
-          <button type="button" className={btn.primary} disabled={revocation.pending} onClick={async () => {
+          <Button type="button" variant="outline" disabled={revocation.pending} onClick={() => setRemoval(null)}>Cancel</Button>
+          <Button type="button" disabled={revocation.pending} onClick={async () => {
             if (await revocation.run(() => remove({ inviteId: removal.id }))) setRemoval(null);
-          }}>Remove access</button>
+          }}>Remove access</Button>
         </div>
       </AdminDialog>}
       {open && <AdminDialog title="Invite user" pending={delivery.pending} onClose={() => setOpen(false)}>
@@ -177,19 +182,19 @@ function UserInvitations({ initialRole }: { initialRole?: Role }) {
           }
         }}>
           <label className="block text-sm font-semibold">Email
-            <input type="email" required maxLength={254} className={field} value={email} onChange={(event) => setEmail(event.target.value)} />
+            <Input type="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
           </label>
           <label className="block text-sm font-semibold">Role
-            <select className={field} value={role} onChange={(event) => setRole(event.target.value as Role)}>
+            <NativeSelect value={role} onChange={(event) => setRole(event.target.value as Role)}>
               {Object.entries(roleLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            </NativeSelect>
           </label>
           {role !== "tourist" && <p className="text-sm text-muted">This person will be able to use the selected role in production.</p>}
           {(role === "driver" || role === "guide" || role === "resort" || role === "restaurant") && <p className="text-sm text-muted">After acceptance, link the account to its {role === "driver" || role === "guide" ? `${role} profile` : `${role} listing`} before it can operate.</p>}
           {delivery.error && <p role="alert" className="text-sm text-danger">{delivery.error}</p>}
           <div className={dialogActions}>
-            <button type="button" className={btn.outline} disabled={delivery.pending} onClick={() => setOpen(false)}>Cancel</button>
-            <button type="submit" className={btn.primary} disabled={delivery.pending}>{delivery.pending ? "Sending..." : "Send invitation"}</button>
+            <Button type="button" variant="outline" disabled={delivery.pending} onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={delivery.pending}>{delivery.pending ? "Sending..." : "Send invitation"}</Button>
           </div>
         </form>
       </AdminDialog>}
@@ -211,7 +216,13 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
   const [resetting, setResetting] = useState(false);
   return (
     <div className="space-y-5">
-      <Link href="/admin/users" className="inline-block text-sm font-semibold text-primary hover:underline">Back to users</Link>
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem><BreadcrumbLink asChild><Link href="/admin/users" className="font-semibold text-primary">Users</Link></BreadcrumbLink></BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem><BreadcrumbPage>{user?.name ?? "Account"}</BreadcrumbPage></BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
       {user === undefined ? <Loading label="Loading account…" /> : !user ? (
         <p className="text-sm text-muted">This account is unavailable.</p>
       ) : (
@@ -223,14 +234,14 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
             </div>
             <p className="text-sm"><span className="font-semibold">Roles</span> · {user.roles.map((role) => roleLabel[role]).join(", ")}</p>
             <div className="flex flex-wrap gap-2">
-              {user.detailsManageable && <button type="button" aria-haspopup="dialog" className={btn.outline} disabled={revealing} onClick={() => void runReveal(async () => {
+              {user.detailsManageable && <Button type="button" aria-haspopup="dialog" variant="outline" disabled={revealing} onClick={() => void runReveal(async () => {
                 setDetails(await reveal({ profileId: user.id }));
-              })}>{revealing ? "Opening details…" : "View or edit profile details"}</button>}
-              {user.passwordResettable && <button type="button" aria-haspopup="dialog" className={btn.outline} onClick={() => setResetting(true)}>Reset password</button>}
+              })}>{revealing ? "Opening details…" : "View or edit profile details"}</Button>}
+              {user.passwordResettable && <Button type="button" aria-haspopup="dialog" variant="outline" onClick={() => setResetting(true)}>Reset password</Button>}
               {user.manageable && (
-                <button type="button" aria-haspopup="dialog" className={user.suspended ? btn.primary : btn.outline} disabled={revealing} onClick={() => setRequestedSuspension(!user.suspended)}>
+                <Button type="button" aria-haspopup="dialog" variant={user.suspended ? "default" : "outline"} disabled={revealing} onClick={() => setRequestedSuspension(!user.suspended)}>
                   {user.suspended ? "Reactivate account" : "Suspend account"}
-                </button>
+                </Button>
               )}
             </div>
             {revealError && <Alert>{revealError}</Alert>}
@@ -272,15 +283,15 @@ function ResetPassword({ user, onClose }: { user: { id: User["id"]; name: string
           <p>Give this to {user.name}. It is shown only once.</p>
           <p className="rounded-2xl bg-cream p-4">Username <span className="font-bold">{user.username}</span><br />Password <span data-testid="new-password" className="select-all break-all font-mono text-lg font-bold">{password}</span></p>
           <p className="text-muted">Ask them to change it in their account after signing in.</p>
-          <button type="button" className={btn.primary} onClick={onClose}>Done</button>
+          <Button type="button" onClick={onClose}>Done</Button>
         </div>
       ) : (
         <div className="space-y-4 text-sm">
           <p>First make sure you are really talking to {user.name}: call the mobile number on their account. Their old password stops working and they are signed out everywhere.</p>
           {error ? <Alert>{error}</Alert> : null}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={btn.danger} disabled={pending} onClick={() => void run(async () => { setPassword(await reset({ profileId: user.id })); })}>{pending ? "Resetting…" : "Reset password"}</button>
-            <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
+            <Button type="button" variant="destructive" disabled={pending} onClick={() => void run(async () => { setPassword(await reset({ profileId: user.id })); })}>{pending ? "Resetting…" : "Reset password"}</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
           </div>
         </div>
       )}
@@ -347,8 +358,8 @@ function EditProfileDetails({ profileId, details: user, onClose }: { profileId: 
         </fieldset>
         {error && <Alert>{error}</Alert>}
         <div className={dialogActions}>
-          <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
-          <button type="submit" className={btn.primary} disabled={pending}>{pending ? "Saving…" : "Save details"}</button>
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save details"}</Button>
         </div>
       </form>
     </AdminDialog>
@@ -356,7 +367,7 @@ function EditProfileDetails({ profileId, details: user, onClose }: { profileId: 
 }
 
 function ProfileInput({ label, ...props }: React.ComponentProps<"input"> & { label: string }) {
-  return <label className="grid min-w-0 gap-1 text-sm font-semibold">{label}<input {...props} className={field} /></label>;
+  return <label className="grid min-w-0 gap-1 text-sm font-semibold">{label}<Input {...props} /></label>;
 }
 
 function EditAccountAccess({ user, suspended, onClose }: { user: User; suspended: boolean; onClose: () => void }) {
@@ -373,10 +384,10 @@ function EditAccountAccess({ user, suspended, onClose }: { user: User; suspended
         <p className="text-sm text-muted">{suspended ? `Block ${user.name} from using Kadao until reactivated?` : `Restore Kadao access for ${user.name}?`}</p>
         {error ? <Alert>{error}</Alert> : null}
         <div className={dialogActions}>
-          <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
-          <button type="submit" className={suspended ? btn.danger : btn.primary} disabled={pending}>
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant={suspended ? "destructive" : "default"} disabled={pending}>
             {pending ? "Saving…" : title}
-          </button>
+          </Button>
         </div>
       </form>
     </AdminDialog>

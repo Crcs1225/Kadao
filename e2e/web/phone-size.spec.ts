@@ -30,27 +30,30 @@ for (const [username, routes] of [
   });
 }
 
-test("a page opened from the phone menu can be used", async ({ page }) => {
-  await page.goto("/", { waitUntil: "load" });
-  const menu = page.locator("dialog[data-drawer]:visible");
+/** The page may still be hydrating: tap until the menu opens (once open, the button behind it is covered). */
+async function openMenu(page: Page, menu: ReturnType<Page["locator"]>) {
   await expect(async () => {
+    if (await menu.isVisible()) return;
     await page.getByRole("button", { name: "Open menu" }).tap({ timeout: 2_000 });
     await expect(menu).toBeVisible({ timeout: 2_000 });
   }).toPass();
+}
+
+test("a page opened from the phone menu can be used", async ({ page }) => {
+  await page.goto("/", { waitUntil: "load" });
+  const menu = page.locator("[data-drawer]:visible");
+  await openMenu(page, menu);
   await menu.getByRole("link", { name: "Sign in" }).tap();
   await page.waitForURL(/\/sign-in/);
   // The menu of the page left behind must not block this one.
   await page.locator("input:visible").first().tap({ timeout: 10_000 });
-  expect(await page.locator("dialog:modal").count()).toBe(0);
+  await expect(page.locator("[role=dialog]:visible")).toHaveCount(0);
 });
 
 test("the phone menu closes for a link on the same page", async ({ page }) => {
   await page.goto("/", { waitUntil: "load" });
-  const menu = page.locator("dialog[data-drawer]:visible");
-  await expect(async () => {
-    await page.getByRole("button", { name: "Open menu" }).tap({ timeout: 2_000 });
-    await expect(menu).toBeVisible({ timeout: 2_000 });
-  }).toPass();
+  const menu = page.locator("[data-drawer]:visible");
+  await openMenu(page, menu);
   await menu.getByRole("link", { name: "Get the app" }).tap();
-  await expect(page.locator("dialog:modal")).toHaveCount(0);
+  await expect(page.locator("[role=dialog]:visible")).toHaveCount(0);
 });

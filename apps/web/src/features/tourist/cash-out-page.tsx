@@ -10,8 +10,12 @@ import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
 
-import { button, card, ErrorNote, input, LoadOlder, PageTitle } from "./tourist-ui";
+import { card, ErrorNote, LoadOlder, PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const METHODS = [
   { id: "gcash", label: "GCash", numberLabel: "GCash mobile number" },
@@ -137,7 +141,7 @@ export function WalletPage() {
           {error ? <ErrorNote>{error}</ErrorNote> : null}
           <label className="block text-sm font-semibold text-ink">
             Amount (₱)
-            <input inputMode="decimal" className={`${input} mt-1.5`} value={amountText} onChange={(e) => setAmount(e.target.value)} aria-describedby="amount-hint" />
+            <Input inputMode="decimal" className={`min-h-11 rounded-2xl px-4 mt-1.5`} value={amountText} onChange={(e) => setAmount(e.target.value)} aria-describedby="amount-hint" />
             <span id="amount-hint" className={`mt-1 block text-xs ${tooMuch ? "text-danger" : "text-muted"}`}>
               {tooMuch ? "More than you can cash out." : `Up to ${pesoExact(data.cashable)}.`}
             </span>
@@ -145,36 +149,36 @@ export function WalletPage() {
 
           <fieldset>
             <legend className="text-sm font-semibold text-ink">Send it to</legend>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            <RadioGroup value={method} onValueChange={(next) => setMethod(next as typeof method)} aria-label="Send it to" className="mt-2 grid gap-2 sm:grid-cols-3">
               {METHODS.map((m) => (
                 <label key={m.id} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border px-4 text-sm font-semibold ${method === m.id ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>
-                  <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="accent-primary" />
+                  <RadioGroupItem value={m.id} />
                   {m.label}
                 </label>
               ))}
-            </div>
+            </RadioGroup>
           </fieldset>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-semibold text-ink">
               Account name
-              <input className={`${input} mt-1.5`} value={accountName} onChange={(e) => setAccountName(e.target.value)} autoComplete="name" maxLength={80} />
+              <Input className={`min-h-11 rounded-2xl px-4 mt-1.5`} value={accountName} onChange={(e) => setAccountName(e.target.value)} autoComplete="name" maxLength={80} />
             </label>
             <label className="block text-sm font-semibold text-ink">
               {numberLabel}
-              <input className={`${input} mt-1.5`} value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} inputMode={method === "bank" ? "text" : "tel"} maxLength={40} />
+              <Input className={`min-h-11 rounded-2xl px-4 mt-1.5`} value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} inputMode={method === "bank" ? "text" : "tel"} maxLength={40} />
             </label>
           </div>
           <p className="-mt-2 text-xs text-muted">The account must be in your name. Kadao sends money only to the account you enter here.</p>
 
           <label className="block text-sm font-semibold text-ink">
             Why do you want cash?
-            <textarea className={`${input} mt-1.5 h-24 py-3`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="For example: my trip was cancelled and I'm leaving Bolinao." />
+            <Textarea className={`min-h-11 rounded-2xl px-4 mt-1.5 h-24 py-3`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="For example: my trip was cancelled and I'm leaving Bolinao." />
           </label>
 
-          <button type="submit" className={`${button.primary} w-full sm:w-auto`} disabled={!ready || pending}>
+          <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={!ready || pending}>
             {pending ? "Sending request…" : "Request cash-out"}
-          </button>
+          </Button>
         </form>
       )}
 

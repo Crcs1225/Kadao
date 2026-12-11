@@ -8,11 +8,14 @@ import { FileUp } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
-import { button, ErrorNote, input } from "@/features/tourist/tourist-ui";
+import { button, ErrorNote } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaToday } from "@/lib/format";
 
 import { PartnerFields, startValues } from "./partner-fields";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -70,7 +73,7 @@ export function ApplyForm({ kind, knownPhone, hasPhoto, initial, onSent }: { kin
       <p className="rounded-2xl bg-primary-soft p-3 text-sm text-ink"><b>Have this ready:</b> {form.need}</p>
       {needPhoto ? <p className="rounded-2xl bg-warning-soft p-3 text-sm text-ink">Visitors recognise you by your photo. <Link href="/dashboard/account" className="font-semibold text-primary underline">Add your profile photo</Link> first, then come back.</p> : null}
       <label className="block text-sm font-semibold text-ink">Your mobile number (Kadao calls you on it)
-        <input className={`${input} mt-1`} type="tel" autoComplete="tel" maxLength={20} placeholder="0917 123 4567" value={phone} onChange={(e) => setPhoneText(e.target.value)} />
+        <Input className={`min-h-11 rounded-2xl px-4 mt-1`} type="tel" autoComplete="tel" maxLength={20} placeholder="0917 123 4567" value={phone} onChange={(e) => setPhoneText(e.target.value)} />
         {tried && !phone.trim() ? <span className="mt-1 block text-xs font-normal text-danger">Add your mobile number.</span> : null}
       </label>
       <PartnerFields kind={kind} values={values} problems={tried ? check.problems : {}} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
@@ -88,11 +91,11 @@ export function ApplyForm({ kind, knownPhone, hasPhoto, initial, onSent }: { kin
         ))}
       </fieldset>
       <label className="flex items-start gap-3 rounded-2xl border border-line p-3 text-sm text-ink">
-        <input type="checkbox" className="mt-1" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+        <Checkbox className="mt-1" checked={agreed} onCheckedChange={(checked) => setAgreed(checked === true)} />
         <span>I agree: {form.terms}</span>
       </label>
       {error ? <ErrorNote>{error}</ErrorNote> : tried && !complete ? <ErrorNote>Some answers are missing. See the notes in red, and agree to the terms.</ErrorNote> : null}
-      <button type="submit" className={button.primary} disabled={busy}>{busy ? "Sending…" : "Send application"}</button>
+      <Button type="submit" size="lg" disabled={busy}>{busy ? "Sending…" : "Send application"}</Button>
     </form>
   );
 }

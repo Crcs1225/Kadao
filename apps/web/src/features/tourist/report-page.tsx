@@ -10,8 +10,10 @@ import { useRef, useState } from "react";
 
 import { errorText } from "@/lib/errors";
 
-import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
+import { button, card, ErrorNote, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 
 const MAX_PHOTO_BYTES = 900_000;
 
@@ -85,7 +87,7 @@ export function ReportPage() {
           </fieldset>
           <label className="block">
             <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-muted">Details (optional)</span>
-            <textarea value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} className={`${input} min-h-28 py-3`} placeholder="What happened, and where?" />
+            <Textarea value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} className={`min-h-11 rounded-2xl px-4 min-h-28 py-3`} placeholder="What happened, and where?" />
           </label>
           <label className="block">
             <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-muted">Photo (optional)</span>
@@ -98,12 +100,12 @@ export function ReportPage() {
                 setPhoto(f && f.size <= MAX_PHOTO_BYTES ? f : null);
               }}
               className="block w-full text-sm text-muted file:mr-4 file:min-h-11 file:rounded-2xl file:border-0 file:bg-primary-soft file:px-4 file:font-semibold file:text-primary"
-            />
+ />
           </label>
           {error ? <ErrorNote>{error}</ErrorNote> : null}
-          <button type="button" disabled={!selected || pending} onClick={() => void submit()} className={`${button.primary} w-full`}>
+          <Button type="button" disabled={!selected || pending} onClick={() => void submit()} size="lg" className="w-full">
             {pending ? "Sending…" : "Send report"}
-          </button>
+          </Button>
         </section>
       )}
     </div>

@@ -19,6 +19,7 @@ import { Alert, btn } from "@/components/ui/console-ui";
 import { AuthButton, AuthField } from "@/components/ui/auth-controls";
 import { cn } from "@/lib/cn";
 import { touristReturnPath } from "@/lib/consoles";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 /**
  * Demo buttons sign in with the shared demo password. Shown in development; in a production build
@@ -119,9 +120,9 @@ export function SignInForm({ clerkHref }: { clerkHref?: string } = {}) {
       <p className="text-center text-sm text-muted">Forgot the password of a Kadao username? Write to <a className="font-semibold text-primary underline" href="mailto:support@kadao.app">support@kadao.app</a> and Kadao gives you a new one.</p>
 
       {SHOW_DEMO_LOGINS ? (
-        <details className="border-t border-line pt-4">
-          <summary className="cursor-pointer text-center text-sm font-semibold text-muted">Demo accounts</summary>
-          <div className="mt-3 grid grid-cols-2 gap-2">
+        <Collapsible className="border-t border-line pt-4">
+          <CollapsibleTrigger className="block w-full text-left cursor-pointer text-center text-sm font-semibold text-muted">Demo accounts</CollapsibleTrigger>
+          <CollapsibleContent><div className="mt-3 grid grid-cols-2 gap-2">
             {DEMO.map((d) => (
               <button
                 key={d.username}
@@ -133,8 +134,8 @@ export function SignInForm({ clerkHref }: { clerkHref?: string } = {}) {
                 {d.label}
               </button>
             ))}
-          </div>
-        </details>
+          </div></CollapsibleContent>
+        </Collapsible>
       ) : null}
       {clerkHref && <p className="text-center text-sm"><Link href={clerkHref} className="font-bold text-blue-800 underline">Back to tourist sign-in</Link></p>}
     </AuthShell>
