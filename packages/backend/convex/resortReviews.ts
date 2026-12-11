@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 
 import { mutation, query } from "./_generated/server";
 import { audit } from "./lib/audit";
-import { ownResort, presentStayReview } from "./resorts";
+import { ownResort, presentStayReview } from "./lib/stays";
 
 /**
  * The place answers guest reviews in public (shown under the review). Only published (admin-approved)

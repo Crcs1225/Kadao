@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, inServiceArea, customerCanCancelOrder, openAt, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, customerMayCancel, DEFAULT_FULFILLMENT, inServiceArea, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -14,7 +14,8 @@ import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 import { randomCodeChars } from "./lib/bookingRules";
 import { manualPaymentWaiting } from "./lib/manualPayment";
-import { addNotification } from "./lib/notifications";
+import { addNotification, notifyBooking } from "./lib/notifications";
+import { partnerLetDown } from "./lib/reliability";
 
 /**
  * P2-13 restaurant pre-orders (docs/roadmap/phase-2-expand-bolinao.md). The tourist pays the whole
@@ -48,10 +49,6 @@ async function orderCode(ctx: QueryCtx, tenantId: Id<"tenants">) {
   return `R-${randomCodeChars(8)}`;
 }
 
-async function notify(ctx: MutationCtx, o: Doc<"restaurantOrders">, profileId: Id<"profiles"> | null, title: string, body: string, email?: boolean) {
-  if (profileId) await addNotification(ctx, { tenantId: o.tenantId, profileId, type: "booking", title, body, email });
-}
-
 
 async function riderView(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
   if (!o.riderId) return null;
@@ -69,7 +66,7 @@ async function present(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
     _id: o._id, _creationTime: o._creationTime, code: o.code, status: o.status, date: o.date, time: o.time, pax: o.pax, note: o.note,
     fulfillment: o.fulfillment ?? "dine_in", deliveryAddress: o.deliveryAddress ?? null, deliveryPin: o.deliveryPin ?? null,
     phases: orderPhases(o.fulfillment ?? "dine_in"), phaseAt: o.phaseAt ?? {},
-    canCancel: customerCanCancelOrder(o.status), next: nextOrderPhase(o.status, o.fulfillment ?? "dine_in"),
+    canCancel: customerMayCancel.order(o), next: nextOrderPhase(o.status, o.fulfillment ?? "dine_in"),
     rider: await riderView(ctx, o),
     items: o.items.map((i) => ({ name: i.name, price: i.price, qty: i.qty })), quote: { ...o.quote, deliveryFee: o.quote.deliveryFee ?? 0 }, respondBy: o.respondBy ?? null,
     declineReason: o.declineReason ?? null,
@@ -141,7 +138,7 @@ export const create = idempotentMutation("restaurantOrders.create", {
     const { config } = await settingsInForce(ctx, tenant, args.date);
     let quote;
     try {
-      quote = quoteRestaurantOrder(items, config.fees.restaurantOrderFee, fulfillment === "delivery" ? r.deliveryFee ?? 0 : 0);
+      quote = quoteRestaurantOrder(items, serviceFee("restaurantOrder", config.fees, items.reduce((s, i) => s + i.price * i.qty, 0)), fulfillment === "delivery" ? r.deliveryFee ?? 0 : 0);
     } catch (e) {
       if (e instanceof CheckoutInputError) throw new ConvexError({ code: "invalid_order", field: e.field });
       throw e;
@@ -203,7 +200,7 @@ export async function payOrder(ctx: MutationCtx, me: Doc<"profiles">, o: Doc<"re
     // Safety net: an order the restaurant never closes is settled the day after the visit.
     await ctx.scheduler.runAt(at + rules.settleAfterHours * 60 * MIN_MS, internal.restaurantOrders.settleAbandoned, { orderId: o._id });
     const how = { dine_in: `${o.pax} pax, dine-in`, pickup: "pickup", delivery: "delivery" }[o.fulfillment ?? "dine_in"];
-    await notify(ctx, o, r.ownerId, "New pre-order", `${how} on ${o.date} at ${o.time}, ${o.items.reduce((n, i) => n + i.qty, 0)} dishes. Accept or decline in your restaurant dashboard.`);
+    await notifyBooking(ctx, o.tenantId, r.ownerId, "New pre-order", `${how} on ${o.date} at ${o.time}, ${o.items.reduce((n, i) => n + i.qty, 0)} dishes. Accept or decline in your restaurant dashboard.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
 }
 
@@ -217,11 +214,11 @@ export const cancel = mutation({
       await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
       return { refunded: null };
     }
-    if (!customerCanCancelOrder(o.status)) throw new ConvexError({ code: "cannot_cancel", status: o.status });
+    if (!customerMayCancel.order(o)) throw new ConvexError({ code: "cannot_cancel", status: o.status });
     const refund = await refundInFull(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
     const r = await ctx.db.get("restaurants", o.restaurantId);
-    await notify(ctx, o, r?.ownerId ?? null, "Pre-order cancelled", `Order ${o.code} (${o.date} ${o.time}) was cancelled by the customer before cooking.`);
+    await notifyBooking(ctx, o.tenantId, r?.ownerId ?? null, "Pre-order cancelled", `Order ${o.code} (${o.date} ${o.time}) was cancelled by the customer before cooking.`);
     return { refunded: refund };
   },
 });
@@ -251,7 +248,10 @@ export const expireUnanswered = internalMutation({
     if (!o || o.status !== "requested") return null;
     await refundInFull(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, { status: "expired" });
-    await notify(ctx, o, o.touristId, "Pre-order not answered", `The restaurant did not answer order ${o.code} in time. Your payment is refunded in full.`);
+    const late = await ctx.db.get("restaurants", o.restaurantId);
+    const customer = { to: o.touristId, title: "Pre-order not answered", body: `The restaurant did not answer order ${o.code} in time. Your payment is refunded in full.` };
+    if (!late) await notifyBooking(ctx, o.tenantId, customer.to, customer.title, customer.body);
+    else await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: late._id }, name: late.name, type: "no_answer", booking: `restaurantOrders:${o._id}`, notices: [customer] });
     return null;
   },
 });
@@ -265,9 +265,12 @@ export const settleAbandoned = internalMutation({
     if (o.status === "confirmed" || o.status === "preparing" || o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") {
       await refundInFull(ctx, o.chargeId);
       await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", declineReason: "Fulfillment was not confirmed before the deadline. You were refunded in full.", riderToken: undefined, riderLocation: undefined });
-      await notify(ctx, o, o.touristId, "Pre-order refunded", `Fulfillment of ${o.code} was not confirmed, so your payment was refunded in full.`);
+      const customer = { to: o.touristId, title: "Pre-order refunded", body: `Fulfillment of ${o.code} was not confirmed, so your payment was refunded in full.` };
       const restaurant = await ctx.db.get("restaurants", o.restaurantId);
-      if (restaurant?.ownerId) await notify(ctx, o, restaurant.ownerId, "Pre-order expired", `${o.code} was refunded because fulfillment was not confirmed before the deadline.`);
+      if (!restaurant) await notifyBooking(ctx, o.tenantId, customer.to, customer.title, customer.body);
+      else await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: restaurant._id }, name: restaurant.name, type: "not_fulfilled", booking: `restaurantOrders:${o._id}`, notices: [
+        customer, { to: restaurant.ownerId, title: "Pre-order expired", body: `${o.code} was refunded because fulfillment was not confirmed before the deadline.` },
+      ] });
     }
     return null;
   },
@@ -362,14 +365,14 @@ export const respond = mutation({
     if (o.status !== "requested") throw new ConvexError({ code: "already_answered" });
     if (args.accept) {
       await ctx.db.patch("restaurantOrders", o._id, { status: "confirmed", phaseAt: { confirmed: Date.now() } });
-      await notify(ctx, o, o.touristId, "Pre-order confirmed", `${r.name} confirmed your order ${o.code} for ${o.date} at ${o.time}.`);
+      await notifyBooking(ctx, o.tenantId, o.touristId, "Pre-order confirmed", `${r.name} confirmed your order ${o.code} for ${o.date} at ${o.time}.`);
       return null;
     }
     const reason = (args.reason ?? "").trim();
     if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
     const refund = await refundInFull(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, { status: "declined", declineReason: reason });
-    await notify(ctx, o, o.touristId, "Pre-order declined", `${r.name} declined order ${o.code}: ${reason} You get ${(refund.toMethod / 100).toFixed(2)} pesos back to your ${METHOD_LABEL[refund.method]}${refund.toCredit ? ` and ${(refund.toCredit / 100).toFixed(2)} pesos as Kadao credit` : ""}.`);
+    await notifyBooking(ctx, o.tenantId, o.touristId, "Pre-order declined", `${r.name} declined order ${o.code}: ${reason} ${refundSentence(refund)}`);
     return null;
   },
 });
@@ -406,7 +409,7 @@ export const advance = mutation({
     }
     await ctx.db.patch("restaurantOrders", o._id, { status: next, phaseAt: { ...o.phaseAt, [next]: Date.now() }, ...rider });
     const notice = PHASE_NOTICE[next]?.(o, r.name);
-    if (notice) await notify(ctx, o, o.touristId, notice[0], notice[1], next === "ready" ? undefined : false);
+    if (notice) await notifyBooking(ctx, o.tenantId, o.touristId, notice[0], notice[1], next === "ready" ? undefined : false);
     return null;
   },
 });
@@ -417,12 +420,14 @@ export const cancelByRestaurant = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { me, o, r } = await ownerOrder(ctx, args.orderId);
-    if (!["confirmed", "preparing", "cooking", "ready", "out_for_delivery"].includes(o.status) || !o.chargeId) throw new ConvexError({ code: "cannot_cancel", status: o.status });
+    if (!partnerMayCancel.order({ status: o.status, paid: Boolean(o.chargeId) }) || !o.chargeId) throw new ConvexError({ code: "cannot_cancel", status: o.status });
     const reason = args.reason.trim();
     if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
     const refund = await refundInFull(ctx, o.chargeId);
     await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", declineReason: reason, riderToken: undefined, riderLocation: undefined });
-    await notify(ctx, o, o.touristId, "The restaurant cancelled your order", `${r.name} cancelled order ${o.code}: ${reason} ${refundSentence(refund)}`);
+    await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: r._id }, name: r.name, type: "cancelled", booking: `restaurantOrders:${o._id}`, notices: [
+      { to: o.touristId, title: "The restaurant cancelled your order", body: `${r.name} cancelled order ${o.code}: ${reason} ${refundSentence(refund)}` },
+    ] });
     await audit(ctx, { tenantId: o.tenantId, actorId: me._id, action: "restaurant_order.cancelled_by_restaurant", entity: "restaurantOrders", entityId: o._id, detail: reason });
     return null;
   },
@@ -444,8 +449,7 @@ export const complete = mutation({
       riderToken: undefined, riderLocation: undefined,
     });
     const done = { dine_in: "Enjoy your meal", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment ?? "dine_in"];
-    await notify(ctx, o, o.touristId, args.outcome === "served" ? `${done}: ${o.code}` : `Order ${o.code} marked no-show`,
-      args.outcome === "served" ? `Thank you for ordering from ${r.name} on Kadao.` : `${r.name} marked order ${o.code} as not collected. The meal stays paid; ask the restaurant if this is a mistake.`);
+    await notifyBooking(ctx, o.tenantId, o.touristId, args.outcome === "served" ? `${done}: ${o.code}` : `Order ${o.code} marked no-show`, args.outcome === "served" ? `Thank you for ordering from ${r.name} on Kadao.` : `${r.name} marked order ${o.code} as not collected. The meal stays paid; ask the restaurant if this is a mistake.`);
     return null;
   },
 });

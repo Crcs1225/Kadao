@@ -8,14 +8,14 @@ import type { TenantConfig } from "./tenant";
  * Every change is a new version with an effective date; bookings keep the values they were made with.
  */
 
-export type OpsGroup = "queue" | "tours" | "restaurants" | "stays" | "guides" | "refunds";
+export type OpsGroup = "queue" | "tours" | "restaurants" | "stays" | "guides" | "partners" | "refunds";
 export type SettingUnit = "seconds" | "minutes" | "hours" | "days" | "count" | "percent" | "pesos" | "time";
 
 export interface OpsSetting {
   /** Stored at settings[group][key]. Default stay deposit lives under fees (older versions). */
   group: OpsGroup | "fees";
   key: string;
-  section: "Rides and the driver line" | "Tours" | "Restaurants and events" | "Stays" | "Guides" | "Cash-outs";
+  section: "Rides and the driver line" | "Tours" | "Restaurants and events" | "Stays" | "Guides" | "Partner reliability" | "Cash-outs";
   label: string;
   hint: string;
   unit: SettingUnit;
@@ -62,18 +62,24 @@ export const OPS_SETTINGS: readonly OpsSetting[] = [
   { group: "stays", key: "payWithinHours", section: "Stays", label: "Time to pay the deposit", hint: "Hours after the place confirms; an unpaid stay is then cancelled and the dates freed.", unit: "hours", min: 1, max: 72 },
   { group: "stays", key: "settleDays", section: "Stays", label: "Release stay deposits after", hint: "Days after check-out a held deposit goes to the place.", unit: "days", min: 0, max: 14 },
   { group: "guides", key: "bookAheadDays", section: "Guides", label: "Book a guide up to", hint: "Days ahead a guide can be requested.", unit: "days", min: 7, max: 180 },
+  { group: "guides", key: "payWithinHours", section: "Guides", label: "Time to pay the guide fee", hint: "Hours after the guide accepts; an unpaid tour is then cancelled and the day freed.", unit: "hours", min: 1, max: 72 },
+  { group: "guides", key: "lateCancelGuidePercent", section: "Guides", label: "Guide's share of a late cancellation", hint: "Of Kadao's fee kept when a tourist cancels less than 24 hours before, the percent paid to the guide.", unit: "percent", min: 0, max: 100 },
   { group: "guides", key: "maxGroup", section: "Guides", label: "Largest group", hint: "Most people on one guided tour.", unit: "count", min: 1, max: 50 },
+  { group: "partners", key: "alertStrikes", section: "Partner reliability", label: "Strikes before review", hint: "Cancelled or unanswered bookings of one resort, restaurant or guide that alert the admins.", unit: "count", min: 1, max: 10 },
+  { group: "partners", key: "alertDays", section: "Partner reliability", label: "Strike window", hint: "Days the strikes are counted over.", unit: "days", min: 7, max: 90 },
   { group: "refunds", key: "cashOutsBeforeFlag", section: "Cash-outs", label: "Cash-outs before review", hint: "Requests in 30 days before the next one is flagged.", unit: "count", min: 1, max: 10 },
 ];
 
 export interface FeeSetting {
-  key: keyof Pick<TenantConfig["fees"], "bookingFee" | "driverShareOfBookingFee" | "rideCommissionBps" | "tourServiceFee" | "restaurantOrderFee" | "eventFee" | "stayFee" | "gatewayFeeBps" | "gatewayFixedFee">;
+  key: keyof Pick<TenantConfig["fees"], "bookingFee" | "driverShareOfBookingFee" | "rideCommissionBps" | "tourServiceFee" | "restaurantOrderFee" | "eventFee" | "stayFee" | "guideFee" | "stayFeeBps" | "restaurantOrderFeeBps" | "eventFeeBps" | "guideFeeBps" | "gatewayFeeBps" | "gatewayFixedFee">;
   label: string;
   hint: string;
   /** Pesos (stored in centavos) or a percent (stored in basis points: 100 = 1%). */
   unit: "pesos" | "percent";
   /** In the unit: pesos or percent. */
   max: number;
+  /** No longer charged: kept in stored schedules, hidden from the forms (tour packages, retired 2026-12-11). */
+  retired?: boolean;
 }
 
 /** Kadao's own fees: an admin drafts, a Super Admin publishes. */
@@ -81,15 +87,53 @@ export const FEE_SETTINGS: readonly FeeSetting[] = [
   { key: "bookingFee", label: "Ride booking fee", hint: "Kadao's fee on each ride, paid online with the fare.", unit: "pesos", max: 100 },
   { key: "driverShareOfBookingFee", label: "Driver's share of the ride fee", hint: "Paid out to the driver. At most the ride booking fee.", unit: "pesos", max: 100 },
   { key: "rideCommissionBps", label: "Kadao commission on ride fares", hint: "Percent of each ride fare Kadao keeps; the driver is paid the rest.", unit: "percent", max: 30 },
-  { key: "tourServiceFee", label: "Tour service fee", hint: "Paid online for a tour package.", unit: "pesos", max: 1000 },
+  { key: "tourServiceFee", label: "Tour service fee", hint: "Tour packages are no longer sold (2026-12-11).", unit: "pesos", max: 1000, retired: true },
   { key: "restaurantOrderFee", label: "Restaurant pre-order fee", hint: "Added to the meal total.", unit: "pesos", max: 200 },
   { key: "eventFee", label: "Event deposit fee", hint: "Added to an event-place deposit.", unit: "pesos", max: 500 },
   { key: "stayFee", label: "Stay deposit fee", hint: "Added to a stay deposit.", unit: "pesos", max: 500 },
+  { key: "stayFeeBps", label: "Stay fee: percent of the stay", hint: "Kadao's stay fee is the higher of the flat fee and this percent of the stay's total. 0 = flat fee only.", unit: "percent", max: 20 },
+  { key: "restaurantOrderFeeBps", label: "Pre-order fee: percent of the meals", hint: "The higher of the flat pre-order fee and this percent of the meals. 0 = flat fee only.", unit: "percent", max: 20 },
+  { key: "eventFeeBps", label: "Event fee: percent of the deposit", hint: "The higher of the flat event fee and this percent of the deposit. 0 = flat fee only.", unit: "percent", max: 20 },
+  { key: "guideFee", label: "Guide booking fee", hint: "Paid online once the guide accepts; the guide is paid in cash on the day.", unit: "pesos", max: 500 },
+  { key: "guideFeeBps", label: "Guide fee: percent of the tour", hint: "The higher of the flat guide fee and this percent of the guide's price. 0 = flat fee only.", unit: "percent", max: 20 },
   { key: "gatewayFeeBps", label: "Payment gateway: percent", hint: "What the payment provider charges on each online payment. 0 while QR payments are confirmed by hand.", unit: "percent", max: 10 },
   { key: "gatewayFixedFee", label: "Payment gateway: fixed fee", hint: "What the payment provider charges per payment, on top of its percent.", unit: "pesos", max: 50 },
 ];
 
 export type FeeValues = { [K in FeeSetting["key"]]: number };
+
+/** The fees people set and read; retired ones keep their stored value. */
+export const SHOWN_FEES = FEE_SETTINGS.filter((f) => !f.retired);
+
+export type FeeService = "stay" | "restaurantOrder" | "event" | "guide";
+const FLAT = { stay: "stayFee", restaurantOrder: "restaurantOrderFee", event: "eventFee", guide: "guideFee" } as const;
+const PERCENT = { stay: "stayFeeBps", restaurantOrder: "restaurantOrderFeeBps", event: "eventFeeBps", guide: "guideFeeBps" } as const;
+
+/**
+ * Kadao's fee on a booking: the higher of the service's flat fee and its percent of `base` (centavos), rounded up to
+ * the centavo. Nothing booked, no fee.
+ */
+export function serviceFee(service: FeeService, fees: Pick<FeeValues, (typeof FLAT)[FeeService] | (typeof PERCENT)[FeeService]>, base: number): number {
+  if (base <= 0) return 0;
+  return Math.max(fees[FLAT[service]], Math.ceil((base * fees[PERCENT[service]]) / 10_000));
+}
+
+/** Booking amounts (centavos) the fee check tries: ₱100 to ₱200,000. */
+const SAMPLE_BOOKINGS = [10_000, 50_000, 100_000, 300_000, 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000, 20_000_000];
+
+/**
+ * The first booking amount on which Kadao's fee for the service would not cover the payment gateway's cost, or null.
+ * Kadao keeps only the fee; the gateway charges on all that is paid online (a guide's fee is paid alone).
+ */
+export function feeLoss(service: FeeService, fees: FeeValues): { base: number; fee: number; cost: number } | null {
+  for (const base of SAMPLE_BOOKINGS) {
+    const fee = serviceFee(service, fees, base);
+    if (fee === 0) continue;
+    const cost = gatewayCost(service === "guide" ? fee : base + fee, fees);
+    if (fee < cost) return { base, fee, cost };
+  }
+  return null;
+}
 
 /** A fee as people read it: ₱12.50 or 2.5%. */
 export function formatFee(setting: Pick<FeeSetting, "unit">, value: number | undefined): string {
@@ -119,7 +163,9 @@ export function opsSettingProblem(s: OpsSetting, value: number | string): string
  *  - a ride: Kadao keeps its part of the booking fee plus the commission on the fare, and the gateway
  *    charges on the fare plus the fee. That holds for every fare when the commission is at least the
  *    gateway percent and Kadao's part of the fee covers the gateway's cost on the fee alone;
- *  - a tour: the service fee is paid online alone, so it must cover the gateway's cost on itself.
+ *  - stays, pre-orders, events and guides: Kadao keeps only its fee, while the gateway charges on everything paid
+ *    online (the business's share plus the fee; a guide's fee is paid alone). Checked on bookings from ₱100 to
+ *    ₱200,000 (decided 2026-12-11), so a percent gateway fee needs a percent Kadao fee to match.
  */
 export function feeProblems(fees: FeeValues): Partial<Record<FeeSetting["key"], string>> {
   const out: Partial<Record<FeeSetting["key"], string>> = {};
@@ -137,8 +183,12 @@ export function feeProblems(fees: FeeValues): Partial<Record<FeeSetting["key"], 
   if (!out.driverShareOfBookingFee && kadaoFeePart < rideCost) {
     out.driverShareOfBookingFee = `Kadao's part of the ride fee (${formatFee({ unit: "pesos" }, kadaoFeePart)}) must cover the gateway's ${formatFee({ unit: "pesos" }, rideCost)} per ride.`;
   }
-  if (fees.tourServiceFee > 0 && fees.tourServiceFee < gatewayCost(fees.tourServiceFee, fees)) {
-    out.tourServiceFee = `Must cover the gateway's ${formatFee({ unit: "pesos" }, gatewayCost(fees.tourServiceFee, fees))} on it.`;
+  for (const service of ["stay", "restaurantOrder", "event", "guide"] as const) {
+    const loss = feeLoss(service, fees);
+    if (!loss) continue;
+    // A percent below the gateway's loses on large bookings whatever the flat fee: point at the percent then.
+    const key = service !== "guide" && fees[PERCENT[service]] <= fees.gatewayFeeBps && fees.gatewayFeeBps > 0 ? PERCENT[service] : FLAT[service];
+    out[key] = `On a ${formatFee({ unit: "pesos" }, loss.base)} booking, Kadao's ${formatFee({ unit: "pesos" }, loss.fee)} fee does not cover the gateway's ${formatFee({ unit: "pesos" }, loss.cost)}. Raise the flat fee or the percent.`;
   }
   return out;
 }

@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 export type Statement = FunctionReturnType<typeof api.payouts.mine>;
 const ACCOUNT = { gcash: "GCash", maya: "Maya", bank: "Bank" } as const;
 
-/** P2-15: the business's money on Kadao (restaurant or resort): what it earned, owes back, has waiting and was paid. */
+/** P2-15: the business's money on Kadao (restaurant, resort or guide): what it earned, owes back, has waiting and was paid. */
 export function RestaurantPayouts() {
   const s = useQuery(api.payouts.mine, {});
   if (s === undefined) return <PageLoading />;
@@ -33,15 +33,22 @@ export function RestaurantPayouts() {
   );
 }
 
+/** What each total means, per kind of business. */
+const HINTS = {
+  resort: { earned: "Deposits of completed stays", owed: "Guest pick-ups, taken from payouts", held: "Paid deposits of stays not completed yet (not earned)" },
+  restaurant: { earned: "Served and no-show orders, event deposits", owed: "Claim refunds taken from payouts", held: "Paid orders not served yet (not earned)" },
+  guide: { earned: "Your share of Kadao's fee on tours cancelled late", owed: "Nothing is taken from guides", held: "Not used for guides" },
+} as const;
+
 /** The five totals and the check that they balance (shared with the admin's view). */
 export function StatementTotals({ s }: { s: Statement }) {
   const t = s.totals;
   const tiles = [
-    { label: "Earned", value: t.earned, hint: s.business.kind === "resort" ? "Deposits of completed stays" : "Served and no-show orders, event deposits" },
-    { label: "Owed to Kadao", value: t.deductions, hint: s.business.kind === "resort" ? "Guest pick-ups, taken from payouts" : "Claim refunds taken from payouts" },
+    { label: "Earned", value: t.earned, hint: HINTS[s.business.kind].earned },
+    { label: "Owed to Kadao", value: t.deductions, hint: HINTS[s.business.kind].owed },
     { label: "Paid out", value: t.paidOut, hint: `${s.payoutCount} payout${s.payoutCount === 1 ? "" : "s"}` },
     { label: "Waiting to be paid", value: t.pending, hint: t.pending < 0 ? "You owe this: it comes off your next earnings, or pay Kadao directly" : "Goes out with the next payout" },
-    { label: "Held", value: t.held, hint: s.business.kind === "resort" ? "Paid deposits of stays not completed yet (not earned)" : "Paid orders not served yet (not earned)" },
+    { label: "Held", value: t.held, hint: HINTS[s.business.kind].held },
   ];
   return (
     <Section title="Your money on Kadao">
@@ -122,7 +129,7 @@ function PayoutAccount({ current }: { current: Statement["account"] }) {
 }
 
 /** Per-order lines and payouts, loaded page by page (shared with the admin's view, which passes the restaurant). */
-export function StatementLines({ business }: { business?: { kind: "restaurant"; id: Id<"restaurants"> } | { kind: "resort"; id: Id<"resorts"> } }) {
+export function StatementLines({ business }: { business?: { kind: "restaurant"; id: Id<"restaurants"> } | { kind: "resort"; id: Id<"resorts"> } | { kind: "guide"; id: Id<"guides"> } }) {
   const args = business ? { business } : {};
   const lines = usePaginatedQuery(api.payouts.linesPage, args, { initialNumItems: 25 });
   const payouts = usePaginatedQuery(api.payouts.payoutsPage, args, { initialNumItems: 10 });

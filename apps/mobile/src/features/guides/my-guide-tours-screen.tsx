@@ -9,7 +9,7 @@ import { View } from 'react-native';
 
 import { Badge, Button, Card, Chip, EmptyState, ErrorText, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
-import { clockLabel, manilaToday, whenLabel } from '@/lib/time';
+import { clockLabel, whenLabel } from '@/lib/time';
 
 type Booking = FunctionReturnType<typeof api.guides.touristHistory>['page'][number];
 type Filter = 'all' | Booking['status'];
@@ -51,7 +51,7 @@ function TourCard({ b }: { b: Booking }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const s = STATUS[b.status];
-  const canCancel = (b.status === 'requested' || b.status === 'accepted') && b.date >= manilaToday();
+  const canCancel = b.canCancel;
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
@@ -75,6 +75,12 @@ function TourCard({ b }: { b: Booking }) {
       {b.answerBy ? <Text className="text-sm text-muted">The guide has until {whenLabel(b.answerBy)} to answer.</Text> : null}
       {b.itinerary ? <Text className="rounded-xl bg-primary-soft p-3 text-sm">Plan from your guide: {b.itinerary}</Text> : null}
       <ErrorText>{error}</ErrorText>
+      {b.feeDue && b.payBy ? (
+        <View className="gap-2 rounded-xl bg-warning-soft p-3">
+          <Text className="text-sm">{`Pay Kadao's ${pesoExact(b.fee)} booking fee by ${whenLabel(b.payBy)} to confirm this tour, or it is cancelled.`}</Text>
+          <Button title={`Pay ${pesoExact(b.fee)} fee`} onPress={() => router.push(`/tourist/guides/checkout/${b._id}`)} />
+        </View>
+      ) : b.feePaid && b.status === 'accepted' ? <Text className="text-sm text-muted">{`Kadao's ${pesoExact(b.fee)} booking fee is paid. The tour is confirmed.`}</Text> : null}
       {canCancel ? <Button title={b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request'} variant="outline" loading={busy} onPress={() => act(() => cancel({ guideBookingId: id }))} /> : null}
       {b.status === 'completed' ? (
         b.myRating !== null ? <Text className="text-sm text-muted">You rated this tour {'★'.repeat(b.myRating)}</Text> : (

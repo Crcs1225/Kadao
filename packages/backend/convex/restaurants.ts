@@ -10,6 +10,8 @@ import { requirePermission } from "./lib/auth";
 import { canBrowseService, tenantBySlug } from "./lib/tenant";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
+import { requireInTown } from "./lib/town";
+import { strikeSummary } from "./lib/reliability";
 
 /**
  * P2-12: restaurants and menus. Owners (role `restaurant`) manage their listing; the admin approves
@@ -375,6 +377,7 @@ async function adminRestaurantRow(ctx: QueryCtx, r: Doc<"restaurants">) {
     _id: r._id, name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, status: r.status, ...restaurantServices(r),
     owner: ownerProfile?.tenantId === r.tenantId ? { name: ownerProfile.name, username: ownerProfile.username } : null,
     dishes: (await itemsOf(ctx, r._id)).length,
+    ...(await strikeSummary(ctx, r.tenantId, r._id)),
   };
 }
 
@@ -417,7 +420,7 @@ export const setStatus = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const r = await ctx.db.get("restaurants", args.restaurantId);
-    if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "restaurant_not_found" });
+    requireInTown(r, me, "restaurant_not_found");
     if (r.status === args.status) return null;
     await ctx.db.patch("restaurants", r._id, { status: args.status });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "restaurant.set_status", entity: "restaurants", entityId: r._id, detail: `${r.status} -> ${args.status}` });

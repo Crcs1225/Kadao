@@ -21,7 +21,6 @@ import {
   openOfferForDriver,
   passOffer,
   queueDoc,
-  recordDriverStrike,
   requireOpenOfferWindow,
   upcomingCharters,
 } from "./lib/dispatch";
@@ -29,6 +28,9 @@ import { configToday, fareTableFor, settingsInForce, tourCutoffFor } from "./lib
 import { DAY_MS, localDate } from "./lib/time";
 import { notifyActiveRoles } from "./lib/notify";
 import { chargeResortForPickup } from "./lib/resortPickup";
+import { requireInTown } from "./lib/town";
+import { routeView } from "./lib/routes";
+import { recordDriverStrike } from "./lib/reliability";
 
 // ───────────────────────── helpers ─────────────────────────
 
@@ -90,7 +92,8 @@ async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
     /** The tourist's mobile, for the assigned driver to call or text, only while the ride is on (decided 2026-12-08). */
     touristPhone: b.status === "accepted" || b.status === "in_progress" ? tourist?.phone ?? null : null,
     arrivedAt: b.arrivedAt ?? null,
-    tour: tour ? { stops: tour.stops, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, durationHours: tour.durationHours } : null,
+    route: tour && b.kind === "ride" ? await routeView(ctx, tour) : null,
+    tour: tour && b.kind === "tour" ? { stops: tour.stops, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, durationHours: tour.durationHours } : null,
     /** Cash the driver collects at the end, as `endTrip` expects it in `cashShown`. */
     cashDue: cashFor(b),
     overtime: b.overtime ?? null,
@@ -566,7 +569,7 @@ export const driverHome = query({
 async function requireDispatcherDriver(ctx: QueryCtx, driverId: Id<"drivers">, permission: "queue:check_in" | "offer:respond_for_driver") {
   const me = await requirePermission(ctx, permission);
   const driver = await ctx.db.get("drivers", driverId);
-  if (!driver || driver.tenantId !== me.tenantId) throw new ConvexError({ code: "driver_not_found" });
+  requireInTown(driver, me, "driver_not_found");
   if (driver.status !== "approved") throw new ConvexError({ code: "driver_not_approved" });
   return { me, driver };
 }

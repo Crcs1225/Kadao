@@ -7,7 +7,7 @@ import { useQuery } from "convex/react";
 import { Banknote, Check, Lock, MapPin, Navigation, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
@@ -18,6 +18,7 @@ import { QrPay, useQrAccounts } from "./qr-pay";
 import { card, ErrorNote, FareBreakdown, PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
+import { usePayment } from "@kadao/ui/use-payment";
 
 type Method = "gcash" | "maya";
 
@@ -35,9 +36,7 @@ export function CheckoutPage() {
   const qrAccounts = useQrAccounts();
   const pay = useKeyedMutation(api.bookings.payBookingFee);
   const [method, setMethod] = useState<Method>("gcash");
-  const [error, setError] = useState<string | null>(null);
-  const [paying, setPaying] = useState(false);
-  const inFlight = useRef(false);
+  const { error, paying, pay: runPay } = usePayment(errorText);
 
   // Two-way ride: the way back is a linked ride paid in the same checkout.
   const returnLeg = booking?.returnLeg?.status === "pending_payment" ? booking.returnLeg : null;
@@ -46,21 +45,9 @@ export function CheckoutPage() {
   const prepaid = booking?.quote.prepaid === true;
   const pending = booking?.status === "pending_payment";
 
-  async function submit(simulateFailure = false, creditOnly = false) {
-    if (inFlight.current || (!creditOnly && !demoPaymentsAvailable)) return;
-    inFlight.current = true;
-    setError(null);
-    setPaying(true);
-    try {
-      const r = await pay({ bookingId, method, simulateFailure, creditOnly });
-      if (r.status === "failed") setError("Payment did not go through. You were not charged. Try again or use another method.");
-      else router.replace(`/dashboard/bookings/${bookingId}`);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      inFlight.current = false;
-      setPaying(false);
-    }
+  function submit(simulateFailure = false, creditOnly = false) {
+    if (!creditOnly && !demoPaymentsAvailable) return;
+    void runPay(() => pay({ bookingId, method, simulateFailure, creditOnly }), () => router.replace(`/dashboard/bookings/${bookingId}`));
   }
 
   // Already paid or cancelled (e.g. opened again later): show the booking instead.

@@ -1,6 +1,7 @@
 import { api } from "@kadao/backend/api";
 import { fetchQuery } from "convex/nextjs";
 import { NextResponse } from "next/server";
+import { TENANT } from "@/lib/tenant";
 
 export async function GET() {
   const headers = new Headers({ "Cache-Control": "no-store" });
@@ -8,7 +9,7 @@ export async function GET() {
   const release = process.env.NEXT_PUBLIC_KADAO_RELEASE_SHA || process.env.VERCEL_GIT_COMMIT_SHA;
   if (release) headers.set("X-Kadao-Release", release);
   try {
-    const { tenantReady, settingsReady, faresReady } = await fetchQuery(api.catalog.launchStatus, { tenantSlug: "bolinao" });
+    const { tenantReady, settingsReady, faresReady } = await fetchQuery(api.catalog.launchStatus, { tenantSlug: TENANT });
     const ready = tenantReady && settingsReady && faresReady;
     return NextResponse.json({ status: ready ? "ready" : "setup_required", tenantReady, settingsReady, faresReady }, { headers, status: ready ? 200 : 503 });
   } catch {

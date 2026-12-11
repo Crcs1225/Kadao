@@ -4,7 +4,7 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { Banknote, Lock } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Card, Header, Label, Loading, Screen, SelectRow, Text, TextButton } from '@/components/ui';
@@ -16,6 +16,7 @@ import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 
 import { FareBreakdown } from './fare-breakdown';
 import { useT } from '@/lib/i18n';
+import { usePayment } from '@kadao/ui/use-payment';
 
 type Method = 'gcash' | 'maya';
 
@@ -30,9 +31,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const credit = useQuery(api.bookings.creditBalance, {});
   const pay = useKeyedMutation(api.bookings.payBookingFee);
   const [method, setMethod] = useState<Method>('gcash');
-  const [error, setError] = useState<string | null>(null);
-  const [paying, setPaying] = useState(false);
-  const inFlight = useRef(false);
+  const { paying, error, pay: runPay } = usePayment(errorMessage, t('Payment did not go through. You were not charged. Try again or use another method.'));
   const payOptions = usePayOptions();
 
   if (!booking || credit === undefined) {
@@ -55,22 +54,9 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const mode = payMode(payOptions, toPay);
 
   /** creditOnly: credit covers everything. If the credit is gone meanwhile, nothing is charged and the methods show. */
-  async function submit(simulateFailure = false, creditOnly = false) {
+  function submit(simulateFailure = false, creditOnly = false) {
     if (!booking) return;
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setError(null);
-    setPaying(true);
-    try {
-      const r = await pay({ bookingId, method, simulateFailure, creditOnly });
-      if (r.status === 'failed') setError(t('Payment did not go through. You were not charged. Try again or use another method.'));
-      else router.replace({ pathname: '/tourist/booking/[bookingId]', params: { bookingId } });
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      inFlight.current = false;
-      setPaying(false);
-    }
+    void runPay(() => pay({ bookingId, method, simulateFailure, creditOnly }), () => router.replace({ pathname: '/tourist/booking/[bookingId]', params: { bookingId } }));
   }
 
   const feeName = prepaid ? 'ride' : booking.kind === 'tour' ? 'service fee' : 'booking fee';

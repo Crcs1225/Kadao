@@ -22,10 +22,10 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 - **Language:** English or Filipino in the phone app (booking path).
 - **Late driver:** after the expected travel time plus grace, ask for another driver or cancel.
 - **Cancel and refunds:** a cancelled ride's fee goes back to the GCash or Maya it was paid with, or to Kadao credit if the tourist chooses; credit used comes back as credit.
-- **Tours:** browse tour packages and book them (offered to drivers through the tour rotation); overtime confirmed in the app.
+- **Tours (decided 2026-12-11):** suggested routes (the former tour packages) booked as a half-day or whole-day ride; the driver gets the stops. Tour packages booked before stay viewable, with overtime confirmed in the app.
 - **Stays:** browse resorts, rooms and availability, request or book a stay with an online deposit (due within 24 hours of the place confirming, a tenant setting; unpaid stays are then cancelled and the dates freed), promotions, cancel, ask for a deposit refund, review after the stay, request a driver pick-up through the resort (a private one-way ride from the town center at Kadao's rates, paid in full by the resort).
 - **Restaurants:** browse menus, pre-order (dine-in, pickup or delivery) and pay online, follow the kitchen phases, cancel before cooking, event inquiries with a deposit, refund claims with photos (taken to Kadao within 7 days of a decline).
-- **Guides:** browse accredited guides, request a guide for a date, see requests.
+- **Guides:** browse accredited guides, request a guide for a date, see requests. Once the guide accepts, pay Kadao's booking fee online within the time shown (GCash or Maya QR, or the demo checkout), or the tour is cancelled; the guide's price is cash on the day.
 - **Explore and cart (phone):** one search over places, stays, food, tours and guides; a food cart for one restaurant at a time, kept on the phone, as on the website.
 - **Wallet:** Kadao credit balance and history; cash-out requests to GCash, Maya or bank (not promo credit).
 - **When plans change:** a stay or guide request closes by itself if nobody answers within a day; a guide, place or restaurant that cancels after accepting must say why, and everything paid online goes back in full.
@@ -54,6 +54,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 
 ## Guide (web and phone)
 
+- Payouts (web): the guide's share of tours cancelled late, their payout account and the payouts sent.
 - Profile and certificate (expiry tracked), availability calendar, answer requests, cancel an accepted tour with a reason (the day closes), complete bookings, reply to reviews. On the phone: requests, upcoming tours, open days, earnings and SOS; the rest is on the web.
 
 ## Resort owner (web console)
@@ -76,7 +77,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 - Dashboard, analytics and sales (net booking fees, refunds, Kadao revenue, driver fee share; exports).
 - QR payments: confirm or reject what customers say they sent (amount, wallet, reference, screenshot), with the confirmed and rejected history.
 - Refunds (QR payments to send back, cash-out queue, record cash-outs, balances, cancellations), promo credit (up to ₱1,000, pays bookings only, audited), payouts to restaurants and resorts (send, pause), the drivers' payday list (due now, next payday, where to send it, recorded with a reference), stay refund requests.
-- Driver queue and verification, guides, resorts (tiers, permits), restaurants (approval).
+- Driver queue and verification, guides, resorts (tiers, permits), restaurants (approval). Each guide, resort and restaurant shows its strikes (cancelled or unanswered bookings) in the last 30 days; 3 alert the admins.
 - Disputes (money reports, escalated restaurant claims), incidents and safety reports with a reply to the tourist, SOS log.
 - **Weekly Report:** one Monday-to-Sunday week against the Gate 1 targets; CSV and print.
 - **Alerts** for a booked ride with no driver an hour before pickup, a QR payment waiting, an unanswered SOS and an old serious report.

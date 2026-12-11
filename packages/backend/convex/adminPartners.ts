@@ -1,0 +1,141 @@
+import { certificateValid, verificationTier } from "@kadao/core";
+import { paginationOptsValidator } from "convex/server";
+import { ConvexError, v } from "convex/values";
+
+import { mutation, query, type QueryCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { audit } from "./lib/audit";
+import { requirePermission } from "./lib/auth";
+import { localDate } from "./lib/time";
+import { addNotification } from "./lib/notifications";
+import { requireInTown } from "./lib/town";
+import { strikeSummary } from "./lib/reliability";
+import { assertDate, pageOptions } from "./lib/adminPages";
+
+/** Admin: resorts (owners, permits, tiers) and guides (certificates, status), with their strikes (split from admin.ts, 2026-12-11). */
+const resortRow = (r: Doc<"resorts">, onDate: string) => ({ _id: r._id, name: r.name, stayType: r.stayType ?? "resort", promos: r.promos ?? [], permit: r.permit, tier: verificationTier(r.permit, onDate) });
+
+export const resortPage = query({
+  args: { onDate: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const result = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).paginate(pageOptions(args.paginationOpts));
+    return {
+      ...result,
+      page: await Promise.all(result.page.map(async (row) => {
+        const owner = row.ownerId ? await ctx.db.get("profiles", row.ownerId) : null;
+        return { ...resortRow(row, args.onDate), owner: owner ? { name: owner.name, username: owner.username } : null, ...(await strikeSummary(ctx, row.tenantId, row._id)) };
+      })),
+    };
+  },
+});
+
+export const resorts = query({
+  args: { onDate: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const docs = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200);
+    return await Promise.all(docs.map(async (r) => ({ ...resortRow(r, args.onDate), ...(await strikeSummary(ctx, r.tenantId, r._id)) })));
+  },
+});
+
+/**
+ * Link a resort listing to its owner's Kadao account (by email or username). The account gets the
+ * resort role if it does not hold it yet; a previous owner is unlinked. Audited; the owner is told.
+ */
+export const assignResortOwner = mutation({
+  args: { resortId: v.id("resorts"), account: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const resort = await ctx.db.get("resorts", args.resortId);
+    requireInTown(resort, me, "unknown_resort");
+    const handle = args.account.trim().toLowerCase();
+    const owner = handle ? await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", handle)).unique() : null;
+    if (!owner || owner.tenantId !== me.tenantId || owner.suspended) throw new ConvexError({ code: "owner_account_not_found" });
+    if (owner._id === resort.ownerId) return null;
+    const other = await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", owner._id)).first();
+    if (other) throw new ConvexError({ code: "owner_has_resort", resort: other.name });
+    if (!owner.roles.includes("resort")) await ctx.db.patch("profiles", owner._id, { roles: [...owner.roles, "resort"] });
+    // The old owner's payout account goes with them: the new owner sets their own.
+    await ctx.db.patch("resorts", resort._id, { ownerId: owner._id, ...(resort.ownerId ? { payoutAccount: undefined, payoutAccountChangedAt: undefined } : {}) });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.assign_owner", entity: "resorts", entityId: resort._id, detail: `${owner.username}${resort.ownerId ? ` (replaced ${resort.ownerId})` : ""}` });
+    await addNotification(ctx, {
+      tenantId: me.tenantId, profileId: owner._id, title: "Your resort listing is ready",
+      body: `You now manage ${resort.name} on Kadao. Switch to your resort account to set rooms, rates and photos.`,
+    });
+    return null;
+  },
+});
+
+/** D-10: record the resort's permit. The tier (and online booking) follows from it. */
+export const setResortPermit = mutation({
+  args: {
+    resortId: v.id("resorts"),
+    permit: v.union(v.object({ status: v.union(v.literal("on_file"), v.literal("in_process")), expiresOn: v.union(v.string(), v.null()) }), v.null()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const resort = await ctx.db.get("resorts", args.resortId);
+    requireInTown(resort, me, "unknown_resort");
+    if (args.permit?.expiresOn) assertDate(args.permit.expiresOn);
+    await ctx.db.patch("resorts", resort._id, { permit: args.permit });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.set_permit", entity: "resorts", entityId: resort._id, detail: args.permit ? `${args.permit.status}, expires ${args.permit.expiresOn ?? "none"}` : "removed" });
+    return null;
+  },
+});
+
+// ───────────────────────── guides (P2-01) ─────────────────────────
+
+async function guideRow(ctx: QueryCtx, g: Doc<"guides">, onDate: string) {
+  const p = await ctx.db.get("profiles", g.profileId);
+  return {
+    _id: g._id, name: p?.name ?? "", username: p?.username ?? "", status: g.status, certificate: g.certificate,
+    certificateValid: certificateValid(g.certificate, onDate), rating: g.rating, ratingCount: g.ratingCount, toursServed: g.toursServed,
+    ...(await strikeSummary(ctx, g.tenantId, g._id)),
+  };
+}
+
+export const guidePage = query({
+  args: { onDate: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const result = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId)).paginate(pageOptions(args.paginationOpts));
+    return { ...result, page: await Promise.all(result.page.map((row) => guideRow(ctx, row, args.onDate))) };
+  },
+});
+
+export const guides = query({
+  args: { onDate: v.string() },
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const rows = [];
+    for (const status of ["pending", "approved", "suspended", "rejected"] as const) {
+      const docs = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status)).take(200);
+      for (const g of docs) {
+        rows.push(await guideRow(ctx, g, args.onDate));
+      }
+    }
+    return rows;
+  },
+});
+
+/** P2-01: approve a guide after checking the LGU certificate, or reject an applicant, or suspend / reinstate. */
+export const setGuideStatus = mutation({
+  args: { guideId: v.id("guides"), status: v.union(v.literal("approved"), v.literal("rejected"), v.literal("suspended")) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const g = await ctx.db.get("guides", args.guideId);
+    requireInTown(g, me, "guide_not_found");
+    if (args.status === "approved" && !certificateValid(g.certificate, localDate(Date.now()))) throw new ConvexError({ code: "certificate_missing_or_expired" });
+    if (args.status === "rejected" && g.status !== "pending") throw new ConvexError({ code: "invalid_status_change", from: g.status, to: args.status });
+    await ctx.db.patch("guides", g._id, { status: args.status });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "guide.set_status", entity: "guides", entityId: g._id, detail: `${g.status} -> ${args.status}${g.certificate ? `, cert ${g.certificate.number} until ${g.certificate.expiresOn}` : ""}` });
+    const title = args.status === "approved" ? "You are verified as a Kadao guide" : args.status === "suspended" ? "Your guide profile is paused" : "Your guide application was not approved";
+    const body = args.status === "approved" ? "Tourists can now find and book you on the days you mark available." : "Contact the Kadao admin or the LGU tourism office.";
+    await addNotification(ctx, { tenantId: g.tenantId, profileId: g.profileId, title, body });
+    return null;
+  },
+});

@@ -23,6 +23,6 @@ describe("personal details", () => {
     const me = await t.run(async (ctx) => (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!);
     await t.run((ctx) => ctx.db.insert("sosEvents", { tenantId: me.tenantId, profileId: me._id, bookingId: null, lat: null, lng: null } as never));
     const admin = await signInAs(t, "admin");
-    expect((await admin.query(api.admin.activeSos, {}))[0]).toMatchObject({ phone: "09171234567", emergencyContact: { name: "Ana Reyes" } });
+    expect((await admin.query(api.adminReports.activeSos, {}))[0]).toMatchObject({ phone: "09171234567", emergencyContact: { name: "Ana Reyes" } });
   });
 });

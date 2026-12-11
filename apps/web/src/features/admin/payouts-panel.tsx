@@ -33,7 +33,7 @@ export function PayoutsPanel() {
           Waiting to be paid in total: <b className="tabular-nums text-ink">{pesoExact(owed)}</b>. The payout schedule is still to agree with the restaurants and resorts;
           until then, send payouts here. Withholding tax is not applied yet (Q18).
         </p>
-        {rows.length === 0 ? <p className="text-sm text-muted">No restaurant or resort has money on Kadao yet.</p> : (
+        {rows.length === 0 ? <p className="text-sm text-muted">No restaurant, resort or guide has money on Kadao yet.</p> : (
           <TableScroll label="Business payouts">
             <Table className="w-full min-w-[48rem] text-left text-sm">
               <TableHeader className="text-xs uppercase text-muted">

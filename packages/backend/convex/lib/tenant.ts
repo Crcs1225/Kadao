@@ -100,6 +100,7 @@ function toConfig(tenant: Doc<"tenants">, doc: Doc<"settingsVersions">): TenantC
     restaurants: { ...OPS_DEFAULTS.restaurants, ...stripUndefined(s.restaurants ?? {}) },
     stays: { ...OPS_DEFAULTS.stays, ...stripUndefined(s.stays ?? {}) },
     guides: { ...OPS_DEFAULTS.guides, ...stripUndefined(s.guides ?? {}) },
+    partners: { ...OPS_DEFAULTS.partners, ...stripUndefined(s.partners ?? {}) },
     refunds: { ...OPS_DEFAULTS.refunds, ...stripUndefined(s.refunds ?? {}) },
   };
 }

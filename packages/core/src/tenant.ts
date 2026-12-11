@@ -2,6 +2,9 @@ import type { Centavos } from "./money";
 import { pesos } from "./money";
 
 /** A tenant is a municipality. Every record belongs to one. */
+/** The first town. Code that needs "the town" before anyone signs in uses this, never a written-out name. */
+export const DEFAULT_TENANT = "bolinao";
+
 export interface TenantConfig {
   id: string;
   name: string;
@@ -52,6 +55,16 @@ export interface TenantConfig {
     eventFee: Centavos;
     /** Kadao's fee on a stay deposit. */
     stayFee: Centavos;
+    /** Kadao's fee on a guided tour, paid online once the guide accepts (decided 2026-12-11). */
+    guideFee: Centavos;
+    /**
+     * Percent of what is booked (basis points), per service: Kadao's fee is the higher of the flat fee and this
+     * (decided 2026-12-11). 0 = the flat fee only. The base: the stay's total, the meals, the event deposit, the guide's price.
+     */
+    stayFeeBps: number;
+    restaurantOrderFeeBps: number;
+    eventFeeBps: number;
+    guideFeeBps: number;
     /** Default stay deposit, 0-100, for a place that has not set its own. */
     depositPercent: number;
     /** Kadao's commission on a ride fare, in basis points (100 = 1%): kept from the driver's pay. */
@@ -98,7 +111,16 @@ export interface TenantConfig {
     /** Hours after the place confirms that the guest has to pay the deposit (decided 2026-12-07: 24). */
     payWithinHours: number;
   };
+  /** Partner reliability (decided 2026-12-11): strikes within `alertDays` that alert the admins. Drivers have theirs in `queue`. */
+  partners: {
+    alertStrikes: number;
+    alertDays: number;
+  };
   guides: {
+    /** Hours to pay Kadao's fee after the guide accepts (never later than the tour's start). */
+    payWithinHours: number;
+    /** Of Kadao's fee kept on a late tourist cancellation, the percent paid to the guide for the day they kept free (decided 2026-12-11). */
+    lateCancelGuidePercent: number;
     bookAheadDays: number;
     maxGroup: number;
   };
@@ -121,11 +143,12 @@ export const OPS_DEFAULTS = {
     claimWindowHours: 48, claimAnswerHours: 48, claimEscalateHours: 168, inPersonConfirmHours: 72,
   },
   stays: { settleDays: 2, payWithinHours: 24 },
-  guides: { bookAheadDays: 60, maxGroup: 20 },
+  guides: { bookAheadDays: 60, maxGroup: 20, payWithinHours: 24, lateCancelGuidePercent: 100 },
+  partners: { alertStrikes: 3, alertDays: 30 },
   refunds: { cashOutsBeforeFlag: 2 },
   /** Fees added after the first schedules: none (QR payments confirmed by hand cost nothing). */
-  fees: { rideCommissionBps: 0, gatewayFeeBps: 0, gatewayFixedFee: 0 },
-} as const satisfies { [G in "queue" | "restaurants" | "stays" | "guides" | "refunds" | "fees"]: Partial<TenantConfig[G]> };
+  fees: { rideCommissionBps: 0, gatewayFeeBps: 0, gatewayFixedFee: 0, guideFee: 2000, stayFeeBps: 0, restaurantOrderFeeBps: 0, eventFeeBps: 0, guideFeeBps: 0 },
+} as const satisfies { [G in "queue" | "restaurants" | "stays" | "guides" | "partners" | "refunds" | "fees"]: Partial<TenantConfig[G]> };
 
 /** @deprecated use OPS_DEFAULTS.queue */
 export const QUEUE_DEFAULTS = OPS_DEFAULTS.queue;
@@ -150,6 +173,7 @@ export const BOLINAO_PILOT: TenantConfig = {
   restaurants: { ...OPS_DEFAULTS.restaurants },
   stays: { ...OPS_DEFAULTS.stays },
   guides: { ...OPS_DEFAULTS.guides },
+  partners: { ...OPS_DEFAULTS.partners },
   refunds: { ...OPS_DEFAULTS.refunds },
 };
 export const SERVICE_LABELS = {

@@ -7,16 +7,15 @@
  *   - nobody is offered the same booking twice in a round; after queue.maxOfferRounds the
  *     booking is cancelled and the fee becomes credit
  */
-import { busyClash, CHARTER_DUE_MS, charterAcceptWindowMs, charterBusy, charterOrder, checkIn, requestedFirst, decline, driverCancelsNeedReview, leave, papersAllowOffers, resetSkips, type QueueState, type Rotation } from "@kadao/core";
+import { busyClash, CHARTER_DUE_MS, charterAcceptWindowMs, charterBusy, charterOrder, checkIn, requestedFirst, decline, leave, papersAllowOffers, resetSkips, type QueueState, type Rotation } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { audit } from "./audit";
 import { addRefunds, cancelReturnLeg, notify, refundRide, refundSentence } from "./booking";
 import { configToday, settingsInForce } from "./tenant";
-import { DAY_MS, localDate } from "./time";
+import { localDate } from "./time";
 import { notifyActiveRoles } from "./notify";
 import { addNotification } from "./notifications";
 import { pickupCancelled } from "./resortPickup";
@@ -377,29 +376,6 @@ export async function answered(ctx: MutationCtx, driverId: Id<"drivers">) {
   if (driver?.missedOffers) await ctx.db.patch("drivers", driverId, { missedOffers: 0 });
 }
 
-/**
- * P1-10: a trip the driver let down (gave back, or never arrived for) is recorded against them.
- * Reaching the threshold within the window alerts the admins, who decide on a suspension.
- */
-export async function recordDriverStrike(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, type: "driver_cancelled" | "driver_late", actorId: Id<"profiles">) {
-  const now = Date.now();
-  await ctx.db.insert("tripEvents", {
-    tenantId: booking.tenantId, bookingId: booking._id, driverId: driver._id, clientEventId: `${type}:${booking._id}:${now}`,
-    type, occurredAt: now, minutes: null,
-  });
-  await audit(ctx, { tenantId: booking.tenantId, actorId, action: `trip.${type}`, entity: "bookings", entityId: booking._id });
-  const { queue } = await configToday(ctx, booking.tenantId);
-  const since = now - queue.driverAlertDays * DAY_MS;
-  let strikes = 0;
-  for (const t of ["driver_cancelled", "driver_late"] as const) {
-    strikes += (await ctx.db.query("tripEvents").withIndex("by_tenantId_and_driverId_and_type_and_occurredAt", (q) =>
-      q.eq("tenantId", booking.tenantId).eq("driverId", driver._id).eq("type", t).gte("occurredAt", since)).take(50)).length;
-  }
-  if (!driverCancelsNeedReview(strikes, queue.driverAlertStrikes)) return;
-  const profile = await ctx.db.get("profiles", driver.profileId);
-  const body = `${profile?.name ?? "A driver"} (${driver.plate}) cancelled or missed ${strikes} accepted trips in the last ${queue.driverAlertDays} days. Review them in Drivers.`;
-  await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], "Driver cancels to review", body);
-}
 
 /** Tell a driver something about their own trip or place in line. */
 export async function notifyDriver(ctx: MutationCtx, driver: Doc<"drivers">, title: string, body: string, bookingId: Id<"bookings"> | null = null) {

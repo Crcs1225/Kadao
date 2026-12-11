@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BOOKING_SERVICES, CANCELLATION } from "@kadao/core";
 
 /**
  * Public legal pages. Plain-language drafts that describe how Kadao works today; the operator's
@@ -72,8 +73,8 @@ export function TermsPage() {
           <li><strong>Rides:</strong> every ride is a private charter (arkila): one-way, two-way, half-day or whole-day. Kadao sets the price (per kilometre, or per package) and shows it before you book; you pay it in full online before the ride, and Kadao pays the driver. The driver may not take other passengers on your ride. Extras (waiting, overtime, extra kilometres) are paid in cash only if you agree to them in the app. A driver or passenger who breaks these rules breaches these terms; report it in the app.</li>
           <li><strong>Stays:</strong> you pay a deposit set by the place, plus Kadao&apos;s booking fee, after the place confirms; the rest is paid at check-in.</li>
           <li><strong>Restaurant pre-orders:</strong> you pay the whole order (and the restaurant&apos;s delivery fee, if delivered) plus Kadao&apos;s booking fee.</li>
-          <li><strong>Tour packages:</strong> you pay Kadao&apos;s service fee online and the package price in cash to your driver.</li>
-          <li><strong>Guides:</strong> you pay the guide in cash on the day.</li>
+          <li><strong>Suggested routes:</strong> booked as a half-day or whole-day ride, paid like any ride. Tour packages booked before 11 December 2026 keep their terms: Kadao&apos;s service fee online, the package price in cash to the driver.</li>
+          <li><strong>Guides:</strong> you pay the guide in cash on the day, and Kadao&apos;s booking fee online once the guide accepts.</li>
           <li>Online payments go to Kadao&apos;s GCash or Maya (by QR, confirmed by Kadao) or through a licensed payment provider. The business&apos;s share is paid to the business; Kadao keeps only its fee. Kadao credit can pay a whole ride, and Kadao&apos;s fee on tours, stays and orders.</li>
         </ul>
       </> },
@@ -141,38 +142,8 @@ export function PrivacyPage() {
 export function RefundsPage() {
   return (
     <LegalPage title="Refunds and cancellations" intro="What happens to your money when plans change. The exact rule for your booking is always shown before you pay." sections={[
-      { id: "rides", title: "Private rides", body: <>
-        <ul>
-          <li>You pay the whole ride online. Before a driver accepts, cancel any time and get everything back.</li>
-          <li>After a driver accepts, cancelling is free until <strong>24 hours before pickup</strong>. Later than that, the driver keeps <strong>50% of the fare</strong> for the time they kept free and Kadao keeps its fee; the rest comes back to you. The exact amounts are shown before you confirm.</li>
-          <li>If no driver accepts in time, or your driver is late and you choose to cancel, you get everything back.</li>
-          <li>If you are not at the pickup (no-show), the ride is not refunded and the driver is paid.</li>
-          <li>Refunds go back to the GCash or Maya you paid with, or to Kadao credit if you choose. Any part you paid with credit comes back as credit.</li>
-        </ul>
-      </> },
-      { id: "tours", title: "Tour packages", body: <>
-        <ul>
-          <li>Cancel before a driver accepts: Kadao&apos;s service fee goes back to how you paid, or to credit if you choose.</li>
-          <li>The package price is paid in cash to the driver on the day, so there is nothing to refund online for it.</li>
-        </ul>
-      </> },
-      { id: "restaurants", title: "Restaurant pre-orders", body: <>
-        <ul>
-          <li>Cancel any time before the kitchen starts <strong>cooking</strong>: full refund to your original payment method.</li>
-          <li>If the restaurant declines, does not answer in time, or cancels after accepting: full refund.</li>
-          <li>Once cooking starts, the order can no longer be cancelled and stays paid even if you do not come.</li>
-          <li>If an order is never prepared, it is refunded in full automatically the next day.</li>
-        </ul>
-      </> },
-      { id: "stays", title: "Stays", body: <>
-        <ul>
-          <li>Before you pay the deposit, you can withdraw a request or cancel at no cost. A request the place does not answer within a day closes by itself.</li>
-          <li>If the place cancels a confirmed stay, everything you paid online goes back to how you paid, including Kadao&apos;s fee.</li>
-          <li>After the deposit is paid, the payment is held until your stay is completed. To cancel, ask for a refund from My stays with your reason. Kadao checks with the place and decides; if approved, the stay is cancelled and the deposit and booking fee go back to how you paid.</li>
-        </ul>
-      </> },
-      { id: "events", title: "Event places and guides", body: <p>Event inquiries are free; the place sends its own terms if it accepts. Guides are paid in cash on the day; cancel in the app before the tour. A guide who cannot make it cancels in the app and tells you why, and a request a guide does not answer within a day closes by itself.</p> },
-      { id: "credit", title: "Kadao credit and cash-out", body: <p>Credit is used first when you pay: it can pay a whole ride, and Kadao&apos;s fee on tours, stays and orders. You can ask to cash it out from your <Link href="/dashboard/wallet" className="font-semibold text-primary underline">wallet</Link>: Kadao sends it to your own GCash, Maya or bank account and gives you the transfer reference. Promo credit that Kadao gives you pays for bookings only and cannot be cashed out; if you cancel a booking paid with it, it comes back as promo credit.</p> },
+      ...BOOKING_SERVICES.map((id) => ({ id, title: CANCELLATION[id].title, body: <ul>{CANCELLATION[id].rules.map((rule) => <li key={rule}>{rule}</li>)}</ul> })),
+      { id: "credit", title: "Kadao credit and cash-out", body: <p>Refunds go back to the GCash or Maya you paid with, or to Kadao credit if you choose; any part paid with credit comes back as credit. Credit is used first when you pay: it can pay a whole ride, and Kadao&apos;s fee on tours, stays and orders. You can ask to cash it out from your <Link href="/dashboard/wallet" className="font-semibold text-primary underline">wallet</Link>: Kadao sends it to your own GCash, Maya or bank account and gives you the transfer reference. Promo credit that Kadao gives you pays for bookings only and cannot be cashed out; if you cancel a booking paid with it, it comes back as promo credit.</p> },
     ]} />
   );
 }

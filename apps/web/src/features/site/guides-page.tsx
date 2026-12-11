@@ -36,7 +36,7 @@ const GETTING_AROUND = [
 ] as const;
 
 const TOURS = [
-  { icon: MapIcon, title: "Plan the stops", body: "Tour packages bundle several spots in one trip with one driver. Check the stops and the cutoff time on the Discover page." },
+  { icon: MapIcon, title: "Plan the stops", body: "Suggested routes bundle several spots in one half-day or whole-day ride with one driver. See them on the Discover page." },
   { icon: UserCheck, title: "Extra time is your call", body: "If you want to stay longer, your driver asks in the app. Nothing extra is charged unless you confirm the amount." },
 ] as const;
 

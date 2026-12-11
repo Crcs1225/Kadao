@@ -13,6 +13,8 @@ import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 import { OrderClaim } from './order-claim';
 import { METHOD_LABEL } from './restaurants-screen';
 import { ChatButton } from '@/features/chat/chat-button';
+import { useSubmit } from '@kadao/ui/use-submit';
+import { usePayment } from '@kadao/ui/use-payment';
 
 const STATUS: Record<string, string> = {
   pending_payment: 'Waiting for payment', requested: 'Waiting for the restaurant', confirmed: 'Accepted', preparing: 'Preparing',
@@ -29,8 +31,11 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const cancel = useMutation(api.restaurantOrders.cancel);
   const [method, setMethod] = useState<PayMethod>('gcash');
   const payOptions = usePayOptions();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { pending: saving, error: saveError, run: submit } = useSubmit(errorMessage);
+  // Paying shares the checkout's pay button (@kadao/ui/use-payment); cancelling is a plain save.
+  const { paying, error: payError, pay: payNow } = usePayment(errorMessage);
+  const busy = saving || paying;
+  const error = payError ?? saveError;
   if (o === undefined) return <Screen header={<Header title="Order" />}><Loading /></Screen>;
 
   // Credit is used first, on Kadao's fee only (never on the meal).
@@ -39,17 +44,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const mode = payMode(payOptions, dueNow);
   const usesCredit = o ? creditNote(credit, creditApplied, "Kadao's booking fee (credit never pays the meal)") : null;
 
-  const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const run = (fn: () => Promise<unknown>) => submit("order", fn);
   const phaseIndex = o.phases.indexOf(o.status);
 
   return (
@@ -101,10 +96,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
                   </>
                 ) : null}
                 {mode === 'unavailable' ? <Text className="text-sm text-danger">Online payments are currently unavailable.</Text> : null}
-                <Button title={mode === 'unavailable' ? 'Payment unavailable' : dueNow === 0 ? 'Confirm with credit' : `Pay ${pesoExact(dueNow)}`} loading={busy || mode === 'loading'} disabled={mode === 'unavailable'} onPress={() => void run(async () => {
-                  const r = await pay({ orderId, method });
-                  if (r.status === 'failed') setError('Payment did not go through. You were not charged. Try again or use another method.');
-                })} />
+                <Button title={mode === 'unavailable' ? 'Payment unavailable' : dueNow === 0 ? 'Confirm with credit' : `Pay ${pesoExact(dueNow)}`} loading={busy || mode === 'loading'} disabled={mode === 'unavailable'} onPress={() => void payNow(() => pay({ orderId, method }), () => undefined)} />
               </>
             )}
           </View>

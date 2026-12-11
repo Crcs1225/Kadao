@@ -1,6 +1,6 @@
 import type { Doc } from "./_generated/dataModel";
 import { paginationOptsValidator } from "convex/server";
-import { rankResorts, verificationTier } from "@kadao/core";
+import { rankResorts, verificationTier, routeTrip } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { query, type QueryCtx } from "./_generated/server";
@@ -86,7 +86,8 @@ export const tours = query({
   args: { tenantSlug: v.string(), onDate: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
-    if (!(await canBrowseService(ctx, tenant, "tours"))) return [];
+    // Suggested routes for half-day and whole-day rides (decided 2026-12-11): listed while rides are open.
+    if (!(await canBrowseService(ctx, tenant, "rides"))) return [];
     const onDate = args.onDate ?? new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
     const { config } = await settingsInForce(ctx, tenant, onDate);
     const spots = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id)).take(100);
@@ -97,6 +98,8 @@ export const tours = query({
       // The cutoff is a tenant setting (admin-editable); the tour row keeps the seeded default.
       cutoffTime: config.tours.cutoffTime,
       stopNames: t.stops.map((slug) => nameOf.get(slug) ?? slug),
+      /** The day ride it fits in. */
+      trip: routeTrip(t.durationHours),
       serviceFee: config.fees.tourServiceFee,
       overtimePerHour: config.tours.overtimePerHour,
     }));

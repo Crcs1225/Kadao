@@ -1,5 +1,5 @@
 import { attachOwnedUpload } from "./media";
-import { CLAIM_REASON_LABEL, claimProblems, MAX_CLAIM_PHOTOS } from "@kadao/core";
+import { CLAIM_REASON_LABEL, MAX_CLAIM_PHOTOS, claimProblems, formatPesoExact } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -13,7 +13,8 @@ import { METHOD_LABEL, refundAfterRelease } from "./lib/gateway";
 import { configToday, operationsVersionInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { privateMediaUrl } from "./lib/privateMedia";
-import { addNotification } from "./lib/notifications";
+import { addNotification, notifyBooking } from "./lib/notifications";
+import { requireInTown } from "./lib/town";
 
 /**
  * P2-14 refund claims on served restaurant orders (docs/roadmap/phase-2-expand-bolinao.md).
@@ -29,11 +30,6 @@ import { addNotification } from "./lib/notifications";
 const HOUR_MS = 60 * 60 * 1000;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const reason = v.union(v.literal("missing_item"), v.literal("wrong_item"), v.literal("quality"), v.literal("other"));
-const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"profiles"> | null | undefined, title: string, body: string) {
-  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body });
-}
 
 const notifyAdmins = (ctx: MutationCtx, tenantId: Id<"tenants">, title: string, body: string) =>
   notifyActiveRoles(ctx, tenantId, ["admin", "super_admin"], title, body);
@@ -136,8 +132,8 @@ export const file = mutation({
       reason: args.reason, details: args.details.trim(), amount: args.amount, photos, status: "open", answerBy,
     });
     const r = await ctx.db.get("restaurants", o.restaurantId);
-    await notify(ctx, o.tenantId, r?.ownerId, "Refund claim on an order", `Order ${o.code}: ${CLAIM_REASON_LABEL[args.reason]}, ${peso(args.amount)}. Answer in your restaurant console.`);
-    await audit(ctx, { tenantId: o.tenantId, actorId: me._id, action: "claim.filed", entity: "restaurantClaims", entityId: id, detail: `${o.code}: ${peso(args.amount)}` });
+    await notifyBooking(ctx, o.tenantId, r?.ownerId, "Refund claim on an order", `Order ${o.code}: ${CLAIM_REASON_LABEL[args.reason]}, ${formatPesoExact(args.amount)}. Answer in your restaurant console.`);
+    await audit(ctx, { tenantId: o.tenantId, actorId: me._id, action: "claim.filed", entity: "restaurantClaims", entityId: id, detail: `${o.code}: ${formatPesoExact(args.amount)}` });
     return id;
   },
 });
@@ -152,7 +148,7 @@ export const confirmInPerson = mutation({
     await ctx.db.patch("restaurantClaims", c._id, { status: "closed", closedHow: "customer_confirmed" });
     await audit(ctx, { tenantId: c.tenantId, actorId: me._id, action: "claim.confirmed_in_person", entity: "restaurantClaims", entityId: c._id });
     const r = await ctx.db.get("restaurants", c.restaurantId);
-    await notify(ctx, c.tenantId, r?.ownerId, "Claim closed", "The customer confirmed you refunded them in person.");
+    await notifyBooking(ctx, c.tenantId, r?.ownerId, "Claim closed", "The customer confirmed you refunded them in person.");
     return null;
   },
 });
@@ -177,8 +173,8 @@ export const escalate = mutation({
     await audit(ctx, { tenantId: c.tenantId, actorId: me._id, action: "claim.escalated", entity: "restaurantClaims", entityId: c._id, detail: text });
     const r = await ctx.db.get("restaurants", c.restaurantId);
     const order = await ctx.db.get("restaurantOrders", c.orderId);
-    await notify(ctx, c.tenantId, r?.ownerId, "Claim taken to Kadao", `The customer asked Kadao to decide the claim on order ${order?.code ?? ""}. Kadao may contact you.`);
-    await notifyAdmins(ctx, c.tenantId, "Restaurant claim to decide", `Order ${order?.code ?? ""} at ${r?.name ?? "a restaurant"}: ${peso(c.amount)}. See Disputes.`);
+    await notifyBooking(ctx, c.tenantId, r?.ownerId, "Claim taken to Kadao", `The customer asked Kadao to decide the claim on order ${order?.code ?? ""}. Kadao may contact you.`);
+    await notifyAdmins(ctx, c.tenantId, "Restaurant claim to decide", `Order ${order?.code ?? ""} at ${r?.name ?? "a restaurant"}: ${formatPesoExact(c.amount)}. See Disputes.`);
     return null;
   },
 });
@@ -256,8 +252,8 @@ export const answer = mutation({
       if (!Number.isInteger(amount) || amount < 1 || amount > c.amount) throw new ConvexError({ code: "invalid_refund_amount", max: c.amount });
       const refund = await refundAfterRelease(ctx, c.chargeId, amount, { claimId: c._id, reason: `Claim refund on order ${order?.code ?? ""}` });
       await ctx.db.patch("restaurantClaims", c._id, { status: "refunded", answer: { kind: "refund", note, photos, amount, at: now }, refunded: { amount, by: "restaurant" } });
-      await audit(ctx, { tenantId: c.tenantId, actorId: me._id, action: "claim.refunded", entity: "restaurantClaims", entityId: c._id, detail: `${peso(amount)} to ${refund.method}, deducted from the next payout` });
-      await notify(ctx, c.tenantId, c.touristId, "Refund approved", `${r.name} refunded ${peso(amount)} for order ${order?.code ?? ""}. It goes back to your ${METHOD_LABEL[refund.method]}.`);
+      await audit(ctx, { tenantId: c.tenantId, actorId: me._id, action: "claim.refunded", entity: "restaurantClaims", entityId: c._id, detail: `${formatPesoExact(amount)} to ${refund.method}, deducted from the next payout` });
+      await notifyBooking(ctx, c.tenantId, c.touristId, "Refund approved", `${r.name} refunded ${formatPesoExact(amount)} for order ${order?.code ?? ""}. It goes back to your ${METHOD_LABEL[refund.method]}.`);
       return null;
     }
     if (args.kind === "in_person") {
@@ -266,12 +262,12 @@ export const answer = mutation({
       await ctx.db.patch("restaurantClaims", c._id, { status: "in_person", answer: { kind: "in_person", note, photos, at: now }, confirmBy });
       await ctx.scheduler.runAt(confirmBy, internal.restaurantClaims.closeInPerson, { claimId: c._id });
       await audit(ctx, { tenantId: c.tenantId, actorId: me._id, action: "claim.refunded_in_person", entity: "restaurantClaims", entityId: c._id, detail: note });
-      await notify(ctx, c.tenantId, c.touristId, "Refunded in person?", `${r.name} says it refunded you in person for order ${order?.code ?? ""}. Confirm it in Kadao, or tell Kadao if it did not.`);
+      await notifyBooking(ctx, c.tenantId, c.touristId, "Refunded in person?", `${r.name} says it refunded you in person for order ${order?.code ?? ""}. Confirm it in Kadao, or tell Kadao if it did not.`);
       return null;
     }
     await ctx.db.patch("restaurantClaims", c._id, { status: "declined", answer: { kind: "decline", note, photos, at: now } });
     await audit(ctx, { tenantId: c.tenantId, actorId: me._id, action: "claim.declined", entity: "restaurantClaims", entityId: c._id, detail: note });
-    await notify(ctx, c.tenantId, c.touristId, "Claim declined", `${r.name} declined your claim on order ${order?.code ?? ""}: ${note} You can ask Kadao to decide.`);
+    await notifyBooking(ctx, c.tenantId, c.touristId, "Claim declined", `${r.name} declined your claim on order ${order?.code ?? ""}: ${note} You can ask Kadao to decide.`);
     return null;
   },
 });
@@ -328,7 +324,7 @@ export const decide = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "dispute:resolve");
     const c = await ctx.db.get("restaurantClaims", args.claimId);
-    if (!c || c.tenantId !== me.tenantId) throw new ConvexError({ code: "claim_not_found" });
+    requireInTown(c, me, "claim_not_found");
     if (c.status !== "escalated") throw new ConvexError({ code: "claim_not_open" });
     const note = args.note.trim();
     if (note.length < 3 || note.length > 1000) throw new ConvexError({ code: "invalid_reason" });
@@ -342,15 +338,15 @@ export const decide = mutation({
       if (!Number.isInteger(amount) || amount < 1 || amount > c.amount) throw new ConvexError({ code: "invalid_refund_amount", max: c.amount });
       const refund = await refundAfterRelease(ctx, c.chargeId, amount, { claimId: c._id, reason: `Claim refund decided by Kadao on order ${order?.code ?? ""}` });
       await ctx.db.patch("restaurantClaims", c._id, { status: "refunded", decision: { by: me._id, at: now, outcome: "refund", amount, note }, refunded: { amount, by: "kadao" } });
-      await audit(ctx, { tenantId: c.tenantId, actorId: me._id, action: "claim.decided_refund", entity: "restaurantClaims", entityId: c._id, detail: `${peso(amount)} to ${refund.method}, deducted from the restaurant's next payout. ${note}` });
-      await notify(ctx, c.tenantId, c.touristId, "Kadao decided your claim", `${peso(amount)} goes back to your ${METHOD_LABEL[refund.method]} for order ${order?.code ?? ""}. ${note}`);
-      await notify(ctx, c.tenantId, r?.ownerId, "Kadao decided a claim", `Kadao refunded ${peso(amount)} for order ${order?.code ?? ""}; it is deducted from your next payout. ${note}`);
+      await audit(ctx, { tenantId: c.tenantId, actorId: me._id, action: "claim.decided_refund", entity: "restaurantClaims", entityId: c._id, detail: `${formatPesoExact(amount)} to ${refund.method}, deducted from the restaurant's next payout. ${note}` });
+      await notifyBooking(ctx, c.tenantId, c.touristId, "Kadao decided your claim", `${formatPesoExact(amount)} goes back to your ${METHOD_LABEL[refund.method]} for order ${order?.code ?? ""}. ${note}`);
+      await notifyBooking(ctx, c.tenantId, r?.ownerId, "Kadao decided a claim", `Kadao refunded ${formatPesoExact(amount)} for order ${order?.code ?? ""}; it is deducted from your next payout. ${note}`);
       return null;
     }
     await ctx.db.patch("restaurantClaims", c._id, { status: "closed", closedHow: "admin", decision: { by: me._id, at: now, outcome: "close", note } });
     await audit(ctx, { tenantId: c.tenantId, actorId: me._id, action: "claim.decided_close", entity: "restaurantClaims", entityId: c._id, detail: note });
-    await notify(ctx, c.tenantId, c.touristId, "Kadao decided your claim", `No refund for order ${order?.code ?? ""}: ${note}`);
-    await notify(ctx, c.tenantId, r?.ownerId, "Kadao decided a claim", `The claim on order ${order?.code ?? ""} is closed without a refund. ${note}`);
+    await notifyBooking(ctx, c.tenantId, c.touristId, "Kadao decided your claim", `No refund for order ${order?.code ?? ""}: ${note}`);
+    await notifyBooking(ctx, c.tenantId, r?.ownerId, "Kadao decided a claim", `The claim on order ${order?.code ?? ""} is closed without a refund. ${note}`);
     return null;
   },
 });

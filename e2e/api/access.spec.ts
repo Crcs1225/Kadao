@@ -14,7 +14,7 @@ test.describe("access rules", () => {
   test("a tourist cannot open the dispatcher board or admin reports", async () => {
     const tourist = await signIn("tourist");
     expect(await tourist.query(api.dispatch.board, { onDate: manilaDate() }).then(() => "opened", errorCode)).toBe("forbidden");
-    expect(await tourist.query(api.admin.reports, {}).then(() => "opened", errorCode)).toBe("forbidden");
+    expect(await tourist.query(api.adminReports.reports, {}).then(() => "opened", errorCode)).toBe("forbidden");
   });
 
   test("a driver cannot read a tourist's booking", async () => {
@@ -38,6 +38,6 @@ test.describe("access rules", () => {
   });
 
   test("the admin sees reports", async () => {
-    expect(Array.isArray(await (await signIn("admin")).query(api.admin.reports, {}))).toBe(true);
+    expect(Array.isArray(await (await signIn("admin")).query(api.adminReports.reports, {}))).toBe(true);
   });
 });

@@ -114,7 +114,7 @@ export function BookingReceipt() {
       status={payment.method === "resort" ? "Resort booking" : "Payment recorded"}
       reference={payment.reference} date={manilaDateTime(payment.recordedAt)}
       provider={booking.driver?.name ?? "Kadao driver"}
-      details={[booking.destinationName, `Pickup: ${booking.pickup}`, ...(booking.tour?.stops.length ? [booking.tour.stops.join(", ")] : [])]}
+      details={[booking.destinationName, `Pickup: ${booking.pickup}`, ...(booking.tour?.stops.length ? [booking.tour.stops.join(", ")] : []), ...(booking.route ? [`Route: ${booking.route.stops.join(" → ")}`] : [])]}
       lines={[
         { label: prepaid ? "Ride fare" : "Cash fare to driver (separate)", amount: booking.quote.fare },
         { label: tour ? "Service fee" : "Booking fee", amount: booking.quote.bookingFee },

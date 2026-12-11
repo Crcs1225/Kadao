@@ -200,6 +200,13 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
 
         {booking.status === 'completed' && booking.driver ? <RateTrip bookingId={bookingId} driverName={booking.driver.name} /> : null}
 
+        {booking.route ? (
+          <Card className="gap-2">
+            <Label>{t('Suggested route')}</Label>
+            <Text className="text-sm text-muted">{booking.route.stops.join(' → ')}</Text>
+          </Card>
+        ) : null}
+
         {booking.tour ? (
           <Card className="gap-2">
             <Label>{t('Tour · back by {time}', { time: booking.tour.cutoffTime })}</Label>

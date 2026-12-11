@@ -26,10 +26,10 @@ describe("demo accounts", () => {
       licenseNo: "N01-23-456789", registrationNo: "OR 1234567", plate: "BLN 1400", vehicle: "tricycle" as const, hasSmartphone: false,
     };
 
-    await expect(driver.mutation(api.admin.createDriverAccount, account)).rejects.toThrow(/forbidden/);
-    await expect(admin.mutation(api.admin.createDriverAccount, { ...account, username: "driver03" })).rejects.toThrow(/driver_username_taken/);
-    const id = await admin.mutation(api.admin.createDriverAccount, account);
-    await expect(admin.mutation(api.admin.createDriverAccount, account)).rejects.toThrow(/driver_username_taken/);
+    await expect(driver.mutation(api.adminDrivers.createDriverAccount, account)).rejects.toThrow(/forbidden/);
+    await expect(admin.mutation(api.adminDrivers.createDriverAccount, { ...account, username: "driver03" })).rejects.toThrow(/driver_username_taken/);
+    const id = await admin.mutation(api.adminDrivers.createDriverAccount, account);
+    await expect(admin.mutation(api.adminDrivers.createDriverAccount, account)).rejects.toThrow(/driver_username_taken/);
     const created = await signInAs(t, "new_driver", account.password);
     await expect(created.query(api.me.profile, {})).resolves.toMatchObject({ activeRole: "driver", roles: ["driver"] });
     expect(await t.run((ctx) => ctx.db.get("drivers", id))).toMatchObject({ status: "pending", hasSmartphone: false });

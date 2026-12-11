@@ -16,12 +16,12 @@ import { DialogClose } from "@/components/ui/dialog";
 import { Modal, type ModalHandle } from "@/components/ui/modal";
 import { Checkbox } from "@/components/ui/checkbox";
 
-export type AdminReport = NonNullable<FunctionReturnType<typeof api.admin.reportDetail>>;
+export type AdminReport = NonNullable<FunctionReturnType<typeof api.adminReports.reportDetail>>;
 
 export function ReportDetailDialog({ reportId, onClose }: { reportId: AdminReport["_id"]; onClose: () => void }) {
   const dialog = useRef<ModalHandle>(null);
   const titleId = useId();
-  const report = useQuery(api.admin.reportDetail, { reportId });
+  const report = useQuery(api.adminReports.reportDetail, { reportId });
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -41,8 +41,8 @@ export function ReportDetailDialog({ reportId, onClose }: { reportId: AdminRepor
 }
 
 function ReportContent({ report, titleId }: { report: AdminReport; titleId: string }) {
-  const resolve = useMutation(api.admin.resolveReport);
-  const setStatus = useMutation(api.admin.setDriverStatus);
+  const resolve = useMutation(api.adminReports.resolveReport);
+  const setStatus = useMutation(api.adminDrivers.setDriverStatus);
   const { error, pending, run } = useAction();
   const canSuspend = report.driverStatus === "approved";
   const canReinstate = report.driverStatus === "suspended";

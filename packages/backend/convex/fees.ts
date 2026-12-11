@@ -1,5 +1,5 @@
 import { paginationOptsValidator } from "convex/server";
-import { feeProblems, FEE_SETTINGS, formatFee, OPS_DEFAULTS, type FeeValues, type Permission } from "@kadao/core";
+import { feeProblems, FEE_SETTINGS, formatFee, OPS_DEFAULTS, SHOWN_FEES, type FeeValues, type Permission } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -36,7 +36,7 @@ const notifyRole = (ctx: MutationCtx, tenantId: Id<"tenants">, role: Doc<"profil
 /** Every fee, with the ones added later filled in for schedules saved before them. */
 const complete = (fees: Doc<"feeSchedules">["fees"]): FeeValues => ({ ...OPS_DEFAULTS.fees, ...Object.fromEntries(Object.entries(fees).filter(([, v]) => v !== undefined)) } as FeeValues);
 
-const summary = (fees: FeeValues) => FEE_SETTINGS.map((f) => `${f.label} ${formatFee(f, fees[f.key])}`).join(", ");
+const summary = (fees: FeeValues) => SHOWN_FEES.map((f) => `${f.label} ${formatFee(f, fees[f.key])}`).join(", ");
 
 async function row(ctx: QueryCtx, s: Doc<"feeSchedules">) {
   const [by, decider] = await Promise.all([ctx.db.get("profiles", s.proposedBy), s.decidedBy ? ctx.db.get("profiles", s.decidedBy) : null]);

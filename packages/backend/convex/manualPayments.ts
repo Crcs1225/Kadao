@@ -1,26 +1,20 @@
-import { formatPeso, splitCheckout } from "@kadao/core";
+import { formatPeso } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v, type Infer } from "convex/values";
 
-import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
-import { unpaidExpiresAt } from "./lib/bookingRules";
-import { spendableCredit } from "./lib/ledger";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { notifyActiveRoles } from "./lib/notify";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { manualReference, oweRefund } from "./lib/refundTransfer";
-import { configToday } from "./lib/tenant";
 import { attachOwnedUpload } from "./media";
 import { manualPaymentSubject, qrAccount } from "./schema";
-import { payRideFee, rideAmountDue } from "./bookings";
-import { payStay, stayPayable } from "./resorts";
-import { orderPayable, payOrder } from "./restaurantOrders";
-import { eventPayable, payEvent } from "./restaurantEvents";
 import { addNotification } from "./lib/notifications";
+import { requireInTown } from "./lib/town";
+import { afterPayableRefused, payableDue, payableLabel, payPayable } from "./lib/payables";
 
 /**
  * Manual QR payments (decided 2026-12-07, until a payment gateway is connected).
@@ -36,10 +30,8 @@ import { addNotification } from "./lib/notifications";
  * are sent back by hand from Kadao's wallet (refundTransfers.ts lists them until they are sent).
  */
 
-type Subject = Infer<typeof manualPaymentSubject>;
 type Method = "gcash" | "maya";
 const METHOD_NAME: Record<Method, string> = { gcash: "GCash", maya: "Maya" };
-const MIN = 60_000;
 
 function cleanReference(raw: string) {
   const reference = raw.trim().replace(/\s+/g, " ").toUpperCase();
@@ -51,66 +43,6 @@ async function tenantOf(ctx: QueryCtx, tenantId: Id<"tenants">) {
   const tenant = await ctx.db.get("tenants", tenantId);
   if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
   return tenant;
-}
-
-/** The customer's own booking behind a subject, checked payable now; returns what to send by QR. */
-async function amountDue(ctx: QueryCtx, me: Doc<"profiles">, subject: Subject): Promise<{ due: number; label: string }> {
-  const notFound = new ConvexError({ code: "booking_not_found" });
-  const now = Date.now();
-  switch (subject.kind) {
-    case "booking": {
-      const b = await ctx.db.get("bookings", subject.id);
-      if (!b || b.touristId !== me._id) throw notFound;
-      if (b.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
-      const { queue } = await configToday(ctx, b.tenantId);
-      if (now >= unpaidExpiresAt(b, queue.payWithinMinutes)) throw new ConvexError({ code: "booking_expired" });
-      return { due: (await rideAmountDue(ctx, me, b)).due, label: `${b.kind === "tour" ? "Tour" : "Ride"} ${b.tripCode}` };
-    }
-    case "stay": {
-      const b = await ctx.db.get("resortBookings", subject.id);
-      if (!b || b.touristId !== me._id) throw notFound;
-      const { resort, businessShare, kadaoFee } = await stayPayable(ctx, b);
-      return { due: splitCheckout({ businessShare, kadaoFee, credit: await spendableCredit(ctx, me._id) }).charged, label: `Stay deposit, ${resort.name}` };
-    }
-    case "restaurantOrder": {
-      const o = await ctx.db.get("restaurantOrders", subject.id);
-      if (!o || o.touristId !== me._id) throw notFound;
-      const { r, rules, businessShare, kadaoFee } = await orderPayable(ctx, o);
-      if (Date.parse(`${o.date}T${o.time}:00+08:00`) < now + rules.payCutoffMinutes * MIN) throw new ConvexError({ code: "order_too_late" });
-      return { due: splitCheckout({ businessShare, kadaoFee, credit: await spendableCredit(ctx, me._id) }).charged, label: `Order ${o.code}, ${r.name}` };
-    }
-    case "event": {
-      const e = await ctx.db.get("restaurantEvents", subject.id);
-      if (!e || e.touristId !== me._id) throw notFound;
-      const { r, businessShare, kadaoFee } = await eventPayable(ctx, e);
-      return { due: splitCheckout({ businessShare, kadaoFee, credit: await spendableCredit(ctx, me._id) }).charged, label: `Event deposit, ${r.name}` };
-    }
-  }
-}
-
-/** A short name for the admin's list (no ownership check: the admin reads any booking of the town). */
-async function subjectLabel(ctx: QueryCtx, subject: Subject) {
-  switch (subject.kind) {
-    case "booking": {
-      const b = await ctx.db.get("bookings", subject.id);
-      return b ? `${b.kind === "tour" ? "Tour" : "Ride"} ${b.tripCode}` : "Ride";
-    }
-    case "stay": {
-      const b = await ctx.db.get("resortBookings", subject.id);
-      const resort = b ? await ctx.db.get("resorts", b.resortId) : null;
-      return b ? `Stay deposit, ${resort?.name ?? "place"} (${b.checkIn})` : "Stay deposit";
-    }
-    case "restaurantOrder": {
-      const o = await ctx.db.get("restaurantOrders", subject.id);
-      const r = o ? await ctx.db.get("restaurants", o.restaurantId) : null;
-      return o ? `Order ${o.code}, ${r?.name ?? "restaurant"}` : "Restaurant order";
-    }
-    case "event": {
-      const e = await ctx.db.get("restaurantEvents", subject.id);
-      const r = e ? await ctx.db.get("restaurants", e.restaurantId) : null;
-      return e ? `Event deposit, ${r?.name ?? "restaurant"} (${e.date})` : "Event deposit";
-    }
-  }
 }
 
 async function tellCustomer(ctx: MutationCtx, row: Doc<"manualPayments">, title: string, body: string) {
@@ -157,7 +89,7 @@ export const submit = mutation({
     if (!tenant.qrPayments?.[args.method]) throw new ConvexError({ code: "manual_payments_unavailable" });
     const reference = cleanReference(args.reference);
     if (await manualPaymentWaiting(ctx, args.subject.id)) throw new ConvexError({ code: "manual_payment_pending" });
-    const { due, label } = await amountDue(ctx, me, args.subject);
+    const { due, label } = await payableDue(ctx, me, args.subject);
     // Nothing to send: the customer's credit covers it (the normal checkout confirms with credit).
     if (due <= 0) throw new ConvexError({ code: "nothing_to_pay" });
     // One wallet reference pays one booking: a second claim with the same number is someone's mistake (or worse).
@@ -193,7 +125,7 @@ export const page = query({
           _id: row._id, status: row.status, method: row.method, methodName: METHOD_NAME[row.method], amount: row.amount, reference: row.reference,
           submittedAt: row._creationTime, reviewedAt: row.reviewedAt ?? null, reviewer: reviewer?.name ?? null, reason: row.reason ?? null,
           customer: customer ? { name: customer.name, phone: customer.phone } : null,
-          what: await subjectLabel(ctx, row.subject), kind: row.subject.kind,
+          what: await payableLabel(ctx, row.subject), kind: row.subject.kind,
           proofUrl: row.proofId ? await privateMediaUrl(ctx, row.proofId) : null,
         };
       })),
@@ -203,7 +135,7 @@ export const page = query({
 
 async function waitingRow(ctx: MutationCtx, admin: Doc<"profiles">, id: Id<"manualPayments">) {
   const row = await ctx.db.get("manualPayments", id);
-  if (!row || row.tenantId !== admin.tenantId) throw new ConvexError({ code: "payment_not_found" });
+  requireInTown(row, admin, "payment_not_found");
   if (row.status !== "submitted") throw new ConvexError({ code: "payment_already_reviewed" });
   return row;
 }
@@ -221,33 +153,7 @@ export const confirm = mutation({
     if (!customer) throw new ConvexError({ code: "payment_not_found" });
     const manual = { amount: row.amount, reference: row.reference };
     const pay = { method: row.method, manual };
-    const notPayable = new ConvexError({ code: "manual_payment_not_payable" });
-    switch (row.subject.kind) {
-      case "booking": {
-        const b = await ctx.db.get("bookings", row.subject.id);
-        if (!b || b.status !== "pending_payment") throw notPayable;
-        await payRideFee(ctx, customer, b, pay);
-        break;
-      }
-      case "stay": {
-        const b = await ctx.db.get("resortBookings", row.subject.id);
-        if (!b) throw notPayable;
-        await payStay(ctx, customer, b, pay);
-        break;
-      }
-      case "restaurantOrder": {
-        const o = await ctx.db.get("restaurantOrders", row.subject.id);
-        if (!o || o.status !== "pending_payment") throw notPayable;
-        await payOrder(ctx, customer, o, pay);
-        break;
-      }
-      case "event": {
-        const e = await ctx.db.get("restaurantEvents", row.subject.id);
-        if (!e) throw notPayable;
-        await payEvent(ctx, customer, e, pay);
-        break;
-      }
-    }
+    await payPayable(ctx, customer, row.subject, pay);
     await ctx.db.patch("manualPayments", row._id, { status: "confirmed", reviewedBy: admin._id, reviewedAt: Date.now() });
     await tellCustomer(ctx, row, "Payment confirmed", `We received your ${formatPeso(row.amount)} ${METHOD_NAME[row.method]} payment (reference ${row.reference}).`);
     await audit(ctx, { tenantId: row.tenantId, actorId: admin._id, action: "manual_payment.confirm", entity: "manualPayments", entityId: row._id, detail: `${row.method} ${row.reference} ${row.amount}` });
@@ -265,17 +171,12 @@ export const reject = mutation({
     const reason = raw.trim();
     if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
     await ctx.db.patch("manualPayments", row._id, { status: "rejected", reviewedBy: admin._id, reviewedAt: Date.now(), reason });
-    await freeUnpaidStay(ctx, row);
+    await afterPayableRefused(ctx, row.subject);
     await tellCustomer(ctx, row, "Payment not confirmed", `Your ${METHOD_NAME[row.method]} payment (reference ${row.reference}) could not be confirmed: ${reason} If you sent the money, reply through Help with a screenshot.`);
     await audit(ctx, { tenantId: row.tenantId, actorId: admin._id, action: "manual_payment.reject", entity: "manualPayments", entityId: row._id, detail: reason });
     return null;
   },
 });
-
-/** A stay whose time to pay ran out while its QR payment was being checked is freed now. */
-async function freeUnpaidStay(ctx: MutationCtx, row: Doc<"manualPayments">) {
-  if (row.subject.kind === "stay") await ctx.scheduler.runAfter(0, internal.resorts.expireUnpaidStay, { resortBookingId: row.subject.id });
-}
 
 /**
  * The money arrived but the booking cannot use it (the amount changed, the place closed, it was cancelled
@@ -293,9 +194,9 @@ export const sendBack = mutation({
     await ctx.db.patch("manualPayments", row._id, { status: "returned", reviewedBy: admin._id, reviewedAt: Date.now(), reason });
     await oweRefund(ctx, {
       tenantId: row.tenantId, profileId: row.profileId, method: row.method, amount: row.amount, paidReference: manualReference(row.method, row),
-      reason: `${await subjectLabel(ctx, row.subject)}: payment not used`,
+      reason: `${await payableLabel(ctx, row.subject)}: payment not used`,
     });
-    await freeUnpaidStay(ctx, row);
+    await afterPayableRefused(ctx, row.subject);
     await tellCustomer(ctx, row, "Payment on its way back", `We received your ${formatPeso(row.amount)} ${METHOD_NAME[row.method]} payment (reference ${row.reference}) but could not use it: ${reason} We are sending it back and will tell you when it is sent.`);
     await audit(ctx, { tenantId: row.tenantId, actorId: admin._id, action: "manual_payment.send_back", entity: "manualPayments", entityId: row._id, detail: `${row.method} ${row.reference} ${row.amount}: ${reason}` });
     return null;

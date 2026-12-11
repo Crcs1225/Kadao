@@ -6,5 +6,5 @@ import { TourDetailScreen } from '@/features/tours/tour-detail-screen';
 
 export default function Route() {
   const { tourId } = useLocalSearchParams<{ tourId: Id<'tours'> }>();
-  return <ServiceLaunchGate service="tours"><TourDetailScreen tourId={tourId} /></ServiceLaunchGate>;
+  return <ServiceLaunchGate service="rides"><TourDetailScreen tourId={tourId} /></ServiceLaunchGate>;
 }

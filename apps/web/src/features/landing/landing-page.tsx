@@ -92,10 +92,10 @@ const SERVICES = [
     id: "tours",
     icon: MapIcon,
     title: "Multi-stop tours",
-    body: "Patar Beach, the lighthouse, Enchanted Cave and more in one trip. Extra time is charged only if you confirm it.",
+    body: "Patar Beach, the lighthouse, Enchanted Cave and more in one day ride, on a suggested route. Extra time is charged only if you confirm it.",
     tint: "bg-primary-soft",
     href: "/discover#tours",
-    cta: "View tour packages",
+    cta: "View suggested routes",
   },
   {
     id: "resorts",

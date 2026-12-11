@@ -123,6 +123,6 @@ describe("TC-P1-14-01 an SOS pressed without signal", () => {
     expect(rows).toMatchObject([{ pressedAt: pressed, located: true }]);
     expect((await notices(r, "SOS: call now"))[0]!.body).toContain("where there was no signal");
     const admin = await signInAs(r.t, "admin");
-    expect((await admin.query(api.admin.activeSos, {}))[0]).toMatchObject({ pressedAt: pressed });
+    expect((await admin.query(api.adminReports.activeSos, {}))[0]).toMatchObject({ pressedAt: pressed });
   });
 });

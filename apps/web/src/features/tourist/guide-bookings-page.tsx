@@ -9,7 +9,7 @@ import { useState } from "react";
 
 import { closedNote } from "@kadao/core";
 import { errorText } from "@/lib/errors";
-import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
+import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { ToursTabs } from "./tours-tabs";
 import { button, card, ErrorNote, LoadOlder, PageTitle } from "./tourist-ui";
@@ -38,7 +38,7 @@ export function GuideBookingsPage() {
       <PageTitle title="Tours" actions={
         <Link href="/guides#local-guides" className={button.primary}><UserCheck size={18} aria-hidden /> Find a guide</Link>
       }>
-        Hire a tricycle for a tour package, or book an LGU-certified local guide. Pay your guide in cash on the day.
+        Book a tricycle by the day on a suggested route, or an LGU-certified local guide. Pay your guide in cash on the day and Kadao&apos;s booking fee online.
       </PageTitle>
       <ToursTabs />
       <h2 className="mb-3 text-lg font-bold text-ink">Your guide tours</h2>
@@ -76,7 +76,7 @@ function Row({ b }: { b: GuideBooking }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const s = STATUS[b.status];
-  const canCancel = (b.status === "requested" || b.status === "accepted") && b.date >= manilaToday();
+  const canCancel = b.canCancel;
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
@@ -109,6 +109,12 @@ function Row({ b }: { b: GuideBooking }) {
           {b.itinerary}
         </p>
       ) : null}
+      {b.feeDue && b.payBy ? (
+        <div className="mt-3 rounded-2xl bg-warning-soft p-3 text-sm text-ink">
+          <p>Pay Kadao&apos;s {pesoExact(b.fee)} booking fee by {manilaDateTime(b.payBy)} to confirm this tour, or it is cancelled.</p>
+          <Link href={`/dashboard/checkout/guide/${b._id}`} className={`${button.primary} mt-3`}>Pay {pesoExact(b.fee)} fee</Link>
+        </div>
+      ) : b.feePaid && b.status === "accepted" ? <p className="mt-3 text-sm text-muted">Kadao&apos;s {pesoExact(b.fee)} booking fee is paid. The tour is confirmed.</p> : null}
       {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
       {canCancel ? (
         <Button type="button" disabled={busy} onClick={() => act(() => cancel({ guideBookingId: b._id as Id<"guideBookings"> }))} variant="outline" size="lg" className="mt-4">

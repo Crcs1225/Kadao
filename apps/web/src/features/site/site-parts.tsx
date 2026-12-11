@@ -1,7 +1,7 @@
 /** Building blocks shared by the public pages (landing, Discover, Resorts, Guides, About). */
 
 /** The tenant the public site describes (Bolinao is the first town on Kadao). */
-export const TENANT = "bolinao";
+export { TENANT } from "@/lib/tenant";
 
 export function Blob({ className }: { className: string }) {
   return <div aria-hidden className={`pointer-events-none absolute -z-10 size-[500px] opacity-60 blur-[80px] ${className}`} />;

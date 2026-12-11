@@ -5,7 +5,7 @@ import { DiscoverPage } from "@/features/site/discover-page";
 
 export const metadata: Metadata = { alternates: { canonical: "/discover" },
   title: "Discover Bolinao · Kadao",
-  description: "Beaches, falls, caves and tour packages in Bolinao, with the price of a private ride to each.",
+  description: "Beaches, falls, caves and suggested day-ride routes in Bolinao, with the price of a private ride to each.",
 };
 
 export default function Page() {

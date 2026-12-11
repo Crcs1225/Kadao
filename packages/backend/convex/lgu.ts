@@ -52,7 +52,7 @@ export const approvals = query({
       if (error instanceof ConvexError && error.data?.code === "no_settings_in_force") return null;
       throw error;
     });
-    const feeKeys = ["bookingFee", "driverShareOfBookingFee", "tourServiceFee", "restaurantOrderFee", "eventFee", "stayFee"] as const;
+    const feeKeys = ["bookingFee", "driverShareOfBookingFee", "tourServiceFee", "restaurantOrderFee", "eventFee", "stayFee", "guideFee"] as const;
     return {
       fees: await Promise.all(pendingFees.map(async (s) => ({ version: s.version, effectiveFrom: s.effectiveFrom, fees: s.fees, reason: s.reason, proposedBy: (await ctx.db.get("profiles", s.proposedBy))?.name ?? "Kadao" }))),
       feesInForce: operations ? Object.fromEntries(feeKeys.map((k) => [k, operations.config.fees[k]])) as Record<(typeof feeKeys)[number], number> : null,
@@ -149,7 +149,7 @@ export const dashboard = query({
       rideRates: rates,
       settings: settings ? {
         version: settings.version, bookingFee: settings.config.fees.bookingFee, driverShare: settings.config.fees.driverShareOfBookingFee, tourServiceFee: settings.config.fees.tourServiceFee,
-        restaurantOrderFee: settings.config.fees.restaurantOrderFee, eventFee: settings.config.fees.eventFee, stayFee: settings.config.fees.stayFee,
+        restaurantOrderFee: settings.config.fees.restaurantOrderFee, eventFee: settings.config.fees.eventFee, stayFee: settings.config.fees.stayFee, guideFee: settings.config.fees.guideFee,
       } : null,
       resorts: {
         verified: resorts.filter((r) => r.tier === "verified"),

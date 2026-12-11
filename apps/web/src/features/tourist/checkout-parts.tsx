@@ -1,6 +1,6 @@
 "use client";
 
-import { BedDouble, Car, Check, Lock, Map as MapIcon, Repeat2, UtensilsCrossed, Wallet } from "lucide-react";
+import { BedDouble, Car, Check, Lock, Map as MapIcon, Repeat2, UserCheck, UtensilsCrossed, Wallet } from "lucide-react";
 import Link from "next/link";
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
@@ -12,6 +12,7 @@ import { QrPay, useQrAccounts, type QrSubject } from "./qr-pay";
 import { ErrorNote } from "./tourist-ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { TENANT } from "@/lib/tenant";
 
 /**
  * Shared checkout screens. Every booking type uses the same steps, payment methods and pay panel;
@@ -26,7 +27,8 @@ export type CheckoutType =
   | { kind: "ride"; twoWay: boolean }
   | { kind: "tour" }
   | { kind: "stay"; place: "resort" | "hotel" | "transient" }
-  | { kind: "restaurant" };
+  | { kind: "restaurant" }
+  | { kind: "guide" };
 
 export type PayMethod = "gcash" | "maya" | "card";
 
@@ -37,6 +39,7 @@ export function TypeBadge({ type }: { type: CheckoutType }) {
     type.kind === "ride" ? [type.twoWay ? Repeat2 : Car, type.twoWay ? "Two-way ride" : "One-way ride"]
     : type.kind === "tour" ? [MapIcon, "Tour"]
     : type.kind === "stay" ? [BedDouble, `${PLACE[type.place]} stay`]
+    : type.kind === "guide" ? [UserCheck, "Local guide"]
     : [UtensilsCrossed, "Restaurant pre-order"];
   return (
     <span className="inline-flex items-center gap-2 rounded-full bg-primary-soft px-3 py-1 text-sm font-bold text-primary">
@@ -99,7 +102,7 @@ export function creditNote(balance: number, applied: number, what?: string): str
 }
 
 export function useDemoPaymentsAvailable() {
-  return useQuery(api.catalog.launchStatus, { tenantSlug: "bolinao" })?.demoPaymentsAvailable === true;
+  return useQuery(api.catalog.launchStatus, { tenantSlug: TENANT })?.demoPaymentsAvailable === true;
 }
 
 /** One line of the "what you pay" box. */

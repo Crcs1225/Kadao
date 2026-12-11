@@ -66,17 +66,17 @@ describe("P2-01 guides: verification and listing", () => {
   it("the admin approves only with a valid certificate, rejects only applicants, and every change is audited", async () => {
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");
-    const rows = await admin.query(api.admin.guides, { onDate: today() });
+    const rows = await admin.query(api.adminPartners.guides, { onDate: today() });
     const ivy = rows.find((g) => g.name === "Ivy Mercado")!;
     const lorna = rows.find((g) => g.name === "Lorna Castro")!;
-    await expect(admin.mutation(api.admin.setGuideStatus, { guideId: lorna._id, status: "rejected" })).rejects.toThrow(/invalid_status_change/);
-    await admin.mutation(api.admin.setGuideStatus, { guideId: ivy._id, status: "approved" });
+    await expect(admin.mutation(api.adminPartners.setGuideStatus, { guideId: lorna._id, status: "rejected" })).rejects.toThrow(/invalid_status_change/);
+    await admin.mutation(api.adminPartners.setGuideStatus, { guideId: ivy._id, status: "approved" });
     expect(await guideNamed(t, "Ivy Mercado")).toBeDefined();
     await t.run((ctx) => ctx.db.patch("guides", lorna._id, { certificate: null, status: "pending" }));
-    await expect(admin.mutation(api.admin.setGuideStatus, { guideId: lorna._id, status: "approved" })).rejects.toThrow(/certificate_missing_or_expired/);
+    await expect(admin.mutation(api.adminPartners.setGuideStatus, { guideId: lorna._id, status: "approved" })).rejects.toThrow(/certificate_missing_or_expired/);
     expect(await t.run((ctx) => ctx.db.query("auditLog").collect())).toEqual([expect.objectContaining({ action: "guide.set_status", entityId: ivy._id })]);
     const tourist = await signInAs(t, "tourist");
-    await expect(tourist.query(api.admin.guides, { onDate: today() })).rejects.toThrow(/forbidden/);
+    await expect(tourist.query(api.adminPartners.guides, { onDate: today() })).rejects.toThrow(/forbidden/);
   });
 
   it("a renewed certificate sends the guide back to the admin before being listed again", async () => {

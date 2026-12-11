@@ -1,19 +1,22 @@
-import { overtimeCharge } from "@kadao/core";
+import { formatPeso, overtimeCharge } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
-import { mutation } from "./_generated/server";
+import { internalMutation, mutation } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
 import { notify } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, dispatchAreaFor, uniqueTripCode } from "./lib/bookingRules";
 import { settingsInForce, settingsVersionOf, requireOpenService } from "./lib/tenant";
 import { rateCardFor } from "./rideRates";
 import { localDate } from "./lib/time";
+import { requireInTown } from "./lib/town";
 
 /**
  * D-07: book a tour package. The package price is cash to the driver; the tour service fee is paid
  * online. The booking is offered through the tour rotation (separate line from rides).
+ * Retired 2026-12-11: packages are no longer sold; they are suggested routes for half-day and whole-day rides
+ * (bookings.createCharter with routeId). Kept internal for the tests of tours booked before.
  */
-export const book = mutation({
+export const book = internalMutation({
   args: { tourId: v.id("tours"), pickup: v.string(), pickupAt: v.union(v.number(), v.null()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
@@ -21,7 +24,7 @@ export const book = mutation({
     // The driver must be able to reach the tourist, as for rides.
     if (!me.phone) throw new ConvexError({ code: "phone_required" });
     const tour = await ctx.db.get("tours", args.tourId);
-    if (!tour || tour.tenantId !== me.tenantId) throw new ConvexError({ code: "unknown_tour" });
+    requireInTown(tour, me, "unknown_tour");
     const now = Date.now();
     const pickupAt = args.pickupAt ?? now;
     const pickupDay = pickupDayFor(pickupAt, now);
@@ -91,7 +94,7 @@ export const proposeOvertime = mutation({
 
     await ctx.db.patch("bookings", booking._id, { overtime: { minutesPastCutoff: minutes, extraStop, amount, status: "proposed", proposedAt } });
     await ctx.db.insert("tripEvents", { tenantId: booking.tenantId, bookingId: booking._id, driverId: driver._id, clientEventId: `overtime:${booking._id}:${Date.now()}`, type: "overtime_requested", occurredAt: Date.now(), minutes });
-    const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH")}`;
+    const peso = formatPeso;
     await notify(
       ctx,
       booking,

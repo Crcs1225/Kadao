@@ -55,8 +55,8 @@ describe("weekly pilot report (P1-18)", () => {
       const bookingId = await book("patar");
       await t.run((ctx) => ctx.db.patch("bookings", bookingId, { status: "completed", driverId, finishedAt: Date.now() }));
       await tourist.mutation(api.safety.createReport, { bookingId, category: "rude", text: "", photoId: null });
-      const open = (await admin.query(api.admin.reports, {})).find((r) => r.status === "open")!;
-      await admin.mutation(api.admin.resolveReport, { reportId: open._id, confirmed });
+      const open = (await admin.query(api.adminReports.reports, {})).find((r) => r.status === "open")!;
+      await admin.mutation(api.adminReports.resolveReport, { reportId: open._id, confirmed });
     };
     await file(false);
     await file(true);

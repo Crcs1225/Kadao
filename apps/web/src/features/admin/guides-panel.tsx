@@ -13,12 +13,13 @@ import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { StrikeNote } from "./strike-note";
 
 const TONE = { pending: "warning", approved: "success", suspended: "danger", rejected: "neutral" } as const;
 
 export function GuidesPanel() {
-  const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.guidePage, { onDate: manilaToday() }, { initialNumItems: 10 });
-  const setStatus = useMutation(api.admin.setGuideStatus);
+  const { results: rows, status, loadMore } = usePaginatedQuery(api.adminPartners.guidePage, { onDate: manilaToday() }, { initialNumItems: 10 });
+  const setStatus = useMutation(api.adminPartners.setGuideStatus);
   const { error, pending, run } = useAction();
 
   return (
@@ -64,6 +65,7 @@ export function GuidesPanel() {
                   <span className="flex items-center gap-1.5 font-semibold"><Star aria-hidden="true" size={14} className="text-warning" />{guide.rating.toFixed(1)}</span>
                 ) : <span className="text-xs text-muted">Unrated</span>}
                 <p className="text-xs text-muted">{guide.toursServed} {guide.toursServed === 1 ? "tour" : "tours"}</p>
+                <StrikeNote partner={guide} partnerId={guide._id} name={guide.name} />
               </TableCell>
               <TableCell>
                 <div className="flex justify-end gap-2 whitespace-nowrap">

@@ -21,7 +21,13 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 | **Assisted mode** | A dispatcher accepts an offer on behalf of a driver by call or SMS. | `offer:respond_for_driver` |
 | **TODA fare** | Older: the approved fare for a destination, paid in **cash** to the driver. Replaced by the rate card for new rides. | `FareEntry.fare` |
 | **Booking fee** | Flat platform fee, paid **online**. Split between driver and platform. | `fees.bookingFee` |
-| **Arkila** | Hiring a tricycle exclusively for a multi-stop trip (full-service tour). | `BookingKind = 'tour'` |
+| **Arkila** | Hiring a vehicle and driver for you only: every ride is one (private charter). | `bookings.charter` |
+| **Suggested route** | A former tour package: a list of stops booked as a half-day or whole-day ride (decided 2026-12-11). Tour packages are no longer sold; the ones booked before are `BookingKind = 'tour'`. | `tours`, `routeTrip()`, `bookings.tourId` on a ride |
+| **Guide fee** | Kadao's booking fee on a guided tour, paid online once the guide accepts; the guide's price stays cash. | `guideFees.ts`, `guideBookings.fee` |
+| **Service fee** | Kadao's fee on a booking: the higher of the service's flat fee and its percent of what is booked. | `serviceFee()` |
+| **Strike** | A booking a partner let down: cancelled after accepting, unanswered, or not fulfilled. By default 3 in 30 days alert the admins (town settings `partners.*`); an admin may excuse one with a reason. | `partnerStrikes`, `lib/reliability.ts`, `reliability.excuse` |
+| **Payable** | Anything paid online: a ride, a stay deposit, a pre-order, an event deposit, a guide fee. One entry each in `lib/payables.ts`. | `PAYABLES`, `manualPaymentSubject` |
+| **Payout business** | Anyone Kadao pays out to through Payouts: a restaurant, a resort, or a guide (their share of late-cancelled tours). | `Business`, `lib/payoutAccount.ts` |
 | **Cutoff time** | Time a tour ends before overtime applies (example 5 pm). | `tours.cutoffTime` |
 | **Overtime** | Per-hour charge after cutoff, plus a return fee for far spots. Confirmed in app. | `overtimeCharge()` |
 | **Deposit** | ~30% paid online on advance bookings; applied or kept by cancellation rules. | `depositPercent` |

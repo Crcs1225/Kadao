@@ -30,11 +30,11 @@ const DRIVER_TONE = { pending: "warning", approved: "success", suspended: "dange
 const FILTERS = ["all", "pending", "approved", "suspended", "rejected"] as const;
 
 export function DriversPanel() {
-  const setStatus = useMutation(api.admin.setDriverStatus);
+  const setStatus = useMutation(api.adminDrivers.setDriverStatus);
   const { error, pending, run } = useAction();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
-  const { results: rows, status: pageStatus, loadMore } = usePaginatedQuery(api.admin.driverPage, {
+  const { results: rows, status: pageStatus, loadMore } = usePaginatedQuery(api.adminDrivers.driverPage, {
     status: filter === "all" ? undefined : filter,
     search: search.trim() || undefined,
   }, { initialNumItems: 10 });
@@ -114,7 +114,7 @@ export function DriversPanel() {
 
 /** R-07: license and OR/CR expiry dates, recorded after checking the papers in person. */
 function PapersCell({ driverId, papers, state }: { driverId: Id<"drivers">; papers: { licenseExpiresOn: string; registrationExpiresOn: string } | null; state: keyof typeof PAPERS }) {
-  const save = useMutation(api.admin.setDriverPapers);
+  const save = useMutation(api.adminDrivers.setDriverPapers);
   const { error, pending, run } = useAction();
   const [open, setOpen] = useState(false);
   const [license, setLicense] = useState(papers?.licenseExpiresOn ?? "");
