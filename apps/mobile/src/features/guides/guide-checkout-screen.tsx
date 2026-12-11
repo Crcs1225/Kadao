@@ -4,7 +4,7 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { Lock } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
@@ -13,6 +13,7 @@ import { Button, Card, Header, Label, Loading, Screen, Text } from '@/components
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { whenLabel } from '@/lib/time';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
+import { usePayment } from '@kadao/ui/use-payment';
 
 /** Guided tour checkout: the guide accepted, the tourist pays Kadao's fee online; the guide is paid in cash on the day. */
 export function GuideCheckoutScreen({ guideBookingId }: { guideBookingId: Id<'guideBookings'> }) {
@@ -20,9 +21,7 @@ export function GuideCheckoutScreen({ guideBookingId }: { guideBookingId: Id<'gu
   const credit = useQuery(api.bookings.creditBalance, {});
   const pay = useKeyedMutation(api.guideFees.pay);
   const [method, setMethod] = useState<PayMethod>('gcash');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const inFlight = useRef(false);
+  const { paying: busy, error, pay: runPay } = usePayment(errorMessage);
   const payOptions = usePayOptions();
 
   if (tour === undefined || credit === undefined) {
@@ -35,21 +34,8 @@ export function GuideCheckoutScreen({ guideBookingId }: { guideBookingId: Id<'gu
   const mode = payMode(payOptions, dueNow);
   const usesCredit = creditNote(credit, creditApplied, "Kadao's booking fee");
 
-  async function submit(simulateFailure = false) {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await pay({ guideBookingId, method, simulateFailure });
-      if (r.status === 'failed') setError('Payment did not go through. You were not charged. Try again or use another method.');
-      else router.replace('/tourist/guides/mine');
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
-    }
+  function submit(simulateFailure = false) {
+    void runPay(() => pay({ guideBookingId, method, simulateFailure }), () => router.replace('/tourist/guides/mine'));
   }
 
   return (

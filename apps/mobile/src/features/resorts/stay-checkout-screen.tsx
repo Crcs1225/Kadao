@@ -4,7 +4,7 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { Lock } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
@@ -12,6 +12,7 @@ import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 import { Button, Card, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
+import { usePayment } from '@kadao/ui/use-payment';
 
 /** Stay checkout: the place confirmed, the guest pays its deposit + Kadao's fee; the rest at check-in. */
 export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> }) {
@@ -19,9 +20,7 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
   const credit = useQuery(api.bookings.creditBalance, {});
   const pay = useKeyedMutation(api.resorts.payStayDeposit);
   const [method, setMethod] = useState<PayMethod>('gcash');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const inFlight = useRef(false);
+  const { paying: busy, error, pay: runPay } = usePayment(errorMessage);
   const payOptions = usePayOptions();
 
   if (stay === undefined || credit === undefined) {
@@ -36,21 +35,8 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
   const mode = payMode(payOptions, dueNow);
   const usesCredit = creditNote(credit, creditApplied, "Kadao's booking fee (credit never pays the deposit)");
 
-  async function submit(simulateFailure = false) {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await pay({ resortBookingId: stayId, method, simulateFailure });
-      if (r.status === 'failed') setError('Payment did not go through. You were not charged. Try again or use another method.');
-      else router.replace('/tourist/resorts/stays');
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
-    }
+  function submit(simulateFailure = false) {
+    void runPay(() => pay({ resortBookingId: stayId, method, simulateFailure }), () => router.replace('/tourist/resorts/stays'));
   }
 
   return (
