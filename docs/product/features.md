@@ -54,6 +54,7 @@ What the app does today, by who uses it. The roadmap phase files hold the specs 
 
 ## Guide (web and phone)
 
+- Payouts (web): the guide's share of tours cancelled late, their payout account and the payouts sent.
 - Profile and certificate (expiry tracked), availability calendar, answer requests, cancel an accepted tour with a reason (the day closes), complete bookings, reply to reviews. On the phone: requests, upcoming tours, open days, earnings and SOS; the rest is on the web.
 
 ## Resort owner (web console)

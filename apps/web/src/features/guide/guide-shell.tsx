@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Bell, CalendarDays, ClipboardList, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
+import { Bell, CalendarDays, ClipboardList, KeyRound, LayoutDashboard, LogOut, Wallet } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 
@@ -34,6 +34,9 @@ export function GuideShell({ children }: { children: React.ReactNode }) {
       </Link>
       <Link href="/guide#calendar" className="inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-semibold text-muted hover:bg-primary-soft hover:text-primary">
         <CalendarDays size={16} aria-hidden /> Calendar
+      </Link>
+      <Link href="/guide/payouts" aria-current={pathname === "/guide/payouts" ? "page" : undefined} className={link("/guide/payouts")}>
+        <Wallet size={16} aria-hidden /> Payouts
       </Link>
       <Link href="/guide/updates" aria-current={pathname === "/guide/updates" ? "page" : undefined} className={link("/guide/updates")}>
         <Bell size={16} aria-hidden /> Updates {unread ? <span className="ml-auto rounded-full bg-danger px-2 text-xs font-bold text-white">{unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span></span> : null}

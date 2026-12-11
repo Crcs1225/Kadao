@@ -39,4 +39,25 @@ describe("partner reliability (decided 2026-12-11)", () => {
     await tourist.mutation(api.guides.cancel, { guideBookingId: id });
     expect(await t.run((ctx) => ctx.db.query("partnerStrikes").collect())).toHaveLength(0);
   });
+
+  it("an admin excuses a strike with a reason: it stops counting, and it is logged", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const lorna = await signInAs(t, "guide01");
+    const admin = await signInAs(t, "admin");
+    const lornaId = (await t.query(api.guides.list, { tenantSlug: "bolinao", onDate: plusDays(0) })).find((g) => g.name === "Lorna Castro")!._id;
+    const id = await tourist.mutation(api.guides.request, { guideId: lornaId, date: plusDays(3), startTime: "09:00", groupSize: 2, request: hourly, note: "" });
+    await lorna.mutation(api.guides.respond, { guideBookingId: id, accept: true });
+    await lorna.mutation(api.guides.cancelByGuide, { guideBookingId: id, reason: "Typhoon signal no. 2 today." });
+
+    const [strike] = await admin.query(api.reliability.recent, { partnerId: lornaId });
+    expect(strike).toMatchObject({ what: "Cancelled after accepting", booking: "Guided tour", excused: null });
+    await expect(tourist.mutation(api.reliability.excuse, { strikeId: strike!._id, reason: "Typhoon" })).rejects.toThrow(/forbidden/);
+    await expect(admin.mutation(api.reliability.excuse, { strikeId: strike!._id, reason: "" })).rejects.toThrow(/invalid_reason/);
+    await admin.mutation(api.reliability.excuse, { strikeId: strike!._id, reason: "PAGASA typhoon signal 2" });
+
+    expect((await admin.query(api.admin.guides, { onDate: plusDays(0) })).find((g) => g._id === lornaId)?.recentStrikes).toBe(0);
+    expect((await admin.query(api.reliability.recent, { partnerId: lornaId }))[0]?.excused?.reason).toBe("PAGASA typhoon signal 2");
+    expect(await t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).some((a) => a.action === "partner_strike.excused"))).toBe(true);
+  });
 });

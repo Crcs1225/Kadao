@@ -74,12 +74,18 @@ describe("guide fee (decided 2026-12-11)", () => {
     expect(await charge(t, id)).toMatchObject({ status: "refunded" });
   });
 
-  it("cancelling later than that: Kadao keeps the fee", async () => {
-    const { t, tourist, id } = await accepted(2);
+  it("cancelling later than that: not refunded, and the guide is paid out the fee for the day they kept free", async () => {
+    const { t, tourist, lorna, id } = await accepted(2);
     await tourist.mutation(api.guideFees.pay, { guideBookingId: id, method: "gcash" });
     vi.useFakeTimers({ now: Date.parse(`${plusDays(2)}T09:00:00+08:00`) - 3 * HOUR, toFake: ["Date"] });
     await tourist.mutation(api.guides.cancel, { guideBookingId: id });
-    expect(await charge(t, id)).toMatchObject({ status: "released" });
+    expect(await charge(t, id)).toMatchObject({ status: "released", businessShare: 2000, kadaoFee: 0 });
+    // The guide's statement shows it, waiting for a payout to their own account.
+    const statement = await lorna.query(api.payouts.mine, {});
+    expect(statement).toMatchObject({ business: { kind: "guide" }, totals: { earned: 2000, pending: 2000 } });
+    await lorna.mutation(api.payouts.setAccount, { account: { method: "gcash", accountName: "Lorna Castro", accountNumber: "09171234567" } });
+    const admin = await signInAs(t, "admin");
+    expect((await admin.query(api.payouts.overview, {})).find((r) => r.kind === "guide")).toMatchObject({ totals: { pending: 2000 }, hasAccount: true });
   });
 
   it("a guide who cancels gives the fee back, whenever it is", async () => {

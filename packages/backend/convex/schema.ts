@@ -94,7 +94,7 @@ export const tenantSettings = v.object({
     inPersonConfirmHours: v.optional(v.number()),
   })),
   stays: v.optional(v.object({ settleDays: v.optional(v.number()), payWithinHours: v.optional(v.number()) })),
-  guides: v.optional(v.object({ bookAheadDays: v.optional(v.number()), maxGroup: v.optional(v.number()), payWithinHours: v.optional(v.number()) })),
+  guides: v.optional(v.object({ bookAheadDays: v.optional(v.number()), maxGroup: v.optional(v.number()), payWithinHours: v.optional(v.number()), lateCancelGuidePercent: v.optional(v.number()) })),
   refunds: v.optional(v.object({ cashOutsBeforeFlag: v.optional(v.number()) })),
 });
 
@@ -275,6 +275,8 @@ export default defineSchema({
     /** What was let down, as "<table>:<id>". */
     booking: v.string(),
     occurredAt: v.number(),
+    /** An admin found a good reason (a storm, an LGU closure): it no longer counts (decided 2026-12-11). */
+    excused: v.optional(v.object({ by: v.id("profiles"), at: v.number(), reason: v.string() })),
   }).index("by_partnerId_and_occurredAt", ["partner.id", "occurredAt"]),
 
   feeSchedules: defineTable({
@@ -747,6 +749,10 @@ export default defineSchema({
     toursServed: v.number(),
     /** Set once the guide was told the certificate expired (daily job), cleared when renewed. */
     expiryNotifiedOn: v.optional(v.string()),
+    /** Where Kadao pays the guide's share of late-cancelled tours (decided 2026-12-11), as for businesses. */
+    payoutAccount: v.optional(v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() })),
+    payoutsPaused: v.optional(v.object({ reason: v.string(), at: v.number(), by: v.id("profiles") })),
+    payoutAccountChangedAt: v.optional(v.number()),
   })
     .index("by_profileId", ["profileId"])
     .index("by_status", ["status"])
@@ -865,7 +871,7 @@ export default defineSchema({
    */
   businessDeductions: defineTable({
     tenantId: v.id("tenants"),
-    business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") })),
+    business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") }), v.object({ kind: v.literal("guide"), id: v.id("guides") })),
     /** The charge a claim refund belongs to (none for a pick-up). */
     chargeId: v.optional(v.id("gatewayCharges")),
     claimId: v.optional(v.id("restaurantClaims")),
@@ -913,7 +919,7 @@ export default defineSchema({
 
   businessPayouts: defineTable({
     tenantId: v.id("tenants"),
-    business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") })),
+    business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") }), v.object({ kind: v.literal("guide"), id: v.id("guides") })),
     amount: v.number(),
     /** Released shares included, before deductions. */
     gross: v.number(),

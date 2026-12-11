@@ -34,10 +34,12 @@ describe("settings managed in the app", () => {
     // A gateway at 2.5% + ₱2: Kadao's ₱5 of the ride fee covers the fixed part, the commission must cover the percent.
     const gateway = { ...base, gatewayFeeBps: 250, gatewayFixedFee: pesos(2) };
     expect(feeProblems(gateway)).toHaveProperty("rideCommissionBps");
-    const ok = { ...gateway, rideCommissionBps: 300 };
+    // Stays, pre-orders and events pass the deposit or meals through, so their fee needs a percent too (2026-12-11).
+    const ok = { ...gateway, rideCommissionBps: 300, stayFeeBps: 400, restaurantOrderFeeBps: 400, eventFeeBps: 400 };
     expect(feeProblems(ok)).toEqual({});
     expect(feeProblems({ ...ok, driverShareOfBookingFee: pesos(8) })).toHaveProperty("driverShareOfBookingFee");
-    expect(feeProblems({ ...ok, tourServiceFee: pesos(2) })).toHaveProperty("tourServiceFee");
+    expect(feeProblems({ ...ok, guideFee: pesos(2) })).toHaveProperty("guideFee");
+    expect(feeProblems({ ...ok, stayFeeBps: 0 })).toHaveProperty("stayFeeBps");
     expect(feeProblems({ ...ok, rideCommissionBps: 3001 })).toHaveProperty("rideCommissionBps");
     // Any ride, short or a whole day: Kadao's share covers the gateway on everything the tourist paid.
     for (const [trip, km] of [["one_way", 0.5], ["one_way", 37], ["two_way", 12], ["whole_day", 0]] as const) {

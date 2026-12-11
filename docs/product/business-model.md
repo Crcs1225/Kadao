@@ -16,13 +16,15 @@ Kadao earns from **bookings** (its part of the booking fee and a commission on r
 | 6 | **Kadao Business subscription** (CRM and business tools) | Restaurant, resort, hotel, transient | **₱200 / month**, first 6 months free at launch; larger places possibly more (Q19) | New: P2-16, P2-17 |
 | 7 | Featured placement / paid listings | Business | Later | Later (Phase 3) |
 
+**Kadao's fee always covers the payment gateway's cost.** A fee schedule is refused when, on any booking from ₱100 to ₱200,000, Kadao's fee on a stay, pre-order, event or guided tour would not cover what the gateway keeps on everything paid online. With a percent gateway fee, each service needs its own percent at least as high.
+
 **Each Kadao fee is the higher of a flat fee and a percent** (decided 2026-12-11) of what is booked: the stay's total, the meals, the event deposit, the guide's price. The Super Admin sets both; the percent is 0 at launch, so only the flat fee applies until it is raised (`serviceFee()` in core `settings.ts`). This keeps the gateway's percent covered on large bookings once a gateway is connected.
 
 Tour prices, meals and room rates are **never** Kadao income: they belong to the driver or the business (for restaurant meals, see "Money flow" in the Phase 2 roadmap). Ride fares belong to the driver, less Kadao's commission.
 
 ## Guides: Kadao's fee (decided 2026-12-11)
 
-The tourist pays the guide's price in **cash on the day**, as before. Once the guide accepts, the tourist pays **Kadao's booking fee online** within the town's time to pay (24 hours by default, never past the tour's start), or the tour is cancelled and the guide's day freed. Cancelling 24 hours or more before the tour gives the fee back; later, or a no-show, Kadao keeps it. A guide who cancels always gives it back. The fee is kept two days after the tour, or when the guide completes it.
+The tourist pays the guide's price in **cash on the day**, as before. Once the guide accepts, the tourist pays **Kadao's booking fee online** within the town's time to pay (24 hours by default, never past the tour's start), or the tour is cancelled and the guide's day freed. Cancelling 24 hours or more before the tour gives the fee back. Later, it is not refunded and goes to the guide for the day they kept free (100% by default, the setting "Guide's share of a late cancellation"); Kadao pays it out to the guide's own GCash, Maya or bank account through Payouts, like a business. A no-show is kept by Kadao. A guide who cancels always gives it back. The fee is kept two days after the tour, or when the guide completes it.
 
 ## Suggested routes (decided 2026-12-11)
 
@@ -30,7 +32,7 @@ Fixed tour packages are no longer sold. Each one is a **suggested route**, booke
 
 ## Partner reliability (decided 2026-12-11)
 
-A resort, restaurant or guide who cancels an accepted booking, leaves a request unanswered, or does not fulfil a paid order gets a **strike**. At **3 strikes in 30 days** the admins are alerted to review the partner; the admin pages show each partner's count. The customer always gets back everything paid online. Drivers keep their own rule (below).
+A resort, restaurant or guide who cancels an accepted booking, leaves a request unanswered, or does not fulfil a paid order gets a **strike**. At **3 strikes in 30 days** the admins are alerted to review the partner; the admin pages show each partner's count. An admin can **excuse** a strike with a reason (a storm, an LGU closure): it stops counting and the reason is logged. The customer always gets back everything paid online. Drivers keep their own rule (below).
 
 ## Rides: private charters (decided 2026-12-07)
 

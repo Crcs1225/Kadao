@@ -77,7 +77,7 @@ export function RestaurantsAdminPanel() {
                 <p>{r.dishes} dishes</p>
                 <p className="text-xs text-muted">{r.acceptsPreorders ? "Takes pre-orders" : "No pre-orders"}</p>
               </TableCell>
-              <TableCell className="px-4 py-4"><Pill tone={TONE[r.status]}>{LABEL[r.status]}</Pill><StrikeNote count={r.recentStrikes} /></TableCell>
+              <TableCell className="px-4 py-4"><Pill tone={TONE[r.status]}>{LABEL[r.status]}</Pill><StrikeNote count={r.recentStrikes} partnerId={r._id} name={r.name} /></TableCell>
               <TableCell className="space-x-2 whitespace-nowrap px-5 py-4 text-right sm:px-8">
                 {r.status === "approved" ? <Link href={`/restaurants/${r._id}`} className="text-sm font-semibold text-primary underline">Public page</Link> : null}
                 {r.status !== "approved" ? (

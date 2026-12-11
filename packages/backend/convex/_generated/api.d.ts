@@ -72,6 +72,7 @@ import type * as payouts from "../payouts.js";
 import type * as push from "../push.js";
 import type * as refundTransfers from "../refundTransfers.js";
 import type * as refunds from "../refunds.js";
+import type * as reliability from "../reliability.js";
 import type * as resortCalendar from "../resortCalendar.js";
 import type * as resortPermits from "../resortPermits.js";
 import type * as resortReviews from "../resortReviews.js";
@@ -164,6 +165,7 @@ declare const fullApi: ApiFromModules<{
   push: typeof push;
   refundTransfers: typeof refundTransfers;
   refunds: typeof refunds;
+  reliability: typeof reliability;
   resortCalendar: typeof resortCalendar;
   resortPermits: typeof resortPermits;
   resortReviews: typeof resortReviews;

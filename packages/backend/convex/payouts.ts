@@ -8,7 +8,7 @@ import { audit } from "./lib/audit";
 import { notifyActiveRoles } from "./lib/notify";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { ownResort } from "./lib/stays";
-import { ACCOUNT_CHANGE_HOLD_MS, ACCOUNT_LABEL, changePayoutAccount, patchBusiness, type Business, type BusinessDoc, type BusinessRef } from "./lib/payoutAccount";
+import { ACCOUNT_CHANGE_HOLD_MS, ACCOUNT_LABEL, BUSINESS_TABLE, asBusiness, changePayoutAccount, loadBusiness, patchBusiness, refOf, type Business, type BusinessDoc, type BusinessRef } from "./lib/payoutAccount";
 import { addNotification } from "./lib/notifications";
 
 /**
@@ -27,14 +27,15 @@ const MAX_OPEN_ROWS = 1000;
 export const businessRef = v.union(
   v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") }),
   v.object({ kind: v.literal("resort"), id: v.id("resorts") }),
+  v.object({ kind: v.literal("guide"), id: v.id("guides") }),
 );
-const refOf = (b: Business): BusinessRef => (b.kind === "restaurant" ? { kind: "restaurant", id: b.doc._id } : { kind: "resort", id: b.doc._id });
+const NOT_FOUND = { restaurant: "restaurant_not_found", resort: "unknown_resort", guide: "guide_not_found" } as const;
 
 /** A business of the caller's tenant, for staff. */
 async function businessFor(ctx: QueryCtx, tenantId: Id<"tenants">, ref: BusinessRef): Promise<Business> {
-  const doc = ref.kind === "restaurant" ? await ctx.db.get("restaurants", ref.id) : await ctx.db.get("resorts", ref.id);
-  if (!doc || doc.tenantId !== tenantId) throw new ConvexError({ code: ref.kind === "restaurant" ? "restaurant_not_found" : "unknown_resort" });
-  return ref.kind === "restaurant" ? { kind: "restaurant", doc: doc as Doc<"restaurants"> } : { kind: "resort", doc: doc as Doc<"resorts"> };
+  const b = await loadBusiness(ctx, ref);
+  if (!b || b.doc.tenantId !== tenantId) throw new ConvexError({ code: NOT_FOUND[ref.kind] });
+  return b;
 }
 
 const account = v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() });
@@ -80,9 +81,9 @@ async function statementView(ctx: QueryCtx, b: Business) {
   const r = b.doc;
   const { owed, paid, statement } = await ledger(ctx, r._id);
   return {
-    business: { kind: b.kind, _id: r._id, name: r.name },
+    business: { kind: b.kind, _id: r._id, name: b.name },
     /** Kept for the restaurant console. */
-    restaurant: { _id: r._id, name: r.name },
+    restaurant: { _id: r._id, name: b.name },
     totals: statement,
     payoutCount: paid.count,
     account: r.payoutAccount ? masked(r.payoutAccount) : null,
@@ -106,6 +107,9 @@ async function lineOf(ctx: QueryCtx, c: Doc<"gatewayCharges">) {
   } else if (c.subject.kind === "event") {
     const e = await ctx.db.get("restaurantEvents", c.subject.id);
     label = e ? `Event deposit · ${e.occasion} · ${e.date}` : "Event deposit";
+  } else if (c.subject.kind === "guide") {
+    const g = await ctx.db.get("guideBookings", c.subject.id);
+    label = g ? `Late-cancelled tour · ${g.date}` : "Late-cancelled tour";
   }
   const deducted = (await ctx.db.query("businessDeductions").withIndex("by_chargeId", (q) => q.eq("chargeId", c._id)).take(20)).reduce((s, d) => s + d.amount, 0);
   const payout = c.payoutId ? await ctx.db.get("businessPayouts", c.payoutId) : null;
@@ -156,12 +160,17 @@ async function ownBusiness(ctx: QueryCtx): Promise<{ me: Doc<"profiles">; b: Bus
   const me = await requireProfile(ctx);
   if (me.activeRole === "resort") {
     const { resort } = await ownResort(ctx);
-    return { me, b: { kind: "resort", doc: resort } };
+    return { me, b: await asBusiness(ctx, { kind: "resort", doc: resort }) };
+  }
+  if (me.activeRole === "guide") {
+    const guide = await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).first();
+    if (!guide) throw new ConvexError({ code: "guide_not_found" });
+    return { me, b: await asBusiness(ctx, { kind: "guide", doc: guide }) };
   }
   await requirePermission(ctx, "restaurant:manage_listing");
   const r = await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first();
   if (!r) throw new ConvexError({ code: "restaurant_not_found" });
-  return { me, b: { kind: "restaurant", doc: r } };
+  return { me, b: await asBusiness(ctx, { kind: "restaurant", doc: r }) };
 }
 
 /** The owner's statement: earned, refunds owed, held, paid out and pending, per line and per payout. */
@@ -191,10 +200,11 @@ export const overview = query({
   args: {},
   handler: async (ctx) => {
     const me = await requirePermission(ctx, "payout:manage");
-    const businesses: Business[] = [
-      ...(await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId)).take(200)).map((doc) => ({ kind: "restaurant" as const, doc })),
-      ...(await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200)).map((doc) => ({ kind: "resort" as const, doc })),
-    ];
+    const businesses: Business[] = await Promise.all([
+      ...(await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId)).take(200)).map((doc) => asBusiness(ctx, { kind: "restaurant", doc })),
+      ...(await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200)).map((doc) => asBusiness(ctx, { kind: "resort", doc })),
+      ...(await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId)).take(200)).map((doc) => asBusiness(ctx, { kind: "guide", doc })),
+    ]);
     const rows = [];
     for (const b of businesses) {
       const r = b.doc;
@@ -205,7 +215,7 @@ export const overview = query({
         ? (await ctx.db.query("restaurantClaims").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", b.doc._id).eq("status", "escalated")).take(20)).length
         : 0;
       rows.push({
-        _id: r._id, kind: b.kind, business: refOf(b), name: r.name, totals: statement, hasAccount: !!r.payoutAccount,
+        _id: r._id, kind: b.kind, business: refOf(b), name: b.name, totals: statement, hasAccount: !!r.payoutAccount,
         paused: r.payoutsPaused ? { reason: r.payoutsPaused.reason } : null, openDisputes: disputes,
         lastPayout: last ? { at: last._creationTime, amount: last.amount, reference: last.reference } : null,
         accountOnHoldUntil: accountHoldUntil(r),
@@ -240,7 +250,7 @@ export const send = mutation({
     if (!ref) throw new ConvexError({ code: "restaurant_not_found" });
     const b = await businessFor(ctx, me.tenantId, ref);
     const r = b.doc;
-    if (r.ownerId === me._id) throw new ConvexError({ code: "own_payment" });
+    if (b.ownerId === me._id) throw new ConvexError({ code: "own_payment" });
     if (r.payoutsPaused) throw new ConvexError({ code: "payouts_paused" });
     if (!r.payoutAccount) throw new ConvexError({ code: "no_payout_account" });
     const holdUntil = accountHoldUntil(r);
@@ -266,11 +276,11 @@ export const send = mutation({
     for (const d of owed) await ctx.db.patch("businessDeductions", d._id, { status: "deducted", payoutId });
     await audit(ctx, {
       tenantId: r.tenantId, actorId: me._id, action: "payout.sent", entity: "businessPayouts", entityId: payoutId,
-      detail: `${r.name}: ${formatPesoExact(amount)} (${formatPesoExact(gross)} earned − ${formatPesoExact(owedTotal)} refunds) to ${ACCOUNT_LABEL[r.payoutAccount.method]} ••••${r.payoutAccount.accountNumber.slice(-4)}, ref ${reference}`,
+      detail: `${b.name}: ${formatPesoExact(amount)} (${formatPesoExact(gross)} earned − ${formatPesoExact(owedTotal)} refunds) to ${ACCOUNT_LABEL[r.payoutAccount.method]} ••••${r.payoutAccount.accountNumber.slice(-4)}, ref ${reference}`,
     });
-    if (r.ownerId) {
+    if (b.ownerId) {
       await addNotification(ctx, {
-        tenantId: r.tenantId, profileId: r.ownerId, title: "Payout sent",
+        tenantId: r.tenantId, profileId: b.ownerId, title: "Payout sent",
         body: `${formatPesoExact(amount)} was sent to your ${ACCOUNT_LABEL[r.payoutAccount.method]} (${formatPesoExact(gross)} earned${owedTotal ? ` − ${formatPesoExact(owedTotal)} refunds` : ""}). Reference ${reference}.`,
       });
     }
@@ -292,7 +302,7 @@ export const recordDirectPayment = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "payout:manage");
     const b = await businessFor(ctx, me.tenantId, args.business);
-    if (b.doc.ownerId === me._id) throw new ConvexError({ code: "own_payment" });
+    if (b.ownerId === me._id) throw new ConvexError({ code: "own_payment" });
     const reference = args.reference.trim();
     if (reference.length < 3 || reference.length > 80) throw new ConvexError({ code: "invalid_reference" });
     const owed = await ctx.db.query("businessDeductions").withIndex("by_businessId_and_status", (q) => q.eq("business.id", b.doc._id).eq("status", "pending")).take(MAX_OPEN_ROWS);
@@ -302,12 +312,12 @@ export const recordDirectPayment = mutation({
     const at = Date.now();
     for (const d of owed) await ctx.db.patch("businessDeductions", d._id, { status: "paid_direct", paidDirect: { method: args.method, reference, at, by: me._id } });
     await audit(ctx, {
-      tenantId: me.tenantId, actorId: me._id, action: "payout.direct_payment", entity: b.kind === "restaurant" ? "restaurants" : "resorts", entityId: b.doc._id,
-      detail: `${b.doc.name} paid ${formatPesoExact(total)} for ${owed.length} item${owed.length === 1 ? "" : "s"} by ${DIRECT_LABEL[args.method]}, ref ${reference}`,
+      tenantId: me.tenantId, actorId: me._id, action: "payout.direct_payment", entity: BUSINESS_TABLE[b.kind], entityId: b.doc._id,
+      detail: `${b.name} paid ${formatPesoExact(total)} for ${owed.length} item${owed.length === 1 ? "" : "s"} by ${DIRECT_LABEL[args.method]}, ref ${reference}`,
     });
-    if (b.doc.ownerId) {
+    if (b.ownerId) {
       await addNotification(ctx, {
-        tenantId: me.tenantId, profileId: b.doc.ownerId, title: "Payment to Kadao recorded",
+        tenantId: me.tenantId, profileId: b.ownerId, title: "Payment to Kadao recorded",
         body: `Kadao recorded your payment of ${formatPesoExact(total)} by ${DIRECT_LABEL[args.method]} (reference ${reference}). Your statement is settled.`,
       });
     }
@@ -329,10 +339,10 @@ export const setPaused = mutation({
       const reason = (args.reason ?? "").trim();
       if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
       await patchBusiness(ctx, b, { payoutsPaused: { reason, at: Date.now(), by: me._id } });
-      await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "payout.paused", entity: b.kind === "restaurant" ? "restaurants" : "resorts", entityId: r._id, detail: reason });
+      await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "payout.paused", entity: BUSINESS_TABLE[b.kind], entityId: r._id, detail: reason });
     } else {
       await patchBusiness(ctx, b, { payoutsPaused: undefined });
-      await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "payout.resumed", entity: b.kind === "restaurant" ? "restaurants" : "resorts", entityId: r._id });
+      await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "payout.resumed", entity: BUSINESS_TABLE[b.kind], entityId: r._id });
     }
     return null;
   },
