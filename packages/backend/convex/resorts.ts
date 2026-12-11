@@ -1,4 +1,4 @@
-import { canBookOnline, customerMayCancel, partnerMayCancel, quoteStayTotal, verificationTier } from "@kadao/core";
+import { canBookOnline, customerMayCancel, partnerMayCancel, quoteStayTotal, serviceFee, verificationTier } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -84,7 +84,7 @@ export const request = idempotentMutation("resorts.request", {
     const tenant = (await ctx.db.get("tenants", resort.tenantId))!;
     const { config } = await settingsInForce(ctx, tenant, args.checkIn);
     // The place sets its own deposit; Kadao only adds its flat booking fee.
-    const deposit = quoteStayTotal({ stayTotal: stayPrice.total, nights: nights(args.checkIn, args.checkOut), depositPercent: resort.depositPercent ?? config.fees.depositPercent, bookingFee: config.fees.stayFee });
+    const deposit = quoteStayTotal({ stayTotal: stayPrice.total, nights: nights(args.checkIn, args.checkOut), depositPercent: resort.depositPercent ?? config.fees.depositPercent, bookingFee: serviceFee("stay", config.fees, stayPrice.total) });
     const id = await ctx.db.insert("resortBookings", {
       tenantId: resort.tenantId, resortId: resort._id, roomId: room._id, touristId: me._id,
       checkIn: args.checkIn, checkOut: args.checkOut, guests, contact, stayPrice, promoId: promotion.appliedPromoId,

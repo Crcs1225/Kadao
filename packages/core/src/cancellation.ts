@@ -45,13 +45,18 @@ export const CANCELLATION: Record<BookingService, { title: string; rules: string
   guide: {
     title: "Local guides",
     rules: [
-      "You pay the guide in cash on the day. Cancel in the app until the tour starts.",
-      "A request the guide does not answer within a day closes by itself. A guide who cannot make it cancels in the app and tells you why.",
+      "You pay the guide's price in cash on the day. Once the guide accepts, you pay Kadao's booking fee online within the time shown, or the tour is cancelled.",
+      "Cancel in the app until the tour starts. Cancel 24 hours or more before it and Kadao's fee comes back; later, or if you do not come, Kadao keeps it.",
+      "A request the guide does not answer within a day closes by itself. A guide who cannot make it cancels in the app, tells you why, and Kadao's fee comes back.",
     ],
   },
 };
 
 const before = (day: string, today: string) => day >= today;
+
+/** A guided tour cancelled by the tourist at least this long before it starts gets Kadao's fee back. */
+export const GUIDE_FEE_BACK_MS = 24 * 60 * 60 * 1000;
+export const guideFeeComesBack = (startsAt: number, now: number) => startsAt - now >= GUIDE_FEE_BACK_MS;
 
 /** May the customer cancel (or withdraw) it now? The same answer on the server and in both apps. */
 export const customerMayCancel = {

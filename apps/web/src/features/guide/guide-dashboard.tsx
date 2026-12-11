@@ -201,6 +201,7 @@ function Upcoming({ upcoming, today }: { upcoming: Booking[]; today: string }) {
                 <span className="block text-xs text-muted">
                   {requestLabel(b)} · {pesoExact(b.quote.total)} cash{b.itinerary ? ` · ${b.itinerary}` : ""}
                 </span>
+                {b.feeWaiting ? <span className="block text-xs font-semibold text-warning">Waiting for the tourist to pay Kadao's fee. If they do not, the tour is cancelled and your day freed.</span> : null}
               </span>
               {b.date <= today ? (
                 <Button type="button"

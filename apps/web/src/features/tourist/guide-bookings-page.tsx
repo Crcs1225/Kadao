@@ -109,6 +109,12 @@ function Row({ b }: { b: GuideBooking }) {
           {b.itinerary}
         </p>
       ) : null}
+      {b.feeDue && b.payBy ? (
+        <div className="mt-3 rounded-2xl bg-warning-soft p-3 text-sm text-ink">
+          <p>Pay Kadao&apos;s {pesoExact(b.fee)} booking fee by {manilaDateTime(b.payBy)} to confirm this tour, or it is cancelled.</p>
+          <Link href={`/dashboard/checkout/guide/${b._id}`} className={`${button.primary} mt-3`}>Pay {pesoExact(b.fee)} fee</Link>
+        </div>
+      ) : b.feePaid && b.status === "accepted" ? <p className="mt-3 text-sm text-muted">Kadao&apos;s {pesoExact(b.fee)} booking fee is paid. The tour is confirmed.</p> : null}
       {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
       {canCancel ? (
         <Button type="button" disabled={busy} onClick={() => act(() => cancel({ guideBookingId: b._id as Id<"guideBookings"> }))} variant="outline" size="lg" className="mt-4">

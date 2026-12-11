@@ -87,7 +87,7 @@ function LguMetrics() {
           </TableScroll>
           {d.settings ? (
             <p className="mt-3 text-xs text-muted">
-              Kadao fees: ride {peso(d.settings.bookingFee)} ({peso(d.settings.driverShare)} to the driver) · tour {peso(d.settings.tourServiceFee)} · restaurant pre-order {peso(d.settings.restaurantOrderFee)} · event deposit {peso(d.settings.eventFee)} · stay deposit {peso(d.settings.stayFee)}
+              Kadao fees: ride {peso(d.settings.bookingFee)} ({peso(d.settings.driverShare)} to the driver) · tour {peso(d.settings.tourServiceFee)} · restaurant pre-order {peso(d.settings.restaurantOrderFee)} · event deposit {peso(d.settings.eventFee)} · stay deposit {peso(d.settings.stayFee)} · local guide {peso(d.settings.guideFee)}
             </p>
           ) : null}
         </Section>

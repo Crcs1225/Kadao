@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, customerMayCancel, DEFAULT_FULFILLMENT, inServiceArea, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, customerMayCancel, DEFAULT_FULFILLMENT, inServiceArea, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -137,7 +137,7 @@ export const create = idempotentMutation("restaurantOrders.create", {
     const { config } = await settingsInForce(ctx, tenant, args.date);
     let quote;
     try {
-      quote = quoteRestaurantOrder(items, config.fees.restaurantOrderFee, fulfillment === "delivery" ? r.deliveryFee ?? 0 : 0);
+      quote = quoteRestaurantOrder(items, serviceFee("restaurantOrder", config.fees, items.reduce((s, i) => s + i.price * i.qty, 0)), fulfillment === "delivery" ? r.deliveryFee ?? 0 : 0);
     } catch (e) {
       if (e instanceof CheckoutInputError) throw new ConvexError({ code: "invalid_order", field: e.field });
       throw e;

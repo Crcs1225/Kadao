@@ -3,7 +3,7 @@ import { v } from "convex/values";
 
 export const launchService = v.union(v.literal("rides"), v.literal("stays"), v.literal("restaurants"), v.literal("guides"), v.literal("tours"));
 /** The guide or place cancelled after accepting, or never answered (core requests.ts `Closed`). */
-const closed = v.object({ by: v.union(v.literal("partner"), v.literal("no_answer")), reason: v.optional(v.string()) });
+const closed = v.object({ by: v.union(v.literal("partner"), v.literal("no_answer"), v.literal("no_payment")), reason: v.optional(v.string()) });
 
 export const serviceAvailability = v.object({ rides: v.boolean(), stays: v.boolean(), restaurants: v.boolean(), guides: v.boolean(), tours: v.boolean() });
 
@@ -68,6 +68,11 @@ export const tenantSettings = v.object({
     restaurantOrderFee: v.optional(v.number()),
     eventFee: v.optional(v.number()),
     stayFee: v.optional(v.number()),
+    guideFee: v.optional(v.number()),
+    stayFeeBps: v.optional(v.number()),
+    restaurantOrderFeeBps: v.optional(v.number()),
+    eventFeeBps: v.optional(v.number()),
+    guideFeeBps: v.optional(v.number()),
     rideCommissionBps: v.optional(v.number()),
     gatewayFeeBps: v.optional(v.number()),
     gatewayFixedFee: v.optional(v.number()),
@@ -89,7 +94,7 @@ export const tenantSettings = v.object({
     inPersonConfirmHours: v.optional(v.number()),
   })),
   stays: v.optional(v.object({ settleDays: v.optional(v.number()), payWithinHours: v.optional(v.number()) })),
-  guides: v.optional(v.object({ bookAheadDays: v.optional(v.number()), maxGroup: v.optional(v.number()) })),
+  guides: v.optional(v.object({ bookAheadDays: v.optional(v.number()), maxGroup: v.optional(v.number()), payWithinHours: v.optional(v.number()) })),
   refunds: v.optional(v.object({ cashOutsBeforeFlag: v.optional(v.number()) })),
 });
 
@@ -103,6 +108,12 @@ export const feeValues = v.object({
   stayFee: v.number(),
   /** Added 2026-12-08: schedules published before have none (OPS_DEFAULTS.fees). Basis points and centavos. */
   rideCommissionBps: v.optional(v.number()),
+  /** Added 2026-12-11: the guide fee and the percent fees. */
+  guideFee: v.optional(v.number()),
+  stayFeeBps: v.optional(v.number()),
+  restaurantOrderFeeBps: v.optional(v.number()),
+  eventFeeBps: v.optional(v.number()),
+  guideFeeBps: v.optional(v.number()),
   gatewayFeeBps: v.optional(v.number()),
   gatewayFixedFee: v.optional(v.number()),
 });
@@ -153,6 +164,7 @@ export const manualPaymentSubject = v.union(
   v.object({ kind: v.literal("stay"), id: v.id("resortBookings") }),
   v.object({ kind: v.literal("restaurantOrder"), id: v.id("restaurantOrders") }),
   v.object({ kind: v.literal("event"), id: v.id("restaurantEvents") }),
+  v.object({ kind: v.literal("guide"), id: v.id("guideBookings") }),
 );
 
 /** Kinds of partner people can apply to be (PARTNER_KINDS in core). */
@@ -915,8 +927,10 @@ export default defineSchema({
       v.object({ kind: v.literal("stay"), id: v.id("resortBookings") }),
       v.object({ kind: v.literal("restaurantOrder"), id: v.id("restaurantOrders") }),
       v.object({ kind: v.literal("event"), id: v.id("restaurantEvents") }),
+      v.object({ kind: v.literal("guide"), id: v.id("guideBookings") }),
     ),
-    business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") })),
+    /** A guide's booking has no business share: only Kadao's fee is paid online. */
+    business: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") }), v.object({ kind: v.literal("guide"), id: v.id("guides") })),
     method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("card")),
     /** Charged to the customer's method (businessShare + kadaoFee − creditApplied). */
     charged: v.number(),
@@ -1075,6 +1089,10 @@ export default defineSchema({
     status: v.union(v.literal("requested"), v.literal("accepted"), v.literal("declined"), v.literal("cancelled"), v.literal("completed")),
     /** The guide's plan for the day, added when accepting. */
     itinerary: v.optional(v.string()),
+    /** Kadao's fee, set when the guide accepts (guideFees.ts); paid by `chargeId` before `payBy`. */
+    fee: v.optional(v.number()),
+    payBy: v.optional(v.number()),
+    chargeId: v.optional(v.id("gatewayCharges")),
     closed: v.optional(closed),
   })
     .index("by_guideId_and_status", ["guideId", "status"])

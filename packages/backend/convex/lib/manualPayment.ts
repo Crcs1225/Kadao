@@ -1,7 +1,7 @@
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
-type SubjectId = Id<"bookings"> | Id<"resortBookings"> | Id<"restaurantOrders"> | Id<"restaurantEvents">;
+type SubjectId = Id<"bookings"> | Id<"resortBookings"> | Id<"restaurantOrders"> | Id<"restaurantEvents"> | Id<"guideBookings">;
 
 /**
  * A QR payment the customer sent that an admin has not checked yet. While one waits, the booking is

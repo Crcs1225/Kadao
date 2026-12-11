@@ -18,7 +18,8 @@ export type QrSubject =
   | { kind: 'booking'; id: Id<'bookings'> }
   | { kind: 'stay'; id: Id<'resortBookings'> }
   | { kind: 'restaurantOrder'; id: Id<'restaurantOrders'> }
-  | { kind: 'event'; id: Id<'restaurantEvents'> };
+  | { kind: 'event'; id: Id<'restaurantEvents'> }
+  | { kind: 'guide'; id: Id<'guideBookings'> };
 
 /**
  * How this checkout takes money (same rule as the web PayPanel):
