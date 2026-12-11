@@ -73,8 +73,8 @@ export function TermsPage() {
           <li><strong>Rides:</strong> every ride is a private charter (arkila): one-way, two-way, half-day or whole-day. Kadao sets the price (per kilometre, or per package) and shows it before you book; you pay it in full online before the ride, and Kadao pays the driver. The driver may not take other passengers on your ride. Extras (waiting, overtime, extra kilometres) are paid in cash only if you agree to them in the app. A driver or passenger who breaks these rules breaches these terms; report it in the app.</li>
           <li><strong>Stays:</strong> you pay a deposit set by the place, plus Kadao&apos;s booking fee, after the place confirms; the rest is paid at check-in.</li>
           <li><strong>Restaurant pre-orders:</strong> you pay the whole order (and the restaurant&apos;s delivery fee, if delivered) plus Kadao&apos;s booking fee.</li>
-          <li><strong>Tour packages:</strong> you pay Kadao&apos;s service fee online and the package price in cash to your driver.</li>
-          <li><strong>Guides:</strong> you pay the guide in cash on the day.</li>
+          <li><strong>Suggested routes:</strong> booked as a half-day or whole-day ride, paid like any ride. Tour packages booked before 11 December 2026 keep their terms: Kadao&apos;s service fee online, the package price in cash to the driver.</li>
+          <li><strong>Guides:</strong> you pay the guide in cash on the day, and Kadao&apos;s booking fee online once the guide accepts.</li>
           <li>Online payments go to Kadao&apos;s GCash or Maya (by QR, confirmed by Kadao) or through a licensed payment provider. The business&apos;s share is paid to the business; Kadao keeps only its fee. Kadao credit can pay a whole ride, and Kadao&apos;s fee on tours, stays and orders.</li>
         </ul>
       </> },

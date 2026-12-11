@@ -178,7 +178,7 @@ describe("D-03 ride booking", () => {
     const [tour] = await tourist.query(api.catalog.tours, { tenantSlug: "bolinao" });
     const pickup = { pickup: "Terminal", pickupAt: Date.now() - 30_000 };
     await expect(tourist.mutation(internal.bookings.createRide, { ...pickup, destinationSlug: "patar" })).rejects.toThrow(/advance_booking_unavailable/);
-    await expect(tourist.mutation(api.tours.book, { ...pickup, tourId: tour!._id })).rejects.toThrow(/advance_booking_unavailable/);
+    await expect(tourist.mutation(internal.tours.book, { ...pickup, tourId: tour!._id })).rejects.toThrow(/advance_booking_unavailable/);
   });
 
   it("TC-P1-05-05 advance booking (3 days ahead) is rejected in the pilot", async () => {

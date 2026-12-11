@@ -22,6 +22,7 @@ import { orderPayable, payOrder } from "./restaurantOrders";
 import { eventPayable, payEvent } from "./restaurantEvents";
 import { addNotification } from "./lib/notifications";
 import { requireInTown } from "./lib/town";
+import { guidePayable, payGuideFee } from "./guideFees";
 
 /**
  * Manual QR payments (decided 2026-12-07, until a payment gateway is connected).
@@ -80,6 +81,12 @@ async function amountDue(ctx: QueryCtx, me: Doc<"profiles">, subject: Subject): 
       if (Date.parse(`${o.date}T${o.time}:00+08:00`) < now + rules.payCutoffMinutes * MIN) throw new ConvexError({ code: "order_too_late" });
       return { due: splitCheckout({ businessShare, kadaoFee, credit: await spendableCredit(ctx, me._id) }).charged, label: `Order ${o.code}, ${r.name}` };
     }
+    case "guide": {
+      const b = await ctx.db.get("guideBookings", subject.id);
+      if (!b || b.touristId !== me._id) throw notFound;
+      const { kadaoFee } = await guidePayable(ctx, b);
+      return { due: splitCheckout({ businessShare: 0, kadaoFee, credit: await spendableCredit(ctx, me._id) }).charged, label: `Guide fee, ${b.date}` };
+    }
     case "event": {
       const e = await ctx.db.get("restaurantEvents", subject.id);
       if (!e || e.touristId !== me._id) throw notFound;
@@ -92,6 +99,10 @@ async function amountDue(ctx: QueryCtx, me: Doc<"profiles">, subject: Subject): 
 /** A short name for the admin's list (no ownership check: the admin reads any booking of the town). */
 async function subjectLabel(ctx: QueryCtx, subject: Subject) {
   switch (subject.kind) {
+    case "guide": {
+      const b = await ctx.db.get("guideBookings", subject.id);
+      return b ? `Guide fee, ${b.date}` : "Guide fee";
+    }
     case "booking": {
       const b = await ctx.db.get("bookings", subject.id);
       return b ? `${b.kind === "tour" ? "Tour" : "Ride"} ${b.tripCode}` : "Ride";
@@ -242,6 +253,12 @@ export const confirm = mutation({
         await payOrder(ctx, customer, o, pay);
         break;
       }
+      case "guide": {
+        const b = await ctx.db.get("guideBookings", row.subject.id);
+        if (!b) throw notPayable;
+        await payGuideFee(ctx, customer, b, pay);
+        break;
+      }
       case "event": {
         const e = await ctx.db.get("restaurantEvents", row.subject.id);
         if (!e) throw notPayable;
@@ -273,9 +290,10 @@ export const reject = mutation({
   },
 });
 
-/** A stay whose time to pay ran out while its QR payment was being checked is freed now. */
+/** A stay or guided tour whose time to pay ran out while its QR payment was being checked is freed now. */
 async function freeUnpaidStay(ctx: MutationCtx, row: Doc<"manualPayments">) {
   if (row.subject.kind === "stay") await ctx.scheduler.runAfter(0, internal.resorts.expireUnpaidStay, { resortBookingId: row.subject.id });
+  if (row.subject.kind === "guide") await ctx.scheduler.runAfter(0, internal.guideFees.expireUnpaid, { guideBookingId: row.subject.id });
 }
 
 /**

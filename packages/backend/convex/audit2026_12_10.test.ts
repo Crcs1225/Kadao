@@ -416,7 +416,7 @@ describe("rules and settings", () => {
     const p = await profileOf(t, "tourist");
     await t.run((ctx) => ctx.db.patch("profiles", p._id, { phone: null }));
     const tour = await t.run(async (ctx) => (await ctx.db.query("tours").first())!);
-    await expect(tourist.mutation(api.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null })).rejects.toThrow(/phone_required/);
+    await expect(tourist.mutation(internal.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null })).rejects.toThrow(/phone_required/);
   });
 
   it("a guided tour that already started cannot be cancelled", async () => {

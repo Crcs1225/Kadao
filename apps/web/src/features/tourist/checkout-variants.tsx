@@ -3,7 +3,7 @@
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useQuery } from "convex/react";
-import { BedDouble, CalendarDays } from "lucide-react";
+import { BedDouble, CalendarDays, Users } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -101,6 +101,60 @@ export function RestaurantCheckoutPage() {
 const PLACE_LABEL = { resort: "resort", hotel: "hotel", transient: "transient" } as const;
 
 /** Stay: deposit + Kadao's fee online once the place confirmed; the rest at check-in. */
+/** Kadao's fee on a guided tour, paid online once the guide accepts; the guide is paid in cash on the day. */
+export function GuideCheckoutPage() {
+  const { guideBookingId } = useParams<{ guideBookingId: Id<"guideBookings"> }>();
+  const router = useRouter();
+  const tour = useQuery(api.guideFees.get, { guideBookingId });
+  const credit = useQuery(api.bookings.creditBalance, {});
+  const payFee = useKeyedMutation(api.guideFees.pay);
+  const [method, setMethod] = useState<PayMethod>("gcash");
+  const back = `/dashboard/guides#${guideBookingId}`;
+  const { error, paying, submit } = usePay((simulateFailure) => payFee({ guideBookingId, method, simulateFailure }), () => router.replace(back));
+
+  useEffect(() => {
+    if (tour && !tour.feeDue) router.replace(back);
+  }, [tour, router, back]);
+  if (!tour || credit === undefined || !tour.feeDue) return <PageLoading />;
+
+  const creditApplied = Math.min(credit, tour.fee);
+  const dueNow = tour.fee - creditApplied;
+  const usesCredit = creditNote(credit, creditApplied, "Kadao's booking fee");
+  return (
+    <div className="min-w-0">
+      <CheckoutSteps first="Guide accepted" />
+      <PageTitle title="Confirm your tour">{tour.guideName} accepted. Pay Kadao&apos;s booking fee{tour.payBy ? ` by ${manilaDateTime(tour.payBy)}` : " now"} to confirm the tour; the guide&apos;s price is paid in cash on the day.</PageTitle>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <SummaryCard title={tour.guideName} type={{ kind: "guide" }}>
+          <p className="flex items-center gap-2 text-sm text-ink"><CalendarDays size={16} className="text-primary" aria-hidden />{tour.date} · {tour.startTime}</p>
+          <p className="mt-1 flex items-center gap-2 text-sm text-muted"><Users size={16} aria-hidden />{tour.groupSize} {tour.groupSize === 1 ? "person" : "people"}</p>
+          <dl className="mt-4 space-y-1 rounded-2xl bg-white p-4 text-sm">
+            {tour.quote.lines.map((l) => <div key={l.label} className="flex justify-between"><dt>{l.label}</dt><dd className="tabular-nums">{pesoExact(l.amount)}</dd></div>)}
+          </dl>
+        </SummaryCard>
+        <PayPanel
+          methods={<PayMethods value={method} onChange={setMethod} disabled={paying} label="Pay with" />}
+          lines={[
+            { label: "Kadao booking fee", amount: tour.fee },
+            ...(creditApplied ? [{ label: "Kadao credit", amount: creditApplied, tone: "credit" as const }] : []),
+          ]}
+          dueNow={dueNow}
+          later={{ label: "Cash to the guide on the day", amount: tour.quote.total }}
+          error={error}
+          paying={paying}
+          payLabel={`Pay ${pesoExact(dueNow)} booking fee`}
+          onPay={() => void submit(false)}
+          onFail={() => void submit(true)}
+          backHref={back}
+          backLabel="Back to my guided tours"
+          qr={{ kind: "guide", id: guideBookingId }}
+          note={<span>{usesCredit ? <><strong className="text-ink">{usesCredit}</strong> </> : null}Demo checkout: no real money moves. Cancel 24 hours or more before the tour and the fee comes back; later, Kadao keeps it.</span>}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function StayCheckoutPage() {
   const { stayId } = useParams<{ stayId: Id<"resortBookings"> }>();
   const router = useRouter();

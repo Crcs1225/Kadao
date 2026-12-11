@@ -1,21 +1,24 @@
 import { api } from '@kadao/backend/api';
+import { TRIP_LABEL } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { ChevronRight, Clock, MapPin, UserCheck } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { Badge, Card, Header, Loading, Screen, Text } from '@/components/ui';
-import { pesoExact } from '@/lib/format';
+import { Badge, Button, Card, Header, Loading, Screen, Text } from '@/components/ui';
 import { useTenant } from '@/lib/session';
 
-/** Draft 10 — Tour Packages (D-07). Fixed Kadao packages; price is cash to the driver. */
+/**
+ * Suggested routes (decided 2026-12-11): Kadao's old tour packages, booked as a half-day or whole-day private ride.
+ * The price is the day ride's; the driver gets the route's stops.
+ */
 export function ToursScreen() {
-  const { tenantSlug, onDate } = useTenant();
-  const tours = useQuery(api.catalog.tours, { tenantSlug, onDate });
+  const { tenantSlug } = useTenant();
+  const routes = useQuery(api.catalog.tours, { tenantSlug });
 
   return (
-    <Screen header={<Header title="Tour Packages" />}>
+    <Screen header={<Header title="Tours" />}>
       <View className="gap-4 px-6">
         <Card onPress={() => router.push('/tourist/guides')} className="flex-row items-center gap-4">
           <UserCheck size={22} color={colors.primary} />
@@ -25,32 +28,24 @@ export function ToursScreen() {
           </View>
           <ChevronRight size={18} color={colors.faint} />
         </Card>
-        <Text className="text-sm text-muted">Fixed routes set by Kadao. The package price is paid in cash to your driver; only the service fee is paid online.</Text>
-        {tours === undefined ? <Loading /> : null}
-        {(tours ?? []).map((t) => (
-          <Card key={t._id} onPress={() => router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: t._id } })} className="gap-3">
+        <Text className="text-sm text-muted">Suggested routes for a tricycle by the half or whole day. You pay the day ride online; your driver follows the stops.</Text>
+        {routes === undefined ? <Loading /> : null}
+        {routes?.length === 0 ? <Text className="text-sm text-muted">No suggested routes right now.</Text> : null}
+        {(routes ?? []).map((r) => (
+          <Card key={r._id} onPress={() => router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: r._id } })} className="gap-3">
             <View className="flex-row items-start justify-between gap-3">
-              <Text weight="bold" className="flex-1 text-base">
-                {t.name}
-              </Text>
-              {t.tag ? <Badge label={t.tag} /> : null}
+              <Text weight="bold" className="flex-1 text-base">{r.name}</Text>
+              {r.tag ? <Badge label={r.tag} /> : null}
             </View>
             <View className="flex-row items-center gap-2">
               <Clock size={14} color={colors.muted} />
-              <Text className="text-xs text-muted">
-                About {t.durationHours} h · back by {t.cutoffTime}
-              </Text>
+              <Text className="text-xs text-muted">About {r.durationHours} h · {TRIP_LABEL[r.trip]} ride</Text>
             </View>
             <View className="flex-row items-start gap-2">
               <MapPin size={14} color={colors.muted} />
-              <Text className="flex-1 text-xs text-muted">{t.stopNames.join(' → ')}</Text>
+              <Text className="flex-1 text-xs text-muted">{r.stopNames.join(' → ')}</Text>
             </View>
-            <View className="flex-row items-end justify-between">
-              <Text className="text-xs text-faint">+ {pesoExact(t.serviceFee)} service fee online</Text>
-              <Text weight="extrabold" className="text-xl text-primary">
-                {pesoExact(t.price)}
-              </Text>
-            </View>
+            <Button title={`Book a ${TRIP_LABEL[r.trip].toLowerCase()} ride`} onPress={() => router.push({ pathname: '/tourist/book-ride', params: { trip: r.trip, route: r._id } })} />
           </Card>
         ))}
       </View>

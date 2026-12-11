@@ -62,12 +62,13 @@ export const OPS_SETTINGS: readonly OpsSetting[] = [
   { group: "stays", key: "payWithinHours", section: "Stays", label: "Time to pay the deposit", hint: "Hours after the place confirms; an unpaid stay is then cancelled and the dates freed.", unit: "hours", min: 1, max: 72 },
   { group: "stays", key: "settleDays", section: "Stays", label: "Release stay deposits after", hint: "Days after check-out a held deposit goes to the place.", unit: "days", min: 0, max: 14 },
   { group: "guides", key: "bookAheadDays", section: "Guides", label: "Book a guide up to", hint: "Days ahead a guide can be requested.", unit: "days", min: 7, max: 180 },
+  { group: "guides", key: "payWithinHours", section: "Guides", label: "Time to pay the guide fee", hint: "Hours after the guide accepts; an unpaid tour is then cancelled and the day freed.", unit: "hours", min: 1, max: 72 },
   { group: "guides", key: "maxGroup", section: "Guides", label: "Largest group", hint: "Most people on one guided tour.", unit: "count", min: 1, max: 50 },
   { group: "refunds", key: "cashOutsBeforeFlag", section: "Cash-outs", label: "Cash-outs before review", hint: "Requests in 30 days before the next one is flagged.", unit: "count", min: 1, max: 10 },
 ];
 
 export interface FeeSetting {
-  key: keyof Pick<TenantConfig["fees"], "bookingFee" | "driverShareOfBookingFee" | "rideCommissionBps" | "tourServiceFee" | "restaurantOrderFee" | "eventFee" | "stayFee" | "gatewayFeeBps" | "gatewayFixedFee">;
+  key: keyof Pick<TenantConfig["fees"], "bookingFee" | "driverShareOfBookingFee" | "rideCommissionBps" | "tourServiceFee" | "restaurantOrderFee" | "eventFee" | "stayFee" | "guideFee" | "stayFeeBps" | "restaurantOrderFeeBps" | "eventFeeBps" | "guideFeeBps" | "gatewayFeeBps" | "gatewayFixedFee">;
   label: string;
   hint: string;
   /** Pesos (stored in centavos) or a percent (stored in basis points: 100 = 1%). */
@@ -85,11 +86,29 @@ export const FEE_SETTINGS: readonly FeeSetting[] = [
   { key: "restaurantOrderFee", label: "Restaurant pre-order fee", hint: "Added to the meal total.", unit: "pesos", max: 200 },
   { key: "eventFee", label: "Event deposit fee", hint: "Added to an event-place deposit.", unit: "pesos", max: 500 },
   { key: "stayFee", label: "Stay deposit fee", hint: "Added to a stay deposit.", unit: "pesos", max: 500 },
+  { key: "stayFeeBps", label: "Stay fee: percent of the stay", hint: "Kadao's stay fee is the higher of the flat fee and this percent of the stay's total. 0 = flat fee only.", unit: "percent", max: 20 },
+  { key: "restaurantOrderFeeBps", label: "Pre-order fee: percent of the meals", hint: "The higher of the flat pre-order fee and this percent of the meals. 0 = flat fee only.", unit: "percent", max: 20 },
+  { key: "eventFeeBps", label: "Event fee: percent of the deposit", hint: "The higher of the flat event fee and this percent of the deposit. 0 = flat fee only.", unit: "percent", max: 20 },
+  { key: "guideFee", label: "Guide booking fee", hint: "Paid online once the guide accepts; the guide is paid in cash on the day.", unit: "pesos", max: 500 },
+  { key: "guideFeeBps", label: "Guide fee: percent of the tour", hint: "The higher of the flat guide fee and this percent of the guide's price. 0 = flat fee only.", unit: "percent", max: 20 },
   { key: "gatewayFeeBps", label: "Payment gateway: percent", hint: "What the payment provider charges on each online payment. 0 while QR payments are confirmed by hand.", unit: "percent", max: 10 },
   { key: "gatewayFixedFee", label: "Payment gateway: fixed fee", hint: "What the payment provider charges per payment, on top of its percent.", unit: "pesos", max: 50 },
 ];
 
 export type FeeValues = { [K in FeeSetting["key"]]: number };
+
+export type FeeService = "stay" | "restaurantOrder" | "event" | "guide";
+const FLAT = { stay: "stayFee", restaurantOrder: "restaurantOrderFee", event: "eventFee", guide: "guideFee" } as const;
+const PERCENT = { stay: "stayFeeBps", restaurantOrder: "restaurantOrderFeeBps", event: "eventFeeBps", guide: "guideFeeBps" } as const;
+
+/**
+ * Kadao's fee on a booking: the higher of the service's flat fee and its percent of `base` (centavos), rounded up to
+ * the centavo. Nothing booked, no fee.
+ */
+export function serviceFee(service: FeeService, fees: Pick<FeeValues, (typeof FLAT)[FeeService] | (typeof PERCENT)[FeeService]>, base: number): number {
+  if (base <= 0) return 0;
+  return Math.max(fees[FLAT[service]], Math.ceil((base * fees[PERCENT[service]]) / 10_000));
+}
 
 /** A fee as people read it: ₱12.50 or 2.5%. */
 export function formatFee(setting: Pick<FeeSetting, "unit">, value: number | undefined): string {

@@ -24,7 +24,7 @@ const SERVICES = [
   { icon: Car, title: "Transportation", body: "Private tricycle rides at Kadao's set price per km: one-way, two-way, half-day and whole-day. Your driver takes no other passengers. Motorcycles and cars are coming." },
   { icon: BedDouble, title: "Stays", body: "Resorts, hotels and transients with real availability, promos and a deposit that secures your dates." },
   { icon: UtensilsCrossed, title: "Food", body: "Restaurant menus with prices, paid pre-orders for dine-in, pickup or delivery, and event places for groups." },
-  { icon: Compass, title: "Tours and guides", body: "Tour packages and LGU-certified local guides, booked ahead and paid fairly." },
+  { icon: Compass, title: "Tours and guides", body: "Day rides on suggested routes and LGU-certified local guides, booked ahead and paid fairly." },
 ] as const;
 
 const AUDIENCES = [

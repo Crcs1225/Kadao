@@ -64,7 +64,7 @@ export async function chargeWithSplit(ctx: MutationCtx, input: {
   return { status: "paid" as const, chargeId, reference, charged, creditApplied };
 }
 
-const SUBJECT_LABEL = { stay: "Stay deposit refunded", restaurantOrder: "Restaurant order refunded", event: "Event deposit refunded" } as const;
+const SUBJECT_LABEL = { stay: "Stay deposit refunded", restaurantOrder: "Restaurant order refunded", event: "Event deposit refunded", guide: "Guide fee refunded" } as const;
 
 /** The part of a charge going back to the customer's wallet (a QR payment is sent back by staff). */
 const sendBack = (ctx: MutationCtx, charge: Doc<"gatewayCharges">, amount: number) => oweRefund(ctx, {
@@ -120,10 +120,13 @@ export async function refundPart(ctx: MutationCtx, chargeId: Id<"gatewayCharges"
 export async function refundAfterRelease(ctx: MutationCtx, chargeId: Id<"gatewayCharges">, amount: number, deduction: { claimId?: Id<"restaurantClaims">; reason: string }) {
   const charge = await heldCharge(ctx, chargeId);
   if (charge.status !== "released") throw new ConvexError({ code: "payment_not_refundable" });
+  // A guide fee has no business share, so nothing was released to take back.
+  const business = charge.business;
+  if (business.kind === "guide") throw new ConvexError({ code: "payment_not_refundable" });
   if (!Number.isInteger(amount) || amount < 1 || amount > charge.businessShare - charge.refunded) throw new ConvexError({ code: "invalid_refund_amount" });
   await ctx.db.patch("gatewayCharges", charge._id, { refunded: charge.refunded + amount });
   await sendBack(ctx, charge, amount);
-  await ctx.db.insert("businessDeductions", { tenantId: charge.tenantId, business: charge.business, chargeId: charge._id, ...(deduction.claimId ? { claimId: deduction.claimId } : {}), amount, reason: deduction.reason, status: "pending" });
+  await ctx.db.insert("businessDeductions", { tenantId: charge.tenantId, business, chargeId: charge._id, ...(deduction.claimId ? { claimId: deduction.claimId } : {}), amount, reason: deduction.reason, status: "pending" });
   return { toMethod: amount, method: charge.method };
 }
 

@@ -343,6 +343,7 @@ const MESSAGES: Record<string, string> = {
   unknown_room: "That room is not part of your place.",
   unknown_table: "That table is not available in the data console.",
   unknown_tour: "That tour is no longer offered.",
+  route_needs_day_ride: "A suggested route is booked as a half-day or whole-day ride.",
   upload_not_owned: "That photo could not be used. Upload it again.",
   upload_rate_limited: "Too many uploads. Wait a minute and try again.",
   username_missing: "This account has no email or username. Contact Kadao.",

@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, customerMayCancel, DEFAULT_FULFILLMENT, inServiceArea, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, customerMayCancel, DEFAULT_FULFILLMENT, inServiceArea, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -15,6 +15,7 @@ import { idempotentMutation } from "./lib/idempotency";
 import { randomCodeChars } from "./lib/bookingRules";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { addNotification, notifyBooking } from "./lib/notifications";
+import { recordPartnerStrike } from "./lib/reliability";
 
 /**
  * P2-13 restaurant pre-orders (docs/roadmap/phase-2-expand-bolinao.md). The tourist pays the whole
@@ -137,7 +138,7 @@ export const create = idempotentMutation("restaurantOrders.create", {
     const { config } = await settingsInForce(ctx, tenant, args.date);
     let quote;
     try {
-      quote = quoteRestaurantOrder(items, config.fees.restaurantOrderFee, fulfillment === "delivery" ? r.deliveryFee ?? 0 : 0);
+      quote = quoteRestaurantOrder(items, serviceFee("restaurantOrder", config.fees, items.reduce((s, i) => s + i.price * i.qty, 0)), fulfillment === "delivery" ? r.deliveryFee ?? 0 : 0);
     } catch (e) {
       if (e instanceof CheckoutInputError) throw new ConvexError({ code: "invalid_order", field: e.field });
       throw e;
@@ -247,6 +248,8 @@ export const expireUnanswered = internalMutation({
     if (!o || o.status !== "requested") return null;
     await refundInFull(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, { status: "expired" });
+    const late = await ctx.db.get("restaurants", o.restaurantId);
+    if (late) await recordPartnerStrike(ctx, o.tenantId, { kind: "restaurant", id: late._id }, late.name, "no_answer", `restaurantOrders:${o._id}`);
     await notifyBooking(ctx, o.tenantId, o.touristId, "Pre-order not answered", `The restaurant did not answer order ${o.code} in time. Your payment is refunded in full.`);
     return null;
   },
@@ -263,6 +266,7 @@ export const settleAbandoned = internalMutation({
       await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", declineReason: "Fulfillment was not confirmed before the deadline. You were refunded in full.", riderToken: undefined, riderLocation: undefined });
       await notifyBooking(ctx, o.tenantId, o.touristId, "Pre-order refunded", `Fulfillment of ${o.code} was not confirmed, so your payment was refunded in full.`);
       const restaurant = await ctx.db.get("restaurants", o.restaurantId);
+      if (restaurant) await recordPartnerStrike(ctx, o.tenantId, { kind: "restaurant", id: restaurant._id }, restaurant.name, "not_fulfilled", `restaurantOrders:${o._id}`);
       if (restaurant?.ownerId) await notifyBooking(ctx, o.tenantId, restaurant.ownerId, "Pre-order expired", `${o.code} was refunded because fulfillment was not confirmed before the deadline.`);
     }
     return null;
@@ -418,6 +422,7 @@ export const cancelByRestaurant = mutation({
     if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
     const refund = await refundInFull(ctx, o.chargeId);
     await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", declineReason: reason, riderToken: undefined, riderLocation: undefined });
+    await recordPartnerStrike(ctx, o.tenantId, { kind: "restaurant", id: r._id }, r.name, "cancelled", `restaurantOrders:${o._id}`);
     await notifyBooking(ctx, o.tenantId, o.touristId, "The restaurant cancelled your order", `${r.name} cancelled order ${o.code}: ${reason} ${refundSentence(refund)}`);
     await audit(ctx, { tenantId: o.tenantId, actorId: me._id, action: "restaurant_order.cancelled_by_restaurant", entity: "restaurantOrders", entityId: o._id, detail: reason });
     return null;

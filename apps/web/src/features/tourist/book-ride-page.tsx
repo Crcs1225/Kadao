@@ -1,9 +1,10 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
+import type { Id } from "@kadao/backend/dataModel";
 import { TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowLeftRight, ArrowRight, Bike, CarFront, CircleDot, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Bike, CarFront, CircleDot, Map as MapIcon, MapPin, ShieldCheck } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
@@ -48,6 +49,8 @@ export function BookRidePage() {
   const [trip, setTrip] = useState<TripType>((TRIPS.find((t) => t.value === params.get("trip"))?.value) ?? "one_way");
   const [fromId, setFrom] = useState(params.get("from") ?? "terminal");
   const [toId, setTo] = useState(params.get("to") ?? "");
+  // A suggested route (a former tour package) rides along on a half-day or whole-day ride.
+  const routeParam = params.get("route");
   const [date, setDate] = useState(() => manilaToday());
   const [time, setTime] = useState("");
   const [returnTime, setReturnTime] = useState("");
@@ -73,6 +76,8 @@ export function BookRidePage() {
   const priced = quote && !("unavailable" in quote) ? quote : null;
   // Drivers the tourist rode with before: they may ask for one, who is asked first (decided 2026-12-08).
   const pastDrivers = useQuery(api.bookings.pastDrivers, { vehicle });
+  const routes = useQuery(api.catalog.tours, routeParam ? { tenantSlug } : "skip");
+  const route = (trip === "half_day" || trip === "whole_day") ? routes?.find((r) => r._id === routeParam) ?? null : null;
   const requested = pastDrivers?.find((d) => d.driverId === askFor);
 
   const card_ = rates?.card;
@@ -103,6 +108,7 @@ export function BookRidePage() {
         vehicle, tripType: trip, from: from.id, ...(needsDropoff && to ? { to: to.id } : {}),
         pickupAt, ...(trip === "two_way" ? { returnAt } : {}),
         ...(requested ? { requestDriverId: requested.driverId } : {}),
+        ...(route ? { routeId: route._id as Id<"tours"> } : {}),
         expected: { rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, total: priced.total },
       });
       router.push(`/dashboard/checkout/${bookingId}`);
@@ -119,6 +125,13 @@ export function BookRidePage() {
       <PageTitle title="Book a private ride">
         A driver and vehicle for you only, at Kadao&apos;s set price. Pay online before the ride; your driver takes no other passengers on the way.
       </PageTitle>
+      {route ? (
+        <section aria-label="Suggested route" className="mb-5 rounded-card bg-primary-soft p-4 text-sm text-ink">
+          <p className="flex items-center gap-2 font-bold"><MapIcon size={16} className="text-primary" aria-hidden /> Suggested route: {route.name}</p>
+          <p className="mt-1">{route.stopNames.join(" → ")}</p>
+          <p className="mt-1 text-muted">Your driver gets these stops. You can change them with the driver on the day, within your {TRIP_LABEL[trip].toLowerCase()} hours.</p>
+        </section>
+      ) : null}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <section className={`${card} space-y-5`} aria-labelledby="trip-heading">
           <div className="flex flex-wrap items-center justify-between gap-3">

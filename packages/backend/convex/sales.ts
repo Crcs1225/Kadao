@@ -82,10 +82,11 @@ export const summary = query({
     // Restaurant pre-orders and stay deposits go through the gateway split: the business share is the
     // business's money; Kadao earns only its fee, and only on charges that were not refunded.
     const charges = await ctx.db.query("gatewayCharges").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", start).lt("_creationTime", end)).take(LIMIT + 1);
-    const marketplace = { orders: 0, stays: 0, events: 0, kadaoFees: 0, businessShare: 0, refunded: 0 };
+    const marketplace = { orders: 0, stays: 0, events: 0, guides: 0, kadaoFees: 0, businessShare: 0, refunded: 0 };
     for (const c of charges.slice(0, LIMIT)) {
       if (c.subject.kind === "stay") marketplace.stays++;
       else if (c.subject.kind === "event") marketplace.events++;
+      else if (c.subject.kind === "guide") marketplace.guides++;
       else marketplace.orders++;
       if (c.status === "refunded") { marketplace.refunded += c.refunded; continue; }
       marketplace.kadaoFees += c.kadaoFee;

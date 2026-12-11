@@ -156,6 +156,8 @@ export const priceList = query({
     const rates = card.vehicles[vehicle];
     return {
       vehicle, from: start.name,
+      /** Day-ride prices, for the suggested routes. */
+      halfDay: rates.halfDay.price, wholeDay: rates.wholeDay.price,
       prices: places.filter((place) => place.id !== terminalPlace && place.location)
         .map((place) => ({ id: place.id, name: place.name, kind: place.kind, fare: oneWayFare(rates, roadKm(start.location!, place.location!, card.roadFactor)) })),
     };

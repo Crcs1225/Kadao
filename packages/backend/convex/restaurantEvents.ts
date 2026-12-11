@@ -4,7 +4,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { customerMayCancel, eventDepositValid, formatPesoExact, partnerMayCancel, unansweredAfter } from "@kadao/core";
+import { customerMayCancel, eventDepositValid, formatPesoExact, partnerMayCancel, serviceFee, unansweredAfter } from "@kadao/core";
 import { requirePermission } from "./lib/auth";
 import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness, type GatewayMethod, type ManualCharge, refundSentence } from "./lib/gateway";
 import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
@@ -12,6 +12,7 @@ import { localDate } from "./lib/time";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { idempotentMutation } from "./lib/idempotency";
 import { addNotification, notifyBooking } from "./lib/notifications";
+import { recordPartnerStrike } from "./lib/reliability";
 
 /**
  * P2-16: event-space inquiries (birthdays, reunions, team dinners). The customer sends the date,
@@ -197,7 +198,7 @@ export const answer = mutation({
     const deposit = args.accept ? args.deposit ?? 0 : 0;
     if (!eventDepositValid(deposit)) throw new ConvexError({ code: "invalid_event_deposit" });
     const tenant = (await ctx.db.get("tenants", r.tenantId))!;
-    const bookingFee = deposit > 0 ? (await settingsInForce(ctx, tenant, e.date)).config.fees.eventFee : 0;
+    const bookingFee = serviceFee("event", (await settingsInForce(ctx, tenant, e.date)).config.fees, deposit);
     await ctx.db.patch("restaurantEvents", e._id, { status: args.accept ? "accepted" : "declined", reply, ...(deposit > 0 ? { deposit, bookingFee } : {}) });
     const pay = deposit > 0 ? ` Pay the ${formatPesoExact(deposit)} deposit in Kadao to hold the date.` : "";
     await notifyBooking(ctx, e.tenantId, e.touristId, args.accept ? "Event accepted" : "Event declined", `${r.name}: ${reply}${pay}`);
@@ -285,6 +286,7 @@ export const cancelByPlace = mutation({
       back = ` ${refundSentence(refund)}`;
     }
     await ctx.db.patch("restaurantEvents", e._id, { status: "cancelled", cancelledBy: "restaurant", reply: reason });
+    await recordPartnerStrike(ctx, e.tenantId, { kind: "restaurant", id: r._id }, r.name, "cancelled", `restaurantEvents:${e._id}`);
     await notifyBooking(ctx, e.tenantId, e.touristId, "Event cancelled by the place", `${r.name} cancelled ${e.occasion} on ${e.date}: ${reason}${back}`);
     return null;
   },

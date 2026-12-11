@@ -237,3 +237,9 @@ export function charterExtrasAmount(
   if (amount <= 0) throw new CharterExtrasError("Nothing to charge");
   return amount;
 }
+
+/**
+ * Kadao's old tour packages are suggested routes now (decided 2026-12-11): each is booked as a half-day ride when it
+ * fits in one, otherwise as a whole-day ride.
+ */
+export const routeTrip = (durationHours: number, halfDayHours = 4): "half_day" | "whole_day" => (durationHours <= halfDayHours ? "half_day" : "whole_day");

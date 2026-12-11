@@ -17,7 +17,8 @@ export type QrSubject =
   | { kind: "booking"; id: Id<"bookings"> }
   | { kind: "stay"; id: Id<"resortBookings"> }
   | { kind: "restaurantOrder"; id: Id<"restaurantOrders"> }
-  | { kind: "event"; id: Id<"restaurantEvents"> };
+  | { kind: "event"; id: Id<"restaurantEvents"> }
+  | { kind: "guide"; id: Id<"guideBookings"> };
 
 const MAX_PROOF = 5 * 1024 * 1024;
 

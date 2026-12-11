@@ -21,6 +21,7 @@ import { privateMediaUrl } from "./lib/privateMedia";
 import { addNotification } from "./lib/notifications";
 import { createUsernameAccount } from "./lib/usernameAccount";
 import { requireInTown } from "./lib/town";
+import { recentStrikes } from "./lib/reliability";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -507,7 +508,7 @@ export const resortPage = query({
       ...result,
       page: await Promise.all(result.page.map(async (row) => {
         const owner = row.ownerId ? await ctx.db.get("profiles", row.ownerId) : null;
-        return { ...resortRow(row, args.onDate), owner: owner ? { name: owner.name, username: owner.username } : null };
+        return { ...resortRow(row, args.onDate), owner: owner ? { name: owner.name, username: owner.username } : null, recentStrikes: await recentStrikes(ctx, row._id) };
       })),
     };
   },
@@ -518,7 +519,7 @@ export const resorts = query({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const docs = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200);
-    return docs.map((r) => resortRow(r, args.onDate));
+    return await Promise.all(docs.map(async (r) => ({ ...resortRow(r, args.onDate), recentStrikes: await recentStrikes(ctx, r._id) })));
   },
 });
 
@@ -576,6 +577,7 @@ async function guideRow(ctx: QueryCtx, g: Doc<"guides">, onDate: string) {
   return {
     _id: g._id, name: p?.name ?? "", username: p?.username ?? "", status: g.status, certificate: g.certificate,
     certificateValid: certificateValid(g.certificate, onDate), rating: g.rating, ratingCount: g.ratingCount, toursServed: g.toursServed,
+    recentStrikes: await recentStrikes(ctx, g._id),
   };
 }
 

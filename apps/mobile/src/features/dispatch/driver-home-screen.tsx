@@ -203,6 +203,7 @@ function DriverHome() {
                 <MapPin size={14} color={colors.danger} />
                 <Text weight="semibold">{trip.destinationName}</Text>
               </View>
+              {trip.route ? <Text className="text-sm text-muted">{t('Stops')}: {trip.route.stops.join(' → ')}</Text> : null}
             </View>
             <ContactButtons phone={trip.touristPhone} who={trip.touristFirstName} />
             <ChatButton thread={{ kind: 'ride', id: trip.bookingId }} label={t('Message {name}', { name: trip.touristFirstName })} />

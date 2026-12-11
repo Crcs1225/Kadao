@@ -1,9 +1,10 @@
 import { api } from '@kadao/backend/api';
+import type { Id } from '@kadao/backend/dataModel';
 import { TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { CircleDot, MapPin } from 'lucide-react-native';
+import { CircleDot, Map as MapIcon, MapPin } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
@@ -29,16 +30,17 @@ const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? 'A
 /**
  * Book a private charter (decided 2026-12-07): a vehicle for you only at Kadao's set price per km,
  * or by the half or whole day, paid online before the ride and booked ahead.
- * `to`: a place preselected from a deep link or the home screen.
+ * `to`: a place preselected from a deep link or the home screen. `trip` and `route`: a suggested route (a former tour
+ * package, decided 2026-12-11) booked as a half-day or whole-day ride.
  */
-export function BookRideScreen({ to: preselected }: { to?: string }) {
+export function BookRideScreen({ to: preselected, trip: presetTrip, route: routeParam }: { to?: string; trip?: TripType; route?: string }) {
   const t = useT();
   const { tenantSlug } = useTenant();
   const [vehicle, setVehicle] = useState<VehicleType>('tricycle');
-  const [trip, setTrip] = useState<TripType>('one_way');
+  const [trip, setTrip] = useState<TripType>(presetTrip && TRIPS.some((x) => x.value === presetTrip) ? presetTrip : 'one_way');
   const [fromId, setFrom] = useState('terminal');
   const [toId, setTo] = useState<string | null>(preselected ?? null);
-  const [picking, setPicking] = useState<'from' | 'to'>('to');
+  const [picking, setPicking] = useState<'from' | 'to'>(presetTrip === 'half_day' || presetTrip === 'whole_day' ? 'from' : 'to');
   const [day, setDay] = useState(0);
   const [hour, setHour] = useState<number | null>(null);
   const [returnHour, setReturnHour] = useState<number | null>(null);
@@ -51,6 +53,8 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
 
   const rates = useQuery(api.rideRates.current, { tenantSlug });
   const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
+  const routes = useQuery(api.catalog.tours, routeParam ? { tenantSlug } : 'skip');
+  const route = trip === 'half_day' || trip === 'whole_day' ? routes?.find((r) => r._id === routeParam) ?? null : null;
   const from = places?.find((p) => p.id === fromId);
   const to = places?.find((p) => p.id === toId);
   const needsDropoff = trip === 'one_way' || trip === 'two_way';
@@ -92,6 +96,7 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
         vehicle, tripType: trip, from: from.id, ...(needsDropoff && to ? { to: to.id } : {}),
         pickupAt, ...(trip === 'two_way' ? { returnAt } : {}),
         ...(requested ? { requestDriverId: requested.driverId } : {}),
+        ...(route ? { routeId: route._id as Id<'tours'> } : {}),
         expected: { rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, total: priced.total },
       });
       router.push({ pathname: '/tourist/checkout/[bookingId]', params: { bookingId } });
@@ -116,6 +121,13 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
       }>
       <View className="gap-6 px-6">
         <Text className="text-sm text-muted">{t("A driver and vehicle for you only, at Kadao's set price. Pay online before the ride; your driver takes no other passengers.")}</Text>
+        {route ? (
+          <Card className="gap-1 bg-primary-soft">
+            <View className="flex-row items-center gap-2"><MapIcon size={16} color={colors.primary} /><Text weight="bold">{t('Suggested route')}: {route.name}</Text></View>
+            <Text className="text-sm">{route.stopNames.join(' → ')}</Text>
+            <Text className="text-xs text-muted">{t('Your driver gets these stops. You can change them with the driver on the day.')}</Text>
+          </Card>
+        ) : null}
 
         <View>
           <Label className="mb-3">{t("Vehicle")}</Label>

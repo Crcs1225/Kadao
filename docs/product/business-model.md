@@ -10,13 +10,27 @@ Kadao earns from **bookings** (its part of the booking fee and a commission on r
 | --- | --- | --- | --- | --- |
 | 1 | Ride booking fee (Kadao's part) | Tourist | ₱10 fee on each ride, ₱5 kept by Kadao, ₱5 to the driver | Built, Super Admin sets it |
 | 2 | **Commission on ride fares** | Driver (kept from their pay) | A percent of the fare, 0% at launch; never below the gateway's percent | Built, Super Admin sets it |
-| 3 | Tour service fee | Tourist | Flat fee per tour (`tourServiceFee`) | Built |
-| 4 | Restaurant booking fee | Tourist | Flat fee per pre-order | Built |
+| 3 | Guide booking fee (decided 2026-12-11) | Tourist | Paid online once the guide accepts; ₱20 by default (`guideFee`). Tour packages and their service fee are retired: their routes are now day rides (stream 1) | Built |
+| 4 | Restaurant, stay and event booking fees | Tourist | Flat fee per booking | Built |
 | 5 | Commission on resort, hotel and transient bookings | Business | % or flat per confirmed booking, launch discount first | Roadmap P2-11 |
 | 6 | **Kadao Business subscription** (CRM and business tools) | Restaurant, resort, hotel, transient | **₱200 / month**, first 6 months free at launch; larger places possibly more (Q19) | New: P2-16, P2-17 |
 | 7 | Featured placement / paid listings | Business | Later | Later (Phase 3) |
 
+**Each Kadao fee is the higher of a flat fee and a percent** (decided 2026-12-11) of what is booked: the stay's total, the meals, the event deposit, the guide's price. The Super Admin sets both; the percent is 0 at launch, so only the flat fee applies until it is raised (`serviceFee()` in core `settings.ts`). This keeps the gateway's percent covered on large bookings once a gateway is connected.
+
 Tour prices, meals and room rates are **never** Kadao income: they belong to the driver or the business (for restaurant meals, see "Money flow" in the Phase 2 roadmap). Ride fares belong to the driver, less Kadao's commission.
+
+## Guides: Kadao's fee (decided 2026-12-11)
+
+The tourist pays the guide's price in **cash on the day**, as before. Once the guide accepts, the tourist pays **Kadao's booking fee online** within the town's time to pay (24 hours by default, never past the tour's start), or the tour is cancelled and the guide's day freed. Cancelling 24 hours or more before the tour gives the fee back; later, or a no-show, Kadao keeps it. A guide who cancels always gives it back. The fee is kept two days after the tour, or when the guide completes it.
+
+## Suggested routes (decided 2026-12-11)
+
+Fixed tour packages are no longer sold. Each one is a **suggested route**, booked as the day ride it fits (half-day up to 4 hours, else whole-day) and paid like any ride; the driver gets the stops. Tours booked before keep their terms and stay viewable.
+
+## Partner reliability (decided 2026-12-11)
+
+A resort, restaurant or guide who cancels an accepted booking, leaves a request unanswered, or does not fulfil a paid order gets a **strike**. At **3 strikes in 30 days** the admins are alerted to review the partner; the admin pages show each partner's count. The customer always gets back everything paid online. Drivers keep their own rule (below).
 
 ## Rides: private charters (decided 2026-12-07)
 
@@ -108,7 +122,7 @@ During the 6 free months the subscription earns nothing; it starts adding up aft
 
 ## Risks
 
-- **Gateway cost on money Kadao only passes through.** Stay and event deposits and restaurant meal totals are paid online with a flat Kadao fee. A percent gateway fee on a large deposit can cost more than that fee; decide before a gateway is connected whether to pass the gateway cost on, or charge a percent fee for these.
+- **Gateway cost on money Kadao only passes through.** Stay and event deposits and restaurant meal totals are paid online with Kadao's fee. A percent gateway fee on a large deposit can cost more than a flat fee: before a gateway is connected, set each service's percent (the fee is the higher of the flat fee and the percent).
 - **Full refunds still cost the gateway fee** once a gateway is connected (most do not return their fee on a refund): free cancellations and rides nobody takes are a small cost to Kadao.
 - **Unpaid resort pick-ups** → a resort with no deposits to take them from pays directly; the admin sees what each resort owes on Payouts.
 
