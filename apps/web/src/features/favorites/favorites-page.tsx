@@ -12,6 +12,7 @@ import { pesoExact } from "@/lib/format";
 
 import { HeartButton } from "./heart-button";
 import { Loading } from "@/components/ui/loading";
+import { Choice, Choices } from "@/components/ui/choices";
 
 type Data = FunctionReturnType<typeof api.favorites.list>;
 type Item = Data["items"][number];
@@ -40,12 +41,12 @@ export function FavoritesPage() {
   return (
     <div className="min-w-0">
       <PageTitle title="Favorites">Tap the heart on a stay, restaurant, dish, tour or guide to save it here. Favorite drivers come from your dashboard&apos;s driver list.</PageTitle>
-      <div className="mb-5 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Kind">
+      <Choices value={String(tab)} className="mb-5 flex gap-2 overflow-x-auto pb-1" aria-label="Kind">
         {TABS.map((t) => (
-          <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)}
-            className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${tab === t.id ? "border-primary bg-primary text-white" : "border-line bg-white text-ink hover:border-primary/40"}`}>{t.label}</button>
+          <Choice plain key={t.id} value={String(t.id)} onClick={() => setTab(t.id)}
+            className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm font-semibold ${tab === t.id ? "border-primary bg-primary text-white" : "border-line bg-white text-ink hover:border-primary/40"}`}>{t.label}</Choice>
         ))}
-      </div>
+      </Choices>
       {data === undefined ? <Loading label="Loading favorites…" /> : empty ? (
         <div className={`${card} text-center`}>
           <Heart className="mx-auto text-muted" aria-hidden />

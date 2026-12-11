@@ -16,6 +16,7 @@ import { LoadOlder, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
 const icons = { booking: Car, promotion: Tag, system: Bell };
 
@@ -83,7 +84,15 @@ export function TouristUpdatesPage({ bookingLinks = true, heading = true }: { bo
                 );
               })}
             </ul>
-          ) : <p className="p-5 text-sm text-muted">{type === "all" ? "No updates yet." : status === "Exhausted" ? "No updates in this category." : "No matches in this batch."}</p>}
+          ) : (
+            <Empty className="border-0 p-8 md:p-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon" className="bg-primary-soft text-primary"><Bell aria-hidden /></EmptyMedia>
+                <EmptyTitle className="font-bold text-ink">{type === "all" ? "No updates yet" : "Nothing here"}</EmptyTitle>
+                <EmptyDescription className="text-muted">{type === "all" ? "News about bookings, payments and safety shows here." : status === "Exhausted" ? "No updates in this category." : "No matches in this batch."}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
         </Card>
       )}
       <LoadOlder status={status} onLoad={() => loadMore(20)} label="Load older updates" />

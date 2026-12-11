@@ -11,10 +11,11 @@ import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { AdminTable, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Choice, Choices } from "@/components/ui/choices";
 
 const FILTERS = ["all", "pending", "approved", "suspended"] as const;
 const TONE = { pending: "warning", approved: "success", suspended: "danger" } as const;
@@ -38,13 +39,13 @@ export function RestaurantsAdminPanel() {
         <DashboardHeading title="Restaurants" icon={<UtensilsCrossed className="text-primary" aria-hidden="true" />} />
         <p className="text-sm text-muted">Approve a restaurant after checking its business permit. Only listed restaurants are shown to tourists. Every change is logged.</p>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Restaurant status" className="flex flex-wrap gap-2">
+          <Choices value={String(filter)} aria-label="Restaurant status" className="flex flex-wrap gap-2">
             {FILTERS.map((f) => (
-              <button key={f} type="button" aria-pressed={filter === f} className={`${adminFilterPill(filter === f)} capitalize`} onClick={() => setFilter(f)}>
+              <Choice key={f} value={String(f)} className="capitalize" onClick={() => setFilter(f)}>
                 {f === "all" ? "All" : LABEL[f]}
-              </button>
+              </Choice>
             ))}
-          </div>
+          </Choices>
           <label className="relative w-full sm:w-72">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
             <input type="search" aria-label="Search restaurants" placeholder="Search restaurants…" maxLength={160} value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />

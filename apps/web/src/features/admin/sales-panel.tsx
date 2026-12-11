@@ -13,10 +13,11 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime, peso } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminControl, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { AdminTable, adminControl, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { SALES_RANGES, SalesOverview, type SalesRange } from "./sales-overview";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Choice, Choices } from "@/components/ui/choices";
 
 const METHODS = [
   { value: "", label: "All" },
@@ -49,11 +50,11 @@ export function SalesPanel() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">Booking fees collected online and what Kadao keeps. Fares are cash to drivers and are not Kadao sales.</p>
-        <div role="group" aria-label="Sales period" className="flex flex-wrap gap-2">
+        <Choices value={String(days)} aria-label="Sales period" className="flex flex-wrap gap-2">
           {SALES_RANGES.map((r) => (
-            <button key={r.days} type="button" aria-pressed={days === r.days} className={adminFilterPill(days === r.days)} onClick={() => setDays(r.days)}>{r.label}</button>
+            <Choice key={r.days} value={String(r.days)} onClick={() => setDays(r.days)}>{r.label}</Choice>
           ))}
-        </div>
+        </Choices>
       </div>
       <SalesOverview days={days} />
       <Transactions />
@@ -113,11 +114,11 @@ function Transactions() {
             </Button>
           } />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Payment method" className="flex flex-wrap gap-2">
+          <Choices value={String(method)} aria-label="Payment method" className="flex flex-wrap gap-2">
             {METHODS.map((m) => (
-              <button key={m.value} type="button" aria-pressed={method === m.value} className={adminFilterPill(method === m.value)} onClick={() => setMethod(m.value)}>{m.label}</button>
+              <Choice key={m.value} value={String(m.value)} onClick={() => setMethod(m.value)}>{m.label}</Choice>
             ))}
-          </div>
+          </Choices>
           <label className="relative w-full sm:w-72">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
             <input type="search" aria-label="Search transactions" placeholder="Search customer, place, reference…" value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />

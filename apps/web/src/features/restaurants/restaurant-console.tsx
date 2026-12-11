@@ -22,6 +22,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 
 type Mine = NonNullable<FunctionReturnType<typeof api.restaurants.mine>>;
 type Item = Mine["menu"][number];
@@ -224,8 +226,8 @@ function MenuRow({ item, onEdit }: { item: Item; onEdit: () => void }) {
         {error ? <p role="alert" className="mt-1 text-xs text-danger">{error}</p> : null}
       </div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" className="size-5 accent-primary" checked={item.available} disabled={pending}
-          onChange={(e) => void run(() => save({ ...fields, available: e.target.checked }))} />
+        <Switch checked={item.available} disabled={pending}
+          onCheckedChange={(checked) => void run(() => save({ ...fields, available: checked }))} />
         Available
       </label>
       <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => {
@@ -304,7 +306,7 @@ function ServicesSection({ mine }: { mine: Mine }) {
   const touch = () => setSaved(false);
   const box = (checked: boolean, onChange: (v: boolean) => void, label: string, hint?: string) => (
     <label className="flex items-start gap-3 text-sm text-ink">
-      <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={checked} onChange={(e) => { onChange(e.target.checked); touch(); }} />
+      <Checkbox className="mt-0.5 shrink-0" checked={checked} onCheckedChange={(checked) => { onChange(checked === true); touch(); }} />
       <span><span className="font-semibold">{label}</span>{hint ? <span className="block text-xs text-muted">{hint}</span> : null}</span>
     </label>
   );
@@ -411,7 +413,7 @@ function RiderForm({ rider, onDone }: { rider: Rider | null; onDone: () => void 
         <label className="block text-sm font-semibold text-ink">Photo (shown to customers)
           <input type="file" accept="image/*" className="mt-1 block w-full text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
-        <label className="flex items-center gap-3 text-sm font-semibold text-ink"><input type="checkbox" className="size-5 accent-primary" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active (can be assigned)</label>
+        <label className="flex items-center gap-3 text-sm font-semibold text-ink"><Switch checked={form.active} onCheckedChange={(checked) => setForm({ ...form, active: checked })} /> Active (can be assigned)</label>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="button" disabled={pending} onClick={() => void run(async () => {

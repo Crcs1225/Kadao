@@ -10,6 +10,7 @@ import "react-day-picker/style.css";
 import "./stay-calendar.css";
 
 import { Input } from "@/components/ui/input";
+import { Choice, Choices } from "@/components/ui/choices";
 
 export type StayDates = { checkIn: string; checkOut: string };
 
@@ -65,27 +66,27 @@ export function StayDatePicker({ resortId, roomId, dates, today, disabled, onCha
   return (
     <fieldset disabled={disabled} className="min-w-0 space-y-3">
       <legend className="sr-only">Select stay dates</legend>
-      <div role="group" aria-label="Date entry mode" className="flex w-fit max-w-full flex-wrap rounded-full bg-primary-soft p-1">
+      <Choices value={String(mode)} aria-label="Date entry mode" className="flex w-fit max-w-full flex-wrap rounded-full bg-primary-soft p-1">
         {(["calendar", "manual"] as const).map((option) => (
-          <button key={option} type="button" aria-pressed={mode === option}
-            className="min-h-10 rounded-full px-4 text-sm font-bold text-ink aria-pressed:bg-white aria-pressed:shadow-sm"
+          <Choice plain key={option} value={String(option)}
+            className="min-h-10 rounded-full px-4 text-sm font-bold text-ink data-[state=on]:bg-white data-[state=on]:shadow-sm"
             onClick={() => { setMode(option); if (option === "calendar") edit(checkIn && !checkOut ? "checkOut" : "checkIn"); }}>
             {option === "calendar" ? "Calendar" : "Enter dates"}
-          </button>
+          </Choice>
         ))}
-      </div>
+      </Choices>
       {mode === "calendar" ? (
         <>
-          <div role="group" aria-label="Date to edit" className="grid grid-cols-2 gap-2">
+          <Choices value={String(field)} aria-label="Date to edit" className="grid grid-cols-2 gap-2">
             {(["checkIn", "checkOut"] as const).map((target) => (
-              <button key={target} type="button" aria-pressed={field === target} disabled={target === "checkOut" && !validStart}
-                className="min-w-0 rounded-2xl border border-line bg-white px-3 py-2 text-left text-ink aria-pressed:border-primary aria-pressed:bg-primary-soft disabled:opacity-50"
+              <Choice plain key={target} value={String(target)} disabled={target === "checkOut" && !validStart}
+                className="min-w-0 rounded-2xl border border-line bg-white px-3 py-2 text-left text-ink data-[state=on]:border-primary data-[state=on]:bg-primary-soft disabled:opacity-50"
                 onClick={() => edit(target)}>
                 <span className="block text-sm font-extrabold">{target === "checkIn" ? "Check-in" : "Checkout"}</span>
                 <span className="block break-words text-xs text-muted">{dates[target] || "Select date"}</span>
-              </button>
+              </Choice>
             ))}
-          </div>
+          </Choices>
           <p className="text-sm text-muted">
             {field === "checkIn" ? "Choose the first night of your stay." : "Choose the day you’ll leave."} Crossed-out nights are full.
           </p>

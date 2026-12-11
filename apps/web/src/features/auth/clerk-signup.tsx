@@ -9,6 +9,7 @@ import { AuthButton, AuthField } from "@/components/ui/auth-controls";
 import { leaveTo } from "@/lib/leave-to";
 import { AuthError, PasswordFields, useAuthAction, VerificationForm } from "./auth-flow-controls";
 import { AuthHeading, AuthShell, AuthSteps } from "./auth-shell";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const roles = [
   { id: "tourist", label: "Tourist", description: "Book rides, tours and stays", Icon: Compass },
@@ -89,7 +90,7 @@ export function ClerkSignup({ query }: { query: string }) {
           <AuthField label="Email address" type="email" autoComplete="email" autoCapitalize="none" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           <PasswordFields password={password} confirm={confirm} setPassword={setPassword} setConfirm={setConfirm} check={check} />
           <label className="flex items-start gap-3 text-sm text-muted">
-            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" required checked={legalAccepted} onChange={(e) => setLegalAccepted(e.target.checked)} />
+            <Checkbox className="mt-0.5 shrink-0" required checked={legalAccepted} onCheckedChange={(checked) => setLegalAccepted(checked === true)} />
             <span>I agree to the <Link href="/terms" className="font-semibold text-blue-800 underline">Terms</Link> and <Link href="/privacy" className="font-semibold text-blue-800 underline">Privacy policy</Link>.</span>
           </label>
           <AuthError>{action.error}</AuthError>

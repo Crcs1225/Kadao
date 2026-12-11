@@ -18,6 +18,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
@@ -217,7 +218,7 @@ function RequestForm({ guideId, name, rates, freeDates }: { guideId: Id<"guides"
           </label>
           {rates.photoAddOn !== null ? (
             <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-ink">
-              <input type="checkbox" checked={photoAddOn} onChange={(e) => setPhotoAddOn(e.target.checked)} className="size-5 accent-primary" /> Add the photographer-assistant ({pesoExact(rates.photoAddOn)})
+              <Checkbox checked={photoAddOn} onCheckedChange={(checked) => setPhotoAddOn(checked === true)} /> Add the photographer-assistant ({pesoExact(rates.photoAddOn)})
             </label>
           ) : null}
         </div>

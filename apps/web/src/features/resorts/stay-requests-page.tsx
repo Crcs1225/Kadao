@@ -18,6 +18,7 @@ import { ChatToggle } from "@/features/chat/chat-panel";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 export function StayRequestsPage() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
@@ -129,9 +130,9 @@ function StayReviewForm({ stayId }: { stayId: Id<"resortBookings"> }) {
     }
   }
   return (
-    <details className="border-t border-line pt-3">
-      <summary className="cursor-pointer font-bold">Write a review</summary>
-      <form className="mt-3 space-y-3" onSubmit={(event) => void submit(event)}>
+    <Collapsible className="border-t border-line pt-3">
+      <CollapsibleTrigger className="block w-full text-left cursor-pointer font-bold">Write a review</CollapsibleTrigger>
+      <CollapsibleContent><form className="mt-3 space-y-3" onSubmit={(event) => void submit(event)}>
         <p className="text-sm text-muted">Reviews go through moderation before publication. Critical feedback is welcome.</p>
         <label className="block text-sm font-bold">Rating<NativeSelect name="rating" className="min-h-11 rounded-2xl px-4" required defaultValue="">
           <option value="" disabled>Choose a rating</option>
@@ -143,7 +144,7 @@ function StayReviewForm({ stayId }: { stayId: Id<"resortBookings"> }) {
         </label>
         <Button type="submit" disabled={busy} size="lg">{busy ? "Submitting..." : "Submit review"}</Button>
         {error && <ErrorNote>{error}</ErrorNote>}
-      </form>
-    </details>
+      </form></CollapsibleContent>
+    </Collapsible>
   );
 }

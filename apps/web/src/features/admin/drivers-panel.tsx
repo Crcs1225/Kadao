@@ -18,6 +18,7 @@ import { useAction } from "./use-action";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Choice, Choices } from "@/components/ui/choices";
 
 const PAPERS = {
   valid: { tone: "success", label: "Papers valid" }, expiring: { tone: "warning", label: "Expiring soon" },
@@ -43,13 +44,13 @@ export function DriversPanel() {
       <div className="space-y-5 border-b border-line px-5 py-6 sm:px-8">
         <DashboardHeading title="Driver Verification Queue" icon={<UserCheck className="text-primary" aria-hidden="true" />} />
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-2" aria-label="Verification status filters" role="group">
+          <Choices value={String(filter)} className="flex flex-wrap gap-2" aria-label="Verification status filters">
             {FILTERS.map((status) => (
-              <button key={status} type="button" aria-pressed={filter === status} onClick={() => setFilter(status)} className={`min-h-10 capitalize rounded-full px-3 text-sm font-bold transition ${filter === status ? "bg-primary text-white" : "bg-primary-soft text-ink hover:bg-primary/20"}`}>
+              <Choice plain key={status} value={String(status)} onClick={() => setFilter(status)} className={`min-h-10 capitalize rounded-full px-3 text-sm font-bold transition ${filter === status ? "bg-primary text-white" : "bg-primary-soft text-ink hover:bg-primary/20"}`}>
                 {status}
-              </button>
+              </Choice>
             ))}
-          </div>
+          </Choices>
           <label className="relative w-full sm:w-64">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
             <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search drivers" placeholder="Search drivers..." className="w-full rounded-full bg-slate-100 py-2 pr-4 pl-10 text-sm text-ink" />

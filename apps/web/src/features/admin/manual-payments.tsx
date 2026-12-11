@@ -14,6 +14,7 @@ import { useAction } from "./use-action";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Status = "submitted" | "confirmed" | "rejected" | "returned";
 const TABS: { status: Status; label: string }[] = [
@@ -43,12 +44,13 @@ export function ManualPaymentsPanel() {
       <p className="mb-4 text-sm text-muted">
         Open Kadao&apos;s wallet app and find each payment by its reference number. Confirm only when the amount matches. Confirming pays the booking (the driver is dispatched, the place is told); <b>Reject</b> when the money is not there; <b>Send back</b> when it is there but the booking cannot be paid (it then waits under Refunds until you send it).
       </p>
-      <div role="tablist" aria-label="Payment status" className="mb-4 flex flex-wrap gap-2">
-        {TABS.map((tab) => (
-          <button key={tab.status} type="button" role="tab" aria-selected={status === tab.status} onClick={() => setStatus(tab.status)}
-            className={`min-h-9 rounded-full border px-4 text-sm font-bold ${status === tab.status ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>{tab.label}</button>
-        ))}
-      </div>
+      <Tabs value={status} onValueChange={(next) => setStatus(next as typeof status)} className="mb-4">
+        <TabsList aria-label="Payment status" className="h-auto flex-wrap rounded-full bg-cream p-1">
+          {TABS.map((tab) => (
+            <TabsTrigger key={tab.status} value={tab.status} className="h-auto min-h-9 rounded-full px-4 font-bold data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm">{tab.label}</TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       {error ? <div className="mb-3"><Alert>{error}</Alert></div> : null}
       {pageStatus === "LoadingFirstPage" ? <p className="text-sm text-muted">Loading…</p> : results.length === 0 ? (
         <p className="text-sm text-muted">{status === "submitted" ? "Nothing to confirm." : "None yet."}</p>

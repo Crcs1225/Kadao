@@ -1,10 +1,11 @@
 ﻿"use client";
 
-import { OTPInput, REGEXP_ONLY_DIGITS } from "input-otp";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Eye, EyeOff } from "lucide-react";
 import { useId, useState, type ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 import { btn } from "./button-styles";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "./input-otp";
 
 export function AuthButton({ className, ...props }: ComponentProps<"button">) {
   return <button data-slot="button" className={cn(btn.primary, "min-h-12 px-5 py-3 shadow-cta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:min-h-12", className)} {...props} />;
@@ -33,16 +34,13 @@ export function AuthCodeInput({ value, onChange, disabled }: { value: string; on
   return (
     <div className="grid gap-2">
       <label htmlFor={id} className="text-sm font-bold">Verification code</label>
-      <OTPInput id={id} data-slot="input-otp" value={value} onChange={onChange} disabled={disabled} pattern={REGEXP_ONLY_DIGITS} maxLength={6} autoComplete="one-time-code" containerClassName="w-full"
-        render={({ slots }) => (
-          <div aria-hidden="true" className="grid grid-cols-6 gap-2">
-            {slots.map(({ char, isActive }, index) => (
-              <div key={index} data-slot="input-otp-slot" data-active={isActive} className="grid min-h-12 place-items-center rounded-input border border-slate-300 bg-white text-lg font-bold data-[active=true]:border-primary data-[active=true]:ring-2 data-[active=true]:ring-primary/35">
-                {char ?? <span className="text-faint">–</span>}
-              </div>
-            ))}
-          </div>
-        )} />
+      <InputOTP id={id} value={value} onChange={onChange} disabled={disabled} pattern={REGEXP_ONLY_DIGITS} maxLength={6} autoComplete="one-time-code" containerClassName="w-full">
+        <InputOTPGroup className="grid w-full grid-cols-6 gap-2">
+          {Array.from({ length: 6 }, (_, index) => (
+            <InputOTPSlot key={index} index={index} className="h-12 w-full rounded-input border border-slate-300 bg-white text-lg font-bold first:rounded-input last:rounded-input data-[active=true]:border-primary data-[active=true]:ring-2 data-[active=true]:ring-primary/35" />
+          ))}
+        </InputOTPGroup>
+      </InputOTP>
     </div>
   );
 }

@@ -14,11 +14,12 @@ import { downloadText, toCsv } from "@/lib/csv";
 import { errorText } from "@/lib/errors";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminControl, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { AdminTable, adminControl, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { formatValue, Modal, RecordForm, RecordView, type TableInfo } from "./data-record-dialog";
 import { PageLoading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Choice, Choices } from "@/components/ui/choices";
 
 /** Rows shown first; "Load more" adds more (the server reads at most 2,000 per table). */
 const FIRST_ROWS = 25;
@@ -112,16 +113,16 @@ function TableBrowser({ tables, table, onTable }: { tables: TableInfo[]; table: 
         </div>
 
         {/* Table groups as filter chips, the table itself in a rounded select (same look as the other admin filters). */}
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Table group">
+        <Choices value={String(table.group)} className="flex flex-wrap items-center gap-2" aria-label="Table group">
           {groups.map((g) => {
             const first = tables.find((t) => t.group === g)!;
             return (
-              <button key={g} type="button" aria-pressed={table.group === g} className={adminFilterPill(table.group === g)} onClick={() => onTable(first.name)}>
+              <Choice key={g} value={String(g)} onClick={() => onTable(first.name)}>
                 {g}
-              </button>
+              </Choice>
             );
           })}
-        </div>
+        </Choices>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">

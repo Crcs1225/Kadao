@@ -11,6 +11,7 @@ import { pesoExact } from "@/lib/format";
 import { QrPay, useQrAccounts, type QrSubject } from "./qr-pay";
 import { ErrorNote } from "./tourist-ui";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /**
  * Shared checkout screens. Every booking type uses the same steps, payment methods and pay panel;
@@ -160,7 +161,7 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
       </div>
       {accept ? (
         <label className="flex items-start gap-3 rounded-2xl border border-line p-4 text-sm text-ink">
-          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={accept.checked} onChange={(e) => accept.onChange(e.target.checked)} />
+          <Checkbox className="mt-0.5 shrink-0" checked={accept.checked} onCheckedChange={(checked) => accept.onChange(checked === true)} />
           <span>{accept.label}</span>
         </label>
       ) : null}

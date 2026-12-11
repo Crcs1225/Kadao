@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { commonsUrl, SPOT_PHOTO_CREDITS as photoByStop } from "@/features/site/photo-credits";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 export function TourStopPhotos({ stops, names, onLocate }: {
   stops: string[];
@@ -69,17 +70,17 @@ export function TourStopPhotos({ stops, names, onLocate }: {
           </li>
         ))}
       </ul>
-      <details className="text-xs text-muted">
-        <summary className="w-fit cursor-pointer">Photo credits</summary>
-        <ul className="mt-2 space-y-1">
+      <Collapsible className="text-xs text-muted">
+        <CollapsibleTrigger className="text-left w-fit cursor-pointer">Photo credits</CollapsibleTrigger>
+        <CollapsibleContent><ul className="mt-2 space-y-1">
           {photos.map(({ slug, index, author, name, source, license }) => (
             <li key={`${slug}-${index}`}>
               <a href={commonsUrl(source)} className="underline">{name} by {author}</a>
               {license && <> (<a href={license.url} className="underline">{license.label}</a>, resized and cropped for display)</>}
             </li>
           ))}
-        </ul>
-      </details>
+        </ul></CollapsibleContent>
+      </Collapsible>
     </section>
   );
 }

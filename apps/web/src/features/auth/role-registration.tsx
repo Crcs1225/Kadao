@@ -7,6 +7,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { errorText } from "@/lib/errors";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const label = "grid gap-1 text-sm font-semibold text-ink";
 
@@ -69,9 +70,9 @@ export function DriverRegistration() {
           </div>
         </fieldset>
         <label className={label}>Passenger seats<Input type="number" min={1} max={20} value={seats} onChange={(e) => setSeats(e.target.value)} required /></label>
-        <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={smartphone} onChange={(e) => setSmartphone(e.target.checked)} /> I use a smartphone for trips</label>
+        <label className="flex items-center gap-2 text-sm text-ink"><Checkbox checked={smartphone} onCheckedChange={(checked) => setSmartphone(checked === true)} /> I use a smartphone for trips</label>
         <label className="flex items-start gap-2 rounded-2xl border border-line p-3 text-sm text-ink">
-          <input type="checkbox" className="mt-0.5" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+          <Checkbox className="mt-0.5" checked={accepted} onCheckedChange={(checked) => setAccepted(checked === true)} />
           <span>I agree to Kadao&apos;s driver terms: every ride is private, so I take no other passengers on a booked ride, I charge only the price in the app, and extras only when the passenger agrees in the app. Breaking these terms can end my contract.</span>
         </label>
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}

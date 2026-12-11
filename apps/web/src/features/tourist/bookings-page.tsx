@@ -13,6 +13,7 @@ import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { button, card, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
+import { Choice, Choices } from "@/components/ui/choices";
 
 type Data = FunctionReturnType<typeof api.myBookings.list>;
 type Row = Data["rows"][number];
@@ -39,8 +40,6 @@ type When = (typeof WHEN)[number]["id"];
 const ICON = { ride: Car, tour: MapIcon, stay: BedDouble, restaurant: UtensilsCrossed, event: PartyPopper, guide: UserCheck } as const;
 const TYPE_LABEL = { ride: "Ride", tour: "Tour", stay: "Stay", restaurant: "Restaurant", event: "Event", guide: "Guide" } as const;
 
-const pill = (on: boolean) =>
-  `inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold ${on ? "border-primary bg-primary text-white" : "border-line bg-white text-ink hover:border-primary/40"}`;
 
 /** Every booking and order in one place: rides, tours, stays, restaurant orders, events and guide tours. */
 export function BookingsPage() {
@@ -79,17 +78,17 @@ export function BookingsPage() {
         </section>
       ) : null}
 
-      <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Type">
-        {TYPES.map((t) => <button key={t.id} type="button" aria-pressed={type === t.id} className={`${pill(type === t.id)} shrink-0`} onClick={() => setType(t.id)}>{t.label}</button>)}
-      </div>
-      <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="When">
+      <Choices value={String(type)} className="mb-3 flex gap-2 overflow-x-auto pb-1" aria-label="Type">
+        {TYPES.map((t) => <Choice key={t.id} value={String(t.id)} className="shrink-0" onClick={() => setType(t.id)}>{t.label}</Choice>)}
+      </Choices>
+      <Choices value={String(when)} className="mb-5 flex flex-wrap gap-2" aria-label="When">
         {WHEN.map((w) => (
-          <button key={w.id} type="button" aria-pressed={when === w.id} onClick={() => setWhen(w.id)}
+          <Choice plain key={w.id} value={String(w.id)} onClick={() => setWhen(w.id)}
             className={`min-h-9 rounded-full px-3 text-sm font-semibold ${when === w.id ? "bg-ink text-white" : "text-muted hover:text-ink"}`}>
             {w.label}{w.id === "current" && data ? ` (${data.counts.active + data.counts.upcoming})` : ""}
-          </button>
+          </Choice>
         ))}
-      </div>
+      </Choices>
 
       {data === undefined ? <Loading label="Loading your bookings…" /> : rows.length === 0 ? (
         <div className={`${card} text-center`}>

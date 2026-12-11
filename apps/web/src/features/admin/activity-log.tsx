@@ -13,9 +13,10 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime, peso } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminControl, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { AdminTable, adminControl, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Choice, Choices } from "@/components/ui/choices";
 
 export const AREAS: Record<string, string> = {
   settingsVersions: "Settings", fareTables: "Older fares", rideRates: "Ride rates", drivers: "Drivers", guides: "Guides", resorts: "Resorts", reports: "Reports",
@@ -117,12 +118,12 @@ export function ActivityLog() {
         <p className="text-sm text-muted">Every change to fares, settings, verification, suspensions, roles and records, with who made it. Entries cannot be edited or deleted.</p>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Area" className="flex flex-wrap gap-2">
-            <button type="button" aria-pressed={entity === ""} onClick={() => setEntity("")} className={adminFilterPill(entity === "")}>All</button>
+          <Choices value={String(entity)} aria-label="Area" className="flex flex-wrap gap-2">
+            <Choice value={String("")} onClick={() => setEntity("")}>All</Choice>
             {options?.entities.map((e) => (
-              <button key={e} type="button" aria-pressed={entity === e} onClick={() => setEntity(e)} className={adminFilterPill(entity === e)}>{areaLabel(e)}</button>
+              <Choice key={e} value={String(e)} onClick={() => setEntity(e)}>{areaLabel(e)}</Choice>
             ))}
-          </div>
+          </Choices>
           <label className="relative w-full sm:w-72">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
             <input type="search" aria-label="Search activity" placeholder="Search activity…" value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />

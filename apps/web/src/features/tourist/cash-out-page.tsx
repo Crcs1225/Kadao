@@ -15,6 +15,7 @@ import { PageLoading } from "@/components/ui/loading";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const METHODS = [
   { id: "gcash", label: "GCash", numberLabel: "GCash mobile number" },
@@ -148,14 +149,14 @@ export function WalletPage() {
 
           <fieldset>
             <legend className="text-sm font-semibold text-ink">Send it to</legend>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            <RadioGroup value={method} onValueChange={(next) => setMethod(next as typeof method)} aria-label="Send it to" className="mt-2 grid gap-2 sm:grid-cols-3">
               {METHODS.map((m) => (
                 <label key={m.id} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border px-4 text-sm font-semibold ${method === m.id ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>
-                  <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="accent-primary" />
+                  <RadioGroupItem value={m.id} />
                   {m.label}
                 </label>
               ))}
-            </div>
+            </RadioGroup>
           </fieldset>
 
           <div className="grid gap-4 sm:grid-cols-2">

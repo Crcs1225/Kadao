@@ -10,7 +10,7 @@ import { manilaToday } from "@/lib/format";
 import { BarChart, BookingTrend, ChartCard, count, DonutChart, ProgressRate } from "./analytics-charts";
 import { SalesOverview } from "./sales-overview";
 import { Loading } from "@/components/ui/loading";
-import { Button } from "@/components/ui/button";
+import { Choice, Choices } from "@/components/ui/choices";
 
 const ranges = [7, 30] as const;
 const labels: Record<string, string> = { pending_payment: "Awaiting payment", in_progress: "In progress", no_show: "No-show", urgentOpen: "Urgent and open", expired: "Expired or closed" };
@@ -31,12 +31,12 @@ export function AdminAnalytics() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">Activity by creation date, Manila time. Verification reflects current status.</p>
-        <div role="group" aria-label="Reporting period" className="flex flex-wrap gap-2">
+        <Choices value={String(days)} aria-label="Reporting period" className="flex flex-wrap gap-2">
           {ranges.map((range) => (
-            <Button key={range} type="button" aria-pressed={range === days} variant={range === days ? "default" : "outline"}
-              onClick={() => setDays(range)}>Last {range} days</Button>
+            <Choice key={range} value={String(range)}
+              onClick={() => setDays(range)}>Last {range} days</Choice>
           ))}
-        </div>
+        </Choices>
       </div>
       {data ? (
         <>

@@ -17,6 +17,7 @@ import { CLAIM_STATUS, PhotoPicker, PhotoStrip, usePhotoUpload } from "./claim-p
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 type Claim = FunctionReturnType<typeof api.restaurantClaims.inbox>[number];
 
@@ -35,11 +36,11 @@ export function RestaurantClaims() {
       <p className="mb-3 text-sm text-muted">Answer before the time shown. A refund goes back to the customer&apos;s payment method and is taken from your next payout. If you decline or do not answer, the customer can ask Kadao to decide.</p>
       <ul className="space-y-3">{claims.map((c) => <ClaimCard key={c._id} c={c} />)}</ul>
       {decided.results.length ? (
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm font-semibold">Decided claims</summary>
-          <ul className="mt-3 space-y-3">{decided.results.map((c) => <ClaimCard key={c._id} c={c} />)}</ul>
-          <LoadOlder status={decided.status} onLoad={() => decided.loadMore(10)} label="Show older claims" />
-        </details>
+        <Collapsible className="mt-4">
+          <CollapsibleTrigger className="block w-full text-left cursor-pointer text-sm font-semibold">Decided claims</CollapsibleTrigger>
+          <CollapsibleContent><ul className="mt-3 space-y-3">{decided.results.map((c) => <ClaimCard key={c._id} c={c} />)}</ul>
+          <LoadOlder status={decided.status} onLoad={() => decided.loadMore(10)} label="Show older claims" /></CollapsibleContent>
+        </Collapsible>
       ) : null}
     </Section>
   );
