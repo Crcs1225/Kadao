@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { AppIcon } from "@/components/ui/app-icon";
+import { Skeleton } from "./skeleton";
 
 /** Things the app really does, shown while a page loads. Tap to see the next one. */
 const TIPS = [
@@ -41,14 +42,15 @@ export function Loading({ label = "Loading…", className = "" }: { label?: stri
 
 /** Grey placeholder rows with a moving shine, for lists that are about to fill. */
 export function SkeletonRows({ rows = 3, className = "" }: { rows?: number; className?: string }) {
+  const shine = "animate-kadao-shimmer bg-[linear-gradient(90deg,var(--color-line)_25%,var(--color-primary-soft)_50%,var(--color-line)_75%)] bg-size-[200%_100%]";
   return (
     <div aria-hidden className={`kadao-motion space-y-3 ${className}`}>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-soft">
-          <span className="size-12 shrink-0 animate-kadao-shimmer rounded-xl bg-[linear-gradient(90deg,var(--color-line)_25%,var(--color-primary-soft)_50%,var(--color-line)_75%)] bg-size-[200%_100%]" />
+          <Skeleton className={`size-12 shrink-0 rounded-xl ${shine}`} />
           <span className="min-w-0 flex-1 space-y-2">
-            <span className="block h-3 w-2/3 animate-kadao-shimmer rounded-full bg-[linear-gradient(90deg,var(--color-line)_25%,var(--color-primary-soft)_50%,var(--color-line)_75%)] bg-size-[200%_100%]" />
-            <span className="block h-3 w-1/3 animate-kadao-shimmer rounded-full bg-[linear-gradient(90deg,var(--color-line)_25%,var(--color-primary-soft)_50%,var(--color-line)_75%)] bg-size-[200%_100%]" />
+            <Skeleton className={`h-3 w-2/3 rounded-full ${shine}`} />
+            <Skeleton className={`h-3 w-1/3 rounded-full ${shine}`} />
           </span>
         </div>
       ))}

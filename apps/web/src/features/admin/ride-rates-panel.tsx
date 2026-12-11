@@ -11,6 +11,7 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 import { useAction } from "./use-action";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /**
  * Kadao's ride prices (private charters, decided 2026-12-07). Everyone on the admin team can read
@@ -100,7 +101,7 @@ function RateEditor({ version, card: initial }: { version: number; card: RateCar
             return (
               <fieldset key={type} disabled={pending} className="grid gap-3 rounded-2xl border border-line bg-white p-4">
                 <legend className="px-1 font-bold text-ink">{VEHICLE_LABEL[type]}</legend>
-                <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={r.enabled} onChange={(e) => setVehicle(type, { enabled: e.target.checked })} /> Bookable (off = &quot;coming soon&quot;)</label>
+                <label className="flex items-center gap-2 text-sm font-semibold"><Checkbox checked={r.enabled} onCheckedChange={(checked) => setVehicle(type, { enabled: checked === true })} /> Bookable (off = &quot;coming soon&quot;)</label>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="grid gap-1 text-sm font-semibold">Seats<Input type="number" min={1} max={20} value={r.seats} onChange={(e) => setVehicle(type, { seats: num(e.target.value) })} /></label>
                   <label className="grid gap-1 text-sm font-semibold">Base covers (km)<Input type="number" step="0.5" min={0} value={r.baseKm} onChange={(e) => setVehicle(type, { baseKm: num(e.target.value) })} /></label>

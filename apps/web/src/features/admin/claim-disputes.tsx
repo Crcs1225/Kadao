@@ -14,6 +14,7 @@ import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 type Claim = FunctionReturnType<typeof api.restaurantClaims.disputes>["open"][number];
 
@@ -31,17 +32,17 @@ export function ClaimDisputes() {
         <ul className="space-y-4">{data.open.map((c) => <OpenClaim key={c._id} c={c} />)}</ul>
       )}
       {decided.results.length ? (
-        <details className="mt-5">
-          <summary className="cursor-pointer text-sm font-semibold">Decided claims</summary>
-          <ul className="mt-3 space-y-2 text-sm">
+        <Collapsible className="mt-5">
+          <CollapsibleTrigger className="block w-full text-left cursor-pointer text-sm font-semibold">Decided claims</CollapsibleTrigger>
+          <CollapsibleContent><ul className="mt-3 space-y-2 text-sm">
             {decided.results.map((c) => (
               <li key={c._id} className="rounded-xl border border-line p-3">
                 <span className="font-semibold">Order {c.order?.code} · {c.restaurant.name}</span> · {c.decision?.outcome === "refund" ? `refunded ${pesoExact(c.decision.amount ?? c.amount)}` : "closed, no refund"} · {c.decision?.note}
               </li>
             ))}
           </ul>
-          <AdminLoadMore status={decided.status} loadMore={decided.loadMore} label="decided claims" />
-        </details>
+          <AdminLoadMore status={decided.status} loadMore={decided.loadMore} label="decided claims" /></CollapsibleContent>
+        </Collapsible>
       ) : null}
     </Section>
   );

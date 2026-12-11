@@ -15,6 +15,7 @@ import { errorText } from "@/lib/errors";
 import { manilaToday, pesoExact } from "@/lib/format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const PICKUP_STATUS: Record<string, string> = { offering: "Finding a driver", accepted: "Driver assigned", in_progress: "On the way", completed: "Arrived", cancelled: "Cancelled" };
 
@@ -98,6 +99,6 @@ function GuestTrend({ items }: { items: { label: string; value: number }[] }) {
       </svg>
     </div>
     <div className="flex justify-between text-xs text-muted" aria-hidden="true"><span>{items[0]?.label}</span><span>{items.length > 1 ? items.at(-1)?.label : null}</span></div>
-    <details className="mt-4 text-sm"><summary className="cursor-pointer font-semibold text-primary">View arrival counts</summary><ul className="mt-2 space-y-1 text-muted">{items.map((item) => <li key={item.label} className="flex justify-between gap-2"><span>{item.label}</span><span>{item.value}</span></li>)}</ul></details>
+    <Collapsible className="mt-4 text-sm"><CollapsibleTrigger className="block w-full text-left cursor-pointer font-semibold text-primary">View arrival counts</CollapsibleTrigger><CollapsibleContent><ul className="mt-2 space-y-1 text-muted">{items.map((item) => <li key={item.label} className="flex justify-between gap-2"><span>{item.label}</span><span>{item.value}</span></li>)}</ul></CollapsibleContent></Collapsible>
   </div>;
 }

@@ -110,6 +110,11 @@ The website builds its screens from shadcn/ui pieces in `apps/web/src/components
 | Status | `Pill` (a `Badge` in a Kadao tone), `Alert` for errors |
 | Boxes | `Card`, `Section`, `Table` and its parts |
 | Dialogs | `Modal` (opened with `ref.current?.showModal()` or `defaultOpen`), `AdminDialog`, `useConfirm()` (an AlertDialog), `Sheet` (phone menu, cart) |
+| Choosing | `Choices` / `Choice` (a ToggleGroup: filters, periods), `Tabs`, `RadioGroup`, `Checkbox`, `Switch` (on/off settings), `InputOTP` (sign-in codes) |
+| Showing | `Avatar` (initials), `Progress`, `Collapsible` (fold-outs), `DropdownMenu` (row actions), `Tooltip` (icon-only buttons; `TooltipProvider` is in the root layout), `Breadcrumb`, `Empty`, `Separator` |
+| Waiting | `Spinner` (in a pending button), `Skeleton` (`SkeletonRows`), Kadao’s own `Loading` and `PageLoading` |
+
+Not used yet, and so not added: calendar (the stay picker uses react-day-picker 10, newer than shadcn’s calendar), sidebar (the consoles keep their own menus), popover, hover card, scroll area, accordion, kbd.
 
 ## Phone app components (2026-12-10)
 

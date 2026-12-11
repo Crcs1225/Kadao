@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.get>;
 type Method = RestaurantDetail["methods"][number];
@@ -188,12 +189,13 @@ export function RestaurantOrderPage() {
       <Link href="/dashboard/restaurants" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-primary"><ArrowLeft size={16} aria-hidden /> Restaurants</Link>
       <PageTitle title={r.name}>{r.cuisine} · {r.address} · {r.openingHours}</PageTitle>
       {r.methods.length > 0 && r.acceptsEvents ? (
-        <div role="tablist" aria-label="Booking type" className="mb-6 inline-flex rounded-full border border-line bg-white p-1">
-          {([["order", "Meal pre-order"], ["event", "Event place"]] as const).map(([id, label]) => (
-            <button key={id} role="tab" type="button" aria-selected={(id === "event") === showEvent} onClick={() => setTab(id)}
-              className={`min-h-10 rounded-full px-4 text-sm font-bold ${(id === "event") === showEvent ? "bg-primary text-white" : "text-ink"}`}>{label}</button>
-          ))}
-        </div>
+        <Tabs value={showEvent ? "event" : "order"} onValueChange={(next) => setTab(next as "order" | "event")} className="mb-6">
+          <TabsList aria-label="Booking type" className="h-auto rounded-full border border-line bg-white p-1">
+            {([["order", "Meal pre-order"], ["event", "Event place"]] as const).map(([id, label]) => (
+              <TabsTrigger key={id} value={id} className="h-auto min-h-10 rounded-full px-4 font-bold text-ink data-[state=active]:bg-primary data-[state=active]:text-white">{label}</TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       ) : null}
       {showEvent ? <EventInquiry r={r} /> : r.methods.length === 0 ? (
         <>

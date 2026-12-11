@@ -12,6 +12,7 @@ import { TENANT } from "@/features/site/site-parts";
 import { useAction } from "./use-action";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 
 type Row = { label: string; number: string; verified: boolean };
 
@@ -42,7 +43,7 @@ function Form({ saved }: { saved: Row[] }) {
             {/* A new number was not called yet. */}
             <label className="text-sm font-semibold">Number<Input className="mt-1" type="tel" required maxLength={24} value={row.number} onChange={(event) => set(i, { number: event.target.value, verified: false })} /></label>
             <Button type="button" variant="outline" aria-label={`Remove ${row.label || "this number"}`} onClick={() => setRows(rows.filter((_, at) => at !== i))}><Trash2 size={16} aria-hidden /></Button>
-            <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" className="size-5" checked={row.verified} onChange={(event) => set(i, { verified: event.target.checked })} />I called this number and it is right</label>
+            <label className="flex items-center gap-2 text-sm sm:col-span-3"><Checkbox checked={row.verified} onCheckedChange={(checked) => set(i, { verified: checked === true })} />I called this number and it is right</label>
           </li>
         ))}
       </ul>

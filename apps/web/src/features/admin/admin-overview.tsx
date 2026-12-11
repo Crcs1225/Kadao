@@ -17,6 +17,7 @@ import { ReportDetailDialog, type AdminReport } from "./report-detail-dialog";
 import { Loading } from "@/components/ui/loading";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 
 type Section = "Driver Queue" | "Ride Rates" | "Incidents" | "Settings";
 const action = "inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-primary hover:bg-primary-soft";
@@ -169,9 +170,7 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
             </p>
             {capacity !== null ? (
               <>
-                <div role="progressbar" aria-label="Approved drivers on duty or on a trip" aria-valuenow={capacity} className="mt-5 h-2 overflow-hidden rounded-full bg-white/40">
-                  <div className="h-full rounded-full bg-white" style={{ width: `${capacity}%` }} />
-                </div>
+                <Progress value={capacity} aria-label="Approved drivers on duty or on a trip" className="mt-5 h-2 bg-white/40 [&>[data-slot=progress-indicator]]:bg-white" />
                 <p className="mt-2 text-xs font-bold">Platform capacity: {capacity}% of approved drivers active</p>
               </>
             ) : null}

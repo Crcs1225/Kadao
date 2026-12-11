@@ -11,13 +11,15 @@ import { fareCentavos } from "./money-input";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
-import { AdminTable, adminFilterPill, adminTableHeader, adminTableRows } from "./admin-table";
+import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Choice, Choices } from "@/components/ui/choices";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 type Status = "requested" | "approved" | "rejected";
 type Row = FunctionReturnType<typeof api.stayRefunds.queue>[number];
@@ -35,13 +37,13 @@ export function StayRefunds() {
   const [answer, setAnswer] = useState<{ r: Row; approve: boolean } | null>(null);
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 px-5 pt-5 sm:px-8">
+      <Choices value={String(status)} className="flex flex-wrap items-center gap-2 px-5 pt-5 sm:px-8">
         {(["requested", "approved", "rejected"] as const).map((s) => (
-          <button key={s} type="button" aria-pressed={status === s} className={adminFilterPill(status === s)} onClick={() => setStatus(s)}>
+          <Choice key={s} value={String(s)} onClick={() => setStatus(s)}>
             {{ requested: "Waiting for a decision", approved: "Approved", rejected: "Rejected" }[s]}
-          </button>
+          </Choice>
         ))}
-      </div>
+      </Choices>
       <p className="px-5 pt-3 text-sm text-muted sm:px-8">Call the guest and the place before deciding. Approving sends the whole payment back to how the guest paid and cancels the stay.</p>
       <AdminTable label="Stay refund requests" className="min-w-[60rem]">
         <TableHeader className={adminTableHeader}>
@@ -124,14 +126,13 @@ function DecideDialog({ r, approve, onClose }: { r: Row; approve: boolean; onClo
     <AdminDialog title={approve ? `Refund ${r.guest.name}` : "Reject the refund request"} pending={pending} onClose={onClose}>
       <div className="space-y-4">
         {approve ? (
-          <fieldset className="space-y-2">
-            <legend className="sr-only">How much goes back</legend>
+          <RadioGroup value={part ? "part" : "full"} onValueChange={(next) => setPart(next === "part")} aria-label="How much goes back" className="gap-2">
             <label className="flex items-start gap-3 text-sm text-ink">
-              <input type="radio" name="refund-kind" className="mt-1 accent-primary" checked={!part} onChange={() => setPart(false)} />
+              <RadioGroupItem value="full" className="mt-0.5" />
               <span><span className="font-semibold">Full refund: {pesoExact(total)}</span><span className="block text-muted">Deposit and Kadao&apos;s fee back to the guest&apos;s {r.payment ? METHOD[r.payment.method] : "payment method"}{r.payment?.creditApplied ? " (credit used comes back as credit)" : ""}.</span></span>
             </label>
             <label className="flex items-start gap-3 text-sm text-ink">
-              <input type="radio" name="refund-kind" className="mt-1 accent-primary" checked={part} onChange={() => setPart(true)} />
+              <RadioGroupItem value="part" className="mt-0.5" />
               <span><span className="font-semibold">Part of the deposit</span><span className="block text-muted">When the place&apos;s policy keeps some of it. The rest of the {pesoExact(deposit)} deposit goes to the place; Kadao keeps its fee.</span></span>
             </label>
             {part ? (
@@ -141,7 +142,7 @@ function DecideDialog({ r, approve, onClose }: { r: Row; approve: boolean; onClo
               </label>
             ) : null}
             <p className="text-sm text-muted">Either way the stay at {r.place.name} is cancelled, the room is free again and both sides are told.</p>
-          </fieldset>
+          </RadioGroup>
         ) : <p className="text-sm text-muted">The deposit stays with {r.place.name} and the stay goes ahead. The guest sees your reason.</p>}
         {error ? <Alert>{error}</Alert> : null}
         <label className="block text-sm font-semibold">

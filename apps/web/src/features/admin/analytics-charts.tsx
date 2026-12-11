@@ -5,6 +5,7 @@ import { DashboardHeading } from "@/components/ui/dashboard";
 
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 export const count = new Intl.NumberFormat("en-PH");
 const colors = ["var(--color-primary)", "var(--color-accent)", "var(--color-warning)", "var(--color-danger)", "var(--color-success)", "var(--color-pink)", "var(--color-muted)"];
@@ -48,9 +49,9 @@ export function BookingTrend({ days }: { days: Day[] }) {
       <div className="flex justify-between text-xs text-muted" aria-hidden="true">
         <span>{days[0]?.date}</span><span>{days.at(-1)?.date}</span>
       </div>
-      <details className="rounded-input border border-line">
-        <summary className="cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily booking counts</summary>
-        <div className="overflow-hidden rounded-b-input border-t border-line">
+      <Collapsible className="rounded-input border border-line">
+        <CollapsibleTrigger className="block w-full text-left cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily booking counts</CollapsibleTrigger>
+        <CollapsibleContent><div className="overflow-hidden rounded-b-input border-t border-line">
           <AdminTable label="Daily booking counts" className="tabular-nums">
             <TableHeader className={adminTableHeader}>
               <TableRow>
@@ -69,8 +70,8 @@ export function BookingTrend({ days }: { days: Day[] }) {
               ))}
             </TableBody>
           </AdminTable>
-        </div>
-      </details>
+        </div></CollapsibleContent>
+      </Collapsible>
     </>
   );
 }
@@ -189,9 +190,9 @@ export function SalesTrend({ days, format }: { days: SalesDay[]; format: Format 
       <div className="flex justify-between text-xs text-muted" aria-hidden="true">
         <span>{days[0]?.date}</span><span>{days.length > 1 ? days.at(-1)?.date : null}</span>
       </div>
-      <details className="rounded-input border border-line">
-        <summary className="cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily sales</summary>
-        <div className="overflow-hidden rounded-b-input border-t border-line">
+      <Collapsible className="rounded-input border border-line">
+        <CollapsibleTrigger className="block w-full text-left cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily sales</CollapsibleTrigger>
+        <CollapsibleContent><div className="overflow-hidden rounded-b-input border-t border-line">
           <AdminTable label="Daily sales" className="tabular-nums">
             <TableHeader className={adminTableHeader}>
               <TableRow>
@@ -212,8 +213,8 @@ export function SalesTrend({ days, format }: { days: SalesDay[]; format: Format 
               ))}
             </TableBody>
           </AdminTable>
-        </div>
-      </details>
+        </div></CollapsibleContent>
+      </Collapsible>
     </>
   );
 }

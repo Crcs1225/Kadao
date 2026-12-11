@@ -15,6 +15,7 @@ import { manilaToday } from "@/lib/format";
 import { PartnerFields, startValues } from "./partner-fields";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -90,7 +91,7 @@ export function ApplyForm({ kind, knownPhone, hasPhoto, initial, onSent }: { kin
         ))}
       </fieldset>
       <label className="flex items-start gap-3 rounded-2xl border border-line p-3 text-sm text-ink">
-        <input type="checkbox" className="mt-1" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+        <Checkbox className="mt-1" checked={agreed} onCheckedChange={(checked) => setAgreed(checked === true)} />
         <span>I agree: {form.terms}</span>
       </label>
       {error ? <ErrorNote>{error}</ErrorNote> : tried && !complete ? <ErrorNote>Some answers are missing. See the notes in red, and agree to the terms.</ErrorNote> : null}

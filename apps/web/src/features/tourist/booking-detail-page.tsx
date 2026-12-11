@@ -22,6 +22,7 @@ import { PageLoading } from "@/components/ui/loading";
 import { ChatToggle } from "@/features/chat/chat-panel";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const HERO: Record<string, { icon: typeof Search; tone: string; title: string; body: string }> = {
   pending_payment: { icon: CreditCard, tone: "text-warning", title: "Waiting for payment", body: "Pay to send your ride to drivers." },
@@ -260,7 +261,7 @@ export function BookingDetailPage() {
               ) : null}
               {(booking.status === "offering" || charterCancel) && (booking.payment?.method === "gcash" || booking.payment?.method === "maya") ? (
                 <label className="flex items-start gap-2 text-sm text-muted">
-                  <input type="checkbox" className="mt-1" checked={refundToCredit} onChange={(e) => setRefundToCredit(e.target.checked)} />
+                  <Checkbox className="mt-1" checked={refundToCredit} onCheckedChange={(checked) => setRefundToCredit(checked === true)} />
                   <span>If I cancel, keep the refund as Kadao credit instead of sending it back to my {booking.payment.method === "maya" ? "Maya" : "GCash"}.</span>
                 </label>
               ) : null}

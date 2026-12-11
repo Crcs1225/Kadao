@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
 type User = NonNullable<FunctionReturnType<typeof api.adminUsers.detail>>;
 type PersonalDetails = FunctionReturnType<typeof api.adminUsers.revealPersonalDetails>;
@@ -215,7 +216,13 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
   const [resetting, setResetting] = useState(false);
   return (
     <div className="space-y-5">
-      <Link href="/admin/users" className="inline-block text-sm font-semibold text-primary hover:underline">Back to users</Link>
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem><BreadcrumbLink asChild><Link href="/admin/users" className="font-semibold text-primary">Users</Link></BreadcrumbLink></BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem><BreadcrumbPage>{user?.name ?? "Account"}</BreadcrumbPage></BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
       {user === undefined ? <Loading label="Loading account…" /> : !user ? (
         <p className="text-sm text-muted">This account is unavailable.</p>
       ) : (

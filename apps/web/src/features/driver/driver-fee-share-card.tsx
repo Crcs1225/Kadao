@@ -8,6 +8,7 @@ import { errorText } from "@/lib/errors";
 import { manilaDate, manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const ACCOUNT_LABEL = { gcash: "GCash", maya: "Maya", bank: "Bank account" } as const;
 const STATE_LABEL = { due: "Due this payday", next_week: "Next payday", paid: "Paid" } as const;
@@ -30,17 +31,17 @@ export function DriverFeeShareCard() {
       </dl>
       <PayoutAccountForm account={data.account} holdUntil={data.accountOnHoldUntil} />
       {data.lines.length ? (
-        <details>
-          <summary className="cursor-pointer text-sm font-bold text-ink">Trips ({data.lines.length})</summary>
-          <ul className="mt-2 divide-y divide-line text-sm">
+        <Collapsible>
+          <CollapsibleTrigger className="block w-full text-left cursor-pointer text-sm font-bold text-ink">Trips ({data.lines.length})</CollapsibleTrigger>
+          <CollapsibleContent><ul className="mt-2 divide-y divide-line text-sm">
             {data.lines.map((l) => (
               <li key={l.bookingId} className="flex justify-between gap-3 py-2">
                 <span>{manilaDateTime(l.at)} · {KIND_LABEL[l.kind]} from {l.pickup}<span className="block text-xs text-muted">{STATE_LABEL[l.state]}</span></span>
                 <span className="font-semibold tabular-nums">{pesoExact(l.amount)}</span>
               </li>
             ))}
-          </ul>
-        </details>
+          </ul></CollapsibleContent>
+        </Collapsible>
       ) : null}
       {data.history.length ? (
         <div>

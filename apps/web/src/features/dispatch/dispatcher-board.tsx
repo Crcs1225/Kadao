@@ -16,6 +16,7 @@ import { manilaToday } from "@/lib/format";
 import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
 import { PageLoading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const pickupDateTime = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -77,7 +78,7 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
         </label>
       ) : (
         <label className="flex items-center gap-2 py-1">
-          <input type="checkbox" required checked={cashReceived} onChange={(event) => setCashReceived(event.target.checked)} />
+          <Checkbox required checked={cashReceived} onCheckedChange={(checked) => setCashReceived(checked === true)} />
           Driver received {formatPeso(cashOwed)} in cash
         </label>
       )}

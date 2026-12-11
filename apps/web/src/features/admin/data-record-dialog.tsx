@@ -19,6 +19,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export type TableInfo = FunctionReturnType<typeof api.data.tables>[number];
 type FieldInfo = NonNullable<TableInfo["fields"]>[number];
@@ -94,7 +95,7 @@ function FieldInput({ f, value, onChange }: { f: FieldInfo; value: string | bool
   const s = String(value);
   switch (f.type) {
     case "boolean":
-      return <input type="checkbox" className="size-5 accent-primary" checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
+      return <Checkbox checked={value === true} onCheckedChange={(checked) => onChange(checked === true)} />;
     case "text":
       return <Textarea className="h-28 py-2" value={s} onChange={(e) => onChange(e.target.value)} maxLength={f.max ?? 2000} />;
     case "stringList":

@@ -9,6 +9,7 @@ import { errorText } from "@/lib/errors";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 type Category = "restaurant" | "hotel" | "resort" | "transient" | "landmark";
 
@@ -19,9 +20,9 @@ export function RideCatalogForm() {
   const [saved, setSaved] = useState(false);
 
   return (
-    <details className="mb-5 rounded-card border border-line p-4">
-      <summary className="cursor-pointer font-bold text-ink">Add a ride place</summary>
-      <form className="mt-4 space-y-3" onSubmit={(event) => {
+    <Collapsible className="mb-5 rounded-card border border-line p-4">
+      <CollapsibleTrigger className="block w-full text-left cursor-pointer font-bold text-ink">Add a ride place</CollapsibleTrigger>
+      <CollapsibleContent><form className="mt-4 space-y-3" onSubmit={(event) => {
         event.preventDefault();
         if (pending) return;
         const form = event.currentTarget;
@@ -56,7 +57,7 @@ export function RideCatalogForm() {
         <Button type="submit" disabled={pending}>{pending ? "Saving..." : "Save place"}</Button>
         {saved && <p role="status" className="text-sm text-success">Place saved. You can now add a fare for it in a fare draft.</p>}
         {error && <Alert>{error}</Alert>}
-      </form>
-    </details>
+      </form></CollapsibleContent>
+    </Collapsible>
   );
 }

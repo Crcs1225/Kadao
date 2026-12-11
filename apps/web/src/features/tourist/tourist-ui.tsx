@@ -5,6 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Pill, type Tone } from "@/components/ui/console-ui";
 import { pesoExact } from "@/lib/format";
 import { useAutoLoad } from "@/components/ui/auto-load";
+import { Spinner } from "@/components/ui/spinner";
 
 /** Shared look of the tourist area: glass cards on cream, pill buttons, booking status labels. */
 
@@ -65,7 +66,7 @@ export function LoadOlder({
   return (
     <div ref={ref} className="mt-4 flex justify-center">
       <Button variant="outline" size="lg" disabled={status === "LoadingMore"} onClick={onLoad}>
-        {status === "LoadingMore" ? "Loading…" : label}
+        {status === "LoadingMore" ? <><Spinner />Loading…</> : label}
       </Button>
     </div>
   );

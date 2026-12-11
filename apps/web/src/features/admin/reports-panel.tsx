@@ -17,6 +17,7 @@ import { ReportDetailDialog, type AdminReport } from "./report-detail-dialog";
 import { Input } from "@/components/ui/input";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Choice, Choices } from "@/components/ui/choices";
 
 const statuses = ["all", "open", "resolved"] as const;
 
@@ -37,14 +38,14 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
       <div className="space-y-5 border-b border-line px-5 py-6 sm:px-8">
         <DashboardHeading title={title} icon={<ShieldAlert size={21} className="text-danger" aria-hidden="true" />} />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Report status" className="flex flex-wrap gap-2">
+          <Choices value={String(status)} aria-label="Report status" className="flex flex-wrap gap-2">
             {statuses.map((option) => (
-              <button key={option} type="button" aria-pressed={status === option} onClick={() => setStatus(option)}
+              <Choice plain key={option} value={String(option)} onClick={() => setStatus(option)}
                 className={`min-h-10 rounded-full px-4 text-sm font-bold capitalize ${status === option ? "bg-primary text-white" : "bg-primary-soft text-ink hover:bg-primary/20"}`}>
                 {option}
-              </button>
+              </Choice>
             ))}
-          </div>
+          </Choices>
           <label className="relative w-full sm:w-72">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
             <Input type="search" aria-label="Search reports" placeholder="Search reports…" value={search}

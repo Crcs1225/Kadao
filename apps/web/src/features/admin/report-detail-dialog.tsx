@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { DialogClose } from "@/components/ui/dialog";
 import { Modal, type ModalHandle } from "@/components/ui/modal";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export type AdminReport = NonNullable<FunctionReturnType<typeof api.admin.reportDetail>>;
 
@@ -99,7 +100,7 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
           ) : (
             <>
             <label className="flex items-start gap-2 text-sm font-semibold">
-              <input type="checkbox" className="mt-1 accent-primary" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+              <Checkbox className="mt-1" checked={confirmed} onCheckedChange={(checked) => setConfirmed(checked === true)} />
               <span>The complaint is true<span className="block text-xs font-normal text-muted">Counted as a confirmed complaint in the Weekly Report. The tourist does not see this.</span></span>
             </label>
             <label className="block text-sm font-bold">Reply to the tourist (optional)

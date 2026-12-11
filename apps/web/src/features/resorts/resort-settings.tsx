@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Tab = "business" | "payout" | "security";
 
@@ -25,10 +26,14 @@ export function ResortSettings() {
   if (data === undefined) return <PageLoading label="Loading settings..." />;
   return <div className="mx-auto max-w-[88rem] space-y-6">
     <PageHeader title="Settings" summary="Manage your business profile, payout details and account security." />
-    <div role="tablist" aria-label="Resort settings" className="flex flex-wrap gap-2 rounded-2xl border border-line bg-white p-2">
-      {([ ["business", "Business profile"], ["payout", "Payout details"], ["security", "Security"] ] as const).map(([id, label]) => <button type="button" key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-11 rounded-xl px-4 text-sm font-bold ${tab === id ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}>{label}</button>)}
-    </div>
-    <div role="tabpanel">{tab === "business" ? <BusinessProfile resort={data.resort} /> : tab === "payout" ? <PayoutDetails account={data.resort.payoutAccount} /> : <AccountSettings />}</div>
+    <Tabs value={tab} onValueChange={(next) => setTab(next as typeof tab)} className="gap-6">
+      <TabsList aria-label="Resort settings" className="h-auto w-full flex-wrap justify-start gap-2 rounded-2xl border border-line bg-white p-2 sm:w-fit">
+        {([ ["business", "Business profile"], ["payout", "Payout details"], ["security", "Security"] ] as const).map(([id, label]) => <TabsTrigger key={id} value={id} className="h-auto min-h-11 flex-none rounded-xl px-4 font-bold text-muted hover:bg-primary-soft hover:text-primary data-[state=active]:bg-primary data-[state=active]:text-white">{label}</TabsTrigger>)}
+      </TabsList>
+      <TabsContent value="business"><BusinessProfile resort={data.resort} /></TabsContent>
+      <TabsContent value="payout"><PayoutDetails account={data.resort.payoutAccount} /></TabsContent>
+      <TabsContent value="security"><AccountSettings /></TabsContent>
+    </Tabs>
   </div>;
 }
 

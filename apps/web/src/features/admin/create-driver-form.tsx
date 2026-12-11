@@ -11,6 +11,7 @@ import { useAction } from "./use-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export function CreateDriverForm() {
   const [open, setOpen] = useState(false);
@@ -93,7 +94,7 @@ function DriverAccountDialog({ onClose }: { onClose: () => void }) {
             <span className="text-xs font-normal text-muted">12–72 characters.</span>
           </label>
           <label className="flex items-center gap-2 text-sm font-semibold">
-            <input name="hasSmartphone" type="checkbox" defaultChecked />
+            <Checkbox name="hasSmartphone" defaultChecked />
             Driver has a smartphone
           </label>
         </fieldset>

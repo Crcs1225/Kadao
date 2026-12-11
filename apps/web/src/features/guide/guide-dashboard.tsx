@@ -16,6 +16,8 @@ import { PageLoading } from "@/components/ui/loading";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 type Dashboard = NonNullable<ReturnType<typeof useQuery<typeof api.guides.dashboard>>>;
 type Booking = Dashboard["requests"][number];
@@ -52,7 +54,7 @@ export function GuideDashboard() {
     <div className="mx-auto max-w-[88rem] space-y-6">
       <header className="grid min-w-0 overflow-hidden rounded-[2rem] border border-line bg-white shadow-soft lg:grid-cols-[1.25fr_1fr]">
         <div className="flex min-w-0 gap-4 p-5 sm:p-7">
-          <div className="grid size-16 shrink-0 place-items-center rounded-3xl bg-primary-soft text-2xl font-extrabold text-primary" aria-hidden>{d.name.trim()[0]}</div>
+          <Avatar aria-hidden className="size-16 shrink-0 rounded-3xl"><AvatarFallback className="rounded-3xl bg-primary-soft text-2xl font-extrabold text-primary">{d.name.trim()[0]}</AvatarFallback></Avatar>
           <div className="min-w-0">
             <h1 className="break-words text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{d.name}</h1>
             <p className="mt-1 text-sm font-semibold text-primary">{d.specialties.join(" / ") || "Local guide"}</p>
@@ -75,11 +77,11 @@ export function GuideDashboard() {
         <section className={`${card} space-y-2`}>
           <label className="flex cursor-pointer items-center justify-between gap-3">
             <span><span className="block text-xs font-semibold text-muted">Current visibility</span><span className="font-bold text-ink">{d.listed ? "Publicly online" : "Hidden from tourists"}</span></span>
-            <input type="checkbox" role="switch" aria-label="Show me to tourists" checked={d.visible} disabled={d.status !== "approved"}
-              onChange={(event) => {
+            <Switch aria-label="Show me to tourists" checked={d.visible} disabled={d.status !== "approved"}
+              onCheckedChange={(checked) => {
                 setError(null);
-                void updateProfile({ bio: d.bio, specialties: d.specialties, rates: d.rates, visible: event.target.checked }).catch((err: unknown) => setError(errorText(err)));
-              }} className="size-5 accent-primary" />
+                void updateProfile({ bio: d.bio, specialties: d.specialties, rates: d.rates, visible: checked === true }).catch((err: unknown) => setError(errorText(err)));
+              }} />
           </label>
         </section>
         <a href="#cert" className={`${card} flex items-center gap-3 hover:border-primary`}>

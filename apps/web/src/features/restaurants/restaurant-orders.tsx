@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { Choice, Choices } from "@/components/ui/choices";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.inboxPage>["page"][number];
 type EventRow = FunctionReturnType<typeof api.restaurantEvents.inboxPage>["page"][number];
@@ -58,11 +59,11 @@ function RestaurantOrdersContent() {
     <RestaurantClaims />
     <Section title="Pre-orders">
       <p className="mb-3 text-sm text-muted">Customers pay the whole order online; the money is held for you and released when you mark the order served (or no-show once cooking started). Move each order through preparing, cooking and ready: the customer sees every step and can cancel only until you start cooking. Declining or not answering in time refunds the customer in full.</p>
-      <div role="group" aria-label="Order status" className="mb-4 flex flex-wrap gap-2">
+      <Choices value={String(group)} aria-label="Order status" className="mb-4 flex flex-wrap gap-2">
         {GROUPS.map((g) => (
-          <Button key={g.id} type="button" aria-pressed={group === g.id} onClick={() => setGroup(g.id)} variant={group === g.id ? "default" : "outline"}>{g.label} ({count(g.id)})</Button>
+          <Choice key={g.id} value={String(g.id)} onClick={() => setGroup(g.id)}>{g.label} ({count(g.id)})</Choice>
         ))}
-      </div>
+      </Choices>
       {status === "LoadingFirstPage" ? <Loading /> : shown.length === 0 ? <p className="text-sm text-muted">No orders here.</p> : (
         <ul className="space-y-3">{shown.map((o) => <OrderCard key={o._id} o={o} />)}</ul>
       )}

@@ -17,7 +17,7 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 import { AdminDialog } from "./admin-dialog";
 import { StayRefunds } from "./stay-refunds";
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { AdminTable, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { fareCentavos } from "./money-input";
 import { useAction } from "./use-action";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Choice, Choices } from "@/components/ui/choices";
 
 type Tab = "sendBack" | "requests" | "stays" | "balances" | "cancelled" | "history";
 const TABS: { id: Tab; label: string }[] = [
@@ -87,13 +88,13 @@ export function RefundsPanel() {
       <Card as="section" className="overflow-hidden rounded-[2.5rem]" aria-label="Refunds and cash-outs">
         <div className="space-y-5 border-b border-line px-5 py-6 sm:px-8">
           <DashboardHeading title="Refunds and cash-outs" icon={<Undo2 className="text-primary" aria-hidden="true" />} />
-          <div role="group" aria-label="View" className="flex flex-wrap gap-2">
+          <Choices value={String(tab)} aria-label="View" className="flex flex-wrap gap-2">
             {TABS.map((t) => (
-              <button key={t.id} type="button" aria-pressed={tab === t.id} className={adminFilterPill(tab === t.id)} onClick={() => setTab(t.id)}>
+              <Choice key={t.id} value={String(t.id)} onClick={() => setTab(t.id)}>
                 {t.label}{t.id === "sendBack" && overview?.toSendBack ? ` (${overview.toSendBack})` : ""}{t.id === "requests" && overview?.openRequests ? ` (${overview.openRequests})` : ""}
-              </button>
+              </Choice>
             ))}
-          </div>
+          </Choices>
         </div>
         {tab === "sendBack" ? <SendBack /> : null}
         {tab === "requests" ? <Requests /> : null}
@@ -118,10 +119,10 @@ function SendBack() {
   const [sending, setSending] = useState<Transfer | null>(null);
   return (
     <>
-      <div role="group" aria-label="Show" className="flex flex-wrap gap-2 px-5 pt-5 sm:px-8">
-        <button type="button" aria-pressed={view === "waiting"} className={adminFilterPill(view === "waiting")} onClick={() => setView("waiting")}>Waiting</button>
-        <button type="button" aria-pressed={view === "sent"} className={adminFilterPill(view === "sent")} onClick={() => setView("sent")}>Sent</button>
-      </div>
+      <Choices value={String(view)} aria-label="Show" className="flex flex-wrap gap-2 px-5 pt-5 sm:px-8">
+        <Choice value={String("waiting")} onClick={() => setView("waiting")}>Waiting</Choice>
+        <Choice value={String("sent")} onClick={() => setView("sent")}>Sent</Choice>
+      </Choices>
       <AdminTable label="Refunds to send back" className="mt-4 min-w-[52rem]">
         <TableHeader className={adminTableHeader}>
           <TableRow>
@@ -436,10 +437,10 @@ function History() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 sm:px-8">
-        <div role="group" aria-label="Outcome" className="flex flex-wrap gap-2">
-          <button type="button" aria-pressed={status === "sent"} className={adminFilterPill(status === "sent")} onClick={() => setStatus("sent")}>Sent</button>
-          <button type="button" aria-pressed={status === "rejected"} className={adminFilterPill(status === "rejected")} onClick={() => setStatus("rejected")}>Declined</button>
-        </div>
+        <Choices value={String(status)} aria-label="Outcome" className="flex flex-wrap gap-2">
+          <Choice value={String("sent")} onClick={() => setStatus("sent")}>Sent</Choice>
+          <Choice value={String("rejected")} onClick={() => setStatus("rejected")}>Declined</Choice>
+        </Choices>
         <Button type="button" variant="outline" className="inline-flex items-center gap-2" disabled={exporting} onClick={() => void exportCsv()}>
           <Download size={16} aria-hidden /> {exporting ? "Preparing…" : "Export CSV"}
         </Button>

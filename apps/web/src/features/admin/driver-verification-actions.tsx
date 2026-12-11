@@ -12,6 +12,7 @@ import { Alert } from "@/components/ui/console-ui";
 import { useAction } from "./use-action";
 import { Button } from "@/components/ui/button";
 import { Modal, type ModalHandle } from "@/components/ui/modal";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Driver = {
   _id: Id<"drivers">;
@@ -34,9 +35,9 @@ export function DriverVerificationActions({ driver }: { driver: Driver }) {
   return (
     <>
       <div className="flex items-center justify-center gap-1">
-        <button type="button" className={`${iconButton} text-primary hover:bg-primary-soft`} aria-label={`Review ${name}`} title="Review driver" onClick={() => dialog.current?.showModal()}><Eye size={16} aria-hidden="true" /></button>
-        <button type="button" className={`${iconButton} text-success hover:bg-success-soft`} aria-label={`Approve ${name}`} title="Approve driver" disabled={pending} onClick={() => void run(() => setStatus({ driverId: driver._id, status: "approved" }))}><Check size={16} aria-hidden="true" /></button>
-        <button type="button" className={`${iconButton} text-danger hover:bg-danger-soft`} aria-label={`Reject ${name}`} title="Reject driver" disabled={pending} onClick={() => void run(() => setStatus({ driverId: driver._id, status: "rejected" }))}><X size={16} aria-hidden="true" /></button>
+        <Tooltip><TooltipTrigger asChild><button type="button" className={`${iconButton} text-primary hover:bg-primary-soft`} aria-label={`Review ${name}`} onClick={() => dialog.current?.showModal()}><Eye size={16} aria-hidden="true" /></button></TooltipTrigger><TooltipContent>Review driver</TooltipContent></Tooltip>
+        <Tooltip><TooltipTrigger asChild><button type="button" className={`${iconButton} text-success hover:bg-success-soft`} aria-label={`Approve ${name}`} disabled={pending} onClick={() => void run(() => setStatus({ driverId: driver._id, status: "approved" }))}><Check size={16} aria-hidden="true" /></button></TooltipTrigger><TooltipContent>Approve driver</TooltipContent></Tooltip>
+        <Tooltip><TooltipTrigger asChild><button type="button" className={`${iconButton} text-danger hover:bg-danger-soft`} aria-label={`Reject ${name}`} disabled={pending} onClick={() => void run(() => setStatus({ driverId: driver._id, status: "rejected" }))}><X size={16} aria-hidden="true" /></button></TooltipTrigger><TooltipContent>Reject driver</TooltipContent></Tooltip>
       </div>
       {error ? <Alert>{error}</Alert> : null}
       <Modal title={`Verification details for ${name}`} ref={dialog} className="max-w-[26rem]">

@@ -15,6 +15,7 @@ import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Choice, Choices } from "@/components/ui/choices";
 
 type Application = FunctionReturnType<typeof api.partners.page>["page"][number];
 type Status = "submitted" | "approved" | "rejected";
@@ -27,9 +28,9 @@ export function ApplicationsPanel() {
   const [answer, setAnswer] = useState<{ row: Application; approve: boolean } | null>(null);
   return (
     <div className="space-y-5">
-      <div role="group" aria-label="Show applications" className="flex flex-wrap gap-2">
-        {TABS.map((t) => <Button key={t.id} type="button" aria-pressed={tab === t.id} variant={tab === t.id ? "default" : "outline"} onClick={() => setTab(t.id)}>{t.label}</Button>)}
-      </div>
+      <Choices value={String(tab)} aria-label="Show applications" className="flex flex-wrap gap-2">
+        {TABS.map((t) => <Choice key={t.id} value={String(t.id)} onClick={() => setTab(t.id)}>{t.label}</Choice>)}
+      </Choices>
       {!rows.length ? <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">{status === "LoadingFirstPage" ? "Loading applications…" : tab === "submitted" ? "Nothing to check." : "None yet."}</p> : null}
       <ul className="space-y-4">{rows.map((a) => <ApplicationCard key={a._id} a={a} onAnswer={(approve) => setAnswer({ row: a, approve })} />)}</ul>
       <AdminLoadMore status={status} loadMore={loadMore} label="applications" />
