@@ -66,7 +66,7 @@ describe("seed + catalog", () => {
     await expect(tourist.mutation(api.restaurantOrders.create, { restaurantId: restaurant._id, date: onDate, time: "12:00", pax: 2, items: [], note: "" })).rejects.toThrow(/service_coming_soon/);
     await expect(tourist.mutation(api.restaurantEvents.request, { restaurantId: restaurant._id, date: onDate, time: "12:00", guests: 8, occasion: "Birthday", message: "" })).rejects.toThrow(/service_coming_soon/);
     await expect(tourist.mutation(api.guides.request, { guideId: guide._id, date: onDate, startTime: "09:00", groupSize: 2, request: { kind: "fullDay" }, note: "" })).rejects.toThrow(/service_coming_soon/);
-    await expect(tourist.mutation(api.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null })).rejects.toThrow(/service_coming_soon/);
+    await expect(tourist.mutation(internal.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null })).rejects.toThrow(/service_coming_soon/);
   });
   it("returns an unavailable listing for malformed IDs and IDs from other tables", async () => {
     const t = await seeded();

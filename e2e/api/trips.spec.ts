@@ -8,7 +8,7 @@ import { freeRoom } from "../lib/stays";
 /**
  * A trip from booking to the end, with a demo driver: the booking is offered to the driver line, the
  * driver accepts, starts it with the tourist's trip code and ends it. Two kinds that are dispatched at
- * once: a tour package (cash to the driver) and a resort pick-up (a private ride paid by the resort).
+ * once: a resort pick-up (a private ride paid by the resort). Also a suggested route booked as a day ride.
  */
 
 const DRIVER = "driver01";
@@ -76,22 +76,20 @@ test.describe("trips (tourist + driver)", () => {
     await driver?.mutation(api.dispatch.checkOut, {}).catch(() => undefined);
   });
 
-  test("a tour package goes to a driver; overtime the tourist accepts is added to the cash", async () => {
-    const tours = await tourist.query(api.catalog.tours, { tenantSlug: TENANT });
-    expect(tours.length).toBeGreaterThan(0);
-    const bookingId = await tourist.mutation(api.tours.book, { tourId: tours[0]!._id, pickup: "Terminal", pickupAt: null });
+  test("a suggested route is booked as a day ride, with its stops for the driver", async () => {
+    const routes = await tourist.query(api.catalog.tours, { tenantSlug: TENANT });
+    test.skip(routes.length === 0, "No suggested routes on staging");
+    const route = routes[0]!;
+    const ride = { vehicle: "tricycle" as const, tripType: route.trip, from: "terminal" };
+    const q = await tourist.query(api.rideRates.quote, { tenantSlug: TENANT, ...ride });
+    if (!q || "unavailable" in q) throw new Error("No day-ride price on staging");
+    // Two days ahead at a random minute, so reruns do not clash in a driver's calendar.
+    const pickupAt = Date.now() + 2 * 86_400_000 + Math.floor(Math.random() * 6 * 60) * 60_000;
+    const bookingId = await tourist.mutation(api.bookings.createCharter, { ...ride, pickupAt, routeId: route._id, expected: { rateVersion: q.rateVersion, settingsVersion: q.settingsVersion, total: q.total }, idempotencyKey: retryKey("e2e-route") });
     try {
-      await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "maya", idempotencyKey: retryKey("e2e-tour") });
-      const offer = await acceptAndStart(driver, tourist, bookingId);
-      expect(offer).toMatchObject({ rotation: "tour", kind: "tour" });
-      await driver.mutation(api.tours.proposeOvertime, { bookingId, minutesPastCutoff: 61, extraStop: null });
-      const overtime = (await tourist.query(api.bookings.get, { bookingId })).overtime;
-      expect(overtime).toMatchObject({ status: "proposed" });
-      await tourist.mutation(api.tours.respondOvertime, { bookingId, proposedAt: overtime!.proposedAt, accept: true });
-      expect(await finish(driver, tourist, bookingId)).toBe(tours[0]!.price + overtime!.amount);
+      expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ kind: "ride", charter: { tripType: route.trip }, route: { name: route.name, stops: route.stopNames } });
     } finally {
-      const booking = await tourist.query(api.bookings.get, { bookingId }).catch(() => null);
-      if (booking && (booking.status === "pending_payment" || booking.status === "offering")) await tourist.mutation(api.bookings.cancel, { bookingId, refundTo: "method" }).catch(() => undefined);
+      await tourist.mutation(api.bookings.cancel, { bookingId, refundTo: "method" }).catch(() => undefined);
     }
   });
 

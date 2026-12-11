@@ -58,7 +58,7 @@ describe("D-07 tours and overtime", () => {
     const driver = await driverOnDuty(t);
     const tours = await tourist.query(api.catalog.tours, { tenantSlug: "bolinao" });
     const tour = tours.find((x) => x.name === "Sunset & Sand Coastal Trail")!;
-    const bookingId = await tourist.mutation(api.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null });
+    const bookingId = await tourist.mutation(internal.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "maya" });
     await acceptAndStart(t, driver, tourist, bookingId);
     return { t, tourist, driver, bookingId, tour };
@@ -69,7 +69,7 @@ describe("D-07 tours and overtime", () => {
     const tourist = await signInAs(t, "tourist");
     const driver = await driverOnDuty(t);
     const tour = (await tourist.query(api.catalog.tours, { tenantSlug: "bolinao" }))[0]!;
-    const bookingId = await tourist.mutation(api.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null });
+    const bookingId = await tourist.mutation(internal.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null });
     const booking = await tourist.query(api.bookings.get, { bookingId });
     expect(booking).toMatchObject({ kind: "tour", quote: { fare: tour.price, bookingFee: pesos(100), total: tour.price + pesos(100) }, tour: { cutoffTime: "17:00" } });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
@@ -594,7 +594,7 @@ describe("week-3 review fixes", () => {
     const tourist = await signInAs(t, "tourist");
     const driver = await driverOnDuty(t);
     const tour = (await tourist.query(api.catalog.tours, { tenantSlug: "bolinao" })).find((x) => x.name === "Sunset & Sand Coastal Trail")!;
-    const bookingId = await tourist.mutation(api.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null });
+    const bookingId = await tourist.mutation(internal.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
     await acceptAndStart(t, driver, tourist, bookingId);
     return { t, tourist, driver, bookingId };
@@ -750,7 +750,7 @@ describe("week-3 second review fixes", () => {
     const tourist = await signInAs(t, "tourist");
     const driver = await driverOnDuty(t);
     const tour = (await tourist.query(api.catalog.tours, { tenantSlug: "bolinao" })).find((x) => x.name === "Sunset & Sand Coastal Trail")!;
-    const bookingId = await tourist.mutation(api.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null });
+    const bookingId = await tourist.mutation(internal.tours.book, { tourId: tour._id, pickup: "Terminal", pickupAt: null });
     await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
     await acceptAndStart(t, driver, tourist, bookingId);
     await driver.mutation(api.tours.proposeOvertime, { bookingId, minutesPastCutoff: 30, extraStop: null });

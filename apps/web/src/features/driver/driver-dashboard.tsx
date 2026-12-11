@@ -405,6 +405,7 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
         <MapPin size={16} className="text-danger" aria-hidden /> {trip.destinationName}
       </p>
       {trip.tour ? <p className="mt-1 text-sm text-muted">Stops: {trip.tour.stops.join(", ")} · back by {trip.tour.cutoffTime}</p> : null}
+      {trip.route ? <p className="mt-1 text-sm text-muted">Suggested route: {trip.route.stops.join(" → ")}</p> : null}
       {trip.charter ? (
         <p className="mt-1 text-sm text-muted">
           Private {TRIP_LABEL[trip.charter.tripType].toLowerCase()}{trip.charter.pickupAt ? ` · pickup ${manilaDateTime(trip.charter.pickupAt)}` : ""}{trip.charter.returnAt ? ` · way back ${manilaDateTime(trip.charter.returnAt)}` : ""}{trip.charter.hours ? ` · ${trip.charter.hours} hours` : ""}. No other passengers.

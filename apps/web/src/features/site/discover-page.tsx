@@ -1,7 +1,8 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { formatPeso } from "@kadao/core";
+import { formatPeso, TRIP_LABEL } from "@kadao/core";
+import Link from "next/link";
 import { useQuery } from "convex/react";
 import { Clock, Droplets, Landmark, Mountain, Store, Ticket, Timer, Waves, type LucideIcon } from "lucide-react";
 
@@ -18,13 +19,13 @@ const CATEGORY: Record<string, { icon: LucideIcon; label: string; tint: string }
   town: { icon: Store, label: "Town", tint: "from-pink to-[#fbcfe8]" },
 };
 
-/** Public Discover page: spots with the price of a private ride to each, and the tour packages. */
+/** Public Discover page: spots with the price of a private ride to each, and the suggested day-ride routes. */
 export function DiscoverPage() {
   const onDate = manilaToday();
   const spots = useQuery(api.catalog.spots, { tenantSlug: TENANT });
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug: TENANT });
   const prices = useQuery(api.rideRates.priceList, launch?.services?.rides !== false ? { tenantSlug: TENANT } : "skip");
-  const tours = useQuery(api.catalog.tours, launch?.settingsReady && launch.services?.tours !== false ? { tenantSlug: TENANT, onDate } : "skip");
+  const tours = useQuery(api.catalog.tours, launch?.settingsReady && launch.services?.rides !== false ? { tenantSlug: TENANT, onDate } : "skip");
   const fareOf = new Map(prices?.prices.map((p) => [p.id, p.fare]));
 
   return (
@@ -76,15 +77,15 @@ export function DiscoverPage() {
         )}
       </Band>
 
-      <Band id="tours" tint="bg-transparent" title="Tour packages" intro="A driver takes you around the stops in one trip. The package price is cash to the driver; the tour service fee is paid online.">
-        {launch?.services?.tours === false ? (
-          <p className="text-sm text-muted">Tours are coming soon.</p>
+      <Band id="tours" tint="bg-transparent" title="Suggested routes" intro="Book a tricycle by the half or whole day and your driver takes you around these stops. The day ride is paid online, at Kadao's set price.">
+        {launch?.services?.rides === false ? (
+          <p className="text-sm text-muted">Day rides are coming soon.</p>
         ) : launch?.settingsReady === false ? (
-          <p className="text-sm text-muted">Tour prices and booking details are being prepared.</p>
+          <p className="text-sm text-muted">Ride prices and booking details are being prepared.</p>
         ) : tours === undefined ? (
-          <Loading label="Loading tours…" />
+          <Loading label="Loading routes…" />
         ) : tours.length === 0 ? (
-          <p className="text-sm text-muted">No tour packages are listed yet.</p>
+          <p className="text-sm text-muted">No suggested routes are listed yet.</p>
         ) : (
           <ul className="grid gap-6 lg:grid-cols-3">
             {tours.map((t) => (
@@ -104,20 +105,11 @@ export function DiscoverPage() {
                     </li>
                   ))}
                 </ol>
-                <div className="mt-6 grid grid-cols-2 gap-3 text-sm">
-                  <div className="rounded-2xl bg-white p-3">
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-muted">Package · cash</p>
-                    <p className="mt-1 text-lg font-extrabold text-primary">{formatPeso(t.price)}</p>
-                  </div>
-                  <div className="rounded-2xl bg-white p-3">
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-muted">Service fee · online</p>
-                    <p className="mt-1 text-lg font-extrabold text-ink">{formatPeso(t.serviceFee)}</p>
-                  </div>
-                </div>
-                <p className="mt-4 flex items-start gap-2 text-xs text-muted">
+                <p className="mt-6 flex items-start gap-2 text-sm text-muted">
                   <Ticket size={14} className="mt-0.5 shrink-0" aria-hidden />
-                  Tours end by {t.cutoffTime}. Extra time is {formatPeso(t.overtimePerHour)} per started hour, only if you confirm it in the app.
+                  Fits a {TRIP_LABEL[t.trip].toLowerCase()} ride{prices ? ` by ${prices.vehicle}: ${formatPeso(t.trip === "half_day" ? prices.halfDay : prices.wholeDay)}, paid online` : ""}.
                 </p>
+                <Link href={`/dashboard/book?trip=${t.trip}&route=${t._id}`} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-bold text-white">Book this route</Link>
               </li>
             ))}
           </ul>

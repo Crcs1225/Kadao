@@ -52,6 +52,7 @@ import type * as lib_refundTransfer from "../lib/refundTransfer.js";
 import type * as lib_reliability from "../lib/reliability.js";
 import type * as lib_resortPickup from "../lib/resortPickup.js";
 import type * as lib_rideRoutes from "../lib/rideRoutes.js";
+import type * as lib_routes from "../lib/routes.js";
 import type * as lib_stayInventory from "../lib/stayInventory.js";
 import type * as lib_stays from "../lib/stays.js";
 import type * as lib_tenant from "../lib/tenant.js";
@@ -143,6 +144,7 @@ declare const fullApi: ApiFromModules<{
   "lib/reliability": typeof lib_reliability;
   "lib/resortPickup": typeof lib_resortPickup;
   "lib/rideRoutes": typeof lib_rideRoutes;
+  "lib/routes": typeof lib_routes;
   "lib/stayInventory": typeof lib_stayInventory;
   "lib/stays": typeof lib_stays;
   "lib/tenant": typeof lib_tenant;

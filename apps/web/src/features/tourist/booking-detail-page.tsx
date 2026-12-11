@@ -204,6 +204,12 @@ export function BookingDetailPage() {
                 <dt className="text-xs font-bold uppercase tracking-widest text-muted">{booking.kind === "tour" ? "Tour" : "Destination"}</dt>
                 <dd className="font-semibold text-ink">{booking.destinationName}</dd>
               </div>
+              {booking.route ? (
+                <div className="sm:col-span-2">
+                  <dt className="text-xs font-bold uppercase tracking-widest text-muted">Suggested route</dt>
+                  <dd className="font-semibold text-ink">{booking.route.stops.join(" → ")}</dd>
+                </div>
+              ) : null}
               {booking.tour ? (
                 <div>
                   <dt className="text-xs font-bold uppercase tracking-widest text-muted">Back by</dt>

@@ -1,7 +1,7 @@
 import { formatPeso, overtimeCharge } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
-import { mutation } from "./_generated/server";
+import { internalMutation, mutation } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
 import { notify } from "./lib/booking";
 import { assertUnpaidLimit, cleanPickup, pickupDayFor, dispatchAreaFor, uniqueTripCode } from "./lib/bookingRules";
@@ -13,8 +13,10 @@ import { requireInTown } from "./lib/town";
 /**
  * D-07: book a tour package. The package price is cash to the driver; the tour service fee is paid
  * online. The booking is offered through the tour rotation (separate line from rides).
+ * Retired 2026-12-11: packages are no longer sold; they are suggested routes for half-day and whole-day rides
+ * (bookings.createCharter with routeId). Kept internal for the tests of tours booked before.
  */
-export const book = mutation({
+export const book = internalMutation({
   args: { tourId: v.id("tours"), pickup: v.string(), pickupAt: v.union(v.number(), v.null()) },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");

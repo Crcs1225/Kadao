@@ -24,6 +24,8 @@ import { manualPaymentWaiting } from "./lib/manualPayment";
 import { DAY_MS, localDate } from "./lib/time";
 import { notifyActiveRoles } from "./lib/notify";
 import { driverToReport, REPORT_CATEGORIES } from "./safety";
+import { requireInTown } from "./lib/town";
+import { routeView } from "./lib/routes";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
   const me = await requireProfile(ctx);
@@ -172,6 +174,8 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
     expected: v.object({ rateVersion: v.number(), settingsVersion: v.number(), total: v.number() }),
     /** A driver the tourist rode with before (pastDrivers), asked first. */
     requestDriverId: v.optional(v.id("drivers")),
+    /** A suggested route (a former tour package) for a half-day or whole-day ride: the driver sees its stops. */
+    routeId: v.optional(v.id("tours")),
   },
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
@@ -204,6 +208,11 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
     if (!me.phone) throw new ConvexError({ code: "phone_required" });
     const terminal = await dispatchAreaFor(ctx, tenant._id);
     const timed = args.tripType === "half_day" || args.tripType === "whole_day";
+    const route = args.routeId !== undefined ? await ctx.db.get("tours", args.routeId) : null;
+    if (args.routeId !== undefined) {
+      requireInTown(route, me, "unknown_tour");
+      if (!timed) throw new ConvexError({ code: "route_needs_day_ride" });
+    }
     return await ctx.db.insert("bookings", {
       tenantId: tenant._id,
       touristId: me._id,
@@ -213,11 +222,11 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
       pickup: origin.name,
       pickupPlace: origin.id,
       ...(origin.location ? { pickupLocation: origin.location } : {}),
-      dropoffName: destination?.name ?? (timed ? `${TRIP_LABEL[args.tripType]} from ${origin.name}` : origin.name),
+      dropoffName: destination?.name ?? (route ? `${TRIP_LABEL[args.tripType]}: ${route.name}` : timed ? `${TRIP_LABEL[args.tripType]} from ${origin.name}` : origin.name),
       ...(destination?.location ? { dropoffLocation: destination.location } : {}),
       pickupAt: args.pickupAt,
       destinationSlug: destination?.id ?? null,
-      tourId: null,
+      tourId: route?._id ?? null,
       ...charterBookingFields(priced, { vehicle: args.vehicle, tripType: args.tripType, returnAt }),
       driverId: null,
       ...(args.requestDriverId !== undefined ? { requestedDriverId: args.requestDriverId } : {}),
@@ -607,7 +616,9 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     quote: b.quote,
     tripCode: b.tripCode,
     driver,
-    tour: tour ? { _id: tour._id, stops: tour.stops, durationHours: tour.durationHours, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, returnFee: tour.returnFee } : null,
+    /** A suggested route booked as a day ride (tourId on a ride): its stops, for the tourist and the driver. */
+    route: tour && b.kind === "ride" ? await routeView(ctx, tour) : null,
+    tour: tour && b.kind === "tour" ? { _id: tour._id, stops: tour.stops, durationHours: tour.durationHours, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, returnFee: tour.returnFee } : null,
     overtime: b.overtime ?? null,
     extras: b.extras ?? null,
     requestedByResort: b.requestedByResortId !== undefined,
