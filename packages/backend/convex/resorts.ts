@@ -13,7 +13,7 @@ import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, PUB
 import { DAY_MS, localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
 import { openStayRefund } from "./stayRefunds";
-import { changePayoutAccount } from "./lib/payoutAccount";
+import { asBusiness, changePayoutAccount } from "./lib/payoutAccount";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { charterBookingFields, firstBookableVehicle, priceCharter, rateCardFor } from "./rideRates";
 import { terminalPlace } from "./lib/rideRoutes";
@@ -247,7 +247,7 @@ export const setPayoutAccount = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { me, resort } = await ownResort(ctx);
-    await changePayoutAccount(ctx, me, { kind: "resort", doc: resort }, args);
+    await changePayoutAccount(ctx, me, await asBusiness(ctx, { kind: "resort", doc: resort }), args);
     return null;
   },
 });

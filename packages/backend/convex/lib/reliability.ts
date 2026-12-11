@@ -13,7 +13,7 @@ export async function recentStrikes(ctx: QueryCtx, partnerId: Partner["id"], now
   const rows = await ctx.db.query("partnerStrikes")
     .withIndex("by_partnerId_and_occurredAt", (q) => q.eq("partner.id", partnerId).gte("occurredAt", now - PARTNER_STRIKES.days * DAY))
     .take(50);
-  return rows.length;
+  return rows.filter((r) => !r.excused).length;
 }
 
 /** Records a strike; from the threshold on, every new one alerts the admins to review the partner. */

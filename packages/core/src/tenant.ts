@@ -114,6 +114,8 @@ export interface TenantConfig {
   guides: {
     /** Hours to pay Kadao's fee after the guide accepts (never later than the tour's start). */
     payWithinHours: number;
+    /** Of Kadao's fee kept on a late tourist cancellation, the percent paid to the guide for the day they kept free (decided 2026-12-11). */
+    lateCancelGuidePercent: number;
     bookAheadDays: number;
     maxGroup: number;
   };
@@ -136,7 +138,7 @@ export const OPS_DEFAULTS = {
     claimWindowHours: 48, claimAnswerHours: 48, claimEscalateHours: 168, inPersonConfirmHours: 72,
   },
   stays: { settleDays: 2, payWithinHours: 24 },
-  guides: { bookAheadDays: 60, maxGroup: 20, payWithinHours: 24 },
+  guides: { bookAheadDays: 60, maxGroup: 20, payWithinHours: 24, lateCancelGuidePercent: 100 },
   refunds: { cashOutsBeforeFlag: 2 },
   /** Fees added after the first schedules: none (QR payments confirmed by hand cost nothing). */
   fees: { rideCommissionBps: 0, gatewayFeeBps: 0, gatewayFixedFee: 0, guideFee: 2000, stayFeeBps: 0, restaurantOrderFeeBps: 0, eventFeeBps: 0, guideFeeBps: 0 },

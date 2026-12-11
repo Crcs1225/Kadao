@@ -1,4 +1,4 @@
-import { guideFeeComesBack, manilaInstant } from "@kadao/core";
+import { formatPesoExact, guideFeeComesBack, manilaInstant } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -9,6 +9,7 @@ import { chargeWithSplit, refundInFull, refundSentence, releaseToBusiness, type 
 import { idempotentMutation } from "./lib/idempotency";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { notifyBooking } from "./lib/notifications";
+import { settingsInForce } from "./lib/tenant";
 
 /**
  * Kadao's fee on a guided tour (decided 2026-12-11): once the guide accepts, the tourist pays it online within the
@@ -111,6 +112,13 @@ export async function settleOnCancel(ctx: MutationCtx, b: Doc<"guideBookings">, 
   const charge = await ctx.db.get("gatewayCharges", b.chargeId);
   if (charge?.status !== "held") return "";
   if (by === "guide" || guideFeeComesBack(startOf(b), Date.now())) return ` ${refundSentence(await refundInFull(ctx, b.chargeId))}`;
+  // Late: the fee is not refunded. The guide kept the day free, so their share of it is paid out to them (decided 2026-12-11).
+  const tenant = await ctx.db.get("tenants", b.tenantId);
+  const percent = tenant ? (await settingsInForce(ctx, tenant, b.date)).config.guides.lateCancelGuidePercent : 0;
+  const share = Math.floor((charge.kadaoFee * percent) / 100);
+  if (share > 0) await ctx.db.patch("gatewayCharges", charge._id, { businessShare: charge.businessShare + share, kadaoFee: charge.kadaoFee - share });
   await releaseToBusiness(ctx, b.chargeId);
-  return " Kadao keeps its fee: the tour was cancelled less than 24 hours before it.";
+  const guide = await ctx.db.get("guides", b.guideId);
+  if (guide && share > 0) await notifyBooking(ctx, b.tenantId, guide.profileId, "Late cancellation: you get a share", `The tourist cancelled ${b.date} less than 24 hours before. ${formatPesoExact(share)} of Kadao's fee will be paid out to you. Add your payout account under Payouts.`);
+  return " The fee is not refunded: the tour was cancelled less than 24 hours before it, and it goes to the guide for the day they kept free.";
 }

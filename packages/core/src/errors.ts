@@ -324,6 +324,7 @@ const MESSAGES: Record<string, string> = {
   stay_room_limit: "This property has reached its room offer limit.",
   stay_room_units_reserved: "Confirmed stays already need more units than the new inventory.",
   stay_sold_out: "This room type is full for one or more nights.",
+  strike_not_found: "That strike was not found.",
   suspended: "Your account is suspended. Write to support@kadao.app.",
   table_read_only: "This table is read-only here. Change it on its own admin page.",
   tenant_already_initialized: "This town is already set up.",
