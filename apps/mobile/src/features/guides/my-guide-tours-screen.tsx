@@ -9,7 +9,7 @@ import { View } from 'react-native';
 
 import { Badge, Button, Card, Chip, EmptyState, ErrorText, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
-import { clockLabel, manilaToday, whenLabel } from '@/lib/time';
+import { clockLabel, whenLabel } from '@/lib/time';
 
 type Booking = FunctionReturnType<typeof api.guides.touristHistory>['page'][number];
 type Filter = 'all' | Booking['status'];
@@ -51,7 +51,7 @@ function TourCard({ b }: { b: Booking }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const s = STATUS[b.status];
-  const canCancel = (b.status === 'requested' || b.status === 'accepted') && b.date >= manilaToday();
+  const canCancel = b.canCancel;
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);

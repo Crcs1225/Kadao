@@ -135,7 +135,7 @@ export function RestaurantEventPage() {
   const [error, setError] = useState<string | null>(null);
   if (e === undefined) return <PageLoading />;
   const st = EVENT_STATUS[e.status] ?? EVENT_STATUS.requested!;
-  const canCancel = (e.status === "requested" || e.status === "accepted") && !e.payment && !e.completedAt;
+  const canCancel = e.canCancel;
   return (
     <div className="mx-auto max-w-3xl">
       <Link href="/dashboard/bookings?type=event" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-primary"><ArrowLeft size={16} aria-hidden /> Your event inquiries</Link>

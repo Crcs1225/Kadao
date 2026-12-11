@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { pesos } from "./money";
-import { canCloseOrder, canRecordNoShow, canStartCooking, customerCanCancelOrder, inServiceArea, priceStay, DEFAULT_FULFILLMENT, menuItemOrderable, menuItemProblems, nextOrderPhase, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "./restaurants";
+import { canCloseOrder, canRecordNoShow, canStartCooking, inServiceArea, priceStay, DEFAULT_FULFILLMENT, menuItemOrderable, menuItemProblems, nextOrderPhase, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "./restaurants";
 
 const item = { name: "Grilled bangus", description: "Milkfish with garlic rice", category: "Mains", price: pesos(280), serves: 1 };
 
@@ -58,8 +58,6 @@ describe("order phases", () => {
     expect(nextOrderPhase("requested", "pickup")).toBeNull();
   });
   it("lets the customer cancel until cooking; no-show only once the food is cooking", () => {
-    expect(customerCanCancelOrder("preparing")).toBe(true);
-    expect(customerCanCancelOrder("cooking")).toBe(false);
     expect(canCloseOrder("preparing", "no_show", "pickup")).toBe(false);
     expect(canCloseOrder("cooking", "no_show", "dine_in")).toBe(true);
     expect(canCloseOrder("cooking", "served", "pickup")).toBe(false);

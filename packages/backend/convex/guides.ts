@@ -1,4 +1,4 @@
-import { answerBy, certificateValid, guideListable, GuideOptionUnavailableError, quoteGuide, validRates } from "@kadao/core";
+import { answerBy, certificateValid, customerMayCancel, guideListable, GuideOptionUnavailableError, manilaInstant, partnerMayCancel, quoteGuide, validRates } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -33,7 +33,7 @@ function isCalendarDate(d: string) {
 }
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
-const startInstant = (date: string, time: string) => Date.parse(`${date}T${time}:00+08:00`);
+const startInstant = manilaInstant;
 
 /** A date guides and tourists may plan for: from today to `guides.bookAheadDays` ahead (tenant setting). */
 async function assertPlanningDate(ctx: QueryCtx, tenantId: Id<"tenants">, date: string) {
@@ -218,7 +218,8 @@ async function presentTouristBooking(ctx: QueryCtx, booking: Doc<"guideBookings"
     _id: booking._id, guideId: booking.guideId, guideName: profile?.name ?? "Guide",
     date: booking.date, startTime: booking.startTime, groupSize: booking.groupSize,
     request: booking.request, quote: booking.quote, note: booking.note, status: booking.status,
-    itinerary: booking.itinerary ?? null, closed: booking.closed ?? null, answerBy: requestDeadline(booking), myRating: review?.rating ?? null,
+    itinerary: booking.itinerary ?? null, closed: booking.closed ?? null, answerBy: requestDeadline(booking),
+    canCancel: customerMayCancel.guide({ status: booking.status, date: booking.date, startsAt: startInstant(booking.date, booking.startTime) }, Date.now(), localDate(Date.now())), myRating: review?.rating ?? null,
   };
 }
 
@@ -265,9 +266,8 @@ export const cancel = mutation({
     const me = await requirePermission(ctx, "booking:create");
     const b = await ctx.db.get("guideBookings", args.guideBookingId);
     if (!b || b.touristId !== me._id) throw new ConvexError({ code: "booking_not_found" });
-    if ((b.status !== "requested" && b.status !== "accepted") || b.date < localDate(Date.now())) throw new ConvexError({ code: "cannot_cancel", status: b.status });
-    // Once the tour has started, the guide closes it (and is paid).
-    if (b.status === "accepted" && startInstant(b.date, b.startTime) <= Date.now()) throw new ConvexError({ code: "cannot_cancel", status: b.status });
+    // Once the tour has started, the guide closes it (and is paid). The rules are in core cancellation.ts.
+    if (!customerMayCancel.guide({ status: b.status, date: b.date, startsAt: startInstant(b.date, b.startTime) }, Date.now(), localDate(Date.now()))) throw new ConvexError({ code: "cannot_cancel", status: b.status });
     await ctx.db.patch("guideBookings", b._id, { status: "cancelled" });
     const g = await ctx.db.get("guides", b.guideId);
     if (g) await notifyBooking(ctx, g.tenantId, g.profileId, "Tour cancelled", `${firstName(me)} cancelled the tour on ${b.date}. The day is free again.`);
@@ -312,7 +312,7 @@ export const dashboard = query({
     const withTourist = async (b: Doc<"guideBookings">) => ({
       _id: b._id, date: b.date, startTime: b.startTime, groupSize: b.groupSize, request: b.request, quote: b.quote, note: b.note,
       status: b.status, itinerary: b.itinerary ?? null, answerBy: requestDeadline(b),
-      canCancel: b.status === "accepted" && startInstant(b.date, b.startTime) > Date.now(), touristFirstName: firstName(await ctx.db.get("profiles", b.touristId)),
+      canCancel: partnerMayCancel.guide({ status: b.status, startsAt: startInstant(b.date, b.startTime) }, Date.now()), touristFirstName: firstName(await ctx.db.get("profiles", b.touristId)),
     });
     const requests = await ctx.db.query("guideBookings").withIndex("by_guideId_and_status_and_date", (q) =>
       q.eq("guideId", guide._id).eq("status", "requested").gte("date", args.onDate)).take(50);
@@ -467,7 +467,7 @@ export const cancelByGuide = mutation({
     const { me, guide } = await ownGuide(ctx);
     const b = await ctx.db.get("guideBookings", args.guideBookingId);
     if (!b || b.guideId !== guide._id) throw new ConvexError({ code: "request_not_found" });
-    if (b.status !== "accepted" || startInstant(b.date, b.startTime) <= Date.now()) throw new ConvexError({ code: "cannot_cancel", status: b.status });
+    if (!partnerMayCancel.guide({ status: b.status, startsAt: startInstant(b.date, b.startTime) }, Date.now())) throw new ConvexError({ code: "cannot_cancel", status: b.status });
     const reason = args.reason.trim();
     if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
     await ctx.db.patch("guideBookings", b._id, { status: "cancelled", closed: { by: "partner", reason } });

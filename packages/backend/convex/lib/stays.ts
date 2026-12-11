@@ -1,4 +1,4 @@
-import { addDays, answerBy } from "@kadao/core";
+import { addDays, answerBy, customerMayCancel } from "@kadao/core";
 import { type FilterBuilder, type NamedTableInfo } from "convex/server";
 import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
@@ -109,14 +109,16 @@ export function bookingContact(phoneInput?: string, facebookInput?: string) {
 /** A place can still confirm on the check-in day itself, so that day's end is the latest. */
 export const stayAnswerBy = (askedAt: number, checkIn: string) => answerBy(askedAt, Date.parse(`${addDays(checkIn, 1)}T00:00:00+08:00`));
 
+/** What the cancellation rules (core cancellation.ts) need to know about a stay. */
+export const stayFacts = (b: Doc<"resortBookings">) => ({ status: b.status, checkIn: b.checkIn, completed: b.completedAt !== undefined, paid: b.chargeId !== undefined, pickupBooked: Boolean(b.pickupBookingId) });
+
 export async function presentStay(ctx: QueryCtx, b: Doc<"resortBookings">) {
   const resort = await ctx.db.get("resorts", b.resortId);
   const room = b.roomId ? await ctx.db.get("rooms", b.roomId) : null;
   return {
     _id: b._id, status: b.status, checkIn: b.checkIn, checkOut: b.checkOut, message: b.message ?? null, reply: b.reply ?? null,
     resortName: resort?.name ?? "", roomName: room?.name ?? null, nightlyRate: room?.nightlyRate ?? null,
-    canCancel: b.completedAt === undefined && b.checkIn >= localDate(Date.now()) && !b.pickupBookingId && b.chargeId === undefined &&
-      (b.status === "requested" || b.status === "confirmed"),
+    canCancel: customerMayCancel.stay(stayFacts(b), localDate(Date.now())),
     closed: b.closed ?? null, answerBy: b.status === "requested" && !b.manualGuest ? stayAnswerBy(b._creationTime, b.checkIn) : null,
     guests: b.guests ?? null, completedAt: b.completedAt ?? null, stayPrice: b.stayPrice ?? null,
     nights: b.roomId ? nights(b.checkIn, b.checkOut) : null, pickupBookingId: b.pickupBookingId,

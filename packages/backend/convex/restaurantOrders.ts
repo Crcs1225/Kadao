@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, inServiceArea, customerCanCancelOrder, openAt, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, customerMayCancel, DEFAULT_FULFILLMENT, inServiceArea, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -65,7 +65,7 @@ async function present(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
     _id: o._id, _creationTime: o._creationTime, code: o.code, status: o.status, date: o.date, time: o.time, pax: o.pax, note: o.note,
     fulfillment: o.fulfillment ?? "dine_in", deliveryAddress: o.deliveryAddress ?? null, deliveryPin: o.deliveryPin ?? null,
     phases: orderPhases(o.fulfillment ?? "dine_in"), phaseAt: o.phaseAt ?? {},
-    canCancel: customerCanCancelOrder(o.status), next: nextOrderPhase(o.status, o.fulfillment ?? "dine_in"),
+    canCancel: customerMayCancel.order(o), next: nextOrderPhase(o.status, o.fulfillment ?? "dine_in"),
     rider: await riderView(ctx, o),
     items: o.items.map((i) => ({ name: i.name, price: i.price, qty: i.qty })), quote: { ...o.quote, deliveryFee: o.quote.deliveryFee ?? 0 }, respondBy: o.respondBy ?? null,
     declineReason: o.declineReason ?? null,
@@ -213,7 +213,7 @@ export const cancel = mutation({
       await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
       return { refunded: null };
     }
-    if (!customerCanCancelOrder(o.status)) throw new ConvexError({ code: "cannot_cancel", status: o.status });
+    if (!customerMayCancel.order(o)) throw new ConvexError({ code: "cannot_cancel", status: o.status });
     const refund = await refundInFull(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
     const r = await ctx.db.get("restaurants", o.restaurantId);
@@ -413,7 +413,7 @@ export const cancelByRestaurant = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { me, o, r } = await ownerOrder(ctx, args.orderId);
-    if (!["confirmed", "preparing", "cooking", "ready", "out_for_delivery"].includes(o.status) || !o.chargeId) throw new ConvexError({ code: "cannot_cancel", status: o.status });
+    if (!partnerMayCancel.order({ status: o.status, paid: Boolean(o.chargeId) }) || !o.chargeId) throw new ConvexError({ code: "cannot_cancel", status: o.status });
     const reason = args.reason.trim();
     if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
     const refund = await refundInFull(ctx, o.chargeId);
