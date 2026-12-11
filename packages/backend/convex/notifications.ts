@@ -31,6 +31,16 @@ export const page = query({
   },
 });
 
+/** The newest notice: an open console page rings when it changes. */
+export const latest = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await optionalProfile(ctx);
+    const n = me && await ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").first();
+    return n ? { id: n._id, at: n._creationTime, title: n.title, body: n.body, read: n.read } : null;
+  },
+});
+
 const UNREAD_LIMIT = 100;
 
 export const unreadCount = query({

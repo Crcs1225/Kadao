@@ -22,12 +22,12 @@ Goal: find what breaks before building more.
 | P1-06 | Rotation queue and offer engine (worker) | 1–2 | P1-03, P1-05 | Done |
 | P1-07 | Driver offer screen (30 s accept / decline) | 1–2 | P1-06 | Built. **Open:** sound, push and 3G timing on a real phone |
 | P1-08 | Assisted mode: dispatcher console | 1–2 | P1-06 | Done |
-| P1-09 | Trip run: start/end by code, offline sync | 1–2 | P1-07 | In progress: start and end by trip code, online. **Open:** working without signal (R-17) |
-| P1-10 | Cancellations and no-shows (pilot rules) | 1–2 | P1-06 | Done on the web. **Open:** "passenger did not show" in the phone app (R-18) |
+| P1-09 | Trip run: start/end by code, offline sync | 1–2 | P1-07 | Built 2026-12-11: start and end by trip code also without signal, sent when signal returns ([offline](../architecture/offline.md)). **Open:** the field test TC-P1-09-04 |
+| P1-10 | Cancellations and no-shows (pilot rules) | 1–2 | P1-06 | Done, web and phone app |
 | P1-11 | Ratings, reviews and rebook favorite driver | 1–2 | P1-09 | Done: ratings, and asking for a driver you rode with before |
-| P1-12 | Simple tour packages and overtime confirmation | 3–4 | P1-06 | Done. **Open:** agreeing to waiting, overtime and extra km in the phone app (R-18) |
+| P1-12 | Simple tour packages and overtime confirmation | 3–4 | P1-06 | Done, web and phone app |
 | P1-13 | Resort listings, tiers, booking requests, pick-up | 3–4 | P1-05 | Done |
-| P1-14 | Safety: SOS, trip share, reports, incidents, suspension | 3–4 (SOS pre) | P1-09 | In progress: SOS, reports with admin replies, suspension by an admin. **Open:** SOS that retries without signal, a live trip link for a family member (R-17, R-19) |
+| P1-14 | Safety: SOS, trip share, reports, incidents, suspension | 3–4 (SOS pre) | P1-09 | In progress: SOS, reports with admin replies, suspension by an admin. **Open:** a live trip link for a family member (R-19). SOS is kept and sent when signal returns (2026-12-11) |
 | P1-15 | Credits and cash refund requests (accountant) | 1–2 | P1-05 | Done: cash-outs by web and phone, sent by hand and recorded |
 | P1-16 | Driver earnings and fee-share payouts | 3–4 | P1-09 | Done (2026-12-09) |
 | P1-17 | Audit log views and LGU viewer dashboard | 3–4 | D-01 | Done, except before/after details on fee and settings versions |

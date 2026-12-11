@@ -116,6 +116,7 @@ export function SignInForm({ clerkHref }: { clerkHref?: string } = {}) {
           {pending ? "Signing in…" : "Sign in"}
         </AuthButton>
       </form>
+      <p className="text-center text-sm text-muted">Forgot the password of a Kadao username? Write to <a className="font-semibold text-primary underline" href="mailto:support@kadao.app">support@kadao.app</a> and Kadao gives you a new one.</p>
 
       {SHOW_DEMO_LOGINS ? (
         <details className="border-t border-line pt-4">

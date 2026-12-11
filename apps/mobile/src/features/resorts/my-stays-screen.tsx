@@ -1,14 +1,15 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
+import { closedNote } from '@kadao/core';
 import { useAction, useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
-import { Badge, Button, Card, Chip, EmptyState, Header, Input, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, EmptyState, ErrorText, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
-import { manilaToday } from '@/lib/time';
+import { manilaToday, whenLabel } from '@/lib/time';
 import { ChatButton } from '@/features/chat/chat-button';
 
 type Stay = FunctionReturnType<typeof api.resorts.myStayPage>['page'][number];
@@ -48,6 +49,8 @@ function StayCard({ s }: { s: Stay }) {
         {s.guests ? ` · ${s.guests} guests` : ''}
       </Text>
       {s.stayPrice ? <Text weight="bold" className="text-sm">{pesoExact(s.stayPrice.total)}</Text> : null}
+      {s.closed ? <Text className="rounded-xl bg-warning-soft p-3 text-sm">{closedNote(s.closed, s.resortName)}{s.closed.by === 'partner' && s.depositPaid ? ' You get back everything you paid.' : ''}</Text> : null}
+      {s.answerBy ? <Text className="text-sm text-muted">The place has until {whenLabel(s.answerBy)} to answer.</Text> : null}
       {s.reply ? <Text className="rounded-xl bg-cream p-3 text-sm">{s.resortName}: {s.reply}</Text> : null}
       {s.reviewStatus ? <Text className="text-xs text-muted">Review {s.reviewStatus === 'pending' ? 'awaiting moderation' : s.reviewStatus}.</Text> : null}
       {s.depositDue && s.stayQuote ? (
@@ -71,7 +74,7 @@ function StayCard({ s }: { s: Stay }) {
       ) : null}
       {s.status !== 'declined' && s.status !== 'cancelled' ? <ChatButton thread={{ kind: 'stay', id: s._id }} label={`Message ${s.resortName}`} /> : null}
       {s.canReview ? <StayReview stayId={s._id} /> : null}
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
     </Card>
   );
 }
@@ -114,7 +117,7 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<'resortBookings'>; 
               }}
             />
             <Button title="Back" variant="ghost" onPress={() => setOpen(false)} />
-            {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+            <ErrorText>{error}</ErrorText>
           </View>
         ) : (
           <Button title="Cancel and ask for a refund" variant="outline" onPress={() => setOpen(true)} />
@@ -150,7 +153,7 @@ function StayReview({ stayId }: { stayId: Id<'resortBookings'> }) {
             .finally(() => setBusy(false));
         }}
       />
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
     </View>
   );
 }

@@ -8,7 +8,8 @@
   "exports": {
     ".": "./tokens.ts",
     "./theme.css": "./theme.css",
-    "./use-server-clock": "./use-server-clock.ts"
+    "./use-server-clock": "./use-server-clock.ts",
+    "./use-keyed-mutation": "./use-keyed-mutation.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -19,6 +20,7 @@
     "typescript": "~6.0.3"
   },
   "peerDependencies": {
-    "react": "^19.0.0"
+    "react": "^19.0.0",
+    "convex": "^1.51.0"
   }
 }

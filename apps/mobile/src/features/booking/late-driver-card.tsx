@@ -6,7 +6,7 @@ import { Clock } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 
-import { Button, Card, Text } from '@/components/ui';
+import { Button, Card, ErrorText, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
@@ -54,7 +54,7 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<'bookings'
     <Card className="gap-3 border-2 border-warning">
       <Text weight="bold" className="text-base">{t('Your driver has not arrived')}</Text>
       <Text className="text-sm text-muted">{t('They were expected by {time}. Check the map first: if they are close, you can keep waiting.', { time: timeLabel(lateAt) })}</Text>
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       {done ? <Text weight="semibold" className="text-sm text-success">{done}</Text> : (
         <>
           <Button title={t('Find another driver')} loading={busy === 'rebook'} disabled={busy !== null} onPress={() => choose('rebook')} />

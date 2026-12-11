@@ -6,10 +6,11 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
-import { Button, Card, Screen, Text } from '@/components/ui';
+import { Button, Card, ErrorText, MessageScreen, Screen, sky, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 
 import { PasswordInput, PasswordStrength, useNewPassword } from './password-field';
+import { AuthHeader } from './auth-header';
 import { describeAuthError } from './auth-errors';
 import { linkProfile } from './pending-name';
 
@@ -51,15 +52,13 @@ function ChoosePassword({ emailCode }: { emailCode: string }) {
   }
 
   return (
-    <Screen className="px-6">
-      <Text weight="extrabold" className="mt-16 text-3xl tracking-tight">
-        Choose a new password
-      </Text>
-      <Card className="mt-8 gap-3">
+    <Screen topColor={sky()[0]}>
+      <AuthHeader title="Choose a new password" />
+      <Card className="mx-6 gap-4">
         <PasswordInput placeholder="New password" autoComplete="new-password" value={pw.password} onChangeText={pw.setPassword} />
         <PasswordInput placeholder="Repeat new password" autoComplete="new-password" value={pw.confirm} onChangeText={pw.setConfirm} onSubmitEditing={() => void submit()} />
         {pw.password.length > 0 ? <PasswordStrength check={pw.check} confirm={{ value: pw.confirm, matches: pw.matches }} /> : null}
-        {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+        <ErrorText>{error}</ErrorText>
         <Button title="Save and sign in" loading={ready.pending} disabled={!pw.ready} onPress={() => void submit()} />
       </Card>
     </Screen>
@@ -67,13 +66,5 @@ function ChoosePassword({ emailCode }: { emailCode: string }) {
 }
 
 function Failed({ message }: { message: string }) {
-  return (
-    <Screen className="px-6">
-      <Text weight="extrabold" className="mt-24 text-2xl">
-        {"Couldn't reset your password"}
-      </Text>
-      <Text className="mt-2 text-muted">{message}</Text>
-      <Button title="Back to sign in" variant="outline" className="mt-8" onPress={() => router.replace('/sign-in')} />
-    </Screen>
-  );
+  return <MessageScreen title="Couldn't reset your password" actions={<Button title="Back to sign in" onPress={() => router.replace('/sign-in')} />}>{message}</MessageScreen>;
 }

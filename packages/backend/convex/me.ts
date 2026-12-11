@@ -7,14 +7,16 @@ import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { env, internalAction, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
+import { deleteApplicationsOf } from "./partners";
 import { role, tenantSettings } from "./schema";
 import { audit } from "./lib/audit";
 import { requireProfile, signedInProfile } from "./lib/auth";
 import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
-import { availableCredit } from "./lib/ledger";
+import { availableCredit, creditParts } from "./lib/ledger";
 import { localDate } from "./lib/time";
 import { activeBookingForDriver, openOfferForDriver, takeDriverOffDuty } from "./lib/dispatch";
 import { addNotification } from "./lib/notifications";
+import { notifyActiveRoles } from "./lib/notify";
 
 const DEFAULT_TENANT = "bolinao";
 
@@ -55,9 +57,8 @@ export const ensureProfile = mutation({
         await ctx.db.patch("profiles", reserved._id, { clerkTokenIdentifier: identity.tokenIdentifier });
         await audit(ctx, { tenantId: reserved.tenantId, actorId: reserved._id, action: "account.clerk_linked", entity: "profiles", entityId: reserved._id });
         await addNotification(ctx, {
-          tenantId: reserved.tenantId, profileId: reserved._id, type: "system", title: "New sign-in linked",
+          tenantId: reserved.tenantId, profileId: reserved._id, title: "New sign-in linked",
           body: "Your new sign-in method is now linked to your Kadao account, with your bookings and credit. If this was not you, contact Kadao now.",
-          bookingId: null, read: false,
         });
         return reserved._id;
       }
@@ -279,6 +280,11 @@ export const setPhoto = mutation({
     }
     if (me.photoId && me.photoId !== photoId) await ctx.storage.delete(me.photoId);
     await ctx.db.patch("profiles", me._id, { photoId: photoId ?? undefined });
+    // Passengers recognise their driver by it: an admin looks at each change.
+    if (me.roles.includes("driver") && photoId !== (me.photoId ?? null)) {
+      await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.photo_changed", entity: "profiles", entityId: me._id });
+      await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "Driver changed their photo", `${me.name} (${me.username}) ${photoId ? "has a new photo" : "removed their photo"}. Check in Users that it is really them.`);
+    }
     return null;
   },
 });
@@ -393,7 +399,8 @@ async function deletionBlocker(ctx: QueryCtx, me: Doc<"profiles">, today: string
   const payments = await ctx.db.query("manualPayments").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).filter((q) => q.eq(q.field("status"), "submitted")).first();
   const refund = await ctx.db.query("refundTransfers").withIndex("by_profileId_and_status", (q) => q.eq("profileId", me._id).eq("status", "waiting")).first();
   if (payments || refund) return "account_has_payment";
-  if ((await availableCredit(ctx, me._id)) > 0) return "account_has_credit";
+  // Promo credit cannot be cashed out, so it does not keep the account: it is lost with it.
+  if ((await creditParts(ctx, me._id)).cashable > 0) return "account_has_credit";
   return null;
 }
 
@@ -443,6 +450,7 @@ export const deleteAccount = mutation({
     for (const o of await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).take(1000)) {
       if (o.deliveryAddress || o.deliveryPin) await ctx.db.patch("restaurantOrders", o._id, { deliveryAddress: undefined, deliveryPin: undefined });
     }
+    await deleteApplicationsOf(ctx, me._id);
     if (me.photoId) await ctx.storage.delete(me.photoId);
     // A Clerk sign-in is deleted at Clerk too (when the deployment has its Backend API key).
     const clerkSubject = me.clerkTokenIdentifier?.split("|").at(-1);
@@ -507,7 +515,7 @@ export const exportData = query({
       exportedAt: new Date().toISOString(),
       account: {
         username: me.username, name: me.name, phone: me.phone, roles: me.roles, birthday: me.birthday ?? null,
-        address: me.address ?? null, emergencyContact: me.emergencyContact ?? null, hasPhoto: me.photoId !== undefined,
+        address: me.address ?? null, emergencyContact: me.emergencyContact ?? null, alertEmail: me.alertEmail ?? null, hasPhoto: me.photoId !== undefined,
         createdAt: new Date(me._creationTime).toISOString(),
       },
       credit: { balance: await availableCredit(ctx, me._id), entries: mine(ledger) },

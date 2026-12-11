@@ -4,7 +4,7 @@ import { useMutation } from 'convex/react';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Label, Text } from '@/components/ui';
+import { Button, Card, ErrorText, Label, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 
 /** D-07: the driver asked for time past the cutoff. Nothing is charged unless the tourist confirms. */
@@ -30,7 +30,7 @@ export function OvertimeCard({ bookingId, overtime, cutoff }: { bookingId: Id<'b
         {pesoExact(overtime.amount)} <Text className="text-sm text-muted">cash to your driver</Text>
       </Text>
       <Text className="text-xs text-muted">Per started hour plus the return fee for far spots. If you decline, nothing is added.</Text>
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <View className="flex-row gap-3">
         <Button title="Decline" variant="outline" className="flex-1" loading={pending === 'no'} disabled={pending !== null} onPress={() => answer(false)} />
         <Button title="Confirm" className="flex-1" loading={pending === 'yes'} disabled={pending !== null} onPress={() => answer(true)} />

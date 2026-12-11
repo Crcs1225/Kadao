@@ -25,7 +25,7 @@ async function freeDriver(driver: Client, tourist: Client) {
   if (trip.status === "accepted" && booking) {
     await driver.mutation(api.dispatch.startTrip, { bookingId, tripCode: booking.tripCode, clientEventId: `${bookingId}:start` });
   }
-  const cash = (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0);
+  const cash = trip.cashDue;
   await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: cash });
 }
 
@@ -56,7 +56,7 @@ async function acceptAndStart(driver: Client, tourist: Client, bookingId: Id<"bo
 async function finish(driver: Client, tourist: Client, bookingId: Id<"bookings">) {
   const trip = (await home(driver)).trip!;
   expect(trip.bookingId).toBe(bookingId);
-  const cash = (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0);
+  const cash = trip.cashDue;
   await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: cash });
   expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("completed");
   return cash;

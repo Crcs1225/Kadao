@@ -41,4 +41,6 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 | **Kadao revenue** | Kadao's part of the fee once a trip is completed (or the tourist did not show), plus fees kept on cancelled resort pick-ups. | `SalesTotals.platformRevenue`, `saleRevenue()` |
 | **Cash-out** | Paying a customer's in-app credit back in cash to their own GCash, Maya or bank account. For now sent by hand; staff record the transfer reference. | `refundRequests`, `debit_cash_refund` |
 | **Refund to send back** | A QR payment that staff return by hand to the customer's GCash or Maya, open until the transfer reference is recorded. | `refundTransfers` |
+| **Closed request** | A stay or guide request nobody answered within a day (or before it would start), or a booking the guide or place cancelled after accepting. The customer reads why. Different from a cancellation, which the customer asks for. | `closed`, `answerBy()` |
+| **Notice** | News for one person: always in their Updates list, and also sent to the phone app, by SMS (rides) or by email. | `notifications`, `addNotification` |
 | **Reference data** | Data with no money, fairness or trip rules: destinations, terminals, tours, resorts, rooms, notifications. The only data the data console can change. | `data.ts` `TABLES` |

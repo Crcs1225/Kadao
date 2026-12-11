@@ -100,7 +100,7 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 | SEC-01 | Bot protection on sign-up and forgot password (e.g. Cloudflare Turnstile) | The auth library's API responses reveal whether an email has an account (`EMAIL_TAKEN`, `USER_NOT_FOUND`, `EMAIL_NOT_FOUND`); the screens hide it and attempts are rate-limited, but a script can still probe. Cannot be changed in our code; revisit when Convex Auth adds an option. | Before public launch |
 | SEC-02 | Clean up unconfirmed sign-ups (empty `users` rows) | Harmless clutter. Convex Auth has no safe delete for the password component yet, so deleting rows ourselves could leave its data behind. | When the library supports it |
 | SEC-03 | Two-factor sign-in (TOTP) for admin, accountant and dispatcher | Required by [security](../security/security.md); Convex Auth has a TOTP component | Phase 1 |
-| SEC-04 | Admin: create staff accounts and reset staff passwords | Staff (username) accounts have no self-service reset | Week 3 (D-10) |
+| SEC-04 | ✅ Admin: create staff accounts and reset passwords | 2026-12-11: Admin → Users → Reset password, for accounts with a username. The new password is shown once, every session ends, and it is logged | Done |
 | SEC-05 | Remove the demo password and demo accounts from production | Shared password `Bolinao-Demo-2026` is public in the repo. Production web and Android release builds already leave it out (checked); the accounts themselves must never be created in production | Production setup (P-04) |
 | SEC-06 | Real payments: verify the provider's webhook signature; remove `simulateFailure` and the mock `DEMO-…` references | Today payment is a demo mock | With C-08 |
 | SEC-07 | External penetration test; fix high and critical findings | P1-19 | Before launch. An internal review was done 2026-12-10 ([report](../test-reports/2026-12-10-review.md)); it does not replace an outside test |
@@ -163,10 +163,14 @@ What Kadao still needs besides the payment gateway (C-08). Code items are built 
 | R-07 | Driver documents: license, OR/CR and photo with expiry dates, a reminder before expiry, and no offers once expired | Code | ✅ 2026-12-10: expiry dates, reminders at 30/7/1 days, no offers for a ride after the papers lapse. Uploading photos of the papers is not built |
 | R-08 | Support: someone answers support@kadao.app (C-12) every day during the pilot | Owner | ☐ |
 | R-09 | Training: one-page guides for drivers (go online, accept, trip code, end trip, payday) and a daily checklist for admins | Code (docs) + owner (sessions) | ☐ |
-| R-16 | **Phone sign-in with the website's accounts.** The website uses Clerk; the phone app only has the older sign-in, and its email sign-up is off in production. Today only accounts with a Kadao username (drivers an admin created, staff) can sign in on the phone | Code | ☐ blocks the phone release |
-| R-17 | Trips and SOS that keep working without signal: save the trip on both phones, queue start, end and SOS, send them when signal returns ([offline design](../architecture/offline.md)) | Code | ☐ not started |
-| R-18 | Missing in the phone app, on the web already: "passenger did not show" (driver), and asking for and agreeing to waiting, overtime and extra km | Code | ☐ |
-| R-20 | Local emergency numbers (MDRRMO, PNP, health unit). Production has none saved, so SOS lists only 911. Needs a small admin form, then the owner verifies and enters them | Code + owner (L-08) | ☐ |
+| R-16 | **Phone sign-in with the website's accounts** (email and password, Google on Android, new account, forgotten password, change password). Kadao usernames for drivers and staff work as before, also when Clerk is down | Code + owner | ◐ built 2026-12-10 and tested in a browser against staging with a Clerk test account (sign-up, sign-in, new-device code, reset, change password, deletion; Google up to Google's own page). Left: one sign-up, sign-in, Google sign-in and restart with a real account on an Android phone; then in Clerk **production** turn on the Native API, register `ph.kadao.app` and allow `kadao://sso-callback`; set `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` in the EAS environments. Test app: GitHub → Actions → Android test app. iPhone needs Sign in with Apple first |
+| R-17 | Trips and SOS that keep working without signal: save the trip on both phones, queue start, end and SOS, send them when signal returns ([offline design](../architecture/offline.md)) | Code | ◐ built 2026-12-11 and tested in a browser with the connection cut (also restarts and expired sign-ins). Left: a trip at a real no-signal spot in Bolinao (TC-P1-09-04) |
+| R-18 | Missing in the phone app, on the web already: "passenger did not show" (driver), and asking for and agreeing to waiting, overtime and extra km | Code | ✅ 2026-12-10: built for driver and passenger, in English and Filipino. Confirmed extras are now in the cash shown at the end of the trip |
+| R-20 | Local emergency numbers (MDRRMO, PNP, health unit) | Code + owner (L-08) | ◐ 2026-12-11: form built (Admin → Settings), and the phone keeps the numbers for when there is no signal. **Owner:** call each number, then enter it; production still lists only 911 |
+| R-23 | Alerts outside the website: email for owners, staff and people without the app; an Updates page for admins and guides (admins had none) | Code + owner | ◐ built 2026-12-11. **Owner:** each admin and username account adds an email in Updates. Resend's free plan sends 100 emails a day: watch it, or pay, before the pilot grows |
+| R-24 | A guide, resort or restaurant can cancel after accepting, with a reason and a full refund | Code | ✅ 2026-12-11 |
+| R-25 | Stay and guide requests nobody answers close after a day | Code | ✅ 2026-12-11 |
+| R-22 | **Free, open maps on the phone and the website** (owner, 2026-12-10): MapLibre with OpenStreetMap data from OpenFreeMap. No Google account or key. The map source is a setting (`MAP_STYLE_URL`) | Code | ◐ built. Left: see the map and a moving driver on an Android phone. OpenFreeMap does not promise to be always up: if it is down the pins still move. Places missing around Bolinao can be added at openstreetmap.org |
 
 **In the first month**
 
@@ -179,8 +183,12 @@ What Kadao still needs besides the payment gateway (C-08). Code items are built 
 | R-14 | Weekly pilot report: rides, cancellations, ratings, driver earnings, complaints | P1-18 | ✅ 2026-12-10: Admin → Weekly Report (Gate 1 measures, trips, driver earnings, reports, SOS; CSV and print) |
 | R-15 | Security review before money and personal data grow | P1-19, SEC-07 | ◐ 2026-12-10: internal review done and its findings fixed ([report](../test-reports/2026-12-10-review.md)). Open: SEC-07, SEC-14 |
 | R-21 | Full audit of business rules, money and general screens, with a reusable skill for the next one | P1-19 | ✅ 2026-12-10 ([report](../test-reports/2026-12-10-audit.md)). Repeat before each release that touches money or dispatch: `/kadao-audit` |
+| R-26 | Reminders before a stay, guided tour or food order (rides have one) | — | ☐ |
+| R-27 | Change the date of a booking without cancelling it | — | ☐ |
+| R-28 | Restaurant reviews; "Report a problem" for stays and guided tours | P2-02 | ☐ |
+| R-29 | Upload photos of tourist spots and tours (today they are built into the phone app) | — | ☐ |
 | R-19 | A live trip link a tourist can send to family, which stops when the trip ends | P1-14 | ☐ |
 
-**Later:** iPhone App Store (C-07), vehicle rentals and open driver sign-up, more towns, the accountant console page, restaurant console styling.
+**Later:** iPhone App Store (C-07), vehicle rentals (open sign-up for drivers, guides, resorts and restaurants: built 2026-12-10), more towns, the accountant console page, restaurant console styling.
 
 **Done:** weekly driver pay with payout accounts (P1-16, 2026-12-09); TODA fare tables removed after the private-charter pivot (2026-12-09).

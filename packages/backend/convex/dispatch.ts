@@ -1,4 +1,4 @@
-import { atPickup, can, driverCancelCounts, driverFeeShareOf, papersAllowOffers, papersStatus, remainingSkips } from "@kadao/core";
+import { atPickup, can, driverCancelCounts, driverFeeShareOf, papersAllowOffers, papersStatus, remainingSkips, normalTripCode, tripCodeCheck } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -91,6 +91,8 @@ async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
     touristPhone: b.status === "accepted" || b.status === "in_progress" ? tourist?.phone ?? null : null,
     arrivedAt: b.arrivedAt ?? null,
     tour: tour ? { stops: tour.stops, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, durationHours: tour.durationHours } : null,
+    /** Cash the driver collects at the end, as `endTrip` expects it in `cashShown`. */
+    cashDue: cashFor(b),
     overtime: b.overtime ?? null,
     extras: b.extras ?? null,
     /** The rates for extras saved with the booking. */
@@ -234,14 +236,14 @@ async function checkOutIfAway(ctx: MutationCtx, offer: Doc<"offers">) {
   await notifyDriver(ctx, driver, "You are offline", `You did not answer ${missed} offers in a row, so we set you offline. Go online again when you are ready for trips.`);
 }
 
-async function ownTrip(ctx: QueryCtx, bookingId: Id<"bookings">, finishing = false) {
+export async function ownTrip(ctx: QueryCtx, bookingId: Id<"bookings">, finishing = false) {
   const { driver } = finishing ? await requireDriverFinishingTrip(ctx) : await requireDriver(ctx);
   const booking = await ctx.db.get("bookings", bookingId);
   if (!booking || booking.driverId !== driver._id) throw new ConvexError({ code: "booking_not_found" });
   return { driver, booking };
 }
 
-async function recordEvent(ctx: MutationCtx, booking: Doc<"bookings">, clientEventId: string, type: "trip_started" | "trip_ended") {
+async function recordEvent(ctx: MutationCtx, booking: Doc<"bookings">, clientEventId: string, type: "trip_started" | "trip_ended", occurredAt: number) {
   const dup = await ctx.db
     .query("tripEvents")
     .withIndex("by_clientEventId", (q) => q.eq("clientEventId", clientEventId))
@@ -253,7 +255,7 @@ async function recordEvent(ctx: MutationCtx, booking: Doc<"bookings">, clientEve
     driverId: booking.driverId ?? undefined,
     clientEventId,
     type,
-    occurredAt: Date.now(),
+    occurredAt,
     minutes: null,
   });
 }
@@ -264,14 +266,15 @@ const TRIP_CODE_LOCK_MS = 10 * 60 * 1000;
 
 const startResult = v.union(v.null(), v.object({ wrongTripCode: v.object({ attemptsLeft: v.number(), lockedUntil: v.union(v.number(), v.null()) }) }));
 
-async function startAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, tripCode: string, clientEventId: string) {
+/** `at`: when the driver did it, if that was before now (saved on the phone without signal). */
+export async function startAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, tripCode: string, clientEventId: string, at = Date.now()) {
   if (booking.status === "in_progress") return null;
   if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_start", status: booking.status });
   const now = Date.now();
   if (booking.tripCodeLockedUntil !== undefined && booking.tripCodeLockedUntil > now) {
     throw new ConvexError({ code: "trip_code_locked", until: booking.tripCodeLockedUntil });
   }
-  if (tripCode.trim().toUpperCase() !== booking.tripCode) {
+  if (normalTripCode(tripCode) !== booking.tripCode) {
     // Returned, not thrown: a thrown error would roll back the count. The apps show it as an error.
     const failures = (booking.tripCodeFailures ?? 0) + 1;
     if (failures < MAX_TRIP_CODE_ATTEMPTS) {
@@ -283,19 +286,19 @@ async function startAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, tri
     await notify(ctx, booking, "Wrong trip codes entered", "A wrong trip code was entered several times for your booking. Only show your code to the driver assigned in the app.");
     return { wrongTripCode: { attemptsLeft: 0, lockedUntil } };
   }
-  await recordEvent(ctx, booking, clientEventId, "trip_started");
+  await recordEvent(ctx, booking, clientEventId, "trip_started", at);
   await ctx.db.patch("bookings", booking._id, { status: "in_progress", tripCodeFailures: 0 });
   await notify(ctx, booking, "Trip started", "Enjoy your ride! Use SOS if you need help.");
   return null;
 }
 
-async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, clientEventId: string, cashShown: number | undefined) {
+export async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, clientEventId: string, cashShown: number | undefined, at = Date.now()) {
   if (booking.status === "completed") return null;
   if (booking.status !== "in_progress") throw new ConvexError({ code: "cannot_end", status: booking.status });
   // The cash confirmed must be the amount owed now (the tourist may have just confirmed overtime).
   if (cashShown !== undefined && cashShown !== cashFor(booking)) throw new ConvexError({ code: "cash_amount_changed", amount: cashFor(booking) });
-  await recordEvent(ctx, booking, clientEventId, "trip_ended");
-  await ctx.db.patch("bookings", booking._id, { status: "completed", finishedAt: Date.now() });
+  await recordEvent(ctx, booking, clientEventId, "trip_ended", at);
+  await ctx.db.patch("bookings", booking._id, { status: "completed", finishedAt: at });
   await chargeResortForPickup(ctx, { ...booking, status: "completed" });
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
@@ -541,13 +544,14 @@ export const driverHome = query({
       lineLength: ride.line.length,
       skipsLeft: remainingSkips({ rotation: "ride", line: ride.line, skipsUsed: skipsUsedToday }, driver._id, config.queue.freeSkipsPerDay),
       acceptWindowSeconds: config.queue.acceptWindowSeconds,
+      noShowWaitMinutes: config.queue.noShowWaitMinutes,
       offer:
         offerDoc && offerBooking
           ? { offerId: offerDoc._id, createdAt: offerDoc._creationTime, expiresAt: offerDoc.expiresAt, rotation: offerDoc.rotation, /** Booked ahead: passing costs no turn or free skip. */ advance: offerDoc.advance === true, ...(await bookingSummary(ctx, offerBooking)) }
           : null,
-      trip: active ? { ...(await bookingSummary(ctx, active)), tripCodeLength: active.tripCode.length } : null,
+      trip: active ? { ...(await bookingSummary(ctx, active)), tripCodeLength: active.tripCode.length, codeCheck: tripCodeCheck(active._id, active.tripCode) } : null,
       /** Booked rides this driver accepted for later (not due yet), soonest first. */
-      upcoming: await Promise.all((await upcomingCharters(ctx, driver._id)).slice(0, 20).map((b) => bookingSummary(ctx, b))),
+      upcoming: await Promise.all((await upcomingCharters(ctx, driver._id)).slice(0, 20).map(async (b) => ({ ...(await bookingSummary(ctx, b)), codeCheck: tripCodeCheck(b._id, b.tripCode) }))),
       today: {
         trips: todays.length,
         cashFares: todays.reduce((s, b) => s + cashFor(b), 0),

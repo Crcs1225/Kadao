@@ -2,6 +2,7 @@ import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 
 import { ErrorScreen } from '@/components/ui';
 import { RoleGate } from '@/features/auth/role-gate';
+import { DriverRuntime } from '@/features/dispatch/driver-runtime';
 import { errorMessage } from '@/lib/format';
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -11,7 +12,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 export default function DriverLayout() {
   return (
     <RoleGate role="driver">
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFF4F4' } }} />
+      <DriverRuntime>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFF4F4' } }} />
+      </DriverRuntime>
     </RoleGate>
   );
 }

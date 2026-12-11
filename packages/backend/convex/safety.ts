@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
-import { offerNext, openOfferForDriver } from "./lib/dispatch";
+import { manilaWhen, offerNext, openOfferForDriver } from "./lib/dispatch";
 import { DAY_MS } from "./lib/time";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
@@ -34,10 +34,21 @@ const SOS_DEDUPE_MS = 30 * 1000;
  * logs it as an incident and alerts the admins at once. Works with or without a booking, and without a location.
  */
 export const logSos = mutation({
-  args: { bookingId: v.union(v.id("bookings"), v.null()), lat: v.union(v.number(), v.null()), lng: v.union(v.number(), v.null()) },
+  args: {
+    bookingId: v.union(v.id("bookings"), v.null()), lat: v.union(v.number(), v.null()), lng: v.union(v.number(), v.null()),
+    /** From the phone app, which keeps an SOS until it is sent: when it was pressed, and its own id for it. */
+    at: v.optional(v.number()), clientEventId: v.optional(v.string()),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requireProfile(ctx);
+    const { clientEventId } = args;
+    if (clientEventId !== undefined) {
+      if (clientEventId.length < 8 || clientEventId.length > 80) throw new ConvexError({ code: "invalid_event_id" });
+      const sent = await ctx.db.query("sosEvents").withIndex("by_clientEventId", (q) => q.eq("clientEventId", clientEventId)).first();
+      if (sent) return null;
+    }
+    const late = args.at !== undefined && Number.isFinite(args.at) && Date.now() - args.at > 2 * 60_000;
     let bookingId = args.bookingId;
     if (bookingId) {
       const booking = await ctx.db.get("bookings", bookingId);
@@ -61,10 +72,10 @@ export const logSos = mutation({
       }
       return null;
     }
-    await ctx.db.insert("sosEvents", { tenantId: me.tenantId, profileId: me._id, bookingId, lat: located ? lat : null, lng: located ? lng : null, located });
+    await ctx.db.insert("sosEvents", { tenantId: me.tenantId, profileId: me._id, bookingId, lat: located ? lat : null, lng: located ? lng : null, located, ...(late ? { pressedAt: args.at } : {}), ...(clientEventId ? { clientEventId } : {}) });
     // At once: the 5-minute check in opsWatch is only a reminder that nobody answered.
     const trip = bookingId ? await ctx.db.get("bookings", bookingId) : null;
-    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "SOS: call now", `${me.name}${me.phone ? ` (${me.phone})` : ""} pressed SOS${trip ? ` on trip ${trip.tripCode}` : ""}. Call them now and open Incidents for their location.`);
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "SOS: call now", `${me.name}${me.phone ? ` (${me.phone})` : ""} pressed SOS${trip ? ` on trip ${trip.tripCode}` : ""}${late ? ` at ${manilaWhen(args.at!)}, where there was no signal` : ""}. Call them now and open Incidents for their location.`);
     return null;
   },
 });
@@ -170,9 +181,9 @@ async function saveReport(ctx: MutationCtx, args: { bookingId: Id<"bookings">; c
     const driver = await ctx.db.get("drivers", driverId);
     if (driver) {
       await addNotification(ctx, {
-        tenantId: booking.tenantId, profileId: driver.profileId, type: "system", title: "A passenger left something",
+        tenantId: booking.tenantId, profileId: driver.profileId, title: "A passenger left something",
         body: `Your passenger on trip ${booking.tripCode} left something in your vehicle${text ? `: ${text.slice(0, 200)}` : ""}. Please keep it safe; Kadao will contact you.`,
-        bookingId: booking._id, read: false,
+        bookingId: booking._id,
       });
     }
   }

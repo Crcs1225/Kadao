@@ -67,7 +67,7 @@ async function presentItems(ctx: QueryCtx, r: Doc<"restaurants">, items: Doc<"me
   const sorted = [...items].sort((a, b) => categoryOrder(a.category) - categoryOrder(b.category) || a.name.localeCompare(b.name));
   return await Promise.all(sorted.map(async (i) => ({
     _id: i._id, name: i.name, description: i.description, category: i.category, price: i.price, serves: i.serves,
-    available: i.available, orderable: menuItemOrderable(r, i), photoUrl: await photoUrl(ctx, i.photoId, i.demoPhoto),
+    available: i.available, orderable: r.ownerId !== null && menuItemOrderable(r, i), photoUrl: await photoUrl(ctx, i.photoId, i.demoPhoto),
   })));
 }
 
@@ -83,7 +83,8 @@ export function restaurantServices(r: Doc<"restaurants">) {
     acceptsPreorders: r.acceptsPreorders,
     hours: r.hours ?? null,
     fulfillment,
-    methods: r.acceptsPreorders ? offeredFulfillment(fulfillment) : [],
+    // Nobody can answer an order for a place without an owner account (restaurantOrders.create refuses it).
+    methods: r.acceptsPreorders && r.ownerId ? offeredFulfillment(fulfillment) : [],
     deliveryFee: r.deliveryFee ?? 0,
     deliveryArea: r.deliveryArea ?? "",
     acceptsEvents: (r.acceptsEvents ?? false) && !!r.ownerId,
@@ -423,7 +424,7 @@ export const setStatus = mutation({
     if (r.ownerId) {
       const title = args.status === "approved" ? "Your restaurant is listed" : args.status === "suspended" ? "Your restaurant is hidden" : "Your restaurant is under review";
       const body = args.status === "approved" ? `${r.name} is now visible to tourists on Kadao.` : args.status === "suspended" ? `${r.name} is hidden from tourists. Contact the Kadao admin.` : `${r.name} is waiting for the Kadao admin's review.`;
-      await addNotification(ctx, { tenantId: r.tenantId, profileId: r.ownerId, type: "system", title, body, bookingId: null, read: false });
+      await addNotification(ctx, { tenantId: r.tenantId, profileId: r.ownerId, title, body });
     }
     return null;
   },

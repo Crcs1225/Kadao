@@ -3,7 +3,6 @@ import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { cleanDriverDetails, driverDetailsArgs } from "./lib/driverDetails";
 
-import { components } from "./_generated/api";
 import { env, mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
@@ -20,6 +19,7 @@ import { DISPUTE_CATEGORIES, REPORT_CATEGORIES } from "./safety";
 import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { addNotification } from "./lib/notifications";
+import { createUsernameAccount } from "./lib/usernameAccount";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -337,6 +337,23 @@ export const createSettingsVersion = mutation({
 // ───────────────────────── ride places ─────────────────────────
 
 /** Add a place tourists can pick for a ride (hotels, restaurants, landmarks). */
+/** The town's own emergency numbers on every SOS page. 911 is always shown first and is not saved here. */
+export const setEmergencyNumbers = mutation({
+  args: { numbers: v.array(v.object({ label: v.string(), number: v.string(), verified: v.boolean() })) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "queue_rules:edit");
+    const numbers = args.numbers.map((n) => ({ label: n.label.replace(/\s+/g, " ").trim(), number: n.number.replace(/\s+/g, " ").trim(), verified: n.verified }));
+    const digits = (s: string) => s.replace(/\D/g, "").length;
+    const bad = numbers.some((n) => n.label.length < 2 || n.label.length > 60 || !/^\+?[0-9 ()-]+$/.test(n.number) || digits(n.number) < 3 || digits(n.number) > 13);
+    const labels = new Set(numbers.map((n) => n.label.toLowerCase()));
+    if (bad || numbers.length > 12 || labels.size !== numbers.length) throw new ConvexError({ code: "invalid_emergency_numbers" });
+    await ctx.db.patch("tenants", me.tenantId, { emergencyNumbers: numbers });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "safety.emergency_numbers", entity: "tenants", entityId: me.tenantId, detail: numbers.map((n) => `${n.label}: ${n.number}${n.verified ? "" : " (not checked)"}`).join("; ") });
+    return null;
+  },
+});
+
 export const addRideCatalogPlace = mutation({
   args: {
     name: v.string(),
@@ -369,30 +386,9 @@ export const createDriverAccount = mutation({
   returns: v.id("drivers"),
   handler: async (ctx, args) => {
     const admin = await requirePermission(ctx, "verification:manage");
-    const username = args.username.trim().toLowerCase();
-    const name = args.name.trim();
     const details = cleanDriverDetails(args);
-    if (!/^[a-z0-9_]{3,32}$/.test(username) || !name || name.length > 80 ||
-        args.password.length < 12 || args.password.length > 72) {
-      throw new ConvexError({ code: "invalid_driver_account" });
-    }
-
-    const reserved = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", username)).first();
-    const existing = await ctx.runQuery(components.authUsername.public.getUserIdByUsername, { username });
-    if (reserved || existing) throw new ConvexError({ code: "driver_username_taken" });
-
-    const userId = await ctx.db.insert("users", {});
-    const handle = await ctx.runMutation(components.authUsername.public.setUsername, { userId, username });
-    if (!handle.success) throw new ConvexError({ code: "invalid_driver_account" });
-    const credential = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, {
-      userId, password: args.password, minimumLength: 12,
-    });
-    if (!credential.success) throw new ConvexError({ code: "invalid_driver_account" });
-
     const tenantId = admin.tenantId;
-    const profileId = await ctx.db.insert("profiles", {
-      tenantId, userId, username, name, phone: null, roles: ["driver"], activeRole: "driver", suspended: false,
-    });
+    const profileId = await createUsernameAccount(ctx, { tenantId, username: args.username, password: args.password, name: args.name, phone: null, role: "driver" });
     const driverId = await ctx.db.insert("drivers", {
       tenantId, profileId, ...details,
       status: "pending", hasSmartphone: args.hasSmartphone, yearsActive: 0, rating: 0, ratingCount: 0, tripCount: 0,
@@ -547,8 +543,8 @@ export const assignResortOwner = mutation({
     await ctx.db.patch("resorts", resort._id, { ownerId: owner._id, ...(resort.ownerId ? { payoutAccount: undefined, payoutAccountChangedAt: undefined } : {}) });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.assign_owner", entity: "resorts", entityId: resort._id, detail: `${owner.username}${resort.ownerId ? ` (replaced ${resort.ownerId})` : ""}` });
     await addNotification(ctx, {
-      tenantId: me.tenantId, profileId: owner._id, type: "system", title: "Your resort listing is ready",
-      body: `You now manage ${resort.name} on Kadao. Switch to your resort account to set rooms, rates and photos.`, bookingId: null, read: false,
+      tenantId: me.tenantId, profileId: owner._id, title: "Your resort listing is ready",
+      body: `You now manage ${resort.name} on Kadao. Switch to your resort account to set rooms, rates and photos.`,
     });
     return null;
   },
@@ -620,7 +616,7 @@ export const setGuideStatus = mutation({
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "guide.set_status", entity: "guides", entityId: g._id, detail: `${g.status} -> ${args.status}${g.certificate ? `, cert ${g.certificate.number} until ${g.certificate.expiresOn}` : ""}` });
     const title = args.status === "approved" ? "You are verified as a Kadao guide" : args.status === "suspended" ? "Your guide profile is paused" : "Your guide application was not approved";
     const body = args.status === "approved" ? "Tourists can now find and book you on the days you mark available." : "Contact the Kadao admin or the LGU tourism office.";
-    await addNotification(ctx, { tenantId: g.tenantId, profileId: g.profileId, type: "system", title, body, bookingId: null, read: false });
+    await addNotification(ctx, { tenantId: g.tenantId, profileId: g.profileId, title, body });
     return null;
   },
 });
@@ -670,7 +666,7 @@ export const activeSos = query({
     return await Promise.all(rows.map(async (row) => {
       const person = await ctx.db.get("profiles", row.profileId);
       return {
-        id: row._id, time: row._creationTime, bookingId: row.bookingId, name: person?.name ?? "Kadao user",
+        id: row._id, time: row._creationTime, pressedAt: row.pressedAt ?? null, bookingId: row.bookingId, name: person?.name ?? "Kadao user",
         // Who to call: the person's own mobile and the emergency contact they saved on their account.
         phone: person?.phone ?? null, emergencyContact: person?.emergencyContact ?? null,
         lat: row.lat, lng: row.lng,
@@ -745,9 +741,9 @@ export const resolveReport = mutation({
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "report.resolve", entity: "reports", entityId: r._id, detail: `${args.confirmed ? "confirmed" : "not confirmed"}${reply ? `: ${reply.slice(0, 300)}` : ""}` });
     const label = REPORT_CATEGORIES[r.category as keyof typeof REPORT_CATEGORIES]?.label ?? "Your report";
     await addNotification(ctx, {
-      tenantId: r.tenantId, profileId: r.reporterId, type: "system", title: "Your report was reviewed",
+      tenantId: r.tenantId, profileId: r.reporterId, title: "Your report was reviewed",
       body: reply ? `${label}: ${reply}` : `${label}: Kadao reviewed your report and closed it. Reply to support@kadao.app if you need more help.`,
-      bookingId: r.bookingId, read: false,
+      bookingId: r.bookingId,
     });
     return null;
   },

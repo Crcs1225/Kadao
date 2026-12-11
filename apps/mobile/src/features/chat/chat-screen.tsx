@@ -4,9 +4,9 @@ import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Flag, Send } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 
-import { Button, Card, Chip, Header, Loading, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, ErrorText, Header, Input, Loading, RoundButton, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/format';
 
@@ -83,9 +83,7 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
   const meRole = chat.withRole === 'tourist' ? (thread.kind === 'ride' ? 'driver' : thread.kind === 'stay' ? 'resort' : 'restaurant') : 'tourist';
   const messages = [...chat.messages].reverse(); // newest first for the inverted list
   const reportButton = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Report this chat" hitSlop={8} onPress={() => setReporting((r) => !r)} className="h-11 w-11 items-center justify-center rounded-full border border-line bg-white active:opacity-70">
-      <Flag size={18} color={colors.muted} />
-    </Pressable>
+    <RoundButton Icon={Flag} label="Report this chat" onPress={() => setReporting((r) => !r)} />
   );
 
   return (
@@ -125,18 +123,9 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-2">
               {quickReplies(thread.kind, meRole).map((q) => <Chip key={q} label={q} selected={false} onPress={() => void submit(q)} />)}
             </ScrollView>
-            {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+            <ErrorText>{error}</ErrorText>
             <View className="flex-row items-end gap-2">
-              <TextInput
-                value={text}
-                onChangeText={setText}
-                placeholder="Message"
-                placeholderTextColor={colors.faint}
-                multiline
-                maxLength={1000}
-                accessibilityLabel="Message"
-                className="max-h-32 min-h-12 flex-1 rounded-3xl bg-cream px-4 py-3 font-sans text-base text-ink"
-              />
+              <Input multiline value={text} onChangeText={setText} placeholder="Message" maxLength={1000} accessibilityLabel="Message" className="max-h-32 min-h-12 flex-1" />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Send"
@@ -165,7 +154,7 @@ function ReportBox({ thread, onDone }: { thread: ChatThread; onDone: () => void 
     <Card className="mx-4 mb-2 gap-2">
       <Text weight="bold">Report this chat</Text>
       <Text className="text-xs text-muted">Kadao staff can then read this chat to look into it. For danger, use SOS.</Text>
-      <TextInput value={reason} onChangeText={setReason} placeholder="What happened?" placeholderTextColor={colors.faint} maxLength={500} multiline accessibilityLabel="Reason" className="min-h-16 rounded-2xl bg-cream p-3 font-sans text-ink" />
+      <Input multiline value={reason} onChangeText={setReason} placeholder="What happened?" maxLength={500} accessibilityLabel="Reason" />
       <View className="flex-row gap-2">
         <Button title="Send report" variant="danger" className="flex-1" loading={busy} disabled={reason.trim().length < 5} onPress={() => {
           setBusy(true);

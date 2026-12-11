@@ -6,7 +6,8 @@ import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
-import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
+import { audit } from "./lib/audit";
+import { chargeWithSplit, METHOD_LABEL, refundInFull, refundSentence, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
 import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { presentRider } from "./restaurants";
 import { localDate } from "./lib/time";
@@ -47,8 +48,8 @@ async function orderCode(ctx: QueryCtx, tenantId: Id<"tenants">) {
   return `R-${randomCodeChars(8)}`;
 }
 
-async function notify(ctx: MutationCtx, o: Doc<"restaurantOrders">, profileId: Id<"profiles"> | null, title: string, body: string) {
-  if (profileId) await addNotification(ctx, { tenantId: o.tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+async function notify(ctx: MutationCtx, o: Doc<"restaurantOrders">, profileId: Id<"profiles"> | null, title: string, body: string, email?: boolean) {
+  if (profileId) await addNotification(ctx, { tenantId: o.tenantId, profileId, type: "booking", title, body, email });
 }
 
 
@@ -405,7 +406,24 @@ export const advance = mutation({
     }
     await ctx.db.patch("restaurantOrders", o._id, { status: next, phaseAt: { ...o.phaseAt, [next]: Date.now() }, ...rider });
     const notice = PHASE_NOTICE[next]?.(o, r.name);
-    if (notice) await notify(ctx, o, o.touristId, notice[0], notice[1]);
+    if (notice) await notify(ctx, o, o.touristId, notice[0], notice[1], next === "ready" ? undefined : false);
+    return null;
+  },
+});
+
+/** The restaurant cannot make a confirmed order after all (ran out, closed by a storm): the customer gets everything back. */
+export const cancelByRestaurant = mutation({
+  args: { orderId: v.id("restaurantOrders"), reason: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { me, o, r } = await ownerOrder(ctx, args.orderId);
+    if (!["confirmed", "preparing", "cooking", "ready", "out_for_delivery"].includes(o.status) || !o.chargeId) throw new ConvexError({ code: "cannot_cancel", status: o.status });
+    const reason = args.reason.trim();
+    if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
+    const refund = await refundInFull(ctx, o.chargeId);
+    await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", declineReason: reason, riderToken: undefined, riderLocation: undefined });
+    await notify(ctx, o, o.touristId, "The restaurant cancelled your order", `${r.name} cancelled order ${o.code}: ${reason} ${refundSentence(refund)}`);
+    await audit(ctx, { tenantId: o.tenantId, actorId: me._id, action: "restaurant_order.cancelled_by_restaurant", entity: "restaurantOrders", entityId: o._id, detail: reason });
     return null;
   },
 });

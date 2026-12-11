@@ -3,13 +3,12 @@ import type { Id } from '@kadao/backend/dataModel';
 import { CLAIM_REASON_LABEL, CLAIM_REASONS, MAX_CLAIM_PHOTOS, parsePesos, type ClaimReason } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useAction, useMutation, useQuery } from 'convex/react';
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { ImagePlus, X } from 'lucide-react-native';
+import { ImagePlus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, Input, Label, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, ErrorText, Input, Label, PickedPhoto, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 
 const when = (at: number) => new Date(at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -99,16 +98,11 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurant
       <Input placeholder="What happened?" value={details} onChangeText={setDetails} maxLength={1000} multiline accessibilityLabel="What happened" />
       <View className="flex-row flex-wrap gap-2">
         {photos.map((p, i) => (
-          <View key={p.uri}>
-            <Image source={{ uri: p.uri }} style={{ width: 72, height: 72, borderRadius: 12 }} contentFit="cover" />
-            <Pressable accessibilityLabel={`Remove photo ${i + 1}`} onPress={() => setPhotos(photos.filter((_, j) => j !== i))} className="absolute -right-2 -top-2 h-7 w-7 items-center justify-center rounded-full bg-ink">
-              <X size={14} color={colors.white} />
-            </Pressable>
-          </View>
+          <PickedPhoto key={p.uri} uri={p.uri} size={72} label={`Remove photo ${i + 1}`} onRemove={() => setPhotos(photos.filter((_, j) => j !== i))} />
         ))}
       </View>
       {photos.length < MAX_CLAIM_PHOTOS ? <Button title="Add photos (receipt, dish)" variant="outline" icon={<ImagePlus size={18} color={colors.ink} />} onPress={() => void pick()} /> : null}
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <Button title="Send to the restaurant" loading={busy} disabled={!valid} onPress={() => void send()} />
       <Button title="Cancel" variant="ghost" disabled={busy} onPress={() => setOpen(false)} />
     </Card>
@@ -149,7 +143,7 @@ function ClaimStatus({ claim: c, now }: { claim: Claim; now: number }) {
       ) : null}
       {c.refunded ? <Text weight="semibold" className="text-sm text-success">{`${pesoExact(c.refunded.amount)} goes back to your ${c.paidWith ?? 'payment method'}.`}</Text> : null}
       {c.decision ? <Text className="text-sm">{`Kadao's decision: ${c.decision.note}`}</Text> : null}
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       {c.status === 'in_person' ? <Button title="Yes, I got the money back" loading={busy} onPress={() => act(() => confirm({ claimId: c._id }))} /> : null}
       {canEscalate ? (escalating ? (
         <View className="gap-2">

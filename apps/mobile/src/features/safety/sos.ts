@@ -1,10 +1,11 @@
-import type { Id } from '@kadao/backend/dataModel';
 import * as Location from 'expo-location';
-import { Share } from 'react-native';
+import { Linking, Platform, Share } from 'react-native';
+
+import { submit } from '@/features/offline/outbox';
 
 /** What the message says about the trip (any part may be missing outside a trip). */
 export interface SosTrip {
-  bookingId: Id<'bookings'> | null;
+  bookingId: string | null;
   driverName?: string;
   plate?: string;
   vehicle?: string;
@@ -54,14 +55,22 @@ export function sosMessage(trip: SosTrip, position: SosPosition | { lat: number;
   return lines.join('\n');
 }
 
-/**
- * D-09: share the location and trip details through the phone's share sheet (SMS, Messenger, …),
- * and log the SOS for the LGU. The share sheet opens even if logging fails (no signal).
- */
-export async function shareSos(trip: SosTrip, logSos: (args: { bookingId: Id<'bookings'> | null; lat: number | null; lng: number | null }) => Promise<unknown>) {
+/** Kept on the phone and sent to Kadao as soon as there is signal, before anything else that waits. */
+async function raise(owner: string | null, trip: SosTrip) {
   const position = await currentPosition();
-  void logSos({ bookingId: trip.bookingId, lat: position?.lat ?? null, lng: position?.lng ?? null }).catch(() => undefined);
-  await Share.share({ message: sosMessage(trip, position) });
+  if (owner) void submit(owner, { kind: 'sos', bookingId: trip.bookingId, lat: position?.lat ?? null, lng: position?.lng ?? null }).catch(() => undefined);
+  return sosMessage(trip, position);
+}
+
+/** D-09: tell Kadao, and share the location and trip details through the phone's share sheet (SMS, Messenger, …). */
+export async function shareSos(owner: string | null, trip: SosTrip) {
+  await Share.share({ message: await raise(owner, trip) });
+}
+
+/** The same by text message to the emergency contact: gets through where mobile data does not. */
+export async function textSos(owner: string | null, trip: SosTrip, phone: string) {
+  const body = encodeURIComponent(await raise(owner, trip));
+  await Linking.openURL(`sms:${phone.replace(/[^+\d]/g, '')}${Platform.OS === 'ios' ? '&' : '?'}body=${body}`);
 }
 
 /** Shown when the share sheet or the dialer cannot open, so the person is never left without a next step. */

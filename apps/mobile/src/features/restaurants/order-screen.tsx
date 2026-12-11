@@ -4,9 +4,10 @@ import { useMutation, useQuery } from 'convex/react';
 import { Linking, View } from 'react-native';
 import { useState } from 'react';
 
-import { Badge, Button, Card, Chip, Header, Label, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, Chip, ErrorText, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
-import { useKeyedMutation } from '@/lib/keyed-mutation';
+import { clockLabel } from '@/lib/time';
+import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 
 import { OrderClaim } from './order-claim';
@@ -59,7 +60,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
             <Text weight="bold" className="text-base">{o.restaurant.name}</Text>
             <Badge label={STATUS[o.status] ?? o.status} tone={['declined', 'expired', 'cancelled', 'no_show'].includes(o.status) ? 'danger' : o.status === 'served' ? 'success' : 'primary'} />
           </View>
-          <Text className="text-sm text-muted">{METHOD_LABEL[o.fulfillment]} · {o.date} at {o.time}{o.fulfillment === 'dine_in' ? ` · ${o.pax} pax` : ''}</Text>
+          <Text className="text-sm text-muted">{METHOD_LABEL[o.fulfillment]} · {o.date} at {clockLabel(o.time)}{o.fulfillment === 'dine_in' ? ` · ${o.pax} pax` : ''}</Text>
           {o.deliveryAddress ? <Text className="text-sm text-muted">Deliver to {o.deliveryAddress}</Text> : null}
           {o.declineReason ? <Text className="text-sm text-ink">Reason: {o.declineReason}</Text> : null}
         </Card>
@@ -84,7 +85,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
           {o.payment ? <Text className="mt-1 text-xs text-muted">Paid by {o.payment.method.toUpperCase()} · {o.payment.reference}{o.payment.refunded ? ` · ${pesoExact(o.payment.refunded)} refunded` : ''}</Text> : null}
         </Card>
 
-        {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+        <ErrorText>{error}</ErrorText>
         {o.status === 'pending_payment' ? (
           <View className="gap-3">
             {usesCredit ? <Card className="bg-cream"><Text weight="bold" className="text-sm">{usesCredit}</Text></Card> : null}

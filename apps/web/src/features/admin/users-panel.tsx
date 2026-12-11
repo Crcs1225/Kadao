@@ -208,6 +208,7 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
   const { pending: revealing, error: revealError, run: runReveal } = useAction();
   const [details, setDetails] = useState<PersonalDetails | null>(null);
   const [requestedSuspension, setRequestedSuspension] = useState<boolean | null>(null);
+  const [resetting, setResetting] = useState(false);
   return (
     <div className="space-y-5">
       <Link href="/admin/users" className="inline-block text-sm font-semibold text-primary hover:underline">Back to users</Link>
@@ -225,6 +226,7 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
               {user.detailsManageable && <button type="button" aria-haspopup="dialog" className={btn.outline} disabled={revealing} onClick={() => void runReveal(async () => {
                 setDetails(await reveal({ profileId: user.id }));
               })}>{revealing ? "Opening details…" : "View or edit profile details"}</button>}
+              {user.passwordResettable && <button type="button" aria-haspopup="dialog" className={btn.outline} onClick={() => setResetting(true)}>Reset password</button>}
               {user.manageable && (
                 <button type="button" aria-haspopup="dialog" className={user.suspended ? btn.primary : btn.outline} disabled={revealing} onClick={() => setRequestedSuspension(!user.suspended)}>
                   {user.suspended ? "Reactivate account" : "Suspend account"}
@@ -249,11 +251,40 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
               {user.moreResorts ? <p>More listings are available on the Resorts page.</p> : null}
             </LinkedRecord>
           ) : null}
+          {resetting && <ResetPassword user={user} onClose={() => setResetting(false)} />}
           {details && <EditProfileDetails profileId={user.id} details={details} onClose={() => setDetails(null)} />}
           {requestedSuspension !== null && <EditAccountAccess user={user} suspended={requestedSuspension} onClose={() => setRequestedSuspension(null)} />}
         </>
       )}
     </div>
+  );
+}
+
+/** The new password exists only in this dialog: it is not saved anywhere it can be read again. */
+function ResetPassword({ user, onClose }: { user: { id: User["id"]; name: string; username: string }; onClose: () => void }) {
+  const reset = useMutation(api.adminUsers.resetPassword);
+  const { error, pending, run } = useAction();
+  const [password, setPassword] = useState<string | null>(null);
+  return (
+    <AdminDialog title={password ? "New password" : `Reset the password of ${user.name}?`} pending={pending} onClose={onClose}>
+      {password ? (
+        <div className="space-y-3 text-sm">
+          <p>Give this to {user.name}. It is shown only once.</p>
+          <p className="rounded-2xl bg-cream p-4">Username <span className="font-bold">{user.username}</span><br />Password <span data-testid="new-password" className="select-all break-all font-mono text-lg font-bold">{password}</span></p>
+          <p className="text-muted">Ask them to change it in their account after signing in.</p>
+          <button type="button" className={btn.primary} onClick={onClose}>Done</button>
+        </div>
+      ) : (
+        <div className="space-y-4 text-sm">
+          <p>First make sure you are really talking to {user.name}: call the mobile number on their account. Their old password stops working and they are signed out everywhere.</p>
+          {error ? <Alert>{error}</Alert> : null}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={btn.danger} disabled={pending} onClick={() => void run(async () => { setPassword(await reset({ profileId: user.id })); })}>{pending ? "Resetting…" : "Reset password"}</button>
+            <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </AdminDialog>
   );
 }
 

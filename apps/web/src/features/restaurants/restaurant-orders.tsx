@@ -7,6 +7,7 @@ import type { Id } from "@kadao/backend/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
+import { CancelWithReason } from "@/components/ui/cancel-with-reason";
 import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
 import { fareCentavos } from "@/features/admin/money-input";
 import { useAction } from "@/features/admin/use-action";
@@ -73,6 +74,7 @@ function OrderCard({ o }: { o: Order }) {
   const riders = useQuery(api.restaurants.mine, {})?.riders ?? [];
   const [riderId, setRiderId] = useState("");
   const complete = useMutation(api.restaurantOrders.complete);
+  const cancel = useMutation(api.restaurantOrders.cancelByRestaurant);
   const { error, pending, run } = useAction();
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState("");
@@ -134,6 +136,9 @@ function OrderCard({ o }: { o: Order }) {
         {(o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") && canRecordNoShow(visit, now, graceMs) ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</button> : null}
         {(o.status === "cooking" || o.status === "ready") && !canRecordNoShow(visit, now, graceMs) ? <span className="text-xs text-muted">&ldquo;Customer did not come&rdquo; is available from {manilaDateTime(noShowFrom)}.</span> : null}
       </div>
+      {(GROUPS[1].statuses as readonly string[]).includes(o.status) ? (
+        <div className="mt-3"><CancelWithReason label="Cancel order" confirmLabel="Cancel and refund" note="The customer gets everything back, and you are not paid for this order." onCancel={(reason) => cancel({ orderId: o._id, reason })} /></div>
+      ) : null}
       <div className="mt-3"><ChatToggle thread={{ kind: "order", id: o._id }} label="Message the customer" /></div>
     </li>
   );

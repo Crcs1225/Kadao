@@ -3,24 +3,33 @@ import { colors } from '@kadao/ui';
 import { usePaginatedQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { BadgeCheck, Star } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { Badge, Button, Card, EmptyState, Header, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Header, Loading, Screen, SearchBar, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { useTenant } from '@/lib/session';
 
 /** LGU-certified local guides (P2-02). Request a day; the guide is paid in cash on the day. */
 export function GuidesScreen() {
   const { tenantSlug } = useTenant();
   const { results, status, loadMore } = usePaginatedQuery(api.guides.directory, { tenantSlug }, { initialNumItems: 12 });
+  const t = useT();
+  const [q, setQ] = useState('');
+  const needle = q.trim().toLowerCase();
+  const shown = results.filter((g) => `${g.name} ${g.bio} ${g.specialties.join(' ')}`.toLowerCase().includes(needle));
+  useEffect(() => { if (needle && status === 'CanLoadMore') loadMore(12); }, [needle, status, loadMore]);
   return (
     <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(12) : undefined} header={<Header title="Local guides" />}>
       <View className="gap-4 px-6">
+        <SearchBar placeholder={t('Search guides')} value={q} onChangeText={setQ} />
         <Text className="text-sm text-muted">LGU-certified guides, some with a photographer add-on. Nothing is paid in the app: you pay your guide in cash on the day.</Text>
         <Button title="Your guide tours" variant="outline" onPress={() => router.push('/tourist/guides/mine')} />
         {status === 'LoadingFirstPage' ? <Loading /> : null}
         {status !== 'LoadingFirstPage' && results.length === 0 ? <EmptyState title="No guides available right now" body="Check back later." /> : null}
-        {results.map((g) => (
+        {needle && status === 'Exhausted' && results.length > 0 && shown.length === 0 ? <EmptyState title={t('Nothing matches')} body={t('Try another word.')} /> : null}
+        {shown.map((g) => (
           <Card key={g._id} onPress={() => router.push({ pathname: '/tourist/guides/[guideId]', params: { guideId: g._id } })} className="gap-2">
             <View className="flex-row items-center justify-between gap-2">
               <Text weight="bold" className="flex-1 text-base">{g.name}</Text>

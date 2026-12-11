@@ -1,0 +1,301 @@
+import { useClerk, useSignIn, useSignUp, useSSO } from '@clerk/expo';
+import { useSignInWithUsernamePassword } from '@convex-dev/auth/methods/username-password/react';
+import { api } from '@kadao/backend/api';
+import { checkPassword } from '@kadao/core';
+import { colors } from '@kadao/ui';
+import { useMutation } from 'convex/react';
+import { router } from 'expo-router';
+import { CircleCheck, Mail, User } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
+
+import { Appear, Button, Card, CodeInput, ErrorText, Input, Screen, Segmented, Shake, sky, Text, TextButton } from '@/components/ui';
+import { useT } from '@/lib/i18n';
+import { openWebPage } from '@/lib/web';
+
+import { describeAuthError } from './auth-errors';
+import { AuthHeader, GoogleMark } from './auth-header';
+import { clerkErrorText } from './clerk-errors';
+import { PasswordInput, PasswordStrength } from './password-field';
+import { linkProfile } from './pending-name';
+
+type Step = 'signIn' | 'signUp' | 'forgot' | 'newPassword';
+/** What the emailed (or authenticator) code is for. */
+type CodeFor = 'signUp' | 'reset' | 'device' | 'totp';
+
+const TITLES: Record<Step, string> = { signIn: 'Sign in', signUp: 'Create account', forgot: 'Forgot password', newPassword: 'New password' };
+
+class Shown extends Error {}
+
+/** Seconds before another code can be asked for, so a slow email does not become five. */
+const RESEND_AFTER = 30;
+const EMAIL = /^[^@ ]+@[^@ ]+[.][^@ .]{2,}$/;
+
+/** Clerk methods return their error instead of throwing it. */
+async function ok(result: Promise<{ error: unknown }>) {
+  const { error } = await result;
+  if (error) throw error;
+}
+
+/**
+ * R-16: one sign-in for everyone. An email (or Google) is a Kadao website account; a name without "@"
+ * is a username an admin made for a driver or staff. New tourists sign up with their email and a code.
+ */
+export function ClerkSignInScreen() {
+  const t = useT();
+  const clerk = useClerk();
+  const { signIn } = useSignIn();
+  const { signUp } = useSignUp();
+  const { startSSOFlow } = useSSO();
+  const { signIn: signInUsername } = useSignInWithUsernamePassword(api.auth);
+  const ensureProfile = useMutation(api.me.ensureProfile);
+  const [step, setStep] = useState<Step>('signIn');
+  const [codeFor, setCodeFor] = useState<CodeFor | null>(null);
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  /** The last reset was for an email with no account, so no code was sent. */
+  const [noAccount, setNoAccount] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const trimmed = login.trim();
+  const isEmail = trimmed.includes('@');
+  const emailOk = EMAIL.test(trimmed);
+  const newPassword = checkPassword(password, { email: login, name });
+  const choosing = step === 'signUp' || step === 'newPassword';
+  const [failures, setFailures] = useState(0);
+  const [emailLeft, setEmailLeft] = useState(false);
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const id = setTimeout(() => setWait((n) => n - 1), 1000);
+    return () => clearTimeout(id);
+  }, [wait]);
+
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await action();
+    } catch (e) {
+      setError(e instanceof Shown ? e.message : clerkErrorText(e));
+      setFailures((n) => n + 1);
+      setCode('');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function go(next: Step) {
+    setStep(next);
+    setCodeFor(null);
+    setPassword('');
+    setCode('');
+    setError(null);
+    setNotice(null);
+  }
+
+  /** Back to the form: the unfinished attempt is dropped. */
+  const startOver = () => run(async () => {
+    await (codeFor === 'signUp' ? signUp.reset() : signIn.reset());
+    go(codeFor === 'signUp' ? 'signUp' : 'signIn');
+  });
+
+  function askCode(purpose: CodeFor) {
+    setCode('');
+    setWait(RESEND_AFTER);
+    setCodeFor(purpose);
+  }
+
+  // Finishing switches the whole app to the website account; the entry page then opens the right home.
+  const navigate = () => router.replace('/');
+
+  /** After the password or a code: signed in, or a code from email or an authenticator app is needed. */
+  async function advance() {
+    if (signIn.status === 'complete') return await ok(signIn.finalize({ navigate }));
+    if (signIn.status === 'needs_new_password') return go('newPassword');
+    if (signIn.status === 'needs_second_factor' || signIn.status === 'needs_client_trust') {
+      const factors = signIn.supportedSecondFactors ?? [];
+      if (factors.some((f) => f.strategy === 'totp')) return askCode('totp');
+      if (factors.some((f) => f.strategy === 'email_code')) {
+        await ok(signIn.mfa.sendEmailCode());
+        return askCode('device');
+      }
+    }
+    throw new Shown('Finish signing in on kadao.app, then try again here.');
+  }
+
+  async function sendReset() {
+    await signIn.reset();
+    const { error: missing } = await signIn.create({ identifier: trimmed });
+    // The same answer whether or not the account exists, so the screen does not reveal who has one.
+    setNoAccount(missing !== null);
+    if (!missing) await ok(signIn.resetPasswordEmailCode.sendCode());
+    else if (clerkErrorText(missing) !== clerkErrorText({ code: 'form_identifier_not_found' })) throw missing;
+  }
+
+  const submit = () => run(async () => {
+    if (step === 'signIn' && !isEmail) {
+      const result = await signInUsername({ username: trimmed, password });
+      if (result.status !== 'complete') throw new Shown(describeAuthError(result.userError));
+      await linkProfile(ensureProfile);
+      return router.replace('/');
+    }
+    if (step === 'signIn') {
+      await ok(signIn.password({ identifier: trimmed, password }));
+      return await advance();
+    }
+    if (step === 'signUp') {
+      await ok(signUp.password({ emailAddress: trimmed, password, legalAccepted: true, unsafeMetadata: { kadaoDisplayName: name.trim() } }));
+      if (signUp.status === 'complete') return await ok(signUp.finalize({ navigate }));
+      await ok(signUp.verifications.sendEmailCode());
+      return askCode('signUp');
+    }
+    if (step === 'forgot') {
+      await sendReset();
+      return askCode('reset');
+    }
+    await ok(signIn.resetPasswordEmailCode.submitPassword({ password, signOutOfOtherSessions: true }));
+    await advance();
+  });
+
+  const verify = (value: string) => run(async () => {
+    if (codeFor === 'signUp') {
+      await ok(signUp.verifications.verifyEmailCode({ code: value }));
+      if (signUp.status !== 'complete') throw new Shown('Finish creating your account on kadao.app, then sign in here.');
+      return await ok(signUp.finalize({ navigate }));
+    }
+    // The same answer as for a wrong code.
+    if (codeFor === 'reset' && noAccount) throw new Shown(clerkErrorText({ code: 'form_code_incorrect' }));
+    if (codeFor === 'reset') await ok(signIn.resetPasswordEmailCode.verifyCode({ code: value }));
+    else if (codeFor === 'totp') await ok(signIn.mfa.verifyTOTP({ code: value }));
+    else await ok(signIn.mfa.verifyEmailCode({ code: value }));
+    await advance();
+  });
+
+  const resend = () => run(async () => {
+    if (codeFor === 'signUp') await ok(signUp.verifications.sendEmailCode());
+    else if (codeFor === 'reset') await sendReset();
+    else await ok(signIn.mfa.sendEmailCode());
+    setCode('');
+    setWait(RESEND_AFTER);
+    setNotice('We sent a new code.');
+  });
+
+  const google = () => run(async () => {
+    const { createdSessionId, setActive, signIn: pending, signUp: started } = await startSSOFlow({ strategy: 'oauth_google' });
+    if (createdSessionId) {
+      await (setActive ?? clerk.setActive)({ session: createdSessionId });
+      return navigate();
+    }
+    // Closing the Google page is not an error.
+    if (pending?.status === 'needs_second_factor' || started?.status === 'missing_requirements') throw new Shown('Finish signing in on kadao.app, then try again here.');
+  });
+
+  const canSubmit = step === 'forgot' ? emailOk
+    : step === 'newPassword' ? newPassword.acceptable
+      : step === 'signUp' ? emailOk && newPassword.acceptable && name.trim().length > 0
+        : trimmed.length > 0 && password.length > 0;
+
+  return (
+    <Screen topColor={sky()[0]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <AuthHeader title={t(codeFor ? 'Enter your code' : TITLES[step])} />
+        <View className="px-6">
+          <Shake signal={failures}>
+            <Appear key={codeFor ?? step}>
+              <Card className="gap-4">
+                {codeFor ? (
+                  <>
+                    <Text className="text-sm text-muted">
+                      {codeFor === 'totp' ? t('Enter the code from your authenticator app.')
+                        : codeFor === 'reset' ? t('If there is an account for {email}, we sent it a code.', { email: trimmed })
+                          : t('We sent a code to {email}.', { email: trimmed })}
+                    </Text>
+                    <CodeInput label={t('6-digit code')} value={code} onChange={setCode} onComplete={(value) => void verify(value)} disabled={busy} />
+                    <ErrorText>{error ? t(error) : null}</ErrorText>
+                    {notice ? <Text className="text-sm text-success">{t(notice)}</Text> : null}
+                    <Button title={t('Continue')} loading={busy} disabled={code.length < 6} onPress={() => void verify(code)} />
+                    {codeFor !== 'totp' ? (
+                      <>
+                        <TextButton title={wait > 0 ? t('Send a new code in {seconds}s', { seconds: wait }) : t('Send a new code')} tone={wait > 0 ? 'muted' : 'primary'} disabled={busy || wait > 0} onPress={() => void resend()} />
+                        <Text className="text-center text-xs text-muted">{t('No email? Check your spam folder.')}</Text>
+                      </>
+                    ) : null}
+                    <TextButton title={t('Back')} tone="muted" disabled={busy} onPress={() => void startOver()} />
+                  </>
+                ) : (
+                  <>
+                    {step === 'signIn' || step === 'signUp' ? (
+                      <Segmented options={[{ id: 'signIn' as Step, label: t('Sign in') }, { id: 'signUp' as Step, label: t('Create account') }]} value={step} disabled={busy} onChange={go} />
+                    ) : null}
+                    {step === 'signUp' ? (
+                      <Input icon={<User size={18} color={colors.primary} />} placeholder={t('First name (shown to your driver)')} accessibilityLabel={t('First name (shown to your driver)')} autoCapitalize="words" autoComplete="given-name" maxLength={40} value={name} onChangeText={setName} />
+                    ) : null}
+                    {step === 'forgot' ? <Text className="text-sm text-muted">{t('We will email you a code to choose a new password.')}{'\n\n'}{t('Drivers and staff with a username: write to support@kadao.app and Kadao gives you a new password.')}</Text> : null}
+                    {step !== 'newPassword' ? (
+                      <View className="gap-1">
+                        <Input
+                          icon={<Mail size={18} color={colors.primary} />}
+                          placeholder={t(step === 'signIn' ? 'Email or username' : 'Email')}
+                          accessibilityLabel={t(step === 'signIn' ? 'Email or username' : 'Email')}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          keyboardType={step === 'signIn' ? 'default' : 'email-address'}
+                          autoComplete={step === 'signIn' ? 'username' : 'email'}
+                          value={login}
+                          onChangeText={setLogin}
+                          onFocus={() => setEmailLeft(false)}
+                          onBlur={() => setEmailLeft(true)}
+                          right={emailOk ? <CircleCheck size={18} color={colors.success} /> : undefined}
+                        />
+                        {emailLeft && trimmed && !emailOk && (isEmail || step !== 'signIn') ? <Text className="px-2 text-xs text-danger">{t('Enter a valid email address.')}</Text> : null}
+                      </View>
+                    ) : null}
+                    {step !== 'forgot' ? (
+                      <>
+                        <PasswordInput
+                          placeholder={t(choosing ? 'Create a password' : 'Password')}
+                          accessibilityLabel={t(choosing ? 'Create a password' : 'Password')}
+                          autoComplete={choosing ? 'new-password' : 'current-password'}
+                          value={password}
+                          onChangeText={setPassword}
+                          onSubmitEditing={() => { if (canSubmit) void submit(); }}
+                        />
+                        {choosing ? <PasswordStrength check={newPassword} /> : null}
+                      </>
+                    ) : null}
+                    <ErrorText>{error ? t(error) : null}</ErrorText>
+                    <Button title={t(step === 'forgot' ? 'Send code' : step === 'newPassword' ? 'Save password' : TITLES[step])} loading={busy} disabled={!canSubmit} onPress={() => void submit()} />
+                    {step === 'signIn' ? <TextButton title={t('Forgot password?')} tone="muted" disabled={busy} onPress={() => go('forgot')} /> : null}
+                    {/* Apple requires its own sign-in next to Google on iPhones; that comes with the iPhone release. */}
+                    {(step === 'signIn' || step === 'signUp') && Platform.OS !== 'ios' ? (
+                      <>
+                        <View className="flex-row items-center gap-3"><View className="h-px flex-1 bg-line" /><Text className="text-xs text-muted">{t('or')}</Text><View className="h-px flex-1 bg-line" /></View>
+                        <Button title={t('Continue with Google')} variant="outline" icon={<GoogleMark />} disabled={busy} onPress={() => void google()} />
+                      </>
+                    ) : null}
+                    {step === 'signUp' ? (
+                      <View className="flex-row flex-wrap items-center justify-center gap-x-1">
+                        <Text className="text-xs text-muted">{t('By creating an account you agree to:')}</Text>
+                        <TextButton title={t('Terms')} onPress={() => void openWebPage('/terms')} />
+                        <TextButton title={t('Privacy policy')} onPress={() => void openWebPage('/privacy')} />
+                      </View>
+                    ) : null}
+                    {step === 'forgot' || step === 'newPassword' ? <TextButton title={t('Back to sign in')} tone="muted" disabled={busy} onPress={() => go('signIn')} /> : null}
+                  </>
+                )}
+              </Card>
+            </Appear>
+          </Shake>
+          <View nativeID="clerk-captcha" />
+        </View>
+      </KeyboardAvoidingView>
+    </Screen>
+  );
+}

@@ -6,7 +6,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
 import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
-import { useKeyedMutation } from "@/lib/keyed-mutation";
+import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { fareCentavos } from "./money-input";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 

@@ -40,7 +40,7 @@ export async function latestStayRefund(ctx: QueryCtx, stayId: Id<"resortBookings
 }
 
 async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"profiles"> | undefined | null, title: string, body: string) {
-  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body });
 }
 
 /** The guest asks for the paid deposit back, with a reason. One open request per stay. */

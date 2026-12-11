@@ -1,4 +1,4 @@
-import { canBookOnline, quoteStayTotal, verificationTier } from "@kadao/core";
+import { addDays, answerBy, canBookOnline, quoteStayTotal, verificationTier } from "@kadao/core";
 import { paginationOptsValidator, type FilterBuilder, type NamedTableInfo } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -7,7 +7,7 @@ import type { DataModel, Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission } from "./lib/auth";
-import { chargeWithSplit, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
+import { chargeWithSplit, refundInFull, refundSentence, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
 import { startDispatch, dispatchAreaFor, uniqueTripCode } from "./lib/bookingRules";
 import { canBrowseService, configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, PUBLIC_INVENTORY_READ_LIMIT, stayAvailability, stayQuote } from "./lib/stayInventory";
@@ -92,7 +92,7 @@ async function assertFewOpenRequests(ctx: QueryCtx, touristId: Id<"profiles">, r
 }
 
 async function notifyProfile(ctx: MutationCtx, profileId: Id<"profiles">, tenantId: Id<"tenants">, title: string, body: string) {
-  await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  await addNotification(ctx, { tenantId, profileId, type: "booking", title, body });
 }
 
 /** Public resort page: tier, rooms and whether it can be booked online. */
@@ -180,6 +180,7 @@ export const request = idempotentMutation("resorts.request", {
       checkIn: args.checkIn, checkOut: args.checkOut, guests, contact, stayPrice, promoId: promotion.appliedPromoId,
       status: "requested", pickupBookingId: null, stayQuote: deposit,
     });
+    await ctx.scheduler.runAt(stayAnswerBy(Date.now(), args.checkIn), internal.resorts.closeUnanswered, { resortBookingId: id });
     await notifyProfile(ctx, owner._id, resort.tenantId, "New booking request", `${room.name}, ${args.checkIn} to ${args.checkOut}. Confirm or decline in the resort console.`);
     return id;
   },
@@ -228,6 +229,9 @@ export const inquire = mutation({
   },
 });
 
+/** A place can still confirm on the check-in day itself, so that day's end is the latest. */
+const stayAnswerBy = (askedAt: number, checkIn: string) => answerBy(askedAt, Date.parse(`${addDays(checkIn, 1)}T00:00:00+08:00`));
+
 async function presentStay(ctx: QueryCtx, b: Doc<"resortBookings">) {
   const resort = await ctx.db.get("resorts", b.resortId);
   const room = b.roomId ? await ctx.db.get("rooms", b.roomId) : null;
@@ -236,6 +240,7 @@ async function presentStay(ctx: QueryCtx, b: Doc<"resortBookings">) {
     resortName: resort?.name ?? "", roomName: room?.name ?? null, nightlyRate: room?.nightlyRate ?? null,
     canCancel: b.completedAt === undefined && b.checkIn >= localDate(Date.now()) && !b.pickupBookingId && b.chargeId === undefined &&
       (b.status === "requested" || b.status === "confirmed"),
+    closed: b.closed ?? null, answerBy: b.status === "requested" && !b.manualGuest ? stayAnswerBy(b._creationTime, b.checkIn) : null,
     guests: b.guests ?? null, completedAt: b.completedAt ?? null, stayPrice: b.stayPrice ?? null,
     nights: b.roomId ? nights(b.checkIn, b.checkOut) : null, pickupBookingId: b.pickupBookingId,
     resortKind: resort?.stayType ?? "resort",
@@ -506,6 +511,49 @@ export const cancelStay = mutation({
     if (resort?.ownerId) {
       await notifyProfile(ctx, resort.ownerId, stay.tenantId, "Guest cancelled a stay", `${stay.checkIn} to ${stay.checkOut}.`);
     }
+    return null;
+  },
+});
+
+/** The place cannot host a confirmed stay (repairs, double booking): the guest gets everything paid online back. */
+export const cancelByPlace = mutation({
+  args: { resortBookingId: v.id("resortBookings"), reason: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { me, resort } = await ownResort(ctx);
+    const stay = await ctx.db.get("resortBookings", args.resortBookingId);
+    if (!stay || stay.resortId !== resort._id) throw new ConvexError({ code: "request_not_found" });
+    if (stay.status !== "confirmed" || stay.completedAt !== undefined || stay.checkIn < localDate(Date.now())) throw new ConvexError({ code: "cannot_cancel", status: stay.status });
+    // A driver may already be on the way to this guest.
+    if (stay.pickupBookingId) throw new ConvexError({ code: "stay_has_pickup" });
+    if (await manualPaymentWaiting(ctx, stay._id)) throw new ConvexError({ code: "customer_payment_pending" });
+    const reason = args.reason.trim();
+    if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
+    const refund = stay.chargeId ? await refundInFull(ctx, stay.chargeId) : null;
+    // The guest had asked for the deposit back: this answers it.
+    const asked = await openStayRefund(ctx, stay._id);
+    if (asked && refund) await ctx.db.patch("stayRefundRequests", asked._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), note: reason, amount: refund.toMethod + refund.toCredit });
+    await ctx.db.patch("resortBookings", stay._id, { status: "cancelled", closed: { by: "partner", reason } });
+    if (stay.touristId) {
+      await notifyProfile(ctx, stay.touristId, stay.tenantId, "The place cancelled your stay", `${resort.name} cancelled ${stay.checkIn} to ${stay.checkOut}: ${reason}${refund ? ` ${refundSentence(refund)}` : ""}`);
+    }
+    await audit(ctx, { tenantId: stay.tenantId, actorId: me._id, action: "stay.cancelled_by_place", entity: "resortBookings", entityId: stay._id, detail: reason });
+    return null;
+  },
+});
+
+/** Nobody answered by the deadline (core answerBy): the guest is told, so they can book somewhere else in time. */
+export const closeUnanswered = internalMutation({
+  args: { resortBookingId: v.id("resortBookings") },
+  returns: v.null(),
+  handler: async (ctx, { resortBookingId }) => {
+    const stay = await ctx.db.get("resortBookings", resortBookingId);
+    if (stay?.status !== "requested") return null;
+    await ctx.db.patch("resortBookings", stay._id, { status: "declined", closed: { by: "no_answer" } });
+    const resort = await ctx.db.get("resorts", stay.resortId);
+    const dates = `${stay.checkIn} to ${stay.checkOut}`;
+    if (stay.touristId) await notifyProfile(ctx, stay.touristId, stay.tenantId, "The place did not answer", `${resort?.name ?? "The place"} did not answer your request for ${dates}, so it was closed. You paid nothing. Try another place.`);
+    if (resort?.ownerId) await notifyProfile(ctx, resort.ownerId, stay.tenantId, "Booking request closed", `You did not answer the request for ${dates} in time.`);
     return null;
   },
 });

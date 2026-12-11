@@ -106,6 +106,7 @@ export function PrivacyPage() {
           <li><strong>Bookings:</strong> pickup and drop-off, dates, stays, orders, delivery address, notes, ratings and reports.</li>
           <li><strong>Payments:</strong> amounts, method, the wallet or provider reference, and the receipt screenshot if you add one to a QR payment. Card and wallet log-ins stay with your wallet or the payment provider; Kadao never sees them.</li>
           <li><strong>Location:</strong> only when you use it: your SOS position, a driver&apos;s position during a trip (on the driver&apos;s phone this continues with the screen off, shown by a &quot;sharing your location&quot; notice, until the trip ends), a rider&apos;s position during a delivery.</li>
+          <li><strong>Applying to work with Kadao:</strong> your answers and photos of your papers (license, OR/CR, certificate or business permit). Only Kadao&apos;s admins see them. If you are not approved they are deleted after 30 days; if you withdraw, at once.</li>
           <li><strong>Drivers:</strong> license and vehicle paper numbers with their expiry dates, and the GCash, Maya or bank account your pay is sent to.</li>
           <li><strong>Messages:</strong> what you write in a booking chat with your driver, resort or restaurant.</li>
           <li><strong>Phone alerts:</strong> if you allow notifications in the app, a push token for your phone, so we can send your booking updates. It is removed when you sign out.</li>
@@ -158,19 +159,20 @@ export function RefundsPage() {
       { id: "restaurants", title: "Restaurant pre-orders", body: <>
         <ul>
           <li>Cancel any time before the kitchen starts <strong>cooking</strong>: full refund to your original payment method.</li>
-          <li>If the restaurant declines or does not answer in time: full refund.</li>
+          <li>If the restaurant declines, does not answer in time, or cancels after accepting: full refund.</li>
           <li>Once cooking starts, the order can no longer be cancelled and stays paid even if you do not come.</li>
           <li>If an order is never prepared, it is refunded in full automatically the next day.</li>
         </ul>
       </> },
       { id: "stays", title: "Stays", body: <>
         <ul>
-          <li>Before you pay the deposit, you can withdraw a request or cancel at no cost.</li>
+          <li>Before you pay the deposit, you can withdraw a request or cancel at no cost. A request the place does not answer within a day closes by itself.</li>
+          <li>If the place cancels a confirmed stay, everything you paid online goes back to how you paid, including Kadao&apos;s fee.</li>
           <li>After the deposit is paid, the payment is held until your stay is completed. To cancel, ask for a refund from My stays with your reason. Kadao checks with the place and decides; if approved, the stay is cancelled and the deposit and booking fee go back to how you paid.</li>
         </ul>
       </> },
-      { id: "events", title: "Event places and guides", body: <p>Event inquiries are free; the place sends its own terms if it accepts. Guides are paid in cash on the day; cancel in the app before the tour.</p> },
-      { id: "credit", title: "Kadao credit and cash-out", body: <p>Credit is used first when you pay: it can pay a whole ride, and Kadao&apos;s fee on tours, stays and orders. You can ask to cash it out from your <Link href="/dashboard/wallet" className="font-semibold text-primary underline">wallet</Link>: Kadao sends it to your own GCash, Maya or bank account and gives you the transfer reference.</p> },
+      { id: "events", title: "Event places and guides", body: <p>Event inquiries are free; the place sends its own terms if it accepts. Guides are paid in cash on the day; cancel in the app before the tour. A guide who cannot make it cancels in the app and tells you why, and a request a guide does not answer within a day closes by itself.</p> },
+      { id: "credit", title: "Kadao credit and cash-out", body: <p>Credit is used first when you pay: it can pay a whole ride, and Kadao&apos;s fee on tours, stays and orders. You can ask to cash it out from your <Link href="/dashboard/wallet" className="font-semibold text-primary underline">wallet</Link>: Kadao sends it to your own GCash, Maya or bank account and gives you the transfer reference. Promo credit that Kadao gives you pays for bookings only and cannot be cashed out; if you cancel a booking paid with it, it comes back as promo credit.</p> },
     ]} />
   );
 }

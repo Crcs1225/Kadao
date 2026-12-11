@@ -11,7 +11,7 @@ import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading, DashboardMetric } from "@/components/ui/dashboard";
 import { downloadText, toCsv } from "@/lib/csv";
 import { errorText } from "@/lib/errors";
-import { useKeyedMutation } from "@/lib/keyed-mutation";
+import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
@@ -93,7 +93,7 @@ export function RefundsPanel() {
         {tab === "sendBack" ? <SendBack /> : null}
         {tab === "requests" ? <Requests /> : null}
         {tab === "stays" ? <StayRefunds /> : null}
-        {tab === "balances" ? <Balances onCashout={(b) => setCashout({ customer: b, balance: b.balance })} /> : null}
+        {tab === "balances" ? <Balances onCashout={(b) => setCashout({ customer: b, balance: b.cashable })} /> : null}
         {tab === "cancelled" ? <Cancelled onCashout={(customer, balance) => setCashout({ customer, balance })} /> : null}
         {tab === "history" ? <History /> : null}
       </Card>
@@ -290,11 +290,11 @@ function Balances({ onCashout }: { onCashout: (b: Balance) => void }) {
           {data?.rows.map((b) => (
             <tr key={b.profileId} className="hover:bg-slate-50">
               <td className="px-5 py-4 sm:px-8"><CustomerCell c={b} /></td>
-              <td className="px-4 py-4 text-right font-bold tabular-nums">{pesoExact(b.balance)}</td>
+              <td className="px-4 py-4 text-right font-bold tabular-nums">{pesoExact(b.balance)}{b.cashable < b.balance ? <p className="text-xs font-normal text-muted">{pesoExact(b.balance - b.cashable)} promo</p> : null}</td>
               <td className="whitespace-nowrap px-4 py-4 text-muted">{manilaDateTime(b.lastActivity)}</td>
               <td className="px-4 py-4"><ContactLinks c={b} amount={b.balance} /></td>
               <td className="px-5 py-4 text-right sm:px-8">
-                {b.openRequestId ? <Pill tone="primary">Has an open request</Pill> : <button type="button" className={btn.soft} onClick={() => onCashout(b)}>Record cash-out</button>}
+                {b.openRequestId ? <Pill tone="primary">Has an open request</Pill> : b.cashable <= 0 ? <span className="text-xs text-muted">Promo credit only</span> : <button type="button" className={btn.soft} onClick={() => onCashout(b)}>Record cash-out</button>}
               </td>
             </tr>
           ))}
@@ -334,7 +334,7 @@ function Cancelled({ onCashout }: { onCashout: (c: Customer, balance: number) =>
               </td>
               <td className="px-4 py-4"><ContactLinks c={r} amount={r.balance} /></td>
               <td className="px-5 py-4 text-right sm:px-8">
-                {r.balance > 0 ? <button type="button" className={btn.soft} onClick={() => onCashout(r, r.balance)}>Record cash-out</button> : <span className="text-xs text-muted">No credit left</span>}
+                {r.cashable > 0 ? <button type="button" className={btn.soft} onClick={() => onCashout(r, r.cashable)}>Record cash-out</button> : <span className="text-xs text-muted">{r.balance > 0 ? "Promo credit only" : "No credit left"}</span>}
               </td>
             </tr>
           ))}
@@ -368,7 +368,7 @@ function CashoutDialog({ customer, balance, onClose }: { customer: Customer; bal
   return (
     <AdminDialog title={`Cash-out for ${customer.name}`} pending={pending} onClose={onClose}>
       <div className="space-y-4">
-        <p className="text-sm text-muted">Credit available: <b className="text-ink">{pesoExact(balance)}</b>. Send the money first, then record it with the transfer reference.</p>
+        <p className="text-sm text-muted">Credit that can be cashed out: <b className="text-ink">{pesoExact(balance)}</b>. Send the money first, then record it with the transfer reference.</p>
         <ContactLinks c={customer} amount={balance} />
         {error ? <Alert>{error}</Alert> : null}
         <div className="grid gap-3 sm:grid-cols-2">

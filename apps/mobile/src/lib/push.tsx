@@ -80,7 +80,8 @@ export function PushSetup() {
       }
       const bookingId = data?.bookingId;
       if (typeof bookingId !== 'string') return;
-      if (roleRef.current === 'driver') router.push('/driver');
+      if (roleRef.current === 'driver') router.navigate('/driver');
+      else if (roleRef.current === 'guide') router.navigate('/guide');
       else router.push({ pathname: '/tourist/booking/[bookingId]', params: { bookingId } });
     };
     void Notifications.getLastNotificationResponseAsync().then(open).catch(() => undefined);

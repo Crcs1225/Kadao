@@ -1,15 +1,15 @@
 "use client";
 
-import "leaflet/dist/leaflet.css";
+import "maplibre-gl/dist/maplibre-gl.css";
 
 import { inServiceArea } from "@kadao/core";
-import { divIcon, map, marker, tileLayer, type LatLngTuple, type Map as LeafletMap, type Marker } from "leaflet";
 import { LocateFixed, MapPin, X } from "lucide-react";
+import { Marker, type Map as LibreMap } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 
+import { createBaseMap } from "@/features/maps/base-map";
+
 type Pin = { lat: number; lng: number };
-const BOLINAO: LatLngTuple = [16.365, 119.848];
-const pinIcon = divIcon({ className: "rounded-full border-[3px] border-white bg-primary shadow-md", iconSize: [22, 22], iconAnchor: [11, 11] });
 
 /**
  * Optional map pin for a delivery address: tap the map, drag the pin, or use the phone's location.
@@ -17,20 +17,24 @@ const pinIcon = divIcon({ className: "rounded-full border-[3px] border-white bg-
  */
 export function DeliveryPinMap({ pin, onChange }: { pin: Pin | null; onChange: (pin: Pin | null) => void }) {
   const container = useRef<HTMLDivElement>(null);
-  const view = useRef<LeafletMap | null>(null);
+  const view = useRef<LibreMap | null>(null);
   const pinMarker = useRef<Marker | null>(null);
   const change = useRef(onChange);
   const [locating, setLocating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   useEffect(() => { change.current = onChange; }, [onChange]);
 
   useEffect(() => {
     if (!container.current) return;
-    const m = map(container.current, { scrollWheelZoom: false }).setView(BOLINAO, 13);
-    tileLayer(process.env.NEXT_PUBLIC_RIDE_MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(m);
-    m.on("click", (e) => change.current({ lat: e.latlng.lat, lng: e.latlng.lng }));
+    let m: LibreMap;
+    try {
+      m = createBaseMap(container.current, { zoom: 13, scrollZoom: false });
+    } catch {
+      const id = window.setTimeout(() => setUnavailable(true), 0);
+      return () => window.clearTimeout(id);
+    }
+    m.on("click", (e) => change.current({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
     view.current = m;
     return () => { m.remove(); view.current = null; pinMarker.current = null; };
   }, []);
@@ -45,13 +49,15 @@ export function DeliveryPinMap({ pin, onChange }: { pin: Pin | null; onChange: (
       return;
     }
     if (!pinMarker.current) {
-      const mk = marker([pin.lat, pin.lng], { draggable: true, icon: pinIcon, title: "Delivery pin", alt: "Delivery pin" }).addTo(m);
+      const mk = new Marker({ draggable: true, color: "#3A86FF" }).setLngLat([pin.lng, pin.lat]).addTo(m);
+      mk.getElement().setAttribute("aria-label", "Delivery pin");
+      mk.getElement().title = "Delivery pin";
       mk.on("dragend", () => {
-        const p = mk.getLatLng();
+        const p = mk.getLngLat();
         change.current({ lat: p.lat, lng: p.lng });
       });
       pinMarker.current = mk;
-    } else pinMarker.current.setLatLng([pin.lat, pin.lng]);
+    } else pinMarker.current.setLngLat([pin.lng, pin.lat]);
   }, [pin]);
 
   function locate() {
@@ -69,7 +75,7 @@ export function DeliveryPinMap({ pin, onChange }: { pin: Pin | null; onChange: (
         return;
       }
       onChange(next);
-      view.current?.setView([next.lat, next.lng], 17);
+      view.current?.jumpTo({ center: [next.lng, next.lat], zoom: 17 });
     }, () => {
       setLocating(false);
       setProblem("Location is off or was not allowed. Tap the map instead.");
@@ -87,7 +93,7 @@ export function DeliveryPinMap({ pin, onChange }: { pin: Pin | null; onChange: (
           {pin ? <button type="button" onClick={() => onChange(null)} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line bg-white px-3 text-xs font-semibold text-ink hover:border-danger"><X size={14} aria-hidden />Remove pin</button> : null}
         </span>
       </div>
-      <div ref={container} className="z-0 h-56 w-full overflow-hidden rounded-2xl border border-line" role="application" aria-label="Map: tap where the order should be delivered" />
+      {unavailable ? <p role="status" className="text-sm text-muted">The map needs WebGL. Use your location, or just write the address.</p> : <div ref={container} className="isolate h-56 w-full overflow-hidden rounded-2xl border border-line" role="application" aria-label="Map: tap where the order should be delivered" />}
       <p className="text-xs text-muted" aria-live="polite">{problem ?? (pin ? "Pin set. Drag it to adjust." : "Tap the map where the rider should bring the order.")}</p>
     </div>
   );

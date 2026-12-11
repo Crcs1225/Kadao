@@ -4,14 +4,16 @@ import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { CheckCircle, CreditCard, Flag, Search, Share2, ShieldCheck, Star, XCircle } from 'lucide-react-native';
+import { CheckCircle, CreditCard, Flag, Search, Share2, ShieldCheck, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Chip, Header, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, Confetti, ErrorText, Header, Input, Label, Loading, RatingPill, Screen, StarRating, Text, TextButton } from '@/components/ui';
 import { shareSos, SOS_FALLBACK_ERROR } from '@/features/safety/sos';
+import { ExtrasCard } from './extras-card';
 import { OvertimeCard } from '@/features/tours/overtime-card';
 import { errorMessage, pesoExact } from '@/lib/format';
+import { useProfile } from '@/lib/session';
 import { pickupTimeLabel } from '@/lib/time';
 
 import { ContactButtons } from './contact-buttons';
@@ -36,7 +38,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
   const [refundToCredit, setRefundToCredit] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [sosError, setSosError] = useState<string | null>(null);
-  const logSos = useMutation(api.safety.logSos);
+  const me = useProfile()?._id ?? null;
 
   if (!booking) {
     return (
@@ -87,7 +89,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
 
   return (
     <Screen
-      header={<Header title={t("Booking Status")} onBack={() => router.replace('/tourist/trips')} />}
+      header={<Header title={t("Booking Status")} onBack={() => router.replace('/tourist/bookings')} />}
       footer={
         canCancel ? (
           <View className="gap-2">
@@ -123,6 +125,9 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
       }>
       <View className="gap-5 px-6">
         <StatusHero status={booking.dispatchScheduled ? 'scheduled' : booking.status === 'offering' && booking.charter ? 'booked' : booking.status === 'accepted' && ahead ? 'confirmed' : booking.status} />
+
+        {booking.overtime?.status === 'proposed' && booking.status === 'in_progress' ? <OvertimeCard key={booking.overtime.proposedAt} bookingId={bookingId} overtime={booking.overtime} cutoff={booking.tour?.cutoffTime ?? ''} /> : null}
+        {booking.extras?.status === 'proposed' && booking.status === 'in_progress' ? <ExtrasCard key={booking.extras.proposedAt} bookingId={bookingId} extras={booking.extras} /> : null}
 
         {booking.status === 'accepted' && booking.arrivedAt !== null ? (
           <Card className="gap-1 border-success bg-success-soft">
@@ -173,8 +178,6 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
 
         {booking.status === 'accepted' && booking.driverLateAt !== null ? <LateDriverCard bookingId={bookingId} lateAt={booking.driverLateAt} /> : null}
 
-        {booking.overtime?.status === 'proposed' && booking.status === 'in_progress' ? <OvertimeCard key={booking.overtime.proposedAt} bookingId={bookingId} overtime={booking.overtime} cutoff={booking.tour?.cutoffTime ?? ''} /> : null}
-
         {booking.status === 'accepted' || booking.status === 'in_progress' ? (
           <Button
             title={t("SOS · share my location")}
@@ -185,8 +188,8 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
               setSharing(true);
               setSosError(null);
               void shareSos(
+                me,
                 { bookingId, driverName: booking.driver?.name, plate: booking.driver?.plate, vehicle: booking.driver?.vehicleDescription, tripCode: booking.tripCode, destination: booking.destinationName },
-                logSos,
               )
                 .catch(() => setSosError(SOS_FALLBACK_ERROR))
                 .finally(() => setSharing(false));
@@ -235,12 +238,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
             </Text>
           </Card>
         ) : booking.canReport ? (
-          <Pressable onPress={() => router.push({ pathname: '/tourist/report/[bookingId]', params: { bookingId } })} className="flex-row items-center justify-center gap-2 py-2">
-            <Flag size={14} color={colors.muted} />
-            <Text weight="semibold" className="text-sm text-muted">
-              {t("Report a problem")}
-            </Text>
-          </Pressable>
+          <TextButton title={t("Report a problem")} tone="muted" icon={<Flag size={14} color={colors.muted} />} onPress={() => router.push({ pathname: '/tourist/report/[bookingId]', params: { bookingId } })} />
         ) : null}
       </View>
     </Screen>
@@ -261,26 +259,17 @@ function RateTrip({ bookingId, driverName }: { bookingId: Id<'bookings'>; driver
     return (
       <Card className="items-center gap-1">
         <Label>{t("You rated this trip")}</Label>
-        <Stars value={existing.rating} />
+        <StarRating value={existing.rating} />
       </Card>
     );
   }
   return (
     <Card className="gap-3">
       <Label>{t('How was your ride with {name}?', { name: driverName.split(' ')[0] ?? '' })}</Label>
-      <Stars value={rating} onChange={setRating} />
-      <TextInput
-        multiline
-        maxLength={500}
-        value={comment}
-        onChangeText={setComment}
-        placeholder={t("Anything to add? (optional)")}
-        placeholderTextColor={colors.faint}
-        className="min-h-20 rounded-field bg-cream p-4 font-sans text-base text-ink"
-        textAlignVertical="top"
-      />
+      <StarRating value={rating} onChange={setRating} />
+      <Input multiline maxLength={500} value={comment} onChangeText={setComment} placeholder={t("Anything to add? (optional)")} accessibilityLabel={t("Anything to add? (optional)")} />
       <Text className="text-xs text-faint">{t("Tips are given in cash to your driver.")}</Text>
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <Button
         title={t("Send rating")}
         disabled={rating === 0}
@@ -297,18 +286,6 @@ function RateTrip({ bookingId, driverName }: { bookingId: Id<'bookings'>; driver
   );
 }
 
-function Stars({ value, onChange }: { value: number; onChange?: (n: number) => void }) {
-  return (
-    <View className="flex-row gap-2">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Pressable key={n} disabled={!onChange} accessibilityRole="button" accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`} onPress={() => onChange?.(n)} hitSlop={6}>
-          <Star size={32} color={colors.star} fill={n <= value ? colors.star : 'transparent'} />
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 function DriverPortrait({ driver }: { driver: { name: string; photoUrl: string | null; demoPortrait: boolean } }) {
   const [failedSource, setFailedSource] = useState<string | number | null>(null);
   const source = driver.photoUrl ?? (driver.demoPortrait ? demoPortrait : null);
@@ -316,6 +293,9 @@ function DriverPortrait({ driver }: { driver: { name: string; photoUrl: string |
     ? <Image source={source} style={{ width: 56, height: 56, borderRadius: 28 }} contentFit="cover" onError={() => setFailedSource(source)} />
     : <Avatar name={driver.name} size={56} />;
 }
+
+/** Good news gets confetti. */
+const HAPPY = new Set(['confirmed', 'scheduled', 'accepted', 'in_progress', 'completed']);
 
 function StatusHero({ status }: { status: string }) {
   const t = useT();
@@ -342,7 +322,8 @@ function StatusHero({ status }: { status: string }) {
   const c = content[status] ?? content.offering!;
   return (
     <View className="items-center gap-2 py-4">
-      <View className="h-20 w-20 items-center justify-center rounded-full bg-white shadow-soft">{c.icon}</View>
+      {HAPPY.has(status) ? <Confetti><View className="h-20 w-20 items-center justify-center rounded-full bg-white shadow-soft">{c.icon}</View></Confetti>
+        : <View className="h-20 w-20 items-center justify-center rounded-full bg-white shadow-soft">{c.icon}</View>}
       <Text weight="extrabold" className="mt-2 text-2xl tracking-tight">
         {t(c.title)}
       </Text>

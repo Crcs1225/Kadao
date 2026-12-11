@@ -13,9 +13,8 @@ export async function pickupCancelled(ctx: MutationCtx, booking: Doc<"bookings">
   const resort = await ctx.db.get("resorts", booking.requestedByResortId);
   if (!resort?.ownerId) return;
   await addNotification(ctx, {
-    tenantId: booking.tenantId, profileId: resort.ownerId, type: "system", title: "Guest pick-up cancelled",
+    tenantId: booking.tenantId, profileId: resort.ownerId, title: "Guest pick-up cancelled",
     body: `Pick-up ${booking.tripCode} was cancelled before a driver picked up your guest. You are not charged. You can ask for another pick-up.`,
-    bookingId: null, read: false,
   });
 }
 
@@ -41,9 +40,8 @@ export async function chargeResortForPickup(ctx: MutationCtx, booking: Doc<"book
   });
   if (resort.ownerId) {
     await addNotification(ctx, {
-      tenantId: booking.tenantId, profileId: resort.ownerId, type: "system", title: "Guest pick-up charged",
+      tenantId: booking.tenantId, profileId: resort.ownerId, title: "Guest pick-up charged",
       body: `${formatPeso(booking.quote.total)} for pick-up ${booking.tripCode} was added to your Kadao statement. It is taken from your next payout, or you can pay Kadao directly.`,
-      bookingId: null, read: false,
     });
   }
 }

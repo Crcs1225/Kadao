@@ -4,25 +4,25 @@ import { colors } from '@kadao/ui';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { BedDouble, CheckCircle2, MapPin, MessageSquareQuote, Minus, Plus, Star, TicketPercent, Users } from 'lucide-react-native';
-import { useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { BedDouble, CheckCircle2, MapPin, MessageSquareQuote, Star, TicketPercent, Users } from 'lucide-react-native';
+import { useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { FavoriteButton } from '@/components/favorite-button';
-import { Badge, Button, Card, Chip, Header, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, ErrorText, Header, Input, Label, Loading, MonthCalendar, RatingPill, Screen, Stepper, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { errorMessage, pesoExact } from '@/lib/format';
-import { useKeyedMutation } from '@/lib/keyed-mutation';
+import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { stayCover } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
+import { addDays, canEndOn, tapStayDay } from '@/lib/stay-dates';
 import { manilaToday } from '@/lib/time';
 
 import { TIER_BADGE } from './tier-badge';
 
-const DAY = 86_400_000;
 const MAX_NIGHTS = 30;
-const CHECK_IN_DAYS = 60;
-const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
+/** How far ahead a stay can start. */
+const CHECK_IN_DAYS = 365;
 const shortDay = new Intl.DateTimeFormat('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const dayLabel = (day: string) => shortDay.format(new Date(day));
 
@@ -188,17 +188,13 @@ function RoomCard({ room, selected, onPress }: { room: Room; selected: boolean; 
   );
 }
 
-function Stepper({ label, value, min, max, onChange, suffix }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; suffix?: ReactNode }) {
+const monthAfter = (first: string) => `${addDays(first, 31).slice(0, 7)}-01`;
+
+function StayDay({ label, day, active }: { label: string; day: string; active: boolean }) {
   return (
-    <View className="flex-row items-center gap-4">
-      <Pressable accessibilityLabel={`Fewer ${label}`} disabled={value <= min} onPress={() => onChange(value - 1)} className={cn('h-11 w-11 items-center justify-center rounded-full border border-line bg-white', value <= min && 'opacity-40')}>
-        <Minus size={18} color={colors.ink} />
-      </Pressable>
-      <Text weight="extrabold" className="min-w-6 text-center text-xl" accessibilityLabel={`${value} ${label}`}>{value}</Text>
-      <Pressable accessibilityLabel={`More ${label}`} disabled={value >= max} onPress={() => onChange(value + 1)} className={cn('h-11 w-11 items-center justify-center rounded-full border border-line bg-white', value >= max && 'opacity-40')}>
-        <Plus size={18} color={colors.ink} />
-      </Pressable>
-      {suffix}
+    <View className={cn('flex-1 items-center rounded-2xl border-2 py-2', active ? 'border-primary bg-primary-soft' : 'border-line bg-white')}>
+      <Label>{label}</Label>
+      <Text weight="bold">{day}</Text>
     </View>
   );
 }
@@ -218,7 +214,18 @@ function StayRequest(props: {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
-  const [days] = useState(() => Array.from({ length: CHECK_IN_DAYS }, (_, i) => addDays(today, i)));
+  const [choosingEnd, setChoosingEnd] = useState(false);
+  const [month, setMonth] = useState(`${checkIn.slice(0, 7)}-01`);
+  // This month and the next, for a stay over the month's end.
+  const days = useQuery(api.resorts.availability, { resortId, roomId: room._id, checkIn: month, checkOut: monthAfter(monthAfter(month)) });
+  const full = useMemo(() => new Set((days ?? []).filter((d) => d.available === 0 && d.date >= today).map((d) => d.date)), [days, today]);
+
+  function tap(day: string) {
+    const next = tapStayDay({ checkIn, nights, choosingEnd }, day, full, MAX_NIGHTS);
+    props.setCheckIn(next.checkIn);
+    props.setNights(next.nights);
+    setChoosingEnd(next.choosingEnd);
+  }
 
   async function submit() {
     if (inFlight.current || !quote?.available || quote.promotionUnavailable) return;
@@ -257,16 +264,25 @@ function StayRequest(props: {
   return (
     <View className="gap-4 px-6">
       <Card className="gap-3">
-        <Label>Check-in</Label>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-          {days.map((d, i) => (
-            <Chip key={d} label={i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayLabel(d)} selected={checkIn === d} onPress={() => props.setCheckIn(d)} />
-          ))}
-        </ScrollView>
-        <Label>Nights</Label>
-        <Stepper label="nights" value={nights} min={1} max={MAX_NIGHTS} onChange={props.setNights} suffix={<Text className="flex-1 text-sm text-muted">{dayLabel(checkIn)} → {dayLabel(checkOut)}</Text>} />
-        <Label>Guests (max {room.capacity})</Label>
-        <Stepper label="guests" value={guests} min={1} max={room.capacity} onChange={props.setGuests} />
+        <View className="flex-row gap-2">
+          <StayDay label="Check-in" day={dayLabel(checkIn)} active={!choosingEnd} />
+          <StayDay label="Check-out" day={dayLabel(checkOut)} active={choosingEnd} />
+        </View>
+        <Text accessibilityLiveRegion="polite" className="text-center text-sm text-muted">{choosingEnd ? 'Now tap the day you leave.' : `${nights} ${nights === 1 ? 'night' : 'nights'}. Tap a day to change your dates.`}</Text>
+        <MonthCalendar
+          min={today}
+          max={addDays(today, CHECK_IN_DAYS)}
+          start={checkIn}
+          end={checkOut}
+          onMonth={setMonth}
+          onPress={tap}
+          mark={(day) => (full.has(day) ? { look: 'full', note: 'full', off: !(choosingEnd && canEndOn(checkIn, day, full, MAX_NIGHTS)) } : undefined)}
+        />
+        {full.size ? <Text className="text-xs text-muted">Crossed-out days are fully booked.</Text> : null}
+        <View className="flex-row items-center justify-between border-t border-line pt-3">
+          <Text weight="semibold">Guests <Text className="text-sm text-muted">(up to {room.capacity})</Text></Text>
+          <Stepper label="guests" value={guests} min={1} max={room.capacity} onChange={props.setGuests} />
+        </View>
       </Card>
 
       <Card className="gap-2">
@@ -299,11 +315,11 @@ function StayRequest(props: {
       <Card className="gap-3">
         <Text weight="bold">Contact for this booking</Text>
         <Text className="text-xs text-muted">The property can use these to reach you about your stay. Left blank, your account phone is used.</Text>
-        <TextInput accessibilityLabel="Phone number (optional)" placeholder="Phone number (optional)" placeholderTextColor={colors.faint} keyboardType="phone-pad" maxLength={40} value={phone} onChangeText={setPhone} className="rounded-xl border border-line bg-white px-4 py-3 font-sans text-ink" />
-        <TextInput accessibilityLabel="Facebook or Messenger link (optional)" placeholder="https://facebook.com/..." placeholderTextColor={colors.faint} autoCapitalize="none" keyboardType="url" maxLength={500} value={facebook} onChangeText={setFacebook} className="rounded-xl border border-line bg-white px-4 py-3 font-sans text-ink" />
+        <Input accessibilityLabel="Phone number (optional)" placeholder="Phone number (optional)" keyboardType="phone-pad" maxLength={40} value={phone} onChangeText={setPhone} />
+        <Input accessibilityLabel="Facebook or Messenger link (optional)" placeholder="https://facebook.com/... (optional)" autoCapitalize="none" keyboardType="url" maxLength={500} value={facebook} onChangeText={setFacebook} />
       </Card>
 
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <Button
         title={quote?.available ? `Request this room · ${pesoExact(quote.total)}` : 'Request this room'}
         disabled={!quote?.available || quote.promotionUnavailable}
@@ -350,19 +366,9 @@ function Inquiry({ r }: { r: Resort }) {
       <Card className="gap-3">
         <Label>Send an inquiry</Label>
         <Text className="text-xs text-muted">{why}</Text>
-        <TextInput
-          multiline
-          maxLength={500}
-          value={message}
-          onChangeText={setMessage}
-          placeholder="Dates, number of guests, questions…"
-          placeholderTextColor={colors.faint}
-          className="min-h-28 rounded-field bg-cream p-4 font-sans text-base text-ink"
-          textAlignVertical="top"
-          accessibilityLabel="Inquiry message"
-        />
+        <Input multiline maxLength={500} value={message} onChangeText={setMessage} placeholder="Dates, number of guests, questions…" accessibilityLabel="Inquiry message" />
       </Card>
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <Button title="Send inquiry" disabled={!message.trim()} loading={busy} onPress={() => {
         setBusy(true);
         setError(null);

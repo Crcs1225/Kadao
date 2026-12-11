@@ -103,7 +103,7 @@ const TABLES = {
       { name: "capacity", label: "Capacity", type: "integer", min: 1, max: 50 },
     ],
   },
-  profiles: { label: "Accounts", group: "People", description: "Everyone with a Kadao account. Suspensions happen on the driver and incident pages.", manageAt: "/admin/drivers", masked: ["phone", "birthday", "address", "emergencyContact", "photoId"] },
+  profiles: { label: "Accounts", group: "People", description: "Everyone with a Kadao account. Suspensions happen on the driver and incident pages.", manageAt: "/admin/drivers", masked: ["phone", "birthday", "address", "emergencyContact", "photoId", "alertEmail", "alertEmailCheck"] },
   drivers: { label: "Drivers", group: "People", description: "Independent drivers under contract with Kadao.", manageAt: "/admin/drivers", masked: ["photoId", "payoutAccount", "licenseNo", "registrationNo"] },
   guides: { label: "Guides", group: "People", description: "Local tour guides.", manageAt: "/admin/guides" },
   notifications: {
@@ -138,6 +138,7 @@ const TABLES = {
   gatewayCharges: { label: "Gateway charges", group: "Money", description: "Split payments for stays and restaurant orders. Never edited.", masked: ["reference"] },
   roomClosures: { label: "Room closures", group: "Places", description: "Nights a resort owner took room units off sale (maintenance, private use).", manageAt: "/resort/calendar" },
   stayRefundRequests: { label: "Stay refund requests", group: "Money", description: "Guests asking for a paid stay deposit back; the admin decides.", manageAt: "/admin/refunds", masked: ["reason"] },
+  partnerApplications: { label: "Partner applications", group: "People", description: "People who asked to be a driver, guide, resort or restaurant.", manageAt: "/admin/applications", masked: ["values", "files"] },
   refundTransfers: { label: "Refunds to send back", group: "Money", description: "QR payments staff send back to the customer's GCash or Maya.", manageAt: "/admin/refunds", masked: ["paidReference", "reference"] },
   ledgerEntries: { label: "Credit ledger", group: "Money", description: "Append-only credit ledger. Never edited." },
   settingsVersions: { label: "Settings versions", group: "Rules & records", description: "Versioned fees and queue rules.", manageAt: "/admin/settings" },

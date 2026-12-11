@@ -5,5 +5,5 @@ import { publicSiteUrl } from "@/lib/site-url";
 export default function sitemap(): MetadataRoute.Sitemap {
   const site = publicSiteUrl();
   if (!site) return [];
-  return ["/", "/discover", "/resorts", "/restaurants", "/guides", "/about", "/terms", "/privacy", "/refunds", "/cookies"].map((path) => ({ url: new URL(path, site).toString() }));
+  return ["/", "/discover", "/resorts", "/restaurants", "/guides", "/partners", "/about", "/terms", "/privacy", "/refunds", "/cookies"].map((path) => ({ url: new URL(path, site).toString() }));
 }

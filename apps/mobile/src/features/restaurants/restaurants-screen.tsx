@@ -1,16 +1,18 @@
 import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
 import { usePaginatedQuery } from 'convex/react';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Clock3, MapPin, Search, UtensilsCrossed } from 'lucide-react-native';
+import { Clock3, UtensilsCrossed } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, EmptyState, Header, Input, Loading, Screen, Text } from '@/components/ui';
+import { Badge, Button, Chip, EmptyState, Header, Loading, PlaceRow, Screen, SearchBar, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { imageUri } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
+
+import { CartButton } from './cart-button';
 
 type Method = 'any' | 'dine_in' | 'pickup' | 'delivery';
 const METHODS: { id: Method; label: string }[] = [
@@ -24,6 +26,7 @@ const PAGE = 10;
 
 /** Restaurants of the town, a page at a time, searched and filtered on the server. */
 export function RestaurantsScreen() {
+  const t = useT();
   const { tenantSlug } = useTenant();
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
@@ -39,35 +42,29 @@ export function RestaurantsScreen() {
   }, [status, results.length, loadMore]);
 
   return (
-    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(PAGE) : undefined} header={<Header title="Restaurants" />}>
+    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(PAGE) : undefined} header={<Header title={t('Restaurants')} right={<CartButton />} />}>
       <View className="gap-4 px-6">
-        <Input icon={<Search size={18} color={colors.muted} />} placeholder="Name, cuisine or dish" value={q} onChangeText={setQ} accessibilityLabel="Search restaurants" />
+        <SearchBar placeholder={t('Restaurant, cuisine or dish')} value={q} onChangeText={setQ} />
         <View className="flex-row flex-wrap gap-2">
-          {METHODS.map((m) => <Chip key={m.id} label={m.label} selected={method === m.id} onPress={() => setMethod(m.id)} />)}
+          {METHODS.map((m) => <Chip key={m.id} label={t(m.label)} selected={method === m.id} onPress={() => setMethod(m.id)} />)}
         </View>
         {status === 'LoadingFirstPage' ? <Loading /> : null}
-        {status === 'Exhausted' && results.length === 0 ? <EmptyState title="No restaurant matches" body="Try another search or filter." /> : null}
+        {status === 'Exhausted' && results.length === 0 ? <EmptyState title={t('No restaurant matches')} body={t('Try another search or filter.')} /> : null}
         {results.map((r) => (
-          <Card key={r._id} onPress={() => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: r._id } })} className="flex-row gap-4">
-            {r.photoUrl ? (
-              <Image source={{ uri: imageUri(r.photoUrl)! }} style={{ width: 80, height: 80, borderRadius: 16 }} contentFit="cover" />
-            ) : (
-              <View className="h-20 w-20 items-center justify-center rounded-2xl bg-primary-soft"><UtensilsCrossed size={24} color={colors.primary} /></View>
-            )}
-            <View className="flex-1 gap-1">
-              <Text weight="bold" className="text-base">{r.name}</Text>
-              <Text weight="semibold" className="text-xs text-primary">{r.cuisine}</Text>
-              <View className="flex-row items-center gap-1"><MapPin size={12} color={colors.muted} /><Text className="flex-1 text-xs text-muted" numberOfLines={1}>{r.address}</Text></View>
-              <View className="flex-row items-center gap-1"><Clock3 size={12} color={colors.muted} /><Text className="flex-1 text-xs text-muted" numberOfLines={1}>{r.openingHours}</Text></View>
-              <View className="mt-1 flex-row flex-wrap gap-1">
-                {r.methods.map((m) => <Badge key={m} label={METHOD_LABEL[m]} />)}
-                {r.acceptsEvents ? <Badge label="Events" tone="neutral" /> : null}
-              </View>
-              {r.priceRange ? <Text className="text-xs text-muted">{r.dishes} dishes · {pesoExact(r.priceRange.min)} – {pesoExact(r.priceRange.max)}</Text> : null}
-            </View>
-          </Card>
+          <PlaceRow
+            key={r._id}
+            photo={imageUri(r.photoUrl)}
+            Icon={UtensilsCrossed}
+            tone="warning"
+            title={r.name}
+            subtitle={`${r.cuisine} · ${r.address}`}
+            onPress={() => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: r._id } })}
+            badge={<>{r.methods.map((m) => <Badge key={m} label={t(METHOD_LABEL[m])} />)}{r.acceptsEvents ? <Badge label={t('Events')} tone="neutral" /> : null}</>}>
+            <View className="flex-row items-center gap-1"><Clock3 size={12} color={colors.muted} /><Text className="flex-1 text-xs text-muted" numberOfLines={1}>{r.openingHours}</Text></View>
+            {r.priceRange ? <Text weight="semibold" className="text-xs">{pesoExact(r.priceRange.min)} – {pesoExact(r.priceRange.max)}</Text> : null}
+          </PlaceRow>
         ))}
-        {status === 'CanLoadMore' || status === 'LoadingMore' ? <Button title="Show more restaurants" variant="outline" loading={status === 'LoadingMore'} onPress={() => loadMore(PAGE)} /> : null}
+        {status === 'CanLoadMore' || status === 'LoadingMore' ? <Button title={t('Show more')} variant="outline" loading={status === 'LoadingMore'} onPress={() => loadMore(PAGE)} /> : null}
       </View>
     </Screen>
   );

@@ -1,4 +1,4 @@
-import { certificateValid, guideListable, GuideOptionUnavailableError, quoteGuide, validRates } from "@kadao/core";
+import { answerBy, certificateValid, guideListable, GuideOptionUnavailableError, quoteGuide, validRates } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -42,7 +42,7 @@ async function assertPlanningDate(ctx: QueryCtx, tenantId: Id<"tenants">, date: 
 }
 
 async function notifyProfile(ctx: MutationCtx, profileId: Id<"profiles">, tenantId: Id<"tenants">, title: string, body: string) {
-  await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, bookingId: null, read: false });
+  await addNotification(ctx, { tenantId, profileId, type: "booking", title, body });
 }
 
 const firstName = (p: Doc<"profiles"> | null) => p?.name.split(" ")[0] ?? "Tourist";
@@ -195,6 +195,7 @@ export const request = mutation({
       tenantId: g.tenantId, guideId: g._id, touristId: me._id, date: args.date, startTime: args.startTime, groupSize: args.groupSize,
       request: args.request, quote, note, status: "requested",
     });
+    await ctx.scheduler.runAt(answerBy(Date.now(), startInstant(args.date, args.startTime)), internal.guides.closeUnanswered, { guideBookingId: id });
     await notifyProfile(ctx, g.profileId, g.tenantId, "New tour request", `${firstName(me)} · ${args.date} ${args.startTime} · ${args.groupSize} pax. Accept or decline in your guide dashboard.`);
     return id;
   },
@@ -210,6 +211,8 @@ export const myBookings = query({
   },
 });
 
+const requestDeadline = (b: Doc<"guideBookings">) => b.status === "requested" ? answerBy(b._creationTime, startInstant(b.date, b.startTime)) : null;
+
 async function presentTouristBooking(ctx: QueryCtx, booking: Doc<"guideBookings">) {
   const guide = await ctx.db.get("guides", booking.guideId);
   const profile = guide ? await ctx.db.get("profiles", guide.profileId) : null;
@@ -218,7 +221,7 @@ async function presentTouristBooking(ctx: QueryCtx, booking: Doc<"guideBookings"
     _id: booking._id, guideId: booking.guideId, guideName: profile?.name ?? "Guide",
     date: booking.date, startTime: booking.startTime, groupSize: booking.groupSize,
     request: booking.request, quote: booking.quote, note: booking.note, status: booking.status,
-    itinerary: booking.itinerary ?? null, myRating: review?.rating ?? null,
+    itinerary: booking.itinerary ?? null, closed: booking.closed ?? null, answerBy: requestDeadline(booking), myRating: review?.rating ?? null,
   };
 }
 
@@ -311,7 +314,8 @@ export const dashboard = query({
 
     const withTourist = async (b: Doc<"guideBookings">) => ({
       _id: b._id, date: b.date, startTime: b.startTime, groupSize: b.groupSize, request: b.request, quote: b.quote, note: b.note,
-      status: b.status, itinerary: b.itinerary ?? null, touristFirstName: firstName(await ctx.db.get("profiles", b.touristId)),
+      status: b.status, itinerary: b.itinerary ?? null, answerBy: requestDeadline(b),
+      canCancel: b.status === "accepted" && startInstant(b.date, b.startTime) > Date.now(), touristFirstName: firstName(await ctx.db.get("profiles", b.touristId)),
     });
     const requests = await ctx.db.query("guideBookings").withIndex("by_guideId_and_status_and_date", (q) =>
       q.eq("guideId", guide._id).eq("status", "requested").gte("date", args.onDate)).take(50);
@@ -454,6 +458,42 @@ export const declineCompetingBatch = internalMutation({
     if (booking?.status === "accepted" || booking?.status === "completed") {
       await declineCompetingRequests(ctx, booking, guideName);
     }
+    return null;
+  },
+});
+
+/** The guide cannot make an accepted tour (sick, bad weather). Nothing was paid online; the day closes so nobody books it. */
+export const cancelByGuide = mutation({
+  args: { guideBookingId: v.id("guideBookings"), reason: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { me, guide } = await ownGuide(ctx);
+    const b = await ctx.db.get("guideBookings", args.guideBookingId);
+    if (!b || b.guideId !== guide._id) throw new ConvexError({ code: "request_not_found" });
+    if (b.status !== "accepted" || startInstant(b.date, b.startTime) <= Date.now()) throw new ConvexError({ code: "cannot_cancel", status: b.status });
+    const reason = args.reason.trim();
+    if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
+    await ctx.db.patch("guideBookings", b._id, { status: "cancelled", closed: { by: "partner", reason } });
+    const day = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", guide._id).eq("date", b.date)).first();
+    if (day) await ctx.db.delete("guideDays", day._id);
+    await notifyProfile(ctx, b.touristId, b.tenantId, "Your guide cancelled", `${me.name} cannot guide you on ${b.date}: ${reason} You can ask another guide.`);
+    await audit(ctx, { tenantId: b.tenantId, actorId: me._id, action: "guide_booking.cancelled_by_guide", entity: "guideBookings", entityId: b._id, detail: reason });
+    return null;
+  },
+});
+
+/** Nobody answered by the deadline (core answerBy): the tourist is told, so they can ask someone else in time. */
+export const closeUnanswered = internalMutation({
+  args: { guideBookingId: v.id("guideBookings") },
+  returns: v.null(),
+  handler: async (ctx, { guideBookingId }) => {
+    const b = await ctx.db.get("guideBookings", guideBookingId);
+    if (b?.status !== "requested") return null;
+    await ctx.db.patch("guideBookings", b._id, { status: "declined", closed: { by: "no_answer" } });
+    const g = await ctx.db.get("guides", b.guideId);
+    const name = (g && (await ctx.db.get("profiles", g.profileId))?.name) ?? "The guide";
+    await notifyProfile(ctx, b.touristId, b.tenantId, "Your guide did not answer", `${name} did not answer your request for ${b.date}, so it was closed. Try another guide.`);
+    if (g) await notifyProfile(ctx, g.profileId, b.tenantId, "Tour request closed", `You did not answer the request for ${b.date} in time.`);
     return null;
   },
 });

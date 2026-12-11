@@ -7,7 +7,7 @@ import { Clock, Info, MapPin } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chip, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, ErrorText, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
 import { FareBreakdown } from '@/features/booking/fare-breakdown';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
@@ -64,7 +64,7 @@ export function TourDetailScreen({ tourId }: { tourId: Id<'tours'> }) {
       header={<Header title="Tour" />}
       footer={
         <View className="gap-2">
-          {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+          <ErrorText>{error}</ErrorText>
           <Button title={`Book · ${pesoExact(found.serviceFee)} service fee`} loading={pending} disabled={!pickup.trim()} onPress={() => void onBook()} />
         </View>
       }>

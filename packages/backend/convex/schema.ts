@@ -2,6 +2,9 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export const launchService = v.union(v.literal("rides"), v.literal("stays"), v.literal("restaurants"), v.literal("guides"), v.literal("tours"));
+/** The guide or place cancelled after accepting, or never answered (core requests.ts `Closed`). */
+const closed = v.object({ by: v.union(v.literal("partner"), v.literal("no_answer")), reason: v.optional(v.string()) });
+
 export const serviceAvailability = v.object({ rides: v.boolean(), stays: v.boolean(), restaurants: v.boolean(), guides: v.boolean(), tours: v.boolean() });
 
 /**
@@ -152,6 +155,9 @@ export const manualPaymentSubject = v.union(
   v.object({ kind: v.literal("event"), id: v.id("restaurantEvents") }),
 );
 
+/** Kinds of partner people can apply to be (PARTNER_KINDS in core). */
+export const partnerKind = v.union(v.literal("driver"), v.literal("guide"), v.literal("resort"), v.literal("restaurant"));
+
 export default defineSchema({
   /** Convex Auth user ids. App data lives in `profiles` (linked by `userId`). */
   users: defineTable({}),
@@ -284,6 +290,11 @@ export default defineSchema({
     birthday: v.optional(v.string()),
     address: v.optional(v.object({ street: v.string(), city: v.string(), province: v.string() })),
     emergencyContact: v.optional(v.object({ name: v.string(), relationship: v.string(), phone: v.string() })),
+    /** Where notices are emailed when the sign-in is a username: confirmed with a code (email.ts). */
+    alertEmail: v.optional(v.string()),
+    alertEmailCheck: v.optional(v.object({ email: v.string(), code: v.string(), expiresAt: v.number(), tries: v.number(), since: v.number(), codes: v.number() })),
+    /** Codes sent since `since`, so one account cannot mail many addresses. */
+    alertEmailSent: v.optional(v.object({ since: v.number(), codes: v.number() })),
     /** Set when the person deleted their account: personal details were erased and the sign-in unlinked. */
     deletedAt: v.optional(v.number()),
     /** Kadao credit balance after the latest ledger entry (kept by appendCredit), for the staff balances list. */
@@ -295,6 +306,27 @@ export default defineSchema({
     .index("by_username", ["username"])
     .index("by_tenantId_and_activeRole", ["tenantId", "activeRole"])
     .index("by_tenantId_and_creditBalance", ["tenantId", "creditBalance"])
+    .index("by_tenantId", ["tenantId"]),
+
+  /** Someone asking to work with Kadao (partners.ts). The answers follow the form of their kind (core partners.ts). */
+  partnerApplications: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    kind: partnerKind,
+    status: v.union(v.literal("submitted"), v.literal("approved"), v.literal("rejected"), v.literal("withdrawn")),
+    values: v.record(v.string(), v.string()),
+    /** Photos of papers: private, admins only. */
+    files: v.array(v.object({ key: v.string(), fileId: v.id("_storage") })),
+    /** Why it was declined. The applicant reads it. */
+    note: v.optional(v.string()),
+    /** An admin made the account and filled in the form. */
+    byStaff: v.optional(v.boolean()),
+    decidedBy: v.optional(v.id("profiles")),
+    decidedAt: v.optional(v.number()),
+  })
+    .index("by_profileId", ["profileId"])
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_status_and_decidedAt", ["status", "decidedAt"])
     .index("by_tenantId", ["tenantId"]),
 
   drivers: defineTable({
@@ -595,6 +627,7 @@ export default defineSchema({
     chargeId: v.optional(v.id("gatewayCharges")),
     /** When the place confirmed; the deposit is due within stays.payWithinHours. */
     confirmedAt: v.optional(v.number()),
+    closed: v.optional(closed),
   })
     .index("by_touristId_and_resortId_and_status_and_checkIn", ["touristId", "resortId", "status", "checkIn"])
     .index("by_roomId_and_status_and_checkOut", ["roomId", "status", "checkOut"])
@@ -1003,7 +1036,7 @@ export default defineSchema({
   mediaUploads: defineTable({
     storageId: v.id("_storage"),
     profileId: v.id("profiles"),
-    purpose: v.union(v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr")),
+    purpose: v.union(v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper")),
     expiresAt: v.number(),
   }).index("by_storageId", ["storageId"]).index("by_profileId", ["profileId"]).index("by_expiresAt", ["expiresAt"]),
 
@@ -1042,6 +1075,7 @@ export default defineSchema({
     status: v.union(v.literal("requested"), v.literal("accepted"), v.literal("declined"), v.literal("cancelled"), v.literal("completed")),
     /** The guide's plan for the day, added when accepting. */
     itinerary: v.optional(v.string()),
+    closed: v.optional(closed),
   })
     .index("by_guideId_and_status", ["guideId", "status"])
     .index("by_guideId_and_status_and_date", ["guideId", "status", "date"])
@@ -1125,7 +1159,12 @@ export default defineSchema({
     lng: v.union(v.number(), v.null()),
     /** True while precise coordinates are stored; cleared after 30 days (safety.purgeOldSosLocations). */
     located: v.optional(v.boolean()),
+    /** Pressed without signal: when it was pressed (it arrived at _creationTime). */
+    pressedAt: v.optional(v.number()),
+    /** The phone's id for this press, so a resend is not a second incident. */
+    clientEventId: v.optional(v.string()),
   })
+    .index("by_clientEventId", ["clientEventId"])
     .index("by_tenantId", ["tenantId"])
     .index("by_tenantId_and_acknowledgedAt", ["tenantId", "acknowledgedAt"])
     .index("by_located", ["located"])
@@ -1144,8 +1183,12 @@ export default defineSchema({
     amount: v.number(),
     ref: v.string(),
     balanceAfter: v.optional(v.number()),
+    /** The part of `amount` that is promo credit, and the promo credit left after it (missing before 2026-12-10). */
+    promo: v.optional(v.number()),
+    promoAfter: v.optional(v.number()),
   })
     .index("by_profileId", ["profileId"])
+    .index("by_profileId_and_ref", ["profileId", "ref"])
     .index("by_tenantId", ["tenantId"]),
 
   /**

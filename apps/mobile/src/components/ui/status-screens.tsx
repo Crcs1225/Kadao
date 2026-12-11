@@ -17,7 +17,7 @@ const SLOW_MS = 8_000;
 const OFFLINE_MS = 4_000;
 
 /** True once `on` has stayed true for `ms`. */
-function useAfter(on: boolean, ms: number) {
+export function useAfter(on: boolean, ms: number) {
   const [after, setAfter] = useState(false);
   useEffect(() => {
     if (!on) return;
@@ -40,7 +40,7 @@ function Mark({ size }: { size: number }) {
     let stopped = false;
     void AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((reduce) => {
       if (reduce || stopped) return;
-      const step = (toValue: number) => Animated.timing(bob, { toValue, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+      const step = (toValue: number) => Animated.timing(bob, { toValue, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true, isInteraction: false });
       loop = Animated.loop(Animated.sequence([step(1), step(0)]));
       loop.start();
     });

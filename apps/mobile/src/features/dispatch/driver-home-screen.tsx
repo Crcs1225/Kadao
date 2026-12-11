@@ -1,36 +1,38 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
-import { useAuthActions } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
-import { Banknote, Clock, Hash, KeyRound, LogOut, MapPin, Power, ShieldCheck } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { Banknote, Clock, MapPin, Power, ShieldCheck } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { Alert, View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Chip, Input, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, ErrorText, Input, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
 import { ContactButtons } from '@/features/booking/contact-buttons';
 import { TripMap } from '@/features/booking/trip-map';
-import { forgetThisPhone } from '@/lib/push';
+import { useSession } from '@/lib/auth';
 import { errorMessage, peso, pesoExact } from '@/lib/format';
 import { translate, useLanguage, useT, type Lang } from '@/lib/i18n';
-import { manilaToday, whenLabel } from '@/lib/time';
+import { useProfile } from '@/lib/session';
+import { whenLabel } from '@/lib/time';
 import { TRIP_LABEL } from '@kadao/core';
 
-import { startDriverTracking, stopDriverTracking, type TrackingState } from './driver-tracking';
-import { OfferSheet } from './offer-sheet';
+import { useOnline } from '@/features/offline/outbox';
+import { TripSteps } from '@/features/offline/trip-steps';
+import { WaitingNote } from '@/features/offline/waiting-note';
+
+import { useDriverHome, useDriverTracking } from './driver-runtime';
+import { ExtrasControls } from './extras-controls';
+import { whereAmI } from './here';
 import { ChatButton } from '@/features/chat/chat-button';
 
 type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
 
-/** The fare plus overtime the tourist confirmed. A private ride is paid online: no fare in cash. */
-const cashToCollect = (trip: { fare: number; prepaid?: boolean; overtime: Overtime }) => (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === 'confirmed' ? trip.overtime.amount : 0);
-
 /** A pending application or a suspension gets an explanation instead of the dashboard. */
 export function DriverHomeScreen() {
   const account = useQuery(api.dispatch.driverAccount, {});
-  const { signOut } = useAuthActions();
+  const { signOut } = useSession();
   const t = useT();
   if (account === undefined) {
     return (
@@ -57,7 +59,8 @@ export function DriverHomeScreen() {
         </Text>
       ) : null}
       <Text className="mt-3 text-muted">{copy.body}</Text>
-      <Button title={t('Sign out')} variant="outline" className="mt-8" onPress={() => void signOut().then(() => router.replace('/sign-in'))} />
+      {account === null || account.status === 'rejected' ? <Button title={t('Fill in the driver form')} className="mt-8" onPress={() => router.push('/partner/driver')} /> : null}
+      <Button title={t('Sign out')} variant="outline" className="mt-3" onPress={() => void signOut().then(() => router.replace('/sign-in'))} />
     </Screen>
   );
 }
@@ -108,7 +111,7 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'book
         ))}
       </View>
       <Input icon={<MapPin size={18} color={colors.faint} />} placeholder={t('Extra stop (optional)')} value={stop} onChangeText={setStop} maxLength={80} />
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <View className="flex-row gap-2">
         <Button title={t('Cancel')} variant="ghost" className="flex-1" onPress={() => setOpen(false)} />
         <Button
@@ -131,36 +134,24 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'book
 
 /** Draft 09 — Driver Dashboard, adapted to rotation: one offer at a time, queue position, skips. */
 function DriverHome() {
-  const home = useQuery(api.dispatch.driverHome, { onDate: manilaToday() });
+  const home = useDriverHome();
+  const me = useProfile()?._id;
+  const online = useOnline();
   const goOnline = useMutation(api.dispatch.goOnline);
   const checkOut = useMutation(api.dispatch.checkOut);
-  const respond = useMutation(api.dispatch.respond);
-  const startTrip = useMutation(api.dispatch.startTrip);
-  const endTrip = useMutation(api.dispatch.endTrip);
   const cancelTrip = useMutation(api.dispatch.cancelTrip);
   const markArrived = useMutation(api.dispatch.markArrived);
-  const { signOut } = useAuthActions();
+  const markNoShow = useMutation(api.dispatch.markNoShow);
   const t = useT();
-  const { lang, setLang } = useLanguage();
-  const [tracking, setTracking] = useState<TrackingState>('off');
-  const sharingFor = home?.trip?.bookingId ?? null;
-  const loaded = home !== undefined;
+  const { lang } = useLanguage();
+  const tracking = useDriverTracking();
+  const details = useQuery(api.me.details, {});
 
-  // Share GPS for the ride being served, also with the screen off; stop when it ends (decided 2026-12-08).
-  useEffect(() => {
-    if (!loaded) return;
-    let cancelled = false;
-    if (sharingFor) void startDriverTracking(sharingFor).then((s) => { if (!cancelled) setTracking(s); }).catch(() => { if (!cancelled) setTracking('unavailable'); });
-    else void stopDriverTracking().then(() => { if (!cancelled) setTracking('off'); });
-    return () => { cancelled = true; };
-  }, [loaded, sharingFor]);
-
-  const [tripCode, setTripCode] = useState('');
-  const [error, setError] = useState<{ message: string; offerId?: Id<'offers'> } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const pending = useRef(false);
 
-  async function run(label: string, fn: () => Promise<unknown>, offerId?: Id<'offers'>) {
+  async function run(label: string, fn: () => Promise<unknown>) {
     if (pending.current) return;
     pending.current = true;
     setBusy(label);
@@ -168,14 +159,14 @@ function DriverHome() {
     try {
       await fn();
     } catch (e) {
-      setError({ message: errorMessage(e), offerId });
+      setError(errorMessage(e));
     } finally {
       pending.current = false;
       setBusy(null);
     }
   }
 
-  if (!home) {
+  if (!home || !me) {
     return (
       <Screen>
         <Loading />
@@ -183,21 +174,10 @@ function DriverHome() {
     );
   }
 
-  const { driver, trip, offer } = home;
+  const { driver, trip } = home;
 
   return (
     <Screen>
-      {offer ? (
-        <OfferSheet
-          key={offer.offerId}
-          offer={offer}
-          skipsLeft={home.skipsLeft}
-          busy={busy}
-          error={error?.offerId === offer.offerId ? error.message : null}
-          onRespond={(accept) => run(accept ? 'accept' : 'decline', () => respond({ offerId: offer.offerId, accept }), offer.offerId)}
-        />
-      ) : null}
-
       {papersNotice(home.papers, lang) ? (
         <View className={`mx-6 mt-6 rounded-2xl p-4 ${papersNotice(home.papers, lang)!.urgent ? 'bg-danger-soft' : 'bg-warning-soft'}`}>
           <Text weight="semibold" className={papersNotice(home.papers, lang)!.urgent ? 'text-danger' : ''}>{papersNotice(home.papers, lang)!.text}</Text>
@@ -205,7 +185,7 @@ function DriverHome() {
       ) : null}
 
       <View className="flex-row items-center gap-4 px-6 pt-6">
-        <Avatar name={driver.name} size={56} />
+        <Avatar name={driver.name} photoUrl={details?.photoUrl} size={56} />
         <View className="flex-1 gap-1">
           <Text weight="extrabold" className="text-xl">
             {driver.name}
@@ -221,11 +201,8 @@ function DriverHome() {
       </View>
 
       <View className="mt-6 gap-4 px-6">
-        {error && (!offer || error.offerId !== offer.offerId) ? (
-          <View className="rounded-2xl bg-danger-soft p-3">
-            <Text accessibilityRole="alert" className="text-sm text-danger">{error.message}</Text>
-          </View>
-        ) : null}
+        <ErrorText>{error}</ErrorText>
+        <WaitingNote owner={me} />
 
         {trip ? (
           <Card className="gap-4 border-primary">
@@ -247,7 +224,7 @@ function DriverHome() {
             {trip.status === 'accepted' ? (
               trip.arrivedAt !== null
                 ? <Text className="text-sm text-success" weight="bold">{t('{name} was told you arrived.', { name: trip.touristFirstName })}</Text>
-                : <Button title={t("I've arrived at the pickup")} variant="outline" icon={<MapPin size={16} color={colors.ink} />} loading={busy === 'arrived'}
+                : <Button title={t("I've arrived at the pickup")} variant="outline" icon={<MapPin size={16} color={colors.ink} />} loading={busy === 'arrived'} disabled={!online}
                     onPress={() => void run('arrived', () => markArrived({ bookingId: trip.bookingId }))} />
             ) : null}
             {tracking === 'on' ? <Text className="text-xs text-muted">{t('Your passenger sees your location, also with the screen off, until the ride ends.')}</Text>
@@ -257,37 +234,38 @@ function DriverHome() {
             <View className="flex-row items-center gap-3 rounded-2xl bg-success-soft p-3">
               <Banknote size={20} color={colors.success} />
               <Text weight="bold" className="flex-1 text-success">
-                {cashToCollect(trip) > 0 ? t('Collect {amount} cash at the end', { amount: pesoExact(cashToCollect(trip)) }) : t('Paid online: collect no cash. Kadao pays your share weekly.')}
+                {trip.cashDue > 0 ? t('Collect {amount} cash at the end', { amount: pesoExact(trip.cashDue) }) : t('Paid online: collect no cash. Kadao pays your share weekly.')}
               </Text>
             </View>
             <TripMap key={trip.bookingId} bookingId={trip.bookingId} role="driver" autoSharing={tracking === 'on'} />
             {trip.kind === 'tour' && trip.status === 'in_progress' ? <OvertimeControls bookingId={trip.bookingId} overtime={trip.overtime} cutoff={trip.tour?.cutoffTime ?? ''} /> : null}
+            {trip.charter && trip.extraRates && trip.status === 'in_progress' && trip.charter.tripType !== 'one_way'
+              ? <ExtrasControls key={`extras-${trip.bookingId}`} bookingId={trip.bookingId} tripType={trip.charter.tripType} extras={trip.extras} rates={trip.extraRates} /> : null}
             {trip.status === 'accepted' ? (
               <>
-                <Input
-                  icon={<Hash size={18} color={colors.faint} />}
-                  placeholder={t("Tourist's trip code (e.g. BLN-7K2Q)")}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  value={tripCode}
-                  onChangeText={setTripCode}
-                />
+                <TripSteps key={trip.bookingId} owner={me} trip={trip} />
+                {online ? null : <Text className="text-xs text-muted">{t('The buttons below need signal.')}</Text>}
                 <Button
-                  title={t('Start trip')}
-                  loading={busy === 'start'}
-                  disabled={tripCode.trim().length < 4}
+                  title={t('Passenger did not show')}
+                  variant="outline"
+                  loading={busy === 'no_show'}
+                  disabled={!online}
                   onPress={() =>
-                    void run('start', async () => {
-                      const r = await startTrip({ bookingId: trip.bookingId, tripCode, clientEventId: `${trip.bookingId}:start` });
-                      if (r) throw new ConvexError({ code: r.wrongTripCode.attemptsLeft > 0 ? 'wrong_trip_code' : 'trip_code_locked' });
-                      setTripCode('');
-                    })
+                    Alert.alert(t('Passenger did not show?'), t('Call or message them first. You can do this at the pickup, {minutes} minutes after the pickup time. Kadao checks your location and closes the trip.', { minutes: home.noShowWaitMinutes }), [
+                      { text: t('Keep waiting'), style: 'cancel' },
+                      { text: t('They did not show'), style: 'destructive', onPress: () => void run('no_show', async () => {
+                        const here = await whereAmI();
+                        if (typeof here === 'string') throw new ConvexError({ code: here === 'denied' ? 'location_denied' : 'invalid_trip_location' });
+                        await markNoShow({ bookingId: trip.bookingId, ...here });
+                      }) },
+                    ])
                   }
                 />
                 <Button
                   title={t("I can't make this pickup")}
                   variant="ghost"
                   loading={busy === 'cancel'}
+                  disabled={!online}
                   onPress={() =>
                     Alert.alert(t('Give this trip back?'), t('It goes to another driver and counts as a cancel on your record. Go online again for your next trip.'), [
                       { text: t('Keep the trip'), style: 'cancel' },
@@ -297,11 +275,7 @@ function DriverHome() {
                 />
               </>
             ) : (
-              <Button
-                title={t('End trip · {amount} received', { amount: pesoExact(cashToCollect(trip)) })}
-                loading={busy === 'end'}
-                onPress={() => void run('end', () => endTrip({ bookingId: trip.bookingId, clientEventId: `${trip.bookingId}:end`, cashShown: cashToCollect(trip) }))}
-              />
+              <TripSteps key={trip.bookingId} owner={me} trip={trip} />
             )}
           </Card>
         ) : (
@@ -321,12 +295,12 @@ function DriverHome() {
                   <Stat label={t('Free skips')} value={String(home.skipsLeft)} />
                 </View>
                 <Text className="text-sm text-muted">{t('Ride offers arrive here in turn — no need to refresh. Booked rides still reach you when you are offline.')}</Text>
-                <Button title={t('Go offline')} variant="outline" icon={<Power size={16} color={colors.ink} />} loading={busy === 'out'} onPress={() => void run('out', () => checkOut({}))} />
+                <Button title={t('Go offline')} variant="outline" icon={<Power size={16} color={colors.ink} />} loading={busy === 'out'} disabled={!online} onPress={() => void run('out', () => checkOut({}))} />
               </>
             ) : (
               <>
                 <Text className="text-sm text-muted">{t('Go online when you are ready to drive. Rides due soon are offered to online drivers in turn; booked rides reach you either way.')}</Text>
-                <Button title={t('Go online')} icon={<Power size={16} color={colors.white} />} loading={busy === 'in'} disabled={busy !== null} onPress={() => void run('in', () => goOnline({}))} />
+                <Button title={t('Go online')} icon={<Power size={16} color={colors.white} />} loading={busy === 'in'} disabled={busy !== null || !online} onPress={() => void run('in', () => goOnline({}))} />
               </>
             )}
           </Card>
@@ -359,47 +333,9 @@ function DriverHome() {
             <Stat label={t('Your pay')} value={peso(home.today.feeShare)} />
           </View>
           <Text className="text-xs text-muted">{t('Kadao pays what it owes you every Monday for the week before.')}</Text>
-          <Button title={t('Earnings and pay')} variant="outline" icon={<Banknote size={18} color={colors.ink} />} onPress={() => router.push('/driver/earnings')} />
+          <Button title={t('Earnings and pay')} variant="outline" icon={<Banknote size={18} color={colors.ink} />} onPress={() => router.navigate('/driver/earnings')} />
         </Card>
 
-        <Card className="gap-1">
-          <Label>{t('Offer rules')}</Label>
-          <Text className="text-sm">• {t('{seconds} seconds to accept or decline an offer', { seconds: home.acceptWindowSeconds })}</Text>
-          <Text className="text-sm">• {t('Free skips keep your place; after that you move to the back')}</Text>
-          <Text className="text-sm">• {t('Tours have their own rotation · after a trip, go online again')}</Text>
-        </Card>
-
-        <Card className="gap-2">
-          <Label>{t('Language')}</Label>
-          <View className="flex-row gap-2">
-            <Chip label="English" selected={lang === 'en'} onPress={() => setLang('en')} />
-            <Chip label="Filipino" selected={lang === 'fil'} onPress={() => setLang('fil')} />
-          </View>
-        </Card>
-
-        <Pressable onPress={() => router.push('/change-password')} className="min-h-14 flex-row items-center justify-center gap-2 rounded-card border border-line bg-white active:opacity-80">
-          <KeyRound size={18} color={colors.muted} />
-          <Text weight="semibold">{t('Change password')}</Text>
-        </Pressable>
-        <Pressable
-          disabled={busy !== null}
-          onPress={() =>
-            void run('signout', async () => {
-              // A signed-out phone cannot answer offers: leave the line first, so the rotation
-              // skips this driver instead of timing out on them and using their free skips.
-              if (home.checkedIn) await checkOut({});
-              await stopDriverTracking();
-              await forgetThisPhone();
-              await signOut();
-              router.replace('/sign-in');
-            })
-          }
-          className="min-h-14 flex-row items-center justify-center gap-2 rounded-card bg-danger-soft active:opacity-80">
-          {busy === 'signout' ? <ActivityIndicator color={colors.danger} /> : <LogOut size={18} color={colors.danger} />}
-          <Text weight="bold" className="text-danger">
-            {home.checkedIn ? t('Go off duty and sign out') : t('Sign out')}
-          </Text>
-        </Pressable>
       </View>
     </Screen>
   );

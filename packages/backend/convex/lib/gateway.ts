@@ -1,4 +1,4 @@
-import { splitCheckout } from "@kadao/core";
+import { formatPesoExact, splitCheckout } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
@@ -128,3 +128,10 @@ export async function refundAfterRelease(ctx: MutationCtx, chargeId: Id<"gateway
 }
 
 export const METHOD_LABEL: Record<GatewayMethod, string> = { gcash: "GCash", maya: "Maya", card: "card" };
+
+/** What the customer reads after a full refund. */
+export const refundSentence = (refund: { toMethod: number; toCredit: number; method: GatewayMethod }) =>
+  `You get back everything you paid: ${[
+    refund.toMethod > 0 ? `${formatPesoExact(refund.toMethod)} to your ${METHOD_LABEL[refund.method]}` : "",
+    refund.toCredit > 0 ? `${formatPesoExact(refund.toCredit)} as Kadao credit` : "",
+  ].filter(Boolean).join(" and ")}.`;

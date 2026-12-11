@@ -8,11 +8,9 @@ import { Star } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chip, EmptyState, Header, Input, Label, Loading, Screen, Text } from '@/components/ui';
+import { Button, CalendarLegend, Card, Chip, EmptyState, ErrorText, Header, Input, Label, Loading, MonthCalendar, Screen, Stepper, Text, TimePicker } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
-
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** A guide's profile, rates and reviews, with the request form. */
 export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
@@ -62,24 +60,27 @@ function RequestForm({ guideId, name, rates, freeDates }: { guideId: Id<'guides'
   const [kind, setKind] = useState<'hourly' | 'fullDay'>('hourly');
   const [hours, setHours] = useState(3);
   const [photoAddOn, setPhotoAddOn] = useState(false);
-  const [groupSize, setGroupSize] = useState('2');
+  const [size, setSize] = useState(2);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const req: GuideRequest = kind === 'fullDay' ? { kind: 'fullDay' } : { kind: 'hourly', hours, photoAddOn: photoAddOn && rates.photoAddOn !== null };
   // Preview only: the server prices the request again from the guide's rates.
   const preview = (() => { try { return quoteGuide(rates, req); } catch { return null; } })();
-  const size = Number(groupSize);
 
   if (freeDates.length === 0) return <Card><Text className="text-sm text-muted">{`${name.split(' ')[0]} has no open days in the next weeks. Check back later or choose another guide.`}</Text></Card>;
-  const ready = !!date && TIME.test(startTime) && Number.isInteger(size) && size >= 1 && size <= 20 && !!preview;
+  const ready = !!date && !!preview;
 
   return (
     <Card className="gap-3">
       <Label>{`Request ${name.split(' ')[0]}`}</Label>
-      <View className="flex-row flex-wrap gap-2">{freeDates.slice(0, 14).map((d) => <Chip key={d} label={d.slice(5)} selected={date === d} onPress={() => setDate(d)} />)}</View>
-      <Input placeholder="Start time (24h), e.g. 08:00" value={startTime} onChangeText={setStartTime} keyboardType="numbers-and-punctuation" accessibilityLabel="Start time" />
-      <Input placeholder="Group size (1 to 20)" value={groupSize} onChangeText={setGroupSize} keyboardType="number-pad" accessibilityLabel="Group size" />
+      <MonthCalendar min={freeDates[0]!} max={freeDates.at(-1)!} start={date} onPress={setDate} mark={(day) => (freeDates.includes(day) ? { look: 'open', note: 'open' } : { off: true })} />
+      <CalendarLegend items={[{ look: 'open', label: `Days ${name.split(' ')[0]} can guide` }]} />
+      <TimePicker value={startTime} onChange={setStartTime} />
+      <View className="flex-row items-center justify-between">
+        <Text weight="semibold">People</Text>
+        <Stepper label="people" value={size} min={1} max={20} onChange={setSize} />
+      </View>
       <View className="flex-row flex-wrap gap-2">
         <Chip label="By the hour" selected={kind === 'hourly'} onPress={() => setKind('hourly')} />
         {rates.fullDayPackage !== null ? <Chip label="Full-day package" selected={kind === 'fullDay'} onPress={() => setKind('fullDay')} /> : null}
@@ -99,7 +100,7 @@ function RequestForm({ guideId, name, rates, freeDates }: { guideId: Id<'guides'
           <View className="flex-row justify-between border-t border-line pt-1"><Text weight="bold" className="text-sm">Total · cash to the guide</Text><Text weight="bold" className="text-sm text-primary">{pesoExact(preview.total)}</Text></View>
         </View>
       ) : null}
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <ErrorText>{error}</ErrorText>
       <Button title="Send request" loading={busy} disabled={!ready} onPress={() => {
         setBusy(true);
         setError(null);

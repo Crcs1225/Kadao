@@ -7,8 +7,9 @@ import { Star, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { closedNote } from "@kadao/core";
 import { errorText } from "@/lib/errors";
-import { manilaToday, pesoExact } from "@/lib/format";
+import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { ToursTabs } from "./tours-tabs";
 import { button, card, ErrorNote, input, LoadOlder, PageTitle } from "./tourist-ui";
@@ -97,6 +98,8 @@ function Row({ b }: { b: GuideBooking }) {
         ))}
         <p className="mt-1 flex justify-between border-t border-line pt-1 font-bold text-ink"><span>Total · cash to the guide</span><span>{pesoExact(b.quote.total)}</span></p>
       </div>
+      {b.closed ? <p className="mt-3 rounded-2xl bg-warning-soft p-3 text-sm text-ink">{closedNote(b.closed, b.guideName)}</p> : null}
+      {b.answerBy ? <p className="mt-3 text-sm text-muted">The guide has until {manilaDateTime(b.answerBy)} to answer.</p> : null}
       {b.itinerary ? (
         <p className="mt-3 rounded-2xl bg-primary-soft p-3 text-sm text-ink">
           <span className="block text-xs font-bold uppercase tracking-widest text-primary">Plan from your guide</span>

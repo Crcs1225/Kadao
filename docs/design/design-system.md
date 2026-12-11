@@ -99,6 +99,24 @@ A modern, happy, and minimal travel booking app for Bolinao, Philippines featuri
 - **Confirmations (web)**: never `window.confirm` or `window.alert`. Use `useConfirm()` from `components/ui/confirm-dialog.tsx` (`await confirm({ title, body, confirmLabel, danger })`); `cancelLabel: null` makes a one-button notice. Native dialogs look unstyled on phones and some in-app browsers block them.
 - **Errors and missing pages (web)**: `app/error.tsx`, `app/not-found.tsx` and `app/global-error.tsx` show the Kadao error screen; error codes always go through `errorText()` (every backend code has a message, checked by `apps/web/src/lib/errors.test.ts`).
 
+## Phone app components (2026-12-10)
+
+Screens use the shared pieces in `apps/mobile/src/components/ui`; a screen does not make its own version of one.
+
+| Need | Use |
+| --- | --- |
+| Bottom menu | `BottomNav`. Five places per role, SOS fourth, Account last. Tourist: Home, Explore, Bookings. Driver: Home, Earnings, Updates. Guide: Home, Calendar, Updates |
+| Page top | `TabHeader` (page in the menu), `Header` (with back), `WaveHeader` (Home, Account, sign-in; blue to violet, darker at night) |
+| Search | `SearchBar`; `SearchLink` only opens the page that searches |
+| Calendar | `MonthCalendar` (one day, a range, or what each day is) with `CalendarLegend`; built on react-native-calendars. `DayPicker` for the next week or two |
+| Forms | `Input` (`multiline` for long text), `DayPicker`, `TimePicker`, `Stepper`, `Segmented`, `SelectRow`, `CodeInput`, `StarRating`. Dates and times are tapped, never typed |
+| Places and photos | `PhotoCard` (sideways row), `PlaceRow` (list), `Photo` (color and icon when there is no photo) |
+| Buttons | `Button`, `TextButton`, `RoundButton` (header, with a count), `MenuRow` |
+| Messages | `ErrorText`, `EmptyState`, `Loading`, `MessageScreen`; `Confetti` for good news |
+| Motion | `Appear`, `Shake`, `Bobbing`. All stop when the phone asks for less motion |
+
+**Colors are the website's** (`packages/ui`), never new ones. One per service (`TONE`): rides blue, stays pink, food amber, tours green, guides lavender.
+
 ## Aesthetic Direction
 **Modern Minimalism with Happy Accents**
 - Clean, generous whitespace

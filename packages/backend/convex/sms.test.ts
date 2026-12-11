@@ -31,7 +31,7 @@ describe("SMS fallback (R-03)", () => {
     const scheduled = async () => await t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.startsWith("sms")).length);
     const notice = async () => await t.run(async (ctx) => {
       const profile = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
-      await addNotification(ctx, { tenantId: profile.tenantId, profileId: profile._id, type: "booking", title: "Driver assigned!", body: "On the way.", bookingId, read: false });
+      await addNotification(ctx, { tenantId: profile.tenantId, profileId: profile._id, type: "booking", title: "Driver assigned!", body: "On the way.", bookingId });
     });
     await notice();
     expect(await scheduled()).toBe(0);

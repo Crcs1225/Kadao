@@ -1,6 +1,6 @@
 import { colors, diagonal, gradients } from '@kadao/ui';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, TextInput, View, type PressableProps, type TextInputProps } from 'react-native';
 
 import { cn } from '@/lib/cn';
@@ -41,10 +41,11 @@ export function GradientCard({ variant, children, onPress }: { variant: 'ride' |
   );
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
+type ButtonVariant = 'primary' | 'soft' | 'secondary' | 'outline' | 'danger' | 'ghost';
 
 const BUTTON: Record<ButtonVariant, { box: string; text: string; spinner: string }> = {
   primary: { box: 'bg-primary shadow-cta', text: 'text-white', spinner: colors.white },
+  soft: { box: 'min-h-11 bg-primary-soft', text: 'text-primary', spinner: colors.primary },
   secondary: { box: 'bg-cream', text: 'text-ink', spinner: colors.ink },
   outline: { box: 'border border-line bg-white', text: 'text-ink', spinner: colors.ink },
   danger: { box: 'bg-danger', text: 'text-white', spinner: colors.white },
@@ -67,9 +68,10 @@ export function Button({
       accessibilityRole="button"
       disabled={off}
       {...props}
-      className={cn('min-h-14 flex-row items-center justify-center gap-2 rounded-input px-5 active:opacity-85', s.box, off && 'opacity-50', className)}>
+      className={cn('min-h-14 flex-row items-center justify-center gap-2 rounded-input px-5 py-2 active:opacity-85', s.box, off && 'opacity-50', className)}>
       {loading ? <ActivityIndicator color={s.spinner} /> : icon}
-      <Text weight="bold" className={cn('text-base', s.text)}>
+      {/* Long or translated titles wrap: both lines stay centered, beside the icon. */}
+      <Text weight="bold" className={cn('shrink text-center text-base', s.text)}>
         {title}
       </Text>
     </Pressable>
@@ -83,8 +85,8 @@ export function Chip({ label, selected, disabled, onPress }: { label: string; se
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
-      className={cn('min-h-10 justify-center rounded-full px-4', selected ? 'bg-primary' : 'border border-line bg-white', disabled && 'opacity-40')}>
-      <Text weight="semibold" className={cn('text-sm', selected ? 'text-white' : 'text-muted')}>
+      className={cn('min-h-11 justify-center rounded-full border px-4 active:opacity-80', selected ? 'border-primary bg-primary' : 'border-faint/30 bg-white', disabled && 'opacity-40')}>
+      <Text weight="semibold" className={cn('text-center text-sm', selected ? 'text-white' : 'text-muted')}>
         {label}
       </Text>
     </Pressable>
@@ -112,12 +114,22 @@ export function Badge({ label, tone = 'primary', icon }: { label: string; tone?:
   );
 }
 
-/** Soft cream input, no border, rounded 20 px (design system: Input Fields). */
-export function Input({ icon, right, className, ...props }: TextInputProps & { icon?: ReactNode; right?: ReactNode; className?: string }) {
+/** White box with an outline that turns blue while typing. `multiline` makes it a taller text area. */
+export function Input({ icon, right, className, multiline, onFocus, onBlur, ...props }: TextInputProps & { icon?: ReactNode; right?: ReactNode; className?: string }) {
+  const [focused, setFocused] = useState(false);
   return (
-    <View className={cn('min-h-14 flex-row items-center gap-3 rounded-field bg-cream px-4', className)}>
+    <View className={cn('flex-row gap-3 rounded-field border bg-white px-4', multiline ? 'min-h-24 items-start' : 'min-h-14 items-center', focused ? 'border-primary' : 'border-faint/40', className)}>
       {icon}
-      <TextInput placeholderTextColor={colors.faint} {...props} className="flex-1 py-3 font-sans text-base text-ink" />
+      <TextInput
+        placeholderTextColor={colors.muted}
+        multiline={multiline}
+        textAlignVertical={multiline ? 'top' : 'center'}
+        {...props}
+        onFocus={(e) => { setFocused(true); onFocus?.(e); }}
+        onBlur={(e) => { setFocused(false); onBlur?.(e); }}
+        style={{ outlineWidth: 0 }}
+        className={cn('flex-1 py-3 font-sans text-base text-ink', multiline && 'min-h-24')}
+      />
       {right}
     </View>
   );

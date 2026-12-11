@@ -33,16 +33,16 @@ export const remind = internalMutation({
       if (step === "expired") {
         await takeDriverOffDuty(ctx, driver);
         await addNotification(ctx, {
-          tenantId: driver.tenantId, profileId: driver.profileId, type: "system", title: "Your papers expired",
-          body: `Your ${paper} expired on ${first.expiresOn}. You won't get offers until you show the renewed ${paper} to Kadao.`, bookingId: null, read: false,
+          tenantId: driver.tenantId, profileId: driver.profileId, title: "Your papers expired",
+          body: `Your ${paper} expired on ${first.expiresOn}. You won't get offers until you show the renewed ${paper} to Kadao.`,
         });
         await notifyActiveRoles(ctx, driver.tenantId, ["admin", "super_admin"], "Driver papers expired", `${name} (${driver.plate}): ${paper} expired on ${first.expiresOn}. They get no offers until you record the renewed papers in Driver Queue.`);
         await audit(ctx, { tenantId: driver.tenantId, actorId: driver.profileId, action: "driver.papers_expired", entity: "drivers", entityId: driver._id, detail: `${first.paper} ${first.expiresOn}` });
       } else {
         const when = step === 1 ? "tomorrow" : `in ${step} days`;
         await addNotification(ctx, {
-          tenantId: driver.tenantId, profileId: driver.profileId, type: "system", title: "Renew your papers",
-          body: `Your ${paper} expires ${when} (${first.expiresOn}). Renew it and show it to Kadao so you keep getting offers.`, bookingId: null, read: false,
+          tenantId: driver.tenantId, profileId: driver.profileId, title: "Renew your papers",
+          body: `Your ${paper} expires ${when} (${first.expiresOn}). Renew it and show it to Kadao so you keep getting offers.`,
         });
         if (step !== 30) await notifyActiveRoles(ctx, driver.tenantId, ["admin", "super_admin"], "Driver papers expiring", `${name} (${driver.plate}): ${paper} expires ${when} (${first.expiresOn}).`);
       }

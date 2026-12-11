@@ -2,7 +2,7 @@ import { useConvexAuth } from 'convex/react';
 import { Redirect } from 'expo-router';
 import type { ReactNode } from 'react';
 
-import { LaunchScreen } from '@/components/ui';
+import { StartScreen } from '@/features/offline/start-screen';
 import { useProfile } from '@/lib/session';
 
 /**
@@ -15,7 +15,7 @@ export function RoleGate({ role, children }: { role: 'tourist' | 'driver' | 'gui
   const profile = useProfile();
   if (!isLoading && !isAuthenticated) return <Redirect href="/sign-in" />;
   if (isLoading || profile === undefined) {
-    return <LaunchScreen />;
+    return <StartScreen />;
   }
   if (profile === null || profile.suspended || profile.activeRole !== role) return <Redirect href="/" />;
   return children;

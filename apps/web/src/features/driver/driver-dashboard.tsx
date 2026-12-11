@@ -15,6 +15,7 @@ import { ContactButtons } from "@/components/ui/contact-buttons";
 import { DashboardColumns, dashboardCard } from "@/components/ui/dashboard";
 
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
+import { chime } from "@/lib/chime";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
@@ -29,12 +30,8 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
 
 type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHome>>>;
-type Trip = NonNullable<Home["trip"]>;
+type Trip = Omit<NonNullable<Home["trip"]>, "codeCheck">;
 type Offer = NonNullable<Home["offer"]>;
-
-/** A cash fare plus overtime or extras the tourist confirmed: what the driver collects in cash. */
-const cashToCollect = (trip: Pick<Trip, "fare" | "overtime" | "extras" | "prepaid">) =>
-  (trip.prepaid ? 0 : trip.fare) + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0) + (trip.extras?.status === "confirmed" ? trip.extras.amount : 0);
 
 /** A pending application or a suspension gets an explanation instead of the dashboard (as in the app). */
 export function DriverDashboard() {
@@ -111,7 +108,7 @@ function DriverHome() {
           {home.upcoming.length ? <UpcomingRides rides={home.upcoming} /> : null}
 
           {trip ? (
-            <TripCard key={trip.bookingId} trip={trip} />
+            <TripCard key={trip.bookingId} trip={trip} noShowWait={home.noShowWaitMinutes} />
           ) : (
             <section className={`${card} scroll-mt-24`} id="queue" aria-labelledby="queue-title">
               <h2 id="queue-title" className="text-lg font-bold text-ink">{home.checkedIn ? "You are online" : "You are offline"}</h2>
@@ -300,24 +297,7 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
   const open = seconds !== null && seconds > 0;
 
   useEffect(() => {
-    // A short two-note alert; browsers may block audio until the page has been clicked once.
-    try {
-      const AudioCtx = window.AudioContext;
-      const ctx = new AudioCtx();
-      [0, 0.25].forEach((t, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.frequency.value = i === 0 ? 880 : 1175;
-        gain.gain.setValueAtTime(0.15, ctx.currentTime + t);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(ctx.currentTime + t);
-        osc.stop(ctx.currentTime + t + 0.22);
-      });
-      setTimeout(() => void ctx.close(), 1000);
-    } catch {
-      // No audio available: the card itself is the alert.
-    }
+    chime();
     const title = document.title;
     document.title = "New offer · Kadao";
     return () => {
@@ -386,7 +366,7 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
 }
 
 /** The trip being served: start with the tourist's code, end by confirming the exact cash amount. */
-function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boolean }) {
+function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; finishOnly?: boolean; noShowWait?: number }) {
   const startTrip = useMutation(api.dispatch.startTrip);
   const endTrip = useMutation(api.dispatch.endTrip);
   const markNoShow = useMutation(api.dispatch.markNoShow);
@@ -396,7 +376,7 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"start" | "end" | "no_show" | "cancel" | "arrived" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const cash = cashToCollect(trip);
+  const cash = trip.cashDue;
 
   async function act(label: "start" | "end" | "no_show" | "cancel" | "arrived", fn: () => Promise<unknown>) {
     setBusy(label);
@@ -472,7 +452,7 @@ function TripCard({ trip, finishOnly = false }: { trip: Trip; finishOnly?: boole
             {busy === "start" ? "Starting…" : "Start trip"}
           </button>
           <button type="button" disabled={busy !== null} className={button.outline} onClick={async () => {
-            if (!(await confirm({ title: "Mark the passenger as a no-show?", body: "You must wait 15 minutes and share your pickup location.", confirmLabel: "Mark no-show" }))) return;
+            if (!(await confirm({ title: "Mark the passenger as a no-show?", body: `You can do this at the pickup, ${noShowWait} minutes after the pickup time. Kadao checks your location.`, confirmLabel: "Mark no-show" }))) return;
             void act("no_show", async () => {
               if (!navigator.geolocation) throw new Error("Location is unavailable.");
               const { coords } = await new Promise<GeolocationPosition>((resolve, reject) => {

@@ -17,10 +17,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Defines the driver's background location task at load (expo-task-manager needs it in global scope).
 import '@/features/dispatch/driver-tracking';
 import { ErrorScreen, OfflineBanner } from '@/components/ui';
-import { BackendProvider } from '@/lib/convex';
+import { ConnectionDoctor } from '@/features/offline/connection-doctor';
+import { KitKeeper } from '@/features/offline/kit';
+import { OutboxSender } from '@/features/offline/outbox';
+import { BackendProvider } from '@/lib/auth';
 import { errorMessage } from '@/lib/format';
 import { LanguageProvider } from '@/lib/i18n';
 import { PushSetup } from '@/lib/push';
+import { EmergencyNumbersKeeper } from '@/features/safety/emergency-numbers';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -49,8 +53,12 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <LanguageProvider>
+      <ConnectionDoctor />
       <BackendProvider>
         <PushSetup />
+        <EmergencyNumbersKeeper />
+        <KitKeeper />
+        <OutboxSender />
         <StatusBar style="dark" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFF4F4' } }} />
         <OfflineBanner />

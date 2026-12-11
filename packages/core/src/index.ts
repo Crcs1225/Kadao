@@ -19,3 +19,9 @@ export * from "./driverPayouts";
 export * from "./driverPapers";
 
 export * from "./tripTracking";
+export * from "./partners";
+export * from "./cart";
+export * from "./errors";
+export * from "./manila";
+export * from "./requests";
+export * from "./tripRun";
