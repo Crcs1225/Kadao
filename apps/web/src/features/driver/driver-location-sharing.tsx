@@ -6,7 +6,7 @@ import type { Id } from "@kadao/backend/dataModel";
 import { useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 
-import { button } from "@/features/tourist/tourist-ui";
+import { Button } from "@/components/ui/button";
 
 export function DriverLocationSharing({ bookingId, onPosition }: { bookingId: Id<"bookings">; onPosition: (point: { lat: number; lng: number; at: number } | null) => void }) {
   const updateLocation = useMutation(api.bookings.updateLiveLocation);
@@ -132,10 +132,10 @@ export function DriverLocationSharing({ bookingId, onPosition }: { bookingId: Id
     <div className="mt-4 space-y-2 rounded-2xl border border-line bg-white p-4">
       <p className="font-bold text-ink">Live location</p>
       <p className="text-sm text-muted">Share with this passenger only. Keep this screen open during the trip.</p>
-      <button type="button" className={button.outline} disabled={stopping}
+      <Button type="button" variant="outline" size="lg" disabled={stopping}
         onClick={sharing ? () => void stop() : start}>
         {stopping ? "Stopping..." : sharing ? "Stop sharing" : "Share my location"}
-      </button>
+      </Button>
       {message && <p role="status" className="text-sm text-muted">{message}</p>}
     </div>
   );

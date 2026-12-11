@@ -9,8 +9,9 @@ import { useState } from "react";
 import { errorText } from "@/lib/errors";
 import { useNow } from "@/lib/use-now";
 
-import { button, card, ErrorNote } from "./tourist-ui";
+import { card, ErrorNote } from "./tourist-ui";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Button } from "@/components/ui/button";
 
 const timeLabel = (at: number) => new Date(at).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" });
 
@@ -52,12 +53,12 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<"bookings"
       {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
       {done ? <p role="status" className="mt-3 font-semibold text-success">{done}</p> : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <button type="button" disabled={busy !== null} onClick={() => void choose("rebook")} className={button.primary}>
+          <Button type="button" disabled={busy !== null} onClick={() => void choose("rebook")} size="lg">
             {busy === "rebook" ? "Finding…" : "Find another driver"}
-          </button>
-          <button type="button" disabled={busy !== null} onClick={() => void choose("cancel")} className={button.outline}>
+          </Button>
+          <Button type="button" disabled={busy !== null} onClick={() => void choose("cancel")} variant="outline" size="lg">
             {busy === "cancel" ? "Cancelling…" : "Cancel and get a refund"}
-          </button>
+          </Button>
         </div>
       )}
     </section>

@@ -5,8 +5,10 @@ import { formatOpeningHours, openingHoursValid, WEEKDAYS, type OpeningHours } fr
 import { useMutation } from "convex/react";
 import { useState } from "react";
 
-import { Alert, btn, field, Section } from "@/components/ui/console-ui";
+import { Alert, Section } from "@/components/ui/console-ui";
 import { useAction } from "@/features/admin/use-action";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 const DEFAULT_HOURS: OpeningHours = { open: "10:00", close: "21:00", closedDays: [] };
 
@@ -26,8 +28,8 @@ export function HoursSection({ hours }: { hours: OpeningHours | null }) {
       </p>
       {error ? <Alert>{error}</Alert> : null}
       <div className="flex flex-wrap items-end gap-3">
-        <label className="block text-sm font-semibold text-ink">Opens<input type="time" className={`${field} mt-1 w-36`} value={form.open} onChange={(e) => set({ ...form, open: e.target.value })} /></label>
-        <label className="block text-sm font-semibold text-ink">Closes<input type="time" className={`${field} mt-1 w-36`} value={form.close} onChange={(e) => set({ ...form, close: e.target.value })} /></label>
+        <label className="block text-sm font-semibold text-ink">Opens<Input type="time" className="mt-1 w-36" value={form.open} onChange={(e) => set({ ...form, open: e.target.value })} /></label>
+        <label className="block text-sm font-semibold text-ink">Closes<Input type="time" className="mt-1 w-36" value={form.close} onChange={(e) => set({ ...form, close: e.target.value })} /></label>
       </div>
       <fieldset className="mt-4">
         <legend className="text-sm font-semibold text-ink">Closed on</legend>
@@ -42,9 +44,9 @@ export function HoursSection({ hours }: { hours: OpeningHours | null }) {
       </fieldset>
       <p className="mt-3 text-sm text-muted">{valid ? <>Shown to customers as <span className="font-semibold text-ink">{formatOpeningHours(form)}</span>.</> : <span className="text-danger">Closing time must be after opening time, and you must be open at least one day.</span>}</p>
       <div className="mt-4 flex items-center gap-3">
-        <button type="button" className={btn.primary} disabled={pending || !valid} onClick={() => void run(async () => { await save({ hours: form }); setSaved(true); })}>
+        <Button type="button" disabled={pending || !valid} onClick={() => void run(async () => { await save({ hours: form }); setSaved(true); })}>
           {pending ? "Saving…" : "Save hours"}
-        </button>
+        </Button>
         {saved ? <span role="status" className="text-sm text-success">Saved.</span> : null}
       </div>
     </Section>

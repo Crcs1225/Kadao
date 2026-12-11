@@ -1,29 +1,19 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
-import { dialogContent } from "@/components/ui/dialog-styles";
+import type { ReactNode } from "react";
 
+import { Modal } from "@/components/ui/modal";
+
+/** An admin form in a shadcn/ui Dialog, shown while it is mounted. Escape closes it unless it is saving. */
 export function AdminDialog({ title, pending, onClose, children }: {
   title: string;
   pending: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-    return () => { if (element?.open) element.close(); };
-  }, []);
-
   return (
-    <dialog ref={dialog} aria-labelledby={titleId}
-      onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }}
-      className={`${dialogContent} max-w-2xl`}>
-      <h2 id={titleId} className="mb-4 text-lg font-bold">{title}</h2>
+    <Modal defaultOpen title={title} onClose={onClose} onCancel={(event) => { if (pending) event.preventDefault(); }} className="max-w-2xl">
       {children}
-    </dialog>
+    </Modal>
   );
 }

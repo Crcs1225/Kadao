@@ -7,6 +7,7 @@ import { Check, CheckCircle2, Circle, Eye, EyeOff } from "lucide-react";
 import { useContext, useState } from "react";
 import { useClerk } from "@clerk/nextjs";
 import { ClerkSessionContext } from "./clerk-convex-provider";
+import { Input } from "@/components/ui/input";
 
 const MESSAGES: Record<string, string> = {
   INVALID_CREDENTIALS: "The current password is wrong.",
@@ -72,7 +73,6 @@ function LegacyAccountSettings() {
     }
   }
 
-  const field = "h-12 w-full rounded-field bg-cream px-4 outline-none focus:ring-2 focus:ring-primary/20";
 
   return (
     <div className="max-w-md space-y-5">
@@ -92,10 +92,10 @@ function LegacyAccountSettings() {
             e.preventDefault();
             void submit();
           }}
-        >
-          <input aria-label="Current password" className={field} type={show ? "text" : "password"} placeholder="Current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-          <input aria-label="New password" className={field} type={show ? "text" : "password"} placeholder="New password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
-          <input aria-label="Repeat new password" className={field} type={show ? "text" : "password"} placeholder="Repeat new password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+ >
+          <Input aria-label="Current password" type={show ? "text" : "password"} placeholder="Current password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+          <Input aria-label="New password" type={show ? "text" : "password"} placeholder="New password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+          <Input aria-label="Repeat new password" type={show ? "text" : "password"} placeholder="Repeat new password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           <button type="button" onClick={() => setShow((v) => !v)} className="flex items-center gap-1.5 text-sm font-semibold text-muted">
             {show ? <EyeOff size={16} /> : <Eye size={16} />} {show ? "Hide passwords" : "Show passwords"}
           </button>

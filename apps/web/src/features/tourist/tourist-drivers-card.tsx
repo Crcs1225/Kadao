@@ -7,10 +7,11 @@ import { Heart, Star, X } from "lucide-react";
 import { useState } from "react";
 
 import { Card } from "@/components/ui/card";
-import { Alert, btn } from "@/components/ui/console-ui";
+import { Alert } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 
 import { DriverPhoto } from "./driver-photo";
+import { Button } from "@/components/ui/button";
 
 export function TouristDriversCard() {
   const data = useQuery(api.touristDrivers.dashboard, {});
@@ -70,8 +71,8 @@ export function TouristDriversCard() {
       </ul>
       {candidates.length ? (
         <>
-          <button type="button" onClick={() => setChoosing(!choosing)} aria-expanded={choosing}
-            className={`${btn.outline} min-h-11 w-full border-dashed hover:bg-primary-soft`}>{choosing ? "Close driver list" : "Add new favorite"}</button>
+          <Button type="button" onClick={() => setChoosing(!choosing)} aria-expanded={choosing}
+            variant="outline" className="min-h-11 w-full border-dashed hover:bg-primary-soft">{choosing ? "Close driver list" : "Add new favorite"}</Button>
           {choosing ? (
             <ul className="max-h-52 space-y-1 overflow-y-auto">
               {candidates.map((driver) => (

@@ -5,11 +5,13 @@ import { useMutation, useQuery } from "convex/react";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-import { Alert, btn, field, Section } from "@/components/ui/console-ui";
+import { Alert, Section } from "@/components/ui/console-ui";
 import { Loading } from "@/components/ui/loading";
 import { TENANT } from "@/features/site/site-parts";
 
 import { useAction } from "./use-action";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 type Row = { label: string; number: string; verified: boolean };
 
@@ -36,18 +38,18 @@ function Form({ saved }: { saved: Row[] }) {
       <ul className="space-y-3">
         {rows.map((row, i) => (
           <li key={i} className="grid gap-3 rounded-2xl border border-line p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <label className="text-sm font-semibold">Name<input className={`${field} mt-1`} required minLength={2} maxLength={60} placeholder="e.g. Bolinao Police" value={row.label} onChange={(event) => set(i, { label: event.target.value })} /></label>
+            <label className="text-sm font-semibold">Name<Input className="mt-1" required minLength={2} maxLength={60} placeholder="e.g. Bolinao Police" value={row.label} onChange={(event) => set(i, { label: event.target.value })} /></label>
             {/* A new number was not called yet. */}
-            <label className="text-sm font-semibold">Number<input className={`${field} mt-1`} type="tel" required maxLength={24} value={row.number} onChange={(event) => set(i, { number: event.target.value, verified: false })} /></label>
-            <button type="button" className={btn.outline} aria-label={`Remove ${row.label || "this number"}`} onClick={() => setRows(rows.filter((_, at) => at !== i))}><Trash2 size={16} aria-hidden /></button>
+            <label className="text-sm font-semibold">Number<Input className="mt-1" type="tel" required maxLength={24} value={row.number} onChange={(event) => set(i, { number: event.target.value, verified: false })} /></label>
+            <Button type="button" variant="outline" aria-label={`Remove ${row.label || "this number"}`} onClick={() => setRows(rows.filter((_, at) => at !== i))}><Trash2 size={16} aria-hidden /></Button>
             <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" className="size-5" checked={row.verified} onChange={(event) => set(i, { verified: event.target.checked })} />I called this number and it is right</label>
           </li>
         ))}
       </ul>
       {error ? <Alert>{error}</Alert> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={`${btn.outline} inline-flex items-center gap-2`} disabled={pending || rows.length >= 12} onClick={() => setRows([...rows, { label: "", number: "", verified: false }])}><Plus size={16} aria-hidden />Add a number</button>
-        <button type="submit" className={btn.primary} disabled={pending || !changed}>{pending ? "Saving…" : "Save numbers"}</button>
+        <Button type="button" variant="outline" className="inline-flex items-center gap-2" disabled={pending || rows.length >= 12} onClick={() => setRows([...rows, { label: "", number: "", verified: false }])}><Plus size={16} aria-hidden />Add a number</Button>
+        <Button type="submit" disabled={pending || !changed}>{pending ? "Saving…" : "Save numbers"}</Button>
       </div>
     </form>
   );

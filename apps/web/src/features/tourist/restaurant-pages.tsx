@@ -23,10 +23,14 @@ import { useNow } from "@/lib/use-now";
 
 import { TypeBadge } from "./checkout-parts";
 import { OrderClaim } from "./order-claim";
-import { button, card, ErrorNote, input, PageTitle } from "./tourist-ui";
+import { button, card, ErrorNote, PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.get>;
 type Method = RestaurantDetail["methods"][number];
@@ -152,11 +156,11 @@ export function RestaurantEventPage() {
         {e.status === "accepted" || e.payment ? <EventDeposit eventId={e._id} deposit={e.deposit} bookingFee={e.bookingFee} depositDue={e.depositDue} payment={e.payment} placeName={e.restaurant.name} /> : null}
         {error ? <ErrorNote>{error}</ErrorNote> : null}
         {canCancel ? (
-          <button type="button" className={button.outline} onClick={async () => {
+          <Button type="button" variant="outline" size="lg" onClick={async () => {
             if (!(await confirm({ title: e.status === "accepted" ? "Cancel this event with the place?" : "Withdraw this inquiry?", confirmLabel: e.status === "accepted" ? "Cancel event" : "Withdraw inquiry", cancelLabel: "Keep it", danger: true }))) return;
             setError(null);
             cancel({ eventId: e._id }).catch((err: unknown) => setError(errorText(err)));
-          }}>{e.status === "accepted" ? "Cancel event" : "Withdraw inquiry"}</button>
+          }}>{e.status === "accepted" ? "Cancel event" : "Withdraw inquiry"}</Button>
         ) : null}
       </section>
     </div>
@@ -269,19 +273,19 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date
-          <select className={input} value={date} onChange={(e) => setDate(e.target.value)}>{days.map((d) => <option key={d} value={d}>{d}{r.hours?.closedDays.includes(weekdayOf(d)) ? " (closed)" : ""}</option>)}</select>
+          <NativeSelect className="min-h-11 rounded-2xl px-4" value={date} onChange={(e) => setDate(e.target.value)}>{days.map((d) => <option key={d} value={d}>{d}{r.hours?.closedDays.includes(weekdayOf(d)) ? " (closed)" : ""}</option>)}</NativeSelect>
         </label>
-        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">{timeLabel}<input type="time" className={input} value={time} onChange={(e) => setTime(e.target.value)} /></label>
-        {method === "dine_in" ? <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">People (pax)<input type="number" min={1} max={30} className={input} value={pax} onChange={(e) => setPax(Number(e.target.value))} /></label> : null}
+        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">{timeLabel}<Input type="time" className="min-h-11 rounded-2xl px-4" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+        {method === "dine_in" ? <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">People (pax)<Input type="number" min={1} max={30} className="min-h-11 rounded-2xl px-4" value={pax} onChange={(e) => setPax(Number(e.target.value))} /></label> : null}
       </div>
       {method === "delivery" ? (
         <label className="grid gap-1 text-sm font-bold text-ink">Delivery address
-          <input className={input} value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} placeholder="Resort or building, street, barangay" />
+          <Input className="min-h-11 rounded-2xl px-4" value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} placeholder="Resort or building, street, barangay" />
           {r.deliveryArea ? <span className="text-xs font-normal text-muted">Delivers to: {r.deliveryArea}</span> : null}
         </label>
       ) : null}
       {method === "delivery" ? <DeliveryPinMap pin={pin} onChange={setPin} /> : null}
-      <label className="grid gap-1 text-sm font-bold text-ink">Note for the restaurant<input className={input} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Optional, e.g. no chili" /></label>
+      <label className="grid gap-1 text-sm font-bold text-ink">Note for the restaurant<Input className="min-h-11 rounded-2xl px-4" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="Optional, e.g. no chili" /></label>
       <div className="rounded-2xl bg-cream p-4 text-sm">
         {lines.length === 0 ? <p className="text-muted">Add dishes from the menu.</p> : (
           <ul className="space-y-1">
@@ -294,9 +298,9 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
       </div>
       {closedThen ? <ErrorNote>{r.name} is closed then. Open {r.openingHours}.</ErrorNote> : null}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <button type="button" className={`${button.primary} w-full`} disabled={!ready || saving} onClick={() => void order()}>
+      <Button type="button" size="lg" className="w-full" disabled={!ready || saving} onClick={() => void order()}>
         {saving ? "Creating order…" : "Continue to checkout"} <ArrowRight size={16} aria-hidden />
-      </button>
+      </Button>
     </section>
   );
 }
@@ -327,20 +331,20 @@ function EventInquiry({ r }: { r: RestaurantDetail }) {
       <h2 id="event-heading" className="inline-flex items-center gap-2 text-xl font-extrabold text-ink"><PartyPopper size={20} className="text-primary" aria-hidden /> Event place inquiry</h2>
       <p className="text-sm text-muted">{r.eventDetails || `Up to ${r.eventCapacity} guests.`} Nothing is paid now: the place replies with its terms.</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date<input type="date" className={input} value={date} min={manilaDate(openedAt + 24 * 60 * 60 * 1000)} onChange={(e) => setDate(e.target.value)} /></label>
-        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Start time<input type="time" className={input} value={time} onChange={(e) => setTime(e.target.value)} /></label>
-        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Guests<input type="number" min={2} max={r.eventCapacity} className={input} value={guests} onChange={(e) => setGuests(Number(e.target.value))} /></label>
+        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date<Input type="date" className="min-h-11 rounded-2xl px-4" value={date} min={manilaDate(openedAt + 24 * 60 * 60 * 1000)} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Start time<Input type="time" className="min-h-11 rounded-2xl px-4" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Guests<Input type="number" min={2} max={r.eventCapacity} className="min-h-11 rounded-2xl px-4" value={guests} onChange={(e) => setGuests(Number(e.target.value))} /></label>
       </div>
-      <label className="grid gap-1 text-sm font-bold text-ink">Occasion<input className={input} value={occasion} maxLength={80} onChange={(e) => setOccasion(e.target.value)} placeholder="Birthday, reunion, team dinner…" /></label>
-      <label className="grid gap-1 text-sm font-bold text-ink">Message<textarea className={`${input} h-28 py-2`} value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} placeholder="Food, setup or budget you have in mind (optional)" /></label>
+      <label className="grid gap-1 text-sm font-bold text-ink">Occasion<Input className="min-h-11 rounded-2xl px-4" value={occasion} maxLength={80} onChange={(e) => setOccasion(e.target.value)} placeholder="Birthday, reunion, team dinner…" /></label>
+      <label className="grid gap-1 text-sm font-bold text-ink">Message<Textarea className={`min-h-11 rounded-2xl px-4 h-28 py-2`} value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} placeholder="Food, setup or budget you have in mind (optional)" /></label>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <button type="button" className={button.primary} disabled={saving || occasion.trim().length < 3} onClick={() => {
+      <Button type="button" size="lg" disabled={saving || occasion.trim().length < 3} onClick={() => {
         setSaving(true);
         setError(null);
         request({ restaurantId: r._id as Id<"restaurants">, date, time, guests, occasion, message })
           .then(() => setSent(true), (e: unknown) => setError(errorText(e)))
           .finally(() => setSaving(false));
-      }}>{saving ? "Sending…" : "Send inquiry"}</button>
+      }}>{saving ? "Sending…" : "Send inquiry"}</Button>
     </section>
   );
 }
@@ -386,11 +390,11 @@ export function RestaurantOrderDetailPage() {
             <div className="rounded-2xl bg-danger-soft p-4 text-sm text-danger">
               <p className="font-semibold">Cancel this order? You get a full refund because cooking has not started.</p>
               <div className="mt-3 flex gap-2">
-                <button type="button" className={button.outline} disabled={busy} onClick={() => setConfirming(false)}>Keep it</button>
-                <button type="button" className={button.danger} disabled={busy} onClick={() => { setBusy(true); setError(null); cancel({ orderId: o._id }).catch((e) => setError(errorText(e))).finally(() => { setBusy(false); setConfirming(false); }); }}>Cancel order</button>
+                <Button type="button" variant="outline" size="lg" disabled={busy} onClick={() => setConfirming(false)}>Keep it</Button>
+                <Button type="button" variant="destructive" size="lg" disabled={busy} onClick={() => { setBusy(true); setError(null); cancel({ orderId: o._id }).catch((e) => setError(errorText(e))).finally(() => { setBusy(false); setConfirming(false); }); }}>Cancel order</Button>
               </div>
             </div>
-          ) : <button type="button" className={button.outline} onClick={() => setConfirming(true)}>Cancel order</button>
+          ) : <Button type="button" variant="outline" size="lg" onClick={() => setConfirming(true)}>Cancel order</Button>
         ) : o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery" ? <p className="text-sm text-muted">The food is cooked for you, so this order can no longer be cancelled; it stays paid even if you do not come.</p> : null}
       </section>
       {o.status === "served" ? <div className="mt-6"><OrderClaim orderId={o._id} /></div> : null}

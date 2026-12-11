@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { btn } from "@/components/ui/console-ui";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { PageLoading } from "@/components/ui/loading";
+import { Button } from "@/components/ui/button";
 
 /** Active accounts are redirected before this page renders. */
 export default function ConsoleHome() {
@@ -97,7 +98,7 @@ function ClerkSetup({ ready, returnTo }: { ready: boolean; returnTo?: string | n
         <h1 className="text-xl font-bold">{ready ? "Set up your Kadao account" : "Could not connect your account"}</h1>
         {error && <p role="alert" className="text-sm text-danger">Verify your email and try again. If you already have a Kadao account, contact support.</p>}
         {ready ? (
-          <button type="button" className={btn.primary} disabled={pending} onClick={() => void finish()}>{pending ? "Setting up…" : "Continue"}</button>
+          <Button type="button" disabled={pending} onClick={() => void finish()}>{pending ? "Setting up…" : "Continue"}</Button>
         ) : (
           <a className={btn.primary} href="/console">Try again</a>
         )}

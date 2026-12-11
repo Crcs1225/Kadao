@@ -12,8 +12,11 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { ToursTabs } from "./tours-tabs";
-import { button, card, ErrorNote, input, LoadOlder, PageTitle } from "./tourist-ui";
+import { button, card, ErrorNote, LoadOlder, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 type GuideBooking = NonNullable<ReturnType<typeof useQuery<typeof api.guides.myBookings>>>[number];
 
@@ -41,10 +44,10 @@ export function GuideBookingsPage() {
       <h2 className="mb-3 text-lg font-bold text-ink">Your guide tours</h2>
       <label className="mb-5 block w-fit">
         <span className="sr-only">Filter guide tours by status</span>
-        <select className={input} value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
+        <NativeSelect className="min-h-11 rounded-2xl px-4" value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
           <option value="all">All statuses</option>
           {Object.entries(STATUS).map(([value, info]) => <option key={value} value={value}>{info.label}</option>)}
-        </select>
+        </NativeSelect>
       </label>
       {status === "LoadingFirstPage" ? (
         <Loading />
@@ -108,9 +111,9 @@ function Row({ b }: { b: GuideBooking }) {
       ) : null}
       {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
       {canCancel ? (
-        <button type="button" disabled={busy} onClick={() => act(() => cancel({ guideBookingId: b._id as Id<"guideBookings"> }))} className={`${button.outline} mt-4`}>
+        <Button type="button" disabled={busy} onClick={() => act(() => cancel({ guideBookingId: b._id as Id<"guideBookings"> }))} variant="outline" size="lg" className="mt-4">
           {busy ? "Cancelling…" : b.status === "accepted" ? "Cancel tour" : "Withdraw request"}
-        </button>
+        </Button>
       ) : null}
       {b.status === "completed" ? (
         <Link href={`/dashboard/guides/${b._id}/receipt`} className={`${button.outline} mt-4`}>View tour receipt</Link>
@@ -128,10 +131,10 @@ function Row({ b }: { b: GuideBooking }) {
                 </button>
               ))}
             </div>
-            <textarea value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} placeholder="Anything to add? (optional)" className={`${input} min-h-20 py-2`} aria-label="Comment" />
-            <button type="button" disabled={rating === 0 || busy} onClick={() => act(() => review({ guideBookingId: b._id as Id<"guideBookings">, rating, comment }))} className={button.primary}>
+            <Textarea value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} placeholder="Anything to add? (optional)" className={`min-h-11 rounded-2xl px-4 min-h-20 py-2`} aria-label="Comment" />
+            <Button type="button" disabled={rating === 0 || busy} onClick={() => act(() => review({ guideBookingId: b._id as Id<"guideBookings">, rating, comment }))} size="lg">
               Send rating
-            </button>
+            </Button>
           </div>
         )
       ) : null}

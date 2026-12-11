@@ -9,11 +9,15 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
+import { button, card, ErrorNote } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { PageLoading } from "@/components/ui/loading";
 import { PublicCatalogGate } from "./public-catalog-gate";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 
 const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
@@ -172,24 +176,24 @@ function RequestForm({ guideId, name, rates, freeDates }: { guideId: Id<"guides"
             setPending(false);
           });
       }}
-    >
+ >
       <h2 className="text-lg font-bold text-ink">Request {name.split(" ")[0]}</h2>
       <label className="block">
         <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">Day (open days only)</span>
-        <select className={input} value={date} onChange={(e) => setDate(e.target.value)}>
+        <NativeSelect className="min-h-11 rounded-2xl px-4" value={date} onChange={(e) => setDate(e.target.value)}>
           {freeDates.map((d) => (
             <option key={d} value={d}>{dayLabel(d)}</option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">Start</span>
-          <input className={input} type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
+          <Input className="min-h-11 rounded-2xl px-4" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">Group size</span>
-          <input className={input} type="number" min={1} max={20} value={groupSize} onChange={(e) => setGroupSize(Number(e.target.value))} required />
+          <Input className="min-h-11 rounded-2xl px-4" type="number" min={1} max={20} value={groupSize} onChange={(e) => setGroupSize(Number(e.target.value))} required />
         </label>
       </div>
       <fieldset>
@@ -209,7 +213,7 @@ function RequestForm({ guideId, name, rates, freeDates }: { guideId: Id<"guides"
         <div className="space-y-3">
           <label className="block">
             <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">Hours</span>
-            <input className={input} type="number" min={1} max={10} value={hours} onChange={(e) => setHours(Number(e.target.value))} required />
+            <Input className="min-h-11 rounded-2xl px-4" type="number" min={1} max={10} value={hours} onChange={(e) => setHours(Number(e.target.value))} required />
           </label>
           {rates.photoAddOn !== null ? (
             <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-ink">
@@ -220,7 +224,7 @@ function RequestForm({ guideId, name, rates, freeDates }: { guideId: Id<"guides"
       ) : null}
       <label className="block">
         <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">Note for the guide (optional)</span>
-        <textarea className={`${input} min-h-20 py-2`} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Places you want to see, ages of kids, pickup spot…" />
+        <Textarea className={`min-h-11 rounded-2xl px-4 min-h-20 py-2`} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Places you want to see, ages of kids, pickup spot…" />
       </label>
       {preview ? (
         <div className="rounded-2xl bg-cream p-4 text-sm">
@@ -231,9 +235,9 @@ function RequestForm({ guideId, name, rates, freeDates }: { guideId: Id<"guides"
         </div>
       ) : null}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <button type="submit" disabled={pending || !date || !preview} className={`${button.primary} w-full`}>
+      <Button type="submit" disabled={pending || !date || !preview} size="lg" className="w-full">
         {pending ? "Sending…" : "Send request"}
-      </button>
+      </Button>
       <p className="text-xs text-muted">Nothing is paid now. The guide accepts or declines; you pay them in cash on the day.</p>
     </form>
   );

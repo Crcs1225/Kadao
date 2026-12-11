@@ -5,7 +5,6 @@ import { ArrowRight, Banknote, CalendarCheck, Settings, ShieldAlert, TrendingUp,
 import Link from "next/link";
 import { useState } from "react";
 
-import { btn } from "@/components/ui/console-ui";
 import { dashboardCard, DashboardColumns, DashboardHeading, DashboardMetric } from "@/components/ui/dashboard";
 import { cn } from "@/lib/cn";
 import { manilaToday, peso } from "@/lib/format";
@@ -16,6 +15,8 @@ import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { DriverVerificationActions } from "./driver-verification-actions";
 import { ReportDetailDialog, type AdminReport } from "./report-detail-dialog";
 import { Loading } from "@/components/ui/loading";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 
 type Section = "Driver Queue" | "Ride Rates" | "Incidents" | "Settings";
 const action = "inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-primary hover:bg-primary-soft";
@@ -73,25 +74,25 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
               <DashboardHeading title="Driver Verification Queue" icon={<UserCheck className="text-primary" />} action={<button type="button" className={action} onClick={() => openSection("Driver Queue")}>View All Queue</button>} />
             </div>
             <AdminTable label="Driver verification queue" className="min-w-[29rem]">
-                <thead className={adminTableHeader}><tr><th scope="col" className="px-5 py-4 sm:px-8">Driver Info</th><th scope="col" className="px-4 py-4">Document Status</th><th scope="col" className="px-4 py-4">License</th><th scope="col" className="w-40 px-4 py-4 text-center">Action</th></tr></thead>
-                <tbody className={adminTableRows}>
+                <TableHeader className={adminTableHeader}><TableRow><TableHead scope="col" className="px-5 py-4 sm:px-8">Driver Info</TableHead><TableHead scope="col" className="px-4 py-4">Document Status</TableHead><TableHead scope="col" className="px-4 py-4">License</TableHead><TableHead scope="col" className="w-40 px-4 py-4 text-center">Action</TableHead></TableRow></TableHeader>
+                <TableBody className={adminTableRows}>
                   {rows?.map((driver) => (
-                    <tr key={driver._id} className="hover:bg-slate-50">
-                      <td className="px-5 py-4 sm:px-8"><span className="font-bold">{driver.name || driver.username}</span><span className="block text-xs text-muted">{driver.plate}</span></td>
-                      <td className="px-4 py-4"><span className="inline-flex items-center gap-2 text-xs"><span className="size-2 rounded-full bg-warning" /> Pending review</span></td>
-                      <td className="px-4 py-4">{driver.licenseNo || "—"}</td>
-                      <td className="px-4 py-4"><DriverVerificationActions driver={driver} /></td>
-                    </tr>
+                    <TableRow key={driver._id} className="hover:bg-slate-50">
+                      <TableCell className="px-5 py-4 sm:px-8"><span className="font-bold">{driver.name || driver.username}</span><span className="block text-xs text-muted">{driver.plate}</span></TableCell>
+                      <TableCell className="px-4 py-4"><span className="inline-flex items-center gap-2 text-xs"><span className="size-2 rounded-full bg-warning" /> Pending review</span></TableCell>
+                      <TableCell className="px-4 py-4">{driver.licenseNo || "—"}</TableCell>
+                      <TableCell className="px-4 py-4"><DriverVerificationActions driver={driver} /></TableCell>
+                    </TableRow>
                   ))}
-                  {!rows.length ? <tr><td colSpan={4} className="px-5 py-7 text-muted sm:px-8">{driverPageStatus === "LoadingFirstPage" ? "Loading verification queue…" : driverPageStatus === "Exhausted" ? "No matching drivers awaiting verification." : "No matches in the records checked so far."}</td></tr> : null}
-                </tbody>
+                  {!rows.length ? <TableRow><TableCell colSpan={4} className="px-5 py-7 text-muted sm:px-8">{driverPageStatus === "LoadingFirstPage" ? "Loading verification queue…" : driverPageStatus === "Exhausted" ? "No matching drivers awaiting verification." : "No matches in the records checked so far."}</TableCell></TableRow> : null}
+                </TableBody>
               </AdminTable>
             <AdminLoadMore status={driverPageStatus} loadMore={loadDrivers} label="driver records" searching={Boolean(query)} />
           </section>
 
           <section className={`${dashboardCard} overflow-hidden`}>
             <div className="border-b border-slate-100 px-5 py-5 sm:px-8">
-              <DashboardHeading title="Ride rates" icon={<Banknote className="text-success" />} action={<button type="button" className={btn.primary} onClick={() => openSection("Ride Rates")}>View rates</button>} />
+              <DashboardHeading title="Ride rates" icon={<Banknote className="text-success" />} action={<Button type="button" onClick={() => openSection("Ride Rates")}>View rates</Button>} />
             </div>
             <div className="space-y-2 px-5 py-5 text-sm sm:px-8">
               {rates ? VEHICLE_TYPES.map((type) => {

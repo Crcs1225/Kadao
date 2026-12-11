@@ -7,7 +7,7 @@ import { useAction, useMutation, usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-import { button, card, ErrorNote, input, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
+import { button, card, ErrorNote, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
@@ -15,6 +15,9 @@ import { selectedPhotos } from "./stay-photos";
 import { Loading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export function StayRequestsPage() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
@@ -68,16 +71,16 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<"resortBookings">; 
             try { await request({ resortBookingId: stayId, reason }); setOpen(false); } catch (failure) { setError(errorText(failure)); } finally { setBusy(false); }
           }}>
             <label className="block text-sm font-bold">Why do you need to cancel?
-              <textarea className={`${input} py-2`} rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} required />
+              <Textarea className={`min-h-11 rounded-2xl px-4 py-2`} rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} required />
             </label>
             <p className="text-xs text-muted">Kadao checks with the place before deciding. If approved, the stay is cancelled and all or part of what you paid goes back to how you paid, depending on what the place&apos;s policy allows.</p>
             <div className="flex flex-wrap gap-2">
-              <button type="submit" className={button.primary} disabled={busy || reason.trim().length < 10}>{busy ? "Sending…" : "Ask for a refund"}</button>
-              <button type="button" className={button.outline} disabled={busy} onClick={() => setOpen(false)}>Back</button>
+              <Button type="submit" size="lg" disabled={busy || reason.trim().length < 10}>{busy ? "Sending…" : "Ask for a refund"}</Button>
+              <Button type="button" variant="outline" size="lg" disabled={busy} onClick={() => setOpen(false)}>Back</Button>
             </div>
             {error && <ErrorNote>{error}</ErrorNote>}
           </form>
-        ) : <button type="button" className={button.outline} onClick={() => setOpen(true)}>Cancel and ask for a refund</button>
+        ) : <Button type="button" variant="outline" size="lg" onClick={() => setOpen(true)}>Cancel and ask for a refund</Button>
       ) : null}
     </div>
   );
@@ -89,7 +92,7 @@ function CancelStay({ stayId, confirmed }: { stayId: Id<"resortBookings">; confi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <>
-    <button type="button" className={button.outline} disabled={busy} onClick={async () => {
+    <Button type="button" variant="outline" size="lg" disabled={busy} onClick={async () => {
       if (!(await confirm({ title: confirmed ? "Cancel this stay with the property?" : "Withdraw this stay request?", confirmLabel: confirmed ? "Cancel stay" : "Withdraw request", cancelLabel: "Keep it", danger: true }))) return;
       setBusy(true);
       setError("");
@@ -100,7 +103,7 @@ function CancelStay({ stayId, confirmed }: { stayId: Id<"resortBookings">; confi
       } finally {
         setBusy(false);
       }
-    }}>{confirmed ? "Cancel stay" : "Withdraw request"}</button>
+    }}>{confirmed ? "Cancel stay" : "Withdraw request"}</Button>
     {error && <ErrorNote>{error}</ErrorNote>}
   </>;
 }
@@ -130,15 +133,15 @@ function StayReviewForm({ stayId }: { stayId: Id<"resortBookings"> }) {
       <summary className="cursor-pointer font-bold">Write a review</summary>
       <form className="mt-3 space-y-3" onSubmit={(event) => void submit(event)}>
         <p className="text-sm text-muted">Reviews go through moderation before publication. Critical feedback is welcome.</p>
-        <label className="block text-sm font-bold">Rating<select name="rating" className={input} required defaultValue="">
+        <label className="block text-sm font-bold">Rating<NativeSelect name="rating" className="min-h-11 rounded-2xl px-4" required defaultValue="">
           <option value="" disabled>Choose a rating</option>
           {[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} out of 5</option>)}
-        </select></label>
-        <label className="block text-sm font-bold">Your review<textarea name="comment" className={`${input} py-2`} rows={4} required maxLength={2_000} /></label>
+        </NativeSelect></label>
+        <label className="block text-sm font-bold">Your review<Textarea name="comment" className={`min-h-11 rounded-2xl px-4 py-2`} rows={4} required maxLength={2_000} /></label>
         <label className="block text-sm font-bold">Photos (optional, up to 3, max 900 KB each)
           <input name="photos" className="block w-full text-sm" type="file" accept="image/jpeg,image/png,image/webp" multiple />
         </label>
-        <button type="submit" disabled={busy} className={button.primary}>{busy ? "Submitting..." : "Submit review"}</button>
+        <Button type="submit" disabled={busy} size="lg">{busy ? "Submitting..." : "Submit review"}</Button>
         {error && <ErrorNote>{error}</ErrorNote>}
       </form>
     </details>

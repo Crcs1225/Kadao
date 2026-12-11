@@ -7,12 +7,14 @@ import type { FunctionReturnType } from "convex/server";
 import { FileText, Phone } from "lucide-react";
 import { useState } from "react";
 
-import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
+import { Alert, Pill } from "@/components/ui/console-ui";
 import { manilaDateTime } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 type Application = FunctionReturnType<typeof api.partners.page>["page"][number];
 type Status = "submitted" | "approved" | "rejected";
@@ -26,7 +28,7 @@ export function ApplicationsPanel() {
   return (
     <div className="space-y-5">
       <div role="group" aria-label="Show applications" className="flex flex-wrap gap-2">
-        {TABS.map((t) => <button key={t.id} type="button" aria-pressed={tab === t.id} className={tab === t.id ? btn.primary : btn.outline} onClick={() => setTab(t.id)}>{t.label}</button>)}
+        {TABS.map((t) => <Button key={t.id} type="button" aria-pressed={tab === t.id} variant={tab === t.id ? "default" : "outline"} onClick={() => setTab(t.id)}>{t.label}</Button>)}
       </div>
       {!rows.length ? <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">{status === "LoadingFirstPage" ? "Loading applications…" : tab === "submitted" ? "Nothing to check." : "None yet."}</p> : null}
       <ul className="space-y-4">{rows.map((a) => <ApplicationCard key={a._id} a={a} onAnswer={(approve) => setAnswer({ row: a, approve })} />)}</ul>
@@ -53,8 +55,8 @@ function ApplicationCard({ a, onAnswer }: { a: Application; onAnswer: (approve: 
         {a.status !== "submitted" ? <p className="text-sm text-muted">{a.decidedBy ?? "Staff"}{a.decidedAt ? `, ${manilaDateTime(a.decidedAt)}` : ""}</p>
           : a.own ? <p className="text-sm text-muted">Yours: another admin decides.</p> : (
             <div className="flex gap-2">
-              <button type="button" className={btn.primary} onClick={() => onAnswer(true)}>Approve</button>
-              <button type="button" className={btn.outline} onClick={() => onAnswer(false)}>Decline</button>
+              <Button type="button" onClick={() => onAnswer(true)}>Approve</Button>
+              <Button type="button" variant="outline" onClick={() => onAnswer(false)}>Decline</Button>
             </div>
           )}
       </div>
@@ -104,13 +106,13 @@ function DecideDialog({ row, approve, onClose }: { row: Application; approve: bo
       }}>
         {approve ? <p className="text-sm text-muted">Check that the names, numbers and dates match the papers{PARTNER_FORMS[row.kind].needsPhoto ? ", and that the photo is the same person" : ""}. {APPROVE_NOTE[row.kind]}</p> : (
           <label className="block text-sm font-semibold">Reason (the applicant reads it)
-            <textarea className={`${field} mt-1 h-28 py-2`} value={note} maxLength={500} autoFocus onChange={(e) => setNote(e.target.value)} placeholder="e.g. The photo of the license is blurred. Please send a clear one." />
+            <Textarea className="mt-1 h-28 py-2" value={note} maxLength={500} autoFocus onChange={(e) => setNote(e.target.value)} placeholder="e.g. The photo of the license is blurred. Please send a clear one." />
           </label>
         )}
         {error ? <Alert>{error}</Alert> : null}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
-          <button type="submit" className={approve ? btn.primary : btn.danger} disabled={pending || (!approve && note.trim().length < 3)}>{pending ? "Saving…" : approve ? "Approve" : "Decline"}</button>
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant={approve ? "default" : "destructive"} disabled={pending || (!approve && note.trim().length < 3)}>{pending ? "Saving…" : approve ? "Approve" : "Decline"}</Button>
         </div>
       </form>
     </AdminDialog>

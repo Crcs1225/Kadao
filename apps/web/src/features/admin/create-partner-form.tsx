@@ -5,19 +5,21 @@ import { checkPartnerForm, PARTNER_FORMS, PARTNER_KINDS, type PartnerKind } from
 import { useMutation } from "convex/react";
 import { useState } from "react";
 
-import { Alert, btn, field } from "@/components/ui/console-ui";
+import { Alert, field } from "@/components/ui/console-ui";
 import { PartnerFields, startValues } from "@/features/partners/partner-fields";
 import { manilaToday } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
 import { useAction } from "./use-action";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 
 /** For someone who came in person: their account, role and details in one step. */
 export function CreatePartnerForm() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" aria-haspopup="dialog" className={btn.primary} onClick={() => setOpen(true)}>Create partner account</button>
+      <Button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>Create partner account</Button>
       {open ? <CreateDialog onClose={() => setOpen(false)} /> : null}
     </>
   );
@@ -59,7 +61,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       }}>
         <p className="text-sm text-muted">Use this when the person is with you. They are approved at once. Give them the sign-in details privately and ask them to change the password.</p>
         <label className="block text-sm font-semibold">Kind of partner
-          <select className={`${field} mt-1`} value={kind} onChange={(e) => choose(e.target.value as PartnerKind)}>{PARTNER_KINDS.map((k) => <option key={k} value={k}>{PARTNER_FORMS[k].title}</option>)}</select>
+          <NativeSelect wrapperClassName="mt-1" value={kind} onChange={(e) => choose(e.target.value as PartnerKind)}>{PARTNER_KINDS.map((k) => <option key={k} value={k}>{PARTNER_FORMS[k].title}</option>)}</NativeSelect>
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold">Full name<input {...text("name")} maxLength={80} /></label>
@@ -76,8 +78,8 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         {error ? <Alert>{error}</Alert> : null}
         {created ? <p role="status" className="text-sm font-semibold text-success">Account @{created} is ready to sign in.</p> : null}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>{created ? "Done" : "Cancel"}</button>
-          <button type="submit" className={btn.primary} disabled={pending}>{pending ? "Creating…" : "Create account"}</button>
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>{created ? "Done" : "Cancel"}</Button>
+          <Button type="submit" disabled={pending}>{pending ? "Creating…" : "Create account"}</Button>
         </div>
       </form>
     </AdminDialog>

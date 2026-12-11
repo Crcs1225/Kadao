@@ -23,6 +23,7 @@ import { stayTypes } from "./stay-directory";
 import { StayPromotionVoucher } from "./stay-promotion-voucher";
 import { TIER_PILL } from "./tier-pill";
 import { PageLoading } from "@/components/ui/loading";
+import type { ModalHandle } from "@/components/ui/modal";
 
 export function StayDetail() {
   const { resortId } = useParams<{ resortId: string }>();
@@ -36,7 +37,7 @@ export function StayDetail() {
   const [roomId, setRoom] = useState<Id<"rooms">>();
   const [promoId, setPromoId] = useState<string | null>(null);
   const [dates, setDates] = useState<StayDates>({ checkIn: "", checkOut: "" });
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<ModalHandle>(null);
   const photoOpener = useRef<HTMLButtonElement>(null);
   const [roomGallery, setRoomGallery] = useState<{ title: string; photos: string[]; index: number } | null>(null);
   // Older deployments validate the ID before the handler runs.

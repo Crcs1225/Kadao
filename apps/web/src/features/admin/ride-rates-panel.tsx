@@ -5,10 +5,12 @@ import { rateCardProblems, VEHICLE_LABEL, VEHICLE_TYPES, type RateCard, type Veh
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
-import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { useAction } from "./use-action";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 /**
  * Kadao's ride prices (private charters, decided 2026-12-07). Everyone on the admin team can read
@@ -87,9 +89,9 @@ function RateEditor({ version, card: initial }: { version: number; card: RateCar
         });
       }}>
         <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-3">
-          <label className="grid gap-1 text-sm font-semibold">Book at least (minutes ahead)<input className={field} type="number" min={0} max={1440} value={card.minLeadMinutes} onChange={(e) => setCard({ ...card, minLeadMinutes: num(e.target.value) })} /></label>
-          <label className="grid gap-1 text-sm font-semibold">Book up to (days ahead)<input className={field} type="number" min={1} max={90} value={card.bookAheadDays} onChange={(e) => setCard({ ...card, bookAheadDays: num(e.target.value) })} /></label>
-          <label className="grid gap-1 text-sm font-semibold">Road factor (1–2)<input className={field} type="number" step="0.05" min={1} max={2} value={card.roadFactor} onChange={(e) => setCard({ ...card, roadFactor: num(e.target.value) })} />
+          <label className="grid gap-1 text-sm font-semibold">Book at least (minutes ahead)<Input type="number" min={0} max={1440} value={card.minLeadMinutes} onChange={(e) => setCard({ ...card, minLeadMinutes: num(e.target.value) })} /></label>
+          <label className="grid gap-1 text-sm font-semibold">Book up to (days ahead)<Input type="number" min={1} max={90} value={card.bookAheadDays} onChange={(e) => setCard({ ...card, bookAheadDays: num(e.target.value) })} /></label>
+          <label className="grid gap-1 text-sm font-semibold">Road factor (1–2)<Input type="number" step="0.05" min={1} max={2} value={card.roadFactor} onChange={(e) => setCard({ ...card, roadFactor: num(e.target.value) })} />
             <span className="text-xs font-normal text-muted">Road km = straight-line km × this.</span></label>
         </fieldset>
         <div className="grid gap-4 xl:grid-cols-3">
@@ -100,18 +102,18 @@ function RateEditor({ version, card: initial }: { version: number; card: RateCar
                 <legend className="px-1 font-bold text-ink">{VEHICLE_LABEL[type]}</legend>
                 <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={r.enabled} onChange={(e) => setVehicle(type, { enabled: e.target.checked })} /> Bookable (off = &quot;coming soon&quot;)</label>
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="grid gap-1 text-sm font-semibold">Seats<input className={field} type="number" min={1} max={20} value={r.seats} onChange={(e) => setVehicle(type, { seats: num(e.target.value) })} /></label>
-                  <label className="grid gap-1 text-sm font-semibold">Base covers (km)<input className={field} type="number" step="0.5" min={0} value={r.baseKm} onChange={(e) => setVehicle(type, { baseKm: num(e.target.value) })} /></label>
-                  <label className="grid gap-1 text-sm font-semibold">Free waiting (min)<input className={field} type="number" min={0} value={r.waitingFreeMinutes} onChange={(e) => setVehicle(type, { waitingFreeMinutes: num(e.target.value) })} /></label>
+                  <label className="grid gap-1 text-sm font-semibold">Seats<Input type="number" min={1} max={20} value={r.seats} onChange={(e) => setVehicle(type, { seats: num(e.target.value) })} /></label>
+                  <label className="grid gap-1 text-sm font-semibold">Base covers (km)<Input type="number" step="0.5" min={0} value={r.baseKm} onChange={(e) => setVehicle(type, { baseKm: num(e.target.value) })} /></label>
+                  <label className="grid gap-1 text-sm font-semibold">Free waiting (min)<Input type="number" min={0} value={r.waitingFreeMinutes} onChange={(e) => setVehicle(type, { waitingFreeMinutes: num(e.target.value) })} /></label>
                   {MONEY.map(({ key, label }) => (
-                    <label key={key} className="grid gap-1 text-sm font-semibold">{label}<input className={field} type="number" min={0} step="1" value={toPesos(r[key])} onChange={(e) => setVehicle(type, { [key]: toCentavos(e.target.value) })} /></label>
+                    <label key={key} className="grid gap-1 text-sm font-semibold">{label}<Input type="number" min={0} step="1" value={toPesos(r[key])} onChange={(e) => setVehicle(type, { [key]: toCentavos(e.target.value) })} /></label>
                   ))}
                 </div>
                 {(["halfDay", "wholeDay"] as const).map((pkg) => (
                   <div key={pkg} className="grid grid-cols-3 gap-2">
-                    <label className="grid gap-1 text-xs font-semibold">{pkg === "halfDay" ? "Half day" : "Whole day"} (₱)<input className={field} type="number" min={0} value={toPesos(r[pkg].price)} onChange={(e) => setVehicle(type, { [pkg]: { ...r[pkg], price: toCentavos(e.target.value) } })} /></label>
-                    <label className="grid gap-1 text-xs font-semibold">Hours<input className={field} type="number" min={1} max={24} value={r[pkg].hours} onChange={(e) => setVehicle(type, { [pkg]: { ...r[pkg], hours: num(e.target.value) } })} /></label>
-                    <label className="grid gap-1 text-xs font-semibold">Km included<input className={field} type="number" min={0} value={r[pkg].includedKm} onChange={(e) => setVehicle(type, { [pkg]: { ...r[pkg], includedKm: num(e.target.value) } })} /></label>
+                    <label className="grid gap-1 text-xs font-semibold">{pkg === "halfDay" ? "Half day" : "Whole day"} (₱)<Input type="number" min={0} value={toPesos(r[pkg].price)} onChange={(e) => setVehicle(type, { [pkg]: { ...r[pkg], price: toCentavos(e.target.value) } })} /></label>
+                    <label className="grid gap-1 text-xs font-semibold">Hours<Input type="number" min={1} max={24} value={r[pkg].hours} onChange={(e) => setVehicle(type, { [pkg]: { ...r[pkg], hours: num(e.target.value) } })} /></label>
+                    <label className="grid gap-1 text-xs font-semibold">Km included<Input type="number" min={0} value={r[pkg].includedKm} onChange={(e) => setVehicle(type, { [pkg]: { ...r[pkg], includedKm: num(e.target.value) } })} /></label>
                   </div>
                 ))}
               </fieldset>
@@ -122,8 +124,8 @@ function RateEditor({ version, card: initial }: { version: number; card: RateCar
         {error ? <Alert>{error}</Alert> : null}
         {done ? <p role="status" className="text-sm font-semibold text-success">{done}</p> : null}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={btn.primary} disabled={pending || !changed || problems.length > 0}>{pending ? "Publishing…" : "Publish new rates"}</button>
-          <button type="button" className={btn.outline} disabled={pending || !changed} onClick={() => setCard(initial)}>Undo changes</button>
+          <Button type="submit" disabled={pending || !changed || problems.length > 0}>{pending ? "Publishing…" : "Publish new rates"}</Button>
+          <Button type="button" variant="outline" disabled={pending || !changed} onClick={() => setCard(initial)}>Undo changes</Button>
         </div>
       </form>
     </Section>

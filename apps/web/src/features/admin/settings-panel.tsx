@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Card, CardHeader } from "@/components/ui/card";
-import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
+import { Alert, btn, Pill } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { manilaToday } from "@/lib/format";
 
@@ -15,6 +15,9 @@ import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { toCentavos } from "./money-input";
 import { useAction } from "./use-action";
+import { Button } from "@/components/ui/button";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
 
 const keyOf = (setting: OpsSetting) => `${setting.group}.${setting.key}`;
 const sectionId = (section: string) => `rules-${section.toLowerCase().replace(/[^a-z]+/g, "-")}`;
@@ -40,11 +43,11 @@ function ActivateInitialSettings({ version }: { version: number }) {
   return <div className="mt-3 space-y-2">
     {confirm && <p className="text-sm text-muted">Starting today, new bookings will use operations version v{version}.</p>}
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={btn.outline} disabled={pending} onClick={() => {
+      <Button type="button" variant="outline" disabled={pending} onClick={() => {
         if (confirm) void run(() => activate({ version }));
         else setConfirm(true);
-      }}>{pending ? "Activating..." : confirm ? "Confirm activation" : "Activate today"}</button>
-      {confirm && <button type="button" className={btn.outline} disabled={pending} onClick={() => setConfirm(false)}>Cancel</button>}
+      }}>{pending ? "Activating..." : confirm ? "Confirm activation" : "Activate today"}</Button>
+      {confirm && <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirm(false)}>Cancel</Button>}
     </div>
     {error && <Alert>{error}</Alert>}
   </div>;
@@ -105,17 +108,17 @@ export function SettingsPanel() {
         </div>
         <div className="hidden sm:block">
           <AdminTable label="Settings versions" className="[&_td]:px-5 [&_td]:py-4 [&_th]:px-5 [&_th]:py-3">
-            <thead className={adminTableHeader}>
-              <tr><th scope="col">Version</th><th scope="col">Effective from</th><th scope="col">Reference</th></tr>
-            </thead>
-            <tbody className={adminTableRows}>
-              {rows.map((version) => <tr key={version.version}>
-                <td className="whitespace-nowrap font-bold">v{version.version} {versionBadge(version)}</td>
-                <td className="whitespace-nowrap tabular-nums">{version.effectiveFrom}</td>
-                <td className="break-words">{version.approvalRef ?? "—"}</td>
-              </tr>)}
-              {!rows.length && <tr><td colSpan={3} className="text-muted">{emptyHistory}</td></tr>}
-            </tbody>
+            <TableHeader className={adminTableHeader}>
+              <TableRow><TableHead scope="col">Version</TableHead><TableHead scope="col">Effective from</TableHead><TableHead scope="col">Reference</TableHead></TableRow>
+            </TableHeader>
+            <TableBody className={adminTableRows}>
+              {rows.map((version) => <TableRow key={version.version}>
+                <TableCell className="whitespace-nowrap font-bold">v{version.version} {versionBadge(version)}</TableCell>
+                <TableCell className="whitespace-nowrap tabular-nums">{version.effectiveFrom}</TableCell>
+                <TableCell className="break-words">{version.approvalRef ?? "—"}</TableCell>
+              </TableRow>)}
+              {!rows.length && <TableRow><TableCell colSpan={3} className="text-muted">{emptyHistory}</TableCell></TableRow>}
+            </TableBody>
           </AdminTable>
         </div>
         <AdminLoadMore status={status} loadMore={loadMore} label="settings versions" automatic={false} />
@@ -138,9 +141,9 @@ function ServiceLaunchControls({ services }: { services: Record<LaunchService, b
               <span className="text-sm font-semibold">{SERVICE_LABELS[service]}</span>
               <Pill tone={services[service] ? "success" : "warning"}>{services[service] ? "Enabled" : "Coming soon"}</Pill>
             </div>
-            <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => setAvailability({ service, enabled: !services[service] }))}>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => setAvailability({ service, enabled: !services[service] }))}>
               {services[service] ? "Pause" : "Enable"} {SERVICE_LABELS[service].toLowerCase()}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -195,9 +198,7 @@ function SettingsEditor({ config, initial, canEditDeposit, today, onSave }: {
                     {!canEditDeposit && keyOf(setting) === "fees.depositPercent" && <Pill>Super Admin only</Pill>}
                     {value(setting) !== shown(config, setting) && <Pill tone="warning">Edited</Pill>}
                   </span>
-                  <input
-                    className={field}
-                    type={setting.unit === "time" ? "time" : "number"}
+                  <Input type={setting.unit === "time" ? "time" : "number"}
                     required
                     disabled={pending || (!canEditDeposit && keyOf(setting) === "fees.depositPercent")}
                     step={setting.unit === "pesos" ? "0.01" : setting.unit === "time" ? undefined : "1"}
@@ -208,7 +209,7 @@ function SettingsEditor({ config, initial, canEditDeposit, today, onSave }: {
                       const next = event.target.value;
                       setForm((current) => ({ ...current, [keyOf(setting)]: next }));
                     }}
-                  />
+ />
                   <span className="text-xs font-normal text-muted">{setting.hint}{setting.unit !== "time" ? ` Allowed range: ${setting.min}–${setting.max}.` : ""}</span>
                 </label>
               ))}
@@ -230,23 +231,23 @@ function SettingsEditor({ config, initial, canEditDeposit, today, onSave }: {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-semibold text-ink">
               Effective from
-              <input className={field} type="date" required disabled={pending} min={today} value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} />
+              <Input type="date" required disabled={pending} min={today} value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} />
               <span className="text-xs font-normal text-muted">Today or later, Manila time.</span>
             </label>
             <label className="grid gap-1 text-sm font-semibold text-ink">
               Reference
-              <input className={field} required disabled={pending} maxLength={80} placeholder="e.g. Ops review 2026-12" value={approvalRef} onChange={(event) => setApprovalRef(event.target.value)} />
+              <Input required disabled={pending} maxLength={80} placeholder="e.g. Ops review 2026-12" value={approvalRef} onChange={(event) => setApprovalRef(event.target.value)} />
               <span className="text-xs font-normal text-muted">Record why this changed for the Activity Log.</span>
             </label>
           </div>
           {error && <Alert>{error}</Alert>}
           <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-            <button type="submit" disabled={pending || (!initial && !changed.length) || !approvalRef.trim()} className={btn.primary}>{pending ? "Saving…" : initial ? "Publish initial settings" : "Save as new version"}</button>
-            {changed.length > 0 && <button type="button" className={btn.outline} disabled={pending} onClick={() => {
+            <Button type="submit" disabled={pending || (!initial && !changed.length) || !approvalRef.trim()} >{pending ? "Saving…" : initial ? "Publish initial settings" : "Save as new version"}</Button>
+            {changed.length > 0 && <Button type="button" variant="outline" disabled={pending} onClick={() => {
               setForm({});
               setApprovalRef("");
               setEffectiveFrom(today);
-            }}>Undo changes</button>}
+            }}>Undo changes</Button>}
           </div>
         </Card>
       </form>

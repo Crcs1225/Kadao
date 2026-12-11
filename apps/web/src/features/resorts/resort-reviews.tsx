@@ -6,11 +6,13 @@ import type { FunctionReturnType } from "convex/server";
 import { Star } from "lucide-react";
 import { useState } from "react";
 
-import { Alert, btn, field, Section } from "@/components/ui/console-ui";
+import { Alert, Section } from "@/components/ui/console-ui";
 import { Loading } from "@/components/ui/loading";
 import { useAction } from "@/features/admin/use-action";
 import { manilaDate } from "@/lib/format";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 
 type Review = FunctionReturnType<typeof api.resortReviews.mine>["page"][number];
 
@@ -53,11 +55,11 @@ function ReviewRow({ review }: { review: Review }) {
       {editing ? (
         <div className="mt-3 space-y-2">
           <label className="block text-sm font-semibold text-ink">Your public reply
-            <textarea className={`${field} mt-1 h-24 py-2`} maxLength={600} value={text} autoFocus onChange={(e) => setText(e.target.value)} />
+            <Textarea className="mt-1 h-24 py-2" maxLength={600} value={text} autoFocus onChange={(e) => setText(e.target.value)} />
           </label>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={btn.primary} disabled={pending || text.trim().length < 2} onClick={() => void run(async () => { await reply({ reviewId: review.id, reply: text }); setEditing(false); })}>{pending ? "Saving…" : "Post reply"}</button>
-            <button type="button" className={btn.outline} disabled={pending} onClick={() => { setEditing(false); setText(review.reply ?? ""); }}>Cancel</button>
+            <Button type="button" disabled={pending || text.trim().length < 2} onClick={() => void run(async () => { await reply({ reviewId: review.id, reply: text }); setEditing(false); })}>{pending ? "Saving…" : "Post reply"}</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => { setEditing(false); setText(review.reply ?? ""); }}>Cancel</Button>
           </div>
         </div>
       ) : review.reply ? (
@@ -65,11 +67,11 @@ function ReviewRow({ review }: { review: Review }) {
           <p className="text-xs font-bold text-muted uppercase">Your reply</p>
           <p className="mt-1 text-ink">{review.reply}</p>
           <div className="mt-2 flex gap-2">
-            <button type="button" className={btn.outline} onClick={() => setEditing(true)}>Edit</button>
-            <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(async () => { await reply({ reviewId: review.id, reply: "" }); setText(""); })}>Remove</button>
+            <Button type="button" variant="outline" onClick={() => setEditing(true)}>Edit</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => void run(async () => { await reply({ reviewId: review.id, reply: "" }); setText(""); })}>Remove</Button>
           </div>
         </div>
-      ) : <button type="button" className={`${btn.outline} mt-3`} onClick={() => setEditing(true)}>Reply</button>}
+      ) : <Button type="button" variant="outline" className="mt-3" onClick={() => setEditing(true)}>Reply</Button>}
     </li>
   );
 }

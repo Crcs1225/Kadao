@@ -16,8 +16,10 @@ import { PickupSchedule, usePickupSchedule } from "./pickup-schedule";
 import { RidePlacePicker } from "./ride-place-picker";
 import { TourItinerary } from "./tour-itinerary";
 import { ToursTabs } from "./tours-tabs";
-import { button, card, ErrorNote, FareBreakdown, input, PageTitle } from "./tourist-ui";
+import { card, ErrorNote, FareBreakdown, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 function fitsBeforeCutoff(date: string, cutoff: string, durationHours: number, pickupAt: number | null, now = Date.now()) {
   return (pickupAt ?? now) + durationHours * 3_600_000 <= Date.parse(`${date}T${cutoff}:00+08:00`);
@@ -84,7 +86,7 @@ export function ToursPage() {
                 aria-pressed={selected?._id === t._id}
                 onClick={() => { setTourId(t._id); setError(null); }}
                 className={`${card} block w-full text-left transition ${selected?._id === t._id ? "ring-2 ring-primary" : "hover:ring-1 hover:ring-primary/30"}`}
-              >
+ >
                 <span className="flex flex-wrap items-center gap-2">
                   {t.tag ? <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">{t.tag}</span> : null}
                   <span className="flex items-center gap-1 rounded-full bg-cream px-3 py-1 text-xs font-bold text-muted">
@@ -112,7 +114,7 @@ export function ToursPage() {
               {customPickup ? (
                 <label className="grid gap-1.5 text-sm font-bold text-ink">
                   Pickup address
-                  <input className={input} maxLength={120} value={pickupAddress}
+                  <Input className="min-h-11 rounded-2xl px-4" maxLength={120} value={pickupAddress}
                     onChange={(event) => { setPickupAddress(event.target.value); setError(null); }} />
                 </label>
               ) : places ? <RidePlacePicker label="Pickup" places={places} selected={pickup} active
@@ -135,9 +137,9 @@ export function ToursPage() {
               </div>
             ) : null}
             {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
-            <button type="button" disabled={!selected || submitting || !pickupName || !validTime} onClick={() => void submit()} className={`${button.primary} mt-5 w-full`}>
+            <Button type="button" disabled={!selected || submitting || !pickupName || !validTime} onClick={() => void submit()} size="lg" className="mt-5 w-full">
               {submitting ? "Booking…" : selected ? `Book tour · pay ${pesoExact(selected.serviceFee)} fee` : "Choose a tour"}
-            </button>
+            </Button>
           </section>
         </aside>
       </div>

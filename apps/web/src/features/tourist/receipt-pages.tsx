@@ -11,6 +11,8 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { button } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type ReceiptProps = {
   title: string;
@@ -34,7 +36,7 @@ function Receipt(props: ReceiptProps) {
     <div className="mx-auto max-w-4xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href={props.back} className={button.outline}><ArrowLeft size={16} aria-hidden /> Back to booking</Link>
-        <button type="button" onClick={() => window.print()} className={button.primary}><Printer size={16} aria-hidden /> Print / save as PDF</button>
+        <Button type="button" onClick={() => window.print()} size="lg"><Printer size={16} aria-hidden /> Print / save as PDF</Button>
       </div>
       <article className="space-y-8 rounded-[2.5rem] border border-line bg-white p-5 shadow-soft sm:p-10 print:rounded-none print:border-0 print:p-0 print:shadow-none">
         <header className="flex flex-wrap justify-between gap-4">
@@ -61,19 +63,19 @@ function Receipt(props: ReceiptProps) {
             </ul>
           </section>
         </div>
-        <table className="w-full text-sm">
-          <thead className="border-b border-line text-left text-xs uppercase tracking-wider text-muted">
-            <tr><th scope="col" className="pb-3">Description of services</th><th scope="col" className="pb-3 text-right">Amount</th></tr>
-          </thead>
-          <tbody className="divide-y divide-line">
+        <Table className="w-full text-sm">
+          <TableHeader className="border-b border-line text-left text-xs uppercase tracking-wider text-muted">
+            <TableRow><TableHead scope="col" className="pb-3">Description of services</TableHead><TableHead scope="col" className="pb-3 text-right">Amount</TableHead></TableRow>
+          </TableHeader>
+          <TableBody className="divide-y divide-line">
             {props.lines.map((line, index) => (
-              <tr key={index} className="break-inside-avoid">
-                <td className="py-3 pr-3 font-semibold text-ink">{line.label}</td>
-                <td className="whitespace-nowrap py-3 text-right">{pesoExact(line.amount)}</td>
-              </tr>
+              <TableRow key={index} className="break-inside-avoid">
+                <TableCell className="py-3 pr-3 font-semibold text-ink">{line.label}</TableCell>
+                <TableCell className="whitespace-nowrap py-3 text-right">{pesoExact(line.amount)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         <div className="grid items-start gap-5 sm:grid-cols-2">
           <p className="text-sm leading-relaxed text-muted">{props.note}</p>
           <section className="break-inside-avoid rounded-[2rem] bg-slate-900 p-5 text-white print:border print:border-line print:bg-white print:text-black">
@@ -122,7 +124,7 @@ export function BookingReceipt() {
       method={payment.creditApplied && payment.amount ? `${method}: ${pesoExact(payment.amount)} + Kadao credits: ${pesoExact(payment.creditApplied)}` : method}
       note={prepaid ? "Paid in full to Kadao before the ride; Kadao pays your driver. Extras you confirmed during the ride are paid in cash to the driver." : "The driver collects the fare separately. This receipt records the booking payment only."}
       rebook={rebook}
-    />
+ />
   );
 }
 
@@ -139,6 +141,6 @@ export function GuideReceipt() {
       total={booking.quote.total} totalLabel="Quoted tour total" method="Paid directly to the guide, if collected"
       note={booking.itinerary ? `Itinerary: ${booking.itinerary}` : "The guide marked this tour complete."}
       rebook="/guides#local-guides" rateGuide
-    />
+ />
   );
 }

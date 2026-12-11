@@ -13,6 +13,7 @@ import { errorText } from "@/lib/errors";
 import { roleLabel } from "@/lib/role-labels";
 import { leaveTo } from "@/lib/leave-to";
 import { SignOutButton } from "@/features/auth/sign-out-button";
+import { Button } from "@/components/ui/button";
 
 export default function InvitePage() {
   return <Suspense fallback={<p role="status" className="p-6">Loading invitation...</p>}><AcceptInvite /></Suspense>;
@@ -58,8 +59,8 @@ function AcceptInvite() {
                     </dl>
                   ) : <p role="alert" className="text-sm">This invitation is unavailable for this account. Use the invited email or ask your administrator to check the invitation.</p>}
                 <div className="flex flex-wrap gap-2">
-                  {preview && <button type="button" className={btn.primary} disabled={pending}
-                    onClick={() => void confirm(code as Id<"accountInvites">)}>{preview.accepted ? "Go to Kadao" : "Accept invitation"}</button>}
+                  {preview && <Button type="button" disabled={pending}
+                    onClick={() => void confirm(code as Id<"accountInvites">)}>{preview.accepted ? "Go to Kadao" : "Accept invitation"}</Button>}
                   <SignOutButton className={btn.outline} returnTo={`/accept-invite?invite=${code}`}>Use another account</SignOutButton>
                 </div>
               </>

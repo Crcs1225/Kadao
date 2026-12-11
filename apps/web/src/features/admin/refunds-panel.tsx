@@ -7,7 +7,7 @@ import { Download, Flag, Mail, MessageSquareText, Phone, Search, Undo2 } from "l
 import { useState } from "react";
 
 import { Card } from "@/components/ui/card";
-import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
+import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading, DashboardMetric } from "@/components/ui/dashboard";
 import { downloadText, toCsv } from "@/lib/csv";
 import { errorText } from "@/lib/errors";
@@ -20,6 +20,11 @@ import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { fareCentavos } from "./money-input";
 import { useAction } from "./use-action";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type Tab = "sendBack" | "requests" | "stays" | "balances" | "cancelled" | "history";
 const TABS: { id: Tab; label: string }[] = [
@@ -118,33 +123,33 @@ function SendBack() {
         <button type="button" aria-pressed={view === "sent"} className={adminFilterPill(view === "sent")} onClick={() => setView("sent")}>Sent</button>
       </div>
       <AdminTable label="Refunds to send back" className="mt-4 min-w-[52rem]">
-        <thead className={adminTableHeader}>
-          <tr>
-            <th scope="col" className="px-5 py-4 sm:px-8">Customer</th>
-            <th scope="col" className="px-4 py-4 text-right">Amount</th>
-            <th scope="col" className="px-4 py-4">Paid with</th>
-            <th scope="col" className="px-4 py-4">For</th>
-            <th scope="col" className="px-4 py-4">Contact</th>
-            <th scope="col" className="px-5 py-4 text-right sm:px-8">{view === "waiting" ? "Action" : "Sent"}</th>
-          </tr>
-        </thead>
-        <tbody className={adminTableRows}>
+        <TableHeader className={adminTableHeader}>
+          <TableRow>
+            <TableHead scope="col" className="px-5 py-4 sm:px-8">Customer</TableHead>
+            <TableHead scope="col" className="px-4 py-4 text-right">Amount</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Paid with</TableHead>
+            <TableHead scope="col" className="px-4 py-4">For</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Contact</TableHead>
+            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">{view === "waiting" ? "Action" : "Sent"}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className={adminTableRows}>
           {rows.map((r) => (
-            <tr key={r._id} className="align-top hover:bg-slate-50">
-              <td className="px-5 py-4 sm:px-8"><CustomerCell c={r} /><p className="mt-1 text-xs text-muted">{manilaDateTime(r.at)}</p></td>
-              <td className="px-4 py-4 text-right font-bold tabular-nums text-ink">{pesoExact(r.amount)}</td>
-              <td className="px-4 py-4"><p className="text-ink">{METHOD[r.method]}</p><p className="font-mono text-xs text-muted">{r.paidReference}</p></td>
-              <td className="max-w-xs px-4 py-4 text-sm break-words">{r.reason}</td>
-              <td className="px-4 py-4"><ContactLinks c={r} /></td>
-              <td className="px-5 py-4 text-right sm:px-8">
+            <TableRow key={r._id} className="align-top hover:bg-slate-50">
+              <TableCell className="px-5 py-4 sm:px-8"><CustomerCell c={r} /><p className="mt-1 text-xs text-muted">{manilaDateTime(r.at)}</p></TableCell>
+              <TableCell className="px-4 py-4 text-right font-bold tabular-nums text-ink">{pesoExact(r.amount)}</TableCell>
+              <TableCell className="px-4 py-4"><p className="text-ink">{METHOD[r.method]}</p><p className="font-mono text-xs text-muted">{r.paidReference}</p></TableCell>
+              <TableCell className="max-w-xs px-4 py-4 text-sm break-words">{r.reason}</TableCell>
+              <TableCell className="px-4 py-4"><ContactLinks c={r} /></TableCell>
+              <TableCell className="px-5 py-4 text-right sm:px-8">
                 {r.status === "waiting"
-                  ? <button type="button" className={btn.primary} onClick={() => setSending(r)}>Mark sent</button>
+                  ? <Button type="button" onClick={() => setSending(r)}>Mark sent</Button>
                   : <><p className="font-mono text-xs text-ink">{r.reference}</p><p className="text-xs text-muted">{r.sentBy ?? "Staff"}{r.sentAt ? `, ${manilaDateTime(r.sentAt)}` : ""}</p></>}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-          {!rows.length ? <tr><td colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">{status === "LoadingFirstPage" ? "Loading refunds…" : view === "waiting" ? "No refunds to send." : "None sent yet."}</td></tr> : null}
-        </tbody>
+          {!rows.length ? <TableRow><TableCell colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">{status === "LoadingFirstPage" ? "Loading refunds…" : view === "waiting" ? "No refunds to send." : "None sent yet."}</TableCell></TableRow> : null}
+        </TableBody>
       </AdminTable>
       <AdminLoadMore status={status} loadMore={loadMore} label="refunds" />
       {sending ? <SendBackDialog r={sending} onClose={() => setSending(null)} /> : null}
@@ -168,11 +173,11 @@ function SendBackDialog({ r, onClose }: { r: Transfer; onClose: () => void }) {
         {error ? <Alert>{error}</Alert> : null}
         <label className="block text-sm font-semibold">
           Transfer reference
-          <input className={`${field} mt-1`} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} placeholder="e.g. GCash ref 1234 567 890" autoFocus />
+          <Input className="mt-1" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} placeholder="e.g. GCash ref 1234 567 890" autoFocus />
         </label>
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
-          <button type="submit" className={btn.primary} disabled={pending || reference.trim().length < 3}>{pending ? "Saving…" : "Mark sent"}</button>
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={pending || reference.trim().length < 3}>{pending ? "Saving…" : "Mark sent"}</Button>
         </div>
       </form>
     </AdminDialog>
@@ -187,39 +192,39 @@ function Requests() {
   return (
     <>
       <AdminTable label="Open cash-out requests" className="min-w-[56rem]">
-        <thead className={adminTableHeader}>
-          <tr>
-            <th scope="col" className="px-5 py-4 sm:px-8">Customer</th>
-            <th scope="col" className="px-4 py-4 text-right">Amount</th>
-            <th scope="col" className="px-4 py-4">Send to</th>
-            <th scope="col" className="px-4 py-4">Reason</th>
-            <th scope="col" className="px-4 py-4">Contact</th>
-            <th scope="col" className="px-5 py-4 text-right sm:px-8">Action</th>
-          </tr>
-        </thead>
-        <tbody className={adminTableRows}>
+        <TableHeader className={adminTableHeader}>
+          <TableRow>
+            <TableHead scope="col" className="px-5 py-4 sm:px-8">Customer</TableHead>
+            <TableHead scope="col" className="px-4 py-4 text-right">Amount</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Send to</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Reason</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Contact</TableHead>
+            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className={adminTableRows}>
           {rows.map((r) => (
-            <tr key={r._id} className="align-top hover:bg-slate-50">
-              <td className="px-5 py-4 sm:px-8">
+            <TableRow key={r._id} className="align-top hover:bg-slate-50">
+              <TableCell className="px-5 py-4 sm:px-8">
                 <CustomerCell c={r} />
                 <p className="mt-1 text-xs text-muted">{manilaDateTime(r.at)}</p>
                 {r.flagged ? <Pill tone="danger"><Flag size={11} className="mr-1 inline" aria-hidden />Repeated requests</Pill> : null}
-              </td>
-              <td className="px-4 py-4 text-right tabular-nums">
+              </TableCell>
+              <TableCell className="px-4 py-4 text-right tabular-nums">
                 <p className="font-bold text-ink">{pesoExact(r.amount)}</p>
                 <p className="text-xs text-muted">balance {pesoExact(r.balance)}</p>
-              </td>
-              <td className="px-4 py-4"><p className="text-ink">{METHOD[r.payout.method]}</p><p className="text-xs text-muted">{r.payout.accountName} · {r.payout.accountNumber}</p></td>
-              <td className="max-w-xs px-4 py-4 text-sm break-words">{r.reason}</td>
-              <td className="px-4 py-4"><ContactLinks c={r} amount={r.amount} /></td>
-              <td className="space-x-2 whitespace-nowrap px-5 py-4 text-right sm:px-8">
-                <button type="button" className={btn.primary} onClick={() => setAnswer({ r, mode: "send" })}>Mark sent</button>
-                <button type="button" className={btn.outline} onClick={() => setAnswer({ r, mode: "reject" })}>Decline</button>
-              </td>
-            </tr>
+              </TableCell>
+              <TableCell className="px-4 py-4"><p className="text-ink">{METHOD[r.payout.method]}</p><p className="text-xs text-muted">{r.payout.accountName} · {r.payout.accountNumber}</p></TableCell>
+              <TableCell className="max-w-xs px-4 py-4 text-sm break-words">{r.reason}</TableCell>
+              <TableCell className="px-4 py-4"><ContactLinks c={r} amount={r.amount} /></TableCell>
+              <TableCell className="space-x-2 whitespace-nowrap px-5 py-4 text-right sm:px-8">
+                <Button type="button" onClick={() => setAnswer({ r, mode: "send" })}>Mark sent</Button>
+                <Button type="button" variant="outline" onClick={() => setAnswer({ r, mode: "reject" })}>Decline</Button>
+              </TableCell>
+            </TableRow>
           ))}
-          {!rows.length ? <tr><td colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">{status === "LoadingFirstPage" ? "Loading requests…" : "No open cash-out requests."}</td></tr> : null}
-        </tbody>
+          {!rows.length ? <TableRow><TableCell colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">{status === "LoadingFirstPage" ? "Loading requests…" : "No open cash-out requests."}</TableCell></TableRow> : null}
+        </TableBody>
       </AdminTable>
       <AdminLoadMore status={status} loadMore={loadMore} label="requests" />
       {answer ? <AnswerDialog r={answer.r} mode={answer.mode} onClose={() => setAnswer(null)} /> : null}
@@ -249,14 +254,14 @@ function AnswerDialog({ r, mode, onClose }: { r: Request; mode: "send" | "reject
         <label className="block text-sm font-semibold">
           {mode === "send" ? "Transfer reference" : "Reason shown to the customer"}
           {mode === "send"
-            ? <input className={`${field} mt-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. GCash ref 1234 567 890" autoFocus />
-            : <textarea className={`${field} mt-1 h-24 py-2`} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} autoFocus />}
+            ? <Input className="mt-1" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. GCash ref 1234 567 890" autoFocus />
+            : <Textarea className="mt-1 h-24 py-2" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} autoFocus />}
         </label>
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
-          <button type="button" className={mode === "send" ? btn.primary : btn.danger} disabled={pending || text.trim().length < 3} onClick={() => void submit()}>
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
+          <Button type="button" variant={mode === "send" ? "default" : "destructive"} disabled={pending || text.trim().length < 3} onClick={() => void submit()}>
             {pending ? "Saving…" : mode === "send" ? "Mark sent" : "Decline"}
-          </button>
+          </Button>
         </div>
       </div>
     </AdminDialog>
@@ -277,29 +282,29 @@ function Balances({ onCashout }: { onCashout: (b: Balance) => void }) {
         </label>
       </div>
       <AdminTable label="Customers with credit" className="mt-4 min-w-[44rem]">
-        <thead className={adminTableHeader}>
-          <tr>
-            <th scope="col" className="px-5 py-4 sm:px-8">Customer</th>
-            <th scope="col" className="px-4 py-4 text-right">Credit</th>
-            <th scope="col" className="px-4 py-4">Last activity</th>
-            <th scope="col" className="px-4 py-4">Contact</th>
-            <th scope="col" className="px-5 py-4 text-right sm:px-8">Action</th>
-          </tr>
-        </thead>
-        <tbody className={adminTableRows}>
+        <TableHeader className={adminTableHeader}>
+          <TableRow>
+            <TableHead scope="col" className="px-5 py-4 sm:px-8">Customer</TableHead>
+            <TableHead scope="col" className="px-4 py-4 text-right">Credit</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Last activity</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Contact</TableHead>
+            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className={adminTableRows}>
           {data?.rows.map((b) => (
-            <tr key={b.profileId} className="hover:bg-slate-50">
-              <td className="px-5 py-4 sm:px-8"><CustomerCell c={b} /></td>
-              <td className="px-4 py-4 text-right font-bold tabular-nums">{pesoExact(b.balance)}{b.cashable < b.balance ? <p className="text-xs font-normal text-muted">{pesoExact(b.balance - b.cashable)} promo</p> : null}</td>
-              <td className="whitespace-nowrap px-4 py-4 text-muted">{manilaDateTime(b.lastActivity)}</td>
-              <td className="px-4 py-4"><ContactLinks c={b} amount={b.balance} /></td>
-              <td className="px-5 py-4 text-right sm:px-8">
-                {b.openRequestId ? <Pill tone="primary">Has an open request</Pill> : b.cashable <= 0 ? <span className="text-xs text-muted">Promo credit only</span> : <button type="button" className={btn.soft} onClick={() => onCashout(b)}>Record cash-out</button>}
-              </td>
-            </tr>
+            <TableRow key={b.profileId} className="hover:bg-slate-50">
+              <TableCell className="px-5 py-4 sm:px-8"><CustomerCell c={b} /></TableCell>
+              <TableCell className="px-4 py-4 text-right font-bold tabular-nums">{pesoExact(b.balance)}{b.cashable < b.balance ? <p className="text-xs font-normal text-muted">{pesoExact(b.balance - b.cashable)} promo</p> : null}</TableCell>
+              <TableCell className="whitespace-nowrap px-4 py-4 text-muted">{manilaDateTime(b.lastActivity)}</TableCell>
+              <TableCell className="px-4 py-4"><ContactLinks c={b} amount={b.balance} /></TableCell>
+              <TableCell className="px-5 py-4 text-right sm:px-8">
+                {b.openRequestId ? <Pill tone="primary">Has an open request</Pill> : b.cashable <= 0 ? <span className="text-xs text-muted">Promo credit only</span> : <Button type="button" variant="soft" onClick={() => onCashout(b)}>Record cash-out</Button>}
+              </TableCell>
+            </TableRow>
           ))}
-          {!data?.rows.length ? <tr><td colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{data === undefined ? "Loading balances…" : search ? "No customers match." : "No customer holds credit."}</td></tr> : null}
-        </tbody>
+          {!data?.rows.length ? <TableRow><TableCell colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{data === undefined ? "Loading balances…" : search ? "No customers match." : "No customer holds credit."}</TableCell></TableRow> : null}
+        </TableBody>
       </AdminTable>
     </>
   );
@@ -310,36 +315,36 @@ function Cancelled({ onCashout }: { onCashout: (c: Customer, balance: number) =>
   return (
     <>
       <AdminTable label="Paid bookings that were cancelled" className="min-w-[52rem]">
-        <thead className={adminTableHeader}>
-          <tr>
-            <th scope="col" className="px-5 py-4 sm:px-8">Booked (Manila)</th>
-            <th scope="col" className="px-4 py-4">Customer</th>
-            <th scope="col" className="px-4 py-4">Booking</th>
-            <th scope="col" className="px-4 py-4 text-right">Refunded</th>
-            <th scope="col" className="px-4 py-4">Contact</th>
-            <th scope="col" className="px-5 py-4 text-right sm:px-8">Action</th>
-          </tr>
-        </thead>
-        <tbody className={adminTableRows}>
+        <TableHeader className={adminTableHeader}>
+          <TableRow>
+            <TableHead scope="col" className="px-5 py-4 sm:px-8">Booked (Manila)</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Customer</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Booking</TableHead>
+            <TableHead scope="col" className="px-4 py-4 text-right">Refunded</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Contact</TableHead>
+            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className={adminTableRows}>
           {rows.map((r) => (
-            <tr key={r.bookingId} className="hover:bg-slate-50">
-              <td className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{manilaDateTime(r.at)}</td>
-              <td className="px-4 py-4"><CustomerCell c={r} /></td>
-              <td className="px-4 py-4"><p className="text-ink">{r.item}</p><p className="text-xs capitalize text-muted">{r.kind} · paid by {METHOD[r.method]}</p></td>
-              <td className="px-4 py-4 text-right tabular-nums">
+            <TableRow key={r.bookingId} className="hover:bg-slate-50">
+              <TableCell className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{manilaDateTime(r.at)}</TableCell>
+              <TableCell className="px-4 py-4"><CustomerCell c={r} /></TableCell>
+              <TableCell className="px-4 py-4"><p className="text-ink">{r.item}</p><p className="text-xs capitalize text-muted">{r.kind} · paid by {METHOD[r.method]}</p></TableCell>
+              <TableCell className="px-4 py-4 text-right tabular-nums">
                 {r.toMethod ? <p className="font-bold">{pesoExact(r.toMethod)} <span className="text-xs font-normal text-muted">to {METHOD[r.method]}</span></p> : null}
                 {r.credited ? <p className="font-bold">{pesoExact(r.credited)} <span className="text-xs font-normal text-muted">as credit</span></p> : null}
                 {!r.toMethod && !r.credited ? <p className="text-muted">— <span className="block text-xs">{r.method === "resort" ? "resort paid the fee" : "nothing paid online"}</span></p> : null}
                 <p className="text-xs text-muted">credit now {pesoExact(r.balance)}</p>
-              </td>
-              <td className="px-4 py-4"><ContactLinks c={r} amount={r.balance} /></td>
-              <td className="px-5 py-4 text-right sm:px-8">
-                {r.cashable > 0 ? <button type="button" className={btn.soft} onClick={() => onCashout(r, r.cashable)}>Record cash-out</button> : <span className="text-xs text-muted">{r.balance > 0 ? "Promo credit only" : "No credit left"}</span>}
-              </td>
-            </tr>
+              </TableCell>
+              <TableCell className="px-4 py-4"><ContactLinks c={r} amount={r.balance} /></TableCell>
+              <TableCell className="px-5 py-4 text-right sm:px-8">
+                {r.cashable > 0 ? <Button type="button" variant="soft" onClick={() => onCashout(r, r.cashable)}>Record cash-out</Button> : <span className="text-xs text-muted">{r.balance > 0 ? "Promo credit only" : "No credit left"}</span>}
+              </TableCell>
+            </TableRow>
           ))}
-          {!rows.length ? <tr><td colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">{status === "LoadingFirstPage" ? "Loading cancelled bookings…" : status === "Exhausted" ? "No paid bookings were cancelled." : "No paid cancellations in the bookings checked so far."}</td></tr> : null}
-        </tbody>
+          {!rows.length ? <TableRow><TableCell colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">{status === "LoadingFirstPage" ? "Loading cancelled bookings…" : status === "Exhausted" ? "No paid bookings were cancelled." : "No paid cancellations in the bookings checked so far."}</TableCell></TableRow> : null}
+        </TableBody>
       </AdminTable>
       <AdminLoadMore status={status} loadMore={loadMore} label="cancelled bookings" />
     </>
@@ -373,30 +378,30 @@ function CashoutDialog({ customer, balance, onClose }: { customer: Customer; bal
         {error ? <Alert>{error}</Alert> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">Amount (₱)
-            <input inputMode="decimal" className={`${field} mt-1`} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input inputMode="decimal" className="mt-1" value={amount} onChange={(e) => setAmount(e.target.value)} />
             {centavos !== null && centavos > balance ? <span className="mt-1 block text-xs text-danger">More than the credit available.</span> : null}
           </label>
           <label className="block text-sm font-semibold">Sent by
-            <select className={`${field} mt-1`} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+            <NativeSelect wrapperClassName="mt-1" value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
               <option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank transfer</option>
-            </select>
+            </NativeSelect>
           </label>
           <label className="block text-sm font-semibold">Account name
-            <input className={`${field} mt-1`} value={accountName} onChange={(e) => setAccountName(e.target.value)} />
+            <Input className="mt-1" value={accountName} onChange={(e) => setAccountName(e.target.value)} />
           </label>
           <label className="block text-sm font-semibold">{method === "bank" ? "Bank and account number" : "Mobile number"}
-            <input className={`${field} mt-1`} value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} />
+            <Input className="mt-1" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} />
           </label>
           <label className="block text-sm font-semibold sm:col-span-2">Transfer reference
-            <input className={`${field} mt-1`} value={paymentRef} onChange={(e) => setPaymentRef(e.target.value)} placeholder="Reference from GCash, Maya or the bank" />
+            <Input className="mt-1" value={paymentRef} onChange={(e) => setPaymentRef(e.target.value)} placeholder="Reference from GCash, Maya or the bank" />
           </label>
           <label className="block text-sm font-semibold sm:col-span-2">Note (optional)
-            <input className={`${field} mt-1`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Called the guest on 29 Nov" maxLength={500} />
+            <Input className="mt-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Called the guest on 29 Nov" maxLength={500} />
           </label>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={btn.outline} disabled={pending} onClick={onClose}>Cancel</button>
-          <button type="button" className={btn.primary} disabled={pending || !valid} onClick={() => void submit()}>{pending ? "Saving…" : "Record cash-out"}</button>
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
+          <Button type="button" disabled={pending || !valid} onClick={() => void submit()}>{pending ? "Saving…" : "Record cash-out"}</Button>
         </div>
       </div>
     </AdminDialog>
@@ -435,37 +440,37 @@ function History() {
           <button type="button" aria-pressed={status === "sent"} className={adminFilterPill(status === "sent")} onClick={() => setStatus("sent")}>Sent</button>
           <button type="button" aria-pressed={status === "rejected"} className={adminFilterPill(status === "rejected")} onClick={() => setStatus("rejected")}>Declined</button>
         </div>
-        <button type="button" className={`${btn.outline} inline-flex items-center gap-2`} disabled={exporting} onClick={() => void exportCsv()}>
+        <Button type="button" variant="outline" className="inline-flex items-center gap-2" disabled={exporting} onClick={() => void exportCsv()}>
           <Download size={16} aria-hidden /> {exporting ? "Preparing…" : "Export CSV"}
-        </button>
+        </Button>
       </div>
       {error ? <div className="px-5 pt-4 sm:px-8"><Alert>{error}</Alert></div> : null}
       <AdminTable label="Cash-out history" className="mt-4 min-w-[52rem]">
-        <thead className={adminTableHeader}>
-          <tr>
-            <th scope="col" className="px-5 py-4 sm:px-8">Handled (Manila)</th>
-            <th scope="col" className="px-4 py-4">Customer</th>
-            <th scope="col" className="px-4 py-4 text-right">Amount</th>
-            <th scope="col" className="px-4 py-4">{status === "sent" ? "Sent to / reference" : "Reason"}</th>
-            <th scope="col" className="px-5 py-4 sm:px-8">By</th>
-          </tr>
-        </thead>
-        <tbody className={adminTableRows}>
+        <TableHeader className={adminTableHeader}>
+          <TableRow>
+            <TableHead scope="col" className="px-5 py-4 sm:px-8">Handled (Manila)</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Customer</TableHead>
+            <TableHead scope="col" className="px-4 py-4 text-right">Amount</TableHead>
+            <TableHead scope="col" className="px-4 py-4">{status === "sent" ? "Sent to / reference" : "Reason"}</TableHead>
+            <TableHead scope="col" className="px-5 py-4 sm:px-8">By</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className={adminTableRows}>
           {rows.map((r) => (
-            <tr key={r._id} className="align-top hover:bg-slate-50">
-              <td className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{r.decidedAt ? manilaDateTime(r.decidedAt) : "—"}</td>
-              <td className="px-4 py-4"><CustomerCell c={r} />{r.flagged ? <Pill tone="danger">Repeated requests</Pill> : null}</td>
-              <td className="px-4 py-4 text-right font-bold tabular-nums">{pesoExact(r.amount)}</td>
-              <td className="max-w-sm px-4 py-4 text-sm break-words">
+            <TableRow key={r._id} className="align-top hover:bg-slate-50">
+              <TableCell className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{r.decidedAt ? manilaDateTime(r.decidedAt) : "—"}</TableCell>
+              <TableCell className="px-4 py-4"><CustomerCell c={r} />{r.flagged ? <Pill tone="danger">Repeated requests</Pill> : null}</TableCell>
+              <TableCell className="px-4 py-4 text-right font-bold tabular-nums">{pesoExact(r.amount)}</TableCell>
+              <TableCell className="max-w-sm px-4 py-4 text-sm break-words">
                 {status === "sent"
                   ? <><p>{METHOD[r.payout.method]} · {r.payout.accountName} · {r.payout.accountNumber}</p><p className="font-mono text-xs text-muted">{r.paymentRef}</p></>
                   : r.note}
-              </td>
-              <td className="px-5 py-4 sm:px-8"><p>{r.decidedBy ?? "—"}</p><p className="text-xs text-muted">{r.source === "staff" ? "Recorded by staff" : "Customer request"}</p></td>
-            </tr>
+              </TableCell>
+              <TableCell className="px-5 py-4 sm:px-8"><p>{r.decidedBy ?? "—"}</p><p className="text-xs text-muted">{r.source === "staff" ? "Recorded by staff" : "Customer request"}</p></TableCell>
+            </TableRow>
           ))}
-          {!rows.length ? <tr><td colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{pageStatus === "LoadingFirstPage" ? "Loading history…" : status === "sent" ? "No cash-outs sent yet." : "No declined requests."}</td></tr> : null}
-        </tbody>
+          {!rows.length ? <TableRow><TableCell colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{pageStatus === "LoadingFirstPage" ? "Loading history…" : status === "sent" ? "No cash-outs sent yet." : "No declined requests."}</TableCell></TableRow> : null}
+        </TableBody>
       </AdminTable>
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="cash-outs" />
     </>

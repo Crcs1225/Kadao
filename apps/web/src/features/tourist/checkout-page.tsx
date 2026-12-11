@@ -15,8 +15,9 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { creditNote, TypeBadge, useDemoPaymentsAvailable } from "./checkout-parts";
 import { QrPay, useQrAccounts } from "./qr-pay";
-import { button, card, ErrorNote, FareBreakdown, PageTitle } from "./tourist-ui";
+import { card, ErrorNote, FareBreakdown, PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
+import { Button } from "@/components/ui/button";
 
 type Method = "gcash" | "maya";
 
@@ -161,9 +162,9 @@ export function CheckoutPage() {
 
           {paymentUnavailable ? <ErrorNote>Online payments are currently unavailable.</ErrorNote> : error ? <ErrorNote>{error}</ErrorNote> : null}
           <div className="flex flex-col items-center gap-3">
-            {qrMode ? null : <button type="button" disabled={paymentUnavailable || paying} onClick={() => void submit(false, toPay === 0)} className={`${button.primary} w-full`}>
+            {qrMode ? null : <Button type="button" disabled={paymentUnavailable || paying} onClick={() => void submit(false, toPay === 0)} size="lg" className="w-full">
               <Lock size={16} aria-hidden /> {paymentUnavailable ? "Payment unavailable" : paying ? "Paying…" : toPay === 0 ? "Confirm with credit" : `Pay ${pesoExact(toPay)} ${feeName} ${feeWord}`}
-            </button>}
+            </Button>}
             {toPay > 0 && demoPaymentsAvailable && !qrMode ? (
               <button type="button" disabled={paying} onClick={() => void submit(true)} className="min-h-9 text-xs text-faint hover:text-muted">
                 Demo: simulate a failed payment

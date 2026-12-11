@@ -8,12 +8,13 @@ import { useState } from "react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Pill } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
-import { button, card, ErrorNote, PageTitle } from "@/features/tourist/tourist-ui";
+import { card, ErrorNote, PageTitle } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime } from "@/lib/format";
 
 import { ApplyForm } from "./apply-form";
 import { KIND_LOOK } from "./partner-kinds";
+import { Button } from "@/components/ui/button";
 
 /** Work with Kadao: choose what to apply for, fill in its form and follow the answer. */
 export function ApplyPage() {
@@ -47,12 +48,12 @@ export function ApplyPage() {
                   {declined && !partner && application.note ? <p className="mt-2 rounded-2xl bg-danger-soft p-3 text-sm text-ink">{application.note}</p> : null}
                 </div>
                 {partner ? null : waiting ? (
-                  <button type="button" className={button.outline} onClick={async () => {
+                  <Button type="button" variant="outline" size="lg" onClick={async () => {
                     if (!(await confirm({ title: "Withdraw your application?", body: "Your papers are deleted. You can apply again later.", confirmLabel: "Withdraw", danger: true }))) return;
                     withdraw({ applicationId: application._id }).catch((e: unknown) => setError(errorText(e)));
-                  }}>Withdraw</button>
+                  }}>Withdraw</Button>
                 ) : (
-                  <button type="button" className={open === kind ? button.outline : button.primary} aria-expanded={open === kind} onClick={() => setOpen(open === kind ? null : kind)}>{open === kind ? "Close" : declined ? "Correct and resend" : "Apply"}</button>
+                  <Button type="button" variant={open === kind ? "outline" : "default"} size="lg" aria-expanded={open === kind} onClick={() => setOpen(open === kind ? null : kind)}>{open === kind ? "Close" : declined ? "Correct and resend" : "Apply"}</Button>
                 )}
               </div>
               {open === kind && !partner && !waiting ? <ApplyForm kind={kind} knownPhone={mine.phone} hasPhoto={mine.hasPhoto} initial={declined ? application.values ?? {} : {}} onSent={() => setOpen(null)} /> : null}

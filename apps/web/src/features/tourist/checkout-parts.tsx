@@ -9,7 +9,8 @@ import type { ReactNode } from "react";
 import { pesoExact } from "@/lib/format";
 
 import { QrPay, useQrAccounts, type QrSubject } from "./qr-pay";
-import { button, ErrorNote } from "./tourist-ui";
+import { ErrorNote } from "./tourist-ui";
+import { Button } from "@/components/ui/button";
 
 /**
  * Shared checkout screens. Every booking type uses the same steps, payment methods and pay panel;
@@ -169,9 +170,9 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
         <>
           {paymentUnavailable ? <ErrorNote>Online payments are currently unavailable.</ErrorNote> : error ? <ErrorNote>{error}</ErrorNote> : null}
           <div className="flex flex-col items-center gap-3">
-            <button type="button" disabled={paymentUnavailable || paying || (accept !== undefined && !accept.checked)} onClick={onPay} className={`${button.primary} w-full`}>
+            <Button type="button" disabled={paymentUnavailable || paying || (accept !== undefined && !accept.checked)} onClick={onPay} size="lg" className="w-full">
               <Lock size={16} aria-hidden /> {paymentUnavailable ? "Payment unavailable" : paying ? "Paying…" : dueNow === 0 ? "Confirm with credit" : payLabel}
-            </button>
+            </Button>
             {onFail && dueNow > 0 && demoPaymentsAvailable ? <button type="button" disabled={paying || (accept !== undefined && !accept.checked)} onClick={onFail} className="min-h-9 text-xs text-faint hover:text-muted">Demo: simulate a failed payment</button> : null}
           </div>
         </>
