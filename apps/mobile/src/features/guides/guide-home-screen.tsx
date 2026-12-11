@@ -14,6 +14,7 @@ import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
 import { clockLabel, manilaToday, whenLabel } from '@/lib/time';
 import { openWebPage } from '@/lib/web';
+import { useSubmit } from '@kadao/ui/use-submit';
 
 type Request = { kind: 'hourly'; hours: number; photoAddOn: boolean } | { kind: 'fullDay' };
 const requestLabel = (r: Request) => (r.kind === 'fullDay' ? 'Full day' : `${r.hours} hour${r.hours === 1 ? '' : 's'}${r.photoAddOn ? ' + photos' : ''}`);
@@ -32,22 +33,9 @@ export function GuideHomeScreen() {
   const cancel = useMutation(api.guides.cancelByGuide);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run } = useSubmit(errorMessage);
   const [plans, setPlans] = useState<Record<string, string>>({});
 
-  async function run(key: string, fn: () => Promise<unknown>) {
-    if (busy) return;
-    setBusy(key);
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(null);
-    }
-  }
 
   return (
     <Screen header={<TabHeader title="My tours" />}>

@@ -2,6 +2,9 @@ import type { Centavos } from "./money";
 import { pesos } from "./money";
 
 /** A tenant is a municipality. Every record belongs to one. */
+/** The first town. Code that needs "the town" before anyone signs in uses this, never a written-out name. */
+export const DEFAULT_TENANT = "bolinao";
+
 export interface TenantConfig {
   id: string;
   name: string;

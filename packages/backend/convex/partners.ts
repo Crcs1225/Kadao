@@ -16,6 +16,7 @@ import { localDate } from "./lib/time";
 import { createUsernameAccount } from "./lib/usernameAccount";
 import { attachOwnedUpload } from "./media";
 import { partnerKind } from "./schema";
+import { requireInTown } from "./lib/town";
 
 /**
  * Applying to work with Kadao (owner, 2026-12-10). Anyone signed in fills in the form for a driver, guide,
@@ -208,7 +209,7 @@ export const decide = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const a = await ctx.db.get("partnerApplications", args.applicationId);
-    if (!a || a.tenantId !== me.tenantId) throw new ConvexError({ code: "application_not_found" });
+    requireInTown(a, me, "application_not_found");
     if (a.status !== "submitted") throw new ConvexError({ code: "application_closed" });
     if (a.profileId === me._id) throw new ConvexError({ code: "own_application" });
     const person = await ctx.db.get("profiles", a.profileId);

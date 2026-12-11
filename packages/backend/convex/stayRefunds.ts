@@ -7,8 +7,10 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { METHOD_LABEL, refundInFull, refundPart } from "./lib/gateway";
 import { idempotentMutation } from "./lib/idempotency";
-import { addNotification } from "./lib/notifications";
+import { addNotification, notifyBooking } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
+import { formatPesoExact } from "@kadao/core";
+import { requireInTown } from "./lib/town";
 
 /**
  * Q22 (decided 2026-11-30): a paid stay deposit goes back to the guest only when the guest asks
@@ -19,7 +21,6 @@ import { notifyActiveRoles } from "./lib/notify";
  * While a request is open, the place cannot complete the stay and the deposit is not released.
  */
 
-const peso = (centavos: number) => `₱${(centavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function cleanText(text: string, code: string, min: number, max: number) {
   const t = text.trim();
@@ -39,10 +40,6 @@ export async function latestStayRefund(ctx: QueryCtx, stayId: Id<"resortBookings
   return r ? { status: r.status, reason: r.reason, note: r.note ?? null, amount: r.amount ?? null, at: r._creationTime } : null;
 }
 
-async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"profiles"> | undefined | null, title: string, body: string) {
-  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body });
-}
-
 /** The guest asks for the paid deposit back, with a reason. One open request per stay. */
 export const request = idempotentMutation("stayRefunds.request", {
   permission: "booking:create",
@@ -58,7 +55,7 @@ export const request = idempotentMutation("stayRefunds.request", {
     const reason = cleanText(args.reason, "invalid_refund_reason", 10, 500);
     const id = await ctx.db.insert("stayRefundRequests", { tenantId: stay.tenantId, stayId: stay._id, resortId: stay.resortId, touristId: me._id, reason, status: "requested" });
     const resort = await ctx.db.get("resorts", stay.resortId);
-    await notify(ctx, stay.tenantId, resort?.ownerId, "Guest asked for a refund", `The guest for ${stay.checkIn} to ${stay.checkOut} asked for the deposit back. Kadao will contact you before deciding.`);
+    await notifyBooking(ctx, stay.tenantId, resort?.ownerId, "Guest asked for a refund", `The guest for ${stay.checkIn} to ${stay.checkOut} asked for the deposit back. Kadao will contact you before deciding.`);
     await notifyActiveRoles(ctx, stay.tenantId, ["admin", "super_admin"], "Stay refund to decide", `${me.name} asked for the deposit back for ${resort?.name ?? "a stay"}, ${stay.checkIn} to ${stay.checkOut}. See Refunds.`);
     await audit(ctx, { tenantId: stay.tenantId, actorId: me._id, action: "stay_refund.requested", entity: "stayRefundRequests", entityId: id, detail: reason });
     return id;
@@ -103,7 +100,7 @@ export const decidedPage = query({
 async function openRequest(ctx: MutationCtx, requestId: Id<"stayRefundRequests">) {
   const me = await requirePermission(ctx, "dispute:resolve");
   const r = await ctx.db.get("stayRefundRequests", requestId);
-  if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "request_not_found" });
+  requireInTown(r, me, "request_not_found");
   if (r.status !== "requested") throw new ConvexError({ code: "refund_not_open" });
   if (r.touristId === me._id) throw new ConvexError({ code: "own_payment" });
   const stay = (await ctx.db.get("resortBookings", r.stayId))!;
@@ -128,15 +125,15 @@ export const approve = idempotentMutation("stayRefunds.approve", {
     if (args.amount === undefined) {
       const refund = await refundInFull(ctx, stay.chargeId);
       total = refund.toMethod + refund.toCredit;
-      const back = `${peso(refund.toMethod)} back to your ${METHOD_LABEL[refund.method]}${refund.toCredit ? ` and ${peso(refund.toCredit)} as Kadao credit` : ""}`;
-      await notify(ctx, r.tenantId, r.touristId, "Refund approved", `Your stay ${when} is cancelled: ${back}. ${note}`);
-      await notify(ctx, r.tenantId, resort?.ownerId, "Stay refunded and cancelled", `Kadao refunded the guest's deposit for ${when}; the room is free again. ${note}`);
+      const back = `${formatPesoExact(refund.toMethod)} back to your ${METHOD_LABEL[refund.method]}${refund.toCredit ? ` and ${formatPesoExact(refund.toCredit)} as Kadao credit` : ""}`;
+      await notifyBooking(ctx, r.tenantId, r.touristId, "Refund approved", `Your stay ${when} is cancelled: ${back}. ${note}`);
+      await notifyBooking(ctx, r.tenantId, resort?.ownerId, "Stay refunded and cancelled", `Kadao refunded the guest's deposit for ${when}; the room is free again. ${note}`);
       await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "stay_refund.approved", entity: "stayRefundRequests", entityId: r._id, detail: `${refund.toMethod} to ${refund.method}, ${refund.toCredit} to credit. ${note}` });
     } else {
       const refund = await refundPart(ctx, stay.chargeId, args.amount);
       total = refund.toMethod;
-      await notify(ctx, r.tenantId, r.touristId, "Part of your deposit refunded", `Your stay ${when} is cancelled: ${peso(refund.toMethod)} back to your ${METHOD_LABEL[refund.method]}. ${note}`);
-      await notify(ctx, r.tenantId, resort?.ownerId, "Stay cancelled, part of the deposit kept", `The stay ${when} is cancelled; the room is free again. ${peso(refund.toBusiness)} of the deposit is yours and ${peso(refund.toMethod)} went back to the guest. ${note}`);
+      await notifyBooking(ctx, r.tenantId, r.touristId, "Part of your deposit refunded", `Your stay ${when} is cancelled: ${formatPesoExact(refund.toMethod)} back to your ${METHOD_LABEL[refund.method]}. ${note}`);
+      await notifyBooking(ctx, r.tenantId, resort?.ownerId, "Stay cancelled, part of the deposit kept", `The stay ${when} is cancelled; the room is free again. ${formatPesoExact(refund.toBusiness)} of the deposit is yours and ${formatPesoExact(refund.toMethod)} went back to the guest. ${note}`);
       await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "stay_refund.approved_partial", entity: "stayRefundRequests", entityId: r._id, detail: `${refund.toMethod} to ${refund.method}, ${refund.toBusiness} to the place. ${note}` });
     }
     await ctx.db.patch("stayRefundRequests", r._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), note, amount: total });
@@ -153,9 +150,9 @@ export const reject = mutation({
     const { me, r, stay } = await openRequest(ctx, args.requestId);
     const note = cleanText(args.note, "invalid_reason", 3, 500);
     await ctx.db.patch("stayRefundRequests", r._id, { status: "rejected", decidedBy: me._id, decidedAt: Date.now(), note });
-    await notify(ctx, r.tenantId, r.touristId, "Refund not approved", `Your stay ${stay.checkIn} to ${stay.checkOut} stays booked: ${note}`);
+    await notifyBooking(ctx, r.tenantId, r.touristId, "Refund not approved", `Your stay ${stay.checkIn} to ${stay.checkOut} stays booked: ${note}`);
     const resort = await ctx.db.get("resorts", r.resortId);
-    await notify(ctx, r.tenantId, resort?.ownerId, "Refund request closed", `The guest's refund request for ${stay.checkIn} to ${stay.checkOut} was not approved. The stay goes ahead.`);
+    await notifyBooking(ctx, r.tenantId, resort?.ownerId, "Refund request closed", `The guest's refund request for ${stay.checkIn} to ${stay.checkOut} was not approved. The stay goes ahead.`);
     await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "stay_refund.rejected", entity: "stayRefundRequests", entityId: r._id, detail: note });
     return null;
   },

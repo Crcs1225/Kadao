@@ -29,6 +29,7 @@ import { configToday, fareTableFor, settingsInForce, tourCutoffFor } from "./lib
 import { DAY_MS, localDate } from "./lib/time";
 import { notifyActiveRoles } from "./lib/notify";
 import { chargeResortForPickup } from "./lib/resortPickup";
+import { requireInTown } from "./lib/town";
 
 // ───────────────────────── helpers ─────────────────────────
 
@@ -566,7 +567,7 @@ export const driverHome = query({
 async function requireDispatcherDriver(ctx: QueryCtx, driverId: Id<"drivers">, permission: "queue:check_in" | "offer:respond_for_driver") {
   const me = await requirePermission(ctx, permission);
   const driver = await ctx.db.get("drivers", driverId);
-  if (!driver || driver.tenantId !== me.tenantId) throw new ConvexError({ code: "driver_not_found" });
+  requireInTown(driver, me, "driver_not_found");
   if (driver.status !== "approved") throw new ConvexError({ code: "driver_not_approved" });
   return { me, driver };
 }

@@ -8,6 +8,7 @@ import { requirePermission } from "./lib/auth";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { ACCOUNT_CHANGE_HOLD_MS, ACCOUNT_LABEL, accountHoldUntil, cleanPayoutAccount } from "./lib/payoutAccount";
+import { requireInTown } from "./lib/town";
 
 /**
  * What Kadao owes each driver, on completed and no-show trips: for a private charter paid online, the
@@ -134,7 +135,7 @@ export const record = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "payout:manage");
     const driver = await ctx.db.get("drivers", args.driverId);
-    if (!driver || driver.tenantId !== me.tenantId) throw new ConvexError({ code: "driver_not_found" });
+    requireInTown(driver, me, "driver_not_found");
     if (driver.profileId === me._id) throw new ConvexError({ code: "own_payment" });
     const reference = args.reference.trim();
     const note = args.note?.trim();

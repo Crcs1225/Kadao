@@ -18,6 +18,7 @@ import { Loading } from "@/components/ui/loading";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { TENANT } from "@/lib/tenant";
 
 type Section = "Driver Queue" | "Ride Rates" | "Incidents" | "Settings";
 const action = "inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-primary hover:bg-primary-soft";
@@ -33,7 +34,7 @@ const quickControls = [
 export function AdminOverview({ openSection, search }: { openSection: (section: Section) => void; search: string }) {
   const [openedReportId, setOpenedReportId] = useState<AdminReport["_id"] | null>(null);
   const onDate = manilaToday();
-  const rates = useQuery(api.rideRates.current, { tenantSlug: "bolinao" });
+  const rates = useQuery(api.rideRates.current, { tenantSlug: TENANT });
   const readiness = useConsoleReadiness();
   const operations = useQuery(api.dispatch.board, readiness?.settingsReady ? { onDate } : "skip");
   const metrics = useQuery(api.lgu.dashboard, readiness?.settingsReady ? { onDate } : "skip");

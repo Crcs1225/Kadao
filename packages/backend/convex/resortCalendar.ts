@@ -7,7 +7,7 @@ import type { QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { isStayDate, MAX_CLOSE_NIGHTS, nextStayDate, roomClosuresBetween, stayAvailability } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
-import { ownResort } from "./resorts";
+import { ownResort } from "./lib/stays";
 
 /**
  * The resort owner's availability calendar: for each room and night, the units booked (confirmed

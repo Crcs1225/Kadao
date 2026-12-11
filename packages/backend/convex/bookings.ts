@@ -1,4 +1,4 @@
-import { charterCancellation, driverLateAt, inServiceArea, quoteRide, TRIP_LABEL, type VehicleType } from "@kadao/core";
+import { TRIP_LABEL, charterCancellation, driverLateAt, formatPesoExact, inServiceArea, quoteRide, type VehicleType } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -522,7 +522,7 @@ async function cancelAcceptedCharter(ctx: MutationCtx, me: Doc<"profiles">, book
   if (driver) {
     await notifyDriver(ctx, driver, "Booked ride cancelled", terms.free
       ? `The passenger cancelled the ride on ${manilaWhen(booking.pickupAt!)}. Your time is free again.`
-      : `The passenger cancelled the ride on ${manilaWhen(booking.pickupAt!)} late. You are paid ₱${(terms.driverFee / 100).toFixed(2)} with your weekly earnings.`, booking._id);
+      : `The passenger cancelled the ride on ${manilaWhen(booking.pickupAt!)} late. You are paid ${formatPesoExact(terms.driverFee)} with your weekly earnings.`, booking._id);
   }
   await audit(ctx, { tenantId: booking.tenantId, actorId: me._id, action: terms.free ? "booking.cancel" : "booking.cancel_late", entity: "bookings", entityId: booking._id, detail: terms.free ? undefined : `driver keeps ${terms.driverFee}, Kadao keeps ${terms.kadaoKeeps}` });
   return refundResult(refund);

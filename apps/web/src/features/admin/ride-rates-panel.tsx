@@ -12,6 +12,7 @@ import { useAction } from "./use-action";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { TENANT } from "@/lib/tenant";
 
 /**
  * Kadao's ride prices (private charters, decided 2026-12-07). Everyone on the admin team can read
@@ -19,7 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
  */
 export function RideRatesPanel() {
   const profile = useQuery(api.me.profile, {});
-  const current = useQuery(api.rideRates.current, { tenantSlug: "bolinao" });
+  const current = useQuery(api.rideRates.current, { tenantSlug: TENANT });
   if (profile === undefined || current === undefined) return <p className="text-sm text-muted">Loading…</p>;
   if (current === null) return <Alert>Rides are not open in this town.</Alert>;
   const canEdit = profile?.activeRole === "super_admin";

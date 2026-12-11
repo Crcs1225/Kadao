@@ -1,4 +1,4 @@
-import { addPayout, chargeEarned, NO_PAYOUTS, runningStatement, type PaidTotals } from "@kadao/core";
+import { NO_PAYOUTS, addPayout, chargeEarned, formatPesoExact, runningStatement, type PaidTotals } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -7,7 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { notifyActiveRoles } from "./lib/notify";
 import { requirePermission, requireProfile } from "./lib/auth";
-import { ownResort } from "./resorts";
+import { ownResort } from "./lib/stays";
 import { ACCOUNT_CHANGE_HOLD_MS, ACCOUNT_LABEL, changePayoutAccount, patchBusiness, type Business, type BusinessDoc, type BusinessRef } from "./lib/payoutAccount";
 import { addNotification } from "./lib/notifications";
 
@@ -24,7 +24,6 @@ import { addNotification } from "./lib/notifications";
 
 /** Rows read per bucket: charges and deductions since the last payout, and shares still held. */
 const MAX_OPEN_ROWS = 1000;
-const peso = (c: number) => `₱${(c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const businessRef = v.union(
   v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") }),
   v.object({ kind: v.literal("resort"), id: v.id("resorts") }),
@@ -267,12 +266,12 @@ export const send = mutation({
     for (const d of owed) await ctx.db.patch("businessDeductions", d._id, { status: "deducted", payoutId });
     await audit(ctx, {
       tenantId: r.tenantId, actorId: me._id, action: "payout.sent", entity: "businessPayouts", entityId: payoutId,
-      detail: `${r.name}: ${peso(amount)} (${peso(gross)} earned − ${peso(owedTotal)} refunds) to ${ACCOUNT_LABEL[r.payoutAccount.method]} ••••${r.payoutAccount.accountNumber.slice(-4)}, ref ${reference}`,
+      detail: `${r.name}: ${formatPesoExact(amount)} (${formatPesoExact(gross)} earned − ${formatPesoExact(owedTotal)} refunds) to ${ACCOUNT_LABEL[r.payoutAccount.method]} ••••${r.payoutAccount.accountNumber.slice(-4)}, ref ${reference}`,
     });
     if (r.ownerId) {
       await addNotification(ctx, {
         tenantId: r.tenantId, profileId: r.ownerId, title: "Payout sent",
-        body: `${peso(amount)} was sent to your ${ACCOUNT_LABEL[r.payoutAccount.method]} (${peso(gross)} earned${owedTotal ? ` − ${peso(owedTotal)} refunds` : ""}). Reference ${reference}.`,
+        body: `${formatPesoExact(amount)} was sent to your ${ACCOUNT_LABEL[r.payoutAccount.method]} (${formatPesoExact(gross)} earned${owedTotal ? ` − ${formatPesoExact(owedTotal)} refunds` : ""}). Reference ${reference}.`,
       });
     }
     return { amount, reference };
@@ -304,12 +303,12 @@ export const recordDirectPayment = mutation({
     for (const d of owed) await ctx.db.patch("businessDeductions", d._id, { status: "paid_direct", paidDirect: { method: args.method, reference, at, by: me._id } });
     await audit(ctx, {
       tenantId: me.tenantId, actorId: me._id, action: "payout.direct_payment", entity: b.kind === "restaurant" ? "restaurants" : "resorts", entityId: b.doc._id,
-      detail: `${b.doc.name} paid ${peso(total)} for ${owed.length} item${owed.length === 1 ? "" : "s"} by ${DIRECT_LABEL[args.method]}, ref ${reference}`,
+      detail: `${b.doc.name} paid ${formatPesoExact(total)} for ${owed.length} item${owed.length === 1 ? "" : "s"} by ${DIRECT_LABEL[args.method]}, ref ${reference}`,
     });
     if (b.doc.ownerId) {
       await addNotification(ctx, {
         tenantId: me.tenantId, profileId: b.doc.ownerId, title: "Payment to Kadao recorded",
-        body: `Kadao recorded your payment of ${peso(total)} by ${DIRECT_LABEL[args.method]} (reference ${reference}). Your statement is settled.`,
+        body: `Kadao recorded your payment of ${formatPesoExact(total)} by ${DIRECT_LABEL[args.method]} (reference ${reference}). Your statement is settled.`,
       });
     }
     return null;

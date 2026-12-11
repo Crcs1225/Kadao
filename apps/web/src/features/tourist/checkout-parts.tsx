@@ -12,6 +12,7 @@ import { QrPay, useQrAccounts, type QrSubject } from "./qr-pay";
 import { ErrorNote } from "./tourist-ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { TENANT } from "@/lib/tenant";
 
 /**
  * Shared checkout screens. Every booking type uses the same steps, payment methods and pay panel;
@@ -99,7 +100,7 @@ export function creditNote(balance: number, applied: number, what?: string): str
 }
 
 export function useDemoPaymentsAvailable() {
-  return useQuery(api.catalog.launchStatus, { tenantSlug: "bolinao" })?.demoPaymentsAvailable === true;
+  return useQuery(api.catalog.launchStatus, { tenantSlug: TENANT })?.demoPaymentsAvailable === true;
 }
 
 /** One line of the "what you pay" box. */

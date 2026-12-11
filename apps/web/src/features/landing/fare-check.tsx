@@ -9,8 +9,8 @@ import { useState } from "react";
 import { PublicCatalogGate } from "@/features/site/public-catalog-gate";
 import { btn } from "@/components/ui/button-styles";
 import { cn } from "@/lib/cn";
+import { TENANT } from "@/lib/tenant";
 
-const TENANT = "bolinao";
 
 
 /**

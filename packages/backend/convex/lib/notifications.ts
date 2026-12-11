@@ -17,6 +17,11 @@ type Notice = Pick<Doc<"notifications">, "tenantId" | "profileId" | "title" | "b
  * the notice is also sent as a phone alert. Without the
  * app it goes by SMS (rides) or email, and it always stays in the list on their Updates page.
  */
+/** A notice about a booking to one person, or to nobody when `profileId` is empty (a place without an owner). */
+export async function notifyBooking(ctx: MutationCtx, tenantId: Doc<"notifications">["tenantId"], profileId: Doc<"notifications">["profileId"] | null | undefined, title: string, body: string, email?: boolean) {
+  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body, email });
+}
+
 export async function addNotification(ctx: MutationCtx, { type = "system", bookingId = null, email, ...to }: Notice) {
   const notice = { ...to, type, bookingId, read: false };
   const id = await ctx.db.insert("notifications", notice);

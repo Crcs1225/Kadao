@@ -11,6 +11,8 @@ import { idempotentMutation } from "./lib/idempotency";
 import { configToday } from "./lib/tenant";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
+import { formatPesoExact } from "@kadao/core";
+import { requireInTown } from "./lib/town";
 
 /**
  * P1-15: refunds and cash-outs of in-app credit (docs/architecture/payments.md).
@@ -76,7 +78,6 @@ async function notifyCustomer(ctx: MutationCtx, r: Doc<"refundRequests">, title:
   await addNotification(ctx, { tenantId: r.tenantId, profileId: r.profileId, title, body });
 }
 
-const peso = (centavos: number) => `₱${(centavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Write the cash-out to the ledger and mark the request sent. The transfer was made by hand. */
 async function markSent(ctx: MutationCtx, staff: Doc<"profiles">, r: Doc<"refundRequests">, paymentRef: string) {
@@ -87,9 +88,9 @@ async function markSent(ctx: MutationCtx, staff: Doc<"profiles">, r: Doc<"refund
   await ctx.db.patch("refundRequests", r._id, { status: "sent", decidedBy: staff._id, decidedAt: Date.now(), paymentRef });
   await audit(ctx, {
     tenantId: r.tenantId, actorId: staff._id, action: "refund.sent", entity: "refundRequests", entityId: r._id,
-    detail: `${peso(r.amount)} to ${r.payout.method} ••••${r.payout.accountNumber.slice(-4)}, ref ${paymentRef}`,
+    detail: `${formatPesoExact(r.amount)} to ${r.payout.method} ••••${r.payout.accountNumber.slice(-4)}, ref ${paymentRef}`,
   });
-  await notifyCustomer(ctx, r, "Cash-out sent", `We sent ${peso(r.amount)} to your ${r.payout.method === "bank" ? "bank account" : r.payout.method === "gcash" ? "GCash" : "Maya"} account. Reference: ${paymentRef}.`);
+  await notifyCustomer(ctx, r, "Cash-out sent", `We sent ${formatPesoExact(r.amount)} to your ${r.payout.method === "bank" ? "bank account" : r.payout.method === "gcash" ? "GCash" : "Maya"} account. Reference: ${paymentRef}.`);
 }
 
 // ───────────────────────── customer ─────────────────────────
@@ -110,7 +111,7 @@ export const request = idempotentMutation("refunds.request", {
       tenantId: me.tenantId, profileId: me._id, amount: args.amount, reason, payout: cleanPayout(args.payout),
       status: "requested", source: "customer", flagged: recent.length >= (await configToday(ctx, me.tenantId)).refunds.cashOutsBeforeFlag,
     });
-    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin", "accountant"], "Cash-out to send", `${me.name} asked for ${peso(args.amount)} of their credit in cash. See Refunds.`);
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin", "accountant"], "Cash-out to send", `${me.name} asked for ${formatPesoExact(args.amount)} of their credit in cash. See Refunds.`);
     return id;
   },
 });
@@ -287,7 +288,7 @@ export const send = idempotentMutation("refunds.send", {
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "refund:process");
     const r = await ctx.db.get("refundRequests", args.requestId);
-    if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "request_not_found" });
+    requireInTown(r, me, "request_not_found");
     if (r.status !== "requested") throw new ConvexError({ code: "refund_not_open" });
     if (r.profileId === me._id) throw new ConvexError({ code: "own_cashout" });
     await markSent(ctx, me, r, cleanText(args.paymentRef, "invalid_reference", 80, 3));
@@ -301,12 +302,12 @@ export const reject = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "refund:process");
     const r = await ctx.db.get("refundRequests", args.requestId);
-    if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "request_not_found" });
+    requireInTown(r, me, "request_not_found");
     if (r.status !== "requested") throw new ConvexError({ code: "refund_not_open" });
     const note = cleanText(args.reason, "invalid_reason", 500, 3);
     await ctx.db.patch("refundRequests", r._id, { status: "rejected", decidedBy: me._id, decidedAt: Date.now(), note });
     await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "refund.rejected", entity: "refundRequests", entityId: r._id, detail: note });
-    await notifyCustomer(ctx, r, "Cash-out not sent", `Your cash-out request for ${peso(r.amount)} was declined: ${note} Your credit is still in your account.`);
+    await notifyCustomer(ctx, r, "Cash-out not sent", `Your cash-out request for ${formatPesoExact(r.amount)} was declined: ${note} Your credit is still in your account.`);
     return null;
   },
 });
@@ -321,7 +322,7 @@ export const recordCashout = idempotentMutation("refunds.recordCashout", {
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "refund:process");
     const customer = await ctx.db.get("profiles", args.profileId);
-    if (!customer || customer.tenantId !== me.tenantId) throw new ConvexError({ code: "profile_missing" });
+    requireInTown(customer, me, "profile_missing");
     if (customer._id === me._id) throw new ConvexError({ code: "own_cashout" });
     await assertCashable(ctx, customer._id, args.amount);
     const paymentRef = cleanText(args.paymentRef, "invalid_reference", 80, 3);
@@ -358,10 +359,10 @@ export const issuePromoCredit = idempotentMutation("refunds.issuePromoCredit", {
     if (!Number.isInteger(args.amount) || args.amount < 100 || args.amount > PROMO_MAX) throw new ConvexError({ code: "invalid_amount" });
     const reason = cleanText(args.reason, "invalid_reason", 300, 3);
     await appendCredit(ctx, { tenantId: me.tenantId, profileId: customer._id, kind: "credit_promo", amount: args.amount, ref: `promo:${me._id}` });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "credit.promo", entity: "profiles", entityId: customer._id, detail: `${peso(args.amount)}: ${reason}` });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "credit.promo", entity: "profiles", entityId: customer._id, detail: `${formatPesoExact(args.amount)}: ${reason}` });
     await addNotification(ctx, {
       tenantId: me.tenantId, profileId: customer._id, title: "Kadao credit added",
-      body: `${peso(args.amount)} was added to your Kadao credit: ${reason}. Use it on your next booking; it cannot be cashed out.`,
+      body: `${formatPesoExact(args.amount)} was added to your Kadao credit: ${reason}. Use it on your next booking; it cannot be cashed out.`,
     });
     return null;
   },

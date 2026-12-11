@@ -17,10 +17,11 @@ import { configToday } from "./lib/tenant";
 import { attachOwnedUpload } from "./media";
 import { manualPaymentSubject, qrAccount } from "./schema";
 import { payRideFee, rideAmountDue } from "./bookings";
-import { payStay, stayPayable } from "./resorts";
+import { payStay, stayPayable } from "./lib/stays";
 import { orderPayable, payOrder } from "./restaurantOrders";
 import { eventPayable, payEvent } from "./restaurantEvents";
 import { addNotification } from "./lib/notifications";
+import { requireInTown } from "./lib/town";
 
 /**
  * Manual QR payments (decided 2026-12-07, until a payment gateway is connected).
@@ -203,7 +204,7 @@ export const page = query({
 
 async function waitingRow(ctx: MutationCtx, admin: Doc<"profiles">, id: Id<"manualPayments">) {
   const row = await ctx.db.get("manualPayments", id);
-  if (!row || row.tenantId !== admin.tenantId) throw new ConvexError({ code: "payment_not_found" });
+  requireInTown(row, admin, "payment_not_found");
   if (row.status !== "submitted") throw new ConvexError({ code: "payment_already_reviewed" });
   return row;
 }

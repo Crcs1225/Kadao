@@ -17,8 +17,8 @@ import { localDate } from "./lib/time";
 import { activeBookingForDriver, openOfferForDriver, takeDriverOffDuty } from "./lib/dispatch";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
+import { DEFAULT_TENANT } from "@kadao/core";
 
-const DEFAULT_TENANT = "bolinao";
 
 /** A display name others may see: trimmed, single-spaced, no control characters, at most 40 characters. */
 function displayName(raw: string | undefined): string {
