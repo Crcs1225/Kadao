@@ -12,6 +12,7 @@ import { localDate } from "./lib/time";
 import { manualPaymentWaiting } from "./lib/manualPayment";
 import { idempotentMutation } from "./lib/idempotency";
 import { addNotification, notifyBooking } from "./lib/notifications";
+import { recordPartnerStrike } from "./lib/reliability";
 
 /**
  * P2-16: event-space inquiries (birthdays, reunions, team dinners). The customer sends the date,
@@ -285,6 +286,7 @@ export const cancelByPlace = mutation({
       back = ` ${refundSentence(refund)}`;
     }
     await ctx.db.patch("restaurantEvents", e._id, { status: "cancelled", cancelledBy: "restaurant", reply: reason });
+    await recordPartnerStrike(ctx, e.tenantId, { kind: "restaurant", id: r._id }, r.name, "cancelled", `restaurantEvents:${e._id}`);
     await notifyBooking(ctx, e.tenantId, e.touristId, "Event cancelled by the place", `${r.name} cancelled ${e.occasion} on ${e.date}: ${reason}${back}`);
     return null;
   },

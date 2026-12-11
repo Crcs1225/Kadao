@@ -49,6 +49,7 @@ import type * as lib_payoutAccount from "../lib/payoutAccount.js";
 import type * as lib_personalDetails from "../lib/personalDetails.js";
 import type * as lib_privateMedia from "../lib/privateMedia.js";
 import type * as lib_refundTransfer from "../lib/refundTransfer.js";
+import type * as lib_reliability from "../lib/reliability.js";
 import type * as lib_resortPickup from "../lib/resortPickup.js";
 import type * as lib_rideRoutes from "../lib/rideRoutes.js";
 import type * as lib_stayInventory from "../lib/stayInventory.js";
@@ -139,6 +140,7 @@ declare const fullApi: ApiFromModules<{
   "lib/personalDetails": typeof lib_personalDetails;
   "lib/privateMedia": typeof lib_privateMedia;
   "lib/refundTransfer": typeof lib_refundTransfer;
+  "lib/reliability": typeof lib_reliability;
   "lib/resortPickup": typeof lib_resortPickup;
   "lib/rideRoutes": typeof lib_rideRoutes;
   "lib/stayInventory": typeof lib_stayInventory;

@@ -13,6 +13,7 @@ import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { StrikeNote } from "./strike-note";
 
 const TONE = { pending: "warning", approved: "success", suspended: "danger", rejected: "neutral" } as const;
 
@@ -64,6 +65,7 @@ export function GuidesPanel() {
                   <span className="flex items-center gap-1.5 font-semibold"><Star aria-hidden="true" size={14} className="text-warning" />{guide.rating.toFixed(1)}</span>
                 ) : <span className="text-xs text-muted">Unrated</span>}
                 <p className="text-xs text-muted">{guide.toursServed} {guide.toursServed === 1 ? "tour" : "tours"}</p>
+                <StrikeNote count={guide.recentStrikes} />
               </TableCell>
               <TableCell>
                 <div className="flex justify-end gap-2 whitespace-nowrap">

@@ -267,6 +267,16 @@ export default defineSchema({
     note: v.string(),
   }).index("by_tenantId", ["tenantId"]),
 
+  /** A partner cancelled an accepted booking or left a request unanswered (lib/reliability.ts). */
+  partnerStrikes: defineTable({
+    tenantId: v.id("tenants"),
+    partner: v.union(v.object({ kind: v.literal("resort"), id: v.id("resorts") }), v.object({ kind: v.literal("restaurant"), id: v.id("restaurants") }), v.object({ kind: v.literal("guide"), id: v.id("guides") })),
+    type: v.union(v.literal("cancelled"), v.literal("no_answer"), v.literal("not_fulfilled")),
+    /** What was let down, as "<table>:<id>". */
+    booking: v.string(),
+    occurredAt: v.number(),
+  }).index("by_partnerId_and_occurredAt", ["partner.id", "occurredAt"]),
+
   feeSchedules: defineTable({
     tenantId: v.id("tenants"),
     version: v.number(),

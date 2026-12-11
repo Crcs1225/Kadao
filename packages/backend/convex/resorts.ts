@@ -20,6 +20,7 @@ import { terminalPlace } from "./lib/rideRoutes";
 import { notifyBooking } from "./lib/notifications";
 import { requireInTown } from "./lib/town";
 import { assertFewOpenRequests, assertStay, availableResortOwner, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, stayAnswerBy, stayFacts, stayPayBy, withStayPhotos } from "./lib/stays";
+import { recordPartnerStrike } from "./lib/reliability";
 
 const selectedPromotion = v.optional(v.union(v.string(), v.null()));
 
@@ -356,6 +357,7 @@ export const cancelByPlace = mutation({
     const asked = await openStayRefund(ctx, stay._id);
     if (asked && refund) await ctx.db.patch("stayRefundRequests", asked._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), note: reason, amount: refund.toMethod + refund.toCredit });
     await ctx.db.patch("resortBookings", stay._id, { status: "cancelled", closed: { by: "partner", reason } });
+    await recordPartnerStrike(ctx, stay.tenantId, { kind: "resort", id: resort._id }, resort.name, "cancelled", `resortBookings:${stay._id}`);
     if (stay.touristId) {
       await notifyBooking(ctx, stay.tenantId, stay.touristId, "The place cancelled your stay", `${resort.name} cancelled ${stay.checkIn} to ${stay.checkOut}: ${reason}${refund ? ` ${refundSentence(refund)}` : ""}`);
     }
@@ -376,6 +378,7 @@ export const closeUnanswered = internalMutation({
     const dates = `${stay.checkIn} to ${stay.checkOut}`;
     if (stay.touristId) await notifyBooking(ctx, stay.tenantId, stay.touristId, "The place did not answer", `${resort?.name ?? "The place"} did not answer your request for ${dates}, so it was closed. You paid nothing. Try another place.`);
     if (resort?.ownerId) await notifyBooking(ctx, stay.tenantId, resort.ownerId, "Booking request closed", `You did not answer the request for ${dates} in time.`);
+    if (resort) await recordPartnerStrike(ctx, stay.tenantId, { kind: "resort", id: resort._id }, resort.name, "no_answer", `resortBookings:${stay._id}`);
     return null;
   },
 });
