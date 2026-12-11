@@ -21,7 +21,6 @@ import {
   openOfferForDriver,
   passOffer,
   queueDoc,
-  recordDriverStrike,
   requireOpenOfferWindow,
   upcomingCharters,
 } from "./lib/dispatch";
@@ -31,6 +30,7 @@ import { notifyActiveRoles } from "./lib/notify";
 import { chargeResortForPickup } from "./lib/resortPickup";
 import { requireInTown } from "./lib/town";
 import { routeView } from "./lib/routes";
+import { recordDriverStrike } from "./lib/reliability";
 
 // ───────────────────────── helpers ─────────────────────────
 

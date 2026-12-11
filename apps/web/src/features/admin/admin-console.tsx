@@ -19,7 +19,7 @@ const sectionHref = {
 
 export function AdminConsole() {
   const [search, setSearch] = useState("");
-  const urgent = useQuery(api.admin.hasUrgentReports, {});
+  const urgent = useQuery(api.adminReports.hasUrgentReports, {});
   const router = useRouter();
 
   return (

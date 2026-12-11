@@ -5,6 +5,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { env, type MutationCtx } from "../_generated/server";
 import { appendCredit, spendableCredit } from "./ledger";
 import { manualReference, oweRefund } from "./refundTransfer";
+import { PAYABLE_NAMES } from "./payableKinds";
 
 /**
  * Mock payment gateway with marketplace split payments (demo). The business share is held by the
@@ -64,11 +65,11 @@ export async function chargeWithSplit(ctx: MutationCtx, input: {
   return { status: "paid" as const, chargeId, reference, charged, creditApplied };
 }
 
-const SUBJECT_LABEL = { stay: "Stay deposit refunded", restaurantOrder: "Restaurant order refunded", event: "Event deposit refunded", guide: "Guide fee refunded" } as const;
+
 
 /** The part of a charge going back to the customer's wallet (a QR payment is sent back by staff). */
 const sendBack = (ctx: MutationCtx, charge: Doc<"gatewayCharges">, amount: number) => oweRefund(ctx, {
-  tenantId: charge.tenantId, profileId: charge.profileId, method: charge.method, amount, paidReference: charge.reference, reason: SUBJECT_LABEL[charge.subject.kind],
+  tenantId: charge.tenantId, profileId: charge.profileId, method: charge.method, amount, paidReference: charge.reference, reason: PAYABLE_NAMES[charge.subject.kind].refunded,
 });
 
 async function heldCharge(ctx: MutationCtx, chargeId: Id<"gatewayCharges">) {

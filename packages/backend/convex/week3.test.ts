@@ -260,7 +260,7 @@ describe("D-09 safety", () => {
     expect(await tourist.mutation(api.safety.createReport, { bookingId, category: "unsafe_driving", text: "Overtook on a blind curve.", photoId: null })).toEqual({ suspended: false });
     expect(await rideLine(t)).toEqual(["driver01"]);
     const admin = await signInAs(t, "admin");
-    expect((await admin.query(api.admin.reports, {}))[0]).toMatchObject({ serious: true, categoryLabel: "Unsafe driving", driverName: "Ricardo Del Mar", status: "open" });
+    expect((await admin.query(api.adminReports.reports, {}))[0]).toMatchObject({ serious: true, categoryLabel: "Unsafe driving", driverName: "Ricardo Del Mar", status: "open" });
   });
 
   it("a serious report rematches the reporting passenger without suspending the driver", async () => {
@@ -304,18 +304,18 @@ describe("D-09 safety", () => {
     const titles = async () => await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).map((n) => n.title));
     expect(await titles()).toEqual(expect.arrayContaining(["A passenger left something", "New report"]));
     const admin = await signInAs(t, "admin");
-    const page = await admin.query(api.admin.reportPage, { paginationOpts: { numItems: 10, cursor: null }, kind: "incident" });
+    const page = await admin.query(api.adminReports.reportPage, { paginationOpts: { numItems: 10, cursor: null }, kind: "incident" });
     const report = page.page.find((r) => r.category === "lost_item")!;
     expect(report).toMatchObject({ categoryLabel: "I left something in the vehicle", reply: null });
-    await expect(tourist.mutation(api.admin.resolveReport, { reportId: report._id, reply: "x" })).rejects.toThrow(/forbidden/);
-    await admin.mutation(api.admin.resolveReport, { reportId: report._id, reply: "The driver has it. He will bring it to your hotel at 6 PM." });
+    await expect(tourist.mutation(api.adminReports.resolveReport, { reportId: report._id, reply: "x" })).rejects.toThrow(/forbidden/);
+    await admin.mutation(api.adminReports.resolveReport, { reportId: report._id, reply: "The driver has it. He will bring it to your hotel at 6 PM." });
     expect((await tourist.query(api.bookings.get, { bookingId })).myReport).toMatchObject({ status: "resolved", reply: "The driver has it. He will bring it to your hotel at 6 PM." });
     expect(await titles()).toContain("Your report was reviewed");
     // Money problems go to Disputes, not Incidents.
     const second = await payRide(tourist, "falls");
     await t.run(async (ctx) => { await ctx.db.patch("bookings", second, { status: "completed", driverId: (await ctx.db.get("bookings", bookingId))!.driverId }); });
     await tourist.mutation(api.safety.createReport, { bookingId: second, category: "charge", text: "Charged twice.", photoId: null });
-    const disputes = await admin.query(api.admin.reportPage, { paginationOpts: { numItems: 10, cursor: null }, kind: "dispute" });
+    const disputes = await admin.query(api.adminReports.reportPage, { paginationOpts: { numItems: 10, cursor: null }, kind: "dispute" });
     expect(disputes.page.map((r) => r.category)).toEqual(["charge"]);
   });
 
@@ -424,23 +424,23 @@ describe("D-10 admin", () => {
     const admin = await signInAs(t, "admin");
     const applicant = await signInAs(t, "driver16");
     await expect(applicant.mutation(api.dispatch.goOnline, {})).rejects.toThrow(/driver_not_approved/);
-    const row = (await admin.query(api.admin.drivers, {})).find((d) => d.username === "driver16")!;
+    const row = (await admin.query(api.adminDrivers.drivers, {})).find((d) => d.username === "driver16")!;
     expect(row.status).toBe("pending");
-    await admin.mutation(api.admin.setDriverStatus, { driverId: row._id, status: "approved" });
+    await admin.mutation(api.adminDrivers.setDriverStatus, { driverId: row._id, status: "approved" });
     await applicant.mutation(api.dispatch.goOnline, {});
 
-    const cove = (await admin.query(api.admin.resorts, { onDate: today() })).find((r) => r.name === "Cove Homestay")!;
+    const cove = (await admin.query(api.adminPartners.resorts, { onDate: today() })).find((r) => r.name === "Cove Homestay")!;
     expect(cove.tier).toBe("unverified");
-    await admin.mutation(api.admin.setResortPermit, { resortId: cove._id, permit: { status: "on_file", expiresOn: plusDays(365) } });
-    expect((await admin.query(api.admin.resorts, { onDate: today() })).find((r) => r.name === "Cove Homestay")!.tier).toBe("verified");
+    await admin.mutation(api.adminPartners.setResortPermit, { resortId: cove._id, permit: { status: "on_file", expiresOn: plusDays(365) } });
+    expect((await admin.query(api.adminPartners.resorts, { onDate: today() })).find((r) => r.name === "Cove Homestay")!.tier).toBe("verified");
   });
 
   it("suspending a driver from the admin console takes them off duty", async () => {
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");
     await driverOnDuty(t, "driver01");
-    const row = (await admin.query(api.admin.drivers, {})).find((d) => d.username === "driver01")!;
-    await admin.mutation(api.admin.setDriverStatus, { driverId: row._id, status: "suspended" });
+    const row = (await admin.query(api.adminDrivers.drivers, {})).find((d) => d.username === "driver01")!;
+    await admin.mutation(api.adminDrivers.setDriverStatus, { driverId: row._id, status: "suspended" });
     expect(await rideLine(t)).toEqual([]);
   });
 });
@@ -535,7 +535,7 @@ describe("Local admin examples", () => {
 
     // A local backend gives every demo login the shared password.
     const admin = await signInAs(t, "admin", DEMO_PASSWORD);
-    expect(await admin.query(api.admin.reports, {})).toEqual(expect.arrayContaining([
+    expect(await admin.query(api.adminReports.reports, {})).toEqual(expect.arrayContaining([
       expect.objectContaining({ categoryLabel: "Reported Accident", serious: true, driverStatus: "approved" }),
       expect.objectContaining({ category: "overcharging", serious: false, driverStatus: "approved" }),
     ]));
@@ -632,8 +632,8 @@ describe("week-3 review fixes", () => {
     const { offer } = await home(first);
     await first.mutation(api.dispatch.respond, { offerId: offer!.offerId, accept: true });
     const admin = await signInAs(t, "admin");
-    const d1 = (await admin.query(api.admin.drivers, {})).find((d) => d.username === "driver01")!;
-    await admin.mutation(api.admin.setDriverStatus, { driverId: d1._id, status: "suspended" });
+    const d1 = (await admin.query(api.adminDrivers.drivers, {})).find((d) => d.username === "driver01")!;
+    await admin.mutation(api.adminDrivers.setDriverStatus, { driverId: d1._id, status: "suspended" });
     expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ status: "offering" });
     expect((await home(second)).offer?.bookingId).toBe(bookingId);
     const log = await t.run((ctx) => ctx.db.query("auditLog").collect());
@@ -649,8 +649,8 @@ describe("week-3 review fixes", () => {
     for (const i of [0, 1, 2, 0, 1]) await d[i]!.mutation(api.dispatch.respond, { offerId: (await home(d[i]!)).offer!.offerId, accept: false });
     await d[2]!.mutation(api.dispatch.respond, { offerId: (await home(d[2]!)).offer!.offerId, accept: true });
     const admin = await signInAs(t, "admin");
-    const d3 = (await admin.query(api.admin.drivers, {})).find((x) => x.username === "driver03")!;
-    await admin.mutation(api.admin.setDriverStatus, { driverId: d3._id, status: "suspended" });
+    const d3 = (await admin.query(api.adminDrivers.drivers, {})).find((x) => x.username === "driver03")!;
+    await admin.mutation(api.adminDrivers.setDriverStatus, { driverId: d3._id, status: "suspended" });
 
     expect(await tourist.query(api.bookings.get, { bookingId })).toMatchObject({ status: "offering" });
     expect((await home(d[0]!)).offer?.bookingId).toBe(bookingId);
@@ -667,8 +667,8 @@ describe("week-3 review fixes", () => {
     await acceptAndStart(t, driver, tourist, bookingId);
     expect(await tourist.mutation(api.safety.createReport, { bookingId, category: "unsafe_driving", text: "Too fast.", photoId: null })).toEqual({ suspended: false });
     const admin = await signInAs(t, "admin");
-    const [report] = await admin.query(api.admin.reports, {});
-    await admin.mutation(api.admin.setDriverStatus, { driverId: report!.driverId, status: "suspended" });
+    const [report] = await admin.query(api.adminReports.reports, {});
+    await admin.mutation(api.adminDrivers.setDriverStatus, { driverId: report!.driverId, status: "suspended" });
     expect(await driver.query(api.dispatch.driverAccount, {})).toMatchObject({ status: "suspended", finishingTrip: { bookingId } });
     const dispatcher = await signInAs(t, "dispatcher");
     const board = await dispatcher.query(api.dispatch.board, { onDate: today() });
@@ -728,11 +728,11 @@ describe("week-3 second review fixes", () => {
   it("only an applicant can be rejected; an active driver is suspended instead", async () => {
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");
-    const drivers = await admin.query(api.admin.drivers, {});
+    const drivers = await admin.query(api.adminDrivers.drivers, {});
     const active = drivers.find((d) => d.username === "driver01")!;
     const applicant = drivers.find((d) => d.username === "driver16")!;
-    await expect(admin.mutation(api.admin.setDriverStatus, { driverId: active._id, status: "rejected" })).rejects.toThrow(/invalid_status_change/);
-    await admin.mutation(api.admin.setDriverStatus, { driverId: applicant._id, status: "rejected" });
+    await expect(admin.mutation(api.adminDrivers.setDriverStatus, { driverId: active._id, status: "rejected" })).rejects.toThrow(/invalid_status_change/);
+    await admin.mutation(api.adminDrivers.setDriverStatus, { driverId: applicant._id, status: "rejected" });
   });
 
   it("a verified resort with no owner account takes no booking request", async () => {

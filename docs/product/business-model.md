@@ -32,7 +32,7 @@ Fixed tour packages are no longer sold. Each one is a **suggested route**, booke
 
 ## Partner reliability (decided 2026-12-11)
 
-A resort, restaurant or guide who cancels an accepted booking, leaves a request unanswered, or does not fulfil a paid order gets a **strike**. At **3 strikes in 30 days** the admins are alerted to review the partner; the admin pages show each partner's count. An admin can **excuse** a strike with a reason (a storm, an LGU closure): it stops counting and the reason is logged. The customer always gets back everything paid online. Drivers keep their own rule (below).
+A resort, restaurant or guide who cancels an accepted booking, leaves a request unanswered, or does not fulfil a paid order gets a **strike**. At **3 strikes in 30 days** (town settings, changeable by the admin) the admins are alerted to review the partner; the admin pages show each partner's count. An admin can **excuse** a strike with a reason (a storm, an LGU closure): it stops counting and the reason is logged. The customer always gets back everything paid online. Drivers keep their own rule (below).
 
 ## Rides: private charters (decided 2026-12-07)
 

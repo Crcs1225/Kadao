@@ -7,7 +7,7 @@ import { internalMutation, query, type MutationCtx, type QueryCtx } from "./_gen
 import { requirePermission } from "./lib/auth";
 import { chargeWithSplit, refundInFull, refundSentence, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
 import { idempotentMutation } from "./lib/idempotency";
-import { manualPaymentWaiting } from "./lib/manualPayment";
+import { payDeadlinePassed } from "./lib/deadlines";
 import { notifyBooking } from "./lib/notifications";
 import { settingsInForce } from "./lib/tenant";
 
@@ -81,12 +81,8 @@ export const expireUnpaid = internalMutation({
   returns: v.null(),
   handler: async (ctx, { guideBookingId }) => {
     const b = await ctx.db.get("guideBookings", guideBookingId);
-    if (!b || b.status !== "accepted" || b.chargeId || !b.fee || b.payBy === undefined) return null;
-    if (await manualPaymentWaiting(ctx, b._id)) return null;
-    if (Date.now() < b.payBy) {
-      await ctx.scheduler.runAt(b.payBy, internal.guideFees.expireUnpaid, { guideBookingId });
-      return null;
-    }
+    if (!b || b.status !== "accepted" || b.chargeId || !b.fee) return null;
+    if (!(await payDeadlinePassed(ctx, b._id, b.payBy, (at) => ctx.scheduler.runAt(at, internal.guideFees.expireUnpaid, { guideBookingId })))) return null;
     await ctx.db.patch("guideBookings", b._id, { status: "cancelled", closed: { by: "no_payment" } });
     const guide = await ctx.db.get("guides", b.guideId);
     await notifyBooking(ctx, b.tenantId, b.touristId, "Tour cancelled: fee not paid", `Kadao's fee for ${b.date} was not paid in time, so the tour was cancelled. You can ask again.`);

@@ -22,13 +22,13 @@ describe("partner reliability (decided 2026-12-11)", () => {
       await lorna.mutation(api.guides.cancelByGuide, { guideBookingId: id, reason: "Family emergency today." });
     }
     expect(await alerts()).toHaveLength(0);
-    expect((await admin.query(api.admin.guides, { onDate: plusDays(0) })).find((g) => g._id === lornaId)?.recentStrikes).toBe(2);
+    expect((await admin.query(api.adminPartners.guides, { onDate: plusDays(0) })).find((g) => g._id === lornaId)?.recentStrikes).toBe(2);
 
     await t.mutation(internal.guides.closeUnanswered, { guideBookingId: await ask(5) });
     const sent = await alerts();
     expect(sent.length).toBeGreaterThan(0);
     expect(sent[0]!.body).toContain("3 bookings in the last 30 days");
-    expect((await admin.query(api.admin.guides, { onDate: plusDays(0) })).find((g) => g._id === lornaId)?.recentStrikes).toBe(3);
+    expect((await admin.query(api.adminPartners.guides, { onDate: plusDays(0) })).find((g) => g._id === lornaId)?.recentStrikes).toBe(3);
   });
 
   it("a request the tourist withdraws is not held against the guide", async () => {
@@ -50,14 +50,14 @@ describe("partner reliability (decided 2026-12-11)", () => {
     await lorna.mutation(api.guides.respond, { guideBookingId: id, accept: true });
     await lorna.mutation(api.guides.cancelByGuide, { guideBookingId: id, reason: "Typhoon signal no. 2 today." });
 
-    const [strike] = await admin.query(api.reliability.recent, { partnerId: lornaId });
+    const [strike] = (await admin.query(api.reliability.recent, { partnerId: lornaId })).strikes;
     expect(strike).toMatchObject({ what: "Cancelled after accepting", booking: "Guided tour", excused: null });
     await expect(tourist.mutation(api.reliability.excuse, { strikeId: strike!._id, reason: "Typhoon" })).rejects.toThrow(/forbidden/);
     await expect(admin.mutation(api.reliability.excuse, { strikeId: strike!._id, reason: "" })).rejects.toThrow(/invalid_reason/);
     await admin.mutation(api.reliability.excuse, { strikeId: strike!._id, reason: "PAGASA typhoon signal 2" });
 
-    expect((await admin.query(api.admin.guides, { onDate: plusDays(0) })).find((g) => g._id === lornaId)?.recentStrikes).toBe(0);
-    expect((await admin.query(api.reliability.recent, { partnerId: lornaId }))[0]?.excused?.reason).toBe("PAGASA typhoon signal 2");
+    expect((await admin.query(api.adminPartners.guides, { onDate: plusDays(0) })).find((g) => g._id === lornaId)?.recentStrikes).toBe(0);
+    expect((await admin.query(api.reliability.recent, { partnerId: lornaId })).strikes[0]?.excused?.reason).toBe("PAGASA typhoon signal 2");
     expect(await t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).some((a) => a.action === "partner_strike.excused"))).toBe(true);
   });
 });

@@ -94,6 +94,7 @@ export const tenantSettings = v.object({
     inPersonConfirmHours: v.optional(v.number()),
   })),
   stays: v.optional(v.object({ settleDays: v.optional(v.number()), payWithinHours: v.optional(v.number()) })),
+  partners: v.optional(v.object({ alertStrikes: v.optional(v.number()), alertDays: v.optional(v.number()) })),
   guides: v.optional(v.object({ bookAheadDays: v.optional(v.number()), maxGroup: v.optional(v.number()), payWithinHours: v.optional(v.number()), lateCancelGuidePercent: v.optional(v.number()) })),
   refunds: v.optional(v.object({ cashOutsBeforeFlag: v.optional(v.number()) })),
 });

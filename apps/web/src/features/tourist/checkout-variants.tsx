@@ -5,10 +5,11 @@ import type { Id } from "@kadao/backend/dataModel";
 import { useQuery } from "convex/react";
 import { BedDouble, CalendarDays, Users } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
+import { usePayment } from "@kadao/ui/use-payment";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { CheckoutSteps, creditNote, PayMethods, PayPanel, SummaryCard, type PayMethod } from "./checkout-parts";
@@ -16,28 +17,10 @@ import { OrderLines } from "./restaurant-pages";
 import { PageTitle } from "./tourist-ui";
 import { PageLoading } from "@/components/ui/loading";
 
-/** Shared submit state: one payment at a time, demo failure, errors. */
+/** The checkout's pay button (shared with the phone: @kadao/ui/use-payment); `submit(true)` is the demo's failed payment. */
 function usePay(pay: (simulateFailure: boolean) => Promise<{ status: "paid" | "failed" }>, onPaid: () => void) {
-  const [error, setError] = useState<string | null>(null);
-  const [paying, setPaying] = useState(false);
-  const inFlight = useRef(false);
-  const submit = async (simulateFailure = false) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setError(null);
-    setPaying(true);
-    try {
-      const r = await pay(simulateFailure);
-      if (r.status === "failed") setError("Payment did not go through. You were not charged. Try again or use another method.");
-      else onPaid();
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      inFlight.current = false;
-      setPaying(false);
-    }
-  };
-  return { error, paying, submit };
+  const { error, paying, pay: run } = usePayment(errorText);
+  return { error, paying, submit: (simulateFailure = false) => run(() => pay(simulateFailure), onPaid) };
 }
 
 /** Restaurant pre-order: the whole order + Kadao's fee online. Credit can pay only the fee. */

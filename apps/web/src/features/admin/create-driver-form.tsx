@@ -24,7 +24,7 @@ export function CreateDriverForm() {
 }
 
 function DriverAccountDialog({ onClose }: { onClose: () => void }) {
-  const create = useMutation(api.admin.createDriverAccount);
+  const create = useMutation(api.adminDrivers.createDriverAccount);
   const { error, pending, run } = useAction();
   const [created, setCreated] = useState<string | null>(null);
 

@@ -2,7 +2,6 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { PARTNER_STRIKES, partnerNeedsReview } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
 import { useId, useState } from "react";
 
@@ -16,21 +15,22 @@ import { manilaDateTime } from "@/lib/format";
 type PartnerId = Id<"resorts"> | Id<"restaurants"> | Id<"guides">;
 
 /**
- * How often a partner cancelled or did not answer lately (core reliability.ts). Opens the list, where an admin
- * excuses a strike that had a good reason (decided 2026-12-11). Nothing when there were none.
+ * How often a partner cancelled or did not answer lately (lib/reliability.ts, the town's thresholds). Opens the list,
+ * where an admin excuses a strike that had a good reason (decided 2026-12-11). Nothing when there were none.
  */
-export function StrikeNote({ count, partnerId, name }: { count: number; partnerId: PartnerId; name: string }) {
+export function StrikeNote({ partner, partnerId, name }: { partner: { recentStrikes: number; strikesToReview: boolean; strikeDays: number }; partnerId: PartnerId; name: string }) {
+  const count = partner.recentStrikes;
   if (count === 0) return null;
   return (
     <Dialog>
-      <DialogTrigger className={`block text-left text-xs font-semibold underline ${partnerNeedsReview(count) ? "text-danger" : "text-warning"}`}>
-        {count} cancelled or unanswered in {PARTNER_STRIKES.days} days{partnerNeedsReview(count) ? " · review" : ""}
+      <DialogTrigger className={`block text-left text-xs font-semibold underline ${partner.strikesToReview ? "text-danger" : "text-warning"}`}>
+        {count} cancelled or unanswered in {partner.strikeDays} days{partner.strikesToReview ? " · review" : ""}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{name}: strikes</DialogTitle>
           <DialogDescription>
-            Bookings let down in the last {PARTNER_STRIKES.days} days. {PARTNER_STRIKES.alertAt} alert the admins. Excuse one with a good reason (a storm, an LGU closure): it stops counting, and the reason is logged.
+            Bookings let down lately. Excuse one with a good reason (a storm, an LGU closure): it stops counting, and the reason is logged.
           </DialogDescription>
         </DialogHeader>
         <StrikeList partnerId={partnerId} />
@@ -40,11 +40,13 @@ export function StrikeNote({ count, partnerId, name }: { count: number; partnerI
 }
 
 function StrikeList({ partnerId }: { partnerId: PartnerId }) {
-  const rows = useQuery(api.reliability.recent, { partnerId });
-  if (rows === undefined) return <p className="text-sm text-muted"><Spinner /> Loading…</p>;
+  const data = useQuery(api.reliability.recent, { partnerId });
+  if (data === undefined) return <p className="text-sm text-muted"><Spinner /> Loading…</p>;
   return (
+    <>
+    <p className="text-xs text-muted">Last {data.alertDays} days · {data.alertStrikes} alert the admins (town settings).</p>
     <ul className="space-y-3">
-      {rows.map((s) => (
+      {data.strikes.map((s) => (
         <li key={s._id} className="rounded-2xl border border-line p-3 text-sm">
           <p className="font-semibold text-ink">{s.what} · {s.booking}</p>
           <p className="text-xs text-muted">{manilaDateTime(s.at)}</p>
@@ -52,6 +54,7 @@ function StrikeList({ partnerId }: { partnerId: PartnerId }) {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 

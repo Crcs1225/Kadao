@@ -19,9 +19,9 @@ import { Button } from "@/components/ui/button";
 import { StrikeNote } from "./strike-note";
 
 export function ResortsPanel() {
-  const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.resortPage, { onDate: manilaToday() }, { initialNumItems: 10 });
-  const setPermit = useMutation(api.admin.setResortPermit);
-  const assignOwner = useMutation(api.admin.assignResortOwner);
+  const { results: rows, status, loadMore } = usePaginatedQuery(api.adminPartners.resortPage, { onDate: manilaToday() }, { initialNumItems: 10 });
+  const setPermit = useMutation(api.adminPartners.setResortPermit);
+  const assignOwner = useMutation(api.adminPartners.assignResortOwner);
   const [owner, setOwner] = useState<Record<string, string>>({});
   const { error, pending, run } = useAction();
   const [expiry, setExpiry] = useState<Record<string, string>>({});
@@ -45,7 +45,7 @@ export function ResortsPanel() {
                   {r.promos.map((promo) => <li key={promo.id}>{promo.name} · {promo.flatAmount !== undefined ? `\u20b1${(promo.flatAmount / 100).toLocaleString("en-PH")}` : `${promo.percent}%`} off · {promo.from} to {promo.through}</li>)}
                 </ul>}
                 <span className="block text-xs text-muted">{r.permit ? `Permit ${r.permit.status === "on_file" ? "on file" : "in process"}${r.permit.expiresOn ? `, expires ${r.permit.expiresOn}` : ""}` : "No permit information"}</span>
-                <StrikeNote count={r.recentStrikes} partnerId={r._id} name={r.name} />
+                <StrikeNote partner={r} partnerId={r._id} name={r.name} />
               </span>
               <span className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <Input aria-label={`Owner account (email or username) for ${r.name}`} placeholder="Owner's email or username" className="h-8 w-56"

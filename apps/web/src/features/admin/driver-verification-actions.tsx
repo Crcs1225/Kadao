@@ -28,7 +28,7 @@ const iconButton = "grid size-9 shrink-0 place-items-center rounded-lg transitio
 
 export function DriverVerificationActions({ driver }: { driver: Driver }) {
   const dialog = useRef<ModalHandle>(null);
-  const setStatus = useMutation(api.admin.setDriverStatus);
+  const setStatus = useMutation(api.adminDrivers.setDriverStatus);
   const { error, pending, run } = useAction();
   const name = driver.name || driver.username;
 

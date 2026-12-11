@@ -1,10 +1,10 @@
-import { PARTNER_STRIKES } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { mutation, query } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { loadBusiness } from "./lib/payoutAccount";
+import { partnerThresholds } from "./lib/reliability";
 
 const DAY = 86_400_000;
 const TYPE_LABEL = { cancelled: "Cancelled after accepting", no_answer: "Did not answer in time", not_fulfilled: "Paid order not prepared" } as const;
@@ -15,13 +15,14 @@ export const recent = query({
   args: { partnerId: v.union(v.id("resorts"), v.id("restaurants"), v.id("guides")) },
   handler: async (ctx, { partnerId }) => {
     const me = await requirePermission(ctx, "verification:manage");
+    const { alertStrikes, alertDays } = await partnerThresholds(ctx, me.tenantId);
     const rows = await ctx.db.query("partnerStrikes")
-      .withIndex("by_partnerId_and_occurredAt", (q) => q.eq("partner.id", partnerId).gte("occurredAt", Date.now() - PARTNER_STRIKES.days * DAY))
+      .withIndex("by_partnerId_and_occurredAt", (q) => q.eq("partner.id", partnerId).gte("occurredAt", Date.now() - alertDays * DAY))
       .order("desc").take(50);
-    return rows.filter((r) => r.tenantId === me.tenantId).map((r) => ({
+    return { alertStrikes, alertDays, strikes: rows.filter((r) => r.tenantId === me.tenantId).map((r) => ({
       _id: r._id, at: r.occurredAt, what: TYPE_LABEL[r.type], booking: BOOKING_LABEL[r.booking.split(":")[0] ?? ""] ?? "Booking",
       excused: r.excused ? { at: r.excused.at, reason: r.excused.reason } : null,
-    }));
+    })) };
   },
 });
 

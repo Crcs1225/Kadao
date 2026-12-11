@@ -10,6 +10,7 @@ import { requirePermission, requireProfile } from "./lib/auth";
 import { ownResort } from "./lib/stays";
 import { ACCOUNT_CHANGE_HOLD_MS, ACCOUNT_LABEL, BUSINESS_TABLE, asBusiness, changePayoutAccount, loadBusiness, patchBusiness, refOf, type Business, type BusinessDoc, type BusinessRef } from "./lib/payoutAccount";
 import { addNotification } from "./lib/notifications";
+import { payableLabel } from "./lib/payables";
 
 /**
  * P2-15 business payouts and statements (docs/roadmap/phase-2-expand-bolinao.md): restaurants
@@ -97,20 +98,7 @@ async function statementView(ctx: QueryCtx, b: Business) {
 
 /** One statement line: what the charge was, what the restaurant earned on it, any refund owed, its payout. */
 async function lineOf(ctx: QueryCtx, c: Doc<"gatewayCharges">) {
-  let label = "Payment";
-  if (c.subject.kind === "restaurantOrder") {
-    const o = await ctx.db.get("restaurantOrders", c.subject.id);
-    label = o ? `Order ${o.code} · ${o.date}${o.status === "no_show" ? " · no-show" : ""}` : "Order";
-  } else if (c.subject.kind === "stay") {
-    const stay = await ctx.db.get("resortBookings", c.subject.id);
-    label = stay ? `Stay deposit · ${stay.checkIn} to ${stay.checkOut}` : "Stay deposit";
-  } else if (c.subject.kind === "event") {
-    const e = await ctx.db.get("restaurantEvents", c.subject.id);
-    label = e ? `Event deposit · ${e.occasion} · ${e.date}` : "Event deposit";
-  } else if (c.subject.kind === "guide") {
-    const g = await ctx.db.get("guideBookings", c.subject.id);
-    label = g ? `Late-cancelled tour · ${g.date}` : "Late-cancelled tour";
-  }
+  const label = await payableLabel(ctx, c.subject);
   const deducted = (await ctx.db.query("businessDeductions").withIndex("by_chargeId", (q) => q.eq("chargeId", c._id)).take(20)).reduce((s, d) => s + d.amount, 0);
   const payout = c.payoutId ? await ctx.db.get("businessPayouts", c.payoutId) : null;
   return {

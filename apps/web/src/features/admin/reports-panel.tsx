@@ -25,7 +25,7 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<(typeof statuses)[number]>("all");
   const [selectedId, setSelectedId] = useState<AdminReport["_id"] | null>(null);
-  const { results: rows, status: pageStatus, loadMore } = usePaginatedQuery(api.admin.reportPage, {
+  const { results: rows, status: pageStatus, loadMore } = usePaginatedQuery(api.adminReports.reportPage, {
     kind, status: status === "all" ? undefined : status,
     search: search.trim() || undefined,
   }, { initialNumItems: 10 });
@@ -100,8 +100,8 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
 
 
 function SosAlerts() {
-  const alerts = useQuery(api.admin.activeSos, {});
-  const acknowledge = useMutation(api.admin.acknowledgeSos);
+  const alerts = useQuery(api.adminReports.activeSos, {});
+  const acknowledge = useMutation(api.adminReports.acknowledgeSos);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   if (!alerts?.length) return null;
