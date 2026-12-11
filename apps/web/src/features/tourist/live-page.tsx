@@ -16,6 +16,7 @@ import { manilaToday } from "@/lib/format";
 
 import { button, card, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
+import { Button } from "@/components/ui/button";
 
 const LiveMap = dynamic(() => import("@/features/maps/live-map").then((m) => m.LiveMap), { ssr: false, loading: () => <div className="h-72 animate-pulse rounded-2xl bg-primary-soft sm:h-96" /> });
 
@@ -59,13 +60,13 @@ export function LivePage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="inline-flex items-center gap-2 text-sm font-bold text-ink"><Radio size={16} className="text-danger" aria-hidden /> Live</p>
           {me.state === "on" || me.state === "starting" ? (
-            <button type="button" className={button.outline} onClick={me.stop}>
+            <Button type="button" variant="outline" size="lg" onClick={me.stop}>
               <LocateOff size={16} aria-hidden /> {me.state === "starting" ? "Cancel GPS request" : "Stop sharing my location"}
-            </button>
+            </Button>
           ) : (
-            <button type="button" className={button.primary} onClick={me.start}>
+            <Button type="button" size="lg" onClick={me.start}>
               <LocateFixed size={16} aria-hidden /> {sharedRides.length ? "Show me and share with my driver" : "Show my location"}
-            </button>
+            </Button>
           )}
         </div>
         {LOCATION_MESSAGE[me.state] ? <p role="status" className="text-sm text-danger">{LOCATION_MESSAGE[me.state]}</p> : null}

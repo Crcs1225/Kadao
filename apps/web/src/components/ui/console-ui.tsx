@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert as AlertBox, AlertDescription } from "./alert";
 import { Badge } from "./badge";
 import { Card, CardHeader } from "./card";
 
@@ -17,16 +18,10 @@ export function Section({ title, count, action, children, variant }: { title: st
 }
 
 export type Tone = "primary" | "success" | "warning" | "danger" | "neutral";
-const TONE: Record<Tone, string> = {
-  primary: "bg-primary-soft text-primary",
-  success: "bg-success-soft text-success",
-  warning: "bg-warning-soft text-warning",
-  danger: "bg-danger-soft text-danger",
-  neutral: "bg-cream text-muted",
-};
 
+/** A status in Kadao's colors (shadcn/ui Badge). */
 export function Pill({ tone = "neutral", children }: { tone?: Tone; children: React.ReactNode }) {
-  return <Badge className={TONE[tone]}>{children}</Badge>;
+  return <Badge variant={tone} className="whitespace-normal">{children}</Badge>;
 }
 
 export { btn } from "./button-styles";
@@ -43,13 +38,15 @@ export function TableScroll({ children, label }: { children: React.ReactNode; la
   );
 }
 
-export const field = "h-10 w-full rounded-input border border-line bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-primary/20";
+/** The look of a shadcn/ui Input, for the few fields that are not one (file pickers, date inputs styled by the browser). */
+export const field = "min-h-11 w-full rounded-input border border-line bg-white px-3 text-sm outline-none focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-primary/20 md:min-h-10";
 
+/** An error message (shadcn/ui Alert). */
 export function Alert({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className="rounded-input bg-danger-soft p-3 text-sm text-danger">
-      {children}
-    </p>
+    <AlertBox variant="destructive" className="rounded-input px-3 py-3">
+      <AlertDescription>{children}</AlertDescription>
+    </AlertBox>
   );
 }
 

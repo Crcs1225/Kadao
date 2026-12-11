@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- Convex storage links and local file previews, which next/image cannot optimize (same as the menu photos). */
-import { dialogActions, dialogContent } from "@/components/ui/dialog-styles";
+import { dialogActions } from "@/components/ui/dialog-styles";
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
@@ -11,13 +11,19 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 
 import { Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Alert, btn, field, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, Section, TableScroll } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 import { manilaToday, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
 
 import { stayTypes } from "./stay-directory";
 import { selectedPhotos } from "./stay-photos";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Modal, type ModalHandle } from "@/components/ui/modal";
 
 type Dashboard = FunctionReturnType<typeof api.resorts.dashboard>;
 type Room = Dashboard["rooms"][number];
@@ -48,7 +54,7 @@ function OwnerForm({ children, label, save, reset = false, onSuccess, onCancel }
   return (
     <form className="space-y-3" onSubmit={(event) => void submit(event)}>
       <fieldset disabled={busy} className="min-w-0 space-y-3">{children}</fieldset>
-      <div className={dialogActions}>{onCancel && <button type="button" className={btn.outline} disabled={busy} onClick={onCancel}>Cancel</button>}<button type="submit" className={btn.primary} disabled={busy}>{busy ? "Saving..." : label}</button></div>
+      <div className={dialogActions}>{onCancel && <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button>}<Button type="submit" disabled={busy}>{busy ? "Saving..." : label}</Button></div>
       {message && <p className="text-sm text-success" role="status">{message}</p>}
       {error && <Alert>{error}</Alert>}
     </form>
@@ -75,10 +81,10 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
   const [discountType, setDiscountType] = useState<"percent" | "fixed">("percent");
   const [removeError, setRemoveError] = useState("");
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
-  const roomDialog = useRef<HTMLDialogElement>(null);
-  const listingDialog = useRef<HTMLDialogElement>(null);
-  const galleryDialog = useRef<HTMLDialogElement>(null);
-  const promotionDialog = useRef<HTMLDialogElement>(null);
+  const roomDialog = useRef<ModalHandle>(null);
+  const listingDialog = useRef<ModalHandle>(null);
+  const galleryDialog = useRef<ModalHandle>(null);
+  const promotionDialog = useRef<ModalHandle>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   useEffect(() => {
     if (part === "rooms" && window.location.hash === "#add-room") roomDialog.current?.showModal();
@@ -88,25 +94,25 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
   return (
     <div className="grid items-start gap-5 md:grid-cols-2">
       {part === "listing" ? <>
-        <Section variant="admin" title="Property profile" action={<button type="button" className={btn.outline} onClick={() => listingDialog.current?.showModal()}>Edit profile</button>}>
+        <Section variant="admin" title="Property profile" action={<Button type="button" variant="outline" onClick={() => listingDialog.current?.showModal()}>Edit profile</Button>}>
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-bold text-ink">{resort.name}</h2><Badge className="bg-primary-soft text-primary">{stayTypes[resort.stayType as keyof typeof stayTypes] ?? resort.stayType}</Badge></div>
             <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase tracking-wider text-muted">About the property</p><p className="mt-2 whitespace-pre-wrap text-sm text-ink">{resort.description || "Add a description to introduce your property to guests."}</p></div>
           </div>
-          <dialog ref={listingDialog} aria-labelledby="listing-dialog-title" className={`${dialogContent} max-w-xl`}>
+          <Modal title="" ref={listingDialog} labelledBy="listing-dialog-title" className="max-w-xl">
             <div className="mb-6 flex items-center justify-between"><h2 id="listing-dialog-title" className="text-xl font-bold">Edit property profile</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => listingDialog.current?.close()}><X size={20} aria-hidden /></button></div>
             <OwnerForm label="Save listing" onSuccess={() => listingDialog.current?.close()} onCancel={() => listingDialog.current?.close()} save={(data) => saveListing({ stayType: value(data, "type") as keyof typeof stayTypes, name: value(data, "name"), description: value(data, "description") })}>
-              <label className="block text-sm font-bold">Name<input name="name" defaultValue={resort.name} className={`${field} mt-1`} maxLength={120} required /></label>
-              <label className="block text-sm font-bold">Property type<select name="type" defaultValue={resort.stayType} className={`${field} mt-1`}>{Object.entries(stayTypes).map(([type, title]) => <option key={type} value={type}>{title}</option>)}</select></label>
-              <label className="block text-sm font-bold">Description<textarea name="description" defaultValue={resort.description} className={`${field} mt-1 min-h-28 py-2`} maxLength={2000} /></label>
+              <label className="block text-sm font-bold">Name<Input name="name" defaultValue={resort.name} className="mt-1" maxLength={120} required /></label>
+              <label className="block text-sm font-bold">Property type<NativeSelect name="type" defaultValue={resort.stayType} wrapperClassName="mt-1">{Object.entries(stayTypes).map(([type, title]) => <option key={type} value={type}>{title}</option>)}</NativeSelect></label>
+              <label className="block text-sm font-bold">Description<Textarea name="description" defaultValue={resort.description} className="mt-1 min-h-28 py-2" maxLength={2000} /></label>
             </OwnerForm>
-          </dialog>
+          </Modal>
         </Section>
-        <Section variant="admin" title="Property photos" action={<button type="button" className={btn.outline} onClick={() => galleryDialog.current?.showModal()}>Manage photos</button>}>
+        <Section variant="admin" title="Property photos" action={<Button type="button" variant="outline" onClick={() => galleryDialog.current?.showModal()}>Manage photos</Button>}>
           <Badge className="bg-[#BDB2FF]/25 text-[#554398]">{resort.photoCount} {resort.photoCount === 1 ? "photo" : "photos"}</Badge>
           <p className="mt-4 text-sm text-muted">Add property photos and choose a profile image guests will see.</p>
           {resort.gallery?.length > 0 && <div className="mt-4 flex gap-2 overflow-x-auto">{resort.gallery.slice(0, 4).map((photo) => <img loading="lazy" decoding="async" key={photo.id} src={photo.url} alt="Property" className="size-20 shrink-0 rounded-xl object-cover" />)}</div>}
-          <dialog ref={galleryDialog} aria-labelledby="gallery-dialog-title" onClose={() => { setPendingPhotos([]); setProfileError(""); }} className={`${dialogContent} max-w-2xl`}>
+          <Modal title="" ref={galleryDialog} labelledBy="gallery-dialog-title" onClose={() => { setPendingPhotos([]); setProfileError(""); }} className="max-w-2xl">
             <div className="mb-6 flex items-center justify-between"><h2 id="gallery-dialog-title" className="text-xl font-bold">Manage property photos</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => galleryDialog.current?.close()}><X size={20} aria-hidden /></button></div>
             <p className="text-sm text-muted">Select a saved photo as your business profile image. The first gallery photo is your cover.</p>
             {profileError && <Alert>{profileError}</Alert>}
@@ -123,10 +129,10 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
                 {previewUrls.length > 0 && <div className="grid grid-cols-3 gap-2">{previewUrls.map((url, index) => <img loading="lazy" decoding="async" key={url} src={url} alt={`Selected photo ${index + 1}`} className="aspect-square w-full rounded-xl object-cover" />)}</div>}
               </OwnerForm>
             </div>
-          </dialog>
+          </Modal>
         </Section>
       </> : null}
-      {part === "rooms" ? <Section variant="admin" title="Room offers & inventory" action={<button id="add-room" type="button" className={btn.primary} onClick={() => { setEditingRoom(null); roomDialog.current?.showModal(); }}><Plus size={16} className="inline" aria-hidden /> Add room type</button>}>
+      {part === "rooms" ? <Section variant="admin" title="Room offers & inventory" action={<Button id="add-room" type="button" onClick={() => { setEditingRoom(null); roomDialog.current?.showModal(); }}><Plus size={16} className="inline" aria-hidden /> Add room type</Button>}>
         <ul className="divide-y divide-line">
           {rooms.map((room) => <li key={room._id} className="flex flex-wrap items-start justify-between gap-4 py-5">
             <div className="min-w-0 flex-1 space-y-2.5">
@@ -137,37 +143,37 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
                 <Badge className="bg-[#FFD6E0]/60 text-[#9b3658]">{pesoExact(room.nightlyRate)} / night</Badge>
               </div>
             </div>
-            <button type="button" className={btn.outline} aria-label={`Edit ${room.name}`} onClick={() => { setEditingRoom(room); roomDialog.current?.showModal(); }}>Edit</button>
+            <Button type="button" variant="outline" aria-label={`Edit ${room.name}`} onClick={() => { setEditingRoom(room); roomDialog.current?.showModal(); }}>Edit</Button>
           </li>)}
         </ul>
         {!rooms.length && <p className="text-sm text-muted">Add your first room type.</p>}
-        <dialog ref={roomDialog} onClose={() => setEditingRoom(null)} aria-labelledby="room-dialog-title" className={`${dialogContent} max-w-2xl`}>
+        <Modal title="" ref={roomDialog} onClose={() => setEditingRoom(null)} labelledBy="room-dialog-title" className="max-w-2xl">
           <div className="mb-6 flex items-center justify-between gap-4">
             <h2 id="room-dialog-title" className="text-xl font-bold">{editingRoom ? "Edit room type" : "Add room type"}</h2>
             <button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => roomDialog.current?.close()}><X size={20} aria-hidden /></button>
           </div>
           <RoomEditor key={editingRoom?._id ?? "new"} room={editingRoom ?? undefined} onDone={() => roomDialog.current?.close()} />
-        </dialog>
+        </Modal>
       </Section> : null}
-      {part === "rooms" ? <Section variant="admin" title="Stay promotions" action={<button type="button" className={btn.primary} onClick={() => { setDiscountType("percent"); setPromotionFormKey((key) => key + 1); promotionDialog.current?.showModal(); }}><Plus size={16} className="inline" aria-hidden /> New promotion</button>}>
+      {part === "rooms" ? <Section variant="admin" title="Stay promotions" action={<Button type="button" onClick={() => { setDiscountType("percent"); setPromotionFormKey((key) => key + 1); promotionDialog.current?.showModal(); }}><Plus size={16} className="inline" aria-hidden /> New promotion</Button>}>
         <p className="mb-4 text-sm text-muted">Guests can choose one eligible promotion per stay and use each promotion once per account. All nights must fall within the promotion dates.</p>
         {removeError && <Alert>{removeError}</Alert>}
         {resort.promos.length ? <TableScroll label="Stay promotions">
-          <table className="w-full min-w-[620px] text-left text-sm">
-            <thead className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted"><tr><th className="px-3 py-3">Promotion</th><th className="px-3 py-3">Discount</th><th className="px-3 py-3">Room type</th><th className="px-3 py-3">Dates</th><th className="px-3 py-3"><span className="sr-only">Actions</span></th></tr></thead>
-            <tbody className="divide-y divide-line">{resort.promos.map((promo) => <tr key={promo.id}>
-              <td className="px-3 py-4 font-bold text-ink">{promo.name}</td>
-              <td className="px-3 py-4"><Badge className="bg-primary-soft text-primary">{promo.flatAmount !== undefined ? pesoExact(promo.flatAmount) : `${promo.percent}%`} off</Badge></td>
-              <td className="px-3 py-4 text-muted">{promo.roomId ? rooms.find((room) => room._id === promo.roomId)?.name ?? "Room unavailable" : "All room types"}</td>
-              <td className="whitespace-nowrap px-3 py-4 text-muted">{promo.from} to {promo.through}</td>
-              <td className="px-3 py-4"><button type="button" aria-label={`Remove ${promo.name}`} className={btn.outline} disabled={deleting !== null} onClick={() => {
+          <Table className="w-full min-w-[620px] text-left text-sm">
+            <TableHeader className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted"><TableRow><TableHead className="px-3 py-3">Promotion</TableHead><TableHead className="px-3 py-3">Discount</TableHead><TableHead className="px-3 py-3">Room type</TableHead><TableHead className="px-3 py-3">Dates</TableHead><TableHead className="px-3 py-3"><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+            <TableBody className="divide-y divide-line">{resort.promos.map((promo) => <TableRow key={promo.id}>
+              <TableCell className="px-3 py-4 font-bold text-ink">{promo.name}</TableCell>
+              <TableCell className="px-3 py-4"><Badge className="bg-primary-soft text-primary">{promo.flatAmount !== undefined ? pesoExact(promo.flatAmount) : `${promo.percent}%`} off</Badge></TableCell>
+              <TableCell className="px-3 py-4 text-muted">{promo.roomId ? rooms.find((room) => room._id === promo.roomId)?.name ?? "Room unavailable" : "All room types"}</TableCell>
+              <TableCell className="whitespace-nowrap px-3 py-4 text-muted">{promo.from} to {promo.through}</TableCell>
+              <TableCell className="px-3 py-4"><Button type="button" aria-label={`Remove ${promo.name}`} variant="outline" disabled={deleting !== null} onClick={() => {
                 setDeleting(promo.id); setRemoveError("");
                 void removePromo({ id: promo.id }).catch((failure) => setRemoveError(errorText(failure))).finally(() => setDeleting(null));
-              }}>{deleting === promo.id ? "Removing..." : "Remove"}</button></td>
-            </tr>)}</tbody>
-          </table>
+              }}>{deleting === promo.id ? "Removing..." : "Remove"}</Button></TableCell>
+            </TableRow>)}</TableBody>
+          </Table>
         </TableScroll> : <p className="rounded-2xl bg-slate-50 p-5 text-sm text-muted">No promotions yet.</p>}
-        <dialog ref={promotionDialog} aria-labelledby="promotion-dialog-title" className={`${dialogContent} max-w-xl`}>
+        <Modal title="" ref={promotionDialog} labelledBy="promotion-dialog-title" className="max-w-xl">
           <div className="mb-6 flex items-center justify-between gap-4"><h2 id="promotion-dialog-title" className="text-xl font-bold">New promotion</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => promotionDialog.current?.close()}><X size={20} aria-hidden /></button></div>
         <OwnerForm key={promotionFormKey} label="Add promotion" reset onSuccess={() => promotionDialog.current?.close()} onCancel={() => promotionDialog.current?.close()} save={(data) => addPromo({
           name: value(data, "name"),
@@ -176,16 +182,16 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
           ...(value(data, "roomId") ? { roomId: value(data, "roomId") as Id<"rooms"> } : {}),
           from: value(data, "from"), through: value(data, "through"),
         })}>
-          <label className="block text-sm font-bold">Promotion name<input name="name" className={field} maxLength={100} required /></label>
-          <label className="block text-sm font-bold">Discount type<select value={discountType} onChange={(event) => setDiscountType(event.target.value as "percent" | "fixed")} className={field}><option value="percent">Percentage</option><option value="fixed">Fixed amount per stay</option></select></label>
-          <label className="block text-sm font-bold">{discountType === "percent" ? "Percent off" : "Amount off (PHP)"}<input name="discount" type="number" className={field} min={discountType === "percent" ? "1" : "0.01"} max={discountType === "percent" ? "100" : "500000"} step={discountType === "percent" ? "1" : "0.01"} required /></label>
-          <label className="block text-sm font-bold">Applies to<select name="roomId" className={field}><option value="">All room types</option>{rooms.map((room) => <option key={room._id} value={room._id}>{room.name}</option>)}</select></label>
+          <label className="block text-sm font-bold">Promotion name<Input name="name" maxLength={100} required /></label>
+          <label className="block text-sm font-bold">Discount type<NativeSelect value={discountType} onChange={(event) => setDiscountType(event.target.value as "percent" | "fixed")} ><option value="percent">Percentage</option><option value="fixed">Fixed amount per stay</option></NativeSelect></label>
+          <label className="block text-sm font-bold">{discountType === "percent" ? "Percent off" : "Amount off (PHP)"}<Input name="discount" type="number" min={discountType === "percent" ? "1" : "0.01"} max={discountType === "percent" ? "100" : "500000"} step={discountType === "percent" ? "1" : "0.01"} required /></label>
+          <label className="block text-sm font-bold">Applies to<NativeSelect name="roomId" ><option value="">All room types</option>{rooms.map((room) => <option key={room._id} value={room._id}>{room.name}</option>)}</NativeSelect></label>
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="block text-sm font-bold">First night<input name="from" type="date" className={field} min={manilaToday()} required /></label>
-            <label className="block text-sm font-bold">Last night<input name="through" type="date" className={field} min={manilaToday()} required /></label>
+            <label className="block text-sm font-bold">First night<Input name="from" type="date" min={manilaToday()} required /></label>
+            <label className="block text-sm font-bold">Last night<Input name="through" type="date" min={manilaToday()} required /></label>
           </div>
         </OwnerForm>
-        </dialog>
+        </Modal>
       </Section> : null}
     </div>
   );
@@ -222,19 +228,19 @@ function RoomEditor({ room, onDone }: { room?: Room; onDone: () => void }) {
   return (
     <form onSubmit={(event) => void submit(event)} className="space-y-4">
       <fieldset disabled={busy} className="space-y-4">
-        <label className="block text-sm font-bold">Room name<input name="name" className={`${field} mt-1`} defaultValue={room?.name} maxLength={100} required /></label>
-        <label className="block text-sm font-bold">Description<textarea name="description" className={`${field} mt-1 min-h-24 py-2`} defaultValue={room?.description} maxLength={1000} /></label>
+        <label className="block text-sm font-bold">Room name<Input name="name" className="mt-1" defaultValue={room?.name} maxLength={100} required /></label>
+        <label className="block text-sm font-bold">Description<Textarea name="description" className="mt-1 min-h-24 py-2" defaultValue={room?.description} maxLength={1000} /></label>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-bold">Nightly rate (PHP)<input name="rate" className={`${field} mt-1`} type="number" min="0" max="500000" step="0.01" defaultValue={room ? room.nightlyRate / 100 : ""} required /></label>
-          <label className="block text-sm font-bold">Guests per room<input name="capacity" className={`${field} mt-1`} type="number" min="1" max="50" defaultValue={room?.capacity ?? 1} required /></label>
+          <label className="block text-sm font-bold">Nightly rate (PHP)<Input name="rate" className="mt-1" type="number" min="0" max="500000" step="0.01" defaultValue={room ? room.nightlyRate / 100 : ""} required /></label>
+          <label className="block text-sm font-bold">Guests per room<Input name="capacity" className="mt-1" type="number" min="1" max="50" defaultValue={room?.capacity ?? 1} required /></label>
         </div>
-        <label className="block text-sm font-bold">Number of rooms<input name="units" className={`${field} mt-1`} type="number" min="1" max="50" defaultValue={room?.units ?? 1} required /></label>
+        <label className="block text-sm font-bold">Number of rooms<Input name="units" className="mt-1" type="number" min="1" max="50" defaultValue={room?.units ?? 1} required /></label>
         {room?.photos?.length ? <div className="flex flex-wrap gap-2">{room.photos.map((photo) => <img loading="lazy" decoding="async" key={photo} src={photo} alt={room.name} className="size-20 rounded-xl object-cover" />)}</div> : null}
         <label className="block text-sm font-bold">Room photos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple className="mt-2 block w-full text-sm font-normal" /></label>
         <p className="text-xs text-muted">Choose up to four JPEG, PNG or WebP photos under 900 KB each. New photos replace existing photos.</p>
       </fieldset>
       {error && <Alert>{error}</Alert>}
-      <div className={dialogActions}><button type="button" className={btn.outline} disabled={busy} onClick={onDone}>Cancel</button><button type="submit" className={btn.primary} disabled={busy}>{busy ? "Saving..." : room ? "Save changes" : "Add room"}</button></div>
+      <div className={dialogActions}><Button type="button" variant="outline" disabled={busy} onClick={onDone}>Cancel</Button><Button type="submit" disabled={busy}>{busy ? "Saving..." : room ? "Save changes" : "Add room"}</Button></div>
     </form>
   );
 }

@@ -4,10 +4,13 @@ import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 import { useState } from "react";
 
-import { btn, field, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Pill, Section, TableScroll } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { downloadText, toCsv } from "@/lib/csv";
 import { manilaToday, pesoExact } from "@/lib/format";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const RESULT = { met: { tone: "success", label: "Met" }, missed: { tone: "danger", label: "Missed" }, no_data: { tone: "neutral", label: "No data" } } as const;
 const DAY = 86_400_000;
@@ -46,13 +49,13 @@ export function WeeklyReport() {
       <Section variant="admin" title="Weekly pilot report">
         <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
           <label className="text-sm font-semibold">Week (Monday to Sunday)
-            <select className={`${field} mt-1 h-10`} value={weekStart} onChange={(e) => setWeekStart(e.target.value)}>
+            <NativeSelect wrapperClassName="mt-1" className="h-10" value={weekStart} onChange={(e) => setWeekStart(e.target.value)}>
               {weeks.map((w) => <option key={w} value={w}>{fmt(w)}</option>)}
-            </select>
+            </NativeSelect>
           </label>
           <span className="flex gap-2">
-            <button type="button" className={btn.outline} disabled={!r} onClick={exportCsv}>Download CSV</button>
-            <button type="button" className={btn.outline} onClick={() => window.print()}>Print</button>
+            <Button type="button" variant="outline" disabled={!r} onClick={exportCsv}>Download CSV</Button>
+            <Button type="button" variant="outline" onClick={() => window.print()}>Print</Button>
           </span>
         </div>
         {r === undefined ? <PageLoading /> : (
@@ -60,19 +63,19 @@ export function WeeklyReport() {
             <p className="mt-4 text-sm text-muted">{fmt(r.weekStart)} to {fmt(r.weekEnd)}. Trips count in the week they ended. Targets are the Gate 1 targets in the roadmap.</p>
             {r.truncated ? <p className="mt-2 text-sm text-warning">Very busy week: some counts may be incomplete.</p> : null}
             <TableScroll label="Gate 1 measures">
-              <table className="mt-4 w-full min-w-[36rem] text-left text-sm">
-                <thead className="text-xs uppercase text-muted"><tr><th className="py-2">Measure</th><th>This week</th><th>Target</th><th>Result</th></tr></thead>
-                <tbody className="divide-y divide-line">
+              <Table className="mt-4 w-full min-w-[36rem] text-left text-sm">
+                <TableHeader className="text-xs uppercase text-muted"><TableRow><TableHead className="py-2">Measure</TableHead><TableHead>This week</TableHead><TableHead>Target</TableHead><TableHead>Result</TableHead></TableRow></TableHeader>
+                <TableBody className="divide-y divide-line">
                   {r.gate1.map((g) => (
-                    <tr key={g.id} className="align-top">
-                      <td className="py-2"><span className="font-semibold">{g.label}</span><span className="block text-xs text-muted">{g.detail}</span></td>
-                      <td className="font-bold tabular-nums">{g.value === null ? "—" : `${g.value}${g.unit === "%" ? "%" : g.unit ? ` ${g.unit}` : ""}`}</td>
-                      <td>{g.target}</td>
-                      <td><Pill tone={RESULT[g.result].tone}>{RESULT[g.result].label}</Pill></td>
-                    </tr>
+                    <TableRow key={g.id} className="align-top">
+                      <TableCell className="py-2"><span className="font-semibold">{g.label}</span><span className="block text-xs text-muted">{g.detail}</span></TableCell>
+                      <TableCell className="font-bold tabular-nums">{g.value === null ? "—" : `${g.value}${g.unit === "%" ? "%" : g.unit ? ` ${g.unit}` : ""}`}</TableCell>
+                      <TableCell>{g.target}</TableCell>
+                      <TableCell><Pill tone={RESULT[g.result].tone}>{RESULT[g.result].label}</Pill></TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </TableScroll>
           </>
         )}

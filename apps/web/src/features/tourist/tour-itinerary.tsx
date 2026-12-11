@@ -10,8 +10,9 @@ import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { pesoExact } from "@/lib/format";
 
 import { TourStopPhotos } from "./tour-stop-photos";
-import { button, card } from "./tourist-ui";
+import { card } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
+import { Button } from "@/components/ui/button";
 
 const ItineraryMap = dynamic(() => import("./ride-place-map").then((module) => module.RidePlaceMap), {
   ssr: false,
@@ -36,10 +37,10 @@ export function TourItinerary({ stops, names }: { stops: string[]; names: string
     <section className={`${card} space-y-4`} aria-labelledby="tour-itinerary">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="tour-itinerary" className="text-xl font-extrabold">Itinerary</h2>
-        <button type="button" className={button.outline} aria-expanded={showMap} aria-controls="tour-stop-map"
+        <Button type="button" variant="outline" size="lg" aria-expanded={showMap} aria-controls="tour-stop-map"
           onClick={() => { setFocusedStop(undefined); setShowMap((visible) => !visible); }}>
           <MapPin size={16} aria-hidden /> {showMap ? "Hide map" : "View stop map"}
-        </button>
+        </Button>
       </div>
       <ol className="divide-y divide-line">
         {stops.map((slug, index) => {

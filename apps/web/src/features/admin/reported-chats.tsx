@@ -6,11 +6,14 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
-import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type Opened = FunctionReturnType<typeof api.chat.readReported>;
 const KIND = { ride: "Ride", stay: "Stay", order: "Order", event: "Event" } as const;
@@ -24,7 +27,7 @@ export function ReportedChats() {
   const reports = usePaginatedQuery(api.chat.reportsPage, { status }, { initialNumItems: 10 });
   return (
     <Section variant="admin" title="Reported chats" count={status === "open" ? reports.results.length : undefined}
-      action={<select aria-label="Show" className={`${field} w-auto`} value={status} onChange={(e) => setStatus(e.target.value as "open" | "closed")}><option value="open">Open</option><option value="closed">Closed</option></select>}>
+      action={<NativeSelect aria-label="Show" wrapperClassName="w-auto" value={status} onChange={(e) => setStatus(e.target.value as "open" | "closed")}><option value="open">Open</option><option value="closed">Closed</option></NativeSelect>}>
       {reports.status === "LoadingFirstPage" ? <p className="text-sm text-muted">Loading…</p> : reports.results.length === 0 ? <p className="text-sm text-muted">No reported chats.</p> : (
         <ul className="space-y-4">{reports.results.map((r) => <ReportRow key={r._id} r={r} />)}</ul>
       )}
@@ -68,12 +71,12 @@ function ReportRow({ r }: { r: Row }) {
           ))}
         </ol>
       ) : (
-        <button type="button" className={btn.outline} disabled={busy} onClick={() => run(async () => setOpened(await read({ reportId: r._id as Id<"chatReports"> })))}>Open chat (logged)</button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => run(async () => setOpened(await read({ reportId: r._id as Id<"chatReports"> })))}>Open chat (logged)</Button>
       )}
       {r.resolution === null ? (
         <div className="flex flex-wrap gap-2">
-          <input className={`${field} min-w-64 flex-1`} maxLength={500} value={resolution} onChange={(e) => setResolution(e.target.value)} placeholder="What you did (e.g. warned the driver)" aria-label="Resolution" />
-          <button type="button" className={btn.primary} disabled={busy || resolution.trim().length < 3} onClick={() => run(() => close({ reportId: r._id as Id<"chatReports">, resolution }))}>Close report</button>
+          <Input className="min-w-64 flex-1" maxLength={500} value={resolution} onChange={(e) => setResolution(e.target.value)} placeholder="What you did (e.g. warned the driver)" aria-label="Resolution" />
+          <Button type="button" disabled={busy || resolution.trim().length < 3} onClick={() => run(() => close({ reportId: r._id as Id<"chatReports">, resolution }))}>Close report</Button>
         </div>
       ) : null}
     </li>

@@ -5,11 +5,15 @@ import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
-import { Alert, btn, field, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, Pill, Section, TableScroll } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { manilaDate, manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { useAction } from "./use-action";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 type Method = "cash" | "gcash" | "maya" | "bank";
 const ACCOUNT_LABEL = { gcash: "GCash", maya: "Maya", bank: "Bank" } as const;
@@ -45,26 +49,26 @@ export function DriverFeeShares() {
       {done ? <p role="status" className="mb-3 text-sm font-semibold text-success">{done}</p> : null}
       {rows.length === 0 ? <p className="text-sm text-muted">No driver has earnings yet.</p> : (
         <TableScroll label="Driver weekly pay">
-          <table className="w-full min-w-[46rem] text-left text-sm">
-            <thead className="text-xs uppercase text-muted">
-              <tr><th className="py-2">Driver</th><th className="text-right">Due now</th><th className="text-right">Next payday</th><th>Send to</th><th>Last payment</th><th /></tr>
-            </thead>
-            <tbody className="divide-y divide-line">
+          <Table className="w-full min-w-[46rem] text-left text-sm">
+            <TableHeader className="text-xs uppercase text-muted">
+              <TableRow><TableHead className="py-2">Driver</TableHead><TableHead className="text-right">Due now</TableHead><TableHead className="text-right">Next payday</TableHead><TableHead>Send to</TableHead><TableHead>Last payment</TableHead><TableHead /></TableRow>
+            </TableHeader>
+            <TableBody className="divide-y divide-line">
               {rows.map((r) => {
                 const onHold = r.accountOnHoldUntil !== null;
                 return (
-                  <tr key={r.driverId} className="align-top">
-                    <td className="py-2"><span className="font-semibold">{r.name}</span> <span className="text-xs text-muted">{r.plate} · license {r.licenseNo || "—"}</span>
+                  <TableRow key={r.driverId} className="align-top">
+                    <TableCell className="py-2"><span className="font-semibold">{r.name}</span> <span className="text-xs text-muted">{r.plate} · license {r.licenseNo || "—"}</span>
                       {r.status !== "approved" ? <span className="ml-1"><Pill>{r.status}</Pill></span> : null}
-                    </td>
-                    <td className="text-right font-bold tabular-nums">{pesoExact(r.due)}<span className="block text-xs font-normal text-muted">{r.dueTrips} trip{r.dueTrips === 1 ? "" : "s"}</span></td>
-                    <td className="text-right tabular-nums text-muted">{pesoExact(r.upcoming)}</td>
-                    <td className="text-xs">
+                    </TableCell>
+                    <TableCell className="text-right font-bold tabular-nums">{pesoExact(r.due)}<span className="block text-xs font-normal text-muted">{r.dueTrips} trip{r.dueTrips === 1 ? "" : "s"}</span></TableCell>
+                    <TableCell className="text-right tabular-nums text-muted">{pesoExact(r.upcoming)}</TableCell>
+                    <TableCell className="text-xs">
                       {r.account ? <><span className="font-semibold">{ACCOUNT_LABEL[r.account.method]}</span> {r.account.accountNumber}<span className="block text-muted">{r.account.accountName}</span></> : <span className="text-muted">No account yet: pay in cash</span>}
                       {onHold ? <span className="mt-1 block"><Pill tone="warning">Changed: on hold until {manilaDateTime(r.accountOnHoldUntil!)}</Pill></span> : null}
-                    </td>
-                    <td className="text-xs text-muted">{r.last ? `${pesoExact(r.last.amount)} · ${r.last.method} · ${r.last.reference} · ${manilaDateTime(r.last.at)}` : "—"}</td>
-                    <td>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted">{r.last ? `${pesoExact(r.last.amount)} · ${r.last.method} · ${r.last.reference} · ${manilaDateTime(r.last.at)}` : "—"}</TableCell>
+                    <TableCell>
                       {open === r.driverId ? (
                         <form className="grid gap-2" onSubmit={(e) => {
                           e.preventDefault();
@@ -75,28 +79,28 @@ export function DriverFeeShares() {
                             setReference("");
                           });
                         }}>
-                          <select aria-label="How it was paid" className={`${field} h-9`} value={method} onChange={(e) => setMethod(e.target.value as Method)}>
+                          <NativeSelect aria-label="How it was paid" className="h-9" value={method} onChange={(e) => setMethod(e.target.value as Method)}>
                             <option value="cash">Cash</option>
                             {r.account && !onHold ? <option value={r.account.method}>{ACCOUNT_LABEL[r.account.method]} {r.account.accountNumber}</option> : null}
-                          </select>
-                          <input aria-label="Reference" className={`${field} h-9`} placeholder="Reference or receipt no." value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} />
+                          </NativeSelect>
+                          <Input aria-label="Reference" className="h-9" placeholder="Reference or receipt no." value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} />
                           <span className="flex gap-2">
-                            <button type="submit" className={btn.primary} disabled={pending || reference.trim().length < 3}>{pending ? "Saving…" : `Record ${pesoExact(r.due)}`}</button>
-                            <button type="button" className={btn.outline} onClick={() => setOpen(null)}>Cancel</button>
+                            <Button type="submit" disabled={pending || reference.trim().length < 3}>{pending ? "Saving…" : `Record ${pesoExact(r.due)}`}</Button>
+                            <Button type="button" variant="outline" onClick={() => setOpen(null)}>Cancel</Button>
                           </span>
                         </form>
                       ) : (
-                        <button type="button" className={btn.outline} disabled={r.due <= 0} onClick={() => {
+                        <Button type="button" variant="outline" disabled={r.due <= 0} onClick={() => {
                           setOpen(r.driverId); setDone(null);
                           setMethod(r.account && !onHold ? r.account.method : "cash");
-                        }}>Record payment</button>
+                        }}>Record payment</Button>
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </TableScroll>
       )}
     </Section>

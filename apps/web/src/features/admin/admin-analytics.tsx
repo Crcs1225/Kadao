@@ -4,13 +4,13 @@ import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 import { useState } from "react";
 
-import { btn } from "@/components/ui/console-ui";
 import { DashboardMetric } from "@/components/ui/dashboard";
 import { manilaToday } from "@/lib/format";
 
 import { BarChart, BookingTrend, ChartCard, count, DonutChart, ProgressRate } from "./analytics-charts";
 import { SalesOverview } from "./sales-overview";
 import { Loading } from "@/components/ui/loading";
+import { Button } from "@/components/ui/button";
 
 const ranges = [7, 30] as const;
 const labels: Record<string, string> = { pending_payment: "Awaiting payment", in_progress: "In progress", no_show: "No-show", urgentOpen: "Urgent and open", expired: "Expired or closed" };
@@ -33,8 +33,8 @@ export function AdminAnalytics() {
         <p className="text-sm text-muted">Activity by creation date, Manila time. Verification reflects current status.</p>
         <div role="group" aria-label="Reporting period" className="flex flex-wrap gap-2">
           {ranges.map((range) => (
-            <button key={range} type="button" aria-pressed={range === days} className={range === days ? btn.primary : btn.outline}
-              onClick={() => setDays(range)}>Last {range} days</button>
+            <Button key={range} type="button" aria-pressed={range === days} variant={range === days ? "default" : "outline"}
+              onClick={() => setDays(range)}>Last {range} days</Button>
           ))}
         </div>
       </div>

@@ -6,7 +6,7 @@ import { Download, ReceiptText, Search } from "lucide-react";
 import { useState } from "react";
 
 import { Card } from "@/components/ui/card";
-import { Alert, btn, Pill, type Tone } from "@/components/ui/console-ui";
+import { Alert, Pill, type Tone } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
 import { downloadText, toCsv } from "@/lib/csv";
 import { errorText } from "@/lib/errors";
@@ -15,6 +15,8 @@ import { manilaDateTime, peso } from "@/lib/format";
 import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminControl, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { SALES_RANGES, SalesOverview, type SalesRange } from "./sales-overview";
+import { Button } from "@/components/ui/button";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const METHODS = [
   { value: "", label: "All" },
@@ -106,9 +108,9 @@ function Transactions() {
       <div className="space-y-5 border-b border-line px-5 py-6 sm:px-8">
         <DashboardHeading title="Transactions" icon={<ReceiptText className="text-primary" aria-hidden="true" />}
           action={
-            <button type="button" className={`${btn.outline} inline-flex items-center gap-2`} disabled={exporting || rangeInvalid} onClick={() => void exportCsv()}>
+            <Button type="button" variant="outline" className="inline-flex items-center gap-2" disabled={exporting || rangeInvalid} onClick={() => void exportCsv()}>
               <Download size={16} aria-hidden /> {exporting ? "Preparing…" : "Export CSV"}
-            </button>
+            </Button>
           } />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Payment method" className="flex flex-wrap gap-2">
@@ -143,44 +145,44 @@ function Transactions() {
       </div>
 
       <AdminTable label="Transactions" className="min-w-[56rem]">
-        <thead className={adminTableHeader}>
-          <tr>
-            <th scope="col" className="px-5 py-4 sm:px-8">When (Manila)</th>
-            <th scope="col" className="px-4 py-4">Customer</th>
-            <th scope="col" className="px-4 py-4">Booking</th>
-            <th scope="col" className="px-4 py-4">Method</th>
-            <th scope="col" className="px-4 py-4 text-right">Fee</th>
-            <th scope="col" className="px-4 py-4">Outcome</th>
-            <th scope="col" className="px-5 py-4 text-right sm:px-8">Kadao revenue</th>
-          </tr>
-        </thead>
-        <tbody className={adminTableRows}>
+        <TableHeader className={adminTableHeader}>
+          <TableRow>
+            <TableHead scope="col" className="px-5 py-4 sm:px-8">When (Manila)</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Customer</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Booking</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Method</TableHead>
+            <TableHead scope="col" className="px-4 py-4 text-right">Fee</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Outcome</TableHead>
+            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Kadao revenue</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className={adminTableRows}>
           {rows.map((r) => (
-            <tr key={r._id} className="hover:bg-slate-50">
-              <td className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{manilaDateTime(r.at)}</td>
-              <td className="px-4 py-4 font-semibold text-ink">{r.customer}</td>
-              <td className="px-4 py-4">
+            <TableRow key={r._id} className="hover:bg-slate-50">
+              <TableCell className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{manilaDateTime(r.at)}</TableCell>
+              <TableCell className="px-4 py-4 font-semibold text-ink">{r.customer}</TableCell>
+              <TableCell className="px-4 py-4">
                 <p className="text-ink">{r.item}</p>
                 <p className="text-xs capitalize text-muted">{r.kind ?? "—"}{r.bookingStatus ? ` · ${r.bookingStatus.replace("_", " ")}` : ""}</p>
-              </td>
-              <td className="px-4 py-4">
+              </TableCell>
+              <TableCell className="px-4 py-4">
                 <p className="text-ink">{METHOD_LABEL[r.method]}</p>
                 <p className="font-mono text-[11px] text-muted" title="Payment reference (shortened)">{r.reference}</p>
-              </td>
-              <td className="px-4 py-4 text-right tabular-nums">
+              </TableCell>
+              <TableCell className="px-4 py-4 text-right tabular-nums">
                 <p className="font-bold text-ink">{peso(r.fee)}</p>
                 {r.creditApplied > 0 ? <p className="text-xs text-muted">{peso(r.creditApplied)} credit</p> : null}
-              </td>
-              <td className="px-4 py-4"><Pill tone={STATE[r.state]?.tone ?? "neutral"}>{STATE[r.state]?.label ?? r.state}</Pill></td>
-              <td className="px-5 py-4 text-right font-semibold tabular-nums sm:px-8">{r.revenue ? peso(r.revenue) : "—"}</td>
-            </tr>
+              </TableCell>
+              <TableCell className="px-4 py-4"><Pill tone={STATE[r.state]?.tone ?? "neutral"}>{STATE[r.state]?.label ?? r.state}</Pill></TableCell>
+              <TableCell className="px-5 py-4 text-right font-semibold tabular-nums sm:px-8">{r.revenue ? peso(r.revenue) : "—"}</TableCell>
+            </TableRow>
           ))}
           {!rows.length ? (
-            <tr><td colSpan={7} className="px-5 py-8 text-sm text-muted sm:px-8">
+            <TableRow><TableCell colSpan={7} className="px-5 py-8 text-sm text-muted sm:px-8">
               {pageStatus === "LoadingFirstPage" ? "Loading transactions…" : pageStatus === "Exhausted" ? (search || method || narrowed ? "No payments match these filters." : "No payments yet.") : "No matches in the payments checked so far."}
-            </td></tr>
+            </TableCell></TableRow>
           ) : null}
-        </tbody>
+        </TableBody>
       </AdminTable>
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="transactions" searching={Boolean(search.trim())} />
     </Card>

@@ -12,8 +12,10 @@ import { AccountSettings } from "@/features/auth/account-settings";
 import { errorText } from "@/lib/errors";
 
 import { DeleteAccount, DownloadMyData } from "./delete-account";
-import { button, ErrorNote, input, PageTitle } from "./tourist-ui";
+import { ErrorNote, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 type Details = NonNullable<FunctionReturnType<typeof api.me.details>>;
 
@@ -61,7 +63,7 @@ function DetailsForm({ d }: { d: Details }) {
   const [saving, setSaving] = useState(false);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => { setForm({ ...form, [k]: e.target.value }); setMessage(null); };
   const field = (k: keyof typeof form, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <label className="block text-sm font-semibold text-ink">{label}<input className={`${input} mt-1.5`} value={form[k]} onChange={set(k)} {...props} /></label>
+    <label className="block text-sm font-semibold text-ink">{label}<Input className={`min-h-11 rounded-2xl px-4 mt-1.5`} value={form[k]} onChange={set(k)} {...props} /></label>
   );
   const pct = completeness(d);
 
@@ -123,7 +125,7 @@ function DetailsForm({ d }: { d: Details }) {
           {field("province", "Province", { autoComplete: "address-level1", maxLength: 80 })}
         </fieldset>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className={button.primary} disabled={saving}>{saving ? "Saving…" : "Save details"}</button>
+          <Button type="submit" size="lg" disabled={saving}>{saving ? "Saving…" : "Save details"}</Button>
           {message ? <span role="status" className={message === "Saved." ? "text-sm text-success" : "text-sm text-danger"}>{message}</span> : null}
         </div>
       </form>

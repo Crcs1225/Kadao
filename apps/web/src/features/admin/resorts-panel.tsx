@@ -4,7 +4,7 @@ import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import { useState } from "react";
 
-import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { manilaToday } from "@/lib/format";
 
@@ -14,6 +14,8 @@ import { useAction } from "./use-action";
 import { PermitQueue } from "./permit-queue";
 import { StayReviewQueue } from "./stay-review-queue";
 import { PageLoading } from "@/components/ui/loading";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 export function ResortsPanel() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.admin.resortPage, { onDate: manilaToday() }, { initialNumItems: 10 });
@@ -44,23 +46,23 @@ export function ResortsPanel() {
                 <span className="block text-xs text-muted">{r.permit ? `Permit ${r.permit.status === "on_file" ? "on file" : "in process"}${r.permit.expiresOn ? `, expires ${r.permit.expiresOn}` : ""}` : "No permit information"}</span>
               </span>
               <span className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                <input aria-label={`Owner account (email or username) for ${r.name}`} placeholder="Owner's email or username" className={`${field} h-8 w-56`}
+                <Input aria-label={`Owner account (email or username) for ${r.name}`} placeholder="Owner's email or username" className="h-8 w-56"
                   value={owner[r._id] ?? ""} onChange={(e) => setOwner({ ...owner, [r._id]: e.target.value })} />
-                <button disabled={pending || !(owner[r._id] ?? "").trim()} className={btn.outline}
+                <Button disabled={pending || !(owner[r._id] ?? "").trim()} variant="outline"
                   onClick={() => void run(async () => { await assignOwner({ resortId: r._id, account: owner[r._id] ?? "" }); setOwner({ ...owner, [r._id]: "" }); })}>
                   {r.owner ? "Change owner" : "Link owner"}
-                </button>
+                </Button>
               </span>
-              <input aria-label={`Permit expiry for ${r.name}`} className={`${field} h-8 w-40`} type="date" value={date} onChange={(e) => setExpiry({ ...expiry, [r._id]: e.target.value })} />
-              <button disabled={pending || !date} className={btn.soft} onClick={() => void run(() => setPermit({ resortId: r._id, permit: { status: "on_file", expiresOn: date } }))}>
+              <Input aria-label={`Permit expiry for ${r.name}`} className="h-8 w-40" type="date" value={date} onChange={(e) => setExpiry({ ...expiry, [r._id]: e.target.value })} />
+              <Button disabled={pending || !date} variant="soft" onClick={() => void run(() => setPermit({ resortId: r._id, permit: { status: "on_file", expiresOn: date } }))}>
                 Permit on file
-              </button>
-              <button disabled={pending} className={btn.outline} onClick={() => void run(() => setPermit({ resortId: r._id, permit: { status: "in_process", expiresOn: null } }))}>
+              </Button>
+              <Button disabled={pending} variant="outline" onClick={() => void run(() => setPermit({ resortId: r._id, permit: { status: "in_process", expiresOn: null } }))}>
                 In process
-              </button>
-              <button disabled={pending} className={btn.outline} onClick={() => void run(() => setPermit({ resortId: r._id, permit: null }))}>
+              </Button>
+              <Button disabled={pending} variant="outline" onClick={() => void run(() => setPermit({ resortId: r._id, permit: null }))}>
                 None
-              </button>
+              </Button>
             </li>
           );
         })}

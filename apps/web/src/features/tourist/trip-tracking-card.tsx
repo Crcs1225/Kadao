@@ -11,7 +11,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PIN, type MapPin } from "@/features/maps/live-map";
 import { LOCATION_MESSAGE, useMyLocation, type MyLocation } from "@/features/maps/use-my-location";
 
-import { button, card } from "./tourist-ui";
+import { card } from "./tourist-ui";
+import { Button } from "@/components/ui/button";
 
 const LiveMap = dynamic(() => import("@/features/maps/live-map").then((m) => m.LiveMap), { ssr: false });
 
@@ -51,9 +52,9 @@ export function TripTrackingCard({ bookingId }: { bookingId: Id<"bookings"> }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="trip-tracking" className="text-xl font-extrabold text-ink">{leg.title}</h2>
         {me.state === "on" || me.state === "starting" ? (
-          <button type="button" className={button.outline} onClick={() => { me.stop(); setShareError(false); }}><LocateOff size={16} aria-hidden /> {me.state === "starting" ? "Cancel GPS request" : "Stop sharing"}</button>
+          <Button type="button" variant="outline" size="lg" onClick={() => { me.stop(); setShareError(false); }}><LocateOff size={16} aria-hidden /> {me.state === "starting" ? "Cancel GPS request" : "Stop sharing"}</Button>
         ) : (
-          <button type="button" className={button.primary} onClick={me.start}><LocateFixed size={16} aria-hidden /> Share my location with the driver</button>
+          <Button type="button" size="lg" onClick={me.start}><LocateFixed size={16} aria-hidden /> Share my location with the driver</Button>
         )}
       </div>
       <p className="text-sm text-muted">

@@ -5,10 +5,12 @@ import { useAction as useConvexAction, useMutation, useQuery } from "convex/reac
 import { FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { Alert, btn, field, Pill } from "@/components/ui/console-ui";
+import { Alert, Pill } from "@/components/ui/console-ui";
 import { useAction } from "@/features/admin/use-action";
 import { UserFacingError } from "@/lib/errors";
 import { manilaDateTime, manilaToday } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -48,11 +50,11 @@ export function PermitUpload() {
       {error ? <Alert>{error}</Alert> : null}
       <div className="flex flex-wrap items-end gap-3">
         <input ref={input} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
-        <button type="button" className={`${btn.outline} inline-flex items-center gap-2`} onClick={() => input.current?.click()}>
+        <Button type="button" variant="outline" className="inline-flex items-center gap-2" onClick={() => input.current?.click()}>
           <FileUp size={16} aria-hidden />{file ? file.name.slice(0, 30) : "Choose file"}
-        </button>
-        <label className="block text-sm font-semibold text-ink">Expires on<input type="date" className={`${field} mt-1`} min={manilaToday()} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} /></label>
-        <button type="button" className={btn.primary} disabled={pending || !file || !expiresOn} onClick={() => void run(send)}>{pending ? "Sending…" : "Send to Kadao"}</button>
+        </Button>
+        <label className="block text-sm font-semibold text-ink">Expires on<Input type="date" className="mt-1" min={manilaToday()} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} /></label>
+        <Button type="button" disabled={pending || !file || !expiresOn} onClick={() => void run(send)}>{pending ? "Sending…" : "Send to Kadao"}</Button>
       </div>
     </div>
   );

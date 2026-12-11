@@ -6,7 +6,7 @@ import { FEE_SETTINGS, feeProblems, formatFee, type FeeSetting, type FeeValues }
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useState } from "react";
 
-import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { Alert, btn, Pill, Section } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { manilaToday } from "@/lib/format";
 
@@ -15,6 +15,8 @@ import { AdminLoadMore } from "./admin-pagination";
 import { toCentavos } from "./money-input";
 import { useAction } from "./use-action";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const STATUS = { pending: { label: "Draft", tone: "warning" }, approved: { label: "Approved", tone: "success" }, rejected: { label: "Not approved", tone: "neutral" } } as const;
 
@@ -92,15 +94,15 @@ function PendingDraft({ version, canPublish, draft }: { version: number; canPubl
           <dt>{f.label}</dt><dd className="font-semibold">{formatFee(f, draft.fees[f.key])}</dd>
         </div>)}
       </dl>}
-      {canPublish && draft && <button className={`${btn.primary} mt-4 mr-2`} type="button" disabled={pending} onClick={async () => {
+      {canPublish && draft && <Button className="mt-4 mr-2" type="button" disabled={pending} onClick={async () => {
         if (await confirm({ title: "Publish fee schedule?", body: `Applies to new bookings from ${draft.effectiveFrom}, or today if that date has passed.`, confirmLabel: "Publish fees" })) {
           void run(() => publish({ version }));
         }
-      }}>Publish fees</button>}
+      }}>Publish fees</Button>}
       {error ? <div className="mt-3"><Alert>{error}</Alert></div> : null}
-      <button type="button" className={`${btn.outline} mt-4`} disabled={pending} onClick={async () => {
+      <Button type="button" variant="outline" className="mt-4" disabled={pending} onClick={async () => {
         if (await confirm({ title: "Withdraw this fee draft?", confirmLabel: "Withdraw draft" })) void run(() => withdraw({ version }));
-      }}>{pending ? "Withdrawing…" : "Withdraw draft"}</button>
+      }}>{pending ? "Withdrawing…" : "Withdraw draft"}</Button>
     </Section>
   );
 }
@@ -133,7 +135,7 @@ function DraftForm({ current }: { current: FeeValues | null }) {
           {FEE_SETTINGS.map((f) => (
             <label key={f.key} className="grid gap-1 text-sm font-semibold text-ink">
               {f.label} ({f.unit === "percent" ? "%" : "₱"})
-              <input className={field} type="number" min="0" max={f.max} step="0.01" required value={form[f.key] ?? ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
+              <Input type="number" min="0" max={f.max} step="0.01" required value={form[f.key] ?? ""} onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
               <span className={`text-xs font-normal ${problems[f.key] ? "text-danger" : "text-muted"}`}>{problems[f.key] ?? (current ? `${f.hint} Now ${formatFee(f, current[f.key])}.` : f.hint)}</span>
             </label>
           ))}
@@ -141,18 +143,18 @@ function DraftForm({ current }: { current: FeeValues | null }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold text-ink">
             Effective from
-            <input className={field} type="date" min={manilaToday()} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
+            <Input type="date" min={manilaToday()} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
             <span className="text-xs font-normal text-muted">If published later, it applies from the day of publication.</span>
           </label>
           <label className="grid gap-1 text-sm font-semibold text-ink">
             Reason for the pricing change
-            <input className={field} placeholder="e.g. Separate fees per service after the pilot review" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+            <Input placeholder="e.g. Separate fees per service after the pilot review" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
           </label>
         </div>
         {error ? <Alert>{error}</Alert> : null}
-        <button type="submit" className={btn.primary} disabled={pending || !complete || !changed || Object.keys(problems).length > 0 || reason.trim().length < 5}>
+        <Button type="submit" disabled={pending || !complete || !changed || Object.keys(problems).length > 0 || reason.trim().length < 5}>
           {pending ? "Sending…" : "Save fee draft"}
-        </button>
+        </Button>
       </form>
     </Section>
   );

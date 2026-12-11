@@ -8,7 +8,7 @@ import { ImagePlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { useRef, useState } from "react";
 
-import { Alert, btn, field, PageHeader, Pill, Section } from "@/components/ui/console-ui";
+import { Alert, PageHeader, Pill, Section } from "@/components/ui/console-ui";
 import { fareCentavos } from "@/features/admin/money-input";
 import { useAction } from "@/features/admin/use-action";
 import { UserFacingError } from "@/lib/errors";
@@ -18,6 +18,10 @@ import { HoursSection } from "./restaurant-hours";
 import { RestaurantEvents, RestaurantOrders } from "./restaurant-orders";
 import { PageLoading } from "@/components/ui/loading";
 import { RestaurantPayouts } from "./restaurant-payouts";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type Mine = NonNullable<FunctionReturnType<typeof api.restaurants.mine>>;
 type Item = Mine["menu"][number];
@@ -99,7 +103,7 @@ function ProfileFields({ form, set, hoursSet = false }: { form: ProfileForm; set
     return (
       <label className="block text-sm font-semibold text-ink">
         {label}
-        <input className={`${field} mt-1`} value={form[key]} placeholder={placeholder} readOnly={locked} aria-describedby={locked ? "hours-locked" : undefined} onChange={(e) => set({ ...form, [key]: e.target.value })} />
+        <Input className="mt-1" value={form[key]} placeholder={placeholder} readOnly={locked} aria-describedby={locked ? "hours-locked" : undefined} onChange={(e) => set({ ...form, [key]: e.target.value })} />
         {locked ? <span id="hours-locked" className="mt-1 block text-xs font-normal text-muted">Change these under Opening hours.</span> : null}
       </label>
     );
@@ -113,7 +117,7 @@ function ProfileFields({ form, set, hoursSet = false }: { form: ProfileForm; set
       {input("phone", "Phone (shown to tourists)", "Optional")}
       <label className="block text-sm font-semibold text-ink sm:col-span-2">
         Description
-        <textarea className={`${field} mt-1 h-24 py-2`} value={form.description} maxLength={600} onChange={(e) => set({ ...form, description: e.target.value })} />
+        <Textarea className="mt-1 h-24 py-2" value={form.description} maxLength={600} onChange={(e) => set({ ...form, description: e.target.value })} />
       </label>
     </div>
   );
@@ -131,9 +135,9 @@ function CreateListing() {
       <p className="mb-4 text-sm text-muted">Fill in your restaurant. It stays hidden until the Kadao admin approves it; meanwhile you can add your menu.</p>
       {error ? <Alert>{error}</Alert> : null}
       <ProfileFields form={form} set={setForm} />
-      <button type="button" className={`${btn.primary} mt-4`} disabled={pending} onClick={() => void run(() => create(toArgs(form)))}>
+      <Button type="button" className="mt-4" disabled={pending} onClick={() => void run(() => create(toArgs(form)))}>
         {pending ? "Saving…" : "Create listing"}
-      </button>
+      </Button>
     </Section>
   );
 }
@@ -162,16 +166,16 @@ function ProfileSection({ mine }: { mine: Mine }) {
           e.target.value = "";
           if (file) void run(async () => setPhoto({ photoId: await upload(uploadMedia, file) }));
         }} />
-        <button type="button" className={`${btn.outline} inline-flex items-center gap-2`} disabled={pending} onClick={() => fileInput.current?.click()}>
+        <Button type="button" variant="outline" className="inline-flex items-center gap-2" disabled={pending} onClick={() => fileInput.current?.click()}>
           <ImagePlus size={16} aria-hidden /> {r.photoUrl ? "Change photo" : "Add photo"}
-        </button>
-        {r.photoUrl ? <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => setPhoto({ photoId: null }))}>Remove photo</button> : null}
+        </Button>
+        {r.photoUrl ? <Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => setPhoto({ photoId: null }))}>Remove photo</Button> : null}
       </div>
       <ProfileFields form={form} hoursSet={!!r.hours} set={(f) => { setForm(f); setSaved(false); }} />
       <div className="mt-4 flex items-center gap-3">
-        <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(async () => { await update(toArgs(form)); setSaved(true); })}>
+        <Button type="button" disabled={pending} onClick={() => void run(async () => { await update(toArgs(form)); setSaved(true); })}>
           {pending ? "Saving…" : "Save profile"}
-        </button>
+        </Button>
         {saved ? <span role="status" className="text-sm text-success">Saved.</span> : null}
       </div>
     </Section>
@@ -183,7 +187,7 @@ function MenuSection({ menu }: { menu: Item[] }) {
   const [editing, setEditing] = useState<Item | "new" | null>(null);
   const grouped = [...new Set(menu.map((i) => i.category))];
   return (
-    <Section title="Menu" count={menu.length} action={<button type="button" className={`${btn.primary} inline-flex items-center gap-2`} onClick={() => setEditing("new")}><Plus size={16} aria-hidden /> Add dish</button>}>
+    <Section title="Menu" count={menu.length} action={<Button type="button" className="inline-flex items-center gap-2" onClick={() => setEditing("new")}><Plus size={16} aria-hidden /> Add dish</Button>}>
       {editing ? <ItemForm key={editing === "new" ? "new" : editing._id} item={editing === "new" ? null : editing} categories={categories} onDone={() => setEditing(null)} /> : null}
       {menu.length === 0 ? <p className="text-sm text-muted">No dishes yet. Add your first dish.</p> : null}
       {grouped.map((c) => (
@@ -230,12 +234,12 @@ function MenuRow({ item, onEdit }: { item: Item; onEdit: () => void }) {
         if (file) void run(async () => setPhoto({ itemId: item._id, photoId: await upload(uploadMedia, file) }));
       }} />
       <div className="flex gap-1">
-        <button type="button" aria-label={`Photo for ${item.name}`} className={btn.outline} disabled={pending} onClick={() => fileInput.current?.click()}><ImagePlus size={16} aria-hidden /></button>
-        <button type="button" aria-label={`Edit ${item.name}`} className={btn.outline} disabled={pending} onClick={onEdit}><Pencil size={16} aria-hidden /></button>
+        <Button type="button" aria-label={`Photo for ${item.name}`} variant="outline" disabled={pending} onClick={() => fileInput.current?.click()}><ImagePlus size={16} aria-hidden /></Button>
+        <Button type="button" aria-label={`Edit ${item.name}`} variant="outline" disabled={pending} onClick={onEdit}><Pencil size={16} aria-hidden /></Button>
         {confirm ? (
-          <button type="button" className={btn.danger} disabled={pending} onClick={() => void run(() => remove({ itemId: item._id }))}>Remove</button>
+          <Button type="button" variant="destructive" disabled={pending} onClick={() => void run(() => remove({ itemId: item._id }))}>Remove</Button>
         ) : (
-          <button type="button" aria-label={`Remove ${item.name}`} className={btn.outline} disabled={pending} onClick={() => setConfirm(true)}><Trash2 size={16} aria-hidden /></button>
+          <Button type="button" aria-label={`Remove ${item.name}`} variant="outline" disabled={pending} onClick={() => setConfirm(true)}><Trash2 size={16} aria-hidden /></Button>
         )}
       </div>
     </li>
@@ -265,20 +269,20 @@ function ItemForm({ item, categories, onDone }: { item: Item | null; categories:
       <h3 className="font-bold text-ink">{item ? `Edit ${item.name}` : "New dish"}</h3>
       {error ? <Alert>{error}</Alert> : null}
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">Name<input className={`${field} mt-1`} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
+        <label className="block text-sm font-semibold">Name<Input className="mt-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
         <label className="block text-sm font-semibold">Category
-          <select className={`${field} mt-1`} value={category} onChange={(e) => setCategory(e.target.value)}>
+          <NativeSelect wrapperClassName="mt-1" value={category} onChange={(e) => setCategory(e.target.value)}>
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          </NativeSelect>
         </label>
-        <label className="block text-sm font-semibold">Price (₱)<input inputMode="decimal" className={`${field} mt-1`} value={price} onChange={(e) => setPrice(e.target.value)} /></label>
-        <label className="block text-sm font-semibold">Good for (people, optional)<input inputMode="numeric" className={`${field} mt-1`} value={serves} onChange={(e) => setServes(e.target.value)} /></label>
-        <label className="block text-sm font-semibold sm:col-span-2">Description (optional)<input className={`${field} mt-1`} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} /></label>
+        <label className="block text-sm font-semibold">Price (₱)<Input inputMode="decimal" className="mt-1" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+        <label className="block text-sm font-semibold">Good for (people, optional)<Input inputMode="numeric" className="mt-1" value={serves} onChange={(e) => setServes(e.target.value)} /></label>
+        <label className="block text-sm font-semibold sm:col-span-2">Description (optional)<Input className="mt-1" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} /></label>
       </div>
       {item ? <p className="text-xs text-muted">A new price applies only to orders placed after you save.</p> : null}
       <div className="flex gap-2">
-        <button type="button" className={btn.primary} disabled={pending || !name.trim() || centavos === null} onClick={() => void submit()}>{pending ? "Saving…" : "Save dish"}</button>
-        <button type="button" className={btn.outline} disabled={pending} onClick={onDone}>Cancel</button>
+        <Button type="button" disabled={pending || !name.trim() || centavos === null} onClick={() => void submit()}>{pending ? "Saving…" : "Save dish"}</Button>
+        <Button type="button" variant="outline" disabled={pending} onClick={onDone}>Cancel</Button>
       </div>
     </div>
   );
@@ -319,8 +323,8 @@ function ServicesSection({ mine }: { mine: Mine }) {
               {box(ways.delivery, (v) => setWays({ ...ways, delivery: v }), "Delivery", "You deliver with your own rider and set your own fee.")}
               {ways.delivery ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold text-ink">Delivery fee (₱)<input className={`${field} mt-1`} inputMode="decimal" value={fee} placeholder="0" onChange={(e) => { setFee(e.target.value); touch(); }} /></label>
-                  <label className="block text-sm font-semibold text-ink sm:col-span-2">Where you deliver<input className={`${field} mt-1`} value={area} maxLength={200} placeholder="e.g. Patar and the Poblacion" onChange={(e) => { setArea(e.target.value); touch(); }} /></label>
+                  <label className="block text-sm font-semibold text-ink">Delivery fee (₱)<Input className="mt-1" inputMode="decimal" value={fee} placeholder="0" onChange={(e) => { setFee(e.target.value); touch(); }} /></label>
+                  <label className="block text-sm font-semibold text-ink sm:col-span-2">Where you deliver<Input className="mt-1" value={area} maxLength={200} placeholder="e.g. Patar and the Poblacion" onChange={(e) => { setArea(e.target.value); touch(); }} /></label>
                 </div>
               ) : null}
             </div>
@@ -331,17 +335,17 @@ function ServicesSection({ mine }: { mine: Mine }) {
           {box(events, setEvents, "Take event inquiries", "Groups ask for a date; you answer with your package and deposit terms. Nothing is paid in Kadao yet.")}
           {events ? (
             <div className="ml-8 grid gap-3">
-              <label className="block text-sm font-semibold text-ink">Most guests<input className={`${field} mt-1 max-w-32`} inputMode="numeric" value={capacity} onChange={(e) => { setCapacity(e.target.value); touch(); }} /></label>
-              <label className="block text-sm font-semibold text-ink">About the space<textarea className={`${field} mt-1 h-24 py-2`} value={details} maxLength={600} placeholder="Air-conditioned hall, sound system…" onChange={(e) => { setDetails(e.target.value); touch(); }} /></label>
+              <label className="block text-sm font-semibold text-ink">Most guests<Input className="mt-1 max-w-32" inputMode="numeric" value={capacity} onChange={(e) => { setCapacity(e.target.value); touch(); }} /></label>
+              <label className="block text-sm font-semibold text-ink">About the space<Textarea className="mt-1 h-24 py-2" value={details} maxLength={600} placeholder="Air-conditioned hall, sound system…" onChange={(e) => { setDetails(e.target.value); touch(); }} /></label>
             </div>
           ) : null}
         </fieldset>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" className={btn.primary} disabled={pending || feeCentavos === null} onClick={() => void run(async () => {
+        <Button type="button" disabled={pending || feeCentavos === null} onClick={() => void run(async () => {
           await save({ acceptsPreorders: preorders, fulfillment: ways, deliveryFee: feeCentavos ?? 0, deliveryArea: area, acceptsEvents: events, eventCapacity: Number(capacity) || 0, eventDetails: details });
           setSaved(true);
-        })}>{pending ? "Saving…" : "Save services"}</button>
+        })}>{pending ? "Saving…" : "Save services"}</Button>
         {feeCentavos === null ? <span className="text-sm text-danger">Enter the delivery fee in pesos, e.g. 50.</span> : null}
         {saved ? <span role="status" className="text-sm text-success">Saved.</span> : null}
       </div>
@@ -357,7 +361,7 @@ function RidersSection({ mine }: { mine: Mine }) {
   const [editing, setEditing] = useState<Rider | "new" | null>(null);
   const active = mine.riders.filter((r) => r.active).length;
   return (
-    <Section title="Delivery riders" count={mine.riders.length} action={<button type="button" className={`${btn.primary} inline-flex items-center gap-2`} onClick={() => setEditing("new")}><Plus size={16} aria-hidden /> Add rider</button>}>
+    <Section title="Delivery riders" count={mine.riders.length} action={<Button type="button" className="inline-flex items-center gap-2" onClick={() => setEditing("new")}><Plus size={16} aria-hidden /> Add rider</Button>}>
       <p className="mb-3 text-sm text-muted">Delivery uses your own riders. When an order goes out, you pick the rider and send them a link: their phone shares its location with the customer until you mark the order delivered. Customers see the rider&apos;s name, photo, vehicle and plate.{active === 0 ? " Add an active rider before turning on delivery." : ""}</p>
       {editing ? <RiderForm rider={editing === "new" ? null : editing} onDone={() => setEditing(null)} /> : null}
       {mine.riders.length === 0 ? <p className="text-sm text-muted">No riders yet.</p> : (
@@ -369,7 +373,7 @@ function RidersSection({ mine }: { mine: Mine }) {
                 <p className="font-bold text-ink">{r.name} {r.active ? null : <Pill tone="neutral">Inactive</Pill>}</p>
                 <p className="text-xs text-muted">{r.vehicle} · {r.plate} · {r.phone}</p>
               </div>
-              <button type="button" aria-label={`Edit ${r.name}`} className={btn.outline} onClick={() => setEditing(r)}><Pencil size={16} aria-hidden /></button>
+              <Button type="button" aria-label={`Edit ${r.name}`} variant="outline" onClick={() => setEditing(r)}><Pencil size={16} aria-hidden /></Button>
             </li>
           ))}
         </ul>
@@ -394,7 +398,7 @@ function RiderForm({ rider, onDone }: { rider: Rider | null; onDone: () => void 
   const [form, setForm] = useState(rider ? { name: rider.name, phone: rider.phone, plate: rider.plate, vehicle: rider.vehicle, active: rider.active } : emptyRider);
   const [file, setFile] = useState<File | null>(null);
   const text = (key: "name" | "phone" | "plate" | "vehicle", label: string, placeholder: string) => (
-    <label className="block text-sm font-semibold text-ink">{label}<input className={`${field} mt-1`} value={form[key]} placeholder={placeholder} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>
+    <label className="block text-sm font-semibold text-ink">{label}<Input className="mt-1" value={form[key]} placeholder={placeholder} onChange={(e) => setForm({ ...form, [key]: e.target.value })} /></label>
   );
   return (
     <div className="mb-4 space-y-3 rounded-card border border-line bg-cream p-4">
@@ -410,12 +414,12 @@ function RiderForm({ rider, onDone }: { rider: Rider | null; onDone: () => void 
         <label className="flex items-center gap-3 text-sm font-semibold text-ink"><input type="checkbox" className="size-5 accent-primary" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active (can be assigned)</label>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={btn.primary} disabled={pending} onClick={() => void run(async () => {
+        <Button type="button" disabled={pending} onClick={() => void run(async () => {
           const riderId = await save({ ...(rider ? { riderId: rider._id } : {}), ...form });
           if (file) await setPhoto({ riderId, photoId: await upload(uploadMedia, file) });
           onDone();
-        })}>{pending ? "Saving…" : "Save rider"}</button>
-        <button type="button" className={btn.outline} disabled={pending} onClick={onDone}>Cancel</button>
+        })}>{pending ? "Saving…" : "Save rider"}</Button>
+        <Button type="button" variant="outline" disabled={pending} onClick={onDone}>Cancel</Button>
       </div>
     </div>
   );

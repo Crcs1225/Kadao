@@ -5,10 +5,12 @@ import { useMutation, useQuery } from "convex/react";
 import Image from "next/image";
 import { useState } from "react";
 
-import { Alert, btn, field, Section } from "@/components/ui/console-ui";
+import { Alert, Section } from "@/components/ui/console-ui";
 
 import { useAction } from "./use-action";
 import { Loading } from "@/components/ui/loading";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 
 const reasons = { spam: "Spam", abuse: "Abusive content", privacy: "Private information", unrelated: "Unrelated" } as const;
 type Reason = keyof typeof reasons;
@@ -35,16 +37,16 @@ export function StayReviewQueue() {
                 <Image src={url} alt="Review attachment" fill unoptimized className="object-cover" sizes="80px" />
               </a>)}</div>}
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className={btn.primary} disabled={pending}
-                  onClick={() => void run(() => moderate({ id: review.id, approve: true }))}>Approve</button>
+                <Button type="button" disabled={pending}
+                  onClick={() => void run(() => moderate({ id: review.id, approve: true }))}>Approve</Button>
                 <label className="text-sm"><span className="sr-only">Reason to decline</span>
-                  <select className={field} value={reason ?? ""} onChange={(event) => setChoices({ ...choices, [review.id]: event.target.value as Reason | "" })}>
+                  <NativeSelect value={reason ?? ""} onChange={(event) => setChoices({ ...choices, [review.id]: event.target.value as Reason | "" })}>
                     <option value="">Choose decline reason</option>
                     {Object.entries(reasons).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-                  </select>
+                  </NativeSelect>
                 </label>
-                <button type="button" className={btn.outline} disabled={!reason || pending}
-                  onClick={() => { if (reason) void run(() => moderate({ id: review.id, approve: false, reason })); }}>Decline</button>
+                <Button type="button" variant="outline" disabled={!reason || pending}
+                  onClick={() => { if (reason) void run(() => moderate({ id: review.id, approve: false, reason })); }}>Decline</Button>
               </div>
             </li>
           );

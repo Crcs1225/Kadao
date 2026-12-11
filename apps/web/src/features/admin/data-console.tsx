@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 
 import { Card } from "@/components/ui/card";
-import { Alert, btn, Pill } from "@/components/ui/console-ui";
+import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
 import { downloadText, toCsv } from "@/lib/csv";
 import { errorText } from "@/lib/errors";
@@ -17,6 +17,8 @@ import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminControl, adminFilterPill, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
 import { formatValue, Modal, RecordForm, RecordView, type TableInfo } from "./data-record-dialog";
 import { PageLoading } from "@/components/ui/loading";
+import { Button } from "@/components/ui/button";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 /** Rows shown first; "Load more" adds more (the server reads at most 2,000 per table). */
 const FIRST_ROWS = 25;
@@ -92,13 +94,13 @@ function TableBrowser({ tables, table, onTable }: { tables: TableInfo[]; table: 
         <DashboardHeading title={table.label} icon={<Table2 className="text-primary" aria-hidden="true" />}
           action={
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={`${btn.outline} inline-flex items-center gap-2`} disabled={exporting || !data} onClick={() => void exportCsv()}>
+              <Button type="button" variant="outline" className="inline-flex items-center gap-2" disabled={exporting || !data} onClick={() => void exportCsv()}>
                 <Download size={16} aria-hidden /> {exporting ? "Preparing…" : "Export CSV"}
-              </button>
+              </Button>
               {editable ? (
-                <button type="button" className={`${btn.primary} inline-flex items-center gap-2`} onClick={() => setCreating(true)}>
+                <Button type="button" className="inline-flex items-center gap-2" onClick={() => setCreating(true)}>
                   <Plus size={16} aria-hidden /> New
-                </button>
+                </Button>
               ) : null}
             </div>
           } />
@@ -148,10 +150,10 @@ function TableBrowser({ tables, table, onTable }: { tables: TableInfo[]; table: 
       </div>
 
       <AdminTable label={`${table.label} rows`} className="min-w-max">
-        <thead className={adminTableHeader}>
-          <tr>
+        <TableHeader className={adminTableHeader}>
+          <TableRow>
             {columns.map((c, i) => (
-              <th key={c} scope="col" className={`whitespace-nowrap py-4 ${i === 0 ? "px-5 sm:px-8" : "px-4"}`}
+              <TableHead key={c} scope="col" className={`whitespace-nowrap py-4 ${i === 0 ? "px-5 sm:px-8" : "px-4"}`}
                 aria-sort={sort?.field === c ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
                 {masked.has(c) ? (
                   <span className="inline-flex items-center gap-1" title="Hidden field: not sortable">{c} <Lock size={11} aria-hidden /></span>
@@ -161,32 +163,32 @@ function TableBrowser({ tables, table, onTable }: { tables: TableInfo[]; table: 
                     {sort?.field === c ? (sort.dir === "asc" ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />) : <ArrowUpDown size={12} className="opacity-40" aria-hidden />}
                   </button>
                 )}
-              </th>
+              </TableHead>
             ))}
-            {columns.length ? <th scope="col" className="sticky right-0 bg-slate-50 px-5 py-4 text-right shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.25)] sm:px-8">Action</th> : null}
-          </tr>
-        </thead>
-        <tbody className={adminTableRows}>
+            {columns.length ? <TableHead scope="col" className="sticky right-0 bg-slate-50 px-5 py-4 text-right shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.25)] sm:px-8">Action</TableHead> : null}
+          </TableRow>
+        </TableHeader>
+        <TableBody className={adminTableRows}>
           {data?.rows.map((r) => (
-            <tr key={r._id} className="group hover:bg-slate-50">
+            <TableRow key={r._id} className="group hover:bg-slate-50">
               {columns.map((c, i) => (
-                <td key={c} className={`max-w-[16rem] truncate py-4 ${i === 0 ? "px-5 sm:px-8" : "px-4"} ${c === "_id" ? "font-mono text-xs text-muted" : ""}`}>
+                <TableCell key={c} className={`max-w-[16rem] truncate py-4 ${i === 0 ? "px-5 sm:px-8" : "px-4"} ${c === "_id" ? "font-mono text-xs text-muted" : ""}`}>
                   {r._hidden.includes(c) ? <Pill>Hidden</Pill> : c === "_id" ? `${r._id.slice(0, 10)}…` : <span title={formatValue(c, r[c])}>{formatValue(c, r[c])}</span>}
-                </td>
+                </TableCell>
               ))}
-              <td className="sticky right-0 bg-white px-5 py-4 text-right shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.25)] group-hover:bg-slate-50 sm:px-8">
-                <button type="button" className={`${btn.soft} inline-flex items-center gap-2 whitespace-nowrap`} onClick={() => setOpenId(r._id)} aria-label={`View ${table.label} record ${r._id}`}>
+              <TableCell className="sticky right-0 bg-white px-5 py-4 text-right shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.25)] group-hover:bg-slate-50 sm:px-8">
+                <Button type="button" variant="soft" className="inline-flex items-center gap-2 whitespace-nowrap" onClick={() => setOpenId(r._id)} aria-label={`View ${table.label} record ${r._id}`}>
                   <Eye size={16} aria-hidden="true" /> View details
-                </button>
-              </td>
-            </tr>
+                </Button>
+              </TableCell>
+            </TableRow>
           ))}
           {!data?.rows.length ? (
-            <tr><td colSpan={Math.max(columns.length + 1, 1)} className="px-5 py-8 text-sm text-muted sm:px-8">
+            <TableRow><TableCell colSpan={Math.max(columns.length + 1, 1)} className="px-5 py-8 text-sm text-muted sm:px-8">
               {data === undefined ? "Loading rows…" : search || filterValue ? "No rows match these filters." : "This table is empty."}
-            </td></tr>
+            </TableCell></TableRow>
           ) : null}
-        </tbody>
+        </TableBody>
       </AdminTable>
       {data && data.total > 0 ? (
         <p className="px-5 py-3 text-xs text-muted sm:px-8">Showing {data.rows.length.toLocaleString()} of {data.total.toLocaleString()}</p>

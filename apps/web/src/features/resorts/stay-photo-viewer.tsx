@@ -4,8 +4,11 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Image from "next/image";
 import { useId, type RefObject } from "react";
 
+import { Modal, type ModalHandle } from "@/components/ui/modal";
+
+/** A photo full screen (shadcn/ui Dialog), opened by `dialog.current?.showModal()`. */
 export function StayPhotoViewer({ dialog, title, photo, onClose, gallery }: {
-  dialog: RefObject<HTMLDialogElement | null>;
+  dialog: RefObject<ModalHandle | null>;
   title: string;
   photo?: string;
   onClose: () => void;
@@ -13,8 +16,8 @@ export function StayPhotoViewer({ dialog, title, photo, onClose, gallery }: {
 }) {
   const titleId = useId();
   return (
-    <dialog ref={dialog} aria-labelledby={titleId} onClose={onClose}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-ink/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-white backdrop:bg-ink/90 sm:p-6">
+    <Modal ref={dialog} title={title} labelledBy={titleId} onClose={onClose} closeOnOutside
+      className="top-0 left-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 bg-ink/95 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-white sm:max-w-none sm:p-6">
       <div className="flex h-full min-h-0 flex-col gap-3">
         <header className="flex items-center justify-between gap-3">
           <h3 id={titleId} className="min-w-0 break-words font-bold">{title}</h3>
@@ -34,6 +37,6 @@ export function StayPhotoViewer({ dialog, title, photo, onClose, gallery }: {
             className="grid size-11 place-items-center rounded-full bg-white/15 hover:bg-white/25"><ChevronRight aria-hidden /></button>
         </footer>}
       </div>
-    </dialog>
+    </Modal>
   );
 }

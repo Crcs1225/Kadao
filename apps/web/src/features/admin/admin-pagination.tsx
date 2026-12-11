@@ -1,7 +1,7 @@
 "use client";
 
 import { useAutoLoad } from "@/components/ui/auto-load";
-import { btn } from "@/components/ui/console-ui";
+import { Button } from "@/components/ui/button";
 
 const PAGE_SIZE = 10;
 
@@ -18,9 +18,9 @@ export function AdminLoadMore({ status, loadMore, label, searching = false, auto
   if (status === "LoadingFirstPage" || status === "Exhausted") return null;
   return (
     <div ref={ref} className="border-t border-line px-5 py-4 sm:px-8">
-      <button type="button" className={btn.outline} disabled={status === "LoadingMore"} onClick={() => loadMore(size)}>
+      <Button type="button" variant="outline" disabled={status === "LoadingMore"} onClick={() => loadMore(size)}>
         {status === "LoadingMore" ? "Loading…" : searching ? `Search more ${label}` : `Load more ${label}`}
-      </button>
+      </Button>
     </div>
   );
 }

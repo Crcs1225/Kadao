@@ -5,8 +5,10 @@ import { useMutation } from "convex/react";
 import dynamic from "next/dynamic";
 import { useState, type FormEvent } from "react";
 
-import { Alert, btn, field } from "@/components/ui/console-ui";
+import { Alert, btn } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 const LiveMap = dynamic(() => import("@/features/maps/live-map").then((module) => module.LiveMap), { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-primary-soft" /> });
 
@@ -52,15 +54,15 @@ export function ResortLocationForm({ location }: { location: Location | null }) 
       <fieldset disabled={pending} className="grid min-w-0 gap-3 sm:grid-cols-2">
         <label className="grid min-w-0 gap-1 text-sm font-semibold">
           Latitude
-          <input className={field} name="lat" type="number" min="-90" max="90" step="any" value={latitude} onChange={(event) => setLatitude(event.target.value)} />
+          <Input name="lat" type="number" min="-90" max="90" step="any" value={latitude} onChange={(event) => setLatitude(event.target.value)} />
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">
           Longitude
-          <input className={field} name="lng" type="number" min="-180" max="180" step="any" value={longitude} onChange={(event) => setLongitude(event.target.value)} />
+          <Input name="lng" type="number" min="-180" max="180" step="any" value={longitude} onChange={(event) => setLongitude(event.target.value)} />
         </label>
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={btn.primary} disabled={pending}>{pending ? "Saving..." : "Save map pin"}</button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving..." : "Save map pin"}</Button>
         {location && <a className={btn.outline}
           href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${location.lat},${location.lng}`)}`}
           target="_blank" rel="noopener noreferrer">View saved pin</a>}

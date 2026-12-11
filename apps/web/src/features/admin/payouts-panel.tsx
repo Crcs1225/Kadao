@@ -4,12 +4,16 @@ import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
-import { Alert, btn, field, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, Pill, Section, TableScroll } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { StatementLines, StatementTotals } from "@/features/restaurants/restaurant-payouts";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { useAction } from "./use-action";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 
 /**
  * P2-15: every restaurant's and resort's money on Kadao. Send a payout (released shares not paid yet, minus
@@ -31,14 +35,14 @@ export function PayoutsPanel() {
         </p>
         {rows.length === 0 ? <p className="text-sm text-muted">No restaurant or resort has money on Kadao yet.</p> : (
           <TableScroll label="Business payouts">
-            <table className="w-full min-w-[48rem] text-left text-sm">
-              <thead className="text-xs uppercase text-muted">
-                <tr><th className="py-2">Business</th><th className="text-right">Earned</th><th className="text-right">Owed to Kadao</th><th className="text-right">Paid out</th><th className="text-right">Waiting</th><th className="text-right">Held</th><th>Last payout</th><th /></tr>
-              </thead>
-              <tbody className="divide-y divide-line">
+            <Table className="w-full min-w-[48rem] text-left text-sm">
+              <TableHeader className="text-xs uppercase text-muted">
+                <TableRow><TableHead className="py-2">Business</TableHead><TableHead className="text-right">Earned</TableHead><TableHead className="text-right">Owed to Kadao</TableHead><TableHead className="text-right">Paid out</TableHead><TableHead className="text-right">Waiting</TableHead><TableHead className="text-right">Held</TableHead><TableHead>Last payout</TableHead><TableHead /></TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-line">
                 {rows.map((r) => (
-                  <tr key={r._id} className="align-top">
-                    <td className="py-2">
+                  <TableRow key={r._id} className="align-top">
+                    <TableCell className="py-2">
                       <span className="font-semibold">{r.name}</span> <span className="text-xs capitalize text-muted">{r.kind}</span>
                       <span className="mt-1 flex flex-wrap gap-1">
                         {r.paused ? <Pill tone="danger">Paused</Pill> : null}
@@ -47,18 +51,18 @@ export function PayoutsPanel() {
                         {r.accountOnHoldUntil ? <Pill tone="warning">Account changed · on hold until {holdLabel(r.accountOnHoldUntil)}</Pill> : null}
                         {!r.totals.reconciles ? <Pill tone="danger">Does not balance</Pill> : null}
                       </span>
-                    </td>
-                    <td className="text-right tabular-nums">{pesoExact(r.totals.earned)}</td>
-                    <td className="text-right tabular-nums">{r.totals.deductions ? `−${pesoExact(r.totals.deductions)}` : "—"}</td>
-                    <td className="text-right tabular-nums">{pesoExact(r.totals.paidOut)}</td>
-                    <td className={`text-right font-bold tabular-nums ${r.totals.pending < 0 ? "text-danger" : ""}`}>{pesoExact(r.totals.pending)}</td>
-                    <td className="text-right tabular-nums text-muted">{pesoExact(r.totals.held)}</td>
-                    <td className="text-xs text-muted">{r.lastPayout ? `${pesoExact(r.lastPayout.amount)} · ${manilaDateTime(r.lastPayout.at)}` : "—"}</td>
-                    <td><button type="button" className={btn.outline} onClick={() => setOpen(open === r._id ? null : r._id)} aria-expanded={open === r._id}>{open === r._id ? "Close" : "Open"}</button></td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{pesoExact(r.totals.earned)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{r.totals.deductions ? `−${pesoExact(r.totals.deductions)}` : "—"}</TableCell>
+                    <TableCell className="text-right tabular-nums">{pesoExact(r.totals.paidOut)}</TableCell>
+                    <TableCell className={`text-right font-bold tabular-nums ${r.totals.pending < 0 ? "text-danger" : ""}`}>{pesoExact(r.totals.pending)}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted">{pesoExact(r.totals.held)}</TableCell>
+                    <TableCell className="text-xs text-muted">{r.lastPayout ? `${pesoExact(r.lastPayout.amount)} · ${manilaDateTime(r.lastPayout.at)}` : "—"}</TableCell>
+                    <TableCell><Button type="button" variant="outline" onClick={() => setOpen(open === r._id ? null : r._id)} aria-expanded={open === r._id}>{open === r._id ? "Close" : "Open"}</Button></TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </TableScroll>
         )}
       </Section>
@@ -101,9 +105,9 @@ function BusinessPayout({ row }: { row: NonNullable<ReturnType<typeof useQuery<t
               <p className="w-full text-sm">First send <b className="tabular-nums">{pesoExact(s.totals.pending)}</b> to the account above from Kadao&apos;s wallet or bank. Then record the transfer here; the owner is told.</p>
               <label className="grid min-w-56 flex-1 gap-1 text-sm font-semibold">
                 Transfer reference
-                <input className={field} value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} placeholder="e.g. GCash ref 1234 5678 9012" />
+                <Input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} placeholder="e.g. GCash ref 1234 5678 9012" />
               </label>
-              <button type="submit" className={btn.primary} disabled={pending || reference.trim().length < 3}>{pending ? "Saving…" : `Record payout · ${pesoExact(s.totals.pending)}`}</button>
+              <Button type="submit" disabled={pending || reference.trim().length < 3}>{pending ? "Saving…" : `Record payout · ${pesoExact(s.totals.pending)}`}</Button>
             </form>
           ) : <p className="text-sm text-muted">Nothing can be paid out now.</p>}
           {s.owedTotal > 0 ? (
@@ -118,33 +122,33 @@ function BusinessPayout({ row }: { row: NonNullable<ReturnType<typeof useQuery<t
               <p className="w-full text-sm">{s.business.name} owes Kadao {pesoExact(s.owedTotal)}{s.totals.pending < 0 ? ", more than it has waiting" : ""}. It is taken from the next payout, or record here that they paid Kadao directly.</p>
               <label className="grid gap-1 text-sm font-semibold">
                 Paid by
-                <select className={field} value={direct.method} onChange={(e) => setDirect({ ...direct, method: e.target.value as typeof direct.method })}>
+                <NativeSelect value={direct.method} onChange={(e) => setDirect({ ...direct, method: e.target.value as typeof direct.method })}>
                   <option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank transfer</option><option value="cash">Cash</option>
-                </select>
+                </NativeSelect>
               </label>
               <label className="grid min-w-56 flex-1 gap-1 text-sm font-semibold">
                 Reference
-                <input className={field} value={direct.reference} onChange={(e) => setDirect({ ...direct, reference: e.target.value })} maxLength={80} placeholder="e.g. GCash ref 1234 5678 9012" />
+                <Input value={direct.reference} onChange={(e) => setDirect({ ...direct, reference: e.target.value })} maxLength={80} placeholder="e.g. GCash ref 1234 5678 9012" />
               </label>
-              <button type="submit" className={btn.outline} disabled={pending || direct.reference.trim().length < 3}>Record payment · {pesoExact(s.owedTotal)}</button>
+              <Button type="submit" variant="outline" disabled={pending || direct.reference.trim().length < 3}>Record payment · {pesoExact(s.owedTotal)}</Button>
             </form>
           ) : null}
           <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
             {s.paused ? (
               <>
                 <span className="text-sm">Paused: {s.paused.reason}</span>
-                <button type="button" className={btn.outline} disabled={pending} onClick={() => void run(() => setPaused({ business, paused: false }))}>Resume payouts</button>
+                <Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => setPaused({ business, paused: false }))}>Resume payouts</Button>
               </>
             ) : (
               <>
                 <label className="grid min-w-56 flex-1 gap-1 text-sm font-semibold">
                   Pause payouts, reason
-                  <input className={field} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="e.g. Open dispute on order R-7K2Q" />
+                  <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="e.g. Open dispute on order R-7K2Q" />
                 </label>
-                <button type="button" className={btn.danger} disabled={pending || reason.trim().length < 3} onClick={() => void run(async () => {
+                <Button type="button" variant="destructive" disabled={pending || reason.trim().length < 3} onClick={() => void run(async () => {
                   await setPaused({ business, paused: true, reason });
                   setReason("");
-                })}>Pause</button>
+                })}>Pause</Button>
               </>
             )}
           </div>

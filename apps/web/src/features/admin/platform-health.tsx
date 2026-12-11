@@ -10,6 +10,7 @@ import { DashboardMetric } from "@/components/ui/dashboard";
 import { Card } from "@/components/ui/card";
 import { btn, Pill } from "@/components/ui/console-ui";
 import { manilaToday } from "@/lib/format";
+import { Button } from "@/components/ui/button";
 
 type Health = FunctionReturnType<typeof api.admin.platformHealth>;
 type Check = Health["checks"][number];
@@ -90,9 +91,9 @@ export function PlatformHealth() {
         {health instanceof Error && <p role="alert" className="text-sm text-danger">The admin health API could not load. Check the deployment and Convex logs.</p>}
         {health === undefined && <p role="status" className="text-sm text-muted">Checking tenant setup…</p>}
         {!endpoint && <p role="status" className="text-sm text-muted">Checking the public endpoint?</p>}
-        <button type="button" disabled={!endpoint} className={btn.outline} onClick={() => { setEndpoint(null); setRefresh((value) => value + 1); }}>
+        <Button type="button" disabled={!endpoint} variant="outline" onClick={() => { setEndpoint(null); setRefresh((value) => value + 1); }}>
           Recheck public endpoint
-        </button>
+        </Button>
       </Card>
       {checks.length > 0 && <section aria-label="Readiness summary" className="grid gap-3 sm:grid-cols-3">
         <DashboardMetric label="Ready" value={checks.filter(({ status }) => status === "ready").length} />

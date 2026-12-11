@@ -4,7 +4,9 @@ import { useId, useState } from "react";
 
 import { manilaAt, manilaDate, manilaToday } from "@/lib/format";
 
-import { ErrorNote, input } from "./tourist-ui";
+import { ErrorNote } from "./tourist-ui";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
 
 function scheduledPickup(date: string, time: string, today: string, tomorrow: string, now = Date.now()) {
   if ((date !== today && date !== tomorrow) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
@@ -31,22 +33,22 @@ export function PickupSchedule({ schedule, onChange }: { schedule: ReturnType<ty
     <div className="space-y-3">
       <label className="grid gap-2 text-sm font-bold text-ink sm:max-w-64">
         Pickup time
-        <select className={input} value={when} onChange={(event) => { setWhen(event.target.value); onChange(); }}>
+        <NativeSelect className="min-h-11 rounded-2xl px-4" value={when} onChange={(event) => { setWhen(event.target.value); onChange(); }}>
           <option value="now">Now</option>
           <option value="scheduled">Schedule pickup</option>
-        </select>
+        </NativeSelect>
       </label>
       {when === "scheduled" && (
         <div className="space-y-2">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
               Pickup date
-              <input type="date" className={input} value={date} min={today} max={tomorrow} required
+              <Input type="date" className="min-h-11 rounded-2xl px-4" value={date} min={today} max={tomorrow} required
                 aria-describedby={helpId} onChange={(event) => { setDate(event.target.value); onChange(); }} />
             </label>
             <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
               Pickup time
-              <input type="time" className={input} value={time} required
+              <Input type="time" className="min-h-11 rounded-2xl px-4" value={time} required
                 aria-describedby={helpId} onChange={(event) => { setTime(event.target.value); onChange(); }} />
             </label>
           </div>

@@ -4,11 +4,13 @@ import { api } from "@kadao/backend/api";
 import { FEE_SETTINGS, formatFee } from "@kadao/core";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import { useState } from "react";
-import { Alert, btn, field, Pill, Section } from "@/components/ui/console-ui";
+import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { AdminLoadMore } from "@/features/admin/admin-pagination";
 import { PricingRequests } from "@/features/admin/pricing-requests";
 import { useAction } from "@/features/admin/use-action";
 import { manilaToday } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 export function LguApprovals() {
   const fees = usePaginatedQuery(api.fees.history, {}, { initialNumItems: 10 });
@@ -43,7 +45,7 @@ function PricingVersion({ version, effectiveFrom, published, inactive, children 
   return <div className="mt-3 space-y-3 rounded-card border border-line p-4">
     <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">v{version}</h3><Pill>{label}</Pill><span className="text-sm text-muted">From {effectiveFrom}</span></div>
     {children}
-    {!open ? <button type="button" className={btn.outline} onClick={() => setOpen(true)}>Request a change</button> : (
+    {!open ? <Button type="button" variant="outline" onClick={() => setOpen(true)}>Request a change</Button> : (
       <form className="space-y-2" onSubmit={async (event) => {
         event.preventDefault();
         if (!pending && await run(() => request({ kind: "fee", version, note }))) {
@@ -52,12 +54,12 @@ function PricingVersion({ version, effectiveFrom, published, inactive, children 
         }
       }}>
         <label className="block text-sm font-semibold">Requested correction
-          <textarea required minLength={3} maxLength={500} className={field} value={note} onChange={(event) => setNote(event.target.value)} />
+          <Textarea required minLength={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
         </label>
         {error && <Alert>{error}</Alert>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className={btn.primary} disabled={pending || note.trim().length < 3}>Send request</button>
-          <button type="button" className={btn.outline} disabled={pending} onClick={() => setOpen(false)}>Cancel</button>
+          <Button type="submit" disabled={pending || note.trim().length < 3}>Send request</Button>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>Cancel</Button>
         </div>
       </form>
     )}

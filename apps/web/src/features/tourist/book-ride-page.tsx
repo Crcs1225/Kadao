@@ -14,8 +14,11 @@ import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { manilaToday, pesoExact } from "@/lib/format";
 
 import { RidePlacePicker } from "./ride-place-picker";
-import { button, card, ErrorNote, FareBreakdown, input, PageTitle } from "./tourist-ui";
+import { card, ErrorNote, FareBreakdown, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 
 const RidePlaceMap = dynamic(() => import("./ride-place-map").then((module) => module.RidePlaceMap), {
   ssr: false,
@@ -121,9 +124,9 @@ export function BookRidePage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="trip-heading" className="text-xl font-extrabold text-ink">Your ride</h2>
             {needsDropoff ? (
-              <button type="button" className={button.outline} aria-expanded={showMap} aria-controls="ride-map-panel" onClick={() => setShowMap((visible) => !visible)}>
+              <Button type="button" variant="outline" size="lg" aria-expanded={showMap} aria-controls="ride-map-panel" onClick={() => setShowMap((visible) => !visible)}>
                 <MapPin size={16} aria-hidden /> {showMap ? "Hide map" : "Browse map"}
-              </button>
+              </Button>
             ) : null}
           </div>
           {places && rates !== undefined ? (
@@ -162,9 +165,9 @@ export function BookRidePage() {
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-sm font-bold text-ink">{needsDropoff ? "Pickup and drop-off" : "Pickup"}</p>
                   {needsDropoff ? (
-                    <button type="button" className={button.outline} disabled={!from || !to} onClick={() => { if (from && to) { selectPickup(to.id); selectDropoff(from.id); } }}>
+                    <Button type="button" variant="outline" size="lg" disabled={!from || !to} onClick={() => { if (from && to) { selectPickup(to.id); selectDropoff(from.id); } }}>
                       <ArrowLeftRight size={15} aria-hidden /> Swap
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 rounded-3xl bg-cream p-3 sm:p-4">
@@ -181,35 +184,35 @@ export function BookRidePage() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
                   Date
-                  <input type="date" className={input} value={date} min={manilaToday()} max={lastDay} onChange={(e) => { setDate(e.target.value); setError(null); }} />
+                  <Input type="date" className="min-h-11 rounded-2xl px-4" value={date} min={manilaToday()} max={lastDay} onChange={(e) => { setDate(e.target.value); setError(null); }} />
                 </label>
                 <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
                   Pickup time
-                  <input type="time" className={input} value={time} onChange={(e) => { setTime(e.target.value); setError(null); }} />
+                  <Input type="time" className="min-h-11 rounded-2xl px-4" value={time} onChange={(e) => { setTime(e.target.value); setError(null); }} />
                 </label>
                 {trip === "two_way" ? (
                   <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
                     Way back at
-                    <input type="time" className={input} value={returnTime} onChange={(e) => { setReturnTime(e.target.value); setError(null); }} />
+                    <Input type="time" className="min-h-11 rounded-2xl px-4" value={returnTime} onChange={(e) => { setReturnTime(e.target.value); setError(null); }} />
                   </label>
                 ) : null}
               </div>
               {pastDrivers && pastDrivers.length > 0 ? (
                 <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
                   Driver
-                  <select className={input} value={requested ? askFor : ""} onChange={(e) => setAskFor(e.target.value)}>
+                  <NativeSelect className="min-h-11 rounded-2xl px-4" value={requested ? askFor : ""} onChange={(e) => setAskFor(e.target.value)}>
                     <option value="">Any available driver</option>
                     {pastDrivers.map((d) => (
                       <option key={d.driverId} value={d.driverId}>{d.name}, your driver on {new Date(d.lastRideAt).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric" })}</option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   <span className="text-xs font-semibold text-muted">{requested ? `${requested.name} is asked first. If they can't make it, the next available driver takes your ride.` : "You can ask for a driver you rode with before."}</span>
                 </label>
               ) : null}
               {needsPhone ? (
                 <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
                   Your mobile number
-                  <input type="tel" inputMode="tel" autoComplete="tel" placeholder="09XX XXX XXXX" className={input} value={phone} onChange={(e) => { setPhone(e.target.value); setError(null); }} />
+                  <Input type="tel" inputMode="tel" autoComplete="tel" placeholder="09XX XXX XXXX" className="min-h-11 rounded-2xl px-4" value={phone} onChange={(e) => { setPhone(e.target.value); setError(null); }} />
                   <span className="text-xs font-semibold text-muted">Your driver calls or texts you on it. It is shown to them only while your ride is on.</span>
                 </label>
               ) : null}
@@ -256,9 +259,9 @@ export function BookRidePage() {
           </p>
           {priced && timeProblem ? <p className="text-sm font-semibold text-warning">{timeProblem}</p> : null}
           {error && <ErrorNote>{error}</ErrorNote>}
-          <button type="button" disabled={!ready || submitting} onClick={() => void book()} className={`${button.primary} w-full`}>
+          <Button type="button" disabled={!ready || submitting} onClick={() => void book()} size="lg" className="w-full">
             {submitting ? "Creating booking…" : priced ? `Continue to pay ${pesoExact(priced.total)}` : "Continue"} <ArrowRight size={16} aria-hidden />
-          </button>
+          </Button>
         </section>
       </div>
 

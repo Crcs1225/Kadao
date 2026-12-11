@@ -12,7 +12,8 @@ import { errorText, messageForCode } from "@/lib/errors";
 import { pesoExact } from "@/lib/format";
 import { leaveTo } from "@/lib/leave-to";
 
-import { ErrorNote, input } from "./tourist-ui";
+import { ErrorNote } from "./tourist-ui";
+import { Input } from "@/components/ui/input";
 
 /** Delete the account: erases personal details and unlinks the sign-in. Refused while something is under way. */
 export function DeleteAccount() {
@@ -58,7 +59,7 @@ function DeleteAccountCard({ signOut }: { signOut: () => Promise<unknown> }) {
           <label htmlFor={confirmId} className="grid gap-1 text-sm font-semibold text-ink">
             {check.credit > 0 ? <span className="text-danger">You lose your {pesoExact(check.credit)} of promo credit.</span> : null}
             Type DELETE to confirm. This cannot be undone.
-            <input id={confirmId} className={input} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+            <Input id={confirmId} className="min-h-11 rounded-2xl px-4" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
           </label>
           {error ? <ErrorNote>{error}</ErrorNote> : null}
           <div className="flex flex-wrap gap-2">

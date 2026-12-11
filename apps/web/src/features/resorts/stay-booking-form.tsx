@@ -7,12 +7,14 @@ import { ReceiptText } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
+import { button, card, ErrorNote } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { manilaToday, pesoExact } from "@/lib/format";
 
 import { StayDatePicker, type StayDates } from "./stay-date-picker";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 type Room = { _id: Id<"rooms">; name: string; capacity: number };
 export function StayBookingForm({ resortId, room, selection, onDatesChange, promotion, onClearPromotion }: {
@@ -59,14 +61,14 @@ export function StayBookingForm({ resortId, room, selection, onDatesChange, prom
           Choose a checkout date after your check-in date.
         </p>}
       <label className="block text-sm font-bold">Guests (max {room.capacity})
-        <input className={`${input} mt-1`} type="number" min="1" max={room.capacity} value={guests}
+        <Input className={`min-h-11 rounded-2xl px-4 mt-1`} type="number" min="1" max={room.capacity} value={guests}
           onChange={(event) => setGuests(event.target.value)} disabled={busy || sent} />
       </label>
       <div className="space-y-3 rounded-2xl bg-slate-50 p-4">
         <p className="text-sm font-bold">Contact for this booking</p>
         <p className="text-xs text-muted">The property can use these details to contact you about your stay. If left blank, your account phone is used when available.</p>
-        <label className="block text-sm font-bold">Phone number (optional)<input type="tel" maxLength={40} className={`${input} mt-1`} value={phone} onChange={(event) => setPhone(event.target.value)} disabled={busy || sent} /></label>
-        <label className="block text-sm font-bold">Facebook or Messenger link (optional)<input type="url" maxLength={500} placeholder="https://facebook.com/..." className={`${input} mt-1`} value={facebook} onChange={(event) => setFacebook(event.target.value)} disabled={busy || sent} /></label>
+        <label className="block text-sm font-bold">Phone number (optional)<Input type="tel" maxLength={40} className={`min-h-11 rounded-2xl px-4 mt-1`} value={phone} onChange={(event) => setPhone(event.target.value)} disabled={busy || sent} /></label>
+        <label className="block text-sm font-bold">Facebook or Messenger link (optional)<Input type="url" maxLength={500} placeholder="https://facebook.com/..." className={`min-h-11 rounded-2xl px-4 mt-1`} value={facebook} onChange={(event) => setFacebook(event.target.value)} disabled={busy || sent} /></label>
       </div>
       {dates && <p className="text-sm font-semibold">{dates.checkIn} to {dates.checkOut}</p>}
       {dates && quote === undefined && <p role="status" className="text-sm text-muted">Checking availability...</p>}
@@ -106,9 +108,9 @@ export function StayBookingForm({ resortId, room, selection, onDatesChange, prom
       {sent ? <p role="status" className="text-sm font-semibold">Request sent. <Link href="/dashboard/stays/requests" className="underline">Track it in My stays</Link>.</p> :
         profile === undefined ? null : !profile ? <Link href={`/sign-in?returnTo=${encodeURIComponent(`/resorts/${resortId}`)}`} className={button.primary}>Sign in to request a stay</Link> :
           profile.activeRole !== "tourist" ? <p className="text-sm text-muted">Use a tourist account to request a stay.</p> :
-          <button type="button" className={`${button.primary} w-full`} disabled={!quote?.available || quote.promotionUnavailable || busy ||
+          <Button type="button" size="lg" className="w-full" disabled={!quote?.available || quote.promotionUnavailable || busy ||
             !Number.isInteger(Number(guests)) || Number(guests) < 1 || Number(guests) > room.capacity}
-            onClick={() => void submit()}>{busy ? "Sending..." : "Request this room"}</button>}
+            onClick={() => void submit()}>{busy ? "Sending..." : "Request this room"}</Button>}
       <p className="text-xs text-muted">The property confirms availability and arranges payment directly with you.</p>
     </section>
   );

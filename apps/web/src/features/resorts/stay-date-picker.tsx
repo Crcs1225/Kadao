@@ -9,7 +9,7 @@ import { DayPicker } from "react-day-picker";
 import "react-day-picker/style.css";
 import "./stay-calendar.css";
 
-import { input } from "@/features/tourist/tourist-ui";
+import { Input } from "@/components/ui/input";
 
 export type StayDates = { checkIn: string; checkOut: string };
 
@@ -111,10 +111,10 @@ export function StayDatePicker({ resortId, roomId, dates, today, disabled, onCha
       ) : (
         <div className="grid gap-3 min-[400px]:grid-cols-2">
           <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Check-in
-            <input type="date" className={input} min={today} value={checkIn} onChange={(event) => setStart(event.target.value, false)} />
+            <Input type="date" className="min-h-11 rounded-2xl px-4" min={today} value={checkIn} onChange={(event) => setStart(event.target.value, false)} />
           </label>
           <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Checkout
-            <input type="date" className={input} min={earliestEnd} max={latestEnd} value={checkOut} disabled={!validStart}
+            <Input type="date" className="min-h-11 rounded-2xl px-4" min={earliestEnd} max={latestEnd} value={checkOut} disabled={!validStart}
               onChange={(event) => onChange({ checkIn, checkOut: event.target.value })} />
           </label>
         </div>

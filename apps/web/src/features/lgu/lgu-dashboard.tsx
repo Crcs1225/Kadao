@@ -12,6 +12,7 @@ import { manilaToday, peso } from "@/lib/format";
 import { PageLoading } from "@/components/ui/loading";
 
 import { LguApprovals } from "./lgu-approvals";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 /** D-11: read-only LGU view. No tourist names or contact details reach this page. */
 export function LguDashboard() {
@@ -65,24 +66,24 @@ function LguMetrics() {
             {d.rideRates.version ? `Version ${d.rideRates.version}, published by Kadao.` : "Starting prices (no rate card published yet)."} Booked rides keep the price they were booked at.
           </p>
           <TableScroll label="Ride rates">
-            <table className="w-full min-w-[24rem] text-sm">
-              <thead className="text-left text-xs uppercase text-muted">
-                <tr><th className="py-1">Vehicle</th><th>Base fare</th><th>Per km</th><th>Minimum</th></tr>
-              </thead>
-              <tbody className="divide-y divide-line">
+            <Table className="w-full min-w-[24rem] text-sm">
+              <TableHeader className="text-left text-xs uppercase text-muted">
+                <TableRow><TableHead className="py-1">Vehicle</TableHead><TableHead>Base fare</TableHead><TableHead>Per km</TableHead><TableHead>Minimum</TableHead></TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-line">
                 {VEHICLE_TYPES.map((type) => {
                   const r = d.rideRates.card.vehicles[type];
                   return (
-                    <tr key={type}>
-                      <td className="py-1.5">{VEHICLE_LABEL[type]} {r.enabled ? null : <Pill>coming soon</Pill>}</td>
-                      <td className="font-semibold">{peso(r.baseFare)} <span className="font-normal text-muted">first {r.baseKm} km</span></td>
-                      <td className="font-semibold">{peso(r.perKm)}</td>
-                      <td className="font-semibold">{peso(r.minimumFare)}</td>
-                    </tr>
+                    <TableRow key={type}>
+                      <TableCell className="py-1.5">{VEHICLE_LABEL[type]} {r.enabled ? null : <Pill>coming soon</Pill>}</TableCell>
+                      <TableCell className="font-semibold">{peso(r.baseFare)} <span className="font-normal text-muted">first {r.baseKm} km</span></TableCell>
+                      <TableCell className="font-semibold">{peso(r.perKm)}</TableCell>
+                      <TableCell className="font-semibold">{peso(r.minimumFare)}</TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </TableScroll>
           {d.settings ? (
             <p className="mt-3 text-xs text-muted">
@@ -116,28 +117,28 @@ function LguMetrics() {
           <p className="text-sm text-muted">No reports.</p>
         ) : (
           <TableScroll label="Incident log">
-          <table className="w-full min-w-[28rem] text-left text-sm">
-            <thead className="text-xs uppercase text-muted">
-              <tr>
-                <th className="py-1">Date</th>
-                <th>Category</th>
-                <th>Driver plate</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
+          <Table className="w-full min-w-[28rem] text-left text-sm">
+            <TableHeader className="text-xs uppercase text-muted">
+              <TableRow>
+                <TableHead className="py-1">Date</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Driver plate</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="divide-y divide-line">
               {d.incidents.recent.map((r, i) => (
-                <tr key={i}>
-                  <td className="py-1.5">{r.date}</td>
-                  <td>
+                <TableRow key={i}>
+                  <TableCell className="py-1.5">{r.date}</TableCell>
+                  <TableCell>
                     {r.category} {r.serious ? <Pill tone="danger">serious</Pill> : null}
-                  </td>
-                  <td>{r.plate}</td>
-                  <td>{r.status}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell>{r.plate}</TableCell>
+                  <TableCell>{r.status}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           </TableScroll>
         )}
       </Section>

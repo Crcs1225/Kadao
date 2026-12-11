@@ -6,11 +6,15 @@ import type { Id } from "@kadao/backend/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
-import { Alert, btn, field, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, Pill, Section, TableScroll } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { useAction } from "@/features/admin/use-action";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { manilaDateTime, pesoExact } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export type Statement = FunctionReturnType<typeof api.payouts.mine>;
 const ACCOUNT = { gcash: "GCash", maya: "Maya", bank: "Bank" } as const;
@@ -80,7 +84,7 @@ function PayoutAccount({ current }: { current: Statement["account"] }) {
       {!editing && current ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm">{ACCOUNT[current.method]} · {current.accountName} · {current.accountNumber}</p>
-          <button type="button" className={btn.outline} onClick={() => setEditing(true)}>Change</button>
+          <Button type="button" variant="outline" onClick={() => setEditing(true)}>Change</Button>
         </div>
       ) : (
         <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => {
@@ -93,22 +97,22 @@ function PayoutAccount({ current }: { current: Statement["account"] }) {
         }}>
           <label className="grid gap-1 text-sm font-semibold">
             Send to
-            <select className={field} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+            <NativeSelect value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
               <option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank account</option>
-            </select>
+            </NativeSelect>
           </label>
           <label className="grid gap-1 text-sm font-semibold">
             Account name
-            <input className={field} value={accountName} onChange={(e) => setName(e.target.value)} maxLength={80} />
+            <Input value={accountName} onChange={(e) => setName(e.target.value)} maxLength={80} />
           </label>
           <label className="grid gap-1 text-sm font-semibold">
             {method === "bank" ? "Account number" : "Mobile number"}
-            <input className={field} inputMode="numeric" value={accountNumber} onChange={(e) => setNumber(e.target.value)} maxLength={40} />
+            <Input inputMode="numeric" value={accountNumber} onChange={(e) => setNumber(e.target.value)} maxLength={40} />
           </label>
           {error ? <div className="sm:col-span-3"><Alert>{error}</Alert></div> : null}
           <div className="flex gap-2 sm:col-span-3">
-            <button type="submit" className={btn.primary} disabled={pending || accountName.trim().length < 2 || accountNumber.trim().length < 4}>{pending ? "Saving…" : "Save payout account"}</button>
-            {current ? <button type="button" className={btn.outline} onClick={() => setEditing(false)}>Cancel</button> : null}
+            <Button type="submit" disabled={pending || accountName.trim().length < 2 || accountNumber.trim().length < 4}>{pending ? "Saving…" : "Save payout account"}</Button>
+            {current ? <Button type="button" variant="outline" onClick={() => setEditing(false)}>Cancel</Button> : null}
           </div>
           <p className="text-xs text-muted sm:col-span-3">Payouts go only to this account. Use an account in the business&apos;s or owner&apos;s name.</p>
         </form>
@@ -127,20 +131,20 @@ export function StatementLines({ business }: { business?: { kind: "restaurant"; 
       <Section title="Payments">
         {lines.status === "LoadingFirstPage" ? <PageLoading /> : lines.results.length === 0 ? <p className="text-sm text-muted">Nothing paid yet.</p> : (
           <TableScroll label="Payments">
-            <table className="w-full min-w-[36rem] text-left text-sm">
-              <thead className="text-xs uppercase text-muted"><tr><th className="py-2">What</th><th>Status</th><th className="text-right">Earned</th><th className="text-right">Refund owed</th><th>Payout</th></tr></thead>
-              <tbody className="divide-y divide-line">
+            <Table className="w-full min-w-[36rem] text-left text-sm">
+              <TableHeader className="text-xs uppercase text-muted"><TableRow><TableHead className="py-2">What</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Earned</TableHead><TableHead className="text-right">Refund owed</TableHead><TableHead>Payout</TableHead></TableRow></TableHeader>
+              <TableBody className="divide-y divide-line">
                 {lines.results.map((l) => (
-                  <tr key={l.chargeId}>
-                    <td className="py-2">{l.label}</td>
-                    <td>{l.status === "held" ? <Pill tone="warning">Held</Pill> : <Pill tone="success">Earned</Pill>}</td>
-                    <td className="text-right tabular-nums">{l.status === "held" ? <span className="text-muted">{pesoExact(l.share)}</span> : pesoExact(l.earned)}</td>
-                    <td className="text-right tabular-nums">{l.deducted ? `−${pesoExact(l.deducted)}` : ""}</td>
-                    <td className="font-mono text-xs">{l.status === "held" ? "" : l.payout ?? "Waiting"}</td>
-                  </tr>
+                  <TableRow key={l.chargeId}>
+                    <TableCell className="py-2">{l.label}</TableCell>
+                    <TableCell>{l.status === "held" ? <Pill tone="warning">Held</Pill> : <Pill tone="success">Earned</Pill>}</TableCell>
+                    <TableCell className="text-right tabular-nums">{l.status === "held" ? <span className="text-muted">{pesoExact(l.share)}</span> : pesoExact(l.earned)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{l.deducted ? `−${pesoExact(l.deducted)}` : ""}</TableCell>
+                    <TableCell className="font-mono text-xs">{l.status === "held" ? "" : l.payout ?? "Waiting"}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </TableScroll>
         )}
         <LoadOlder status={lines.status} onLoad={() => lines.loadMore(25)} label="Show older orders" />
