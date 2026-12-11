@@ -5,7 +5,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
 import { Banknote, Clock, MapPin, Power, ShieldCheck } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import { Avatar, Badge, Button, Card, Chip, ErrorText, Input, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
@@ -26,6 +26,7 @@ import { useDriverHome, useDriverTracking } from './driver-runtime';
 import { ExtrasControls } from './extras-controls';
 import { whereAmI } from './here';
 import { ChatButton } from '@/features/chat/chat-button';
+import { useSubmit } from '@kadao/ui/use-submit';
 
 type Overtime = { minutesPastCutoff: number; extraStop: string | null; amount: number; status: 'proposed' | 'confirmed' | 'declined' } | null;
 
@@ -147,24 +148,8 @@ function DriverHome() {
   const tracking = useDriverTracking();
   const details = useQuery(api.me.details, {});
 
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const pending = useRef(false);
+  const { busy, error, run } = useSubmit(errorMessage);
 
-  async function run(label: string, fn: () => Promise<unknown>) {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(label);
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      pending.current = false;
-      setBusy(null);
-    }
-  }
 
   if (!home || !me) {
     return (

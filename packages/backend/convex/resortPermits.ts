@@ -8,9 +8,9 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { isStayDate } from "./lib/stayInventory";
 import { localDate } from "./lib/time";
-import { ownResort } from "./resorts";
+import { ownResort } from "./lib/stays";
 import { privateMediaUrl } from "./lib/privateMedia";
-import { addNotification } from "./lib/notifications";
+import { addNotification, notifyBooking } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 
 /**
@@ -20,10 +20,6 @@ import { notifyActiveRoles } from "./lib/notify";
  */
 
 const MAX_PERMIT_BYTES = 10 * 1024 * 1024;
-
-async function notify(ctx: MutationCtx, tenantId: Id<"tenants">, profileId: Id<"profiles"> | null, title: string, body: string) {
-  if (profileId) await addNotification(ctx, { tenantId, profileId, type: "booking", title, body });
-}
 
 async function deleteFile(ctx: MutationCtx, id: Id<"_storage"> | undefined) {
   if (id && (await ctx.db.system.get("_storage", id))) await ctx.storage.delete(id);
@@ -94,13 +90,13 @@ export const decide = mutation({
     if (args.accept) {
       if (resort.permitFileId !== upload.fileId) await deleteFile(ctx, resort.permitFileId);
       await ctx.db.patch("resorts", resort._id, { permit: { status: "on_file", expiresOn: upload.expiresOn }, permitFileId: upload.fileId, permitUpload: undefined, permitNotice: undefined });
-      await notify(ctx, resort.tenantId, resort.ownerId, "Business permit accepted", `Your permit is on file until ${upload.expiresOn}. Guests can book ${resort.name} online.`);
+      await notifyBooking(ctx, resort.tenantId, resort.ownerId, "Business permit accepted", `Your permit is on file until ${upload.expiresOn}. Guests can book ${resort.name} online.`);
       await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.permit_accepted", entity: "resorts", entityId: resort._id, detail: `on file, expires ${upload.expiresOn}` });
     } else {
       const note = (args.note ?? "").trim();
       if (note.length < 3 || note.length > 300) throw new ConvexError({ code: "invalid_reason" });
       await ctx.db.patch("resorts", resort._id, { permitUpload: { ...upload, status: "rejected", note } });
-      await notify(ctx, resort.tenantId, resort.ownerId, "Business permit not accepted", `${note} Upload a clear copy of the current permit in Listing.`);
+      await notifyBooking(ctx, resort.tenantId, resort.ownerId, "Business permit not accepted", `${note} Upload a clear copy of the current permit in Listing.`);
       await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.permit_rejected", entity: "resorts", entityId: resort._id, detail: note });
     }
     return null;
@@ -126,7 +122,7 @@ export const remindExpiring = internalMutation({
       const [title, body] = due === "expired"
         ? ["Business permit expired", `Your permit expired on ${expiresOn}. Guests can only send inquiries to ${resort.name} until you upload the renewed permit in Listing.`]
         : [`Business permit expires in ${due} ${due === 1 ? "day" : "days"}`, `Your permit is on file until ${expiresOn}. Upload the renewed permit in Listing so guests can keep booking ${resort.name} online.`];
-      await notify(ctx, resort.tenantId, resort.ownerId, title, body);
+      await notifyBooking(ctx, resort.tenantId, resort.ownerId, title, body);
       await ctx.db.patch("resorts", resort._id, { permitNotice: key });
       sent++;
     }

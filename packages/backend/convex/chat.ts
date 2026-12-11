@@ -9,6 +9,7 @@ import { requirePermission, requireProfile } from "./lib/auth";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { chatThread } from "./schema";
+import { requireInTown } from "./lib/town";
 
 /**
  * Booking chat (decided 2026-12-09). Each chat belongs to one booking and has two people: the tourist
@@ -126,7 +127,7 @@ async function myChat(ctx: QueryCtx, t: ChatThread, now: number) {
   const me = await requireProfile(ctx);
   if (me.suspended) throw new ConvexError({ code: "forbidden" });
   const chat = await resolve(ctx, t, now);
-  if (!chat || chat.tenantId !== me.tenantId) throw new ConvexError({ code: "chat_not_found" });
+  requireInTown(chat, me, "chat_not_found");
   const side = chat.tourist.profileId === me._id ? "tourist" : chat.other?.profileId === me._id ? "other" : null;
   if (!side) throw new ConvexError({ code: "chat_not_found" });
   return { me, chat, side } as const;
@@ -265,7 +266,7 @@ export const readReported = mutation({
   handler: async (ctx, { reportId }) => {
     const me = await requirePermission(ctx, "dispute:resolve");
     const report = await ctx.db.get("chatReports", reportId);
-    if (!report || report.tenantId !== me.tenantId) throw new ConvexError({ code: "chat_not_found" });
+    requireInTown(report, me, "chat_not_found");
     const chat = await resolve(ctx, report.thread, Date.now());
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "chat.read_reported", entity: "chatReports", entityId: reportId, detail: report.threadKey });
     const rows = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", report.threadKey)).order("desc").take(300);
@@ -287,7 +288,7 @@ export const closeReport = mutation({
   handler: async (ctx, { reportId, resolution }) => {
     const me = await requirePermission(ctx, "dispute:resolve");
     const report = await ctx.db.get("chatReports", reportId);
-    if (!report || report.tenantId !== me.tenantId) throw new ConvexError({ code: "chat_not_found" });
+    requireInTown(report, me, "chat_not_found");
     const text = resolution.trim();
     if (text.length < 3 || text.length > 500) throw new ConvexError({ code: "invalid_chat_report" });
     await ctx.db.patch("chatReports", reportId, { status: "closed", resolution: text, closedBy: me._id });

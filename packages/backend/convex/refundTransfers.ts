@@ -7,6 +7,7 @@ import { audit } from "./lib/audit";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { idempotentMutation } from "./lib/idempotency";
 import { addNotification } from "./lib/notifications";
+import { requireInTown } from "./lib/town";
 
 /**
  * QR payments to send back (2026-12-10). Until a gateway is connected, "goes back to your GCash" means a
@@ -56,7 +57,7 @@ export const send = idempotentMutation("refundTransfers.send", {
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "refund:process");
     const r = await ctx.db.get("refundTransfers", args.transferId);
-    if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "request_not_found" });
+    requireInTown(r, me, "request_not_found");
     if (r.status !== "waiting") throw new ConvexError({ code: "refund_not_open" });
     if (r.profileId === me._id) throw new ConvexError({ code: "own_payment" });
     const reference = args.reference.trim();

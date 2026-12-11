@@ -20,6 +20,7 @@ import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed"
 import { privateMediaUrl } from "./lib/privateMedia";
 import { addNotification } from "./lib/notifications";
 import { createUsernameAccount } from "./lib/usernameAccount";
+import { requireInTown } from "./lib/town";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -465,7 +466,7 @@ export const setDriverStatus = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const driver = await ctx.db.get("drivers", args.driverId);
-    if (!driver || driver.tenantId !== me.tenantId) throw new ConvexError({ code: "driver_not_found" });
+    requireInTown(driver, me, "driver_not_found");
     // Rejecting is for applicants. An active driver is suspended, which keeps a trip under way finishable.
     if (args.status === "rejected" && driver.status !== "pending") throw new ConvexError({ code: "invalid_status_change", from: driver.status, to: args.status });
     await ctx.db.patch("drivers", driver._id, { status: args.status });
@@ -485,7 +486,7 @@ export const setDriverPapers = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const driver = await ctx.db.get("drivers", args.driverId);
-    if (!driver || driver.tenantId !== me.tenantId) throw new ConvexError({ code: "driver_not_found" });
+    requireInTown(driver, me, "driver_not_found");
     if (!isPapersDate(args.licenseExpiresOn) || !isPapersDate(args.registrationExpiresOn)) throw new ConvexError({ code: "invalid_date" });
     const papers = { licenseExpiresOn: args.licenseExpiresOn, registrationExpiresOn: args.registrationExpiresOn, checkedBy: me._id, checkedAt: Date.now() };
     await ctx.db.patch("drivers", driver._id, { papers, papersReminder: undefined });
@@ -531,7 +532,7 @@ export const assignResortOwner = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const resort = await ctx.db.get("resorts", args.resortId);
-    if (!resort || resort.tenantId !== me.tenantId) throw new ConvexError({ code: "unknown_resort" });
+    requireInTown(resort, me, "unknown_resort");
     const handle = args.account.trim().toLowerCase();
     const owner = handle ? await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", handle)).unique() : null;
     if (!owner || owner.tenantId !== me.tenantId || owner.suspended) throw new ConvexError({ code: "owner_account_not_found" });
@@ -560,7 +561,7 @@ export const setResortPermit = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const resort = await ctx.db.get("resorts", args.resortId);
-    if (!resort || resort.tenantId !== me.tenantId) throw new ConvexError({ code: "unknown_resort" });
+    requireInTown(resort, me, "unknown_resort");
     if (args.permit?.expiresOn) assertDate(args.permit.expiresOn);
     await ctx.db.patch("resorts", resort._id, { permit: args.permit });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.set_permit", entity: "resorts", entityId: resort._id, detail: args.permit ? `${args.permit.status}, expires ${args.permit.expiresOn ?? "none"}` : "removed" });
@@ -609,7 +610,7 @@ export const setGuideStatus = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "verification:manage");
     const g = await ctx.db.get("guides", args.guideId);
-    if (!g || g.tenantId !== me.tenantId) throw new ConvexError({ code: "guide_not_found" });
+    requireInTown(g, me, "guide_not_found");
     if (args.status === "approved" && !certificateValid(g.certificate, localDate(Date.now()))) throw new ConvexError({ code: "certificate_missing_or_expired" });
     if (args.status === "rejected" && g.status !== "pending") throw new ConvexError({ code: "invalid_status_change", from: g.status, to: args.status });
     await ctx.db.patch("guides", g._id, { status: args.status });
@@ -681,7 +682,7 @@ export const acknowledgeSos = mutation({
   handler: async (ctx, { id }) => {
     const me = await requirePermission(ctx, "dispute:resolve");
     const event = await ctx.db.get("sosEvents", id);
-    if (!event || event.tenantId !== me.tenantId) throw new ConvexError({ code: "report_not_found" });
+    requireInTown(event, me, "report_not_found");
     if (event.acknowledgedAt === undefined) {
       await ctx.db.patch("sosEvents", id, { acknowledgedAt: Date.now() });
       await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "sos.acknowledge", entity: "sosEvents", entityId: id });
@@ -733,7 +734,7 @@ export const resolveReport = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "dispute:resolve");
     const r = await ctx.db.get("reports", args.reportId);
-    if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "report_not_found" });
+    requireInTown(r, me, "report_not_found");
     if (r.status === "resolved") return null;
     const reply = args.reply?.trim() ?? "";
     if (reply.length > 1000) throw new ConvexError({ code: "report_too_long" });

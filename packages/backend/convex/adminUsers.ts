@@ -13,6 +13,7 @@ import { localDate } from "./lib/time";
 import { hasUsernameSignIn, resetUsernamePassword } from "./lib/usernameAccount";
 import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
 import { role } from "./schema";
+import { requireInTown } from "./lib/town";
 
 const access = v.union(v.literal("active"), v.literal("suspended"), v.literal("unlinked"));
 const account = v.object({
@@ -99,7 +100,7 @@ export const revealPersonalDetails = mutation({
   handler: async (ctx, { profileId }) => {
     const actor = await requirePermission(ctx, "user:suspend");
     const target = await ctx.db.get("profiles", profileId);
-    if (!target || target.tenantId !== actor.tenantId) throw new ConvexError({ code: "profile_missing" });
+    requireInTown(target, actor, "profile_missing");
     if (!canManageDetails(actor, target)) throw new ConvexError({ code: "forbidden" });
     await audit(ctx, {
       tenantId: actor.tenantId, actorId: actor._id, action: "user.reveal_details",
@@ -118,7 +119,7 @@ export const updatePersonalDetails = mutation({
   handler: async (ctx, args) => {
     const actor = await requirePermission(ctx, "user:suspend");
     const target = await ctx.db.get("profiles", args.profileId);
-    if (!target || target.tenantId !== actor.tenantId) throw new ConvexError({ code: "profile_missing" });
+    requireInTown(target, actor, "profile_missing");
     if (!canManageDetails(actor, target)) throw new ConvexError({ code: "forbidden" });
     const normalized = validatePersonalDetails(args, localDate(Date.now()));
     const fields = (Object.keys(normalized) as (keyof typeof normalized)[])
@@ -143,7 +144,7 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const actor = await requirePermission(ctx, "user:suspend");
     const target = await ctx.db.get("profiles", args.profileId);
-    if (!target || target.tenantId !== actor.tenantId) throw new ConvexError({ code: "profile_missing" });
+    requireInTown(target, actor, "profile_missing");
     if (!canManage(actor, target)) throw new ConvexError({ code: "forbidden" });
 
     if (args.name !== undefined) {
@@ -180,7 +181,7 @@ export const resetPassword = mutation({
   handler: async (ctx, { profileId }) => {
     const actor = await requirePermission(ctx, "user:suspend");
     const target = await ctx.db.get("profiles", profileId);
-    if (!target || target.tenantId !== actor.tenantId) throw new ConvexError({ code: "profile_missing" });
+    requireInTown(target, actor, "profile_missing");
     if (!canManage(actor, target)) throw new ConvexError({ code: "forbidden" });
     const password = await resetUsernamePassword(ctx, target);
     await audit(ctx, { tenantId: actor.tenantId, actorId: actor._id, action: "user.reset_password", entity: "profiles", entityId: target._id });
@@ -387,7 +388,7 @@ export const removeInvitedRole = mutation({
       q.eq("acceptedBy", actor._id).eq("role", "super_admin").eq("status", "accepted")).first();
     if (actorGrant?.grantedRole && invite.actorId !== actor._id) throw new ConvexError({ code: "forbidden" });
     const target = await ctx.db.get("profiles", invite.acceptedBy);
-    if (!target || target.tenantId !== actor.tenantId) throw new ConvexError({ code: "invite_unavailable" });
+    requireInTown(target, actor, "invite_unavailable");
     if (invite.role === "driver" && target.activeRole === "driver") {
       const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", target._id)).unique();
       if (driver?.tenantId === actor.tenantId) {

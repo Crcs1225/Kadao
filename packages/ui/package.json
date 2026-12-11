@@ -9,7 +9,8 @@
     ".": "./tokens.ts",
     "./theme.css": "./theme.css",
     "./use-server-clock": "./use-server-clock.ts",
-    "./use-keyed-mutation": "./use-keyed-mutation.ts"
+    "./use-keyed-mutation": "./use-keyed-mutation.ts",
+    "./use-submit": "./use-submit.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

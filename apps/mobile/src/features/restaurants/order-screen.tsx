@@ -13,6 +13,7 @@ import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 import { OrderClaim } from './order-claim';
 import { METHOD_LABEL } from './restaurants-screen';
 import { ChatButton } from '@/features/chat/chat-button';
+import { useSubmit } from '@kadao/ui/use-submit';
 
 const STATUS: Record<string, string> = {
   pending_payment: 'Waiting for payment', requested: 'Waiting for the restaurant', confirmed: 'Accepted', preparing: 'Preparing',
@@ -29,8 +30,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const cancel = useMutation(api.restaurantOrders.cancel);
   const [method, setMethod] = useState<PayMethod>('gcash');
   const payOptions = usePayOptions();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { pending: busy, error, setError, run: submit } = useSubmit(errorMessage);
   if (o === undefined) return <Screen header={<Header title="Order" />}><Loading /></Screen>;
 
   // Credit is used first, on Kadao's fee only (never on the meal).
@@ -39,17 +39,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const mode = payMode(payOptions, dueNow);
   const usesCredit = o ? creditNote(credit, creditApplied, "Kadao's booking fee (credit never pays the meal)") : null;
 
-  const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const run = (fn: () => Promise<unknown>) => submit("order", fn);
   const phaseIndex = o.phases.indexOf(o.status);
 
   return (
