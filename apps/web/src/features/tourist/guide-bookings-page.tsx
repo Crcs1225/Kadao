@@ -9,7 +9,7 @@ import { useState } from "react";
 
 import { closedNote } from "@kadao/core";
 import { errorText } from "@/lib/errors";
-import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
+import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { ToursTabs } from "./tours-tabs";
 import { button, card, ErrorNote, LoadOlder, PageTitle } from "./tourist-ui";
@@ -76,7 +76,7 @@ function Row({ b }: { b: GuideBooking }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const s = STATUS[b.status];
-  const canCancel = (b.status === "requested" || b.status === "accepted") && b.date >= manilaToday();
+  const canCancel = b.canCancel;
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);

@@ -15,6 +15,9 @@ export const manilaHour = (ms: number): number => new Date(ms + OFFSET_MS).getUT
 /** The instant of `hour`:00, `days` days after the local day of `now`. */
 export const manilaAt = (days: number, hour: number, now: number): number => Date.parse(manilaDate(now + days * DAY_MS)) + hour * 3_600_000 - OFFSET_MS;
 
+/** The instant of a local day ("YYYY-MM-DD") at a local time ("HH:MM"). */
+export const manilaInstant = (day: string, time: string): number => Date.parse(`${day}T${time}:00+08:00`);
+
 export const addDays = (day: string, n: number): string => new Date(Date.parse(day) + n * DAY_MS).toISOString().slice(0, 10);
 
 /** "18:30" as people say it: "6:30 PM". */

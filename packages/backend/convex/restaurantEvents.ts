@@ -4,7 +4,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { eventDepositValid, formatPesoExact, unansweredAfter } from "@kadao/core";
+import { customerMayCancel, eventDepositValid, formatPesoExact, partnerMayCancel, unansweredAfter } from "@kadao/core";
 import { requirePermission } from "./lib/auth";
 import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness, type GatewayMethod, type ManualCharge, refundSentence } from "./lib/gateway";
 import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
@@ -49,6 +49,7 @@ async function present(ctx: QueryCtx, e: Doc<"restaurantEvents">, today: string)
     status: e.status === "requested" && unansweredAfter(e.date, today) ? ("expired" as const) : e.status, reply: e.reply ?? null,
     restaurant: { _id: e.restaurantId, name: r?.name ?? "Restaurant", address: r?.address ?? "", phone: r?.phone ?? null },
     deposit: e.deposit ?? 0, bookingFee: e.bookingFee ?? 0, completedAt: e.completedAt ?? null, cancelledBy: e.cancelledBy ?? null,
+    canCancel: customerMayCancel.event({ status: e.status, paid: e.chargeId !== undefined, completed: e.completedAt !== undefined }),
     // The deposit can be paid until the day before the event.
     depositDue: e.status === "accepted" && (e.deposit ?? 0) > 0 && !e.chargeId && e.date > today,
     payment: await paymentOf(ctx, e),
@@ -117,8 +118,8 @@ export const cancel = mutation({
     const e = await ctx.db.get("restaurantEvents", args.eventId);
     if (!e || e.touristId !== me._id) throw new ConvexError({ code: "request_not_found" });
     if (e.status === "cancelled") return null;
-    if (e.status !== "requested" && e.status !== "accepted") throw new ConvexError({ code: "cannot_cancel" });
-    // Q24: no cancellation rules yet for paid deposits; the customer asks the place to cancel.
+    if (!customerMayCancel.event({ status: e.status, paid: false, completed: e.completedAt !== undefined })) throw new ConvexError({ code: "cannot_cancel" });
+    // A paid deposit: the customer asks the place to cancel (core cancellation.ts).
     if (e.chargeId) throw new ConvexError({ code: "event_paid_ask_place" });
     if (await manualPaymentWaiting(ctx, e._id)) throw new ConvexError({ code: "manual_payment_pending" });
     await ctx.db.patch("restaurantEvents", e._id, { status: "cancelled", cancelledBy: "customer" });
@@ -273,7 +274,7 @@ export const cancelByPlace = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { r, e } = await ownEvent(ctx, args.eventId);
-    if (e.status !== "accepted" || e.completedAt !== undefined) throw new ConvexError({ code: "cannot_cancel" });
+    if (!partnerMayCancel.event({ status: e.status, completed: e.completedAt !== undefined })) throw new ConvexError({ code: "cannot_cancel" });
     // The customer already sent the deposit: Kadao checks it first, then the place can cancel and refund it.
     if (await manualPaymentWaiting(ctx, e._id)) throw new ConvexError({ code: "customer_payment_pending" });
     const reason = args.reason.trim();

@@ -150,7 +150,6 @@ export function claimProblems(c: { amount: number; itemsTotal: number; details: 
 }
 
 /** The customer can cancel for a full refund until cooking starts (TC-P2-13-02/03). */
-export const customerCanCancelOrder = (status: OrderStatus) => status === "requested" || status === "confirmed" || status === "preparing";
 
 /**
  * When the restaurant can close an order (TC-P2-13-04, TC-P2-13-07). Dine-in and pickup: served once

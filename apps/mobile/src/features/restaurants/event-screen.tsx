@@ -30,7 +30,7 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
   const [error, setError] = useState<string | null>(null);
   if (e === undefined) return <Screen header={<Header title="Event" />}><Loading /></Screen>;
   const st = STATUS[e.status] ?? STATUS.requested!;
-  const canCancel = (e.status === 'requested' || e.status === 'accepted') && !e.payment && !e.completedAt;
+  const canCancel = e.canCancel;
 
   return (
     <Screen header={<Header title="Event inquiry" />}>

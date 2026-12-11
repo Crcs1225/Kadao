@@ -1,4 +1,4 @@
-import { canBookOnline, quoteStayTotal, verificationTier } from "@kadao/core";
+import { canBookOnline, customerMayCancel, partnerMayCancel, quoteStayTotal, verificationTier } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -19,7 +19,7 @@ import { charterBookingFields, firstBookableVehicle, priceCharter, rateCardFor }
 import { terminalPlace } from "./lib/rideRoutes";
 import { notifyBooking } from "./lib/notifications";
 import { requireInTown } from "./lib/town";
-import { assertFewOpenRequests, assertStay, availableResortOwner, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, stayAnswerBy, stayPayBy, withStayPhotos } from "./lib/stays";
+import { assertFewOpenRequests, assertStay, availableResortOwner, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, stayAnswerBy, stayFacts, stayPayBy, withStayPhotos } from "./lib/stays";
 
 const selectedPromotion = v.optional(v.union(v.string(), v.null()));
 
@@ -323,10 +323,8 @@ export const cancelStay = mutation({
       throw new ConvexError({ code: "request_not_found" });
     }
     if (stay.status === "cancelled") return null;
-    if ((stay.status !== "requested" && stay.status !== "confirmed") || stay.completedAt !== undefined ||
-        stay.checkIn < localDate(Date.now()) || stay.pickupBookingId) {
-      throw new ConvexError({ code: "stay_cancellation_unavailable" });
-    }
+    // A paid deposit has its own way back (a refund request), so it is checked apart.
+    if (!customerMayCancel.stay({ ...stayFacts(stay), paid: false }, localDate(Date.now()))) throw new ConvexError({ code: "stay_cancellation_unavailable" });
     // A paid deposit is cancelled only through a refund request the admin approves (Q22, stayRefunds.ts).
     if (stay.chargeId !== undefined) throw new ConvexError({ code: "stay_deposit_paid" });
     if (await manualPaymentWaiting(ctx, stay._id)) throw new ConvexError({ code: "manual_payment_pending" });
@@ -347,7 +345,7 @@ export const cancelByPlace = mutation({
     const { me, resort } = await ownResort(ctx);
     const stay = await ctx.db.get("resortBookings", args.resortBookingId);
     if (!stay || stay.resortId !== resort._id) throw new ConvexError({ code: "request_not_found" });
-    if (stay.status !== "confirmed" || stay.completedAt !== undefined || stay.checkIn < localDate(Date.now())) throw new ConvexError({ code: "cannot_cancel", status: stay.status });
+    if (!partnerMayCancel.stay(stayFacts(stay), localDate(Date.now()))) throw new ConvexError({ code: "cannot_cancel", status: stay.status });
     // A driver may already be on the way to this guest.
     if (stay.pickupBookingId) throw new ConvexError({ code: "stay_has_pickup" });
     if (await manualPaymentWaiting(ctx, stay._id)) throw new ConvexError({ code: "customer_payment_pending" });
