@@ -42,7 +42,7 @@ export function TourDetailScreen({ tourId }: { tourId: Id<'tours'> }) {
             </View>
           ))}
         </Card>
-        <Text className="text-xs text-muted">You pay the day ride online before it starts. Your driver gets these stops; you can change them together on the day, within the ride's hours.</Text>
+        <Text className="text-xs text-muted">{"You pay the day ride online before it starts. Your driver gets these stops; you can change them together on the day, within the ride's hours."}</Text>
       </View>
     </Screen>
   );

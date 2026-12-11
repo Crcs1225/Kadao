@@ -77,10 +77,10 @@ function TourCard({ b }: { b: Booking }) {
       <ErrorText>{error}</ErrorText>
       {b.feeDue && b.payBy ? (
         <View className="gap-2 rounded-xl bg-warning-soft p-3">
-          <Text className="text-sm">Pay Kadao's {pesoExact(b.fee)} booking fee by {whenLabel(b.payBy)} to confirm this tour, or it is cancelled.</Text>
+          <Text className="text-sm">{`Pay Kadao's ${pesoExact(b.fee)} booking fee by ${whenLabel(b.payBy)} to confirm this tour, or it is cancelled.`}</Text>
           <Button title={`Pay ${pesoExact(b.fee)} fee`} onPress={() => router.push(`/tourist/guides/checkout/${b._id}`)} />
         </View>
-      ) : b.feePaid && b.status === 'accepted' ? <Text className="text-sm text-muted">Kadao's {pesoExact(b.fee)} booking fee is paid. The tour is confirmed.</Text> : null}
+      ) : b.feePaid && b.status === 'accepted' ? <Text className="text-sm text-muted">{`Kadao's ${pesoExact(b.fee)} booking fee is paid. The tour is confirmed.`}</Text> : null}
       {canCancel ? <Button title={b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request'} variant="outline" loading={busy} onPress={() => act(() => cancel({ guideBookingId: id }))} /> : null}
       {b.status === 'completed' ? (
         b.myRating !== null ? <Text className="text-sm text-muted">You rated this tour {'★'.repeat(b.myRating)}</Text> : (

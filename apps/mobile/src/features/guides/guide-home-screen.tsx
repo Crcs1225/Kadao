@@ -97,7 +97,7 @@ export function GuideHomeScreen() {
                   <Text weight="bold">{fmtDay(r.date)} · {clockLabel(r.startTime)}{r.date < today ? ' · to close' : ''}</Text>
                   <Text className="text-sm text-muted">{r.touristFirstName} · {r.groupSize} {r.groupSize === 1 ? 'person' : 'people'} · {requestLabel(r.request)} · collect {peso(r.quote.total)} in cash</Text>
                   {r.itinerary ? <Text className="text-sm">Plan: {r.itinerary}</Text> : null}
-                  {r.feeWaiting ? <Text className="text-xs text-danger">Waiting for the tourist to pay Kadao's fee. If they do not, the tour is cancelled and your day freed.</Text> : null}
+                  {r.feeWaiting ? <Text className="text-xs text-danger">{"Waiting for the tourist to pay Kadao's fee. If they do not, the tour is cancelled and your day freed."}</Text> : null}
                   {r.canCancel ? (cancelling === r._id ? (
                     <View className="gap-2">
                       <Input placeholder="Why you cancel (the tourist reads this)" accessibilityLabel="Why you cancel" value={reason} onChangeText={setReason} maxLength={300} multiline />
