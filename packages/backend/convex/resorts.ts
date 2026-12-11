@@ -20,7 +20,8 @@ import { terminalPlace } from "./lib/rideRoutes";
 import { notifyBooking } from "./lib/notifications";
 import { requireInTown } from "./lib/town";
 import { assertFewOpenRequests, assertStay, availableResortOwner, bookingContact, bookingPromotions, findStayRoom, nights, ownResort, payStay, presentGuestStay, presentOwnerStay, presentStay, presentStayReview, promotionQuote, reviewableStay, stayAnswerBy, stayFacts, stayPayBy, withStayPhotos } from "./lib/stays";
-import { recordPartnerStrike } from "./lib/reliability";
+import { partnerLetDown } from "./lib/reliability";
+import { payDeadlinePassed } from "./lib/deadlines";
 
 const selectedPromotion = v.optional(v.union(v.string(), v.null()));
 
@@ -178,14 +179,8 @@ export const expireUnpaidStay = internalMutation({
   handler: async (ctx, { resortBookingId }) => {
     const b = await ctx.db.get("resortBookings", resortBookingId);
     if (!b || b.status !== "confirmed" || b.chargeId || b.completedAt !== undefined || !b.stayQuote || b.manualGuest) return null;
-    if (await manualPaymentWaiting(ctx, b._id)) return null;
     const { stays } = await configToday(ctx, b.tenantId);
-    const payBy = stayPayBy(b, stays.payWithinHours);
-    if (payBy === null) return null;
-    if (Date.now() < payBy) {
-      await ctx.scheduler.runAt(payBy, internal.resorts.expireUnpaidStay, { resortBookingId });
-      return null;
-    }
+    if (!(await payDeadlinePassed(ctx, b._id, stayPayBy(b, stays.payWithinHours), (at) => ctx.scheduler.runAt(at, internal.resorts.expireUnpaidStay, { resortBookingId })))) return null;
     await ctx.db.patch("resortBookings", b._id, { status: "cancelled" });
     const resort = await ctx.db.get("resorts", b.resortId);
     if (b.touristId) await notifyBooking(ctx, b.tenantId, b.touristId, "Stay cancelled: deposit not paid", `${resort?.name ?? "The place"}, ${b.checkIn} to ${b.checkOut}. The deposit was not paid in time, so the dates were freed. You can request them again.`);
@@ -357,10 +352,9 @@ export const cancelByPlace = mutation({
     const asked = await openStayRefund(ctx, stay._id);
     if (asked && refund) await ctx.db.patch("stayRefundRequests", asked._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), note: reason, amount: refund.toMethod + refund.toCredit });
     await ctx.db.patch("resortBookings", stay._id, { status: "cancelled", closed: { by: "partner", reason } });
-    await recordPartnerStrike(ctx, stay.tenantId, { kind: "resort", id: resort._id }, resort.name, "cancelled", `resortBookings:${stay._id}`);
-    if (stay.touristId) {
-      await notifyBooking(ctx, stay.tenantId, stay.touristId, "The place cancelled your stay", `${resort.name} cancelled ${stay.checkIn} to ${stay.checkOut}: ${reason}${refund ? ` ${refundSentence(refund)}` : ""}`);
-    }
+    await partnerLetDown(ctx, { tenantId: stay.tenantId, partner: { kind: "resort", id: resort._id }, name: resort.name, type: "cancelled", booking: `resortBookings:${stay._id}`, notices: [
+      { to: stay.touristId, title: "The place cancelled your stay", body: `${resort.name} cancelled ${stay.checkIn} to ${stay.checkOut}: ${reason}${refund ? ` ${refundSentence(refund)}` : ""}` },
+    ] });
     await audit(ctx, { tenantId: stay.tenantId, actorId: me._id, action: "stay.cancelled_by_place", entity: "resortBookings", entityId: stay._id, detail: reason });
     return null;
   },
@@ -376,9 +370,11 @@ export const closeUnanswered = internalMutation({
     await ctx.db.patch("resortBookings", stay._id, { status: "declined", closed: { by: "no_answer" } });
     const resort = await ctx.db.get("resorts", stay.resortId);
     const dates = `${stay.checkIn} to ${stay.checkOut}`;
-    if (stay.touristId) await notifyBooking(ctx, stay.tenantId, stay.touristId, "The place did not answer", `${resort?.name ?? "The place"} did not answer your request for ${dates}, so it was closed. You paid nothing. Try another place.`);
-    if (resort?.ownerId) await notifyBooking(ctx, stay.tenantId, resort.ownerId, "Booking request closed", `You did not answer the request for ${dates} in time.`);
-    if (resort) await recordPartnerStrike(ctx, stay.tenantId, { kind: "resort", id: resort._id }, resort.name, "no_answer", `resortBookings:${stay._id}`);
+    const guest = { to: stay.touristId, title: "The place did not answer", body: `${resort?.name ?? "The place"} did not answer your request for ${dates}, so it was closed. You paid nothing. Try another place.` };
+    if (!resort) { if (guest.to) await notifyBooking(ctx, stay.tenantId, guest.to, guest.title, guest.body); }
+    else await partnerLetDown(ctx, { tenantId: stay.tenantId, partner: { kind: "resort", id: resort._id }, name: resort.name, type: "no_answer", booking: `resortBookings:${stay._id}`, notices: [
+      guest, { to: resort.ownerId, title: "Booking request closed", body: `You did not answer the request for ${dates} in time.` },
+    ] });
     return null;
   },
 });

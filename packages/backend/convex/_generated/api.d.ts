@@ -35,6 +35,7 @@ import type * as lib_auth from "../lib/auth.js";
 import type * as lib_authEnvironment from "../lib/authEnvironment.js";
 import type * as lib_booking from "../lib/booking.js";
 import type * as lib_bookingRules from "../lib/bookingRules.js";
+import type * as lib_deadlines from "../lib/deadlines.js";
 import type * as lib_dispatch from "../lib/dispatch.js";
 import type * as lib_driverDetails from "../lib/driverDetails.js";
 import type * as lib_driverPhoto from "../lib/driverPhoto.js";
@@ -130,6 +131,7 @@ declare const fullApi: ApiFromModules<{
   "lib/authEnvironment": typeof lib_authEnvironment;
   "lib/booking": typeof lib_booking;
   "lib/bookingRules": typeof lib_bookingRules;
+  "lib/deadlines": typeof lib_deadlines;
   "lib/dispatch": typeof lib_dispatch;
   "lib/driverDetails": typeof lib_driverDetails;
   "lib/driverPhoto": typeof lib_driverPhoto;
