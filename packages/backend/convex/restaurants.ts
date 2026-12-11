@@ -11,7 +11,7 @@ import { canBrowseService, tenantBySlug } from "./lib/tenant";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { requireInTown } from "./lib/town";
-import { recentStrikes } from "./lib/reliability";
+import { strikeSummary } from "./lib/reliability";
 
 /**
  * P2-12: restaurants and menus. Owners (role `restaurant`) manage their listing; the admin approves
@@ -377,7 +377,7 @@ async function adminRestaurantRow(ctx: QueryCtx, r: Doc<"restaurants">) {
     _id: r._id, name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, status: r.status, ...restaurantServices(r),
     owner: ownerProfile?.tenantId === r.tenantId ? { name: ownerProfile.name, username: ownerProfile.username } : null,
     dishes: (await itemsOf(ctx, r._id)).length,
-    recentStrikes: await recentStrikes(ctx, r._id),
+    ...(await strikeSummary(ctx, r.tenantId, r._id)),
   };
 }
 

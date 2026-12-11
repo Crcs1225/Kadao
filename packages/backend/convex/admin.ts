@@ -1,13 +1,11 @@
-import { BOLINAO_PILOT, canBookOnline, certificateValid, guideListable, isPapersDate, papersAllowOffers, papersStatus, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
-import { paginationOptsValidator, type PaginationOptions } from "convex/server";
+import { BOLINAO_PILOT, canBookOnline, guideListable, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { cleanDriverDetails, driverDetailsArgs } from "./lib/driverDetails";
 
-import { env, mutation, query, type QueryCtx } from "./_generated/server";
+import { env, mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
-import { takeDriverOffDuty } from "./lib/dispatch";
 import { isStayDate } from "./lib/stayInventory";
 import { enabledServices, feeScheduleInForce, operationsVersionInForce, settingsInForce, terminalSetup } from "./lib/tenant";
 import { launchService } from "./schema";
@@ -15,16 +13,9 @@ import { rateCardFor } from "./rideRates";
 import { localDate } from "./lib/time";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
-import { DISPUTE_CATEGORIES, REPORT_CATEGORIES } from "./safety";
 import { seedDemo, seedSampleSales, seedTouristShowcase, wipeAll } from "./seed";
-import { privateMediaUrl } from "./lib/privateMedia";
-import { addNotification } from "./lib/notifications";
-import { createUsernameAccount } from "./lib/usernameAccount";
-import { requireInTown } from "./lib/town";
-import { recentStrikes } from "./lib/reliability";
+import { pageOptions } from "./lib/adminPages";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const healthCheck = v.object({
   id: v.string(), label: v.string(),
@@ -190,9 +181,6 @@ function cleanRef(ref: string) {
   return r;
 }
 
-function assertDate(d: string) {
-  if (!DATE.test(d) || Number.isNaN(Date.parse(d))) throw new ConvexError({ code: "invalid_date" });
-}
 
 // ───────────────────────── settings (versioned) ─────────────────────────
 
@@ -288,7 +276,7 @@ export const createSettingsVersion = mutation({
     // Start from what will be in force on that day, so a change already scheduled before it is kept.
     const c = current ? (await settingsInForce(ctx, tenant, a.effectiveFrom)).config : BOLINAO_PILOT;
     const next = {
-      queue: { ...c.queue }, tours: { ...c.tours }, restaurants: { ...c.restaurants }, stays: { ...c.stays }, guides: { ...c.guides }, refunds: { ...c.refunds },
+      queue: { ...c.queue }, tours: { ...c.tours }, restaurants: { ...c.restaurants }, stays: { ...c.stays }, guides: { ...c.guides }, partners: { ...c.partners }, refunds: { ...c.refunds },
       fees: { ...c.fees, ...initialSchedule?.fees },
     };
     const changed: string[] = [];
@@ -320,7 +308,7 @@ export const createSettingsVersion = mutation({
     let again = version;
     for (const s of [...scheduled.values()].sort((x, y) => x.effectiveFrom.localeCompare(y.effectiveFrom))) {
       const { config } = await settingsInForce(ctx, tenant, s.effectiveFrom, s);
-      const merged = { queue: { ...config.queue }, tours: { ...config.tours }, restaurants: { ...config.restaurants }, stays: { ...config.stays }, guides: { ...config.guides }, refunds: { ...config.refunds }, fees: { ...config.fees } };
+      const merged = { queue: { ...config.queue }, tours: { ...config.tours }, restaurants: { ...config.restaurants }, stays: { ...config.stays }, guides: { ...config.guides }, partners: { ...config.partners }, refunds: { ...config.refunds }, fees: { ...config.fees } };
       for (const [key, value] of Object.entries(a.values)) {
         const setting = OPS_SETTINGS.find((x) => `${x.group}.${x.key}` === key)!;
         const group = merged[setting.group] as Record<string, number | string>;
@@ -379,379 +367,6 @@ export const addRideCatalogPlace = mutation({
   },
 });
 
-// ───────────────────────── verification ─────────────────────────
-
-export const createDriverAccount = mutation({
-  args: {
-    username: v.string(), password: v.string(), name: v.string(), ...driverDetailsArgs,
-  },
-  returns: v.id("drivers"),
-  handler: async (ctx, args) => {
-    const admin = await requirePermission(ctx, "verification:manage");
-    const details = cleanDriverDetails(args);
-    const tenantId = admin.tenantId;
-    const profileId = await createUsernameAccount(ctx, { tenantId, username: args.username, password: args.password, name: args.name, phone: null, role: "driver" });
-    const driverId = await ctx.db.insert("drivers", {
-      tenantId, profileId, ...details,
-      status: "pending", hasSmartphone: args.hasSmartphone, yearsActive: 0, rating: 0, ratingCount: 0, tripCount: 0,
-    });
-    await audit(ctx, { tenantId, actorId: admin._id, action: "driver.create_account", entity: "drivers", entityId: driverId });
-    return driverId;
-  },
-});
-
-const verificationStatus = v.union(v.literal("pending"), v.literal("approved"), v.literal("suspended"), v.literal("rejected"));
-const reportStatus = v.union(v.literal("open"), v.literal("resolved"));
-const pageOptions = (options: PaginationOptions): PaginationOptions => ({
-  ...options,
-  numItems: Number.isSafeInteger(options.numItems) ? Math.max(1, Math.min(options.numItems, 50)) : 10,
-  maximumRowsRead: 100,
-  maximumBytesRead: 1024 * 1024,
-});
-const matches = (search: string | undefined, ...values: (string | null)[]) => {
-  const needle = search?.trim().toLowerCase();
-  return !needle || values.some((value) => value?.toLowerCase().includes(needle));
-};
-
-async function driverRow(ctx: QueryCtx, d: Doc<"drivers">) {
-  const p = await ctx.db.get("profiles", d.profileId);
-  return { papers: d.papers ? { licenseExpiresOn: d.papers.licenseExpiresOn, registrationExpiresOn: d.papers.registrationExpiresOn } : null, papersState: papersStatus(d.papers, localDate(Date.now())).state,
-    _id: d._id, name: p?.name ?? "", username: p?.username ?? "", licenseNo: d.licenseNo ?? "", registrationNo: d.registrationNo ?? null, termsAccepted: d.termsAcceptedAt !== undefined, plate: d.plate, status: d.status, rating: d.rating, tripCount: d.tripCount, hasSmartphone: d.hasSmartphone };
-}
-
-export const driverPage = query({
-  args: { paginationOpts: paginationOptsValidator, status: v.optional(verificationStatus), search: v.optional(v.string()) },
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const status = args.status;
-    const result = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => {
-      const tenant = q.eq("tenantId", me.tenantId);
-      return status ? tenant.eq("status", status) : tenant;
-    }).paginate(pageOptions(args.paginationOpts));
-    const rows = await Promise.all(result.page.map((row) => driverRow(ctx, row)));
-    return { ...result, page: rows.filter((row) => matches(args.search, row.name, row.username, row.licenseNo, row.plate)) };
-  },
-});
-
-export const driverCapacity = query({
-  args: { activeDrivers: v.array(v.id("drivers")) },
-  returns: v.union(v.number(), v.null()),
-  handler: async (ctx, { activeDrivers }) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const approved = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "approved")).take(1001);
-    if (!approved.length || approved.length > 1000) return null;
-    const active = new Set(activeDrivers);
-    return Math.round(approved.filter((driver) => active.has(driver._id)).length / approved.length * 100);
-  },
-});
-
-export const drivers = query({
-  args: {},
-  handler: async (ctx) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const rows = [];
-    for (const status of ["pending", "approved", "suspended", "rejected"] as const) {
-      const docs = await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status)).take(200);
-      for (const d of docs) {
-        rows.push(await driverRow(ctx, d));
-      }
-    }
-    return rows;
-  },
-});
-
-/** D-10: approve, reject or suspend a driver. Suspending takes them off duty at once. */
-export const setDriverStatus = mutation({
-  args: { driverId: v.id("drivers"), status: v.union(v.literal("approved"), v.literal("rejected"), v.literal("suspended")) },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const driver = await ctx.db.get("drivers", args.driverId);
-    requireInTown(driver, me, "driver_not_found");
-    // Rejecting is for applicants. An active driver is suspended, which keeps a trip under way finishable.
-    if (args.status === "rejected" && driver.status !== "pending") throw new ConvexError({ code: "invalid_status_change", from: driver.status, to: args.status });
-    await ctx.db.patch("drivers", driver._id, { status: args.status });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.set_status", entity: "drivers", entityId: driver._id, detail: `${driver.status} -> ${args.status}` });
-    if (args.status !== "approved") await takeDriverOffDuty(ctx, { ...driver, status: args.status });
-    return null;
-  },
-});
-
-/**
- * R-07: record the license and OR/CR expiry dates after checking the papers. Renewed papers clear the
- * reminders; expired ones take the driver offline at once.
- */
-export const setDriverPapers = mutation({
-  args: { driverId: v.id("drivers"), licenseExpiresOn: v.string(), registrationExpiresOn: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const driver = await ctx.db.get("drivers", args.driverId);
-    requireInTown(driver, me, "driver_not_found");
-    if (!isPapersDate(args.licenseExpiresOn) || !isPapersDate(args.registrationExpiresOn)) throw new ConvexError({ code: "invalid_date" });
-    const papers = { licenseExpiresOn: args.licenseExpiresOn, registrationExpiresOn: args.registrationExpiresOn, checkedBy: me._id, checkedAt: Date.now() };
-    await ctx.db.patch("drivers", driver._id, { papers, papersReminder: undefined });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.set_papers", entity: "drivers", entityId: driver._id, detail: `license until ${args.licenseExpiresOn}, OR/CR until ${args.registrationExpiresOn}` });
-    if (!papersAllowOffers(papers, localDate(Date.now()))) await takeDriverOffDuty(ctx, driver);
-    return null;
-  },
-});
-
-const resortRow = (r: Doc<"resorts">, onDate: string) => ({ _id: r._id, name: r.name, stayType: r.stayType ?? "resort", promos: r.promos ?? [], permit: r.permit, tier: verificationTier(r.permit, onDate) });
-
-export const resortPage = query({
-  args: { onDate: v.string(), paginationOpts: paginationOptsValidator },
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const result = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).paginate(pageOptions(args.paginationOpts));
-    return {
-      ...result,
-      page: await Promise.all(result.page.map(async (row) => {
-        const owner = row.ownerId ? await ctx.db.get("profiles", row.ownerId) : null;
-        return { ...resortRow(row, args.onDate), owner: owner ? { name: owner.name, username: owner.username } : null, recentStrikes: await recentStrikes(ctx, row._id) };
-      })),
-    };
-  },
-});
-
-export const resorts = query({
-  args: { onDate: v.string() },
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const docs = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200);
-    return await Promise.all(docs.map(async (r) => ({ ...resortRow(r, args.onDate), recentStrikes: await recentStrikes(ctx, r._id) })));
-  },
-});
-
-/**
- * Link a resort listing to its owner's Kadao account (by email or username). The account gets the
- * resort role if it does not hold it yet; a previous owner is unlinked. Audited; the owner is told.
- */
-export const assignResortOwner = mutation({
-  args: { resortId: v.id("resorts"), account: v.string() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const resort = await ctx.db.get("resorts", args.resortId);
-    requireInTown(resort, me, "unknown_resort");
-    const handle = args.account.trim().toLowerCase();
-    const owner = handle ? await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", handle)).unique() : null;
-    if (!owner || owner.tenantId !== me.tenantId || owner.suspended) throw new ConvexError({ code: "owner_account_not_found" });
-    if (owner._id === resort.ownerId) return null;
-    const other = await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", owner._id)).first();
-    if (other) throw new ConvexError({ code: "owner_has_resort", resort: other.name });
-    if (!owner.roles.includes("resort")) await ctx.db.patch("profiles", owner._id, { roles: [...owner.roles, "resort"] });
-    // The old owner's payout account goes with them: the new owner sets their own.
-    await ctx.db.patch("resorts", resort._id, { ownerId: owner._id, ...(resort.ownerId ? { payoutAccount: undefined, payoutAccountChangedAt: undefined } : {}) });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.assign_owner", entity: "resorts", entityId: resort._id, detail: `${owner.username}${resort.ownerId ? ` (replaced ${resort.ownerId})` : ""}` });
-    await addNotification(ctx, {
-      tenantId: me.tenantId, profileId: owner._id, title: "Your resort listing is ready",
-      body: `You now manage ${resort.name} on Kadao. Switch to your resort account to set rooms, rates and photos.`,
-    });
-    return null;
-  },
-});
-
-/** D-10: record the resort's permit. The tier (and online booking) follows from it. */
-export const setResortPermit = mutation({
-  args: {
-    resortId: v.id("resorts"),
-    permit: v.union(v.object({ status: v.union(v.literal("on_file"), v.literal("in_process")), expiresOn: v.union(v.string(), v.null()) }), v.null()),
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const resort = await ctx.db.get("resorts", args.resortId);
-    requireInTown(resort, me, "unknown_resort");
-    if (args.permit?.expiresOn) assertDate(args.permit.expiresOn);
-    await ctx.db.patch("resorts", resort._id, { permit: args.permit });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.set_permit", entity: "resorts", entityId: resort._id, detail: args.permit ? `${args.permit.status}, expires ${args.permit.expiresOn ?? "none"}` : "removed" });
-    return null;
-  },
-});
-
-// ───────────────────────── guides (P2-01) ─────────────────────────
-
-async function guideRow(ctx: QueryCtx, g: Doc<"guides">, onDate: string) {
-  const p = await ctx.db.get("profiles", g.profileId);
-  return {
-    _id: g._id, name: p?.name ?? "", username: p?.username ?? "", status: g.status, certificate: g.certificate,
-    certificateValid: certificateValid(g.certificate, onDate), rating: g.rating, ratingCount: g.ratingCount, toursServed: g.toursServed,
-    recentStrikes: await recentStrikes(ctx, g._id),
-  };
-}
-
-export const guidePage = query({
-  args: { onDate: v.string(), paginationOpts: paginationOptsValidator },
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const result = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId)).paginate(pageOptions(args.paginationOpts));
-    return { ...result, page: await Promise.all(result.page.map((row) => guideRow(ctx, row, args.onDate))) };
-  },
-});
-
-export const guides = query({
-  args: { onDate: v.string() },
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const rows = [];
-    for (const status of ["pending", "approved", "suspended", "rejected"] as const) {
-      const docs = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status)).take(200);
-      for (const g of docs) {
-        rows.push(await guideRow(ctx, g, args.onDate));
-      }
-    }
-    return rows;
-  },
-});
-
-/** P2-01: approve a guide after checking the LGU certificate, or reject an applicant, or suspend / reinstate. */
-export const setGuideStatus = mutation({
-  args: { guideId: v.id("guides"), status: v.union(v.literal("approved"), v.literal("rejected"), v.literal("suspended")) },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "verification:manage");
-    const g = await ctx.db.get("guides", args.guideId);
-    requireInTown(g, me, "guide_not_found");
-    if (args.status === "approved" && !certificateValid(g.certificate, localDate(Date.now()))) throw new ConvexError({ code: "certificate_missing_or_expired" });
-    if (args.status === "rejected" && g.status !== "pending") throw new ConvexError({ code: "invalid_status_change", from: g.status, to: args.status });
-    await ctx.db.patch("guides", g._id, { status: args.status });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "guide.set_status", entity: "guides", entityId: g._id, detail: `${g.status} -> ${args.status}${g.certificate ? `, cert ${g.certificate.number} until ${g.certificate.expiresOn}` : ""}` });
-    const title = args.status === "approved" ? "You are verified as a Kadao guide" : args.status === "suspended" ? "Your guide profile is paused" : "Your guide application was not approved";
-    const body = args.status === "approved" ? "Tourists can now find and book you on the days you mark available." : "Contact the Kadao admin or the LGU tourism office.";
-    await addNotification(ctx, { tenantId: g.tenantId, profileId: g.profileId, title, body });
-    return null;
-  },
-});
-
-// ───────────────────────── reports (D-09) ─────────────────────────
-
-async function reportRow(ctx: QueryCtx, r: Doc<"reports">) {
-  const [driver, reporter, booking] = await Promise.all([
-    ctx.db.get("drivers", r.driverId), ctx.db.get("profiles", r.reporterId),
-    r.bookingId ? ctx.db.get("bookings", r.bookingId) : null,
-  ]);
-  const driverProfile = driver ? await ctx.db.get("profiles", driver.profileId) : null;
-  return {
-    _id: r._id, _creationTime: r._creationTime, status: r.status, serious: r.serious, text: r.text,
-    category: r.category, categoryLabel: REPORT_CATEGORIES[r.category as keyof typeof REPORT_CATEGORIES]?.label ?? r.category,
-    reply: r.reply ?? null, resolvedAt: r.resolvedAt ?? null, confirmed: r.confirmed ?? false,
-    driverId: r.driverId, driverName: driverProfile?.name ?? "", plate: driver?.plate ?? "", driverStatus: driver?.status ?? null,
-    reporterFirstName: reporter?.name.split(" ")[0] ?? "Tourist", tripCode: booking?.tripCode ?? null,
-    photoUrls: (await Promise.all(r.photoIds.map((id) => privateMediaUrl(ctx, id)))).filter((u): u is string => u !== null),
-  };
-}
-
-export const reportPage = query({
-  args: {
-    paginationOpts: paginationOptsValidator, status: v.optional(reportStatus), search: v.optional(v.string()),
-    kind: v.optional(v.union(v.literal("incident"), v.literal("dispute"))),
-  },
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "dispute:resolve");
-    const status = args.status;
-    const reports = status
-      ? ctx.db.query("reports").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status))
-      : ctx.db.query("reports").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId));
-    const result = await reports.order("desc").paginate(pageOptions(args.paginationOpts));
-    const records = result.page.filter((row) => !args.kind || (args.kind === "dispute") === DISPUTE_CATEGORIES.includes(row.category));
-    const rows = await Promise.all(records.map((row) => reportRow(ctx, row)));
-    return { ...result, page: rows.filter((row) => matches(args.search, row.categoryLabel, row.driverName, row.plate, row.reporterFirstName, row.tripCode, row.text)) };
-  },
-});
-
-export const activeSos = query({
-  args: {},
-  handler: async (ctx) => {
-    const me = await requirePermission(ctx, "dispute:resolve");
-    const rows = await ctx.db.query("sosEvents").withIndex("by_tenantId_and_acknowledgedAt", (q) =>
-      q.eq("tenantId", me.tenantId).eq("acknowledgedAt", undefined)).order("desc").take(10);
-    return await Promise.all(rows.map(async (row) => {
-      const person = await ctx.db.get("profiles", row.profileId);
-      return {
-        id: row._id, time: row._creationTime, pressedAt: row.pressedAt ?? null, bookingId: row.bookingId, name: person?.name ?? "Kadao user",
-        // Who to call: the person's own mobile and the emergency contact they saved on their account.
-        phone: person?.phone ?? null, emergencyContact: person?.emergencyContact ?? null,
-        lat: row.lat, lng: row.lng,
-      };
-    }));
-  },
-});
-
-export const acknowledgeSos = mutation({
-  args: { id: v.id("sosEvents") },
-  returns: v.null(),
-  handler: async (ctx, { id }) => {
-    const me = await requirePermission(ctx, "dispute:resolve");
-    const event = await ctx.db.get("sosEvents", id);
-    requireInTown(event, me, "report_not_found");
-    if (event.acknowledgedAt === undefined) {
-      await ctx.db.patch("sosEvents", id, { acknowledgedAt: Date.now() });
-      await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "sos.acknowledge", entity: "sosEvents", entityId: id });
-    }
-    return null;
-  },
-});
-
-export const hasUrgentReports = query({
-  args: {},
-  returns: v.boolean(),
-  handler: async (ctx) => {
-    const me = await requirePermission(ctx, "dispute:resolve");
-    const report = await ctx.db.query("reports").withIndex("by_tenantId_and_status_and_serious", (q) => q.eq("tenantId", me.tenantId).eq("status", "open").eq("serious", true)).first();
-    if (report) return true;
-    return (await ctx.db.query("sosEvents").withIndex("by_tenantId_and_acknowledgedAt", (q) =>
-      q.eq("tenantId", me.tenantId).eq("acknowledgedAt", undefined)).first()) !== null;
-  },
-});
-
-export const reportDetail = query({
-  args: { reportId: v.id("reports") },
-  handler: async (ctx, { reportId }) => {
-    const me = await requirePermission(ctx, "dispute:resolve");
-    const report = await ctx.db.get("reports", reportId);
-    return report?.tenantId === me.tenantId ? reportRow(ctx, report) : null;
-  },
-});
-
-export const reports = query({
-  args: {},
-  handler: async (ctx) => {
-    const me = await requirePermission(ctx, "dispute:resolve");
-    const out = [];
-    for (const status of ["open", "resolved"] as const) {
-      const docs = await ctx.db.query("reports").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", status)).order("desc").take(100);
-      for (const r of docs) {
-        out.push(await reportRow(ctx, r));
-      }
-    }
-    return out;
-  },
-});
-
-/** Close a report, optionally with a reply the tourist sees on the booking and in a notification. */
-export const resolveReport = mutation({
-  args: { reportId: v.id("reports"), reply: v.optional(v.string()), confirmed: v.optional(v.boolean()) },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const me = await requirePermission(ctx, "dispute:resolve");
-    const r = await ctx.db.get("reports", args.reportId);
-    requireInTown(r, me, "report_not_found");
-    if (r.status === "resolved") return null;
-    const reply = args.reply?.trim() ?? "";
-    if (reply.length > 1000) throw new ConvexError({ code: "report_too_long" });
-    await ctx.db.patch("reports", r._id, { status: "resolved", resolvedAt: Date.now(), confirmed: args.confirmed ?? false, ...(reply ? { reply } : {}) });
-    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "report.resolve", entity: "reports", entityId: r._id, detail: `${args.confirmed ? "confirmed" : "not confirmed"}${reply ? `: ${reply.slice(0, 300)}` : ""}` });
-    const label = REPORT_CATEGORIES[r.category as keyof typeof REPORT_CATEGORIES]?.label ?? "Your report";
-    await addNotification(ctx, {
-      tenantId: r.tenantId, profileId: r.reporterId, title: "Your report was reviewed",
-      body: reply ? `${label}: ${reply}` : `${label}: Kadao reviewed your report and closed it. Reply to support@kadao.app if you need more help.`,
-      bookingId: r.bookingId,
-    });
-    return null;
-  },
-});
-
 // ───────────────────────── demo reset (D-13) ─────────────────────────
 
 /** Demo reset is allowed on local deployments and where DEMO_MODE=true, never on production. */
@@ -796,3 +411,10 @@ export const resetDemo = mutation({
     return { relinked };
   },
 });
+
+// ───────────────────────── old paths ─────────────────────────
+// The admin pages moved to adminDrivers, adminPartners and adminReports (2026-12-11). These aliases keep the website
+// that is still live working while the new one deploys; remove them once production serves the new website.
+export { createDriverAccount, driverPage, driverCapacity, drivers, setDriverStatus, setDriverPapers } from "./adminDrivers";
+export { resortPage, resorts, assignResortOwner, setResortPermit, guidePage, guides, setGuideStatus } from "./adminPartners";
+export { reportPage, activeSos, acknowledgeSos, hasUrgentReports, reportDetail, reports, resolveReport } from "./adminReports";

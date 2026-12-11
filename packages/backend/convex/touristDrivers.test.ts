@@ -15,7 +15,7 @@ it("ranks approved drivers and keeps each tourist's favorites scoped to their ac
   await tourist.mutation(api.touristDrivers.setFavorite, { driverId, favorite: true });
   await tourist.mutation(api.touristDrivers.setFavorite, { driverId, favorite: true });
   expect((await tourist.query(api.touristDrivers.dashboard, {})).favorites.map((driver) => driver.id)).toEqual([driverId]);
-  await admin.mutation(api.admin.setDriverStatus, { driverId, status: "suspended" });
+  await admin.mutation(api.adminDrivers.setDriverStatus, { driverId, status: "suspended" });
   expect(await tourist.query(api.touristDrivers.dashboard, {})).toMatchObject({ favorites: [], unavailable: [driverId] });
   await tourist.mutation(api.touristDrivers.setFavorite, { driverId, favorite: false });
   expect((await tourist.query(api.touristDrivers.dashboard, {})).unavailable).toEqual([]);

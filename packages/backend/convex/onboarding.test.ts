@@ -29,7 +29,7 @@ describe("onboarding accounts without a record", () => {
     const notes = await t.run((ctx) => ctx.db.query("notifications").collect());
     expect(notes.some((n) => n.title === "Driver to verify")).toBe(true);
     const admin = await signInAs(t, "admin");
-    await admin.mutation(api.admin.setDriverStatus, { driverId, status: "approved" });
+    await admin.mutation(api.adminDrivers.setDriverStatus, { driverId, status: "approved" });
     expect(await driver.query(api.dispatch.driverAccount, {})).toMatchObject({ status: "approved" });
   });
 
@@ -52,12 +52,12 @@ describe("onboarding accounts without a record", () => {
       const tenant = (await ctx.db.query("tenants").first())!;
       return await ctx.db.insert("resorts", { tenantId: tenant._id, ownerId: null, name: "New Cove", description: "", rating: 0, ratingCount: 0, permit: null });
     });
-    await expect(admin.mutation(api.admin.assignResortOwner, { resortId, account: "nobody@example.com" })).rejects.toThrow(/owner_account_not_found/);
-    await admin.mutation(api.admin.assignResortOwner, { resortId, account: " Owner@Example.com " });
+    await expect(admin.mutation(api.adminPartners.assignResortOwner, { resortId, account: "nobody@example.com" })).rejects.toThrow(/owner_account_not_found/);
+    await admin.mutation(api.adminPartners.assignResortOwner, { resortId, account: " Owner@Example.com " });
     const owner = await t.run(async (ctx) => (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "owner@example.com")).unique())!);
     expect(owner.roles).toContain("resort");
     expect((await t.run((ctx) => ctx.db.get("resorts", resortId)))!.ownerId).toBe(owner._id);
     const tourist = await signInAs(t, "tourist");
-    await expect(tourist.mutation(api.admin.assignResortOwner, { resortId, account: "owner@example.com" })).rejects.toThrow(/forbidden/);
+    await expect(tourist.mutation(api.adminPartners.assignResortOwner, { resortId, account: "owner@example.com" })).rejects.toThrow(/forbidden/);
   });
 });

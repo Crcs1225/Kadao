@@ -83,7 +83,7 @@ describe("driver papers and rides booked ahead", () => {
     const ride = { vehicle: "tricycle" as const, tripType: "one_way" as const, from: "terminal", to: "patar" };
     const driver = await signInAs(t, "driver01");
     const offered = async (expiresIn: number) => {
-      await admin.mutation(api.admin.setDriverPapers, { driverId, licenseExpiresOn: day(expiresIn), registrationExpiresOn: day(300) });
+      await admin.mutation(api.adminDrivers.setDriverPapers, { driverId, licenseExpiresOn: day(expiresIn), registrationExpiresOn: day(300) });
       const q = await tourist.query(api.rideRates.quote, { tenantSlug: "bolinao", ...ride });
       if (!q || "unavailable" in q) throw new Error("no quote");
       const bookingId = await tourist.mutation(api.bookings.createCharter, { ...ride, pickupAt: Date.now() + 10 * 86_400_000, expected: { rateVersion: q.rateVersion, settingsVersion: q.settingsVersion, total: q.total } });

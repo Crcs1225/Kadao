@@ -68,10 +68,10 @@ it("keeps filtering across cursor pages after an empty page", async () => {
   const t = await seededBackend();
   const admin = await signInAs(t, "admin");
   const args = { search: "driver16" };
-  const first = await admin.query(api.admin.driverPage, { ...args, paginationOpts: { cursor: null, numItems: 1 } });
+  const first = await admin.query(api.adminDrivers.driverPage, { ...args, paginationOpts: { cursor: null, numItems: 1 } });
   expect(first.page).toEqual([]);
   expect(first.isDone).toBe(false);
-  const rest = await admin.query(api.admin.driverPage, { ...args, paginationOpts: { cursor: first.continueCursor, numItems: 50 } });
+  const rest = await admin.query(api.adminDrivers.driverPage, { ...args, paginationOpts: { cursor: first.continueCursor, numItems: 50 } });
   expect(rest.page.map((row) => row.username)).toEqual(["driver16"]);
   expect(rest.isDone).toBe(true);
 });

@@ -8,14 +8,14 @@ import type { TenantConfig } from "./tenant";
  * Every change is a new version with an effective date; bookings keep the values they were made with.
  */
 
-export type OpsGroup = "queue" | "tours" | "restaurants" | "stays" | "guides" | "refunds";
+export type OpsGroup = "queue" | "tours" | "restaurants" | "stays" | "guides" | "partners" | "refunds";
 export type SettingUnit = "seconds" | "minutes" | "hours" | "days" | "count" | "percent" | "pesos" | "time";
 
 export interface OpsSetting {
   /** Stored at settings[group][key]. Default stay deposit lives under fees (older versions). */
   group: OpsGroup | "fees";
   key: string;
-  section: "Rides and the driver line" | "Tours" | "Restaurants and events" | "Stays" | "Guides" | "Cash-outs";
+  section: "Rides and the driver line" | "Tours" | "Restaurants and events" | "Stays" | "Guides" | "Partner reliability" | "Cash-outs";
   label: string;
   hint: string;
   unit: SettingUnit;
@@ -65,6 +65,8 @@ export const OPS_SETTINGS: readonly OpsSetting[] = [
   { group: "guides", key: "payWithinHours", section: "Guides", label: "Time to pay the guide fee", hint: "Hours after the guide accepts; an unpaid tour is then cancelled and the day freed.", unit: "hours", min: 1, max: 72 },
   { group: "guides", key: "lateCancelGuidePercent", section: "Guides", label: "Guide's share of a late cancellation", hint: "Of Kadao's fee kept when a tourist cancels less than 24 hours before, the percent paid to the guide.", unit: "percent", min: 0, max: 100 },
   { group: "guides", key: "maxGroup", section: "Guides", label: "Largest group", hint: "Most people on one guided tour.", unit: "count", min: 1, max: 50 },
+  { group: "partners", key: "alertStrikes", section: "Partner reliability", label: "Strikes before review", hint: "Cancelled or unanswered bookings of one resort, restaurant or guide that alert the admins.", unit: "count", min: 1, max: 10 },
+  { group: "partners", key: "alertDays", section: "Partner reliability", label: "Strike window", hint: "Days the strikes are counted over.", unit: "days", min: 7, max: 90 },
   { group: "refunds", key: "cashOutsBeforeFlag", section: "Cash-outs", label: "Cash-outs before review", hint: "Requests in 30 days before the next one is flagged.", unit: "count", min: 1, max: 10 },
 ];
 

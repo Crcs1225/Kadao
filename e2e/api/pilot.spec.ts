@@ -14,9 +14,9 @@ test.describe("staff data stays with staff", () => {
   const calls: [string, (c: Pick<Client, "query">) => Promise<unknown>][] = [
     ["weekly report", (c) => c.query(api.weeklyReport.weekly, { weekStart: monday() })],
     ["driver payday list", (c) => c.query(api.driverSettlements.payday, { onDate: manilaDate() })],
-    ["driver records", (c) => c.query(api.admin.driverPage, page)],
-    ["reports", (c) => c.query(api.admin.reportPage, page)],
-    ["active SOS", (c) => c.query(api.admin.activeSos, {})],
+    ["driver records", (c) => c.query(api.adminDrivers.driverPage, page)],
+    ["reports", (c) => c.query(api.adminReports.reportPage, page)],
+    ["active SOS", (c) => c.query(api.adminReports.activeSos, {})],
     ["QR payments", (c) => c.query(api.manualPayments.page, { ...page, status: "submitted" })],
     ["refunds to send back", (c) => c.query(api.refundTransfers.page, { ...page, status: "waiting" })],
     ["business payouts", (c) => c.query(api.payouts.overview, {})],
@@ -75,9 +75,9 @@ test.describe("admin tools", () => {
     test.skip(!bookingId, "No completed trip without a report on staging");
     const text = `Staging test ${retryKey("umbrella")}`;
     await tourist.action(api.safety.submitReport, { bookingId: bookingId!, category: "lost_item", text });
-    const row = (await admin.query(api.admin.reports, {})).find((r) => r.text === text)!;
+    const row = (await admin.query(api.adminReports.reports, {})).find((r) => r.text === text)!;
     expect(row).toMatchObject({ category: "lost_item", status: "open" });
-    await admin.mutation(api.admin.resolveReport, { reportId: row._id, reply: "The driver has it.", confirmed: false });
+    await admin.mutation(api.adminReports.resolveReport, { reportId: row._id, reply: "The driver has it.", confirmed: false });
     expect((await tourist.query(api.bookings.get, { bookingId: bookingId! })).myReport).toMatchObject({ status: "resolved", reply: "The driver has it." });
   });
 
