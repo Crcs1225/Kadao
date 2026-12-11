@@ -7,6 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
 import { confirmedExtras } from "./lib/booking";
 import { DAY_MS, localDate } from "./lib/time";
+import { PAYABLE_NAMES } from "./lib/payableKinds";
 
 /**
  * Sales reports for admins and super admins: booking fees collected online, refunds (to the original method or credit),
@@ -84,10 +85,7 @@ export const summary = query({
     const charges = await ctx.db.query("gatewayCharges").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", start).lt("_creationTime", end)).take(LIMIT + 1);
     const marketplace = { orders: 0, stays: 0, events: 0, guides: 0, kadaoFees: 0, businessShare: 0, refunded: 0 };
     for (const c of charges.slice(0, LIMIT)) {
-      if (c.subject.kind === "stay") marketplace.stays++;
-      else if (c.subject.kind === "event") marketplace.events++;
-      else if (c.subject.kind === "guide") marketplace.guides++;
-      else marketplace.orders++;
+      marketplace[PAYABLE_NAMES[c.subject.kind].sales]++;
       if (c.status === "refunded") { marketplace.refunded += c.refunded; continue; }
       marketplace.kadaoFees += c.kadaoFee;
       // A partial refund came out of the business share (Q22).
