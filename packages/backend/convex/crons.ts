@@ -18,6 +18,9 @@ crons.interval("purge stale live trips", { minutes: 15 }, internal.bookings.purg
 // Idempotency keys only need to outlive a client's retries.
 crons.hourly("purge old idempotency keys", { minuteUTC: 7 }, internal.maintenance.purgeIdempotencyKeys, {});
 
+// Booking chat: messages, photos and voice notes are deleted after 90 days (decision 2026-12-09).
+crons.daily("purge old chat messages", { hourUTC: 19, minuteUTC: 0 }, internal.chat.purgeExpired, {});
+
 crons.hourly("purge unused media uploads", { minuteUTC: 13 }, internal.media.expireUploads, {});
 
 export default crons;

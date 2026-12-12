@@ -10,12 +10,15 @@ import type { QueryCtx } from "../_generated/server";
  * Every public function that touches user data starts here.
  * The caller is always derived from the session — never from an argument.
  */
-export async function requireProfile(ctx: QueryCtx): Promise<Doc<"profiles">> {
+export async function requireProfile(ctx: QueryCtx, options?: { allowPendingOnboarding: boolean }): Promise<Doc<"profiles">> {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw new ConvexError({ code: "not_signed_in" });
   const profile = await signedInProfile(ctx);
   if (profile === null) throw new ConvexError({ code: "profile_missing" });
   if (profile.suspended) throw new ConvexError({ code: "suspended" });
+  if (profile.onboardingPending && !options?.allowPendingOnboarding) {
+    throw new ConvexError({ code: "onboarding_required" });
+  }
   return profile;
 }
 
@@ -29,10 +32,10 @@ export async function requirePermission(ctx: QueryCtx, permission: Permission): 
 }
 
 /** For queries that should render "signed out" rather than throw. */
-/** The signed-in, non-suspended profile, or null. Suspended accounts read no private data. */
+/** The signed-in profile with access to member features, or null. */
 export async function optionalProfile(ctx: QueryCtx): Promise<Doc<"profiles"> | null> {
   const profile = await signedInProfile(ctx);
-  return profile?.suspended ? null : profile;
+  return profile?.suspended || profile?.onboardingPending ? null : profile;
 }
 
 /** The signed-in profile even when suspended: only for showing the account its own status. */

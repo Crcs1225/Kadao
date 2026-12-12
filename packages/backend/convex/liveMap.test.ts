@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+afterEach(() => { vi.useRealTimers(); });
+/** Moves the clock forward (the server throttles live points per session). */
+const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
 import { seededBackend, signInAs } from "../test/helpers";
 import { api, internal } from "./_generated/api";
@@ -55,8 +59,14 @@ it("stopping an older sharing session preserves the latest driver and passenger 
   const bookingId = booking._id;
   const old = { bookingId, sessionId: "test-session-old" };
   const latest = { bookingId, sessionId: "test-session-new" };
+  vi.useFakeTimers({ toFake: ["Date"] });
   await driver.mutation(api.bookings.updateLiveLocation, { ...old, lat: 16.38, lng: 119.89 });
   await tourist.mutation(api.bookings.shareMyLocation, { ...old, lat: 16.38, lng: 119.89 });
+  // A new session id cannot bypass the upload throttle…
+  await driver.mutation(api.bookings.updateLiveLocation, { ...latest, lat: 16.5, lng: 119.5 });
+  expect(await tourist.query(api.bookings.tripMap, { bookingId })).toMatchObject({ driver: { lat: 16.38, lng: 119.89 } });
+  // …but a restarted watcher takes over after the upload interval.
+  advance(30_000);
   await driver.mutation(api.bookings.updateLiveLocation, { ...latest, lat: 16.39, lng: 119.88 });
   await tourist.mutation(api.bookings.shareMyLocation, { ...latest, lat: 16.40, lng: 119.87 });
   await driver.mutation(api.bookings.stopLiveLocation, old);
@@ -81,11 +91,13 @@ it("updates the passenger ETA as the driver approaches and switches to the drop-
     .rides.find((entry) => entry.bookingId === booking._id)!;
   expect((await ride()).etaMinutes).toBeNull();
 
+  vi.useFakeTimers({ toFake: ["Date"] });
   await driver.mutation(api.bookings.updateLiveLocation, { bookingId: booking._id, sessionId: "eta-test-first", lat: 16.35, lng: 119.89 });
   const firstEta = (await ride()).etaMinutes!;
   const pickup = (await ride()).pickup!;
   await driver.mutation(api.bookings.updateLiveLocation, { bookingId: booking._id, sessionId: "eta-test-first", ...pickup });
   expect((await ride()).etaMinutes).toBe(firstEta);
+  advance(30_000);
   await driver.mutation(api.bookings.updateLiveLocation, { bookingId: booking._id, sessionId: "eta-test-latest", ...pickup });
   expect((await ride()).etaMinutes).toBe(1);
   expect(firstEta).toBeGreaterThan(1);

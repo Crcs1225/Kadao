@@ -3,9 +3,9 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { ChevronRight, Clock, MapPin, UserCheck } from 'lucide-react-native';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Card, Header, Screen, Text } from '@/components/ui';
+import { Badge, Card, Header, InfoNote, ListSkeleton, Screen, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
 
@@ -17,18 +17,20 @@ export function ToursScreen() {
   return (
     <Screen header={<Header title="Tour Packages" />}>
       <View className="gap-4 px-6">
-        <Card onPress={() => router.push('/tourist/guides')} className="flex-row items-center gap-4">
-          <UserCheck size={22} color={colors.primary} />
+        <Card onPress={() => router.push('/tourist/guides')} className="flex-row items-center gap-4 border-accent bg-accent/30">
+          <View className="h-12 w-12 items-center justify-center rounded-input bg-white">
+            <UserCheck size={22} color={colors.primary} />
+          </View>
           <View className="flex-1">
             <Text weight="bold">Local guides</Text>
             <Text className="text-xs text-muted">LGU-certified guides, photographer add-on. Cash on the day.</Text>
           </View>
           <ChevronRight size={18} color={colors.faint} />
         </Card>
-        <Text className="text-sm text-muted">Fixed routes agreed with TODA. The package price is paid in cash to your driver; only the service fee is paid online.</Text>
-        {tours === undefined ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
-        {(tours ?? []).map((t) => (
-          <Card key={t._id} onPress={() => router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: t._id } })} className="gap-3">
+        <InfoNote>Fixed routes. The package price is paid in cash to your driver; only the service fee is paid online.</InfoNote>
+        {tours === undefined ? <ListSkeleton /> : null}
+        {(tours ?? []).map((t, i) => (
+          <Card key={t._id} index={i} onPress={() => router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: t._id } })} className="gap-3">
             <View className="flex-row items-start justify-between gap-3">
               <Text weight="bold" className="flex-1 text-base">
                 {t.name}

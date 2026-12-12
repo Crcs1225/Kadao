@@ -345,13 +345,13 @@ export const dashboard = query({
   },
 });
 
-/** Bio, specialties, prices and the "shown to tourists" switch. */
+/** Bio, specialties and prices. `visible` is optional: omit it so a save never undoes the switch below. */
 export const updateProfile = mutation({
   args: {
     bio: v.string(),
     specialties: v.array(v.string()),
     rates: v.object({ hourly: v.number(), photoAddOn: v.union(v.number(), v.null()), fullDayPackage: v.union(v.number(), v.null()) }),
-    visible: v.boolean(),
+    visible: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -360,7 +360,18 @@ export const updateProfile = mutation({
     const specialties = args.specialties.map((s) => s.trim()).filter(Boolean);
     if (bio.length > 500 || specialties.length > 5 || specialties.some((s) => s.length > 40)) throw new ConvexError({ code: "invalid_profile" });
     if (!validRates(args.rates)) throw new ConvexError({ code: "invalid_rates" });
-    await ctx.db.patch("guides", guide._id, { bio, specialties, rates: args.rates, visible: args.visible });
+    await ctx.db.patch("guides", guide._id, { bio, specialties, rates: args.rates, ...(args.visible === undefined ? {} : { visible: args.visible }) });
+    return null;
+  },
+});
+
+/** The "shown to tourists" switch alone, so it never overwrites a fresher profile edit. */
+export const setVisible = mutation({
+  args: { visible: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { visible }) => {
+    const { guide } = await ownGuide(ctx);
+    await ctx.db.patch("guides", guide._id, { visible });
     return null;
   },
 });

@@ -1,13 +1,16 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { colors } from '@kadao/ui';
 import { useAction, useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { Hotel, Star, XCircle } from 'lucide-react-native';
+import { colors } from '@kadao/ui';
+import { Pressable, View } from 'react-native';
 
-import { Badge, Button, Card, Chip, EmptyState, Header, Input, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, ConfirmDialog, EmptyState, Header, Icon, InfoNote, Input, ListSkeleton, Screen, SummaryRow, Text } from '@/components/ui';
+import { ReceiptButton } from '@/features/booking/receipt-button';
+import { ChatButton } from '@/features/chat/chat-link';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 
@@ -19,11 +22,17 @@ export function MyStaysScreen() {
   return (
     <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(15) : undefined} header={<Header title="My stays" />}>
       <View className="gap-4 px-6">
-        {status === 'LoadingFirstPage' ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
+        {status === 'LoadingFirstPage' ? <ListSkeleton /> : null}
         {status !== 'LoadingFirstPage' && results.length === 0 ? (
-          <EmptyState title="No stays yet" body="Request a room at a resort, hotel or transient. The place confirms, then you pay the deposit here." />
+          <EmptyState
+            Icon={Hotel}
+            title="No stays yet"
+            body="Request a room at a resort, hotel or transient. The place confirms, then you pay the deposit here."
+          />
         ) : null}
-        {results.map((s) => <StayCard key={s._id} s={s} />)}
+        {results.map((s, i) => (
+          <StayCard key={s._id} s={s} index={i} />
+        ))}
         {status === 'CanLoadMore' ? <Button title="Show older stays" variant="outline" onPress={() => loadMore(15)} /> : null}
         <Button title="Find a stay" variant="ghost" onPress={() => router.push('/tourist/resorts')} />
       </View>
@@ -31,15 +40,21 @@ export function MyStaysScreen() {
   );
 }
 
-function StayCard({ s }: { s: Stay }) {
+function StayCard({ s, index }: { s: Stay; index: number }) {
   const cancel = useMutation(api.resorts.cancelStay);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const done = s.completedAt !== null;
   const label = done ? 'Completed' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
   return (
-    <Card className="gap-2">
-      <View className="flex-row items-center justify-between gap-2">
-        <Text weight="bold" className="flex-1 text-base">{s.resortName}</Text>
+    <Card index={index} className="gap-3">
+      <View className="flex-row items-center gap-3">
+        <View className="h-11 w-11 items-center justify-center rounded-input bg-accent">
+          <Icon as={Hotel} size="lg" className="text-ink" />
+        </View>
+        <Text weight="bold" className="flex-1 text-base">
+          {s.resortName}
+        </Text>
         <Badge label={label} tone={s.status === 'confirmed' ? 'success' : s.status === 'requested' ? 'warning' : 'neutral'} />
       </View>
       <Text className="text-sm text-muted">
@@ -47,30 +62,45 @@ function StayCard({ s }: { s: Stay }) {
         {s.roomName ? ` · ${s.checkIn} to ${s.checkOut}` : ''}
         {s.guests ? ` · ${s.guests} guests` : ''}
       </Text>
-      {s.stayPrice ? <Text weight="bold" className="text-sm">{pesoExact(s.stayPrice.total)}</Text> : null}
-      {s.reply ? <Text className="rounded-xl bg-cream p-3 text-sm">{s.resortName}: {s.reply}</Text> : null}
+      {s.stayPrice ? <SummaryRow label="Stay total" value={pesoExact(s.stayPrice.total)} /> : null}
+      {s.reply ? <InfoNote>{`${s.resortName}: ${s.reply}`}</InfoNote> : null}
       {s.reviewStatus ? <Text className="text-xs text-muted">Review {s.reviewStatus === 'pending' ? 'awaiting moderation' : s.reviewStatus}.</Text> : null}
       {s.depositDue && s.stayQuote ? (
-        <Button title={`Pay deposit ${pesoExact(s.stayQuote.dueNow)}`} onPress={() => router.push({ pathname: '/tourist/resorts/checkout/[stayId]', params: { stayId: s._id } })} />
+        <Button
+          title={`Pay deposit ${pesoExact(s.stayQuote.dueNow)}`}
+          onPress={() => router.push({ pathname: '/tourist/resorts/checkout/[stayId]', params: { stayId: s._id } })}
+        />
       ) : null}
       {s.depositPaid && s.status === 'confirmed' && !done ? (
-        <Text className="text-sm text-success">Deposit paid. Pay the rest{s.stayQuote ? ` (${pesoExact(s.stayQuote.dueAtCheckIn)})` : ''} at check-in.</Text>
+        <InfoNote tone="success">{`Deposit paid. Pay the rest${s.stayQuote ? ` (${pesoExact(s.stayQuote.dueAtCheckIn)})` : ''} at check-in.`}</InfoNote>
       ) : null}
       {s.depositPaid ? <StayRefund stayId={s._id} refund={s.refund} canAsk={s.status === 'confirmed' && !done && s.checkOut >= manilaToday()} /> : null}
+      {s.depositPaid ? <ReceiptButton kind="stay" transactionId={s._id} /> : null}
+      <ChatButton subject={{ kind: 'stay', id: s._id }} label="Message property" />
       {s.canCancel ? (
         <Button
           title={s.status === 'confirmed' ? 'Cancel stay' : 'Withdraw request'}
           variant="outline"
-          onPress={() => {
-            Alert.alert(s.status === 'confirmed' ? 'Cancel this stay?' : 'Withdraw this request?', undefined, [
-              { text: 'Keep it', style: 'cancel' },
-              { text: 'Yes', style: 'destructive', onPress: () => { setError(null); cancel({ resortBookingId: s._id }).catch((e: unknown) => setError(errorMessage(e))); } },
-            ]);
-          }}
+          textClassName="text-danger"
+          onPress={() => setConfirming(true)}
         />
       ) : null}
       {s.canReview ? <StayReview stayId={s._id} /> : null}
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      {error ? <InfoNote tone="error">{error}</InfoNote> : null}
+      <ConfirmDialog
+        open={confirming}
+        tone="danger"
+        icon={<Icon as={XCircle} size="xl" className="text-danger" />}
+        title={s.status === 'confirmed' ? 'Cancel this stay?' : 'Withdraw this request?'}
+        message={s.status === 'confirmed' ? "Cancelling follows the place's own terms." : 'The place will no longer see your request.'}
+        confirmLabel="Yes, cancel"
+        onConfirm={() => {
+          setConfirming(false);
+          setError(null);
+          cancel({ resortBookingId: s._id }).catch((e: unknown) => setError(errorMessage(e)));
+        }}
+        onClose={() => setConfirming(false)}
+      />
     </Card>
   );
 }
@@ -83,23 +113,34 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<'resortBookings'>; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (refund?.status === 'requested') {
-    return <Text className="rounded-xl bg-warning-soft p-3 text-sm">Refund requested. Kadao is checking with the place and will tell you the decision.</Text>;
+    return <InfoNote tone="warning">Refund requested. Kadao is checking with the place and will tell you the decision.</InfoNote>;
   }
   if (refund?.status === 'approved') {
     return (
-      <Text className="rounded-xl bg-success-soft p-3 text-sm">
-        Refund approved: {refund.amount !== null ? `${pesoExact(refund.amount)} went back to how you paid` : 'your payment went back to how you paid'} and the stay is cancelled. {refund.note ?? ''}
-      </Text>
+      <InfoNote tone="success">
+        {`Refund approved: ${refund.amount !== null ? `${pesoExact(refund.amount)} went back to how you paid` : 'your payment went back to how you paid'} and the stay is cancelled. ${refund.note ?? ''}`}
+      </InfoNote>
     );
   }
   return (
     <View className="gap-2">
-      {refund?.status === 'rejected' ? <Text className="rounded-xl bg-cream p-3 text-sm">Refund not approved: {refund.note ?? ''} The stay is still booked.</Text> : null}
+      {refund?.status === 'rejected' ? <InfoNote tone="error">{`Refund not approved: ${refund.note ?? ''} The stay is still booked.`}</InfoNote> : null}
       {canAsk && refund?.status !== 'rejected' ? (
         open ? (
           <View className="gap-2">
-            <Input placeholder="Why do you need to cancel? (10+ characters)" value={reason} onChangeText={setReason} maxLength={500} multiline accessibilityLabel="Reason" />
-            <Text className="text-xs text-muted">{"Kadao checks with the place first. If approved, the stay is cancelled and all or part of what you paid goes back to how you paid, depending on the place's policy."}</Text>
+            <Input
+              placeholder="Why do you need to cancel? (10+ characters)"
+              value={reason}
+              onChangeText={setReason}
+              maxLength={500}
+              multiline
+              accessibilityLabel="Reason"
+            />
+            <Text className="text-xs text-muted">
+              {
+                "Kadao checks with the place first. If approved, the stay is cancelled and all or part of what you paid goes back to how you paid, depending on the place's policy."
+              }
+            </Text>
             <Button
               title="Ask for a refund"
               loading={busy}
@@ -108,12 +149,15 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<'resortBookings'>; 
                 setBusy(true);
                 setError(null);
                 request({ resortBookingId: stayId, reason })
-                  .then(() => setOpen(false), (e: unknown) => setError(errorMessage(e)))
+                  .then(
+                    () => setOpen(false),
+                    (e: unknown) => setError(errorMessage(e)),
+                  )
                   .finally(() => setBusy(false));
               }}
             />
             <Button title="Back" variant="ghost" onPress={() => setOpen(false)} />
-            {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+            {error ? <InfoNote tone="error">{error}</InfoNote> : null}
           </View>
         ) : (
           <Button title="Cancel and ask for a refund" variant="outline" onPress={() => setOpen(true)} />
@@ -132,8 +176,12 @@ function StayReview({ stayId }: { stayId: Id<'resortBookings'> }) {
   return (
     <View className="gap-2 border-t border-line pt-3">
       <Text weight="bold">Write a review</Text>
-      <View className="flex-row flex-wrap gap-2">
-        {[1, 2, 3, 4, 5].map((n) => <Chip key={n} label={`${n} ★`} selected={rating === n} onPress={() => setRating(n)} />)}
+      <View className="flex-row gap-2">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`} onPress={() => setRating(n)} hitSlop={6}>
+            <Star size={30} color={colors.star} fill={n <= rating ? colors.star : 'transparent'} />
+          </Pressable>
+        ))}
       </View>
       <Input placeholder="Your review" value={comment} onChangeText={setComment} maxLength={2000} multiline accessibilityLabel="Your review" />
       <Text className="text-xs text-muted">Reviews are checked before they are published. Photos can be added on the website.</Text>
@@ -149,7 +197,7 @@ function StayReview({ stayId }: { stayId: Id<'resortBookings'> }) {
             .finally(() => setBusy(false));
         }}
       />
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      {error ? <InfoNote tone="error">{error}</InfoNote> : null}
     </View>
   );
 }

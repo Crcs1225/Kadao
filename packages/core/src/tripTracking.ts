@@ -33,12 +33,42 @@ export function tripDistanceKm(from: TripPoint, to: TripPoint) {
   return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, a)));
 }
 
+/**
+ * The server accepts a point this much earlier than the phone's own schedule, so network timing never
+ * makes it silently drop an update the phone believes it sent.
+ */
+export const RIDE_LOCATION_SERVER_GRACE_MS = 5_000;
+
 /** Upload a useful change, or refresh the timestamp periodically while stopped. */
-export function shouldPublishRidePoint(previous: (TripPoint & { at: number }) | null, next: TripPoint, now: number) {
+export function shouldPublishRidePoint(previous: (TripPoint & { at: number }) | null, next: TripPoint, now: number, graceMs = 0) {
   if (!previous) return true;
-  const elapsed = now - previous.at;
+  const elapsed = now - previous.at + graceMs;
   return elapsed >= RIDE_LOCATION_HEARTBEAT_MS ||
     (elapsed >= RIDE_LOCATION_UPLOAD_MS && tripDistanceKm(previous, next) * 1_000 >= RIDE_LOCATION_MOVE_METERS);
+}
+
+/**
+ * Server-side throttle for a stored live point. A new watcher session (app restart) may write early,
+ * but never more often than the upload interval, so changing the session id cannot bypass the throttle.
+ */
+export function shouldStoreRidePoint(
+  current: (TripPoint & { sessionId?: string; updatedAt: number }) | null,
+  sessionId: string | undefined,
+  next: TripPoint,
+  now: number,
+) {
+  if (!current) return true;
+  if (current.sessionId === sessionId) {
+    return shouldPublishRidePoint({ ...current, at: current.updatedAt }, next, now, RIDE_LOCATION_SERVER_GRACE_MS);
+  }
+  const elapsed = now - current.updatedAt + RIDE_LOCATION_SERVER_GRACE_MS;
+  return elapsed >= (sessionId === undefined ? RIDE_LOCATION_FRESH_MS : RIDE_LOCATION_UPLOAD_MS);
+}
+
+/** Rough straight-line drive time; no traffic or road routing, so screens label it "approx." */
+export function estimateDriveMinutes(from: TripPoint, to: TripPoint) {
+  const effectiveKmPerHour = 18;
+  return Math.max(1, Math.ceil(tripDistanceKm(from, to) / effectiveKmPerHour * 60));
 }
 
 export function freshRidePoint<T extends TripPoint>(point: T | null | undefined, observedAt: number | undefined, now: number): T | null {

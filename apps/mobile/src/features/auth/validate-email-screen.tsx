@@ -1,14 +1,13 @@
 import { api } from '@kadao/backend/api';
-import { colors } from '@kadao/ui';
 import { useCompleteSignUpWithEmailPassword } from '@convex-dev/auth/methods/email-password/react';
 import { useMutation } from 'convex/react';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { MailX } from 'lucide-react-native';
 
-import { Button, Screen, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 
+import { AuthLayout, AuthNotice } from './auth-hero';
 import { describeAuthError } from './auth-errors';
 import { linkProfile } from './pending-name';
 
@@ -33,21 +32,25 @@ function Complete({ emailCode }: { emailCode: string }) {
   if (state.status === 'error') return <Failed message={describeAuthError(state.userError)} />;
   if (linkError) return <Failed message={linkError} />;
   return (
-    <View className="flex-1 items-center justify-center gap-3 bg-cream">
-      <ActivityIndicator color={colors.primary} />
-      <Text className="text-muted">Confirming your email…</Text>
-    </View>
+    <AuthLayout eyebrow="Almost there" title="Confirming your email">
+      <AuthNotice loading title="Confirming your email…" message="This takes a few seconds." />
+    </AuthLayout>
   );
 }
 
 function Failed({ message }: { message: string }) {
   return (
-    <Screen className="px-6">
-      <Text weight="extrabold" className="mt-24 text-2xl">
-        {"Couldn't confirm your email"}
-      </Text>
-      <Text className="mt-2 text-muted">{message}</Text>
-      <Button title="Back to sign in" variant="outline" className="mt-8" onPress={() => router.replace('/sign-in')} />
-    </Screen>
+    <AuthLayout eyebrow="Almost there" title="Link not working">
+      <AuthNotice
+        icon={MailX}
+        tone="danger"
+        title="Couldn't confirm your email"
+        message={message}
+        action={{
+          title: 'Back to sign in',
+          onPress: () => router.replace('/sign-in'),
+        }}
+      />
+    </AuthLayout>
   );
 }

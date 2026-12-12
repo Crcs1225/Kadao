@@ -1,43 +1,64 @@
 import { api } from '@kadao/backend/api';
-import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Car, CircleDot, MapPin, Palmtree } from 'lucide-react-native';
+import { Car, CircleDot, Clock, MapPin, Navigation, Palmtree, Receipt } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  enterStep,
+  GlassCard,
+  Header,
+  Icon,
+  InfoNote,
+  Input,
+  ListSkeleton,
+  MotionView,
+  OptionRow,
+  Screen,
+  SectionCard,
+  Text,
+} from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { errorMessage, pesoExact } from '@/lib/format';
+import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { useTenant } from '@/lib/session';
-import { manilaAt, manilaToday } from '@/lib/time';
+import { manilaPickupAt } from '@/lib/time';
 
 import { FareBreakdown } from './fare-breakdown';
+import { PickupSchedule, usePickupSchedule } from './pickup-schedule';
 
 const DEFAULT_PICKUP = 'Poblacion TODA Terminal';
 
 /** Draft 02 — Ride Booking. Dropoff is a fare-table destination; pickup is free text (terminal by default). */
 /** `to`: a destination preselected from a deep link or the home screen. */
 export function BookRideScreen({ to: preselected }: { to?: string }) {
-  const { tenantSlug, onDate } = useTenant();
+  const { tenantSlug } = useTenant();
   const [pickup, setPickup] = useState(DEFAULT_PICKUP);
   const [to, setTo] = useState<string | null>(preselected ?? null);
-  const [when, setWhen] = useState<'now' | 'tomorrow'>('now');
+  const schedule = usePickupSchedule();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const pickupAt = when === 'now' ? null : manilaAt(1, 9);
-  const pickupDate = pickupAt === null ? onDate : manilaToday(pickupAt);
+  const pickupDate = schedule.quoteDay;
   const catalog = useQuery(api.catalog.destinations, { tenantSlug, onDate: pickupDate });
   // Only quote destinations that exist on the fare table (a stale ?to= link must not crash the screen).
   const validTo = to && catalog?.destinations.some((d) => d.slug === to) ? to : null;
   const quote = useQuery(api.catalog.rideQuote, validTo ? { tenantSlug, onDate: pickupDate, destinationSlug: validTo } : 'skip');
   const createRide = useKeyedMutation(api.bookings.createRide);
   const inFlight = useRef(false);
+  const destinationName = catalog?.destinations.find((d) => d.slug === validTo)?.name;
 
   async function book() {
     if (!validTo || inFlight.current) return;
+    const pickupAt = schedule.day ? manilaPickupAt(schedule.day, schedule.time) : null;
+    if (schedule.day && pickupAt === null) {
+      setError('Choose a future pickup time today or tomorrow.');
+      return;
+    }
     inFlight.current = true;
     setError(null);
     setSubmitting(true);
@@ -54,82 +75,99 @@ export function BookRideScreen({ to: preselected }: { to?: string }) {
 
   return (
     <Screen
-      header={<Header title="Book Your Ride" />}
+      header={<Header title="Book a ride" />}
       footer={
         <View className="gap-2">
-          {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-          <Button title={quote ? `Book Now · ${pesoExact(quote.total)}` : 'Choose a destination'} disabled={!quote} loading={submitting} onPress={() => void book()} />
+          {error ? <InfoNote tone="error">{error}</InfoNote> : null}
+          <Button
+            title={!schedule.valid ? 'Choose a pickup time' : quote
+              ? `${schedule.day ? 'Schedule ride' : 'Book now'} · ${pesoExact(quote.total)}` : 'Choose a destination'}
+            disabled={!quote || !schedule.valid}
+            loading={submitting}
+            onPress={() => void book()}
+          />
         </View>
       }>
-      <View className="gap-6 px-6">
-        <Card className="gap-3">
-          <Input icon={<CircleDot size={18} color={colors.primary} />} value={pickup} onChangeText={setPickup} placeholder="Pickup location" />
-          <View className="flex-row items-center gap-3 rounded-field bg-cream px-4 py-4">
-            <MapPin size={18} color={colors.danger} />
-            <Text weight={validTo ? 'semibold' : 'regular'} className={cn('flex-1 text-base', !validTo && 'text-faint')}>
-              {catalog?.destinations.find((d) => d.slug === validTo)?.name ?? 'Where to? Pick below'}
-            </Text>
-          </View>
-        </Card>
+      <View className="gap-5 px-6">
+        {/* Route card: pickup → destination, joined by a dotted line. */}
+        <MotionView entering={enterStep(0)}>
+          <Card className="gap-0 p-4">
+            <View className="flex-row items-center gap-3">
+              <View className="w-8 items-center">
+                <Icon as={CircleDot} size="lg" className="text-primary" />
+              </View>
+              <View className="flex-1">
+                <Input value={pickup} onChangeText={setPickup} placeholder="Pickup location" accessibilityLabel="Pickup location" className="min-h-12" />
+              </View>
+            </View>
+            <View className="ml-[15px] h-4 w-0.5 border-l-2 border-dashed border-line" />
+            <View className="flex-row items-center gap-3">
+              <View className="w-8 items-center">
+                <Icon as={MapPin} size="lg" className="text-danger" />
+              </View>
+              <View className="min-h-12 flex-1 justify-center rounded-field bg-cream px-4">
+                <Text weight={validTo ? 'bold' : 'regular'} className={cn('text-base', !validTo && 'text-faint')} numberOfLines={1}>
+                  {destinationName ?? 'Where to? Pick below'}
+                </Text>
+              </View>
+            </View>
+          </Card>
+        </MotionView>
 
-        <View>
-          <Label className="mb-3">Trip Type</Label>
-          <View className="flex-row gap-3">
-            <TripType icon={<Car size={22} color={colors.primary} />} title="Standard" hint="Point to point" selected />
-            <TripType icon={<Palmtree size={22} color={colors.faint} />} title="Tour" hint="Multi-stop" badge="Week 3" />
-          </View>
-        </View>
+        <MotionView entering={enterStep(1)} className="flex-row gap-3">
+          <TripType Glyph={Car} title="Standard" hint="Point to point" selected />
+          <TripType Glyph={Palmtree} title="Tour" hint="Multi-stop" badge="Soon" />
+        </MotionView>
 
-        <View>
-          <Label className="mb-3">Pickup time</Label>
-          <View className="flex-row gap-2">
-            <Chip label="Now" selected={when === 'now'} onPress={() => setWhen('now')} />
-            <Chip label="Tomorrow 9:00 AM" selected={when === 'tomorrow'} onPress={() => setWhen('tomorrow')} />
-          </View>
-        </View>
+        <SectionCard Icon={Clock} title="Pickup time" index={2}>
+          <PickupSchedule schedule={schedule} onChange={() => setError(null)} />
+        </SectionCard>
 
-        <View>
-          <Label className="mb-3">Destination · TODA fare table v{catalog?.fareTableVersion ?? '–'}</Label>
+        <SectionCard Icon={Navigation} title="Destination" hint={catalog ? `Fare table v${catalog.fareTableVersion}` : undefined} index={3}>
           {!catalog ? (
-            <ActivityIndicator color={colors.primary} />
+            <ListSkeleton count={2} />
           ) : (
             <View className="gap-2">
               {catalog.destinations.map((d) => (
-                <Pressable
+                <OptionRow
                   key={d.slug}
+                  title={d.name}
+                  selected={validTo === d.slug}
                   onPress={() => setTo(d.slug)}
-                  accessibilityState={{ selected: validTo === d.slug }}
-                  className={cn('min-h-14 flex-row items-center justify-between rounded-input border px-4 py-3', validTo === d.slug ? 'border-primary bg-primary-soft' : 'border-line bg-white')}>
-                  <Text weight="semibold">{d.name}</Text>
-                  <Text weight="bold" className="text-primary">
-                    {pesoExact(d.fare)}
-                  </Text>
-                </Pressable>
+                  trailing={
+                    <Text weight="extrabold" className="text-primary">
+                      {pesoExact(d.fare)}
+                    </Text>
+                  }
+                />
               ))}
             </View>
           )}
-        </View>
+        </SectionCard>
 
         {quote ? (
-          <Card>
-            <Label className="mb-2">Estimated Fare</Label>
+          <SectionCard Icon={Receipt} title="Estimated fare" tone="success">
             <FareBreakdown fare={quote.fare} bookingFee={quote.bookingFee} total={quote.total} />
-          </Card>
+          </SectionCard>
         ) : null}
       </View>
     </Screen>
   );
 }
 
-function TripType({ icon, title, hint, selected, badge }: { icon: React.ReactNode; title: string; hint: string; selected?: boolean; badge?: string }) {
+function TripType({ Glyph, title, hint, selected, badge }: { Glyph: typeof Car; title: string; hint: string; selected?: boolean; badge?: string }) {
   return (
-    <View className={cn('flex-1 gap-2 rounded-card border p-4', selected ? 'border-primary bg-primary-soft' : 'border-line bg-white opacity-60')}>
-      <View className="flex-row items-center justify-between">
-        {icon}
-        {badge ? <Badge label={badge} tone="neutral" /> : null}
+    <GlassCard className={cn('flex-1 rounded-card', selected ? 'border-primary' : 'opacity-60')}>
+      <View className={cn('gap-2 p-4', selected && 'bg-primary-soft/70')}>
+        <View className="flex-row items-center justify-between">
+          <View className={cn('h-10 w-10 items-center justify-center rounded-input', selected ? 'bg-primary' : 'bg-white')}>
+            <Icon as={Glyph} size="lg" className={selected ? 'text-white' : 'text-faint'} />
+          </View>
+          {badge ? <Badge label={badge} tone="neutral" /> : null}
+        </View>
+        <Text weight="bold">{title}</Text>
+        <Text className="text-xs text-muted">{hint}</Text>
       </View>
-      <Text weight="bold">{title}</Text>
-      <Text className="text-xs text-muted">{hint}</Text>
-    </View>
+    </GlassCard>
   );
 }

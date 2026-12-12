@@ -1,13 +1,34 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, View } from 'react-native';
+import { PartyPopper, Phone, Wallet, XCircle } from 'lucide-react-native';
+import { Linking, View } from 'react-native';
 
+import { DateCalendarField } from '@/components/date-calendar';
 import { PayMethodChips, payMethodName, type PayMethod } from '@/components/pay-method-chips';
-import { Badge, Button, Card, Chip, Header, Input, Label, Screen, Text } from '@/components/ui';
+import { ReceiptButton } from '@/features/booking/receipt-button';
+import { ChatButton } from '@/features/chat/chat-link';
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  enterStep,
+  GlassCard,
+  Header,
+  Icon,
+  InfoNote,
+  Input,
+  Label,
+  LoadingState,
+  MotionView,
+  Screen,
+  SectionCard,
+  SummaryRow,
+  Text,
+} from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 import { manilaToday } from '@/lib/time';
@@ -26,38 +47,81 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
   const e = useQuery(api.restaurantEvents.get, { eventId, today });
   const cancel = useMutation(api.restaurantEvents.cancel);
   const [error, setError] = useState<string | null>(null);
-  if (e === undefined) return <Screen header={<Header title="Event" />}><ActivityIndicator className="mt-10" color={colors.primary} /></Screen>;
+  const [confirming, setConfirming] = useState(false);
+  if (e === undefined)
+    return (
+      <Screen header={<Header title="Event" />}>
+        <LoadingState label="Loading your inquiry…" />
+      </Screen>
+    );
   const st = STATUS[e.status] ?? STATUS.requested!;
   const canCancel = (e.status === 'requested' || e.status === 'accepted') && !e.payment && !e.completedAt;
 
   return (
     <Screen header={<Header title="Event inquiry" />}>
       <View className="gap-4 px-6">
-        <Card className="gap-2">
-          <View className="flex-row items-center justify-between gap-2">
-            <Text weight="bold" className="flex-1 text-base">{e.occasion}</Text>
-            <Badge label={st.label} tone={st.tone} />
-          </View>
-          <Text className="text-sm text-muted">{e.restaurant.name} · {e.date} at {e.time} · {e.guests} guests</Text>
-          {e.restaurant.address ? <Text className="text-xs text-muted">{e.restaurant.address}</Text> : null}
-          {e.message ? <Text className="text-sm">Your message: {e.message}</Text> : null}
-          {e.reply ? <Text className="rounded-xl bg-cream p-3 text-sm">{e.restaurant.name}: {e.reply}</Text> : null}
-          {e.status === 'requested' ? <Text className="text-xs text-muted">You get a notification as soon as the place answers.</Text> : null}
-        </Card>
+        <MotionView entering={enterStep(0)}>
+          <GlassCard className="rounded-card-lg">
+            <View className="gap-2 bg-pink/40 p-5">
+              <View className="flex-row items-center justify-between gap-2">
+                <View className="h-11 w-11 items-center justify-center rounded-input bg-white">
+                  <Icon as={PartyPopper} size="lg" className="text-primary" />
+                </View>
+                <Badge label={st.label} tone={st.tone} />
+              </View>
+              <Text weight="extrabold" className="text-xl">
+                {e.occasion}
+              </Text>
+              <Text className="text-sm text-muted">{`${e.restaurant.name} · ${e.date} at ${e.time} · ${e.guests} guests`}</Text>
+              {e.restaurant.address ? <Text className="text-xs text-muted">{e.restaurant.address}</Text> : null}
+            </View>
+          </GlassCard>
+        </MotionView>
+        {e.message ? (
+          <Card index={1} className="gap-1">
+            <Text weight="bold" className="text-sm">
+              Your message
+            </Text>
+            <Text className="text-sm text-muted">{e.message}</Text>
+          </Card>
+        ) : null}
+        {e.reply ? <InfoNote>{`${e.restaurant.name}: ${e.reply}`}</InfoNote> : null}
+        {e.status === 'requested' ? <InfoNote tone="warning">You get a notification as soon as the place answers.</InfoNote> : null}
         {e.status === 'accepted' || e.payment ? <EventDeposit e={e} /> : null}
-        {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+        {e.payment ? <ReceiptButton kind="event" transactionId={eventId} /> : null}
+        <ChatButton subject={{ kind: 'event', id: eventId }} label="Message venue" />
+        {error ? <InfoNote tone="error">{error}</InfoNote> : null}
         {canCancel ? (
           <Button
             title={e.status === 'accepted' ? 'Cancel event' : 'Withdraw inquiry'}
             variant="outline"
-            onPress={() => Alert.alert(e.status === 'accepted' ? 'Cancel this event with the place?' : 'Withdraw this inquiry?', undefined, [
-              { text: 'Keep it', style: 'cancel' },
-              { text: 'Yes', style: 'destructive', onPress: () => { setError(null); cancel({ eventId: e._id }).catch((err: unknown) => setError(errorMessage(err))); } },
-            ])}
+            textClassName="text-danger"
+            onPress={() => setConfirming(true)}
           />
         ) : null}
-        {e.restaurant.phone ? <Button title="Call the place" variant="ghost" onPress={() => void Linking.openURL(`tel:${e.restaurant.phone!.replace(/\s/g, '')}`)} /> : null}
+        {e.restaurant.phone ? (
+          <Button
+            title="Call the place"
+            variant="ghost"
+            icon={<Icon as={Phone} size="sm" className="text-primary" />}
+            onPress={() => void Linking.openURL(`tel:${e.restaurant.phone!.replace(/\s/g, '')}`)}
+          />
+        ) : null}
       </View>
+      <ConfirmDialog
+        open={confirming}
+        tone="danger"
+        icon={<Icon as={XCircle} size="xl" className="text-danger" />}
+        title={e.status === 'accepted' ? 'Cancel this event?' : 'Withdraw this inquiry?'}
+        message={e.status === 'accepted' ? 'The place will be told right away.' : 'The place will no longer see your inquiry.'}
+        confirmLabel="Yes"
+        onConfirm={() => {
+          setConfirming(false);
+          setError(null);
+          cancel({ eventId: e._id }).catch((err: unknown) => setError(errorMessage(err)));
+        }}
+        onClose={() => setConfirming(false)}
+      />
     </Screen>
   );
 }
@@ -73,32 +137,47 @@ function EventDeposit({ e }: { e: Event }) {
   if (e.deposit <= 0) return null;
   if (e.payment) {
     const p = e.payment;
-    const text = p.status === 'refunded' ? 'Deposit refunded to you.'
-      : p.status === 'released' ? 'Deposit paid to the place after the event.'
-        : `Deposit paid by ${payMethodName(p.method)} (${p.reference}). Kept safe until the event is done.`;
-    return <Card className="bg-success-soft"><Text className="text-sm">{text} Paid {pesoExact(p.charged + p.creditApplied)}.</Text></Card>;
+    const text =
+      p.status === 'refunded'
+        ? 'Deposit refunded to you.'
+        : p.status === 'released'
+          ? 'Deposit paid to the place after the event.'
+          : `Deposit paid by ${payMethodName(p.method)} (${p.reference}). Kept safe until the event is done.`;
+    return <InfoNote tone="success">{`${text} Paid ${pesoExact(p.charged + p.creditApplied)}.`}</InfoNote>;
   }
-  if (!e.depositDue) return <Text className="text-sm text-muted">Deposit of {pesoExact(e.deposit)} was not paid in Kadao.</Text>;
+  if (!e.depositDue) return <InfoNote>{`Deposit of ${pesoExact(e.deposit)} was not paid in Kadao.`}</InfoNote>;
   // Credit is used first, on Kadao's fee only (never on the place's deposit).
   const creditApplied = Math.min(credit, e.bookingFee);
   const toPay = e.deposit + e.bookingFee - creditApplied;
   const usesCredit = creditNote(credit, creditApplied, "Kadao's fee (credit never pays the deposit)");
   return (
-    <Card className="gap-3">
-      <Text weight="bold">Pay the deposit to hold the date</Text>
-      <Text className="text-sm">{pesoExact(e.deposit)} for {e.restaurant.name} + {pesoExact(e.bookingFee)} Kadao fee</Text>
-      {usesCredit ? <Text weight="semibold" className="text-sm">{usesCredit}</Text> : null}
-      <Text className="text-xs text-muted">Kept safe until the event is done, then given to the place. If the place cancels, everything comes back to you. After paying, ask the place if you need to cancel.</Text>
+    <SectionCard Icon={Wallet} title="Pay the deposit to hold the date" tone="success">
+      <SummaryRow label={`Deposit for ${e.restaurant.name}`} value={pesoExact(e.deposit)} />
+      <SummaryRow label="Kadao fee" value={pesoExact(e.bookingFee)} />
+      {usesCredit ? <InfoNote tone="success">{usesCredit}</InfoNote> : null}
+      <Text className="text-xs text-muted">
+        Kept safe until the event is done, then given to the place. If the place cancels, everything comes back to you. After paying, ask the place if you need
+        to cancel.
+      </Text>
       <PayMethodChips value={method} onChange={setMethod} />
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-      <Button title={`Pay ${pesoExact(toPay)}`} loading={busy} onPress={() => {
-        setBusy(true);
-        setError(null);
-        pay({ eventId: e._id, method })
-          .then((r) => { if (r.status === 'failed') setError('The payment did not go through. Try again or use another method.'); }, (err: unknown) => setError(errorMessage(err)))
-          .finally(() => setBusy(false));
-      }} />
-    </Card>
+      {error ? <InfoNote tone="error">{error}</InfoNote> : null}
+      <Button
+        title={`Pay ${pesoExact(toPay)}`}
+        loading={busy}
+        onPress={() => {
+          setBusy(true);
+          setError(null);
+          pay({ eventId: e._id, method })
+            .then(
+              (r) => {
+                if (r.status === 'failed') setError('The payment did not go through. Try again or use another method.');
+              },
+              (err: unknown) => setError(errorMessage(err)),
+            )
+            .finally(() => setBusy(false));
+        }}
+      />
+    </SectionCard>
   );
 }
 
@@ -106,11 +185,10 @@ const DAY = 86_400_000;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Ask a restaurant to host an event in its space; opens the inquiry once sent. */
-export function EventInquiryForm({ restaurantId, name, capacity }: { restaurantId: Id<'restaurants'>; name: string; capacity: number }) {
+export function EventInquiryForm({ restaurantId, name, capacity, maxDaysAhead }: { restaurantId: Id<'restaurants'>; name: string; capacity: number; maxDaysAhead: number }) {
   const request = useKeyedMutation(api.restaurantEvents.request);
-  // From 2 days ahead (the place needs at least a day), for 4 weeks.
-  const [days] = useState(() => Array.from({ length: 28 }, (_, i) => manilaToday(Date.now() + (i + 2) * DAY)));
-  const [date, setDate] = useState(days[5]!);
+  const [now, setNow] = useState(Date.now);
+  const [date, setDate] = useState('');
   const [time, setTime] = useState('17:00');
   const [guests, setGuests] = useState('20');
   const [occasion, setOccasion] = useState('');
@@ -118,27 +196,59 @@ export function EventInquiryForm({ restaurantId, name, capacity }: { restaurantI
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const n = Number(guests);
-  const ready = TIME.test(time) && Number.isInteger(n) && n >= 2 && n <= capacity && occasion.trim().length >= 3;
+  const at = date && TIME.test(time) ? Date.parse(`${date}T${time}:00+08:00`) : NaN;
+  const withinWindow = at >= now + DAY && at <= now + maxDaysAhead * DAY;
+  const ready = withinWindow && Number.isInteger(n) && n >= 2 && n <= capacity && occasion.trim().length >= 3;
+  const windowHint = `Choose a time in Philippine time, at least 24 hours and up to ${maxDaysAhead} days ahead.`;
 
   return (
     <View className="gap-3">
       <Label>Event place inquiry</Label>
-      <Text className="text-sm text-muted">{name} hosts up to {capacity} guests. Ask first: the place answers with its terms, and a deposit if it wants one.</Text>
+      <InfoNote>{`${name} hosts up to ${capacity} guests. Ask first: the place answers with its terms, and a deposit if it wants one.`}</InfoNote>
       <Input placeholder="Occasion, e.g. Birthday dinner" value={occasion} onChangeText={setOccasion} maxLength={80} accessibilityLabel="Occasion" />
-      <View className="flex-row flex-wrap gap-2">
-        {days.slice(0, 14).map((d) => <Chip key={d} label={d.slice(5)} selected={date === d} onPress={() => setDate(d)} />)}
-      </View>
+      <DateCalendarField
+        label="Choose event date"
+        date={date}
+        firstDate={manilaToday(now + DAY)}
+        lastDate={manilaToday(now + maxDaysAhead * DAY)}
+        onOpen={() => setNow(Date.now())}
+        onSelect={(selected) => {
+          setDate(selected);
+          setError(null);
+        }}
+      />
       <Input placeholder="Time (24h), e.g. 17:00" value={time} onChangeText={setTime} keyboardType="numbers-and-punctuation" accessibilityLabel="Time" />
+      <Text className={Number.isFinite(at) && !withinWindow ? 'text-xs font-bold text-ink' : 'text-xs text-muted'}>{windowHint}</Text>
       <Input placeholder={`Guests (2 to ${capacity})`} value={guests} onChangeText={setGuests} keyboardType="number-pad" accessibilityLabel="Guests" />
-      <Input placeholder="Message (optional): food, setup, budget…" value={message} onChangeText={setMessage} maxLength={1000} multiline accessibilityLabel="Message" />
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-      <Button title="Send inquiry" loading={busy} disabled={!ready} onPress={() => {
-        setBusy(true);
-        setError(null);
-        request({ restaurantId, date, time, guests: n, occasion, message })
-          .then((eventId) => router.replace({ pathname: '/tourist/restaurants/event/[eventId]', params: { eventId } }), (err: unknown) => setError(errorMessage(err)))
-          .finally(() => setBusy(false));
-      }} />
+      <Input
+        placeholder="Message (optional): food, setup, budget…"
+        value={message}
+        onChangeText={setMessage}
+        maxLength={1000}
+        multiline
+        accessibilityLabel="Message"
+      />
+      {error ? <InfoNote tone="error">{error}</InfoNote> : null}
+      <Button
+        title="Send inquiry"
+        loading={busy}
+        disabled={!ready}
+        onPress={() => {
+          const submittedAt = Date.now();
+          if (at < submittedAt + DAY || at > submittedAt + maxDaysAhead * DAY) {
+            setNow(submittedAt);
+            return;
+          }
+          setBusy(true);
+          setError(null);
+          request({ restaurantId, date, time, guests: n, occasion, message })
+            .then(
+              (eventId) => router.replace({ pathname: '/tourist/restaurants/event/[eventId]', params: { eventId } }),
+              (err: unknown) => setError(errorMessage(err)),
+            )
+            .finally(() => setBusy(false));
+        }}
+      />
     </View>
   );
 }

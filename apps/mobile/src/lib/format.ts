@@ -126,6 +126,7 @@ const MESSAGES: Record<string, string> = {
   refund_not_open: "This request was already answered.",
   report_too_long: "Keep the report under 1,000 characters.",
   request_expired: "The scheduled start time has passed.",
+  invite_unavailable: "This invitation is unavailable. Verify you signed in with the invited email, or ask for a new invitation.",
   request_not_found: "This request is no longer open.",
   resort_has_no_fare_zone: "This resort has no TODA fare zone set. Ask the admin.",
   restaurant_exists: "This account already has a restaurant listing.",
@@ -188,9 +189,17 @@ const MESSAGES: Record<string, string> = {
   username_signup_closed: 'New accounts sign up with an email. Tap "Create account".',
   profile_reserved: 'This username belongs to a demo account. Ask the admin to run seed:demoAccounts.',
   profile_missing: 'Your profile is not set up yet. Please sign in again.',
+  onboarding_required: 'Finish setting up your account in the Kadao app to continue.',
+  chat_unavailable: 'This conversation is unavailable.',
+  invalid_chat_message: 'Enter a message of up to 2,000 characters.',
+  invalid_account_request: 'Enter a subject and at least 10 characters of detail.',
+  account_request_open: 'You already have an account request awaiting review.',
+  account_request_limit: 'You sent 3 requests today. Wait for a reply or try again tomorrow.',
+  chat_closed: 'This chat closed 24 hours after the booking ended.',
+  account_request_unavailable: 'This account request is no longer available.',
   wrong_terminal_code: "That is not this terminal's code. Check the sign at the terminal.",
   terminal_code_locked: "Too many incorrect terminal codes. Try again in 10 minutes.",
-  driver_update_required: "Update the Kadao app to check in.",
+  driver_update_required: "Check-in is unavailable on this server. Ask the terminal dispatcher for help.",
   service_coming_soon: "This service isn’t accepting new bookings yet.",
   driver_role_busy: "Finish your current trip or respond to the open offer before switching dashboards.",
   upload_rate_limited: "Too many uploads. Wait a minute and try again.",
@@ -240,5 +249,8 @@ export function errorMessage(e: unknown): string {
     const code = String((e.data as { code: unknown }).code);
     return MESSAGES[code] ?? 'Something went wrong. Please try again.';
   }
-  return 'Something went wrong. Please check your connection and try again.';
+  if (e instanceof Error && /^(network|network request failed|failed to fetch)$/i.test(e.message)) {
+    return 'Check your connection and try again.';
+  }
+  return 'Please try again. If this keeps happening, contact Kadao support.';
 }

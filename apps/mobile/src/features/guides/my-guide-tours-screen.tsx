@@ -1,13 +1,14 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { colors } from '@kadao/ui';
 import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { colors } from '@kadao/ui';
+import { Map, Star } from 'lucide-react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
-import { Badge, Button, Card, Chip, EmptyState, Header, Input, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, EmptyState, Header, InfoNote, Input, ListSkeleton, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 
@@ -29,13 +30,19 @@ export function MyGuideToursScreen() {
   return (
     <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(12) : undefined} header={<Header title="Your guide tours" />}>
       <View className="gap-4 px-6">
-        <View className="flex-row flex-wrap gap-2">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
           <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
-          {(Object.keys(STATUS) as Booking['status'][]).map((s) => <Chip key={s} label={STATUS[s].label} selected={filter === s} onPress={() => setFilter(s)} />)}
-        </View>
-        {status === 'LoadingFirstPage' ? <ActivityIndicator className="mt-10" color={colors.primary} /> : null}
-        {status !== 'LoadingFirstPage' && results.length === 0 ? <EmptyState title="No guide tours yet" body="Pick a certified guide and an open day." /> : null}
-        {results.map((b) => <TourCard key={b._id} b={b} />)}
+          {(Object.keys(STATUS) as Booking['status'][]).map((s) => (
+            <Chip key={s} label={STATUS[s].label} selected={filter === s} onPress={() => setFilter(s)} />
+          ))}
+        </ScrollView>
+        {status === 'LoadingFirstPage' ? <ListSkeleton /> : null}
+        {status !== 'LoadingFirstPage' && results.length === 0 ? (
+          <EmptyState Icon={Map} title="No guide tours yet" body="Pick a certified guide and an open day." />
+        ) : null}
+        {results.map((b, i) => (
+          <TourCard key={b._id} b={b} index={i} />
+        ))}
         {status === 'CanLoadMore' ? <Button title="Show older tours" variant="outline" onPress={() => loadMore(12)} /> : null}
         <Button title="Find a guide" variant="ghost" onPress={() => router.push('/tourist/guides')} />
       </View>
@@ -43,7 +50,7 @@ export function MyGuideToursScreen() {
   );
 }
 
-function TourCard({ b }: { b: Booking }) {
+function TourCard({ b, index }: { b: Booking; index: number }) {
   const cancel = useMutation(api.guides.cancel);
   const review = useMutation(api.guides.review);
   const [rating, setRating] = useState(0);
@@ -55,30 +62,64 @@ function TourCard({ b }: { b: Booking }) {
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
-    fn().catch((e: unknown) => setError(errorMessage(e))).finally(() => setBusy(false));
+    fn()
+      .catch((e: unknown) => setError(errorMessage(e)))
+      .finally(() => setBusy(false));
   };
   const id = b._id as Id<'guideBookings'>;
   return (
-    <Card className="gap-2">
-      <View className="flex-row items-center justify-between gap-2">
-        <Text weight="bold" className="flex-1 text-base">{b.guideName}</Text>
+    <Card index={index} className="gap-3">
+      <View className="flex-row items-center gap-3">
+        <Avatar name={b.guideName} size={44} />
+        <View className="flex-1">
+          <Text weight="bold" className="text-base">
+            {b.guideName}
+          </Text>
+          <Text className="text-xs text-muted">{`${b.date} · ${b.startTime} · ${b.groupSize} pax`}</Text>
+        </View>
         <Badge label={s.label} tone={s.tone} />
       </View>
-      <Text className="text-sm text-muted">{b.date} · {b.startTime} · {b.groupSize} pax</Text>
-      <View className="gap-1 rounded-xl bg-cream p-3">
+      <View className="gap-1 rounded-input bg-cream p-3">
         {b.quote.lines.map((l) => (
-          <View key={l.label} className="flex-row justify-between"><Text className="text-sm text-muted">{l.label}</Text><Text weight="semibold" className="text-sm">{pesoExact(l.amount)}</Text></View>
+          <View key={l.label} className="flex-row justify-between">
+            <Text className="text-sm text-muted">{l.label}</Text>
+            <Text weight="semibold" className="text-sm">
+              {pesoExact(l.amount)}
+            </Text>
+          </View>
         ))}
-        <View className="flex-row justify-between border-t border-line pt-1"><Text weight="bold" className="text-sm">Total · cash to the guide</Text><Text weight="bold" className="text-sm">{pesoExact(b.quote.total)}</Text></View>
+        <View className="flex-row justify-between border-t border-line pt-1">
+          <Text weight="bold" className="text-sm">
+            Total · cash to the guide
+          </Text>
+          <Text weight="bold" className="text-sm">
+            {pesoExact(b.quote.total)}
+          </Text>
+        </View>
       </View>
-      {b.itinerary ? <Text className="rounded-xl bg-primary-soft p-3 text-sm">Plan from your guide: {b.itinerary}</Text> : null}
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-      {canCancel ? <Button title={b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request'} variant="outline" loading={busy} onPress={() => act(() => cancel({ guideBookingId: id }))} /> : null}
+      {b.itinerary ? <InfoNote>{`Plan from your guide: ${b.itinerary}`}</InfoNote> : null}
+      {error ? <InfoNote tone="error">{error}</InfoNote> : null}
+      {canCancel ? (
+        <Button
+          title={b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request'}
+          variant="outline"
+          loading={busy}
+          onPress={() => act(() => cancel({ guideBookingId: id }))}
+        />
+      ) : null}
       {b.status === 'completed' ? (
-        b.myRating !== null ? <Text className="text-sm text-muted">You rated this tour {'★'.repeat(b.myRating)}</Text> : (
+        b.myRating !== null ? (
+          <Text className="text-sm text-muted">You rated this tour {'★'.repeat(b.myRating)}</Text>
+        ) : (
           <View className="gap-2 border-t border-line pt-3">
             <Text weight="semibold">{`How was your tour with ${b.guideName.split(' ')[0]}?`}</Text>
-            <View className="flex-row flex-wrap gap-2">{[1, 2, 3, 4, 5].map((n) => <Chip key={n} label={`${n} ★`} selected={rating === n} onPress={() => setRating(n)} />)}</View>
+            <View className="flex-row gap-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`} onPress={() => setRating(n)} hitSlop={6}>
+                  <Star size={30} color={colors.star} fill={n <= rating ? colors.star : 'transparent'} />
+                </Pressable>
+              ))}
+            </View>
             <Input placeholder="Anything to add? (optional)" value={comment} onChangeText={setComment} maxLength={500} multiline accessibilityLabel="Comment" />
             <Button title="Send rating" loading={busy} disabled={rating === 0} onPress={() => act(() => review({ guideBookingId: id, rating, comment }))} />
           </View>

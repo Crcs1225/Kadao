@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as accountRequests from "../accountRequests.js";
 import type * as activity from "../activity.js";
 import type * as admin from "../admin.js";
 import type * as adminAnalytics from "../adminAnalytics.js";
@@ -16,6 +17,7 @@ import type * as auth from "../auth.js";
 import type * as bookings from "../bookings.js";
 import type * as businessDashboard from "../businessDashboard.js";
 import type * as catalog from "../catalog.js";
+import type * as chat from "../chat.js";
 import type * as crons from "../crons.js";
 import type * as data from "../data.js";
 import type * as dispatch from "../dispatch.js";
@@ -45,6 +47,7 @@ import type * as media from "../media.js";
 import type * as myBookings from "../myBookings.js";
 import type * as notifications from "../notifications.js";
 import type * as payouts from "../payouts.js";
+import type * as receipts from "../receipts.js";
 import type * as refunds from "../refunds.js";
 import type * as resortCalendar from "../resortCalendar.js";
 import type * as resortPermits from "../resortPermits.js";
@@ -70,6 +73,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accountRequests: typeof accountRequests;
   activity: typeof activity;
   admin: typeof admin;
   adminAnalytics: typeof adminAnalytics;
@@ -78,6 +82,7 @@ declare const fullApi: ApiFromModules<{
   bookings: typeof bookings;
   businessDashboard: typeof businessDashboard;
   catalog: typeof catalog;
+  chat: typeof chat;
   crons: typeof crons;
   data: typeof data;
   dispatch: typeof dispatch;
@@ -107,6 +112,7 @@ declare const fullApi: ApiFromModules<{
   myBookings: typeof myBookings;
   notifications: typeof notifications;
   payouts: typeof payouts;
+  receipts: typeof receipts;
   refunds: typeof refunds;
   resortCalendar: typeof resortCalendar;
   resortPermits: typeof resortPermits;

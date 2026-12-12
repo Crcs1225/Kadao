@@ -45,6 +45,10 @@ describe("restaurant services: pickup, delivery and events", () => {
     await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
     const charge = await t.run(async (ctx) => (await ctx.db.get("gatewayCharges", (await ctx.db.get("restaurantOrders", orderId))!.chargeId!))!);
     expect(charge).toMatchObject({ businessShare: k.item.price + 5000, kadaoFee: 1000 });
+    expect(await tourist.query(api.receipts.get, { kind: "order", transactionId: orderId })).toMatchObject({
+      title: "Food order receipt", amount: o.quote.total, reference: charge.reference,
+      lines: expect.arrayContaining([{ label: "Delivery fee", value: 5000 }]),
+    });
   });
 
   it("takes pre-orders only while the restaurant is open, once the owner set weekly hours", async () => {

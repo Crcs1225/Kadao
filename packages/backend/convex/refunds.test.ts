@@ -128,7 +128,16 @@ it("a pending cash-out holds its amount: checkout cannot spend it, so staff can 
   expect(await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" })).toMatchObject({ creditApplied: 500, charged: 500 });
 
   // The staff member sent the money by hand: recording it still works.
+  expect(await tourist.query(api.receipts.get, { kind: "cashout", transactionId: requestId })).toBeNull();
   await admin.mutation(api.refunds.send, { requestId, paymentRef: "GC-445566" });
+  expect(await tourist.query(api.receipts.get, { kind: "cashout", transactionId: requestId })).toMatchObject({
+    title: "Cash-out receipt", amount: 1000, reference: "GC-445566",
+  });
+  expect(await admin.query(api.receipts.get, { kind: "cashout", transactionId: requestId })).toBeNull();
+  expect(await tourist.query(api.receipts.get, { kind: "booking", transactionId: bookingId })).toMatchObject({
+    title: "Ride receipt", amount: 1000,
+    lines: expect.arrayContaining([{ label: "GCash", value: 500 }, { label: "Kadao credits", value: 500 }]),
+  });
   expect((await tourist.query(api.refunds.mine, {})).balance).toBe(0);
 });
 

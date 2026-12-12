@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { GluestackUIProvider } from '@/components/ui/gluestack/provider';
 import { BackendProvider } from '@/lib/convex';
 
 SplashScreen.preventAutoHideAsync();
@@ -35,10 +36,12 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <BackendProvider>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFF4F4' } }} />
-      </BackendProvider>
+      <GluestackUIProvider>
+        <BackendProvider>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#FFF4F4' } }} />
+        </BackendProvider>
+      </GluestackUIProvider>
     </SafeAreaProvider>
   );
 }

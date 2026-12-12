@@ -3,6 +3,28 @@ import { v } from "convex/values";
 
 export const launchService = v.union(v.literal("rides"), v.literal("stays"), v.literal("restaurants"), v.literal("guides"), v.literal("tours"));
 export const serviceAvailability = v.object({ rides: v.boolean(), stays: v.boolean(), restaurants: v.boolean(), guides: v.boolean(), tours: v.boolean() });
+export const spotCategory = v.union(v.literal("beach"), v.literal("falls"), v.literal("landmark"), v.literal("cave"), v.literal("town"));
+export const chatSubject = v.union(
+  v.object({ kind: v.literal("stay"), id: v.id("resortBookings") }),
+  v.object({ kind: v.literal("order"), id: v.id("restaurantOrders") }),
+  v.object({ kind: v.literal("event"), id: v.id("restaurantEvents") }),
+);
+export const chatReaction = v.union(v.literal("👍"), v.literal("❤️"), v.literal("🙏"));
+export const chatAttachment = v.object({
+  id: v.id("_storage"),
+  type: v.union(v.literal("photo"), v.literal("voice")),
+});
+export const mediaPurpose = v.union(
+  v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"),
+  v.literal("restaurant_claim"), v.literal("chat_photo"), v.literal("chat_voice"),
+);
+export const travelInterest = v.union(
+  spotCategory,
+  v.literal("festivals"), v.literal("food"), v.literal("markets"), v.literal("museums"),
+  v.literal("heritage"), v.literal("hiking"), v.literal("island_hopping"), v.literal("snorkeling"),
+  v.literal("surfing"), v.literal("wildlife"), v.literal("road_trips"), v.literal("nightlife"),
+  v.literal("wellness"), v.literal("family"), v.literal("arts"),
+);
 
 /**
  * Every table carries `tenantId` (a municipality). Money is integer centavos (v.number()).
@@ -121,7 +143,7 @@ export default defineSchema({
     name: v.string(),
     tagline: v.string(),
     description: v.string(),
-    category: v.union(v.literal("beach"), v.literal("falls"), v.literal("landmark"), v.literal("cave"), v.literal("town")),
+    category: spotCategory,
     /** Key of a photo bundled in the mobile app (apps/mobile/assets/spots). */
     photoKey: v.string(),
     rating: v.number(),
@@ -210,6 +232,8 @@ export default defineSchema({
     /** Optional personal details the person manages on their account page (shown only to them and to admins). */
     photoId: v.optional(v.id("_storage")),
     birthday: v.optional(v.string()),
+    onboardingPending: v.optional(v.boolean()),
+    travelInterests: v.optional(v.array(travelInterest)),
     address: v.optional(v.object({ street: v.string(), city: v.string(), province: v.string() })),
     emergencyContact: v.optional(v.object({ name: v.string(), relationship: v.string(), phone: v.string() })),
     /** Set when the person deleted their account: personal details were erased and the sign-in unlinked. */
@@ -365,7 +389,8 @@ export default defineSchema({
   })
     .index("by_clientEventId", ["clientEventId"])
     .index("by_tenantId_and_driverId_and_type_and_occurredAt", ["tenantId", "driverId", "type", "occurredAt"])
-    .index("by_bookingId", ["bookingId"]),
+    .index("by_bookingId", ["bookingId"])
+    .index("by_bookingId_and_type", ["bookingId", "type"]),
 
   tours: defineTable({
     tenantId: v.id("tenants"),
@@ -533,6 +558,7 @@ export default defineSchema({
     status: v.union(v.literal("paid"), v.literal("failed")),
   })
     .index("by_bookingId", ["bookingId"])
+    .index("by_bookingId_and_status", ["bookingId", "status"])
     .index("by_tenantId", ["tenantId"])
     .index("by_tenantId_and_status", ["tenantId", "status"]),
 
@@ -831,7 +857,7 @@ export default defineSchema({
   mediaUploads: defineTable({
     storageId: v.id("_storage"),
     profileId: v.id("profiles"),
-    purpose: v.union(v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim")),
+    purpose: mediaPurpose,
     expiresAt: v.number(),
   }).index("by_storageId", ["storageId"]).index("by_profileId", ["profileId"]).index("by_expiresAt", ["expiresAt"]),
 
@@ -985,6 +1011,72 @@ export default defineSchema({
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_profileId", ["profileId"]),
+
+  chatThreads: defineTable({
+    tenantId: v.id("tenants"),
+    subject: chatSubject,
+    customerId: v.id("profiles"),
+    ownerId: v.id("profiles"),
+    lastMessageAt: v.number(),
+    customerReadAt: v.optional(v.number()),
+    ownerReadAt: v.optional(v.number()),
+    /** Copies of the newest message, so the inbox reads one row per thread. */
+    lastMessageId: v.optional(v.id("chatMessages")),
+    lastSenderId: v.optional(v.id("profiles")),
+    lastPreview: v.optional(v.string()),
+  })
+    .index("by_subject_id_and_ownerId", ["subject.id", "ownerId"])
+    .index("by_lastMessageAt", ["lastMessageAt"])
+    .index("by_customerId_and_lastMessageAt", ["customerId", "lastMessageAt"])
+    .index("by_ownerId_and_lastMessageAt", ["ownerId", "lastMessageAt"]),
+
+  chatMessages: defineTable({
+    threadId: v.id("chatThreads"),
+    senderId: v.id("profiles"),
+    clientId: v.string(),
+    text: v.string(),
+    replyTo: v.optional(v.id("chatMessages")),
+    attachment: v.optional(chatAttachment),
+    removed: v.optional(v.boolean()),
+    customerReaction: v.optional(chatReaction),
+    ownerReaction: v.optional(chatReaction),
+  }).index("by_threadId", ["threadId"])
+    .index("by_threadId_and_senderId_and_clientId", ["threadId", "senderId", "clientId"]),
+
+  chatTyping: defineTable({
+    threadId: v.id("chatThreads"),
+    profileId: v.id("profiles"),
+    expiresAt: v.number(),
+  }).index("by_threadId_and_profileId", ["threadId", "profileId"])
+    .index("by_expiresAt", ["expiresAt"]),
+
+  accountRequests: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    topic: v.string(),
+    details: v.string(),
+    status: v.union(v.literal("open"), v.literal("resolved")),
+    response: v.optional(v.string()),
+    submittedAt: v.number(),
+  })
+    .index("by_profileId", ["profileId"])
+    .index("by_tenantId_and_status_and_submittedAt", ["tenantId", "status", "submittedAt"]),
+
+  accountInvites: defineTable({
+    tenantId: v.id("tenants"),
+    email: v.optional(v.string()),
+    role,
+    actorId: v.id("profiles"),
+    status: v.union(v.literal("sending"), v.literal("pending"), v.literal("accepted"), v.literal("revoked"), v.literal("failed"), v.literal("delivery_unknown"), v.literal("access_removed")),
+    expiresAt: v.number(),
+    clerkInvitationId: v.optional(v.string()),
+    clerkRevocation: v.optional(v.union(v.literal("pending"), v.literal("complete"), v.literal("failed"))),
+    grantedRole: v.optional(v.boolean()),
+    acceptedBy: v.optional(v.id("profiles")),
+  })
+    .index("by_tenantId", ["tenantId"])
+    .index("by_acceptedBy_and_role_and_status", ["acceptedBy", "role", "status"])
+    .index("by_tenantId_and_email_and_status", ["tenantId", "email", "status"]),
 
   /** Append-only audit log. */
   auditLog: defineTable({

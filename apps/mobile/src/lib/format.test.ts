@@ -21,6 +21,7 @@ describe('phone error messages', () => {
     expect(errorMessage(new ConvexError({ code: 'too_many_unpaid' }))).not.toBe(GENERIC);
     expect(errorMessage(new ConvexError({ code: 'no_such_code' }))).toBe(GENERIC);
     expect(errorMessage(new Error('network'))).toMatch(/connection/);
+    expect(errorMessage(new TypeError('Cannot read property of undefined'))).toMatch(/try again/i);
     expect(messageForCode('account_has_credit')).toMatch(/cash it out/i);
   });
 

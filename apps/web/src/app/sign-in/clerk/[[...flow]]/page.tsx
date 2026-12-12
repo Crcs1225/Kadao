@@ -1,5 +1,6 @@
 import { SignIn } from "@clerk/nextjs";
-import { notFound } from "next/navigation";
+import { auth } from "@clerk/nextjs/server";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ClerkGoogleCallback, ClerkLogin } from "@/features/auth/clerk-login";
 import { ClerkRecovery } from "@/features/auth/clerk-recovery";
@@ -15,13 +16,16 @@ export default function ClerkPage(props: RouteProps) {
 }
 
 async function ClerkForm({ params, searchParams }: RouteProps) {
-  const [{ flow }, { returnTo }] = await Promise.all([params, searchParams]);
+  const [{ flow }, { returnTo, invite }] = await Promise.all([params, searchParams]);
   const target = touristReturnPath(typeof returnTo === "string" ? returnTo : null);
   const query = target ? `?returnTo=${encodeURIComponent(target)}` : "";
   if (flow?.[0] === "managed") {
+    const inviteQuery = typeof invite === "string" && /^[a-z0-9]{16,64}$/.test(invite) ? `?invite=${invite}` : "";
+    const afterAuth = inviteQuery ? `/accept-invite${inviteQuery}` : `/console${query}`;
+    if (inviteQuery && (await auth()).userId) redirect(afterAuth);
     return (
       <main className="grid min-h-dvh place-items-center bg-cream p-4">
-        <SignIn path="/sign-in/clerk/managed" forceRedirectUrl={`/console${query}`} signUpUrl={`/sign-up/clerk/managed${query}`} appearance={{ variables: { colorPrimary: "#3A86FF", borderRadius: "16px", fontFamily: "var(--font-jakarta)" } }} />
+        <SignIn path="/sign-in/clerk/managed" forceRedirectUrl={afterAuth} signUpUrl={`/sign-up/clerk/managed${inviteQuery || query}`} appearance={{ variables: { colorPrimary: "#3A86FF", borderRadius: "16px", fontFamily: "var(--font-jakarta)" } }} />
       </main>
     );
   }

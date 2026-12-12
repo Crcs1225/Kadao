@@ -1,5 +1,6 @@
 "use client";
 
+import { parseOptionalPesos, parsePesos } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
@@ -16,7 +17,6 @@ import { PageLoading } from "@/components/ui/loading";
 type Dashboard = NonNullable<ReturnType<typeof useQuery<typeof api.guides.dashboard>>>;
 type Booking = Dashboard["requests"][number];
 
-const toCentavos = (pesos: string) => (pesos.trim() === "" ? null : Math.round(Number(pesos) * 100));
 const toPesos = (c: number | null) => (c === null ? "" : String(c / 100));
 const dayLabel = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const requestLabel = (b: Pick<Booking, "request">) => (b.request.kind === "fullDay" ? "Full-day package" : `${b.request.hours} h guiding${b.request.photoAddOn ? " + photographer" : ""}`);
@@ -26,7 +26,7 @@ export function GuideDashboard() {
   const today = manilaToday();
   const d = useQuery(api.guides.dashboard, { onDate: today });
   const [error, setError] = useState<string | null>(null);
-  const updateProfile = useMutation(api.guides.updateProfile);
+  const setVisible = useMutation(api.guides.setVisible);
 
   if (d === undefined) return <PageLoading />;
   if (d === null) return <p role="status" className="rounded-card bg-white p-6 text-ink">No guide profile is linked to this account yet. Contact the Kadao administrator to finish setup.</p>;
@@ -74,7 +74,7 @@ export function GuideDashboard() {
             <input type="checkbox" role="switch" aria-label="Show me to tourists" checked={d.visible} disabled={d.status !== "approved"}
               onChange={(event) => {
                 setError(null);
-                void updateProfile({ bio: d.bio, specialties: d.specialties, rates: d.rates, visible: event.target.checked }).catch((err: unknown) => setError(errorText(err)));
+                void setVisible({ visible: event.target.checked }).catch((err: unknown) => setError(errorText(err)));
               }} className="size-5 accent-primary" />
           </label>
         </section>
@@ -104,7 +104,7 @@ export function GuideDashboard() {
           </section>
           <Reviews reviews={d.reviews} />
           <Certificate certificate={d.certificate} valid={d.certificateValid} status={d.status} />
-          <ProfileEditor key={`${d.bio}|${d.specialties.join()}|${JSON.stringify(d.rates)}`} bio={d.bio} specialties={d.specialties} rates={d.rates} visible={d.visible} />
+          <ProfileEditor key={`${d.bio}|${d.specialties.join()}|${JSON.stringify(d.rates)}`} bio={d.bio} specialties={d.specialties} rates={d.rates} />
         </div>
       </DashboardColumns>
     </div>
@@ -381,7 +381,7 @@ function Certificate({ certificate, valid, status }: { certificate: Dashboard["c
   );
 }
 
-function ProfileEditor({ bio, specialties, rates, visible }: Pick<Dashboard, "bio" | "specialties" | "rates" | "visible">) {
+function ProfileEditor({ bio, specialties, rates }: Pick<Dashboard, "bio" | "specialties" | "rates">) {
   const update = useMutation(api.guides.updateProfile);
   const [form, setForm] = useState({ bio, specialties: specialties.join(", "), hourly: toPesos(rates.hourly), photoAddOn: toPesos(rates.photoAddOn), fullDayPackage: toPesos(rates.fullDayPackage) });
   const [state, setState] = useState<{ pending: boolean; error: string | null; saved: boolean }>({ pending: false, error: null, saved: false });
@@ -396,14 +396,19 @@ function ProfileEditor({ bio, specialties, rates, visible }: Pick<Dashboard, "bi
         className="mt-4 space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          const hourly = toCentavos(form.hourly);
-          if (hourly === null) return setState({ pending: false, error: "Enter your hourly rate.", saved: false });
+          if (state.pending) return;
+          const hourly = parsePesos(form.hourly);
+          if (hourly === null) return setState({ pending: false, error: "Enter your hourly rate, for example 350 or 350.50.", saved: false });
+          const photoAddOn = parseOptionalPesos(form.photoAddOn);
+          const fullDayPackage = parseOptionalPesos(form.fullDayPackage);
+          if (photoAddOn === undefined || fullDayPackage === undefined) {
+            return setState({ pending: false, error: "Enter prices as numbers, for example 350 or 350.50, or leave them blank.", saved: false });
+          }
           setState({ pending: true, error: null, saved: false });
           update({
             bio: form.bio,
             specialties: form.specialties.split(",").map((s) => s.trim()).filter(Boolean),
-            rates: { hourly, photoAddOn: toCentavos(form.photoAddOn), fullDayPackage: toCentavos(form.fullDayPackage) },
-            visible,
+            rates: { hourly, photoAddOn, fullDayPackage },
           })
             .then(() => setState({ pending: false, error: null, saved: true }))
             .catch((err: unknown) => setState({ pending: false, error: errorText(err), saved: false }));

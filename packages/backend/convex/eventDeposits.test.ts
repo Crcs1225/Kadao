@@ -68,6 +68,11 @@ describe("event deposits (Q24): deposit plus Kadao's fee, held until the event i
     await venue.mutation(api.restaurantEvents.cancelByPlace, { eventId, reason: "The hall flooded; we are very sorry." });
     const charge = await chargeOf(t, eventId);
     expect(charge).toMatchObject({ status: "refunded", refunded: charge!.charged });
+    expect(await tourist.query(api.receipts.get, { kind: "event", transactionId: eventId })).toMatchObject({
+      title: "Event deposit receipt", amount: charge!.charged + charge!.creditApplied, reference: charge!.reference,
+      lines: expect.arrayContaining([{ label: "Refunded to payment method", value: charge!.charged }]),
+    });
+    expect(await venue.query(api.receipts.get, { kind: "event", transactionId: eventId })).toBeNull();
     expect((await tourist.query(api.restaurantEvents.mine, { today: today() })).find((e) => e._id === eventId)).toMatchObject({ status: "cancelled", cancelledBy: "restaurant" });
   });
 

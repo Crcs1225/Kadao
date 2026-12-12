@@ -3,12 +3,32 @@ import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { BedDouble, CheckCircle2, Minus, Plus, Users } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { BedDouble, CalendarDays, CheckCircle2, Hotel, Images, MessageCircle, Phone } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
-import { Badge, Button, Card, Chip, Header, Label, RatingPill, Screen, Text } from '@/components/ui';
-import { cn } from '@/lib/cn';
+import {
+  Badge,
+  Button,
+  Card,
+  Chip,
+  DetailScreen,
+  EmptyState,
+  GlassPill,
+  Header,
+  Icon,
+  InfoNote,
+  Input,
+  LoadingState,
+  OptionRow,
+  PhotoViewer,
+  RatingPill,
+  Screen,
+  SectionCard,
+  Stepper,
+  Text,
+} from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
 
@@ -38,15 +58,15 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
 
   if (resort === undefined) {
     return (
-      <Screen header={<Header title="Resort" />}>
-        <ActivityIndicator className="mt-16" color={colors.primary} />
+      <Screen header={<Header title="Stay" />}>
+        <LoadingState label="Loading the stay…" />
       </Screen>
     );
   }
   if (resort === null) {
     return (
-      <Screen header={<Header title="Resort" />}>
-        <Text className="px-6 text-muted">This resort is not listed.</Text>
+      <Screen header={<Header title="Stay" />}>
+        <EmptyState Icon={Hotel} title="This stay is not listed" body="It may have been removed by the owner." />
       </Screen>
     );
   }
@@ -73,114 +93,154 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
     <Button title="See my stays" variant="secondary" onPress={() => router.replace('/tourist/resorts/stays')} />
   ) : r.canBookOnline ? (
     <View className="gap-2">
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      {error ? <InfoNote tone="error">{error}</InfoNote> : null}
       <Button
         title={room ? `Request booking · ${pesoExact(room.nightlyRate * nights)}` : 'Choose a room'}
         disabled={!room}
         loading={pending}
-        onPress={() => void run('request', () => request({ resortId: r._id, roomId: room!._id, checkIn: manilaDay(startIn), checkOut: manilaDay(startIn + nights), ...(contactPhone.trim() ? { contactPhone: contactPhone.trim() } : {}), ...(contactFacebook.trim() ? { contactFacebook: contactFacebook.trim() } : {}) }))}
+        onPress={() =>
+          void run('request', () =>
+            request({
+              resortId: r._id,
+              roomId: room!._id,
+              checkIn: manilaDay(startIn),
+              checkOut: manilaDay(startIn + nights),
+              ...(contactPhone.trim() ? { contactPhone: contactPhone.trim() } : {}),
+              ...(contactFacebook.trim() ? { contactFacebook: contactFacebook.trim() } : {}),
+            }),
+          )
+        }
       />
     </View>
   ) : !r.canInquire ? undefined : (
     <View className="gap-2">
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-      <Button title="Send inquiry" disabled={!message.trim()} loading={pending} onPress={() => void run('inquiry', () => inquire({ resortId: r._id, message }))} />
+      {error ? <InfoNote tone="error">{error}</InfoNote> : null}
+      <Button
+        title="Send inquiry"
+        disabled={!message.trim()}
+        loading={pending}
+        onPress={() => void run('inquiry', () => inquire({ resortId: r._id, message }))}
+      />
     </View>
   );
+  const gallery = r.photos.map((url) => ({ url, alt: r.name }));
+  const notBookable =
+    r.tier === 'pending'
+      ? 'This stay’s business permit is still in process, so it cannot take online bookings yet.'
+      : 'This stay has no business permit on file, so it cannot take online bookings.';
 
   return (
-    <Screen header={<Header title="Resort" />} footer={footer}>
-      <View className="gap-5 px-6">
-        <View className="gap-2">
-          <Text weight="extrabold" className="text-2xl tracking-tight">
-            {r.name}
-          </Text>
-          <View className="flex-row items-center gap-3">
+    <DetailScreen
+      footer={footer}
+      wrapHero={(hero) => <PhotoViewer images={gallery}>{hero}</PhotoViewer>}
+      hero={{
+        image: r.photos[0] ?? null,
+        Icon: Hotel,
+        gradient: 'ride',
+        eyebrow: 'Stay',
+        title: r.name,
+        subtitle: r.description,
+        right:
+          gallery.length > 1 ? (
+            <GlassPill>
+              <Icon as={Images} size="xs" className="text-ink" />
+              <Text weight="bold" className="text-xs">
+                {gallery.length}
+              </Text>
+            </GlassPill>
+          ) : undefined,
+        chips: (
+          <>
             <Badge label={TIER_BADGE[r.tier].label} tone={TIER_BADGE[r.tier].tone} />
             <RatingPill value={r.rating} count={r.ratingCount} />
-          </View>
-          <Text className="text-sm text-muted">{r.description}</Text>
-        </View>
-
-        {r.canBookOnline && !sent && <Card className="gap-3">
-          <Text weight="bold">Contact for this booking</Text>
-          <Text className="text-xs text-muted">The property can use these details to contact you about your stay.</Text>
-          <TextInput accessibilityLabel="Phone number (optional)" placeholder="Phone number (optional)" keyboardType="phone-pad" maxLength={40} value={contactPhone} onChangeText={setContactPhone} className="rounded-xl border border-line bg-white px-4 py-3 text-ink" />
-          <TextInput accessibilityLabel="Facebook or Messenger link (optional)" placeholder="https://facebook.com/..." autoCapitalize="none" keyboardType="url" maxLength={500} value={contactFacebook} onChangeText={setContactFacebook} className="rounded-xl border border-line bg-white px-4 py-3 text-ink" />
-        </Card>}
+          </>
+        ),
+      }}>
+      <View className="gap-5 px-6 pt-3">
         {sent ? (
           <Card className="items-center gap-2">
-            <CheckCircle2 size={36} color={colors.success} />
+            <View className="h-16 w-16 items-center justify-center rounded-full bg-success-soft">
+              <Icon as={CheckCircle2} className="h-8 w-8 text-success" />
+            </View>
             <Text weight="bold" className="text-lg">
               {sent === 'request' ? 'Request sent' : 'Inquiry sent'}
             </Text>
             <Text className="text-center text-sm text-muted">
-              {sent === 'request' ? 'The resort will confirm or decline. Once confirmed, pay the deposit from My stays.' : 'The resort will reply to you. You can see it in My stays.'}
+              {sent === 'request'
+                ? 'The stay will confirm or decline. Once confirmed, pay the deposit from My stays.'
+                : 'The stay will reply to you. You can see it in My stays.'}
             </Text>
           </Card>
         ) : r.canBookOnline ? (
           <>
-            <View className="gap-3">
-              <Label>Rooms</Label>
-              {r.rooms.map((x) => (
-                <Pressable
-                  key={x._id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: x._id === roomId }}
-                  onPress={() => setRoomId(x._id)}
-                  className={cn('flex-row items-center gap-4 rounded-card border bg-white p-4', x._id === roomId ? 'border-primary' : 'border-line')}>
-                  <BedDouble size={22} color={x._id === roomId ? colors.primary : colors.muted} />
-                  <View className="flex-1">
-                    <Text weight="bold">{x.name}</Text>
-                    <View className="mt-1 flex-row items-center gap-1">
-                      <Users size={12} color={colors.muted} />
-                      <Text className="text-xs text-muted">Up to {x.capacity}</Text>
-                    </View>
-                  </View>
-                  <Text weight="extrabold" className="text-primary">
-                    {pesoExact(x.nightlyRate)}
-                    <Text className="text-xs text-muted"> / night</Text>
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Card className="gap-3">
-              <Label>Check-in</Label>
+            <SectionCard Icon={BedDouble} title="Choose a room" index={1}>
+              <View className="gap-2">
+                {r.rooms.map((x) => (
+                  <OptionRow
+                    key={x._id}
+                    title={x.name}
+                    detail={`Up to ${x.capacity} guests · ${pesoExact(x.nightlyRate)} / night`}
+                    selected={x._id === roomId}
+                    onPress={() => setRoomId(x._id)}
+                    leading={
+                      x.photos[0] ? (
+                        <PhotoViewer images={x.photos.map((url) => ({ url, alt: x.name }))}>
+                          <Image source={{ uri: x.photos[0] }} style={{ width: 52, height: 52, borderRadius: 14 }} contentFit="cover" />
+                        </PhotoViewer>
+                      ) : (
+                        <View className="h-[52px] w-[52px] items-center justify-center rounded-input bg-white">
+                          <Icon as={BedDouble} size="lg" className="text-primary" />
+                        </View>
+                      )
+                    }
+                  />
+                ))}
+              </View>
+            </SectionCard>
+
+            <SectionCard Icon={CalendarDays} title="Dates" tone="accent" index={2}>
               <View className="flex-row gap-2">
                 <Chip label={`Today (${manilaDay(0).slice(5)})`} selected={startIn === 0} onPress={() => setStartIn(0)} />
                 <Chip label={`Tomorrow (${manilaDay(1).slice(5)})`} selected={startIn === 1} onPress={() => setStartIn(1)} />
               </View>
-              <Label>Nights</Label>
-              <View className="flex-row items-center gap-4">
-                <Pressable accessibilityLabel="Fewer nights" disabled={nights <= 1} onPress={() => setNights((n) => n - 1)} className="h-11 w-11 items-center justify-center rounded-full border border-line bg-white">
-                  <Minus size={18} color={colors.ink} />
-                </Pressable>
-                <Text weight="extrabold" className="text-xl">
-                  {nights}
-                </Text>
-                <Pressable accessibilityLabel="More nights" disabled={nights >= 14} onPress={() => setNights((n) => n + 1)} className="h-11 w-11 items-center justify-center rounded-full border border-line bg-white">
-                  <Plus size={18} color={colors.ink} />
-                </Pressable>
-                <Text className="text-sm text-muted">
-                  {manilaDay(startIn)} → {manilaDay(startIn + nights)}
-                </Text>
+              <View className="flex-row items-center justify-between">
+                <View>
+                  <Text weight="bold">Nights</Text>
+                  <Text className="text-xs text-muted">
+                    {manilaDay(startIn)} → {manilaDay(startIn + nights)}
+                  </Text>
+                </View>
+                <Stepper value={nights} onChange={setNights} min={1} max={14} label="nights" />
               </View>
-              <Text className="text-xs text-faint">Pay the resort directly. Kadao only sends the request; the resort can add a TODA pick-up for you.</Text>
-            </Card>
+              <InfoNote>Pay the stay directly. Kadao only sends the request; the stay can add a pick-up ride for you.</InfoNote>
+            </SectionCard>
+
+            <SectionCard Icon={Phone} title="Contact for this booking" hint="Optional" tone="pink" index={3}>
+              <Text className="text-xs text-muted">The stay can use these to reach you about your booking.</Text>
+              <Input
+                placeholder="Phone number"
+                keyboardType="phone-pad"
+                maxLength={40}
+                value={contactPhone}
+                onChangeText={setContactPhone}
+                accessibilityLabel="Phone number (optional)"
+              />
+              <Input
+                placeholder="https://facebook.com/..."
+                autoCapitalize="none"
+                keyboardType="url"
+                maxLength={500}
+                value={contactFacebook}
+                onChangeText={setContactFacebook}
+                accessibilityLabel="Facebook or Messenger link (optional)"
+              />
+            </SectionCard>
           </>
         ) : !r.canInquire ? (
-          <Card className="gap-2">
-            <Label>Not on Kadao yet</Label>
-            <Text className="text-sm text-muted">
-              {r.tier === 'pending' ? 'This resort’s business permit is still in process, so it cannot take online bookings yet.' : 'This resort has no business permit on file, so it cannot take online bookings.'} It has no account on Kadao either, so messages cannot reach it here. Contact the resort directly.
-            </Text>
-          </Card>
+          <InfoNote tone="warning">{`${notBookable} It has no account on Kadao either, so messages cannot reach it here. Contact the stay directly.`}</InfoNote>
         ) : (
-          <Card className="gap-3">
-            <Label>Send an inquiry</Label>
-            <Text className="text-xs text-muted">
-              {r.tier === 'pending' ? 'This resort’s business permit is still in process, so it cannot take online bookings yet.' : 'This resort has no business permit on file, so it cannot take online bookings.'}
-            </Text>
+          <SectionCard Icon={MessageCircle} title="Send an inquiry" index={1}>
+            <InfoNote tone="warning">{notBookable}</InfoNote>
             <TextInput
               multiline
               maxLength={500}
@@ -191,9 +251,9 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
               className="min-h-28 rounded-field bg-cream p-4 font-sans text-base text-ink"
               textAlignVertical="top"
             />
-          </Card>
+          </SectionCard>
         )}
       </View>
-    </Screen>
+    </DetailScreen>
   );
 }

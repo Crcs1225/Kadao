@@ -2,8 +2,9 @@ import { verificationTier } from "@kadao/core";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { compareValues, ConvexError, v } from "convex/values";
 
-import type { Doc } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { action, env, internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { activeBookingForDriver, takeDriverOffDuty } from "./lib/dispatch";
@@ -164,6 +165,260 @@ export const update = mutation({
         tenantId: actor.tenantId, actorId: actor._id, action: args.suspended ? "user.suspend" : "user.reactivate",
         entity: "profiles", entityId: target._id,
       });
+    }
+    return null;
+  },
+});
+
+const INVITE_DAYS = 7;
+const DAY_MS = 86_400_000;
+
+export const listInvites = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const actor = await requirePermission(ctx, "user:invite");
+    const actorGrant = await ctx.db.query("accountInvites").withIndex("by_acceptedBy_and_role_and_status", (q) =>
+      q.eq("acceptedBy", actor._id).eq("role", "super_admin").eq("status", "accepted")).first();
+    const result = await ctx.db.query("accountInvites").withIndex("by_tenantId", (q) => q.eq("tenantId", actor.tenantId))
+      .order("desc").paginate({ ...paginationOpts, numItems: Math.min(50, Math.max(1, Math.floor(paginationOpts.numItems) || 20)), maximumRowsRead: 100, maximumBytesRead: 1024 * 1024 });
+    return { ...result, page: await Promise.all(result.page.map(async ({ _id, email, role, status, expiresAt, actorId, acceptedBy, grantedRole, clerkRevocation }) => ({
+      _id, email: email ?? null, name: acceptedBy ? (await ctx.db.get("profiles", acceptedBy))?.name ?? null : null,
+      role, status, expiresAt, clerkRevocation: clerkRevocation ?? null,
+      removable: status === "accepted" && role !== "tourist" && grantedRole === true && acceptedBy !== actor._id && (!actorGrant?.grantedRole || actorId === actor._id),
+    }))) };
+  },
+});
+
+export const reserveInvite = internalMutation({
+  args: { email: v.string(), role },
+  returns: v.id("accountInvites"),
+  handler: async (ctx, args) => {
+    const actor = await requirePermission(ctx, "user:invite");
+    const email = args.email.trim().toLowerCase();
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ConvexError({ code: "invalid_invite_email" });
+    const profile = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", email)).unique();
+    if (profile && (profile.tenantId !== actor.tenantId || profile.suspended || profile.roles.includes(args.role))) {
+      throw new ConvexError({ code: "invite_account_unavailable" });
+    }
+    if (profile && !profile.clerkTokenIdentifier) throw new ConvexError({ code: "invite_clerk_link_required" });
+    const now = Date.now();
+    for (const status of ["sending", "pending", "delivery_unknown"] as const) {
+      const current = await ctx.db.query("accountInvites").withIndex("by_tenantId_and_email_and_status", (q) =>
+        q.eq("tenantId", actor.tenantId).eq("email", email).eq("status", status)).order("desc").first();
+      if (current && current.expiresAt > now) throw new ConvexError({ code: "invite_already_pending" });
+    }
+    const inviteId = await ctx.db.insert("accountInvites", { tenantId: actor.tenantId, actorId: actor._id, email, role: args.role, status: "sending", expiresAt: now + 60_000 });
+    await ctx.scheduler.runAt(now + 60_000, internal.adminUsers.redactExpiredInvite, { inviteId });
+    return inviteId;
+  },
+});
+
+export const finishInvite = internalMutation({
+  args: { inviteId: v.id("accountInvites"), clerkInvitationId: v.optional(v.string()), uncertain: v.optional(v.boolean()) },
+  returns: v.boolean(),
+  handler: async (ctx, { inviteId, clerkInvitationId, uncertain }) => {
+    const invite = await ctx.db.get("accountInvites", inviteId);
+    if (!invite || !["sending", "delivery_unknown"].includes(invite.status) || !invite.email) return false;
+    if (!clerkInvitationId && !uncertain) {
+      await ctx.db.patch("accountInvites", inviteId, { status: "failed", email: undefined });
+      return false;
+    }
+    const expiresAt = invite._creationTime + INVITE_DAYS * DAY_MS;
+    if (expiresAt <= Date.now()) return false;
+    await ctx.db.patch("accountInvites", inviteId, { status: uncertain ? "delivery_unknown" : "pending", clerkInvitationId, expiresAt });
+    await ctx.scheduler.runAt(expiresAt, internal.adminUsers.redactExpiredInvite, { inviteId });
+    if (uncertain) return false;
+    await audit(ctx, { tenantId: invite.tenantId, actorId: invite.actorId, action: "user.invite_sent", entity: "accountInvites", entityId: inviteId, detail: invite.role });
+    return true;
+  },
+});
+
+export const redactExpiredInvite = internalMutation({
+  args: { inviteId: v.id("accountInvites") },
+  returns: v.null(),
+  handler: async (ctx, { inviteId }) => {
+    const invite = await ctx.db.get("accountInvites", inviteId);
+    if (invite?.email && invite.expiresAt <= Date.now()) {
+      if (invite.status === "sending") {
+        // An interrupted action might already have sent mail. Preserve the reconciliation key.
+        const expiresAt = invite._creationTime + INVITE_DAYS * DAY_MS;
+        if (expiresAt > Date.now()) {
+          await ctx.db.patch("accountInvites", inviteId, { status: "delivery_unknown", expiresAt });
+          await ctx.scheduler.runAt(expiresAt, internal.adminUsers.redactExpiredInvite, { inviteId });
+          return null;
+        }
+      }
+      await ctx.db.patch("accountInvites", inviteId, { email: undefined });
+    }
+    return null;
+  },
+});
+
+export const sendInvite = action({
+  args: { email: v.string(), role },
+  returns: v.null(),
+  handler: async (ctx, args): Promise<null> => {
+    const inviteId: Id<"accountInvites"> = await ctx.runMutation(internal.adminUsers.reserveInvite, args);
+    const secret = env.CLERK_SECRET_KEY;
+    const origin = env.SITE_URL;
+    if (!secret || !origin) {
+      await ctx.runMutation(internal.adminUsers.finishInvite, { inviteId });
+      throw new ConvexError({ code: "invite_service_unavailable" });
+    }
+    let clerkInvitationId: string | undefined;
+    let uncertain = false;
+    try {
+      const redirectUrl = new URL(`/sign-up/clerk/managed?invite=${encodeURIComponent(inviteId)}`, origin);
+      if (secret.startsWith("sk_live_") && redirectUrl.protocol !== "https:") throw new Error("Clerk requires a production HTTPS origin");
+      uncertain = true;
+      const response = await fetch("https://api.clerk.com/v1/invitations", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({
+          email_address: args.email.trim().toLowerCase(), expires_in_days: INVITE_DAYS,
+          ignore_existing: true, public_metadata: { kadaoInviteId: inviteId },
+          redirect_url: redirectUrl.href,
+        }),
+      });
+      if (!response.ok) {
+        uncertain = response.status >= 500 || response.status === 408;
+        throw new Error("Clerk invitation request failed");
+      }
+      const invitation: { id?: unknown } = await response.json();
+      if (typeof invitation.id !== "string") throw new Error("Clerk invitation ID missing");
+      clerkInvitationId = invitation.id;
+      const sent = await ctx.runMutation(internal.adminUsers.finishInvite, { inviteId, clerkInvitationId });
+      if (!sent) throw new Error("Kadao invitation could not be activated");
+      return null;
+    } catch {
+      await ctx.runMutation(internal.adminUsers.finishInvite, { inviteId, uncertain, clerkInvitationId });
+      throw new ConvexError({ code: uncertain ? "invite_delivery_unknown" : "invite_delivery_failed" });
+    }
+  },
+});
+
+export const getUnconfirmedInvite = internalQuery({
+  args: { inviteId: v.id("accountInvites") },
+  handler: async (ctx, { inviteId }) => {
+    const actor = await requirePermission(ctx, "user:invite");
+    const invite = await ctx.db.get("accountInvites", inviteId);
+    if (!invite || invite.tenantId !== actor.tenantId || !invite.email ||
+        invite.status !== "delivery_unknown" || invite.expiresAt <= Date.now()) throw new ConvexError({ code: "invite_unavailable" });
+    return { email: invite.email };
+  },
+});
+
+export const checkInviteDelivery = action({
+  args: { inviteId: v.id("accountInvites") },
+  returns: v.null(),
+  handler: async (ctx, { inviteId }): Promise<null> => {
+    const invite: { email: string } = await ctx.runQuery(internal.adminUsers.getUnconfirmedInvite, { inviteId });
+    const secret = env.CLERK_SECRET_KEY;
+    if (!secret) throw new ConvexError({ code: "invite_service_unavailable" });
+    const url = new URL("https://api.clerk.com/v1/invitations");
+    url.searchParams.set("query", invite.email);
+    url.searchParams.set("limit", "50");
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) throw new ConvexError({ code: "invite_delivery_unknown" });
+    const payload: unknown = await response.json();
+    const entries = Array.isArray(payload) ? payload
+      : payload && typeof payload === "object" && "data" in payload && Array.isArray(payload.data) ? payload.data : [];
+    const match = entries.find((item) => typeof item?.email_address === "string" && item.email_address.toLowerCase() === invite.email && item?.public_metadata?.kadaoInviteId === inviteId &&
+      (item.status === "pending" || item.status === "accepted") && typeof item.id === "string");
+    if (!match || !(await ctx.runMutation(internal.adminUsers.finishInvite, { inviteId, clerkInvitationId: match.id }))) {
+      throw new ConvexError({ code: "invite_delivery_unknown" });
+    }
+    return null;
+  },
+});
+
+export const revokeInvite = mutation({
+  args: { inviteId: v.id("accountInvites") },
+  returns: v.null(),
+  handler: async (ctx, { inviteId }) => {
+    const actor = await requirePermission(ctx, "user:invite");
+    const invite = await ctx.db.get("accountInvites", inviteId);
+    if (!invite || invite.tenantId !== actor.tenantId || !["pending", "delivery_unknown"].includes(invite.status) || invite.expiresAt <= Date.now()) {
+      throw new ConvexError({ code: "invite_unavailable" });
+    }
+    await ctx.db.patch("accountInvites", inviteId, { status: "revoked", email: undefined, clerkRevocation: invite.clerkInvitationId ? "pending" : "failed" });
+    if (invite.clerkInvitationId) {
+      await ctx.scheduler.runAfter(0, internal.adminUsers.revokeClerkInvitation, { inviteId, clerkInvitationId: invite.clerkInvitationId, attempt: 1 });
+    }
+    await audit(ctx, { tenantId: actor.tenantId, actorId: actor._id, action: "user.invite_revoked", entity: "accountInvites", entityId: inviteId, detail: invite.role });
+    return null;
+  },
+});
+
+export const removeInvitedRole = mutation({
+  args: { inviteId: v.id("accountInvites") },
+  returns: v.null(),
+  handler: async (ctx, { inviteId }) => {
+    const actor = await requirePermission(ctx, "user:invite");
+    const invite = await ctx.db.get("accountInvites", inviteId);
+    if (!invite || invite.tenantId !== actor.tenantId || invite.status !== "accepted" ||
+        !invite.grantedRole || !invite.acceptedBy || invite.acceptedBy === actor._id || invite.role === "tourist") {
+      throw new ConvexError({ code: "invite_unavailable" });
+    }
+    const actorGrant = await ctx.db.query("accountInvites").withIndex("by_acceptedBy_and_role_and_status", (q) =>
+      q.eq("acceptedBy", actor._id).eq("role", "super_admin").eq("status", "accepted")).first();
+    if (actorGrant?.grantedRole && invite.actorId !== actor._id) throw new ConvexError({ code: "forbidden" });
+    const target = await ctx.db.get("profiles", invite.acceptedBy);
+    if (!target || target.tenantId !== actor.tenantId) throw new ConvexError({ code: "invite_unavailable" });
+    if (invite.role === "driver" && target.activeRole === "driver") {
+      const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", target._id)).unique();
+      if (driver?.tenantId === actor.tenantId) {
+        if ((await activeBookingForDriver(ctx, driver._id))?.status === "in_progress") {
+          throw new ConvexError({ code: "account_driver_on_trip" });
+        }
+        await takeDriverOffDuty(ctx, driver);
+      }
+    }
+    const roles = target.roles.filter((role) => role !== invite.role);
+    if (!roles.length) roles.push("tourist");
+    const activeRole = target.activeRole === invite.role ? (roles.includes("tourist") ? "tourist" : roles[0]!) : target.activeRole;
+    await ctx.db.patch("profiles", target._id, { roles, activeRole });
+    await ctx.db.patch("accountInvites", inviteId, { status: "access_removed" });
+    await audit(ctx, { tenantId: actor.tenantId, actorId: actor._id, action: "user.invited_role_removed", entity: "profiles", entityId: target._id, detail: invite.role });
+    return null;
+  },
+});
+
+export const recordClerkRevocation = internalMutation({
+  args: { inviteId: v.id("accountInvites"), complete: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { inviteId, complete }) => {
+    const invite = await ctx.db.get("accountInvites", inviteId);
+    if (invite?.status === "revoked") await ctx.db.patch("accountInvites", inviteId, { clerkRevocation: complete ? "complete" : "failed" });
+    return null;
+  },
+});
+
+export const revokeClerkInvitation = internalAction({
+  args: { inviteId: v.id("accountInvites"), clerkInvitationId: v.string(), attempt: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const secret = env.CLERK_SECRET_KEY;
+    let complete = false;
+    if (secret) {
+      try {
+        const response = await fetch(`https://api.clerk.com/v1/invitations/${encodeURIComponent(args.clerkInvitationId)}/revoke`, {
+          method: "POST", headers: { Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(15_000),
+        });
+        complete = response.ok || response.status === 404;
+        if (response.status === 400) {
+          const error = await response.json() as { errors?: { code?: string }[] };
+          complete = error.errors?.some(({ code }) => code === "invitation_already_revoked") === true;
+        }
+      } catch {
+        // A scheduled retry is safe because an already-revoked link counts as success.
+      }
+    }
+    if (!complete && secret && args.attempt < 3) {
+      await ctx.scheduler.runAfter(60_000 * args.attempt, internal.adminUsers.revokeClerkInvitation, { ...args, attempt: args.attempt + 1 });
+    } else {
+      await ctx.runMutation(internal.adminUsers.recordClerkRevocation, { inviteId: args.inviteId, complete });
     }
     return null;
   },

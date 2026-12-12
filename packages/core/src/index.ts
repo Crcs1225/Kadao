@@ -16,3 +16,4 @@ export * from "./business";
 
 export * from "./tripTracking";
 export * from "./terminalQr";
+export * from "./chat";

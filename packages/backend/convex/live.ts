@@ -1,14 +1,8 @@
-import { tripDistanceKm, type TripPoint } from "@kadao/core";
+import { estimateDriveMinutes } from "@kadao/core";
 import { v } from "convex/values";
 
 import { query } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
-
-function estimateDriveMinutes(from: TripPoint, to: TripPoint) {
-  // An effective speed for a rough straight-line estimate. This does not use traffic or road routing.
-  const effectiveKmPerHour = 18;
-  return Math.max(1, Math.ceil(tripDistanceKm(from, to) / effectiveKmPerHour * 60));
-}
 
 /**
  * The tourist's live view: everything happening now, with the points to draw on one map.

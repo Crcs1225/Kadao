@@ -35,7 +35,7 @@ async function signUpAndConfirm(t: Client) {
 }
 
 describe("email accounts (Resend)", () => {
-  it("sign-up emails a link to the web landing page; opening it signs in as a new tourist", async () => {
+  it("requires account setup after a new tourist verifies their email", async () => {
     const t = await backend();
     const started = await t.mutation(api.auth.signUpWithEmailPassword, { email: EMAIL, password: PASSWORD });
     if (!started.success) throw new Error(JSON.stringify(started.userError));
@@ -50,7 +50,28 @@ describe("email accounts (Resend)", () => {
 
     const tourist = await signUpAndConfirmFrom(t, started);
     await tourist.mutation(api.me.ensureProfile, { name: "Maria" });
-    expect(await tourist.query(api.me.profile, {})).toMatchObject({ username: EMAIL, name: "Maria", activeRole: "tourist", roles: ["tourist"] });
+    expect(await tourist.query(api.me.profile, {})).toMatchObject({
+      username: EMAIL, name: "Maria", activeRole: "tourist", roles: ["tourist"], onboardingPending: true,
+    });
+    await expect(tourist.mutation(api.me.switchRole, { role: "tourist" })).rejects.toThrow(/onboarding_required/);
+    for (const birthday of ["", "2000-02-31", "9999-01-01"]) {
+      expect(await tourist.mutation(api.me.saveOnboardingBirthday, { birthday })).toBe("invalid_birthday");
+    }
+    expect(await tourist.mutation(api.me.saveOnboardingBirthday, { birthday: new Date().toISOString().slice(0, 10) })).toBe("underage");
+    expect(await tourist.query(api.me.profile, {})).toMatchObject({ onboardingPending: true });
+    await expect(tourist.mutation(api.me.saveTravelInterests, { interests: ["beach"] })).rejects.toThrow(/onboarding_required/);
+    expect(await tourist.query(api.me.deletionCheck, {})).toMatchObject({ blocker: null });
+    await expect(tourist.mutation(api.me.completeOnboarding, {})).rejects.toThrow(/onboarding_required/);
+    await tourist.mutation(api.me.saveOnboardingBirthday, { birthday: "2000-02-29" });
+    expect(await tourist.query(api.me.profile, {})).toMatchObject({ onboardingPending: true, onboardingBirthdaySaved: true });
+    await tourist.mutation(api.me.saveTravelInterests, { interests: ["beach", "festivals", "beach", "island_hopping"] });
+    await tourist.mutation(api.me.completeOnboarding, {});
+    await tourist.mutation(api.me.saveOnboardingBirthday, { birthday: "2001-01-01" });
+    await tourist.mutation(api.me.ensureProfile, {});
+    expect(await tourist.query(api.me.profile, {})).toMatchObject({ onboardingPending: false, travelInterests: ["beach", "festivals", "island_hopping"] });
+    await tourist.mutation(api.me.saveTravelInterests, { interests: [] });
+    expect(await tourist.query(api.me.profile, {})).toMatchObject({ travelInterests: [] });
+    expect(await tourist.query(api.me.details, {})).toMatchObject({ birthday: "2000-02-29" });
   });
 
   it("a confirmed email account signs in with its password", async () => {
@@ -177,6 +198,8 @@ describe("display names (seen by drivers and dispatchers)", () => {
     const t = await backend();
     const tourist = await signUpAndConfirm(t);
     await tourist.mutation(api.me.ensureProfile, { name: "Maria Santos" });
+    await tourist.mutation(api.me.saveOnboardingBirthday, { birthday: "1995-06-15" });
+    await tourist.mutation(api.me.completeOnboarding, {});
     const driver = await signInAs(t.base, "driver01");
     await driver.mutation(api.dispatch.checkInWithCode, { terminalCode: "BLN-T1" });
     const bookingId = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });

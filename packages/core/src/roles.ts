@@ -53,6 +53,8 @@ export type Permission =
   | "sales:view"
   /** Data console: browse any tenant table (sensitive fields masked; reveals are logged). */
   | "data:browse"
+  /** Invite people by email to a role, revoke invites and remove roles granted by an invite. */
+  | "user:invite"
   /** Data console: create, edit and delete reference data (destinations, terminals, tours, resorts, rooms, notifications). */
   | "data:edit"
   /** Draft Kadao's own fees (per service, driver share). Takes effect only once an LGU account approves. */
@@ -85,7 +87,7 @@ const PERMISSIONS: Record<Role, readonly Permission[]> = {
   toda_dispatcher: ["queue:view", "queue:check_in", "offer:respond_for_driver"],
   admin: ADMIN_PERMISSIONS,
   /** Only the super admin may wipe and re-seed demo data: an ordinary admin account must never erase a town. */
-  super_admin: [...ADMIN_PERMISSIONS, "data:browse", "data:edit", "fees:edit", "demo:reset"],
+  super_admin: [...ADMIN_PERMISSIONS, "data:browse", "user:invite", "data:edit", "fees:edit", "demo:reset"],
   lgu_viewer: ["report:view_lgu", "fees:approve", "fares:approve"],
   accountant: ["refund:process"],
 };

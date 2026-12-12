@@ -1,5 +1,12 @@
 export * from './bottom-nav';
+export * from './brand';
 export * from './controls';
 export * from './data';
+export * from './feedback';
+export * from './menu';
+export * from './surfaces';
+export * from './celebrate';
 export * from './layout';
 export * from './text';
+export * from './motion';
+export { Icon, Spinner, Switch } from './gluestack';

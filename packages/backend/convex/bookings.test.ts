@@ -154,8 +154,21 @@ describe("D-03 ride booking", () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const first = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });
-    await tourist.mutation(api.bookings.payBookingFee, { bookingId: first, method: "gcash" });
+    expect(await tourist.query(api.bookings.get, { bookingId: first })).toMatchObject({ status: "pending_payment" });
+
+    const checkout = { bookingId: first, method: "gcash" as const, idempotencyKey: "ride-checkout-retry" };
+    const paid = await tourist.mutation(api.bookings.payBookingFee, checkout);
+    expect(paid).toMatchObject({ status: "paid", charged: pesos(10), creditApplied: 0 });
+    expect(await tourist.mutation(api.bookings.payBookingFee, checkout)).toEqual(paid);
+    const payments = await t.run((ctx) => ctx.db.query("payments")
+      .withIndex("by_bookingId", (q) => q.eq("bookingId", first)).take(2));
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({ status: "paid", method: "gcash", amount: pesos(10) });
+    expect(await tourist.query(api.bookings.get, { bookingId: first })).toMatchObject({ status: "offering" });
+
     expect(await tourist.mutation(api.bookings.cancel, { bookingId: first })).toEqual({ credited: pesos(10) });
+    expect(await tourist.query(api.bookings.get, { bookingId: first })).toMatchObject({ status: "cancelled" });
+    await expect(tourist.mutation(api.bookings.cancel, { bookingId: first })).rejects.toThrow(/cannot_cancel/);
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(pesos(10));
 
     const second = await tourist.mutation(api.bookings.createRide, { destinationSlug: "patar", pickup: "Terminal", pickupAt: null });

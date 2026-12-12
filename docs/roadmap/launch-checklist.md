@@ -1,6 +1,6 @@
 # Launch checklist and backlog
 
-Owner: @Marc · Last reviewed: 2026-11-30
+Owner: @Marc · Last reviewed: 2026-12-06
 
 Everything needed before Kadao goes to production: accounts, credentials, domain, settings, legal and the remaining code work. Tick items as they are done. Prices are approximate; check the provider before paying.
 
@@ -19,23 +19,23 @@ Related: [phase-0 blockers B-01..B-07](phase-0-demo-mvp.md), [open questions Q1.
 
 | # | Account | Needed for | Cost (approx.) | Credential to store | Status |
 | --- | --- | --- | --- | --- | --- |
-| C-01 | Domain registrar (Cloudflare, Namecheap or Porkbun) | `kadao.<tld>` | ~$10–15/yr for .com; .ph costs more | Registrar login + 2FA | ☐ |
+| C-01 | Domain registrar (Cloudflare) | `kadao.app` | Registrar renewal | Registrar login + 2FA | Done. domain acquired |
 | C-02 | **Resend** | Sign-up and password-reset email | Free: 3,000/month, 100/day | `RESEND_API_KEY` (one per deployment) | ◐ key set on the local dev backend; domain not verified |
-| C-03 | **Convex** (team account) | Backend: dev, demo and production deployments | Free tier to start; check paid plan before launch | Login + 2FA; `CONVEX_DEPLOY_KEY` for CI | ☐ (local dev runs without an account) |
-| C-04 | Web hosting (e.g. Vercel) | Web consoles and email-link pages | Free hobby tier for the demo; paid for commercial use | Login + 2FA | ☐ |
+| C-03 | Convex | Backend development and production deployments | Free tier to start | Login + 2FA; `CONVEX_DEPLOY_KEY` for CI | Done. production deployment and CI configured |
+| C-04 | Netlify | Production web hosting and deploy previews | Free tier to start | Login + 2FA | Done. production web hosting configured |
 | C-05 | Expo / EAS | Android and iOS builds, signing keys, push | Free tier to start | Login + 2FA; EAS manages the signing keys | ☐ |
 | C-06 | Google Play Console | Android app on the Play Store | $25 one-time | Login + 2FA | ☐ |
 | C-07 | Apple Developer Program | iOS app (optional for the pilot) | $99/yr | Login + 2FA | ☐ |
 | C-08 | Payment gateway (candidate: GanapPay; PayMongo or Xendit as fallback). Last step before the demo (Q18) | Booking-fee payment by GCash / Maya (Q8, B-05) | Per-transaction fee; needs a registered business | Secret key + webhook signing secret | ☐ |
 | C-09 | SMS provider (Semaphore) | Phone sign-in codes and alerts (Phase 1) | ~₱0.50 per SMS; sender name registration | API key; approved sender name | ☐ |
 | C-10 | Push notifications (Expo push → FCM / APNs) | Driver offer alerts when the app is closed | Free | FCM key (Android), APNs key (iOS) via EAS | ☐ |
-| C-11 | Error monitoring (e.g. Sentry), optional | Crash and error alerts | Free tier | DSN | ☐ |
+| C-11 | Error monitoring (e.g. Sentry), optional | Crash and error alerts | Free tier | DSN | Deferred. Optional after launch. |
 | C-12 | Support inbox and phone | `support@`, `hello@`; support during pilot hours | Email hosting via domain provider | — | ☐ |
-| C-13 | GitHub (or similar) repo | Code hosting, CI | Free | Repo secrets for CI | ☐ (local git only) |
+| C-13 | GitHub | Code hosting and CI | Free for the current private repo | Repo secrets for CI | Done. PR checks and production workflow in use |
 
 ## 2. Domain and DNS
 
-- [ ] **D-01** (backlog, owner) Choose the TLD (`kadao.ph`, `kadao.com`, `kadao.app`, …) and buy it with 2FA on the registrar account.
+- [x] **D-01** Acquire `kadao.app`. Registrar 2FA remains to be confirmed.
 - [ ] **D-02** Web: point the domain (e.g. `kadao.ph` or `app.kadao.ph`) at the web host. HTTPS is required.
 - [ ] **D-03** Resend: add the domain, then copy its SPF and DKIM records to DNS; add a DMARC record. Wait for "Verified".
 - [ ] **D-04** Sender address, e.g. `Kadao <hello@kadao.ph>`. Set it as `AUTH_EMAIL_FROM` (§3).
@@ -64,13 +64,17 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 
 ## 4. Production setup
 
-- [ ] **P-01** Create the production Convex deployment; set §3 values; `npx convex deploy`.
-- [ ] **P-02** Deploy the web app to the production domain with production env.
+- [x] **P-01** Set up the production Convex deployment and GitHub deployment workflow.
+- [x] **P-02** Set up production web hosting on Netlify for `kadao.app`. Launch verification remains in the [public-site checklist](public-site-launch-checklist.md).
 - [ ] **P-03** EAS production build profile (`EXPO_PUBLIC_CONVEX_URL`, store IDs); internal test track first.
 - [ ] **P-04** **No demo data in production:** never run `seed:run` or `seed:demoAccounts` there; seed only the real tenant (Bolinao), real fare table version with its LGU approval ref, terminals and QR codes.
 - [ ] **P-05** Create real staff accounts (admin, TODA dispatcher, LGU viewer, resort owners) with strong unique passwords; staff change them on first sign-in.
+  - [ ] Verify a Clerk beta invitation before sending production invites. Convex needs the production `CLERK_SECRET_KEY` and `SITE_URL=https://kadao.app`. Invite a controlled test mailbox as a Tourist, accept it, and confirm the invitation status in Super Admin Users.
 - [ ] **P-06** Backups: enable Convex backups and run a restore drill (P1-19 TC-03).
-- [ ] **P-07** Monitoring: error alerts (C-11) and an on-call contact for SEV1 (see [incident response](../security/incident-response.md)).
+- [x] **P-07** Add the Super Admin Platform Health page for setup and backend readiness checks ([PR #39](https://github.com/Crcs1225/Kadao/pull/39)).
+  - [ ] Verify `/admin/health` while signed in as a Super Admin on production and confirm the pilot on-call contact (see [incident response](../security/incident-response.md)).
+  - Sentry is deferred as optional (C-11).
+- [ ] **Payment sandbox verification (C-08, SEC-06).** Add a GitHub CI test covering booking, checkout, provider payment confirmation, and provider refund confirmation once the gateway sandbox is connected. Demo checkout and cancellation already have backend test coverage.
 - [ ] **P-08** Store listings: icon, screenshots, description, privacy policy URL, data-safety form (Play) — all need the domain and legal pages.
 
 ## 5. Legal, business and agreements

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { cn } from './cn';
-import { manilaAt, manilaHour, manilaToday } from './time';
+import { manilaAt, manilaHour, manilaPickupAt, manilaToday } from './time';
 
 describe('Manila time (independent of device timezone)', () => {
   // 2026-11-30 23:30 Manila = 2026-11-30 15:30 UTC
@@ -18,6 +18,18 @@ describe('Manila time (independent of device timezone)', () => {
 
   it('greeting hour is Manila hour', () => {
     expect(manilaHour(lateNight)).toBe(23);
+  });
+
+  it('accepts minute-level pickup times today and tomorrow in Manila', () => {
+    expect(manilaPickupAt('2026-11-30', '23:45', lateNight)).toBe(Date.UTC(2026, 10, 30, 15, 45));
+    expect(manilaPickupAt('2026-12-01', '14:37', lateNight)).toBe(Date.UTC(2026, 11, 1, 6, 37));
+  });
+
+  it('rejects the current time, past times, invalid times and days beyond tomorrow', () => {
+    expect(manilaPickupAt('2026-11-30', '23:30', lateNight)).toBeNull();
+    expect(manilaPickupAt('2026-11-30', '20:00', lateNight)).toBeNull();
+    expect(manilaPickupAt('2026-12-01', '24:10', lateNight)).toBeNull();
+    expect(manilaPickupAt('2026-12-02', '09:00', lateNight)).toBeNull();
   });
 });
 

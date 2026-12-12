@@ -1,14 +1,13 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
-import { Lock } from 'lucide-react-native';
+import { Lock, Receipt } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
-import { Button, Card, Header, Label, Screen, Text } from '@/components/ui';
+import { Button, Card, enterStep, GlassCard, Header, Icon, InfoNote, LoadingState, MotionView, Screen, SectionCard, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@/lib/keyed-mutation';
 
@@ -23,7 +22,11 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
   const inFlight = useRef(false);
 
   if (stay === undefined || credit === undefined) {
-    return <Screen header={<Header title="Pay the deposit" />}><ActivityIndicator className="mt-16" color={colors.primary} /></Screen>;
+    return (
+      <Screen header={<Header title="Pay the deposit" />}>
+        <LoadingState label="Preparing checkout…" />
+      </Screen>
+    );
   }
   if (!stay.depositDue || !stay.stayQuote) return <Redirect href="/tourist/resorts/stays" />;
 
@@ -55,27 +58,44 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
       header={<Header title="Pay the deposit" />}
       footer={
         <View className="gap-2">
-          {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-          <Button title={`Pay ${pesoExact(dueNow)}`} icon={<Lock size={16} color={colors.white} />} loading={busy} onPress={() => void submit()} />
-          <Text className="text-center text-xs text-faint" onPress={() => void submit(true)}>Demo: simulate a failed payment</Text>
+          {error ? <InfoNote tone="error">{error}</InfoNote> : null}
+          <Button title={`Pay ${pesoExact(dueNow)}`} icon={<Icon as={Lock} size="sm" className="text-white" />} loading={busy} onPress={() => void submit()} />
+          <Text className="text-center text-xs text-faint" onPress={() => void submit(true)}>
+            Demo: simulate a failed payment
+          </Text>
         </View>
       }>
       <View className="gap-5 px-6">
-        <Card className="gap-1">
-          <Label>{stay.resortName}</Label>
-          <Text weight="bold">{stay.roomName} · {q.nights} {q.nights === 1 ? 'night' : 'nights'}</Text>
-          <Text className="text-sm text-muted">{stay.checkIn} to {stay.checkOut}</Text>
-        </Card>
-        <Card className="gap-2">
+        <MotionView entering={enterStep(0)}>
+          <GlassCard className="rounded-card-lg">
+            <View className="items-center gap-1 bg-accent/40 p-5">
+              <Text weight="semibold" className="text-xs uppercase tracking-widest text-primary">
+                Pay now
+              </Text>
+              <Text weight="extrabold" className="text-4xl tracking-tight">
+                {pesoExact(dueNow)}
+              </Text>
+              <Text weight="bold" className="text-center">{`${stay.resortName} · ${stay.roomName}`}</Text>
+              <Text className="text-sm text-muted">{`${stay.checkIn} to ${stay.checkOut} · ${q.nights} ${q.nights === 1 ? 'night' : 'nights'}`}</Text>
+            </View>
+          </GlassCard>
+        </MotionView>
+        <SectionCard Icon={Receipt} title="Breakdown" tone="success" index={1}>
           <Row label="Deposit (to the place)" amount={q.deposit} />
           <Row label="Kadao booking fee" amount={q.bookingFee} />
           {creditApplied ? <Row label="Kadao credit (fee only)" amount={-creditApplied} /> : null}
-          <View className="border-t border-line pt-2"><Row label="Pay now" amount={dueNow} strong /></View>
+          <View className="border-t border-line pt-2">
+            <Row label="Pay now" amount={dueNow} strong />
+          </View>
           <Row label="Pay at check-in" amount={q.dueAtCheckIn} muted />
+        </SectionCard>
+        {usesCredit ? <InfoNote tone="success">{usesCredit}</InfoNote> : null}
+        <Card>
+          <PayMethodChips value={method} onChange={setMethod} />
         </Card>
-        {usesCredit ? <Card className="bg-cream"><Text weight="bold" className="text-sm">{usesCredit}</Text></Card> : null}
-        <PayMethodChips value={method} onChange={setMethod} />
-        <Text className="text-xs text-muted">{"Demo checkout: no real money moves. Cancelling after paying follows the place's own terms; ask Kadao for a refund from My stays."}</Text>
+        <Text className="text-xs text-muted">
+          {"Demo checkout: no real money moves. Cancelling after paying follows the place's own terms; ask Kadao for a refund from My stays."}
+        </Text>
       </View>
     </Screen>
   );
@@ -84,7 +104,9 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
 function Row({ label, amount, strong, muted }: { label: string; amount: number; strong?: boolean; muted?: boolean }) {
   return (
     <View className="flex-row justify-between gap-3">
-      <Text weight={strong ? 'bold' : 'regular'} className={muted ? 'text-sm text-muted' : 'text-sm'}>{label}</Text>
+      <Text weight={strong ? 'bold' : 'regular'} className={muted ? 'text-sm text-muted' : 'text-sm'}>
+        {label}
+      </Text>
       <Text weight={strong ? 'bold' : 'semibold'} className={amount < 0 ? 'text-sm text-success' : muted ? 'text-sm text-muted' : 'text-sm'}>
         {amount < 0 ? `−${pesoExact(-amount)}` : pesoExact(amount)}
       </Text>

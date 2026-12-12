@@ -7,10 +7,10 @@ import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { env, internalAction, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
-import { role, tenantSettings } from "./schema";
+import { role, travelInterest, tenantSettings } from "./schema";
 import { audit } from "./lib/audit";
 import { requireProfile, signedInProfile } from "./lib/auth";
-import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
+import { birthdayProblem, personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
 import { availableCredit } from "./lib/ledger";
 import { localDate } from "./lib/time";
 import { activeBookingForDriver, openOfferForDriver, takeDriverOffDuty } from "./lib/dispatch";
@@ -97,11 +97,68 @@ export const ensureProfile = mutation({
       username: handle,
       // Never derive the name from the email: drivers and dispatchers see it.
       name: displayName(args.name),
+      onboardingPending: true,
       phone: null,
       roles: ["tourist"],
       activeRole: "tourist",
       suspended: false,
     });
+  },
+});
+
+export const previewInvite = query({
+  args: { inviteId: v.string() },
+  handler: async (ctx, { inviteId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity || identity.issuer !== clerkIssuer() || !identity.email || identity.emailVerified !== true) return null;
+    const id = ctx.db.normalizeId("accountInvites", inviteId);
+    const invite = id ? await ctx.db.get("accountInvites", id) : null;
+    if (!invite) return null;
+    const me = await signedInProfile(ctx);
+    const accepted = invite.status === "accepted" && invite.acceptedBy === me?._id;
+    if (!accepted && (invite.status !== "pending" || invite.expiresAt <= Date.now() ||
+        invite.email !== identity.email.trim().toLowerCase())) return null;
+    if (me && (me.suspended || me.tenantId !== invite.tenantId)) return null;
+    const tenant = await ctx.db.get("tenants", invite.tenantId);
+    return tenant ? { email: identity.email, role: invite.role, tenant: tenant.name, accepted } : null;
+  },
+});
+
+export const acceptInvite = mutation({
+  args: { inviteId: v.id("accountInvites") },
+  returns: v.id("profiles"),
+  handler: async (ctx, { inviteId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity || identity.issuer !== clerkIssuer() || !identity.email || identity.emailVerified !== true) {
+      throw new ConvexError({ code: "verified_email_required" });
+    }
+    const invite = await ctx.db.get("accountInvites", inviteId);
+    const email = identity.email.trim().toLowerCase();
+    if (!invite) throw new ConvexError({ code: "invite_unavailable" });
+    const existing = await signedInProfile(ctx);
+    if (existing && (existing.suspended || existing.tenantId !== invite.tenantId)) throw new ConvexError({ code: "invite_unavailable" });
+    if (existing && invite.status === "accepted" && invite.acceptedBy === existing._id) return existing._id;
+    if (invite.email !== email || invite.status !== "pending" || invite.expiresAt <= Date.now()) throw new ConvexError({ code: "invite_unavailable" });
+    const sender = await ctx.db.get("profiles", invite.actorId);
+    if (!sender || sender.suspended || sender.tenantId !== invite.tenantId || !sender.roles.includes("super_admin")) {
+      throw new ConvexError({ code: "invite_unavailable" });
+    }
+    if (!existing) {
+      const reserved = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", email)).unique();
+      if (reserved) throw new ConvexError({ code: "profile_reserved" });
+    }
+    const roles = [...new Set([...(existing?.roles ?? ["tourist" as const]), invite.role])];
+    const profileId = existing?._id ?? await ctx.db.insert("profiles", {
+      tenantId: invite.tenantId, clerkTokenIdentifier: identity.tokenIdentifier,
+      userId: null, username: email, name: displayName(identity.givenName ?? identity.name),
+      phone: null, roles, activeRole: invite.role, suspended: false,
+    });
+    if (existing) await ctx.db.patch("profiles", profileId, { roles });
+    await ctx.db.patch("accountInvites", inviteId, {
+      status: "accepted", acceptedBy: profileId, grantedRole: !existing?.roles.includes(invite.role), email: undefined,
+    });
+    await audit(ctx, { tenantId: invite.tenantId, actorId: profileId, action: "user.invite_accepted", entity: "accountInvites", entityId: inviteId, detail: invite.role });
+    return profileId;
   },
 });
 
@@ -119,9 +176,48 @@ export const profile = query({
       roles: p.roles,
       activeRole: p.activeRole,
       suspended: p.suspended,
+      onboardingPending: p.onboardingPending === true,
+      onboardingBirthdaySaved: p.onboardingPending === true && !!p.birthday,
+      travelInterests: p.travelInterests ?? null,
       tenantSlug: tenant?.slug ?? DEFAULT_TENANT,
       tenantName: tenant?.name ?? "",
     };
+  },
+});
+
+export const saveOnboardingBirthday = mutation({
+  args: { birthday: v.string() },
+  handler: async (ctx, { birthday }) => {
+    const profile = await requireProfile(ctx, { allowPendingOnboarding: true });
+    if (!profile.onboardingPending) return null;
+    const input = birthday.trim();
+    const problem = birthdayProblem(input, localDate(Date.now()));
+    if (problem) return problem;
+    await ctx.db.patch("profiles", profile._id, { birthday: input });
+    return null;
+  },
+});
+
+export const saveTravelInterests = mutation({
+  args: { interests: v.array(travelInterest) },
+  handler: async (ctx, { interests }) => {
+    const profile = await requireProfile(ctx, { allowPendingOnboarding: true });
+    if (profile.activeRole !== "tourist" || (profile.onboardingPending && !profile.birthday)) {
+      throw new ConvexError({ code: "onboarding_required" });
+    }
+    await ctx.db.patch("profiles", profile._id, { travelInterests: [...new Set(interests)] });
+    return null;
+  },
+});
+
+export const completeOnboarding = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const profile = await requireProfile(ctx, { allowPendingOnboarding: true });
+    if (!profile.onboardingPending) return null;
+    if (!profile.birthday) throw new ConvexError({ code: "onboarding_required" });
+    await ctx.db.patch("profiles", profile._id, { onboardingPending: undefined });
+    return null;
   },
 });
 
@@ -313,7 +409,7 @@ async function deletionBlocker(ctx: QueryCtx, me: Doc<"profiles">, today: string
 export const deletionCheck = query({
   args: {},
   handler: async (ctx) => {
-    const me = await requireProfile(ctx);
+    const me = await requireProfile(ctx, { allowPendingOnboarding: true });
     return { blocker: await deletionBlocker(ctx, me, localDate(Date.now())), credit: await availableCredit(ctx, me._id) };
   },
 });
@@ -328,7 +424,7 @@ export const deleteAccount = mutation({
   args: { confirm: v.literal("DELETE") },
   returns: v.null(),
   handler: async (ctx) => {
-    const me = await requireProfile(ctx);
+    const me = await requireProfile(ctx, { allowPendingOnboarding: true });
     const today = localDate(Date.now());
     const blocker = await deletionBlocker(ctx, me, today);
     if (blocker) throw new ConvexError({ code: blocker });
@@ -347,6 +443,11 @@ export const deleteAccount = mutation({
     for (const n of await ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(1000)) {
       await ctx.db.delete("notifications", n._id);
     }
+    for (const request of await ctx.db.query("accountRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(100)) {
+      await ctx.db.delete("accountRequests", request._id);
+    }
+    // Chats (with their photos and voice notes) are removed in the background, in batches.
+    await ctx.scheduler.runAfter(0, internal.chat.purgeForProfile, { profileId: me._id });
     if (me.photoId) await ctx.storage.delete(me.photoId);
     // A Clerk sign-in is deleted at Clerk too (when the deployment has its Backend API key).
     const clerkSubject = me.clerkTokenIdentifier?.split("|").at(-1);
@@ -389,7 +490,7 @@ function exported<T extends { _id: string; _creationTime: number }>(doc: T) {
 export const exportData = query({
   args: {},
   handler: async (ctx) => {
-    const me = await requireProfile(ctx);
+    const me = await requireProfile(ctx, { allowPendingOnboarding: true });
     const mine = <T extends { _id: string; _creationTime: number }>(rows: T[]) => rows.map(exported);
     const [rides, orders, stays, guideBookings, events, claims, ledger, cashOuts, notifications, sos] = await Promise.all([
       ctx.db.query("bookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
@@ -407,10 +508,19 @@ export const exportData = query({
     for (const kind of ["stay", "restaurant", "dish", "tour", "guide"] as const) {
       favorites.push(...await ctx.db.query("favorites").withIndex("by_profileId_and_kind", (q) => q.eq("profileId", me._id).eq("kind", kind)).take(EXPORT_ROWS));
     }
+    // Booking chats: the person's own messages only (the other side's words are not theirs to export).
+    const threads = await ctx.db.query("chatThreads").withIndex("by_customerId_and_lastMessageAt", (q) => q.eq("customerId", me._id)).order("desc").take(50);
+    const chats = await Promise.all(threads.map(async (thread) => ({
+      booking: thread.subject,
+      messages: (await ctx.db.query("chatMessages").withIndex("by_threadId_and_senderId_and_clientId", (q) => q.eq("threadId", thread._id).eq("senderId", me._id)).take(200))
+        .filter((m) => !m.removed)
+        .map((m) => ({ sentAt: new Date(m._creationTime).toISOString(), text: m.text, attachment: m.attachment?.type ?? null })),
+    })));
     return {
       exportedAt: new Date().toISOString(),
       account: {
         username: me.username, name: me.name, phone: me.phone, roles: me.roles, birthday: me.birthday ?? null,
+        travelInterests: me.travelInterests ?? [],
         address: me.address ?? null, emergencyContact: me.emergencyContact ?? null, hasPhoto: me.photoId !== undefined,
         createdAt: new Date(me._creationTime).toISOString(),
       },
@@ -426,6 +536,7 @@ export const exportData = query({
       favorites: mine(favorites),
       sosAlerts: mine(sos),
       notifications: mine(notifications),
+      chats,
     };
   },
 });

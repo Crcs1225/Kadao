@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { colors } from '@kadao/ui';
 
 import { BOLINAO_CENTER, LIVE_MAP_STYLE, mapBounds, type LiveMapProps } from './live-map-data';
 import { LiveMapStatus } from './live-map-status';
@@ -16,10 +17,10 @@ const SOURCE = { html: `<!doctype html>
     <link rel="stylesheet" href="${CDN}/maplibre-gl.css" crossorigin="anonymous"
       integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK">
     <style>
-      html, body, #map { width: 100%; height: 100%; margin: 0; background: #faf5f0; }
+      html, body, #map { width: 100%; height: 100%; margin: 0; background: ${colors.cream}; }
       .pin { display: grid; justify-items: center; gap: 2px; }
       .dot { width: 16px; height: 16px; border: 2px solid white; border-radius: 50%; box-sizing: border-box; }
-      .label { background: white; color: #171923; padding: 1px 6px; border-radius: 12px; font: 600 11px system-ui; }
+      .label { background: white; color: ${colors.ink}; padding: 1px 6px; border-radius: 12px; font: 600 11px system-ui; }
     </style>
   </head>
   <body>

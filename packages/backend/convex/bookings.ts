@@ -1,4 +1,4 @@
-import { driverLateAt, inServiceArea, quoteRide, RIDE_LOCATION_FRESH_MS, shouldPublishRidePoint, type TripPoint } from "@kadao/core";
+import { driverLateAt, inServiceArea, quoteRide, shouldStoreRidePoint } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -369,8 +369,7 @@ export const get = query({
     const returnLeg = await returnLegOf(ctx, booking._id);
     const payment = await ctx.db
       .query("payments")
-      .withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id))
-      .filter((q) => q.eq(q.field("status"), "paid"))
+      .withIndex("by_bookingId_and_status", (q) => q.eq("bookingId", booking._id).eq("status", "paid"))
       .first();
     return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null, returnLeg: returnLeg ? await present(ctx, returnLeg) : null };
   },
@@ -396,17 +395,6 @@ async function locationDriver(ctx: QueryCtx, bookingId: Id<"bookings">) {
   return { driver, booking };
 }
 
-function shouldStoreLocation(
-  current: (TripPoint & { sessionId?: string; updatedAt: number }) | null,
-  sessionId: string | undefined,
-  point: TripPoint,
-  now: number,
-) {
-  if (!current) return true;
-  if (current.sessionId === sessionId) return shouldPublishRidePoint({ ...current, at: current.updatedAt }, point, now);
-  return sessionId !== undefined || now - current.updatedAt >= RIDE_LOCATION_FRESH_MS;
-}
-
 export const updateLiveLocation = mutation({
   args: { ...liveLocationArgs, sessionId: v.optional(v.string()), lat: v.number(), lng: v.number() },
   returns: v.null(),
@@ -417,7 +405,7 @@ export const updateLiveLocation = mutation({
     if (sessionId !== undefined && !/^[a-z0-9-]{8,80}$/.test(sessionId)) throw new ConvexError({ code: "invalid_location_session" });
     const current = await livePointFor(ctx, bookingId);
     const updatedAt = Date.now();
-    if (!shouldStoreLocation(current, sessionId, { lat, lng }, updatedAt)) return null;
+    if (!shouldStoreRidePoint(current, sessionId, { lat, lng }, updatedAt)) return null;
     if (current) await ctx.db.patch("liveTripLocations", current._id, { driverId: driver._id, lat, lng, updatedAt, sessionId });
     else await ctx.db.insert("liveTripLocations", { bookingId, driverId: driver._id, lat, lng, updatedAt, ...(sessionId === undefined ? {} : { sessionId }) });
     return null;
@@ -467,7 +455,7 @@ export const shareMyLocation = mutation({
     if (sessionId !== undefined && !/^[a-z0-9-]{8,80}$/.test(sessionId)) throw new ConvexError({ code: "invalid_location_session" });
     const current = await touristPointFor(ctx, bookingId);
     const updatedAt = Date.now();
-    if (!shouldStoreLocation(current, sessionId, { lat, lng }, updatedAt)) return null;
+    if (!shouldStoreRidePoint(current, sessionId, { lat, lng }, updatedAt)) return null;
     if (current) await ctx.db.patch("liveTouristLocations", current._id, { lat, lng, updatedAt, sessionId });
     else await ctx.db.insert("liveTouristLocations", { bookingId, profileId: me._id, lat, lng, updatedAt, ...(sessionId === undefined ? {} : { sessionId }) });
     return null;

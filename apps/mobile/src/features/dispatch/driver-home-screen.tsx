@@ -1,15 +1,14 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
-import { useAuthActions } from '@convex-dev/auth/react';
 import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
-import { Banknote, Clock, Hash, KeyRound, LogOut, MapPin, Power, ShieldCheck } from 'lucide-react-native';
+import { Banknote, Clock, Hash, MapPin, Power, ShieldCheck } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Chip, Input, Label, RatingPill, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, Input, Label, LargeTitleScreen, RatingPill, Screen, SectionCard, StatHero, Text } from '@/components/ui';
 import { TripMap } from '@/features/booking/trip-map';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
@@ -25,7 +24,6 @@ const cashToCollect = (trip: { fare: number; overtime: Overtime }) => trip.fare 
 /** A pending application or a suspension gets an explanation instead of the dashboard. */
 export function DriverHomeScreen() {
   const account = useQuery(api.dispatch.driverAccount, {});
-  const { signOut } = useAuthActions();
   if (account === undefined) {
     return (
       <Screen>
@@ -51,7 +49,6 @@ export function DriverHomeScreen() {
         </Text>
       ) : null}
       <Text className="mt-3 text-muted">{copy.body}</Text>
-      <Button title="Sign out" variant="outline" className="mt-8" onPress={() => void signOut().then(() => router.replace('/sign-in'))} />
     </Screen>
   );
 }
@@ -131,7 +128,6 @@ function DriverHome() {
   const startTrip = useMutation(api.dispatch.startTrip);
   const endTrip = useMutation(api.dispatch.endTrip);
   const cancelTrip = useMutation(api.dispatch.cancelTrip);
-  const { signOut } = useAuthActions();
 
   const [terminalCode, setTerminalCode] = useState('');
   const [scanOpen, setScanOpen] = useState(false);
@@ -162,7 +158,7 @@ function DriverHome() {
     });
   }
 
-  if (!home) {
+  if (home === undefined) {
     return (
       <Screen>
         <ActivityIndicator className="mt-24" color={colors.primary} />
@@ -170,10 +166,13 @@ function DriverHome() {
     );
   }
 
+  if (home === null) return <LargeTitleScreen title="Driver"><SectionCard title="Driver account unavailable" className="mx-6"><Text>Return to the home screen to reload your account.</Text><Button title="Go to home" onPress={() => router.replace('/')} /></SectionCard></LargeTitleScreen>;
+
   const { driver, trip, offer } = home;
+  const terminalName = home.terminal?.name ?? 'your TODA terminal';
 
   return (
-    <Screen>
+    <LargeTitleScreen title="Duty" subtitle={home.terminal?.name}>
       {offer ? (
         <OfferSheet
           key={offer.offerId}
@@ -185,8 +184,8 @@ function DriverHome() {
         />
       ) : null}
 
-      <View className="flex-row items-center gap-4 px-6 pt-6">
-        <Avatar name={driver.name} size={56} />
+      <View className="mx-6 mt-2 flex-row items-center gap-3 rounded-card border border-line bg-white p-4">
+        <Avatar name={driver.name} size={48} />
         <View className="flex-1 gap-1">
           <Text weight="extrabold" className="text-xl">
             {driver.name}
@@ -201,7 +200,7 @@ function DriverHome() {
         </View>
       </View>
 
-      <View className="mt-6 gap-4 px-6">
+      <View className="mt-4 gap-4 px-6">
         {error && (!offer || error.offerId !== offer.offerId) ? (
           <View className="rounded-2xl bg-danger-soft p-3">
             <Text accessibilityRole="alert" className="text-sm text-danger">{error.message}</Text>
@@ -275,26 +274,26 @@ function DriverHome() {
           </Card>
         ) : (
           <Card className="gap-3">
-            <Label>Current Status</Label>
+            <Label>Duty status</Label>
             <View className="flex-row items-center gap-3">
               <View className={home.checkedIn ? 'h-3 w-3 rounded-full bg-success' : 'h-3 w-3 rounded-full bg-faint'} />
               <Text weight="extrabold" className="text-xl">
-                {home.checkedIn ? 'You are Online' : 'You are Offline'}
+                {home.checkedIn ? 'On duty' : 'Off duty'}
               </Text>
             </View>
             {home.checkedIn ? (
               <>
                 <View className="flex-row gap-3">
-                  <Stat label="Ride line" value={home.position.ride ? `#${home.position.ride} of ${home.lineLength}` : '—'} />
-                  <Stat label="Tour line" value={home.position.tour ? `#${home.position.tour}` : '—'} />
+                  <Stat label="Ride line" value={home.position?.ride ? `#${home.position.ride} of ${home.lineLength}` : '—'} />
+                  <Stat label="Tour line" value={home.position?.tour ? `#${home.position.tour}` : '—'} />
                   <Stat label="Free skips" value={String(home.skipsLeft)} />
                 </View>
-                <Text className="text-sm text-muted">Waiting at {home.terminal.name}. Offers arrive here in turn — no need to refresh.</Text>
+                <Text className="text-sm text-muted">Waiting at {terminalName}. Offers arrive here in turn — no need to refresh.</Text>
                 <Button title="Go off duty" variant="outline" icon={<Power size={16} color={colors.ink} />} loading={busy === 'out'} onPress={() => void run('out', () => checkOut({}))} />
               </>
             ) : (
               <>
-                <Text className="text-sm text-muted">Check in at {home.terminal.name} with the code on the terminal sign to join the line.</Text>
+                <Text className="text-sm text-muted">Scan the QR or enter the code on the sign at {terminalName}.</Text>
                 <Button title="Scan check-in QR" variant="outline" disabled={busy !== null} onPress={() => setScanOpen(true)} />
                 {scanOpen && <TerminalQrScanner onClose={() => setScanOpen(false)} onCode={(code) => {
                   setScanOpen(false);
@@ -308,15 +307,10 @@ function DriverHome() {
           </Card>
         )}
 
-        <Card className="gap-3">
-          <Label>Today</Label>
-          <View className="flex-row gap-3">
-            <Stat label="Trips" value={String(home.today.trips)} />
-            <Stat label="Cash fares" value={pesoExact(home.today.cashFares)} />
-            <Stat label="Fee share" value={pesoExact(home.today.feeShare)} />
-          </View>
-          <Text className="text-xs text-muted">Fee share is paid out on the schedule agreed with TODA.</Text>
-        </Card>
+        {home.today ? <StatHero label="Cash fares today" value={pesoExact(home.today.cashFares)} Icon={Banknote} stats={[
+          { label: 'Trips completed', value: String(home.today.trips) },
+          { label: 'Fee share', value: pesoExact(home.today.feeShare) },
+        ]} /> : null}
 
         <Card className="gap-1">
           <Label>Queue rules (TODA)</Label>
@@ -325,29 +319,8 @@ function DriverHome() {
           <Text className="text-sm">• Tours have their own rotation · after a trip, check in again</Text>
         </Card>
 
-        <Pressable onPress={() => router.push('/change-password')} className="min-h-14 flex-row items-center justify-center gap-2 rounded-card border border-line bg-white active:opacity-80">
-          <KeyRound size={18} color={colors.muted} />
-          <Text weight="semibold">Change password</Text>
-        </Pressable>
-        <Pressable
-          disabled={busy !== null}
-          onPress={() =>
-            void run('signout', async () => {
-              // A signed-out phone cannot answer offers: leave the line first, so the rotation
-              // skips this driver instead of timing out on them and using their free skips.
-              if (home.checkedIn) await checkOut({});
-              await signOut();
-              router.replace('/sign-in');
-            })
-          }
-          className="min-h-14 flex-row items-center justify-center gap-2 rounded-card bg-danger-soft active:opacity-80">
-          {busy === 'signout' ? <ActivityIndicator color={colors.danger} /> : <LogOut size={18} color={colors.danger} />}
-          <Text weight="bold" className="text-danger">
-            {home.checkedIn ? 'Go off duty and sign out' : 'Sign out'}
-          </Text>
-        </Pressable>
       </View>
-    </Screen>
+    </LargeTitleScreen>
   );
 }
 

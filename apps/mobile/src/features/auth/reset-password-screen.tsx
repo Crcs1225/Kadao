@@ -1,14 +1,14 @@
 import { api } from '@kadao/backend/api';
-import { colors } from '@kadao/ui';
 import { useCompletePasswordRecovery } from '@convex-dev/auth/methods/email-password/react';
 import { useMutation } from 'convex/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { Link as LinkIcon } from 'lucide-react-native';
 
-import { Button, Card, Screen, Text } from '@/components/ui';
+import { Button, Card } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 
+import { AuthLayout, AuthNotice, FormError } from './auth-hero';
 import { PasswordInput, PasswordStrength, useNewPassword } from './password-field';
 import { describeAuthError } from './auth-errors';
 import { linkProfile } from './pending-name';
@@ -27,10 +27,9 @@ function ChoosePassword({ emailCode }: { emailCode: string }) {
 
   if (state.status === 'loading') {
     return (
-      <View className="flex-1 items-center justify-center gap-3 bg-cream">
-        <ActivityIndicator color={colors.primary} />
-        <Text className="text-muted">Checking the link…</Text>
-      </View>
+      <AuthLayout eyebrow="Password reset" title="Choose a new password">
+        <AuthNotice loading title="Checking the link…" />
+      </AuthLayout>
     );
   }
   if (state.status === 'error') return <Failed message={describeAuthError(state.userError)} />;
@@ -40,7 +39,9 @@ function ChoosePassword({ emailCode }: { emailCode: string }) {
   async function submit() {
     if (!pw.ready) return;
     setError(null);
-    const result = await ready.completePasswordRecovery({ newPassword: pw.password });
+    const result = await ready.completePasswordRecovery({
+      newPassword: pw.password,
+    });
     if (result.status !== 'complete') return setError(describeAuthError(result.userError));
     try {
       await linkProfile(ensureProfile);
@@ -51,29 +52,37 @@ function ChoosePassword({ emailCode }: { emailCode: string }) {
   }
 
   return (
-    <Screen className="px-6">
-      <Text weight="extrabold" className="mt-16 text-3xl tracking-tight">
-        Choose a new password
-      </Text>
-      <Card className="mt-8 gap-3">
+    <AuthLayout eyebrow="Password reset" title="Choose a new password">
+      <Card className="gap-3">
         <PasswordInput placeholder="New password" autoComplete="new-password" value={pw.password} onChangeText={pw.setPassword} />
-        <PasswordInput placeholder="Repeat new password" autoComplete="new-password" value={pw.confirm} onChangeText={pw.setConfirm} onSubmitEditing={() => void submit()} />
+        <PasswordInput
+          placeholder="Repeat new password"
+          autoComplete="new-password"
+          value={pw.confirm}
+          onChangeText={pw.setConfirm}
+          onSubmitEditing={() => void submit()}
+        />
         {pw.password.length > 0 ? <PasswordStrength check={pw.check} confirm={{ value: pw.confirm, matches: pw.matches }} /> : null}
-        {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+        <FormError message={error} />
         <Button title="Save and sign in" loading={ready.pending} disabled={!pw.ready} onPress={() => void submit()} />
       </Card>
-    </Screen>
+    </AuthLayout>
   );
 }
 
 function Failed({ message }: { message: string }) {
   return (
-    <Screen className="px-6">
-      <Text weight="extrabold" className="mt-24 text-2xl">
-        {"Couldn't reset your password"}
-      </Text>
-      <Text className="mt-2 text-muted">{message}</Text>
-      <Button title="Back to sign in" variant="outline" className="mt-8" onPress={() => router.replace('/sign-in')} />
-    </Screen>
+    <AuthLayout eyebrow="Password reset" title="Link not working">
+      <AuthNotice
+        icon={LinkIcon}
+        tone="danger"
+        title="Couldn't reset your password"
+        message={message}
+        action={{
+          title: 'Back to sign in',
+          onPress: () => router.replace('/sign-in'),
+        }}
+      />
+    </AuthLayout>
   );
 }

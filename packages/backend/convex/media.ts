@@ -4,11 +4,8 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission, requireProfile } from "./lib/auth";
-
-export const mediaPurpose = v.union(
-  v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim"),
-);
-type Purpose = "profile_photo" | "restaurant_photo" | "resort_permit" | "restaurant_claim";
+import { mediaPurpose } from "./schema";
+type Purpose = typeof mediaPurpose.type;
 
 const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PENDING = 24;
@@ -26,11 +23,12 @@ function allowedFile(purpose: Purpose, mime: string, bytes: ArrayBuffer) {
   const max = (purpose === "resort_permit" ? 10 : 5) * 1024 * 1024;
   if (bytes.byteLength === 0 || bytes.byteLength > max) return false;
   const data = new Uint8Array(bytes);
+  const head = String.fromCharCode(...data.slice(0, 12));
+  if (purpose === "chat_voice") return mime === "audio/mp4" && head.slice(4, 8) === "ftyp";
   if (mime === "image/jpeg") return data[0] === 255 && data[1] === 216 && data[2] === 255;
   if (mime === "image/png") return [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => data[index] === byte);
-  const head = String.fromCharCode(...data.slice(0, 12));
   if (mime === "image/webp") return head.startsWith("RIFF") && head.endsWith("WEBP");
-  if (purpose === "profile_photo") return false;
+  if (purpose === "profile_photo" || purpose === "chat_photo") return false;
   if (mime === "application/pdf") return purpose === "resort_permit" && head.startsWith("%PDF-");
   if (mime === "image/gif") return head.startsWith("GIF87a") || head.startsWith("GIF89a");
   if (mime === "image/bmp") return head.startsWith("BM");

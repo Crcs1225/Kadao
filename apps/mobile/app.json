@@ -46,8 +46,8 @@
       [
         "expo-audio",
         {
-          "microphonePermission": false,
-          "recordAudioAndroid": false,
+          "microphonePermission": "Kadao uses the microphone when you record a voice message.",
+          "recordAudioAndroid": true,
           "enableBackgroundPlayback": false
         }
       ],
@@ -58,12 +58,20 @@
         }
       ],
       [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Allow Kadao to save receipt images to your photos.",
+          "granularPermissions": []
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Kadao uses only the photos you choose: for your profile, a safety report or a refund claim.",
           "cameraPermission": "Kadao uses your camera to scan the TODA terminal check-in QR code."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,
