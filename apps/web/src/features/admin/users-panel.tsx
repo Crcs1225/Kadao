@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountRequestsPanel } from "./account-requests-panel";
 import { api } from "@kadao/backend/api";
 import type { Role } from "@kadao/core";
 import { useAction as useConvexAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -54,6 +55,7 @@ export function UsersPanel({ inviteRole }: { inviteRole?: Role }) {
   return (
     <div className="space-y-5">
     {profile?.activeRole === "super_admin" && <UserInvitations initialRole={inviteRole} />}
+    <AccountRequestsPanel />
     <Card as="section" aria-labelledby="user-directory" className="overflow-hidden">
       <div className="border-b border-line px-5 py-6 sm:px-8">
         <h2 id="user-directory" className="text-lg font-bold">User directory</h2>

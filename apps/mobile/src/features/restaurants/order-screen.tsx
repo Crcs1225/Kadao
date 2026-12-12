@@ -1,29 +1,60 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
+import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
+import { usePayment } from '@kadao/ui/use-payment';
+import { useSubmit } from '@kadao/ui/use-submit';
 import { useMutation, useQuery } from 'convex/react';
-import { Linking, View } from 'react-native';
+import { router } from 'expo-router';
+import { Lock, MapPin, Phone, Wallet, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
+import { Linking, useWindowDimensions, View } from 'react-native';
 
-import { Badge, Button, Card, Chip, ErrorText, Header, Label, Loading, Screen, Text } from '@/components/ui';
+import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
+import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  Divider,
+  enterStep,
+  GlassCard,
+  Header,
+  Icon,
+  InfoNote,
+  LoadingState,
+  MotionView,
+  Screen,
+  SectionCard,
+  SuccessHero,
+  SummaryRow,
+  Text,
+  Tracker,
+} from '@/components/ui';
+import { ReceiptButton } from '@/features/booking/receipt-button';
+import { ChatButton } from '@/features/chat/chat-button';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { clockLabel } from '@/lib/time';
-import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
-import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 
 import { OrderClaim } from './order-claim';
+import { OrderProgressArt } from './order-progress-art';
 import { METHOD_LABEL } from './restaurants-screen';
-import { ChatButton } from '@/features/chat/chat-button';
-import { useSubmit } from '@kadao/ui/use-submit';
-import { usePayment } from '@kadao/ui/use-payment';
 
 const STATUS: Record<string, string> = {
-  pending_payment: 'Waiting for payment', requested: 'Waiting for the restaurant', confirmed: 'Accepted', preparing: 'Preparing',
-  cooking: 'Cooking', ready: 'Ready', out_for_delivery: 'On the way', served: 'Done', no_show: 'Not picked up',
-  declined: 'Declined', expired: 'Not answered', cancelled: 'Cancelled',
+  pending_payment: 'Waiting for payment',
+  requested: 'Waiting for the restaurant',
+  confirmed: 'Accepted',
+  preparing: 'Preparing',
+  cooking: 'Cooking',
+  ready: 'Ready',
+  out_for_delivery: 'On the way',
+  served: 'Done',
+  no_show: 'Not picked up',
+  declined: 'Declined',
+  expired: 'Not answered',
+  cancelled: 'Cancelled',
 };
-type PayMethod = 'gcash' | 'maya' | 'card';
 
-/** One pre-order: pay it, follow the kitchen phases, cancel while allowed, call the restaurant. */
+/** One pre-order: pay it, follow the kitchen phases, cancel while allowed, message or call the restaurant. */
 export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const o = useQuery(api.restaurantOrders.get, { orderId });
   const pay = useKeyedMutation(api.restaurantOrders.pay);
@@ -34,9 +65,16 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const { pending: saving, error: saveError, run: submit } = useSubmit(errorMessage);
   // Paying shares the checkout's pay button (@kadao/ui/use-payment); cancelling is a plain save.
   const { paying, error: payError, pay: payNow } = usePayment(errorMessage);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const { width, fontScale } = useWindowDimensions();
   const busy = saving || paying;
   const error = payError ?? saveError;
-  if (o === undefined) return <Screen header={<Header title="Order" />}><Loading /></Screen>;
+  if (o === undefined)
+    return (
+      <Screen header={<Header title="Order" />}>
+        <LoadingState label="Loading your order…" />
+      </Screen>
+    );
 
   // Credit is used first, on Kadao's fee only (never on the meal).
   const creditApplied = o ? Math.min(credit, o.quote.bookingFee) : 0;
@@ -44,70 +82,139 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
   const mode = payMode(payOptions, dueNow);
   const usesCredit = o ? creditNote(credit, creditApplied, "Kadao's booking fee (credit never pays the meal)") : null;
 
-  const run = (fn: () => Promise<unknown>) => submit("order", fn);
   const phaseIndex = o.phases.indexOf(o.status);
+  const ended = ['declined', 'expired', 'cancelled', 'no_show'].includes(o.status);
+  // Just paid and waiting for the kitchen: celebrate.
+  const justPaid = !!o.payment && (o.status === 'requested' || o.status === 'confirmed');
+  const payButton = o.status === 'pending_payment' && mode !== 'qr';
 
   return (
-    <Screen header={<Header title={`Order ${o.code}`} />}>
-      <View className="gap-4 px-6">
-        <Card className="gap-2">
-          <View className="flex-row items-center justify-between">
-            <Text weight="bold" className="text-base">{o.restaurant.name}</Text>
-            <Badge label={STATUS[o.status] ?? o.status} tone={['declined', 'expired', 'cancelled', 'no_show'].includes(o.status) ? 'danger' : o.status === 'served' ? 'success' : 'primary'} />
+    <Screen
+      header={<Header title={`Order ${o.code}`} />}
+      footer={
+        payButton ? (
+          <View className="gap-2">
+            {error ? <InfoNote tone="error">{error}</InfoNote> : null}
+            {mode === 'unavailable' ? <InfoNote tone="error">Online payments are currently unavailable.</InfoNote> : null}
+            <Button
+              title={mode === 'unavailable' ? 'Payment unavailable' : dueNow === 0 ? 'Confirm with credit' : `Pay ${pesoExact(dueNow)}`}
+              icon={<Icon as={Lock} size="sm" className="text-white" />}
+              loading={busy || mode === 'loading'}
+              disabled={mode === 'unavailable'}
+              onPress={() => void payNow(() => pay({ orderId, method }), () => undefined)}
+            />
           </View>
-          <Text className="text-sm text-muted">{METHOD_LABEL[o.fulfillment]} · {o.date} at {clockLabel(o.time)}{o.fulfillment === 'dine_in' ? ` · ${o.pax} pax` : ''}</Text>
-          {o.deliveryAddress ? <Text className="text-sm text-muted">Deliver to {o.deliveryAddress}</Text> : null}
-          {o.declineReason ? <Text className="text-sm text-ink">Reason: {o.declineReason}</Text> : null}
-        </Card>
+        ) : undefined
+      }>
+      <View className="gap-5 px-6">
+        {justPaid ? (
+          <SuccessHero
+            title="Order placed!"
+            body={`${o.restaurant.name} gets your order now. We'll tell you when the kitchen starts.`}
+            code={o.code}
+            codeLabel="Order"
+          />
+        ) : (
+          <MotionView entering={enterStep(0)}>
+            <GlassCard className="rounded-card-lg">
+              <View className="gap-2 bg-pink/40 p-5">
+                <View className="flex-row items-center justify-between gap-2">
+                  <Text weight="extrabold" className="flex-1 text-xl">
+                    {o.restaurant.name}
+                  </Text>
+                  <Badge label={STATUS[o.status] ?? o.status} tone={ended ? 'danger' : o.status === 'served' ? 'success' : 'primary'} />
+                </View>
+                <Text className="text-sm text-muted">{`${METHOD_LABEL[o.fulfillment]} · ${o.date} at ${clockLabel(o.time)}${o.fulfillment === 'dine_in' ? ` · ${o.pax} pax` : ''}`}</Text>
+                {o.deliveryAddress ? <Text className="text-sm text-muted">{`Deliver to ${o.deliveryAddress}`}</Text> : null}
+              </View>
+            </GlassCard>
+          </MotionView>
+        )}
+        {o.declineReason ? <InfoNote tone="error">{`Reason: ${o.declineReason}`}</InfoNote> : null}
 
         {phaseIndex >= 0 ? (
-          <Card className="gap-2">
-            <Label>Progress</Label>
-            {o.phases.map((p, i) => (
-              <Text key={p} weight={i === phaseIndex ? 'bold' : 'regular'} className={i <= phaseIndex ? 'text-ink' : 'text-faint'}>{i <= phaseIndex ? '● ' : '○ '}{STATUS[p] ?? p}</Text>
-            ))}
-            {o.rider && o.status === 'out_for_delivery' ? <Text className="text-sm text-muted">Rider: {o.rider.name} · {o.rider.vehicle} {o.rider.plate}. See Live map.</Text> : null}
-          </Card>
+          <SectionCard title="Order progress" index={1}>
+            <View className="flex-row items-center gap-3">
+              <View className="min-w-0 flex-1">
+                <Tracker steps={o.phases.map((p) => STATUS[p] ?? p)} current={phaseIndex} />
+              </View>
+              {width >= 360 && fontScale <= 1.25 ? <OrderProgressArt status={o.status} /> : null}
+            </View>
+            {o.rider && o.status === 'out_for_delivery' ? (
+              <Text className="text-sm text-muted">{`Rider: ${o.rider.name} · ${o.rider.vehicle} ${o.rider.plate}`}</Text>
+            ) : null}
+            {o.status === 'out_for_delivery' ? (
+              <Button
+                title="Track delivery"
+                variant="outline"
+                icon={<Icon as={MapPin} size="sm" className="text-primary" />}
+                onPress={() => router.push({ pathname: '/tourist/live', params: { activity: orderId } })}
+              />
+            ) : null}
+          </SectionCard>
         ) : null}
 
-        <Card className="gap-1">
-          {o.items.map((i) => (
-            <View key={i.name} className="flex-row justify-between"><Text className="flex-1">{i.qty} × {i.name}</Text><Text>{pesoExact(i.price * i.qty)}</Text></View>
-          ))}
-          {o.quote.deliveryFee ? <View className="flex-row justify-between"><Text>Delivery fee</Text><Text>{pesoExact(o.quote.deliveryFee)}</Text></View> : null}
-          <View className="flex-row justify-between"><Text>Kadao booking fee</Text><Text>{pesoExact(o.quote.bookingFee)}</Text></View>
-          <View className="mt-1 flex-row justify-between border-t border-line pt-2"><Text weight="bold">Total</Text><Text weight="bold">{pesoExact(o.quote.total)}</Text></View>
-          {o.payment ? <Text className="mt-1 text-xs text-muted">Paid by {o.payment.method.toUpperCase()} · {o.payment.reference}{o.payment.refunded ? ` · ${pesoExact(o.payment.refunded)} refunded` : ''}</Text> : null}
-        </Card>
-
-        <ErrorText>{error}</ErrorText>
-        {o.status === 'pending_payment' ? (
-          <View className="gap-3">
-            {usesCredit ? <Card className="bg-cream"><Text weight="bold" className="text-sm">{usesCredit}</Text></Card> : null}
-            {mode === 'qr' ? <QrPay subject={{ kind: 'restaurantOrder', id: orderId }} amount={dueNow} /> : (
-              <>
-                {mode === 'demo' ? (
-                  <>
-                    <Label>Pay with</Label>
-                    <View className="flex-row gap-2">
-                      {(['gcash', 'maya', 'card'] as const).map((m) => <Chip key={m} label={m === 'gcash' ? 'GCash' : m === 'maya' ? 'Maya' : 'Card'} selected={method === m} onPress={() => setMethod(m)} />)}
-                    </View>
-                    <Text className="text-xs text-muted">Demo checkout: no real money moves.</Text>
-                  </>
-                ) : null}
-                {mode === 'unavailable' ? <Text className="text-sm text-danger">Online payments are currently unavailable.</Text> : null}
-                <Button title={mode === 'unavailable' ? 'Payment unavailable' : dueNow === 0 ? 'Confirm with credit' : `Pay ${pesoExact(dueNow)}`} loading={busy || mode === 'loading'} disabled={mode === 'unavailable'} onPress={() => void payNow(() => pay({ orderId, method }), () => undefined)} />
-              </>
-            )}
+        <SectionCard title="Your order" index={2}>
+          <View className="gap-1">
+            {o.items.map((i) => (
+              <SummaryRow key={i.name} label={`${i.qty} × ${i.name}`} value={pesoExact(i.price * i.qty)} />
+            ))}
+            {o.quote.deliveryFee ? <SummaryRow label="Delivery fee" value={pesoExact(o.quote.deliveryFee)} /> : null}
+            <SummaryRow label="Kadao booking fee" value={pesoExact(o.quote.bookingFee)} />
+            <Divider />
+            <SummaryRow label="Total" value={pesoExact(o.quote.total)} strong alignBaseline />
           </View>
+          {o.payment ? (
+            <InfoNote tone="success">{`Paid by ${o.payment.method.toUpperCase()} · ${o.payment.reference}${o.payment.refunded ? ` · ${pesoExact(o.payment.refunded)} refunded` : ''}`}</InfoNote>
+          ) : null}
+        </SectionCard>
+
+        {o.payment ? <ReceiptButton kind="order" transactionId={orderId} /> : null}
+        {o.status !== 'pending_payment' ? <ChatButton thread={{ kind: 'order', id: orderId }} label="Message the restaurant" /> : null}
+        {!payButton && error ? <InfoNote tone="error">{error}</InfoNote> : null}
+        {o.status === 'pending_payment' ? (
+          <SectionCard Icon={Wallet} title="Payment" index={3}>
+            {usesCredit ? <InfoNote tone="success">{usesCredit}</InfoNote> : null}
+            {mode === 'qr' ? <QrPay subject={{ kind: 'restaurantOrder', id: orderId }} amount={dueNow} /> : null}
+            {mode === 'demo' ? (
+              <>
+                <PayMethodChips value={method} onChange={setMethod} />
+                <Text className="text-xs text-muted">Demo checkout: no real money moves.</Text>
+              </>
+            ) : null}
+          </SectionCard>
         ) : null}
         {o.canCancel || o.status === 'pending_payment' ? (
-          <Button title={o.status === 'pending_payment' ? 'Cancel order' : 'Cancel for a full refund'} variant="outline" disabled={busy} onPress={() => void run(() => cancel({ orderId }))} />
+          <Button
+            title={o.status === 'pending_payment' ? 'Cancel order' : 'Cancel for a full refund'}
+            variant="outline"
+            textClassName="text-danger"
+            disabled={busy}
+            onPress={() => setConfirmCancel(true)}
+          />
         ) : null}
         {o.status === 'served' ? <OrderClaim orderId={orderId} /> : null}
-        {o.status !== 'pending_payment' ? <ChatButton thread={{ kind: 'order', id: orderId }} label="Message the restaurant" /> : null}
-        {o.restaurant.phone ? <Button title="Call the restaurant" variant="ghost" onPress={() => void Linking.openURL(`tel:${o.restaurant.phone!.replace(/\s/g, '')}`)} /> : null}
+        {o.restaurant.phone ? (
+          <Button
+            title="Call the restaurant"
+            variant="ghost"
+            icon={<Icon as={Phone} size="sm" className="text-primary" />}
+            onPress={() => void Linking.openURL(`tel:${o.restaurant.phone!.replace(/\s/g, '')}`)}
+          />
+        ) : null}
       </View>
+
+      <ConfirmDialog
+        open={confirmCancel}
+        tone="danger"
+        icon={<Icon as={XCircle} size="xl" className="text-danger" />}
+        title="Cancel this order?"
+        message={o.status === 'pending_payment' ? 'Nothing has been paid yet.' : 'You get a full refund, since the kitchen has not started.'}
+        confirmLabel="Cancel order"
+        loading={busy}
+        onConfirm={() => void submit('order', () => cancel({ orderId })).finally(() => setConfirmCancel(false))}
+        onClose={() => setConfirmCancel(false)}
+      />
     </Screen>
   );
 }

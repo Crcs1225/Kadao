@@ -4,146 +4,670 @@ import { usePaginatedQuery, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
-import { Bell, CarFront, Heart, Hotel, Radar, Route, ShieldCheck, UserCheck, UtensilsCrossed, type LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import {
+  ArrowRight,
+  Bell,
+  ChevronRight,
+  ClipboardList,
+  History,
+  Hotel,
+  MapPin,
+  Radar,
+  Route,
+  Search,
+  UserCheck,
+  UtensilsCrossed,
+  X,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  Extrapolation,
+  FadeInDown,
+  FadeOut,
+  interpolate,
+  LinearTransition,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  ZoomIn,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Badge, Card, IconTile, PhotoCard, RatingPill, RoundButton, Screen, SearchLink, SectionHeader, sky, Text, WaveHeader, type Tone } from '@/components/ui';
+import { Chip, EmptyState, enterStep, GlassCard, MotionView, ProgressRing, RatingPill, RoundButton, SectionHeader, Text } from '@/components/ui';
 import { BookingRow } from '@/features/account/booking-row';
+import { GettingStarted } from '@/features/home/getting-started';
+import { WeatherCard } from '@/features/home/weather-card';
 import { CartButton } from '@/features/restaurants/cart-button';
-import { TIER_BADGE } from '@/features/resorts/tier-badge';
+import {
+  Avatar,
+  AvatarFallbackText,
+  Badge,
+  BadgeText,
+  Box,
+  Card,
+  HStack,
+  Icon as GIcon,
+  Input,
+  InputField,
+  InputSlot,
+  Pressable,
+  Skeleton,
+  VStack,
+} from '@/components/ui/gluestack';
 import { greeting } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { imageUri, spotPhoto, stayCover } from '@/lib/photos';
+import { spotPhoto } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
+import { useTripPlan } from '@/lib/trip-plan';
 
-const SHOWN = 8;
+type Spot = NonNullable<ReturnType<typeof useQuery<typeof api.catalog.spots>>>[number];
+
 type Service = 'stays' | 'restaurants' | 'rides' | 'tours' | 'guides';
 
-/** One color per service, the same on every page. */
-const ACTIONS: { label: string; Icon: LucideIcon; tone: Tone; href: Href; service?: Service }[] = [
-  { label: 'Ride', Icon: CarFront, tone: 'primary', href: '/tourist/book-ride', service: 'rides' },
-  { label: 'Stays', Icon: Hotel, tone: 'pink', href: '/tourist/resorts', service: 'stays' },
-  { label: 'Food', Icon: UtensilsCrossed, tone: 'warning', href: '/tourist/restaurants', service: 'restaurants' },
-  { label: 'Tours', Icon: Route, tone: 'success', href: '/tourist/tours', service: 'tours' },
-  { label: 'Guides', Icon: UserCheck, tone: 'accent', href: '/tourist/guides', service: 'guides' },
-  { label: 'Live map', Icon: Radar, tone: 'primary', href: '/tourist/live' },
-  { label: 'Favorites', Icon: Heart, tone: 'pink', href: '/tourist/favorites' },
+/** Shortcuts; a service shows once it has opened in the town (launch status). */
+const CATEGORIES: { label: string; Icon: LucideIcon; href: Href; tone: string; service?: Service }[] = [
+  { label: 'Stays', Icon: Hotel, href: '/tourist/resorts', tone: 'bg-accent', service: 'stays' },
+  { label: 'Food', Icon: UtensilsCrossed, href: '/tourist/restaurants', tone: 'bg-pink', service: 'restaurants' },
+  { label: 'Tours', Icon: Route, href: '/tourist/tours', tone: 'bg-primary-soft', service: 'tours' },
+  { label: 'Guides', Icon: UserCheck, href: '/tourist/guides', tone: 'bg-success-soft', service: 'guides' },
+  { label: 'Live map', Icon: Radar, href: '/tourist/live', tone: 'bg-white' },
 ];
 
+const bookRideTo = (slug: string) => router.push({ pathname: '/tourist/book-ride', params: { to: slug } });
+
 /**
- * Tourist home (2026-12-10): the sea and a greeting, search, every service in its own color, the next booking,
- * then places to go, stay and eat.
+ * Tourist home: greeting, a search that answers in place, today's weather, the next booking, featured spots,
+ * shortcuts to each open service, the trip plan, popular places and a ride.
  */
 export function TouristHomeScreen() {
   const t = useT();
   const { tenantSlug, onDate, profile } = useTenant();
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
-  const on = (service: Service) => (launch?.services as Partial<Record<Service, boolean>> | undefined)?.[service] !== false;
-  const resorts = useQuery(api.catalog.resorts, on('stays') ? { tenantSlug, onDate } : 'skip');
-  const restaurants = usePaginatedQuery(api.restaurants.list, on('restaurants') ? { tenantSlug, q: '', method: 'any' } : 'skip', { initialNumItems: SHOWN });
-  const spots = useQuery(api.catalog.spots, { tenantSlug, featuredOnly: true });
+  // Nothing is offered until the launch status is known, so a closed service never flashes in.
+  const on = (service: Service) => launch != null && (launch.services as Partial<Record<Service, boolean>>)[service] !== false;
+  const rides = on('rides');
+  const spots = useQuery(api.catalog.spots, { tenantSlug });
+  const tours = useQuery(api.catalog.tours, rides ? { tenantSlug, onDate } : 'skip');
   const bookings = useQuery(api.myBookings.list, { type: 'all', today: onDate });
   const unread = useQuery(api.notifications.unreadCount, {}) ?? 0;
   const next = bookings?.rows.find((b) => b.phase === 'active') ?? bookings?.rows.find((b) => b.phase === 'upcoming');
+  const [query, setQuery] = useState('');
+  const insets = useSafeAreaInsets();
   const firstName = profile?.name.split(' ')[0] ?? '';
+  // The town comes from the tenant, so Home reads right in every town Kadao opens in.
+  const town = tenantSlug.charAt(0).toUpperCase() + tenantSlug.slice(1);
+  const featured = useMemo(() => spots?.filter((s) => s.featured) ?? [], [spots]);
+  const popular = useMemo(() => [...(spots ?? [])].sort((a, b) => b.rating - a.rating).slice(0, 6), [spots]);
+  const center = useMemo(
+    () => (spots?.length ? { lat: spots.reduce((t, s) => t + s.lat, 0) / spots.length, lng: spots.reduce((t, s) => t + s.lng, 0) / spots.length } : null),
+    [spots],
+  );
+  const q = query.trim();
+
+  // The greeting fades and lifts as the page scrolls; the search bar stays pinned.
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
+  const greetStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [0, 60], [1, 0], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(scrollY.value, [0, 60], [0, -12], Extrapolation.CLAMP) }],
+  }));
+  const barStyle = useAnimatedStyle(() => ({ shadowOpacity: interpolate(scrollY.value, [60, 100], [0, 0.08], Extrapolation.CLAMP) }));
 
   return (
-    <Screen topColor={sky()[0]}>
-      <WaveHeader>
-        <View className="flex-row items-center gap-2">
-          <Text weight="semibold" className="flex-1 text-sm text-white">{t('Welcome to Bolinao')}</Text>
-          <CartButton hideWhenEmpty />
-          <RoundButton Icon={Bell} label={t('Notifications')} count={unread} onPress={() => router.push('/tourist/updates')} />
-        </View>
-        <Text weight="extrabold" accessibilityRole="header" className="mt-2 text-3xl leading-9 tracking-tight text-white">
-          {t(greeting())}{firstName ? `, ${firstName}` : ''}! 👋
-        </Text>
-        <Text weight="medium" className="mb-4 mt-1 text-base text-white">{t('Where are we going today?')}</Text>
-        <SearchLink placeholder={t('Search beaches, stays, food…')} onPress={() => router.navigate({ pathname: '/tourist/explore', params: { focus: String(Date.now()) } })} />
-      </WaveHeader>
+    <View className="flex-1 bg-cream" style={{ paddingTop: insets.top }}>
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        stickyHeaderIndices={[1]}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 32 }}
+        keyboardShouldPersistTaps="handled">
+        <Animated.View style={greetStyle}>
+          <HStack className="items-center justify-between gap-2 px-6 pt-6">
+            <VStack className="min-w-0 flex-1 pr-3">
+              <HStack className="items-center gap-1.5">
+                <GIcon as={MapPin} size="xs" className="text-primary" />
+                <Text weight="semibold" className="text-sm text-muted">
+                  {t('Exploring {town}', { town })}
+                </Text>
+              </HStack>
+              <Text weight="extrabold" numberOfLines={2} className="mt-1 text-[26px] leading-8 tracking-tight">
+                {t(greeting())}
+                {firstName ? `, ${firstName}!` : '!'}
+              </Text>
+            </VStack>
+            <CartButton hideWhenEmpty />
+            <RoundButton Icon={Bell} label={t('Notifications')} count={unread} onPress={() => router.push('/tourist/updates')} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Profile')}
+              onPress={() => router.push('/tourist/profile')}
+              className="ml-2 rounded-full data-[active=true]:opacity-75">
+              <Avatar className="h-12 w-12 border-2 border-white shadow-soft">
+                <AvatarFallbackText>{profile?.name ?? 'K'}</AvatarFallbackText>
+              </Avatar>
+            </Pressable>
+          </HStack>
+        </Animated.View>
 
-      <View className="flex-row flex-wrap px-4">
-        {ACTIONS.filter((a) => !a.service || on(a.service)).map((a) => (
-          <Pressable key={a.label} accessibilityRole="button" accessibilityLabel={t(a.label)} onPress={() => router.push(a.href)} className="mb-4 w-1/4 items-center gap-2 active:opacity-70">
-            <IconTile Icon={a.Icon} tone={a.tone} size={60} />
-            <Text weight="semibold" className="text-center text-xs" numberOfLines={1}>{t(a.label)}</Text>
-          </Pressable>
-        ))}
-      </View>
+        <Animated.View
+          className="bg-cream px-6 pb-3 pt-4"
+          style={[{ shadowColor: colors.ink, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }, barStyle]}>
+          <Input>
+            <InputSlot>
+              <GIcon as={Search} size="lg" className="text-faint" />
+            </InputSlot>
+            <InputField
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t('Search places, tours, food…')}
+              returnKeyType="search"
+              aria-label={t('Search')}
+              onSubmitEditing={() => remember(q)}
+            />
+            {query ? (
+              <InputSlot accessibilityRole="button" accessibilityLabel={t('Clear search')} onPress={() => setQuery('')} hitSlop={8}>
+                <GIcon as={X} size="md" className="text-muted" />
+              </InputSlot>
+            ) : null}
+          </Input>
+        </Animated.View>
 
-      {next ? (
-        <View className="mt-3 gap-3 px-6">
-          <Text weight="bold" accessibilityRole="header" className="text-lg">{next.phase === 'active' ? t('Happening now') : t('Coming up')}</Text>
-          <BookingRow row={next} />
-        </View>
-      ) : null}
+        {q ? (
+          <SearchResults query={q} spots={spots ?? []} tours={tours ?? []} tenantSlug={tenantSlug} food={on('restaurants')} rides={rides} onPick={() => remember(q)} />
+        ) : (
+          <View>
+            <RecentSearches onPick={setQuery} />
+            {center ? (
+              <MotionView entering={enterStep(1)} className="mt-3 px-6">
+                <WeatherCard lat={center.lat} lng={center.lng} town={town} />
+              </MotionView>
+            ) : null}
+            {next ? (
+              <MotionView entering={enterStep(2)} className="mt-5 gap-3 px-6">
+                <Text weight="bold" accessibilityRole="header" className="text-lg">{next.phase === 'active' ? t('Happening now') : t('Coming up')}</Text>
+                <BookingRow row={next} />
+              </MotionView>
+            ) : null}
+            <MotionView entering={enterStep(2)} className="mt-5 px-6">
+              <GettingStarted />
+            </MotionView>
 
-      {(spots ?? []).length > 0 ? (
-        <View className="mt-7">
-          <SectionHeader title={t('Places to love')} action={t('See all')} onAction={() => router.navigate('/tourist/explore')} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-4 px-6">
-            {(spots ?? []).map((s) => <SpotCard key={s._id} name={s.name} tagline={s.tagline} rating={s.rating} photo={spotPhoto(s.photoKey, 500)} onPress={on('rides') ? () => router.push({ pathname: '/tourist/book-ride', params: { to: s.slug } }) : undefined} />)}
-          </ScrollView>
-        </View>
-      ) : null}
+            {spots === undefined ? (
+              <View className="mt-7">
+                <SectionHeader title={t('Featured spots')} />
+                <HStack className="justify-center gap-4 overflow-hidden">
+                  <Skeleton className="h-80 w-64 rounded-card-lg" />
+                  <Skeleton className="h-72 w-64 rounded-card-lg" />
+                </HStack>
+              </View>
+            ) : featured.length ? (
+              <MotionView entering={enterStep(3)} className="mt-7">
+                <SectionHeader title={t('Featured spots')} />
+                <SpotCarousel spots={featured} rides={rides} />
+              </MotionView>
+            ) : null}
 
-      {on('stays') ? (
-        <View className="mt-8">
-          <SectionHeader title={t('Resorts & stays')} action={t('See all')} onAction={() => router.push('/tourist/resorts')} />
-          <Shelf loading={resorts === undefined} empty={resorts?.length === 0 ? t('No resorts listed yet.') : null}>
-            {(resorts ?? []).slice(0, SHOWN).map((r) => (
-              <PhotoCard key={r._id} photo={stayCover(r.cover, r.demoMedia, 600)} Icon={Hotel} tone="pink" title={r.name} subtitle={r.canBookOnline ? t('Book online') : t('Inquiry only')} rating={r.rating}
-                badge={<Badge label={t(TIER_BADGE[r.tier].label)} tone={TIER_BADGE[r.tier].tone} />}
-                onPress={() => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: r._id } })} />
-            ))}
-          </Shelf>
-        </View>
-      ) : null}
+            <MotionView entering={enterStep(4)} className="mt-6">
+              <SectionHeader title={t('What do you need?')} />
+              <HStack className="flex-wrap px-4">
+                {CATEGORIES.filter((c) => !c.service || on(c.service)).map(({ label, Icon, href, tone }) => (
+                  <Pressable
+                    key={label}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(label)}
+                    onPress={() => router.push(href)}
+                    className="mb-4 w-1/4 items-center gap-2 data-[active=true]:scale-95">
+                    <Box className={`h-16 w-16 items-center justify-center rounded-full border-4 border-white shadow-soft ${tone}`}>
+                      <GIcon as={Icon} size="xl" className="text-ink" />
+                    </Box>
+                    <Text weight="bold" numberOfLines={1} className="text-xs">
+                      {t(label)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </HStack>
+            </MotionView>
 
-      {on('restaurants') ? (
-        <View className="mt-8">
-          <SectionHeader title={t('Hungry?')} action={t('See all')} onAction={() => router.push('/tourist/restaurants')} />
-          <Shelf loading={restaurants.status === 'LoadingFirstPage'} empty={restaurants.status === 'Exhausted' && restaurants.results.length === 0 ? t('No restaurants listed yet.') : null}>
-            {restaurants.results.slice(0, SHOWN).map((r) => (
-              <PhotoCard key={r._id} photo={imageUri(r.photoUrl)} Icon={UtensilsCrossed} tone="warning" title={r.name} subtitle={r.cuisine}
-                onPress={() => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: r._id } })} />
-            ))}
-          </Shelf>
-        </View>
-      ) : null}
+            <MotionView entering={enterStep(5)} className="mt-4 px-6">
+              <PlanCard />
+            </MotionView>
 
-      <View className="mt-8 px-6">
-        <Card className="flex-row items-center gap-4">
-          <IconTile Icon={ShieldCheck} tone="success" size={48} />
-          <View className="flex-1">
-            <Text weight="bold">{t('Kadao Verified')}</Text>
-            <Text className="text-xs text-muted">{t('Kadao-set prices and screened drivers for your safety.')}</Text>
+            {popular.length ? (
+              <View className="mt-8">
+                <SectionHeader title={t('Popular places')} />
+                <View className="gap-3 px-6">
+                  {popular.map((spot, i) => (
+                    <PlaceRow key={spot._id} spot={spot} index={i} rides={rides} />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {rides ? (
+              <MotionView entering={enterStep(6)} className="mt-8 px-6">
+                <RideCta />
+              </MotionView>
+            ) : null}
           </View>
-        </Card>
-      </View>
-    </Screen>
+        )}
+      </Animated.ScrollView>
+    </View>
   );
 }
 
-export function SpotCard({ name, tagline, rating, photo, onPress }: { name: string; tagline: string; rating: number; photo: string; onPress?: () => void }) {
-  const t = useT();
+// Recent searches for this session (not saved): the last five submitted queries.
+let recent: string[] = [];
+const recentListeners = new Set<(r: string[]) => void>();
+function remember(q: string) {
+  if (q.length < 2) return;
+  recent = [q, ...recent.filter((r) => r.toLowerCase() !== q.toLowerCase())].slice(0, 5);
+  recentListeners.forEach((l) => l(recent));
+}
+
+function RecentSearches({ onPick }: { onPick: (q: string) => void }) {
+  const [items, setItems] = useState(recent);
+  useEffect(() => {
+    recentListeners.add(setItems);
+    return () => {
+      recentListeners.delete(setItems);
+    };
+  }, []);
+  if (!items.length) return null;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={t('Book a ride to {place}', { place: name })} disabled={!onPress} onPress={onPress} className="h-[230px] w-[190px] overflow-hidden rounded-section bg-primary-soft active:opacity-90">
-      <Image source={{ uri: photo }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={200} />
-      <View className="absolute right-3 top-3"><RatingPill value={rating} glass /></View>
-      <LinearGradient colors={[...gradients.photoCaption]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingBottom: 14, paddingTop: 40 }}>
-        <Text weight="bold" className="text-white">{name}</Text>
-        <Text className="text-xs text-white" numberOfLines={1}>{tagline}</Text>
-        {onPress ? <View className="mt-2 flex-row items-center gap-1 self-start rounded-full bg-white px-3 py-1"><CarFront size={12} color={colors.primary} /><Text weight="bold" className="text-[11px] text-primary">{t('Take me there')}</Text></View> : null}
-      </LinearGradient>
+    <View className="mt-1 flex-row flex-wrap items-center gap-2 px-6">
+      <GIcon as={History} size="xs" className="text-faint" />
+      {items.map((r) => (
+        <MotionView key={r} entering={ZoomIn.springify().damping(16)} exiting={FadeOut.duration(150)} layout={LinearTransition}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onPick(r)}
+            className="flex-row items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 data-[active=true]:scale-95">
+            <Text weight="semibold" className="text-xs text-muted">
+              {r}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${r}`}
+              hitSlop={6}
+              onPress={() => {
+                recent = recent.filter((x) => x !== r);
+                recentListeners.forEach((l) => l(recent));
+              }}>
+              <GIcon as={X} size="2xs" className="text-faint" />
+            </Pressable>
+          </Pressable>
+        </MotionView>
+      ))}
+    </View>
+  );
+}
+
+/** Shortcut into the trip plan, with how far along it is. */
+function PlanCard() {
+  const t = useT();
+  const { items } = useTripPlan();
+  const done = items.filter((i) => i.done).length;
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push('/tourist/plan')} className="data-[active=true]:scale-[0.98]">
+      <GlassCard className="rounded-card-lg">
+        <HStack className="items-center gap-4 bg-accent/40 p-4">
+          <ProgressRing value={items.length ? done / items.length : 0} size={52} stroke={6}>
+            <GIcon as={ClipboardList} size="md" className="text-primary" />
+          </ProgressRing>
+          <VStack className="flex-1">
+            <Text weight="bold" className="text-base">
+              {t('My trip plan')}
+            </Text>
+            <Text className="text-xs text-muted">{items.length ? t('{done} of {total} done', { done, total: items.length }) : t('List the places you want to see')}</Text>
+          </VStack>
+          <GIcon as={ChevronRight} size="md" className="text-primary" />
+        </HStack>
+      </GlassCard>
     </Pressable>
   );
 }
 
-/** A sideways row of cards. */
-function Shelf({ loading, empty, children }: { loading: boolean; empty: string | null; children: ReactNode }) {
-  if (loading) return <ActivityIndicator className="my-6" color={colors.primary} />;
-  if (empty) return <Text className="px-6 text-sm text-muted">{empty}</Text>;
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-4 px-6 pb-2">{children}</ScrollView>;
+function PlaceRow({ spot, index, rides }: { spot: Spot; index: number; rides: boolean }) {
+  const t = useT();
+  return (
+    <MotionView entering={enterStep(Math.min(index, 6))} layout={LinearTransition.springify().damping(18)}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={rides ? t('Book a ride to {place}', { place: spot.name }) : spot.name}
+        disabled={!rides}
+        onPress={() => bookRideTo(spot.slug)}
+        className="data-[active=true]:scale-[0.98]">
+        <Card size="sm" className="flex-row items-center gap-3">
+          <Image source={{ uri: spotPhoto(spot.photoKey, 200) }} style={{ width: 64, height: 64, borderRadius: 16 }} contentFit="cover" />
+          <VStack className="min-w-0 flex-1 gap-0.5">
+            <Text weight="bold" numberOfLines={1}>
+              {spot.name}
+            </Text>
+            <Text numberOfLines={1} className="text-xs text-muted">
+              {spot.tagline}
+            </Text>
+            <RatingPill value={spot.rating} count={spot.reviewCount} />
+          </VStack>
+          {rides ? (
+            <Box className="h-9 w-9 items-center justify-center rounded-full bg-primary-soft">
+              <GIcon as={ArrowRight} size="sm" className="text-primary" />
+            </Box>
+          ) : null}
+        </Card>
+      </Pressable>
+    </MotionView>
+  );
+}
+
+/** Swipeable spot cards that snap, tilt and dip as they leave the centre (kitchen-sink showcase 1). */
+function SpotCarousel({ spots, rides }: { spots: Spot[]; rides: boolean }) {
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.min(Math.round(width * 0.72), 320);
+  const gap = 16;
+  const side = (width - cardWidth) / 2;
+  const scrollX = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollX.value = e.contentOffset.x;
+  });
+
+  return (
+    <View>
+      <Animated.ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={cardWidth + gap}
+        decelerationRate="fast"
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{
+          paddingHorizontal: side,
+          gap,
+          paddingVertical: 12,
+        }}>
+        {spots.map((spot, index) => (
+          <SpotCard key={spot._id} spot={spot} index={index} width={cardWidth} step={cardWidth + gap} scrollX={scrollX} rides={rides} />
+        ))}
+      </Animated.ScrollView>
+      <HStack className="justify-center gap-1.5">
+        {spots.map((spot, index) => (
+          <PageDot key={spot._id} index={index} step={cardWidth + gap} scrollX={scrollX} />
+        ))}
+      </HStack>
+    </View>
+  );
+}
+
+/** Carousel page dot that stretches into a pill for the centred card. */
+function PageDot({ index, step, scrollX }: { index: number; step: number; scrollX: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => {
+    const t = interpolate(scrollX.value, [(index - 1) * step, index * step, (index + 1) * step], [0, 1, 0], Extrapolation.CLAMP);
+    return { width: 6 + t * 16, opacity: 0.3 + t * 0.7 };
+  });
+  return <Animated.View style={[{ height: 6, borderRadius: 3, backgroundColor: colors.primary }, style]} />;
+}
+
+function SpotCard({ spot, index, width, step, scrollX, rides }: { spot: Spot; index: number; width: number; step: number; scrollX: SharedValue<number>; rides: boolean }) {
+  const t = useT();
+  const style = useAnimatedStyle(() => {
+    const range = [(index - 1) * step, index * step, (index + 1) * step];
+    return {
+      transform: [
+        {
+          rotate: `${interpolate(scrollX.value, range, [4, 0, -4], Extrapolation.CLAMP)}deg`,
+        },
+        {
+          translateY: interpolate(scrollX.value, range, [16, 0, 16], Extrapolation.CLAMP),
+        },
+      ],
+      opacity: interpolate(scrollX.value, range, [0.75, 1, 0.75], Extrapolation.CLAMP),
+    };
+  });
+
+  return (
+    <Animated.View style={[{ width }, style]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={rides ? t('Book a ride to {place}', { place: spot.name }) : spot.name}
+        disabled={!rides}
+        onPress={() => bookRideTo(spot.slug)}
+        className="h-[320px] overflow-hidden rounded-card-lg border-4 border-white bg-white shadow-soft data-[active=true]:opacity-90">
+        <Image source={{ uri: spotPhoto(spot.photoKey) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={200} />
+        <View className="absolute right-3 top-3">
+          <RatingPill value={spot.rating} glass />
+        </View>
+        <LinearGradient
+          colors={[...gradients.photoCaption]}
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            padding: 16,
+            paddingTop: 48,
+          }}>
+          <Text weight="extrabold" numberOfLines={1} className="text-lg text-white">
+            {spot.name}
+          </Text>
+          <Text numberOfLines={2} className="mt-0.5 text-xs text-white/80">
+            {spot.tagline}
+          </Text>
+          {rides ? (
+            <Badge className="mt-3 bg-white">
+              <BadgeText>{t('Take me there')}</BadgeText>
+              <ArrowRight size={12} color={colors.primary} />
+            </Badge>
+          ) : null}
+        </LinearGradient>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** Big photo CTA with a solid offset shadow (kitchen-sink "View all" button). */
+function RideCta() {
+  const t = useT();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('Book a ride')}
+      onPress={() => router.push('/tourist/book-ride')}
+      className="data-[active=true]:translate-x-1 data-[active=true]:translate-y-1">
+      <Box className="absolute bottom-0 left-2 right-0 top-2 rounded-section bg-ink" />
+      <Box className="mb-2 mr-2 min-h-[200px] justify-end overflow-hidden rounded-section bg-ink">
+        <Image
+          source={require('../../../assets/images/bolinao-coast.webp')}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: '100%',
+          }}
+          contentFit="cover"
+        />
+        <LinearGradient colors={['transparent', colors.ink]} locations={[0, 0.95]} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
+        <VStack className="items-start gap-2 p-5">
+          <Text weight="extrabold" className="text-[26px] leading-8 text-white">
+            {t('Plan less.')}{'\n'}{t('Travel more.')}
+          </Text>
+          <HStack className="mt-1 min-h-12 items-center gap-2 rounded-input bg-primary px-4 shadow-cta">
+            <Text weight="bold" className="text-sm text-white">
+              {t('Book a ride')}
+            </Text>
+            <ChevronRight size={16} color={colors.white} />
+          </HStack>
+        </VStack>
+      </Box>
+    </Pressable>
+  );
+}
+
+type Tour = NonNullable<ReturnType<typeof useQuery<typeof api.catalog.tours>>>[number];
+type Kind = 'all' | 'places' | 'tours' | 'food';
+
+/** The matching part of `text` in bold blue, the rest as is. */
+function Highlight({ text, query, className }: { text: string; query: string; className?: string }) {
+  const i = text.toLowerCase().indexOf(query.toLowerCase());
+  if (i < 0 || !query) return <Text className={className}>{text}</Text>;
+  return (
+    <Text className={className}>
+      {text.slice(0, i)}
+      <Text weight="extrabold" className="text-primary">
+        {text.slice(i, i + query.length)}
+      </Text>
+      {text.slice(i + query.length)}
+    </Text>
+  );
+}
+
+/** One search across places, tours and restaurants, with type chips and rows that glide into place. */
+function SearchResults({ query, spots, tours, tenantSlug, food: foodOpen, rides, onPick }: {
+  query: string; spots: Spot[]; tours: Tour[]; tenantSlug: string; food: boolean; rides: boolean; onPick: () => void;
+}) {
+  const t = useT();
+  const [kind, setKind] = useState<Kind>('all');
+  const ql = query.toLowerCase();
+  // The server filters after paging, so a search reads at most three pages; and it waits for typing to pause.
+  const foodQuery = useDebounced(query, 350);
+  const food = usePaginatedQuery(api.restaurants.list, foodOpen ? { tenantSlug, q: foodQuery, method: 'any' } : 'skip', { initialNumItems: 24 });
+  const pagesFor = useRef({ q: '', pages: 0 });
+  useEffect(() => {
+    if (pagesFor.current.q !== foodQuery) pagesFor.current = { q: foodQuery, pages: 0 };
+    if (food.status === 'CanLoadMore' && pagesFor.current.pages < 2) {
+      pagesFor.current.pages += 1;
+      food.loadMore(24);
+    }
+  }, [food, foodQuery]);
+  const places = spots.filter((s) => `${s.name} ${s.tagline} ${s.category}`.toLowerCase().includes(ql));
+  const tourHits = tours.filter((tour) => `${tour.name} ${tour.stopNames.join(' ')}`.toLowerCase().includes(ql));
+  const counts = { all: places.length + tourHits.length + food.results.length, places: places.length, tours: tourHits.length, food: food.results.length };
+  const show = (k: Kind) => kind === 'all' || kind === k;
+
+  return (
+    <View className="gap-3 px-6 pt-1">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+        {(['all', 'places', 'tours', 'food'] as const).map((k) => (
+          <Chip
+            key={k}
+            label={`${t(k === 'all' ? 'All' : k === 'places' ? 'Places' : k === 'tours' ? 'Tours' : 'Food')} ${counts[k]}`}
+            selected={kind === k}
+            onPress={() => setKind(k)}
+          />
+        ))}
+      </ScrollView>
+      {counts[kind] === 0 && (!foodOpen || (foodQuery === query && food.status !== 'LoadingFirstPage' && food.status !== 'LoadingMore')) ? (
+        <EmptyState title={t('No matches')} body={t('Try another name or a shorter word.')} />
+      ) : null}
+
+      {show('places')
+        ? places.map((spot) => (
+            <ResultRow
+              key={spot._id}
+              image={spotPhoto(spot.photoKey, 200)}
+              Glyph={MapPin}
+              title={spot.name}
+              sub={spot.tagline}
+              tag={t('Place')}
+              query={query}
+              onPress={rides ? () => {
+                onPick();
+                bookRideTo(spot.slug);
+              } : undefined}
+            />
+          ))
+        : null}
+      {show('tours')
+        ? tourHits.map((tour) => (
+            <ResultRow
+              key={tour._id}
+              Glyph={Route}
+              title={tour.name}
+              sub={tour.stopNames.join(' → ')}
+              tag={t('Tour')}
+              query={query}
+              onPress={() => {
+                onPick();
+                router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: tour._id } });
+              }}
+            />
+          ))
+        : null}
+      {show('food')
+        ? food.results.map((r) => (
+            <ResultRow
+              key={r._id}
+              image={r.photoUrl}
+              Glyph={UtensilsCrossed}
+              title={r.name}
+              sub={r.cuisine}
+              tag={t('Food')}
+              query={query}
+              onPress={() => {
+                onPick();
+                router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: r._id } });
+              }}
+            />
+          ))
+        : null}
+    </View>
+  );
+}
+
+function ResultRow({
+  image,
+  Glyph,
+  title,
+  sub,
+  tag,
+  query,
+  onPress,
+}: {
+  image?: string | null;
+  Glyph: LucideIcon;
+  title: string;
+  sub: string;
+  tag: string;
+  query: string;
+  onPress?: () => void;
+}) {
+  return (
+    <MotionView entering={FadeInDown.duration(220)} exiting={FadeOut.duration(150)} layout={LinearTransition.springify().damping(18)}>
+      <Pressable accessibilityRole="button" accessibilityLabel={title} disabled={!onPress} onPress={onPress} className="data-[active=true]:scale-[0.98]">
+        <Card size="sm" className="flex-row items-center gap-3">
+          {image ? (
+            <Image source={{ uri: image }} style={{ width: 52, height: 52, borderRadius: 14 }} contentFit="cover" />
+          ) : (
+            <Box className="h-[52px] w-[52px] items-center justify-center rounded-input bg-primary-soft">
+              <GIcon as={Glyph} size="lg" className="text-primary" />
+            </Box>
+          )}
+          <VStack className="min-w-0 flex-1">
+            <Highlight text={title} query={query} className="font-sans-bold text-[15px]" />
+            <Text numberOfLines={1} className="text-xs text-muted">
+              {sub}
+            </Text>
+          </VStack>
+          <Badge className="bg-cream">
+            <BadgeText className="text-muted">{tag}</BadgeText>
+          </Badge>
+        </Card>
+      </Pressable>
+    </MotionView>
+  );
+}
+
+/** `value`, once it has stopped changing for `ms`. */
+function useDebounced<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return settled;
 }

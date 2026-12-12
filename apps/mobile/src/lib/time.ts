@@ -21,3 +21,10 @@ export const whenLabel = (ms: number) => new Date(ms).toLocaleString('en-PH', { 
 /** Every half hour from `from` up to (not including) `to`, as "HH:MM". */
 export const halfHours = (from: number, to: number) =>
   Array.from({ length: (to - from) * 2 }, (_, i) => `${String(from + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+/** A future Manila wall-clock time within the ride pilot booking window. */
+export function manilaPickupAt(day: string, time: string, now = Date.now()) {
+  if (day !== manilaToday(now) && day !== manilaToday(now + 86_400_000)) return null;
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  const at = Date.parse(`${day}T${time}:00+08:00`);
+  return at > now ? at : null;
+}

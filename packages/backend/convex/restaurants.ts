@@ -7,7 +7,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
-import { canBrowseService, tenantBySlug } from "./lib/tenant";
+import { canBrowseService, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { requireInTown } from "./lib/town";
@@ -136,7 +136,7 @@ export const list = query({
 
 /** One approved restaurant and its menu (unavailable dishes are shown as such, never orderable). */
 export const get = query({
-  args: { tenantSlug: v.string(), restaurantId: v.string() },
+  args: { tenantSlug: v.string(), restaurantId: v.string(), onDate: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
     if (!(await canBrowseService(ctx, tenant, "restaurants"))) return null;
@@ -146,6 +146,9 @@ export const get = query({
     return {
       _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
       phone: r.phone, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
+      eventMaxDaysAhead: r.acceptsEvents && args.onDate
+        ? (await settingsInForce(ctx, tenant, args.onDate)).config.restaurants.eventMaxDaysAhead
+        : null,
       menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
     };
   },

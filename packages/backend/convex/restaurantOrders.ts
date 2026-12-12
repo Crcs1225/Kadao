@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, customerMayCancel, DEFAULT_FULFILLMENT, inServiceArea, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, customerMayCancel, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -50,12 +50,27 @@ async function orderCode(ctx: QueryCtx, tenantId: Id<"tenants">) {
 }
 
 
+/** The rider's last position for an order, or null. */
+export async function riderPoint(ctx: QueryCtx, orderId: Id<"restaurantOrders">) {
+  const row = await ctx.db.query("liveRiderLocations").withIndex("by_orderId", (q) => q.eq("orderId", orderId)).unique();
+  return row ? { lat: row.lat, lng: row.lng, at: row.at } : null;
+}
+
+/** The delivery ended or was called off: forget where the rider was. */
+async function clearRiderPoint(ctx: MutationCtx, orderId: Id<"restaurantOrders">) {
+  const row = await ctx.db.query("liveRiderLocations").withIndex("by_orderId", (q) => q.eq("orderId", orderId)).unique();
+  if (row) await ctx.db.delete("liveRiderLocations", row._id);
+}
+
+/** The server accepts a ping this often at most; the rider page sends every LOCATION_SEND.minMs, less network slack. */
+const RIDER_PING_MIN_MS = LOCATION_SEND.minMs - 5_000;
+
 async function riderView(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
   if (!o.riderId) return null;
   const rider = await ctx.db.get("restaurantRiders", o.riderId);
   if (!rider) return null;
   // The location is shared only while the order is on its way; the app decides whether it is fresh.
-  const live = o.status === "out_for_delivery" && o.riderLocation ? o.riderLocation : null;
+  const live = o.status === "out_for_delivery" ? await riderPoint(ctx, o._id) : null;
   return { ...(await presentRider(ctx, rider)), location: live };
 }
 
@@ -265,6 +280,7 @@ export const settleAbandoned = internalMutation({
     if (o.status === "confirmed" || o.status === "preparing" || o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") {
       await refundInFull(ctx, o.chargeId);
       await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", declineReason: "Fulfillment was not confirmed before the deadline. You were refunded in full.", riderToken: undefined, riderLocation: undefined });
+      await clearRiderPoint(ctx, o._id);
       const customer = { to: o.touristId, title: "Pre-order refunded", body: `Fulfillment of ${o.code} was not confirmed, so your payment was refunded in full.` };
       const restaurant = await ctx.db.get("restaurants", o.restaurantId);
       if (!restaurant) await notifyBooking(ctx, o.tenantId, customer.to, customer.title, customer.body);
@@ -425,6 +441,7 @@ export const cancelByRestaurant = mutation({
     if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
     const refund = await refundInFull(ctx, o.chargeId);
     await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled", declineReason: reason, riderToken: undefined, riderLocation: undefined });
+    await clearRiderPoint(ctx, o._id);
     await partnerLetDown(ctx, { tenantId: o.tenantId, partner: { kind: "restaurant", id: r._id }, name: r.name, type: "cancelled", booking: `restaurantOrders:${o._id}`, notices: [
       { to: o.touristId, title: "The restaurant cancelled your order", body: `${r.name} cancelled order ${o.code}: ${reason} ${refundSentence(refund)}` },
     ] });
@@ -448,6 +465,7 @@ export const complete = mutation({
       // The delivery is over: the rider's link stops working and the last position is dropped.
       riderToken: undefined, riderLocation: undefined,
     });
+    await clearRiderPoint(ctx, o._id);
     const done = { dine_in: "Enjoy your meal", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment ?? "dine_in"];
     await notifyBooking(ctx, o.tenantId, o.touristId, args.outcome === "served" ? `${done}: ${o.code}` : `Order ${o.code} marked no-show`, args.outcome === "served" ? `Thank you for ordering from ${r.name} on Kadao.` : `${r.name} marked order ${o.code} as not collected. The meal stays paid; ask the restaurant if this is a mistake.`);
     return null;
@@ -480,12 +498,12 @@ export const riderJob = query({
     return {
       code: o.code, restaurant: r?.name ?? "Restaurant", address: o.deliveryAddress ?? "", pin: o.deliveryPin ?? null, customer: guest?.name.split(" ")[0] ?? "Guest",
       items: o.items.map((i) => ({ name: i.name, qty: i.qty })), note: o.note, rider: rider ? rider.name : null,
-      lastPing: o.riderLocation?.at ?? null,
+      lastPing: (await riderPoint(ctx, o._id))?.at ?? null,
     };
   },
 });
 
-/** The rider's phone shares its GPS position while delivering. At most one update every 5 seconds per order. */
+/** The rider's phone shares its GPS position while delivering (see LOCATION_SEND for how often). */
 export const riderPing = mutation({
   args: { token: v.string(), lat: v.number(), lng: v.number() },
   returns: v.object({ ok: v.boolean() }),
@@ -495,8 +513,10 @@ export const riderPing = mutation({
     // Pangasinan and the provinces around it: anything else is a bad reading or a spoofed call.
     if (!inServiceArea(lat, lng)) throw new ConvexError({ code: "invalid_location" });
     const now = Date.now();
-    if (o.riderLocation && now - o.riderLocation.at < 5000) return { ok: true };
-    await ctx.db.patch("restaurantOrders", o._id, { riderLocation: { lat, lng, at: now } });
+    const current = await ctx.db.query("liveRiderLocations").withIndex("by_orderId", (q) => q.eq("orderId", o._id)).unique();
+    if (current && now - current.at < RIDER_PING_MIN_MS) return { ok: true };
+    if (current) await ctx.db.patch("liveRiderLocations", current._id, { lat, lng, at: now });
+    else await ctx.db.insert("liveRiderLocations", { orderId: o._id, lat, lng, at: now });
     return { ok: true };
   },
 });

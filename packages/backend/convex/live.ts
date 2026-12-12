@@ -1,8 +1,10 @@
+import { estimateDriveMinutes } from "@kadao/core";
 import { v } from "convex/values";
 
 import { query } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
 import { localDate } from "./lib/time";
+import { riderPoint } from "./restaurantOrders";
 
 /**
  * The tourist's live view: everything happening now, with the points to draw on one map.
@@ -26,12 +28,15 @@ export const mine = query({
         const live = status === "offering" ? null : await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).unique();
         const driver = b.driverId ? await ctx.db.get("drivers", b.driverId) : null;
         const driverProfile = driver ? await ctx.db.get("profiles", driver.profileId) : null;
+        const driverPoint = live && live.driverId === b.driverId ? { lat: live.lat, lng: live.lng, at: live.updatedAt } : null;
+        const destination = status === "accepted" ? b.pickupLocation : b.dropoffLocation;
         rides.push({
           bookingId: b._id, kind: b.kind, status,
           headline: status === "offering" ? "Finding your driver" : status === "accepted" ? (live ? "Your driver is on the way" : "Your driver is confirmed") : `On the way to ${b.dropoffName ?? "your destination"}`,
           pickupName: b.pickup, dropoffName: b.dropoffName ?? null, tripCode: status === "accepted" ? b.tripCode : null,
           pickup: b.pickupLocation ?? null, dropoff: b.dropoffLocation ?? null,
-          driver: live && live.driverId === b.driverId ? { lat: live.lat, lng: live.lng, at: live.updatedAt } : null,
+          driver: driverPoint,
+          etaMinutes: driverPoint && destination ? estimateDriveMinutes(driverPoint, destination) : null,
           driverName: driverProfile ? driverProfile.name.split(/\s+/)[0] : null, plate: driver?.plate ?? null, vehicle: driver?.vehicleDescription ?? null,
         });
       }
@@ -45,10 +50,13 @@ export const mine = query({
       const r = await ctx.db.get("restaurants", o.restaurantId);
       if (o.status === "out_for_delivery") {
         const rider = o.riderId ? await ctx.db.get("restaurantRiders", o.riderId) : null;
+        const point = await riderPoint(ctx, o._id);
         deliveries.push({
           orderId: o._id, code: o.code, restaurant: r?.name ?? "Restaurant", address: o.deliveryAddress ?? "", pin: o.deliveryPin ?? null,
           riderName: rider?.name ?? null, plate: rider?.plate ?? null, riderPhone: rider?.phone ?? null,
-          rider: o.riderLocation ?? null,
+          vehicle: rider?.vehicle ?? null,
+          rider: point,
+          etaMinutes: point && o.deliveryPin ? estimateDriveMinutes(point, o.deliveryPin) : null,
         });
       } else if (o.date === today || o.status === "cooking" || o.status === "ready") {
         kitchen.push({ orderId: o._id, code: o.code, restaurant: r?.name ?? "Restaurant", status: o.status, fulfillment: o.fulfillment ?? "dine_in", time: o.time });

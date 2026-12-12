@@ -45,6 +45,10 @@ describe("restaurant services: pickup, delivery and events", () => {
     await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
     const charge = await t.run(async (ctx) => (await ctx.db.get("gatewayCharges", (await ctx.db.get("restaurantOrders", orderId))!.chargeId!))!);
     expect(charge).toMatchObject({ businessShare: k.item.price + 5000, kadaoFee: 1000 });
+    expect(await tourist.query(api.receipts.get, { kind: "order", transactionId: orderId })).toMatchObject({
+      title: "Food order receipt", amount: o.quote.total, reference: charge.reference,
+      lines: expect.arrayContaining([{ label: "Delivery fee", value: 5000 }]),
+    });
   });
 
   it("takes pre-orders only while the restaurant is open, once the owner set weekly hours", async () => {
@@ -137,12 +141,19 @@ describe("order phases the customer follows", () => {
     await expect(t.mutation(api.restaurantOrders.riderPing, { token, lat: 40.7, lng: -74 })).rejects.toThrow(/invalid_location/);
     await t.mutation(api.restaurantOrders.riderPing, { token, lat: 16.39, lng: 119.89 });
     expect((await tourist.query(api.restaurantOrders.get, { orderId })).rider).toMatchObject({ name: rider.name, plate: rider.plate, location: { lat: 16.39, lng: 119.89 } });
+    // A ping lives in its own row, never on the order (so it does not re-run every order list).
+    const orderBefore = await t.run((ctx) => ctx.db.get("restaurantOrders", orderId));
+    expect(orderBefore?.riderLocation).toBeUndefined();
+    // A second ping right away is accepted but not stored (server throttle).
+    await t.mutation(api.restaurantOrders.riderPing, { token, lat: 16.4, lng: 119.9 });
+    expect((await tourist.query(api.restaurantOrders.get, { orderId })).rider?.location).toMatchObject({ lat: 16.39, lng: 119.89 });
     expect(await t.query(api.restaurantOrders.riderJob, { token: "0".repeat(36) })).toBeNull();
     await expect(owner.mutation(api.restaurantOrders.advance, { orderId })).rejects.toThrow(/invalid_order_step/);
     await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" });
     const done = await tourist.query(api.restaurantOrders.get, { orderId });
     expect(done.status).toBe("served");
     expect(done.rider?.location).toBeNull();
+    expect(await t.run((ctx) => ctx.db.query("liveRiderLocations").collect())).toEqual([]);
     // The rider's link stops working once delivered.
     expect(await t.query(api.restaurantOrders.riderJob, { token })).toBeNull();
     expect(Object.keys(done.phaseAt).sort()).toEqual(["confirmed", "cooking", "out_for_delivery", "preparing", "ready", "served"]);

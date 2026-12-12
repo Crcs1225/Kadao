@@ -6,6 +6,28 @@ export const launchService = v.union(v.literal("rides"), v.literal("stays"), v.l
 const closed = v.object({ by: v.union(v.literal("partner"), v.literal("no_answer"), v.literal("no_payment")), reason: v.optional(v.string()) });
 
 export const serviceAvailability = v.object({ rides: v.boolean(), stays: v.boolean(), restaurants: v.boolean(), guides: v.boolean(), tours: v.boolean() });
+export const spotCategory = v.union(v.literal("beach"), v.literal("falls"), v.literal("landmark"), v.literal("cave"), v.literal("town"));
+export const chatSubject = v.union(
+  v.object({ kind: v.literal("stay"), id: v.id("resortBookings") }),
+  v.object({ kind: v.literal("order"), id: v.id("restaurantOrders") }),
+  v.object({ kind: v.literal("event"), id: v.id("restaurantEvents") }),
+);
+export const chatReaction = v.union(v.literal("👍"), v.literal("❤️"), v.literal("🙏"));
+export const chatAttachment = v.object({
+  id: v.id("_storage"),
+  type: v.union(v.literal("photo"), v.literal("voice")),
+});
+export const mediaPurpose = v.union(
+  v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"),
+  v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper"),
+);
+export const travelInterest = v.union(
+  spotCategory,
+  v.literal("festivals"), v.literal("food"), v.literal("markets"), v.literal("museums"),
+  v.literal("heritage"), v.literal("hiking"), v.literal("island_hopping"), v.literal("snorkeling"),
+  v.literal("surfing"), v.literal("wildlife"), v.literal("road_trips"), v.literal("nightlife"),
+  v.literal("wellness"), v.literal("family"), v.literal("arts"),
+);
 
 /**
  * Every table carries `tenantId` (a municipality). Money is integer centavos (v.number()).
@@ -200,7 +222,7 @@ export default defineSchema({
     name: v.string(),
     tagline: v.string(),
     description: v.string(),
-    category: v.union(v.literal("beach"), v.literal("falls"), v.literal("landmark"), v.literal("cave"), v.literal("town")),
+    category: spotCategory,
     /** Key of a photo bundled in the mobile app (apps/mobile/assets/spots). */
     photoKey: v.string(),
     rating: v.number(),
@@ -211,6 +233,17 @@ export default defineSchema({
     lat: v.number(),
     lng: v.number(),
   }).index("by_tenantId_and_slug", ["tenantId", "slug"]),
+
+  /**
+   * A delivery rider's live position, one row per order while it is on its way. Kept apart from the
+   * order so a GPS ping re-runs only the screens that draw the map, not every order list.
+   */
+  liveRiderLocations: defineTable({
+    orderId: v.id("restaurantOrders"),
+    lat: v.number(),
+    lng: v.number(),
+    at: v.number(),
+  }).index("by_orderId", ["orderId"]).index("by_at", ["at"]),
 
   liveTripLocations: defineTable({
     bookingId: v.id("bookings"),
@@ -313,6 +346,8 @@ export default defineSchema({
     /** Optional personal details the person manages on their account page (shown only to them and to admins). */
     photoId: v.optional(v.id("_storage")),
     birthday: v.optional(v.string()),
+    onboardingPending: v.optional(v.boolean()),
+    travelInterests: v.optional(v.array(travelInterest)),
     address: v.optional(v.object({ street: v.string(), city: v.string(), province: v.string() })),
     emergencyContact: v.optional(v.object({ name: v.string(), relationship: v.string(), phone: v.string() })),
     /** Where notices are emailed when the sign-in is a username: confirmed with a code (email.ts). */
@@ -548,7 +583,8 @@ export default defineSchema({
   })
     .index("by_clientEventId", ["clientEventId"])
     .index("by_tenantId_and_driverId_and_type_and_occurredAt", ["tenantId", "driverId", "type", "occurredAt"])
-    .index("by_bookingId", ["bookingId"]),
+    .index("by_bookingId", ["bookingId"])
+    .index("by_bookingId_and_type", ["bookingId", "type"]),
 
   tours: defineTable({
     tenantId: v.id("tenants"),
@@ -730,6 +766,7 @@ export default defineSchema({
     refund: v.optional(v.object({ toMethod: v.number(), toCredit: v.number(), at: v.number() })),
   })
     .index("by_bookingId", ["bookingId"])
+    .index("by_bookingId_and_status", ["bookingId", "status"])
     .index("by_tenantId", ["tenantId"])
     .index("by_tenantId_and_status", ["tenantId", "status"]),
 
@@ -994,6 +1031,7 @@ export default defineSchema({
     /** Delivery: the restaurant's rider, the secret link the rider opens to share GPS, and the last position. */
     riderId: v.optional(v.id("restaurantRiders")),
     riderToken: v.optional(v.string()),
+    /** Deprecated: the rider's position now lives in `liveRiderLocations` (a ping no longer rewrites the order). */
     riderLocation: v.optional(v.object({ lat: v.number(), lng: v.number(), at: v.number() })),
     /** When each phase started (ms), for the customer's live order tracker. */
     phaseAt: v.optional(v.object({
@@ -1067,7 +1105,7 @@ export default defineSchema({
   mediaUploads: defineTable({
     storageId: v.id("_storage"),
     profileId: v.id("profiles"),
-    purpose: v.union(v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper")),
+    purpose: mediaPurpose,
     expiresAt: v.number(),
   }).index("by_storageId", ["storageId"]).index("by_profileId", ["profileId"]).index("by_expiresAt", ["expiresAt"]),
 
@@ -1150,7 +1188,7 @@ export default defineSchema({
     threadKey: v.string(),
     profileId: v.id("profiles"),
     readAt: v.number(),
-  }).index("by_threadKey_and_profileId", ["threadKey", "profileId"]),
+  }).index("by_threadKey_and_profileId", ["threadKey", "profileId"]).index("by_profileId_and_readAt", ["profileId", "readAt"]),
 
   /** A chat someone reported: only then can staff read it (logged in the audit log). */
   chatReports: defineTable({
@@ -1350,6 +1388,18 @@ export default defineSchema({
     card: rateCard,
     publishedBy: v.id("profiles"),
   }).index("by_tenantId_and_version", ["tenantId", "version"]),
+  accountRequests: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    topic: v.string(),
+    details: v.string(),
+    status: v.union(v.literal("open"), v.literal("resolved")),
+    response: v.optional(v.string()),
+    submittedAt: v.number(),
+  })
+    .index("by_profileId", ["profileId"])
+    .index("by_tenantId_and_status_and_submittedAt", ["tenantId", "status", "submittedAt"]),
+
 
   /** Append-only audit log. */
   auditLog: defineTable({

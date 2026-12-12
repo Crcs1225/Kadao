@@ -1,4 +1,4 @@
-import { TRIP_LABEL, charterCancellation, driverLateAt, formatPesoExact, inServiceArea, quoteRide, type VehicleType } from "@kadao/core";
+import { TRIP_LABEL, charterCancellation, driverLateAt, formatPesoExact, inServiceArea, quoteRide, shouldStoreRidePoint, type VehicleType } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -645,8 +645,7 @@ export const get = query({
     const report = await ctx.db.query("reports").withIndex("by_bookingId_and_reporterId", (q) => q.eq("bookingId", booking._id).eq("reporterId", booking.touristId)).first();
     const payment = await ctx.db
       .query("payments")
-      .withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id))
-      .filter((q) => q.eq(q.field("status"), "paid"))
+      .withIndex("by_bookingId_and_status", (q) => q.eq("bookingId", booking._id).eq("status", "paid"))
       .first();
     return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null, returnLeg: returnLeg ? await present(ctx, returnLeg) : null,
       /** A driver served (or let down) this booking and the tourist has not reported it yet. */
@@ -685,8 +684,7 @@ export const updateLiveLocation = mutation({
     if (sessionId !== undefined && !/^[a-z0-9-]{8,80}$/.test(sessionId)) throw new ConvexError({ code: "invalid_location_session" });
     const current = await livePointFor(ctx, bookingId);
     const updatedAt = Date.now();
-    if (current && ((current.sessionId === sessionId && updatedAt - current.updatedAt < 4_000) ||
-        (sessionId === undefined && current.sessionId !== undefined && updatedAt - current.updatedAt < 45_000))) return null;
+    if (!shouldStoreRidePoint(current, sessionId, { lat, lng }, updatedAt)) return null;
     if (current) await ctx.db.patch("liveTripLocations", current._id, { driverId: driver._id, lat, lng, updatedAt, sessionId });
     else await ctx.db.insert("liveTripLocations", { bookingId, driverId: driver._id, lat, lng, updatedAt, ...(sessionId === undefined ? {} : { sessionId }) });
     return null;
@@ -736,8 +734,7 @@ export const shareMyLocation = mutation({
     if (sessionId !== undefined && !/^[a-z0-9-]{8,80}$/.test(sessionId)) throw new ConvexError({ code: "invalid_location_session" });
     const current = await touristPointFor(ctx, bookingId);
     const updatedAt = Date.now();
-    if (current && ((current.sessionId === sessionId && updatedAt - current.updatedAt < 4_000) ||
-        (sessionId === undefined && current.sessionId !== undefined && updatedAt - current.updatedAt < 45_000))) return null;
+    if (!shouldStoreRidePoint(current, sessionId, { lat, lng }, updatedAt)) return null;
     if (current) await ctx.db.patch("liveTouristLocations", current._id, { lat, lng, updatedAt, sessionId });
     else await ctx.db.insert("liveTouristLocations", { bookingId, profileId: me._id, lat, lng, updatedAt, ...(sessionId === undefined ? {} : { sessionId }) });
     return null;
@@ -781,7 +778,9 @@ export const purgeOldLiveLocations = internalMutation({
     for (const point of old) await ctx.db.delete("liveTripLocations", point._id);
     const oldPassengers = await ctx.db.query("liveTouristLocations").withIndex("by_updatedAt", (q) => q.lt("updatedAt", cutoff)).take(200);
     for (const point of oldPassengers) await ctx.db.delete("liveTouristLocations", point._id);
-    if (old.length === 200 || oldPassengers.length === 200) await ctx.scheduler.runAfter(0, internal.bookings.purgeOldLiveLocations, {});
+    const oldRiders = await ctx.db.query("liveRiderLocations").withIndex("by_at", (q) => q.lt("at", cutoff)).take(200);
+    for (const point of oldRiders) await ctx.db.delete("liveRiderLocations", point._id);
+    if (old.length === 200 || oldPassengers.length === 200 || oldRiders.length === 200) await ctx.scheduler.runAfter(0, internal.bookings.purgeOldLiveLocations, {});
     return null;
   },
 });

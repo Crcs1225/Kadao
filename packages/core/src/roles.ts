@@ -57,6 +57,8 @@ export type Permission =
   | "sales:view"
   /** Data console: browse any tenant table (sensitive fields masked; reveals are logged). */
   | "data:browse"
+  /** Invite people by email to a role, revoke invites and remove roles granted by an invite. */
+  | "user:invite"
   /** Data console: create, edit and delete reference data (destinations, terminals, tours, resorts, rooms, notifications). */
   | "data:edit"
   /** Draft Kadao's own fees. */

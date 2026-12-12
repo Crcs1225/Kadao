@@ -14,6 +14,8 @@ const SCREENS = [
   'features/updates/updates-screen.tsx', 'features/restaurants/cart-screen.tsx', 'features/restaurants/restaurant-screen.tsx', 'features/restaurants/restaurants-screen.tsx', 'features/dispatch/driver-account-screen.tsx', 'components/ui/forms.tsx', 'features/offline/start-screen.tsx', 'features/offline/trip-steps.tsx', 'features/offline/waiting-note.tsx', 'features/safety/sos-panel.tsx', 'features/safety/sos-screen.tsx', 'components/ui/date-picker.tsx', 'features/account/profile-photo.tsx', 'features/partners/partner-screen.tsx', 'features/partners/partner-form-screen.tsx', 'features/auth/password-field.tsx', 'features/auth/auth-header.tsx',
   'features/booking/fare-breakdown.tsx', 'features/booking/contact-buttons.tsx', 'features/booking/late-driver-card.tsx',
   'features/dispatch/countdown-ring.tsx', 'components/ui/bottom-nav.tsx', 'components/ui/status-screens.tsx', 'app/+not-found.tsx', 'features/auth/clerk-sign-in-screen.tsx',
+  'features/auth/welcome-screen.tsx', 'features/home/weather-card.tsx', 'features/home/getting-started.tsx', 'features/plan/trip-plan-screen.tsx', 'features/live/live-screen.tsx',
+  'features/maps/maplibre-live-map.tsx', 'features/maps/embedded-live-map.tsx', 'features/maps/live-map.native.tsx',
 ];
 
 describe('Filipino translations (R-12)', () => {

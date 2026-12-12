@@ -17,10 +17,14 @@ export function ServiceLaunchGate({ service, children }: { service: LaunchServic
     <Screen header={<Header title={SERVICE_LABELS[service]} onBack={() => router.back()} />}>
       {launch ? (
         <Card className="mx-4 mt-4 gap-2">
-          <Text weight="bold" className="text-lg">Coming soon</Text>
-          <Text className="text-sm text-muted">Check back when this service opens in Bolinao.</Text>
+          <Text weight="bold" className="text-lg">
+            Coming soon
+          </Text>
+          <Text className="text-sm text-muted">Check back soon: this service is not open in your area yet.</Text>
         </Card>
-      ) : <ActivityIndicator className="mt-8" accessibilityLabel="Checking service availability" />}
+      ) : (
+        <ActivityIndicator className="mt-8" accessibilityLabel="Checking service availability" />
+      )}
     </Screen>
   );
 }

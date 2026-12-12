@@ -1,7 +1,7 @@
 "use client";
 
-import { shouldSendLocation } from "@kadao/core";
 import { api } from "@kadao/backend/api";
+import { RIDE_LOCATION_UPLOAD_MS, shouldPublishRidePoint, type TripPoint } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
 import { Bike, LocateFixed, MapPin, Package } from "lucide-react";
 import { useParams } from "next/navigation";
@@ -24,7 +24,8 @@ export function RiderPage() {
   const [share, setShare] = useState<Share>("off");
   const [lastSent, setLastSent] = useState<number | null>(null);
   const watch = useRef<number | null>(null);
-  const sent = useRef<{ lat: number; lng: number; at: number } | null>(null);
+  const lastAttempt = useRef(0);
+  const lastPublished = useRef<(TripPoint & { at: number }) | null>(null);
 
   useEffect(() => () => {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
@@ -40,21 +41,31 @@ export function RiderPage() {
 
   function start() {
     if (!("geolocation" in navigator)) return setShare("error");
+    if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
+    lastAttempt.current = 0;
+    lastPublished.current = null;
     setShare("starting");
-    watch.current = navigator.geolocation.watchPosition(
+    const currentWatch = navigator.geolocation.watchPosition(
       (pos) => {
+        if (watch.current !== currentWatch) return;
         setShare("on");
         const point = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        // The phone reports every small move; send only real moves and a heartbeat (each send is a Convex call).
-        if (!shouldSendLocation(sent.current, point, Date.now())) return;
-        sent.current = { ...point, at: Date.now() };
+        const at = Date.now();
+        if (at - lastAttempt.current < RIDE_LOCATION_UPLOAD_MS || !shouldPublishRidePoint(lastPublished.current, point, at)) return;
+        lastAttempt.current = at;
         ping({ token, ...point })
-          .then((r) => { if (r.ok) setLastSent(pos.timestamp); })
-          .catch(() => setShare("error"));
+          .then((r) => {
+            if (r.ok && watch.current === currentWatch && lastAttempt.current === at) {
+              lastPublished.current = { ...point, at: Date.now() };
+              setLastSent(pos.timestamp);
+            }
+          })
+          .catch(() => { if (watch.current === currentWatch && lastAttempt.current === at) setShare("error"); });
       },
       (err) => setShare(err.code === err.PERMISSION_DENIED ? "denied" : "error"),
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
     );
+    watch.current = currentWatch;
   }
 
   function stop() {

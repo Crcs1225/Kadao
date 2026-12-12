@@ -1,10 +1,12 @@
 import { colors } from '@kadao/ui';
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { Children, Fragment, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { cn } from '@/lib/cn';
 
 import { Badge } from './controls';
+import { Card, Divider, Icon as GIcon, Pressable as GPressable } from './gluestack';
 import { Text } from './text';
 
 /** The website's palette, one color per service: rides blue, stays pink, food amber, tours green, guides lavender. */
@@ -40,13 +42,65 @@ export function RoundButton({ Icon, label, count = 0, onPress }: { Icon: LucideI
   );
 }
 
-/** A line in an Account page. */
-export function MenuRow({ Icon, label, tone = 'primary', hint, onPress }: { Icon: LucideIcon; label: string; tone?: Tone; hint?: string; onPress?: () => void }) {
+/** Settings-style group: a titled white card with hairlines between rows (gluestack Card + Divider). */
+export function MenuGroup({ title, children }: { title?: string; children: ReactNode }) {
+  const rows = Children.toArray(children).filter(Boolean);
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} disabled={!onPress} className="min-h-16 flex-row items-center gap-4 rounded-card border border-line bg-white px-4 active:opacity-80">
-      <IconTile Icon={Icon} tone={tone} size={40} />
-      <Text weight="semibold" className={cn('flex-1', tone === 'danger' && 'text-danger')}>{label}</Text>
-      {hint ? <Badge label={hint} tone="neutral" /> : <ChevronRight size={18} color={colors.faint} />}
-    </Pressable>
+    <View className="gap-2">
+      {title ? (
+        <Text weight="bold" accessibilityRole="header" className="px-1 text-xs uppercase tracking-wider text-muted">
+          {title}
+        </Text>
+      ) : null}
+      <Card className="gap-0 p-0">
+        {rows.map((row, i) => (
+          <Fragment key={i}>
+            {i > 0 ? <Divider className="ml-16" /> : null}
+            {row}
+          </Fragment>
+        ))}
+      </Card>
+    </View>
+  );
+}
+
+const NEUTRAL = { box: 'bg-cream', icon: colors.muted };
+
+/** One tappable row: coloured icon tile, label, optional hint, then a chevron or a badge ("Soon"). */
+export function MenuRow({
+  Icon,
+  label,
+  hint,
+  badge,
+  tone = 'neutral',
+  danger,
+  onPress,
+}: {
+  Icon: LucideIcon;
+  label: string;
+  hint?: string;
+  badge?: string;
+  tone?: Tone | 'neutral';
+  danger?: boolean;
+  onPress?: () => void;
+}) {
+  const t = danger ? TONE.danger : tone === 'neutral' ? NEUTRAL : TONE[tone];
+  return (
+    <GPressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole="button"
+      className="min-h-16 flex-row items-center gap-4 px-4 py-3 data-[active=true]:bg-cream">
+      <View className={cn('h-10 w-10 items-center justify-center rounded-input', t.box)}>
+        <Icon size={20} color={t.icon} />
+      </View>
+      <View className="min-w-0 flex-1">
+        <Text weight="semibold" className={cn('text-[15px]', danger && 'text-danger')}>
+          {label}
+        </Text>
+        {hint ? <Text className="text-xs text-muted">{hint}</Text> : null}
+      </View>
+      {badge ? <Badge label={badge} tone="neutral" /> : onPress ? <GIcon as={ChevronRight} size="md" className="text-faint" /> : null}
+    </GPressable>
   );
 }

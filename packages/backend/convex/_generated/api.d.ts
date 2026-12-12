@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as accountRequests from "../accountRequests.js";
 import type * as activity from "../activity.js";
 import type * as admin from "../admin.js";
 import type * as adminAnalytics from "../adminAnalytics.js";
@@ -77,6 +78,7 @@ import type * as opsWatch from "../opsWatch.js";
 import type * as partners from "../partners.js";
 import type * as payouts from "../payouts.js";
 import type * as push from "../push.js";
+import type * as receipts from "../receipts.js";
 import type * as refundTransfers from "../refundTransfers.js";
 import type * as refunds from "../refunds.js";
 import type * as reliability from "../reliability.js";
@@ -108,6 +110,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accountRequests: typeof accountRequests;
   activity: typeof activity;
   admin: typeof admin;
   adminAnalytics: typeof adminAnalytics;
@@ -177,6 +180,7 @@ declare const fullApi: ApiFromModules<{
   partners: typeof partners;
   payouts: typeof payouts;
   push: typeof push;
+  receipts: typeof receipts;
   refundTransfers: typeof refundTransfers;
   refunds: typeof refunds;
   reliability: typeof reliability;

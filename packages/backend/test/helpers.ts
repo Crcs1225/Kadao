@@ -68,5 +68,7 @@ export async function signUpTourist(t: TestBackend, email: string, password = "S
   if (done.status !== "complete") throw new Error(`confirm failed: ${JSON.stringify(done.userError)}`);
   const as = t.withIdentity(sessionIdentity(done.tokens));
   await as.mutation(api.me.ensureProfile, {});
+  await as.mutation(api.me.saveOnboardingBirthday, { birthday: "1995-06-15" });
+  await as.mutation(api.me.completeOnboarding, {});
   return as;
 }
