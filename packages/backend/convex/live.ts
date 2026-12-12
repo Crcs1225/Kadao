@@ -56,7 +56,9 @@ export const mine = query({
         deliveries.push({
           orderId: o._id, code: o.code, restaurant: r?.name ?? "Restaurant", address: o.deliveryAddress ?? "", pin: o.deliveryPin ?? null,
           riderName: rider?.name ?? null, plate: rider?.plate ?? null, riderPhone: rider?.phone ?? null,
+          vehicle: rider?.vehicle ?? null,
           rider: o.riderLocation ?? null,
+          etaMinutes: o.riderLocation && o.deliveryPin ? estimateDriveMinutes(o.riderLocation, o.deliveryPin) : null,
         });
       } else if (o.date === today || o.status === "cooking" || o.status === "ready") {
         kitchen.push({ orderId: o._id, code: o.code, restaurant: r?.name ?? "Restaurant", status: o.status, fulfillment: o.fulfillment ?? "dine_in", time: o.time });

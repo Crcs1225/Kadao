@@ -8,5 +8,10 @@ export function mapBounds(points: MapPoint[]): [number, number, number, number] 
   const positions = points.length ? points : [{ lng: BOLINAO_CENTER[0], lat: BOLINAO_CENTER[1] }];
   const lngs = positions.map((point) => point.lng);
   const lats = positions.map((point) => point.lat);
-  return [Math.min(...lngs) - 0.002, Math.min(...lats) - 0.002, Math.max(...lngs) + 0.002, Math.max(...lats) + 0.002];
+  const west = Math.min(...lngs);
+  const south = Math.min(...lats);
+  const east = Math.max(...lngs);
+  const north = Math.max(...lats);
+  const margin = Math.max(0.0015, Math.min(0.002, Math.max(east - west, north - south) * 0.12));
+  return [west - margin, south - margin, east + margin, north + margin];
 }

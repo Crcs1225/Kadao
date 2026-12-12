@@ -95,3 +95,18 @@ it("updates the passenger ETA as the driver approaches and switches to the drop-
   await driver.mutation(api.bookings.stopLiveLocation, { bookingId: booking._id, sessionId: "eta-test-latest" });
   expect((await ride()).etaMinutes).toBeNull();
 });
+
+it("provides a delivery ETA when the courier and the destination have coordinates", async () => {
+  const t = await seededBackend();
+  await t.mutation(internal.seed.liveShowcase, {});
+  const tourist = await signInAs(t, "tourist");
+  const args = { today: "2026-12-12" };
+  const delivery = (await tourist.query(api.live.mine, args)).deliveries.find((entry) => entry.code === "R-LIVE01")!;
+  expect(delivery.etaMinutes).toBeGreaterThan(1);
+  expect(delivery.vehicle).toBeTruthy();
+
+  await t.run((ctx) => ctx.db.patch("restaurantOrders", delivery.orderId, {
+    riderLocation: { ...delivery.pin!, at: Date.now() },
+  }));
+  expect((await tourist.query(api.live.mine, args)).deliveries.find((entry) => entry.orderId === delivery.orderId)?.etaMinutes).toBe(1);
+});

@@ -91,7 +91,13 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
           </Card>
         ) : null}
 
-        {booking.status === 'accepted' || booking.status === 'in_progress' ? <TripMap key={bookingId} bookingId={bookingId} role="passenger" /> : null}
+        {booking.status === 'accepted' || booking.status === 'in_progress' ? (
+          <>
+            <Button title="Open live map" variant="outline"
+              onPress={() => router.push({ pathname: '/tourist/live', params: { activity: bookingId } })} />
+            <TripMap key={bookingId} bookingId={bookingId} role="passenger" />
+          </>
+        ) : null}
 
         <Card className="items-center gap-1">
           <Label>Trip code — show this to your driver</Label>

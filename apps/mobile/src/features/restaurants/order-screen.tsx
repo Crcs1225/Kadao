@@ -2,6 +2,7 @@ import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
+import { router } from 'expo-router';
 import { Linking, ActivityIndicator, View } from 'react-native';
 import { useState } from 'react';
 
@@ -68,7 +69,10 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
             {o.phases.map((p, i) => (
               <Text key={p} weight={i === phaseIndex ? 'bold' : 'regular'} className={i <= phaseIndex ? 'text-ink' : 'text-faint'}>{i <= phaseIndex ? '● ' : '○ '}{STATUS[p] ?? p}</Text>
             ))}
-            {o.rider && o.status === 'out_for_delivery' ? <Text className="text-sm text-muted">Rider: {o.rider.name} · {o.rider.vehicle} {o.rider.plate}. See Live map.</Text> : null}
+            {o.status === 'out_for_delivery' ? (
+              <Button title="Track delivery" variant="outline"
+                onPress={() => router.push({ pathname: '/tourist/live', params: { activity: orderId } })} />
+            ) : null}
           </Card>
         ) : null}
 

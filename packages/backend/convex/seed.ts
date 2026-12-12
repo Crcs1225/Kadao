@@ -537,9 +537,10 @@ export const liveShowcase = internalMutation({
     const kubo = (await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(20)).find((r) => r.name === "Kubo sa Dagat")!;
     const rider = (await ctx.db.query("restaurantRiders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", kubo._id)).first())!;
     const riderPoint = { lat: 16.3601, lng: 119.8452, at: now };
+    const deliveryPin = { lat: 16.35603, lng: 119.81321 };
     const existing = (await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", tourist._id)).take(50)).find((o) => o.code === "R-LIVE01");
     if (existing) {
-      await ctx.db.patch("restaurantOrders", existing._id, { status: "out_for_delivery", riderId: rider._id, riderLocation: riderPoint });
+      await ctx.db.patch("restaurantOrders", existing._id, { status: "out_for_delivery", riderId: rider._id, riderLocation: riderPoint, deliveryPin });
     } else {
       const dish = (await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", kubo._id)).take(20)).find((d) => d.name === "Inihaw na pusit")!;
       const fee = pesos(10);
@@ -551,7 +552,7 @@ export const liveShowcase = internalMutation({
         time: `${String(m.getUTCHours()).padStart(2, "0")}:${String(m.getUTCMinutes()).padStart(2, "0")}`, pax: 1, note: "",
         items: [{ menuItemId: dish._id, name: dish.name, price: dish.price, qty: 1 }],
         quote: { itemsTotal: dish.price, deliveryFee, bookingFee: fee, total: dish.price + deliveryFee + fee },
-        fulfillment: "delivery", deliveryAddress: "Puerto del Sol Resort, Patar", status: "out_for_delivery", code: "R-LIVE01",
+        fulfillment: "delivery", deliveryAddress: "Puerto del Sol Resort, Patar", deliveryPin, status: "out_for_delivery", code: "R-LIVE01",
         riderId: rider._id, riderToken: "0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b", riderLocation: riderPoint,
         phaseAt: { confirmed: now - 40 * 60_000, preparing: now - 30 * 60_000, cooking: now - 20 * 60_000, ready: now - 8 * 60_000, out_for_delivery: now - 5 * 60_000 },
       });
