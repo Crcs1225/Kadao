@@ -37,7 +37,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   if (!booking || credit === undefined) {
     return (
       <Screen header={<Header title={t("Checkout")} />}>
-        <LoadingState label="Preparing checkout…" />
+        <LoadingState label={t('Preparing checkout…')} />
       </Screen>
     );
   }

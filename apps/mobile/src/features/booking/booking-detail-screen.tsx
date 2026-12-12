@@ -72,7 +72,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
   if (!booking) {
     return (
       <Screen header={<Header title={t("Booking Status")} />}>
-        <LoadingState label="Loading your booking…" />
+        <LoadingState label={t('Loading your booking…')} />
       </Screen>
     );
   }
@@ -152,7 +152,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
       <View className="gap-5 px-6">
         {justPaid ? (
           <SuccessHero
-            title="Payment received!"
+            title={t('Payment received!')}
             body={status === 'scheduled' ? 'Your ride is booked. We’ll find a driver at your pickup time.' : 'We’re finding your driver now.'}
             code={booking.tripCode}
             codeLabel="Trip code"
@@ -204,7 +204,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
 
         {live ? (
           <>
-            <Button title="Open live map" variant="outline" icon={<Icon as={MapPin} size="sm" className="text-primary" />}
+            <Button title={t('Open live map')} variant="outline" icon={<Icon as={MapPin} size="sm" className="text-primary" />}
               onPress={() => router.push({ pathname: '/tourist/live', params: { activity: bookingId } })} />
             <TripMap key={bookingId} bookingId={bookingId} role="passenger" />
           </>
