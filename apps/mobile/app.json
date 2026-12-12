@@ -84,6 +84,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "692ef286-6c40-4699-a08a-bcf9df8f04a6"
+      }
+    },
+    "owner": "mdcme"
   }
 }

@@ -234,7 +234,7 @@ export function WelcomeScreen() {
     if (finishing.current) return;
     finishing.current = true;
     await rememberSeen().catch(() => undefined);
-    router.replace(mode === 'signUp' ? { pathname: '/sign-in', params: { start: 'signUp' } } : '/sign-in');
+    router.replace(mode === 'signUp' ? '/sign-up' : '/sign-in');
   }
 
   return (
