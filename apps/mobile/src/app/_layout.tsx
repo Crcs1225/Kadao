@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { GluestackUIProvider } from '@/components/ui/gluestack/provider';
 // Defines the driver's background location task at load (expo-task-manager needs it in global scope).
 import '@/features/dispatch/driver-tracking';
 import { ErrorScreen, OfflineBanner } from '@/components/ui';
@@ -52,6 +53,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <GluestackUIProvider>
       <LanguageProvider>
       <ConnectionDoctor />
       <BackendProvider>
@@ -64,6 +66,7 @@ export default function RootLayout() {
         <OfflineBanner />
       </BackendProvider>
       </LanguageProvider>
+      </GluestackUIProvider>
     </SafeAreaProvider>
   );
 }

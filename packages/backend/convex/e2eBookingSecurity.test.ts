@@ -67,7 +67,13 @@ describe("end to end: a stay at a resort", () => {
     // A failed payment leaves nothing behind; then it is paid exactly once.
     expect(await tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: stayId, method: "gcash", simulateFailure: true })).toEqual({ status: "failed" });
     expect(await chargesFor(t, stayId)).toHaveLength(0);
+    expect(await tourist.query(api.receipts.get, { kind: "stay", transactionId: stayId })).toBeNull();
     await tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: stayId, method: "maya" });
+    const stayCharge = (await chargeFor(t, stayId))!;
+    expect(await tourist.query(api.receipts.get, { kind: "stay", transactionId: stayId })).toMatchObject({
+      title: "Stay deposit receipt", amount: stayCharge.charged + stayCharge.creditApplied, reference: stayCharge.reference,
+    });
+    expect(await stranger.query(api.receipts.get, { kind: "stay", transactionId: stayId })).toBeNull();
     await expect(tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: stayId, method: "maya" })).rejects.toThrow(/already_paid/);
     expect(await chargesFor(t, stayId)).toHaveLength(1);
     expect(await chargeFor(t, stayId)).toMatchObject({ status: "held" });

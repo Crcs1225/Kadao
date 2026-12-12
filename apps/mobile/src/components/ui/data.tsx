@@ -1,14 +1,14 @@
 import { colors } from '@kadao/ui';
 import { Image } from 'expo-image';
-import { Star } from 'lucide-react-native';
-import { useState } from 'react';
+import { Inbox, Star, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 
 import { Button } from './controls';
-import { BeachScene } from './illustrations';
+import { Avatar as GAvatar, AvatarFallbackText, Icon as GIcon } from './gluestack';
+import { enterStep, MotionView } from './motion';
 import { Text } from './text';
 
 export function RatingPill({ value, count, glass }: { value: number; count?: number; glass?: boolean }) {
@@ -24,34 +24,42 @@ export function RatingPill({ value, count, glass }: { value: number; count?: num
   );
 }
 
-/** The person's photo, or their initials when there is none or it does not load. */
-export function Avatar({ name, photoUrl, size = 48 }: { name: string; photoUrl?: string | null; size?: number }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const initials = name
-    .split(' ')
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-  if (photoUrl && photoUrl !== failed) return <Image source={{ uri: photoUrl }} accessibilityLabel={name} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" transition={150} onError={() => setFailed(photoUrl)} />;
+/** Initials in a soft circle (gluestack Avatar). */
+export function Avatar({ name, size = 48, photoUrl }: { name: string; size?: number; photoUrl?: string | null }) {
   return (
-    <View className="items-center justify-center rounded-full bg-accent/30" style={{ width: size, height: size }}>
-      <Text weight="bold" className="text-primary" style={{ fontSize: size * 0.36 }}>
-        {initials}
-      </Text>
-    </View>
+    <GAvatar className="border-2 border-white shadow-soft" style={{ width: size, height: size }}>
+      <AvatarFallbackText style={{ fontSize: size * 0.34 }}>{name}</AvatarFallbackText>
+      {photoUrl ? <Image source={{ uri: photoUrl }} contentFit="cover" style={{ position: 'absolute', width: size - 4, height: size - 4, borderRadius: size / 2 }} /> : null}
+    </GAvatar>
   );
 }
 
-export function EmptyState({ title, body, action, onAction }: { title: string; body?: string; action?: string; onAction?: () => void }) {
+/** Empty list: icon in a soft circle, title, line of help and an optional action. */
+export function EmptyState({
+  title,
+  body,
+  Icon = Inbox,
+  action,
+  onAction,
+}: {
+  title: string;
+  body?: string;
+  Icon?: LucideIcon;
+  /** A button: its title (with `onAction`), or both together. */
+  action?: string | { title: string; onPress: () => void };
+  onAction?: () => void;
+}) {
+  const button = typeof action === 'string' ? (onAction ? { title: action, onPress: onAction } : null) : action ?? null;
   return (
-    <View className="items-center px-10 py-10">
-      <BeachScene />
-      <Text weight="bold" className="mt-4 text-center text-lg">
+    <MotionView entering={enterStep(1)} className="items-center px-8 py-12">
+      <View className="h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-primary-soft shadow-soft">
+        <GIcon as={Icon} className="h-8 w-8 text-primary" />
+      </View>
+      <Text weight="bold" className="mt-4 text-center text-base">
         {title}
       </Text>
-      {body ? <Text className="mt-2 text-center text-sm text-muted">{body}</Text> : null}
-      {action ? <Button title={action} className="mt-5" onPress={onAction} /> : null}
-    </View>
+      {body ? <Text className="mt-1.5 text-center text-sm leading-5 text-muted">{body}</Text> : null}
+      {button ? <Button title={button.title} variant="outline" className="mt-5 self-stretch" onPress={button.onPress} /> : null}
+    </MotionView>
   );
 }

@@ -208,6 +208,36 @@ export const unread = query({
   },
 });
 
+/** Recent conversations for the signed-in person, including previously read chats. */
+export const inbox = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireProfile(ctx);
+    const [reads, notices] = await Promise.all([
+      ctx.db.query("chatReads").withIndex("by_profileId_and_readAt", (q) => q.eq("profileId", me._id)).order("desc").take(30),
+      ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(80),
+    ]);
+    const keys = new Set(reads.map((read) => read.threadKey));
+    for (const notice of notices) if (notice.chat) keys.add(threadKey(notice.chat));
+    const rows = await Promise.all([...keys].slice(0, 40).map(async (key) => {
+      const [kind, id] = key.split(":");
+      if (!id || (kind !== "ride" && kind !== "stay" && kind !== "order" && kind !== "event")) return null;
+      const found = await findMyChat(ctx, { kind, id }, 0);
+      if (!found) return null;
+      const { chat, side, thread } = found;
+      const latest = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).order("desc").first();
+      if (!latest) return null;
+      const counterpart = side === "tourist" ? chat.other : chat.tourist;
+      const readAt = await lastReadAt(ctx, key, me._id);
+      return {
+        id: key, subject: thread, name: counterpart?.name ?? "Conversation", context: chat.title,
+        preview: latest.body, unread: latest.senderId !== me._id && latest._creationTime > readAt, at: latest._creationTime,
+      };
+    }));
+    return rows.filter((row) => row !== null).sort((a, b) => b.at - a.at);
+  },
+});
+
 export const send = mutation({
   args: { thread: chatThreadArg, body: v.string() },
   returns: v.id("chatMessages"),

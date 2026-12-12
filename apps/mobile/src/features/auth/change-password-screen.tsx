@@ -1,16 +1,16 @@
 import { useUser } from '@clerk/expo';
 import { api } from '@kadao/backend/api';
-import { colors } from '@kadao/ui';
 import { useConvexAuth, useMutation } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { CheckCircle2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, ErrorText, Header, Screen, Text } from '@/components/ui';
+import { Button, Card, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { useProfile } from '@/lib/session';
 
+import { AuthLayout, AuthNotice, FormError } from './auth-hero';
 import { PasswordInput, PasswordStrength, useNewPassword } from './password-field';
 import { describeAuthError } from './auth-errors';
 import { clerkErrorText } from './clerk-errors';
@@ -52,7 +52,10 @@ function PasswordForm({ change, needsCurrent = true }: { change: Change; needsCu
   const { isLoading, isAuthenticated } = useConvexAuth();
   const [current, setCurrent] = useState('');
   const profile = useProfile();
-  const pw = useNewPassword({ username: profile?.username, name: profile?.name });
+  const pw = useNewPassword({
+    username: profile?.username,
+    name: profile?.name,
+  });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
@@ -65,35 +68,48 @@ function PasswordForm({ change, needsCurrent = true }: { change: Change; needsCu
     if (pw.password === current) return setError('Choose a password different from the current one.');
     setError(null);
     setPending(true);
-    const problem = await change(current, pw.password);
-    setPending(false);
-    if (problem) setError(problem);
-    else setDone(true);
+    try {
+      const message = await change(current, pw.password);
+      if (message) setError(message);
+      else setDone(true);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
-    <Screen header={<Header title="Change password" />}>
-      <View className="px-6">
+    <AuthLayout back eyebrow="Account security" title="Change password">
+      <View>
         {done ? (
-          <Card className="items-center gap-3">
-            <CheckCircle2 size={36} color={colors.success} />
-            <Text weight="bold" className="text-lg">
-              Password changed
-            </Text>
-            <Text className="text-center text-sm text-muted">Other phones signed in to this account were signed out.</Text>
-            <Button title="Done" className="self-stretch" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
-          </Card>
+          <AuthNotice
+            icon={CheckCircle2}
+            tone="success"
+            title="Password changed"
+            message="Other phones signed in to this account were signed out."
+            action={{
+              title: 'Done',
+              onPress: () => (router.canGoBack() ? router.back() : router.replace('/')),
+            }}
+          />
         ) : (
           <Card className="gap-3">
             {needsCurrent ? <PasswordInput placeholder="Current password" autoComplete="current-password" value={current} onChangeText={setCurrent} /> : <Text className="text-sm text-muted">You sign in with Google. Add a password to also sign in with your email.</Text>}
             <PasswordInput placeholder="New password" autoComplete="new-password" value={pw.password} onChangeText={pw.setPassword} />
-            <PasswordInput placeholder="Repeat new password" autoComplete="new-password" value={pw.confirm} onChangeText={pw.setConfirm} onSubmitEditing={() => void submit()} />
+            <PasswordInput
+              placeholder="Repeat new password"
+              autoComplete="new-password"
+              value={pw.confirm}
+              onChangeText={pw.setConfirm}
+              onSubmitEditing={() => void submit()}
+            />
             {pw.password.length > 0 ? <PasswordStrength check={pw.check} confirm={{ value: pw.confirm, matches: pw.matches }} /> : null}
-            <ErrorText>{error}</ErrorText>
-            <Button title="Change password" loading={pending} disabled={(needsCurrent && !current) || !pw.ready} onPress={() => void submit()} />
+            <FormError message={error} />
+            <Button title="Change password" loading={pending} disabled={!current || !pw.ready} onPress={() => void submit()} />
           </Card>
         )}
       </View>
-    </Screen>
+    </AuthLayout>
   );
 }

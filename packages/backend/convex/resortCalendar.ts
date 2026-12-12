@@ -5,6 +5,7 @@ import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
+import { requirePermission } from "./lib/auth";
 import { isStayDate, MAX_CLOSE_NIGHTS, nextStayDate, roomClosuresBetween, stayAvailability } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
 import { ownResort } from "./lib/stays";
@@ -30,7 +31,10 @@ const span = (from: string, until: string) => Math.round((Date.parse(`${until}T0
 export const month = query({
   args: { from: v.string(), until: v.string() },
   handler: async (ctx, { from, until }) => {
-    const { resort } = await ownResort(ctx);
+    const me = await requirePermission(ctx, "resort:manage_listing");
+    // No place linked yet: an empty calendar (the screens say so), not an error page.
+    const resort = await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", me._id)).first();
+    if (!resort) return [];
     if (!isStayDate(from) || !isStayDate(until) || span(from, until) < 1 || span(from, until) > MAX_CALENDAR_DAYS) throw new ConvexError({ code: "invalid_dates" });
     const rooms = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).take(50);
     const requested = await ctx.db.query("resortBookings").withIndex("by_resortId_and_status", (q) => q.eq("resortId", resort._id).eq("status", "requested")).take(200);

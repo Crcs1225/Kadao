@@ -82,7 +82,7 @@ apps/*  ──►  packages/backend (generated api types)  ──►  packages/c
 - **Money:** integer centavos everywhere.
 - **IDs:** Convex `Id<"table">`; short human trip codes (`BLN-4K7Q`).
 - **i18n:** English first; Filipino planned.
-- **Observability:** Convex logs and insights; Sentry in mobile and web; never log personal data.
+- **Observability:** Convex logs and insights, plus the Super Admin Platform Health page. Sentry for mobile and web is an optional follow-up. Never log personal data.
 
 ## Decisions
 

@@ -8,4 +8,8 @@ export type LiveMapProps = {
   direction?: TripPoint[];
   /** Keep this point in the middle until the person moves the map. */
   follow?: TripPoint | null;
+  /** Re-frame every time a pin moves, so the map zooms in as a driver nears the stop (until the person moves the map). */
+  fitAll?: boolean;
+  /** Map height in points. */
+  height?: number;
 };

@@ -17,6 +17,17 @@ function ageOn(birthday: string, today: string) {
   return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
 }
 
+export function birthdayProblem(birthday: string, today: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return "invalid_birthday";
+  const date = new Date(birthday);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== birthday || birthday > today) {
+    return "invalid_birthday";
+  }
+  const age = ageOn(birthday, today);
+  if (age < 13) return "underage";
+  return age > 120 ? "invalid_birthday" : null;
+}
+
 const blankToNull = <T extends Record<string, string>>(o: T | null) => (o && Object.values(o).some((x) => x.trim()) ? o : null);
 
 type PersonalDetails = ObjectType<typeof personalDetailsFields>;
@@ -28,12 +39,7 @@ export function validatePersonalDetails(args: Partial<PersonalDetails>, today: s
   const phone = args.phone === undefined ? undefined : cleanPhone(args.phone);
   if (phone && !PH_MOBILE.test(phone)) problems.push("phone");
   const birthday = args.birthday?.trim() || null;
-  if (birthday) {
-    const date = new Date(birthday);
-    const valid = /^\d{4}-\d{2}-\d{2}$/.test(birthday) && !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === birthday;
-    const age = ageOn(birthday, today);
-    if (!valid || age < 13 || age > 120) problems.push("birthday");
-  }
+  if (birthday && birthdayProblem(birthday, today)) problems.push("birthday");
   const address = blankToNull(args.address ?? null);
   if (address && (address.street.trim().length > 160 || address.city.trim().length < 2 || address.city.trim().length > 80 || address.province.trim().length < 2 || address.province.trim().length > 80)) problems.push("address");
   const contact = blankToNull(args.emergencyContact ?? null);

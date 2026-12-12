@@ -13,6 +13,7 @@ import { Logo } from "@/features/site/site-nav";
 import { homeForRole } from "@/lib/consoles";
 import { CartButton } from "@/features/restaurants/cart-button";
 import { PageLoading } from "@/components/ui/loading";
+import { OnboardingGate } from "@/features/tourist/onboarding-gate";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -109,6 +110,8 @@ export function TouristShell({ children }: { children: React.ReactNode }) {
               Go to your area
             </Link>
           </div>
+        ) : profile.onboardingPending ? (
+          <OnboardingGate birthdaySaved={profile.onboardingBirthdaySaved} />
         ) : (
           <div className="mx-auto w-full max-w-[88rem]">{children}</div>
         )}
