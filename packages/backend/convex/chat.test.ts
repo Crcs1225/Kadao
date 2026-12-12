@@ -39,7 +39,7 @@ async function acceptedRide(t: Backend, tourist: Client, driver: Client) {
   await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
   const thread = { kind: "ride" as const, id: bookingId };
   // Before a driver accepts, there is nobody to talk to.
-  expect((await tourist.query(api.chat.thread, { thread, now: Date.now() })).open).toBe(false);
+  expect((await tourist.query(api.chat.thread, { thread, now: Date.now() }))!.open).toBe(false);
   const offer = (await driver.query(api.dispatch.driverHome, { onDate: today() })).offer!;
   await driver.mutation(api.dispatch.respond, { offerId: offer.offerId, accept: true });
   return { bookingId, thread };
@@ -54,7 +54,7 @@ describe("booking chat", () => {
 
     await tourist.mutation(api.chat.send, { thread, body: "  I'm at the gate with a blue bag  " });
     await tourist.mutation(api.chat.send, { thread, body: "Next to the store" });
-    const seen = await driver.query(api.chat.thread, { thread, now: Date.now() });
+    const seen = (await driver.query(api.chat.thread, { thread, now: Date.now() }))!;
     expect(seen).toMatchObject({ open: true, withRole: "tourist" });
     expect(seen.messages.map((m) => [m.mine, m.body])).toEqual([[false, "I'm at the gate with a blue bag"], [false, "Next to the store"]]);
     expect(await driver.query(api.chat.unread, { thread })).toBe(2);
@@ -66,11 +66,11 @@ describe("booking chat", () => {
     await driver.mutation(api.chat.markThreadRead, { thread });
     expect(await driver.query(api.chat.unread, { thread })).toBe(0);
     await driver.mutation(api.chat.send, { thread, body: "Coming, 5 minutes" });
-    expect((await tourist.query(api.chat.thread, { thread, now: Date.now() })).messages.at(-1)).toMatchObject({ mine: false, body: "Coming, 5 minutes" });
+    expect((await tourist.query(api.chat.thread, { thread, now: Date.now() }))!.messages.at(-1)).toMatchObject({ mine: false, body: "Coming, 5 minutes" });
 
     // Someone else's booking stays private.
     const other = await signInAs(t, "driver02");
-    await expect(other.query(api.chat.thread, { thread, now: Date.now() })).rejects.toThrow(/chat_not_found/);
+    expect(await other.query(api.chat.thread, { thread, now: Date.now() })).toBeNull();
     await expect(other.mutation(api.chat.send, { thread, body: "hi" })).rejects.toThrow(/chat_not_found/);
     // Empty or too long messages are refused.
     await expect(tourist.mutation(api.chat.send, { thread, body: "   " })).rejects.toThrow(/invalid_chat_message/);
@@ -84,7 +84,7 @@ describe("booking chat", () => {
     const { bookingId, thread } = await acceptedRide(t, tourist, driver);
     await tourist.mutation(api.chat.send, { thread, body: "See you" });
     await t.run((ctx) => ctx.db.patch("bookings", bookingId as Id<"bookings">, { status: "cancelled" }));
-    const view = await tourist.query(api.chat.thread, { thread, now: Date.now() });
+    const view = (await tourist.query(api.chat.thread, { thread, now: Date.now() }))!;
     expect(view.open).toBe(false);
     expect(view.messages).toHaveLength(1);
     await expect(tourist.mutation(api.chat.send, { thread, body: "Hello?" })).rejects.toThrow(/chat_closed/);
@@ -116,15 +116,19 @@ describe("booking chat", () => {
 
     const stay = { kind: "stay" as const, id: stayId };
     await tourist.mutation(api.chat.send, { thread: stay, body: "Can we check in early?" });
-    const resortView = await resort.query(api.chat.thread, { thread: stay, now: Date.now() });
+    const resortView = (await resort.query(api.chat.thread, { thread: stay, now: Date.now() }))!;
     expect(resortView.messages[0]).toMatchObject({ mine: false, body: "Can we check in early?" });
     await resort.mutation(api.chat.send, { thread: stay, body: "Yes, from 11 AM" });
 
     const order = { kind: "order" as const, id: orderId };
     await tourist.mutation(api.chat.send, { thread: order, body: "No onions please" });
-    expect((await restaurant.query(api.chat.thread, { thread: order, now: Date.now() })).withName).toBeTruthy();
+    expect((await restaurant.query(api.chat.thread, { thread: order, now: Date.now() }))!.withName).toBeTruthy();
     // The resort owner is not part of the restaurant order.
-    await expect(resort.query(api.chat.thread, { thread: order, now: Date.now() })).rejects.toThrow(/chat_not_found/);
+    expect(await resort.query(api.chat.thread, { thread: order, now: Date.now() })).toBeNull();
+    // An unpaid order never reached the restaurant, so its chat is closed.
+    await t.run((ctx) => ctx.db.patch("restaurantOrders", orderId, { status: "pending_payment" }));
+    expect((await tourist.query(api.chat.thread, { thread: order, now: Date.now() }))!.open).toBe(false);
+    await expect(tourist.mutation(api.chat.send, { thread: order, body: "Hello?" })).rejects.toThrow(/chat_closed/);
   });
 
   it("lets staff read a chat only once it is reported, and logs each look", async () => {

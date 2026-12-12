@@ -68,6 +68,7 @@ export function ChatPanel({ thread, onClose }: { thread: ChatThread; onClose?: (
   }, [last, markRead, thread]);
 
   if (chat === undefined) return <p className="text-sm text-muted">Loading chat…</p>;
+  if (chat === null) return <p role="status" className="text-sm text-muted">This chat is unavailable.</p>;
 
   async function submit(event: React.FormEvent | null, quick?: string) {
     event?.preventDefault();

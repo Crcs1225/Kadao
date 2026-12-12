@@ -55,6 +55,13 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
   if (chat === undefined) {
     return <Screen header={<Header title="Chat" />}><Loading /></Screen>;
   }
+  if (chat === null) {
+    return (
+      <Screen header={<Header title="Chat" />}>
+        <Text className="px-6 py-10 text-center text-sm text-muted">This chat is unavailable. It may belong to another account, or the booking no longer exists.</Text>
+      </Screen>
+    );
+  }
 
   async function submit(body: string) {
     const message = body.trim();
