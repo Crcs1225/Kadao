@@ -19,7 +19,27 @@ export function tripTrackingLeg(
 }
 
 
-export const RIDE_LOCATION_FRESH_MS = 45_000;
+export const RIDE_LOCATION_UPLOAD_MS = 30_000;
+export const RIDE_LOCATION_HEARTBEAT_MS = 120_000;
+export const RIDE_LOCATION_FRESH_MS = 180_000;
+const RIDE_LOCATION_MOVE_METERS = 40;
+
+export function tripDistanceKm(from: TripPoint, to: TripPoint) {
+  const radians = Math.PI / 180;
+  const latDelta = (to.lat - from.lat) * radians;
+  const lngDelta = (to.lng - from.lng) * radians;
+  const a = Math.sin(latDelta / 2) ** 2 +
+    Math.cos(from.lat * radians) * Math.cos(to.lat * radians) * Math.sin(lngDelta / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, a)));
+}
+
+/** Upload a useful change, or refresh the timestamp periodically while stopped. */
+export function shouldPublishRidePoint(previous: (TripPoint & { at: number }) | null, next: TripPoint, now: number) {
+  if (!previous) return true;
+  const elapsed = now - previous.at;
+  return elapsed >= RIDE_LOCATION_HEARTBEAT_MS ||
+    (elapsed >= RIDE_LOCATION_UPLOAD_MS && tripDistanceKm(previous, next) * 1_000 >= RIDE_LOCATION_MOVE_METERS);
+}
 
 export function freshRidePoint<T extends TripPoint>(point: T | null | undefined, observedAt: number | undefined, now: number): T | null {
   return point && observedAt !== undefined && now - observedAt < RIDE_LOCATION_FRESH_MS ? point : null;

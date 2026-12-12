@@ -70,3 +70,28 @@ it("stopping an older sharing session preserves the latest driver and passenger 
   expect(await tourist.query(api.bookings.tripMap, { bookingId })).toMatchObject({ driver: null });
   expect(await driver.query(api.bookings.driverTripMap, { bookingId })).toMatchObject({ passenger: null });
 });
+
+it("updates the passenger ETA as the driver approaches and switches to the drop-off after pickup", async () => {
+  const t = await seededBackend();
+  await t.mutation(internal.seed.touristDashboardExamples, {});
+  const tourist = await signInAs(t, "tourist");
+  const driver = await signInAs(t, "driver01");
+  const booking = (await tourist.query(api.bookings.mine, {})).find((trip) => trip.tripCode === "BLN-WL8T")!;
+  const ride = async () => (await tourist.query(api.live.mine, { today: "2026-12-12" }))
+    .rides.find((entry) => entry.bookingId === booking._id)!;
+  expect((await ride()).etaMinutes).toBeNull();
+
+  await driver.mutation(api.bookings.updateLiveLocation, { bookingId: booking._id, sessionId: "eta-test-first", lat: 16.35, lng: 119.89 });
+  const firstEta = (await ride()).etaMinutes!;
+  const pickup = (await ride()).pickup!;
+  await driver.mutation(api.bookings.updateLiveLocation, { bookingId: booking._id, sessionId: "eta-test-first", ...pickup });
+  expect((await ride()).etaMinutes).toBe(firstEta);
+  await driver.mutation(api.bookings.updateLiveLocation, { bookingId: booking._id, sessionId: "eta-test-latest", ...pickup });
+  expect((await ride()).etaMinutes).toBe(1);
+  expect(firstEta).toBeGreaterThan(1);
+
+  await t.run((ctx) => ctx.db.patch("bookings", booking._id, { status: "in_progress" }));
+  expect((await ride()).etaMinutes).toBeGreaterThan(1);
+  await driver.mutation(api.bookings.stopLiveLocation, { bookingId: booking._id, sessionId: "eta-test-latest" });
+  expect((await ride()).etaMinutes).toBeNull();
+});

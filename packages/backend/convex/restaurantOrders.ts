@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, inServiceArea, customerCanCancelOrder, openAt, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, inServiceArea, customerCanCancelOrder, openAt, DEFAULT_FULFILLMENT, menuItemOrderable, nextOrderPhase, offersFulfillment, orderPhases, quoteRestaurantOrder, shouldPublishRidePoint } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -457,7 +457,7 @@ export const riderPing = mutation({
     // Pangasinan and the provinces around it: anything else is a bad reading or a spoofed call.
     if (!inServiceArea(lat, lng)) throw new ConvexError({ code: "invalid_location" });
     const now = Date.now();
-    if (o.riderLocation && now - o.riderLocation.at < 5000) return { ok: true };
+    if (!shouldPublishRidePoint(o.riderLocation ?? null, { lat, lng }, now)) return { ok: true };
     await ctx.db.patch("restaurantOrders", o._id, { riderLocation: { lat, lng, at: now } });
     return { ok: true };
   },

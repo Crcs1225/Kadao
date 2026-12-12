@@ -1,7 +1,14 @@
+import { tripDistanceKm, type TripPoint } from "@kadao/core";
 import { v } from "convex/values";
 
 import { query } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
+
+function estimateDriveMinutes(from: TripPoint, to: TripPoint) {
+  // An effective speed for a rough straight-line estimate. This does not use traffic or road routing.
+  const effectiveKmPerHour = 18;
+  return Math.max(1, Math.ceil(tripDistanceKm(from, to) / effectiveKmPerHour * 60));
+}
 
 /**
  * The tourist's live view: everything happening now, with the points to draw on one map.
@@ -24,12 +31,15 @@ export const mine = query({
         const live = status === "offering" ? null : await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).unique();
         const driver = b.driverId ? await ctx.db.get("drivers", b.driverId) : null;
         const driverProfile = driver ? await ctx.db.get("profiles", driver.profileId) : null;
+        const driverPoint = live && live.driverId === b.driverId ? { lat: live.lat, lng: live.lng, at: live.updatedAt } : null;
+        const destination = status === "accepted" ? b.pickupLocation : b.dropoffLocation;
         rides.push({
           bookingId: b._id, kind: b.kind, status,
           headline: status === "offering" ? "Finding your driver" : status === "accepted" ? "Your driver is on the way" : `On the way to ${b.dropoffName ?? "your destination"}`,
           pickupName: b.pickup, dropoffName: b.dropoffName ?? null, tripCode: status === "accepted" ? b.tripCode : null,
           pickup: b.pickupLocation ?? null, dropoff: b.dropoffLocation ?? null,
-          driver: live && live.driverId === b.driverId ? { lat: live.lat, lng: live.lng, at: live.updatedAt } : null,
+          driver: driverPoint,
+          etaMinutes: driverPoint && destination ? estimateDriveMinutes(driverPoint, destination) : null,
           driverName: driverProfile ? driverProfile.name.split(/\s+/)[0] : null, plate: driver?.plate ?? null, vehicle: driver?.vehicleDescription ?? null,
         });
       }
