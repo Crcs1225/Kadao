@@ -226,7 +226,7 @@ export const cancellations = query({
     const result = await ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "cancelled")).order("desc").paginate(args.paginationOpts);
     const page = [];
     for (const b of result.page) {
-      const payment = await ctx.db.query("payments").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).filter((q) => q.eq(q.field("status"), "paid")).first();
+      const payment = await ctx.db.query("payments").withIndex("by_bookingId_and_status", (q) => q.eq("bookingId", b._id).eq("status", "paid")).first();
       if (!payment) continue; // never paid: nothing to refund
       const p = await ctx.db.get("profiles", b.touristId);
       const tour = b.tourId ? await ctx.db.get("tours", b.tourId) : null;

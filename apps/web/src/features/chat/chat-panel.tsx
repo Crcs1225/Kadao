@@ -1,5 +1,6 @@
 "use client";
 
+import { chatQuickReplies, chatWriterRole } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
@@ -68,15 +69,15 @@ export function ChatPanel({ thread, onClose }: { thread: ChatThread; onClose?: (
 
   if (chat === undefined) return <p className="text-sm text-muted">Loading chat…</p>;
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    const body = text.trim();
+  async function submit(event: React.FormEvent | null, quick?: string) {
+    event?.preventDefault();
+    const body = (quick ?? text).trim();
     if (!body || sending) return;
     setSending(true);
     setError(null);
     try {
       await send({ thread, body });
-      setText("");
+      if (quick === undefined) setText("");
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -119,6 +120,14 @@ export function ChatPanel({ thread, onClose }: { thread: ChatThread; onClose?: (
       </ol>
       {chat.open ? (
         <form onSubmit={(e) => void submit(e)} className="space-y-2 border-t border-line p-3">
+          <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Quick replies">
+            {chatQuickReplies(thread.kind, chatWriterRole(thread.kind, chat.withRole)).map((reply) => (
+              <button key={reply} type="button" disabled={sending} onClick={() => void submit(null, reply)}
+                className="min-h-9 shrink-0 rounded-full border border-line bg-cream px-3 text-xs font-semibold text-ink hover:bg-primary/10 disabled:opacity-50">
+                {reply}
+              </button>
+            ))}
+          </div>
           {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
           <div className="flex items-end gap-2">
             <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} rows={1} aria-label="Message" placeholder="Message"
