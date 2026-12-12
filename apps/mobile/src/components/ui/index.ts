@@ -17,4 +17,3 @@ export * from './status-screens';
 export * from './text';
 export * from './wave-header';
 export { Icon, Spinner, Switch } from './gluestack';
-export { Stepper } from './forms';

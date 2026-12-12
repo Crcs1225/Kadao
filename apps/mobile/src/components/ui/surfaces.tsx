@@ -3,7 +3,7 @@ import { BlurView } from 'expo-blur';
 import { Image, type ImageSource } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Check, ChevronLeft, Minus, Plus, type LucideIcon } from 'lucide-react-native';
+import { Check, ChevronLeft, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -305,45 +305,6 @@ export function OptionRow({
         {selected ? <Icon as={Check} size="xs" className="text-white" /> : null}
       </View>
     </Pressable>
-  );
-}
-
-/** − value + control for nights, people and dish counts. */
-export function Stepper({
-  value,
-  onChange,
-  min = 0,
-  max = 99,
-  label,
-}: {
-  value: number;
-  onChange: (n: number) => void;
-  min?: number;
-  max?: number;
-  label: string;
-}) {
-  return (
-    <View className="flex-row items-center gap-1 rounded-full border border-line bg-white p-1">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Fewer ${label}`}
-        disabled={value <= min}
-        onPress={() => onChange(Math.max(min, value - 1))}
-        className={cn('h-9 w-9 items-center justify-center rounded-full bg-cream data-[active=true]:scale-90', value <= min && 'opacity-40')}>
-        <Icon as={Minus} size="sm" className="text-ink" />
-      </Pressable>
-      <Text weight="extrabold" className="min-w-8 text-center text-base" accessibilityLabel={`${value} ${label}`}>
-        {value}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`More ${label}`}
-        disabled={value >= max}
-        onPress={() => onChange(Math.min(max, value + 1))}
-        className={cn('h-9 w-9 items-center justify-center rounded-full bg-primary data-[active=true]:scale-90', value >= max && 'opacity-40')}>
-        <Icon as={Plus} size="sm" className="text-white" />
-      </Pressable>
-    </View>
   );
 }
 
