@@ -212,6 +212,17 @@ export default defineSchema({
     lng: v.number(),
   }).index("by_tenantId_and_slug", ["tenantId", "slug"]),
 
+  /**
+   * A delivery rider's live position, one row per order while it is on its way. Kept apart from the
+   * order so a GPS ping re-runs only the screens that draw the map, not every order list.
+   */
+  liveRiderLocations: defineTable({
+    orderId: v.id("restaurantOrders"),
+    lat: v.number(),
+    lng: v.number(),
+    at: v.number(),
+  }).index("by_orderId", ["orderId"]).index("by_at", ["at"]),
+
   liveTripLocations: defineTable({
     bookingId: v.id("bookings"),
     driverId: v.id("drivers"),
@@ -730,6 +741,7 @@ export default defineSchema({
     refund: v.optional(v.object({ toMethod: v.number(), toCredit: v.number(), at: v.number() })),
   })
     .index("by_bookingId", ["bookingId"])
+    .index("by_bookingId_and_status", ["bookingId", "status"])
     .index("by_tenantId", ["tenantId"])
     .index("by_tenantId_and_status", ["tenantId", "status"]),
 
@@ -994,6 +1006,7 @@ export default defineSchema({
     /** Delivery: the restaurant's rider, the secret link the rider opens to share GPS, and the last position. */
     riderId: v.optional(v.id("restaurantRiders")),
     riderToken: v.optional(v.string()),
+    /** Deprecated: the rider's position now lives in `liveRiderLocations` (a ping no longer rewrites the order). */
     riderLocation: v.optional(v.object({ lat: v.number(), lng: v.number(), at: v.number() })),
     /** When each phase started (ms), for the customer's live order tracker. */
     phaseAt: v.optional(v.object({

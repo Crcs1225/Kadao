@@ -645,8 +645,7 @@ export const get = query({
     const report = await ctx.db.query("reports").withIndex("by_bookingId_and_reporterId", (q) => q.eq("bookingId", booking._id).eq("reporterId", booking.touristId)).first();
     const payment = await ctx.db
       .query("payments")
-      .withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id))
-      .filter((q) => q.eq(q.field("status"), "paid"))
+      .withIndex("by_bookingId_and_status", (q) => q.eq("bookingId", booking._id).eq("status", "paid"))
       .first();
     return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null, returnLeg: returnLeg ? await present(ctx, returnLeg) : null,
       /** A driver served (or let down) this booking and the tourist has not reported it yet. */
@@ -781,7 +780,9 @@ export const purgeOldLiveLocations = internalMutation({
     for (const point of old) await ctx.db.delete("liveTripLocations", point._id);
     const oldPassengers = await ctx.db.query("liveTouristLocations").withIndex("by_updatedAt", (q) => q.lt("updatedAt", cutoff)).take(200);
     for (const point of oldPassengers) await ctx.db.delete("liveTouristLocations", point._id);
-    if (old.length === 200 || oldPassengers.length === 200) await ctx.scheduler.runAfter(0, internal.bookings.purgeOldLiveLocations, {});
+    const oldRiders = await ctx.db.query("liveRiderLocations").withIndex("by_at", (q) => q.lt("at", cutoff)).take(200);
+    for (const point of oldRiders) await ctx.db.delete("liveRiderLocations", point._id);
+    if (old.length === 200 || oldPassengers.length === 200 || oldRiders.length === 200) await ctx.scheduler.runAfter(0, internal.bookings.purgeOldLiveLocations, {});
     return null;
   },
 });

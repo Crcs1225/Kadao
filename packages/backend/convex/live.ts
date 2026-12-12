@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
 import { localDate } from "./lib/time";
+import { riderPoint } from "./restaurantOrders";
 
 /**
  * The tourist's live view: everything happening now, with the points to draw on one map.
@@ -48,7 +49,7 @@ export const mine = query({
         deliveries.push({
           orderId: o._id, code: o.code, restaurant: r?.name ?? "Restaurant", address: o.deliveryAddress ?? "", pin: o.deliveryPin ?? null,
           riderName: rider?.name ?? null, plate: rider?.plate ?? null, riderPhone: rider?.phone ?? null,
-          rider: o.riderLocation ?? null,
+          rider: await riderPoint(ctx, o._id),
         });
       } else if (o.date === today || o.status === "cooking" || o.status === "ready") {
         kitchen.push({ orderId: o._id, code: o.code, restaurant: r?.name ?? "Restaurant", status: o.status, fulfillment: o.fulfillment ?? "dine_in", time: o.time });

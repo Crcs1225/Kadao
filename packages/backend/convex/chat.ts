@@ -9,7 +9,7 @@ import { requirePermission, requireProfile } from "./lib/auth";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { chatThread } from "./schema";
-import { requireInTown } from "./lib/town";
+import { inTown, requireInTown } from "./lib/town";
 
 /**
  * Booking chat (decided 2026-12-09). Each chat belongs to one booking and has two people: the tourist
@@ -32,6 +32,25 @@ const MAX_PER_MINUTE = 10;
 const ALERT_QUIET_MS = 5 * 60_000;
 
 export const threadKey = (t: ChatThread) => `${t.kind}:${t.id}`;
+
+/**
+ * Public functions take the booking id as a plain string: it arrives from links and notifications, so a
+ * malformed id must answer "unavailable" instead of failing argument validation and crashing the screen.
+ */
+const chatThreadArg = v.object({
+  kind: v.union(v.literal("ride"), v.literal("stay"), v.literal("order"), v.literal("event")),
+  id: v.string(),
+});
+type ChatThreadArg = Infer<typeof chatThreadArg>;
+
+function parseThread(ctx: QueryCtx, t: ChatThreadArg): ChatThread | null {
+  switch (t.kind) {
+    case "ride": { const id = ctx.db.normalizeId("bookings", t.id); return id && { kind: "ride", id }; }
+    case "stay": { const id = ctx.db.normalizeId("resortBookings", t.id); return id && { kind: "stay", id }; }
+    case "order": { const id = ctx.db.normalizeId("restaurantOrders", t.id); return id && { kind: "order", id }; }
+    case "event": { const id = ctx.db.normalizeId("restaurantEvents", t.id); return id && { kind: "event", id }; }
+  }
+}
 
 /** Midnight that ends a Manila calendar day (YYYY-MM-DD), in ms. */
 const endOfManilaDay = (day: string) => Date.parse(`${day}T00:00:00+08:00`) + DAY;
@@ -93,7 +112,8 @@ async function resolve(ctx: QueryCtx, t: ChatThread, now: number): Promise<Resol
       const r = await ctx.db.get("restaurants", o.restaurantId);
       const touristProfile = await ctx.db.get("profiles", o.touristId);
       const owner = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
-      const active = !["declined", "expired", "cancelled"].includes(o.status);
+      // An unpaid order never reached the restaurant; a no-show is over.
+      const active = !["pending_payment", "declined", "expired", "cancelled", "no_show"].includes(o.status);
       const open = owner !== null && active && now < endOfManilaDay(o.date) + DAY;
       return {
         tenantId: o.tenantId, title: `${r?.name ?? "Restaurant"} · order ${o.code}`, bookingId: null,
@@ -122,15 +142,23 @@ async function resolve(ctx: QueryCtx, t: ChatThread, now: number): Promise<Resol
   }
 }
 
-/** The chat and which side the signed-in person is on; throws unless they are one of its two people. */
-async function myChat(ctx: QueryCtx, t: ChatThread, now: number) {
+/** The chat and which side the signed-in person is on, or null unless they are one of its two people. */
+async function findMyChat(ctx: QueryCtx, raw: ChatThreadArg, now: number) {
   const me = await requireProfile(ctx);
   if (me.suspended) throw new ConvexError({ code: "forbidden" });
-  const chat = await resolve(ctx, t, now);
-  requireInTown(chat, me, "chat_not_found");
+  const thread = parseThread(ctx, raw);
+  if (!thread) return null;
+  const chat = await resolve(ctx, thread, now);
+  if (!inTown(chat, me)) return null;
   const side = chat.tourist.profileId === me._id ? "tourist" : chat.other?.profileId === me._id ? "other" : null;
-  if (!side) throw new ConvexError({ code: "chat_not_found" });
-  return { me, chat, side } as const;
+  return side ? { me, chat, side, thread } as const : null;
+}
+
+/** Like findMyChat, for writes: refuses with chat_not_found. */
+async function myChat(ctx: QueryCtx, raw: ChatThreadArg, now: number) {
+  const found = await findMyChat(ctx, raw, now);
+  if (!found) throw new ConvexError({ code: "chat_not_found" });
+  return found;
 }
 
 async function lastReadAt(ctx: QueryCtx, key: string, profileId: Id<"profiles">) {
@@ -140,10 +168,13 @@ async function lastReadAt(ctx: QueryCtx, key: string, profileId: Id<"profiles">)
 
 /** The chat with its latest messages (oldest first). `now` is passed by the client so the result stays cacheable. */
 export const thread = query({
-  args: { thread: chatThread, now: v.number() },
+  args: { thread: chatThreadArg, now: v.number() },
   handler: async (ctx, args) => {
-    const { me, chat, side } = await myChat(ctx, args.thread, args.now);
-    const key = threadKey(args.thread);
+    // null: not this person's chat, or no such booking (the screen says "unavailable").
+    const found = await findMyChat(ctx, args.thread, args.now);
+    if (!found) return null;
+    const { me, chat, side, thread } = found;
+    const key = threadKey(thread);
     const recent = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).order("desc").take(SHOWN);
     const counterpart = side === "tourist" ? chat.other : chat.tourist;
     return {
@@ -160,31 +191,33 @@ export const thread = query({
 
 /** Unread messages in one chat for the signed-in person (for the chat button's badge). */
 export const unread = query({
-  args: { thread: chatThread },
+  args: { thread: chatThreadArg },
   handler: async (ctx, args) => {
     const me = await requireProfile(ctx);
-    const key = threadKey(args.thread);
+    const thread = parseThread(ctx, args.thread);
+    if (!thread) return 0;
+    const key = threadKey(thread);
     const readAt = await lastReadAt(ctx, key, me._id);
     const recent = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key).gt("_creationTime", readAt)).take(20);
     const theirs = recent.filter((m) => m.senderId !== me._id);
     if (theirs.length === 0) return 0;
     // Only the chat's own people get a count (no error: the button just shows no badge).
-    const chat = await resolve(ctx, args.thread, 0);
+    const chat = await resolve(ctx, thread, 0);
     if (!chat || (chat.tourist.profileId !== me._id && chat.other?.profileId !== me._id)) return 0;
     return theirs.length;
   },
 });
 
 export const send = mutation({
-  args: { thread: chatThread, body: v.string() },
+  args: { thread: chatThreadArg, body: v.string() },
   returns: v.id("chatMessages"),
   handler: async (ctx, args) => {
     const now = Date.now();
-    const { me, chat, side } = await myChat(ctx, args.thread, now);
+    const { me, chat, side, thread } = await myChat(ctx, args.thread, now);
     if (!chat.open) throw new ConvexError({ code: "chat_closed" });
     const body = args.body.trim();
     if (body.length === 0 || body.length > CHAT_MAX_LENGTH) throw new ConvexError({ code: "invalid_chat_message" });
-    const key = threadKey(args.thread);
+    const key = threadKey(thread);
     const recent = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key).gt("_creationTime", now - 60_000)).take(50);
     if (recent.filter((m) => m.senderId === me._id).length >= MAX_PER_MINUTE) throw new ConvexError({ code: "chat_too_fast" });
     const previous = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).order("desc").first();
@@ -198,7 +231,7 @@ export const send = mutation({
       await addNotification(ctx, {
         tenantId: chat.tenantId, profileId: to.profileId, type: "booking",
         title: `Message from ${from}`, body: body.length > 120 ? `${body.slice(0, 117)}…` : body,
-        bookingId: chat.bookingId, chat: args.thread,
+        bookingId: chat.bookingId, chat: thread,
       });
     }
     return id;
@@ -214,28 +247,28 @@ async function markRead(ctx: MutationCtx, key: string, profileId: Id<"profiles">
 
 /** Called when the chat is on screen and a new message arrives. */
 export const markThreadRead = mutation({
-  args: { thread: chatThread },
+  args: { thread: chatThreadArg },
   returns: v.null(),
   handler: async (ctx, args) => {
     const now = Date.now();
-    const { me } = await myChat(ctx, args.thread, now);
-    await markRead(ctx, threadKey(args.thread), me._id, now);
+    const { me, thread } = await myChat(ctx, args.thread, now);
+    await markRead(ctx, threadKey(thread), me._id, now);
     return null;
   },
 });
 
 /** Report a chat (harassment, a request to pay outside Kadao…): Kadao staff can then read it. */
 export const report = mutation({
-  args: { thread: chatThread, reason: v.string() },
+  args: { thread: chatThreadArg, reason: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { me, chat } = await myChat(ctx, args.thread, Date.now());
+    const { me, chat, thread } = await myChat(ctx, args.thread, Date.now());
     const reason = args.reason.trim();
     if (reason.length < 5 || reason.length > 500) throw new ConvexError({ code: "invalid_chat_report" });
-    const key = threadKey(args.thread);
+    const key = threadKey(thread);
     const open = await ctx.db.query("chatReports").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).take(20);
     if (open.some((r) => r.status === "open" && r.reporterId === me._id)) throw new ConvexError({ code: "chat_already_reported" });
-    const id = await ctx.db.insert("chatReports", { tenantId: chat.tenantId, thread: args.thread, threadKey: key, reporterId: me._id, reason, status: "open" });
+    const id = await ctx.db.insert("chatReports", { tenantId: chat.tenantId, thread, threadKey: key, reporterId: me._id, reason, status: "open" });
     await audit(ctx, { tenantId: chat.tenantId, actorId: me._id, action: "chat.report", entity: "chatReports", entityId: id, detail: key });
     await notifyActiveRoles(ctx, chat.tenantId, ["admin", "super_admin"], "Chat reported", `${chat.title}: ${reason.slice(0, 120)}`);
     return null;

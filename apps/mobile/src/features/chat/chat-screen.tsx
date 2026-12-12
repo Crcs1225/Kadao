@@ -1,5 +1,6 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
+import { chatQuickReplies, chatWriterRole } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Flag, Send } from 'lucide-react-native';
@@ -17,16 +18,6 @@ export type ChatThread =
   | { kind: 'event'; id: Id<'restaurantEvents'> };
 
 export const CHAT_KINDS = ['ride', 'stay', 'order', 'event'] as const;
-
-/** One-tap messages, by who is writing and what the chat is about. */
-function quickReplies(kind: ChatThread['kind'], meRole: 'tourist' | 'driver' | 'resort' | 'restaurant'): string[] {
-  if (meRole === 'driver') return ['I’m on my way', 'I’m at the pickup point', 'Running about 5 minutes late', 'Where exactly are you?'];
-  if (kind === 'ride') return ['I’m at the pickup point', 'Where are you now?', 'I’ll be there in 5 minutes', 'Thank you!'];
-  if (meRole === 'resort') return ['Your room is ready', 'Check-in is from 2 PM', 'See you soon!'];
-  if (meRole === 'restaurant') return ['Your order is ready', 'We’re preparing it now', 'See you soon!'];
-  if (kind === 'stay') return ['What time is check-in?', 'Is there parking?', 'We’ll arrive a bit late'];
-  return ['Is my order ready?', 'I’ll be there in 10 minutes', 'Thank you!'];
-}
 
 const timeOf = new Intl.DateTimeFormat('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
 const dayOf = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
@@ -64,6 +55,13 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
   if (chat === undefined) {
     return <Screen header={<Header title="Chat" />}><Loading /></Screen>;
   }
+  if (chat === null) {
+    return (
+      <Screen header={<Header title="Chat" />}>
+        <Text className="px-6 py-10 text-center text-sm text-muted">This chat is unavailable. It may belong to another account, or the booking no longer exists.</Text>
+      </Screen>
+    );
+  }
 
   async function submit(body: string) {
     const message = body.trim();
@@ -80,7 +78,7 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
     }
   }
 
-  const meRole = chat.withRole === 'tourist' ? (thread.kind === 'ride' ? 'driver' : thread.kind === 'stay' ? 'resort' : 'restaurant') : 'tourist';
+  const replies = chatQuickReplies(thread.kind, chatWriterRole(thread.kind, chat.withRole));
   const messages = [...chat.messages].reverse(); // newest first for the inverted list
   const reportButton = (
     <RoundButton Icon={Flag} label="Report this chat" onPress={() => setReporting((r) => !r)} />
@@ -121,7 +119,7 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
         {chat.open ? (
           <View className="gap-2 border-t border-line bg-white px-4 pb-6 pt-3">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-2">
-              {quickReplies(thread.kind, meRole).map((q) => <Chip key={q} label={q} selected={false} onPress={() => void submit(q)} />)}
+              {replies.map((q) => <Chip key={q} label={q} selected={false} onPress={() => void submit(q)} />)}
             </ScrollView>
             <ErrorText>{error}</ErrorText>
             <View className="flex-row items-end gap-2">

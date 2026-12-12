@@ -69,7 +69,7 @@ export const summary = query({
     const [open, resolved] = reports;
     const cancelled = bookings.slice(0, LIMIT).filter((booking) => booking.status === "cancelled");
     const cancellationPayments = await Promise.all(cancelled.map((booking) => ctx.db.query("payments")
-      .withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).filter((q) => q.eq(q.field("status"), "paid")).first()));
+      .withIndex("by_bookingId_and_status", (q) => q.eq("bookingId", booking._id).eq("status", "paid")).first()));
     const paidCancelled = cancellationPayments.filter(Boolean).length;
     const finished = trip.completed + paidCancelled + trip.no_show;
     const answered = responses.accepted + responses.declined;
