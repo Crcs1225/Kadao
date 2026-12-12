@@ -6,15 +6,15 @@ type Weight = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
 
 /** On native every Plus Jakarta Sans weight is its own font family, so weight is a prop, not `font-bold`. */
 const FONT: Record<Weight, string> = {
-  regular: 'font-sans',
-  medium: 'font-sans-medium',
-  semibold: 'font-sans-semibold',
-  bold: 'font-sans-bold',
-  extrabold: 'font-sans-extrabold',
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semibold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
+  extrabold: 'PlusJakartaSans_800ExtraBold',
 };
 
-export function Text({ weight = 'regular', className, ...props }: TextProps & { weight?: Weight; className?: string }) {
-  return <RNText {...props} className={cn('text-ink', FONT[weight], className)} />;
+export function Text({ weight = 'regular', className, style, ...props }: TextProps & { weight?: Weight; className?: string }) {
+  return <RNText {...props} className={cn('text-ink', className)} style={[{ fontFamily: FONT[weight] }, style]} />;
 }
 
 /** Uppercase UI label (design system: 600–700, tracking-wider). */

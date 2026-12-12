@@ -1,4 +1,4 @@
-import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
+import { Stack, router, type ErrorBoundaryProps } from 'expo-router';
 
 import { ErrorScreen } from '@/components/ui';
 import { RoleGate } from '@/features/auth/role-gate';

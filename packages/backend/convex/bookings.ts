@@ -1,4 +1,4 @@
-import { TRIP_LABEL, charterCancellation, driverLateAt, formatPesoExact, inServiceArea, quoteRide, type VehicleType } from "@kadao/core";
+import { TRIP_LABEL, charterCancellation, driverLateAt, formatPesoExact, inServiceArea, quoteRide, shouldStoreRidePoint, type VehicleType } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -684,8 +684,7 @@ export const updateLiveLocation = mutation({
     if (sessionId !== undefined && !/^[a-z0-9-]{8,80}$/.test(sessionId)) throw new ConvexError({ code: "invalid_location_session" });
     const current = await livePointFor(ctx, bookingId);
     const updatedAt = Date.now();
-    if (current && ((current.sessionId === sessionId && updatedAt - current.updatedAt < 4_000) ||
-        (sessionId === undefined && current.sessionId !== undefined && updatedAt - current.updatedAt < 45_000))) return null;
+    if (!shouldStoreRidePoint(current, sessionId, { lat, lng }, updatedAt)) return null;
     if (current) await ctx.db.patch("liveTripLocations", current._id, { driverId: driver._id, lat, lng, updatedAt, sessionId });
     else await ctx.db.insert("liveTripLocations", { bookingId, driverId: driver._id, lat, lng, updatedAt, ...(sessionId === undefined ? {} : { sessionId }) });
     return null;
@@ -735,8 +734,7 @@ export const shareMyLocation = mutation({
     if (sessionId !== undefined && !/^[a-z0-9-]{8,80}$/.test(sessionId)) throw new ConvexError({ code: "invalid_location_session" });
     const current = await touristPointFor(ctx, bookingId);
     const updatedAt = Date.now();
-    if (current && ((current.sessionId === sessionId && updatedAt - current.updatedAt < 4_000) ||
-        (sessionId === undefined && current.sessionId !== undefined && updatedAt - current.updatedAt < 45_000))) return null;
+    if (!shouldStoreRidePoint(current, sessionId, { lat, lng }, updatedAt)) return null;
     if (current) await ctx.db.patch("liveTouristLocations", current._id, { lat, lng, updatedAt, sessionId });
     else await ctx.db.insert("liveTouristLocations", { bookingId, profileId: me._id, lat, lng, updatedAt, ...(sessionId === undefined ? {} : { sessionId }) });
     return null;

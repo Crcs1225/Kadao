@@ -3,11 +3,11 @@ import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
-import { Banknote, Lock } from 'lucide-react-native';
+import { Banknote, Lock, Receipt } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Header, Label, Loading, Screen, SelectRow, Text, TextButton } from '@/components/ui';
+import { Button, Card, enterStep, GlassCard, Header, Label, LoadingState, MotionView, Screen, SectionCard, SelectRow, Text, TextButton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
@@ -37,7 +37,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   if (!booking || credit === undefined) {
     return (
       <Screen header={<Header title={t("Checkout")} />}>
-        <Loading />
+        <LoadingState label={t('Preparing checkout…')} />
       </Screen>
     );
   }
@@ -56,7 +56,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   /** creditOnly: credit covers everything. If the credit is gone meanwhile, nothing is charged and the methods show. */
   function submit(simulateFailure = false, creditOnly = false) {
     if (!booking) return;
-    void runPay(() => pay({ bookingId, method, simulateFailure, creditOnly }), () => router.replace({ pathname: '/tourist/booking/[bookingId]', params: { bookingId } }));
+    void runPay(() => pay({ bookingId, method, simulateFailure, creditOnly }), () => router.replace({ pathname: '/tourist/booking/[bookingId]', params: { bookingId, paid: '1' } }));
   }
 
   const feeName = prepaid ? 'ride' : booking.kind === 'tour' ? 'service fee' : 'booking fee';
@@ -80,11 +80,24 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
           ) : null}
         </View>
       }>
-      <View className="gap-6 px-6">
-        <Card>
-          <Label className="mb-2">{t('Payment summary')} · {booking.destinationName}</Label>
+      <View className="gap-5 px-6">
+        <MotionView entering={enterStep(0)}>
+          <GlassCard className="rounded-card-lg">
+            <View className="items-center gap-1 bg-primary-soft/60 p-5">
+              <Text weight="semibold" className="text-xs uppercase tracking-widest text-primary">
+                {t('Pay now')}
+              </Text>
+              <Text weight="extrabold" className="text-4xl tracking-tight">
+                {pesoExact(toPay)}
+              </Text>
+              <Text className="text-center text-sm text-muted">{booking.destinationName}</Text>
+            </View>
+          </GlassCard>
+        </MotionView>
+
+        <SectionCard Icon={Receipt} title={t('Payment summary')} index={1}>
           <FareBreakdown kind={booking.kind} prepaid={prepaid} fare={booking.quote.fare} bookingFee={booking.quote.bookingFee} total={booking.quote.total} creditApplied={creditApplied} note={false} />
-        </Card>
+        </SectionCard>
 
         {usesCredit ? (
           <Card className="bg-cream">

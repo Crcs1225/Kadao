@@ -8,10 +8,10 @@ import type { Doc } from "./_generated/dataModel";
 import { env, internalAction, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
 import { deleteApplicationsOf } from "./partners";
-import { role, tenantSettings } from "./schema";
+import { role, travelInterest, tenantSettings } from "./schema";
 import { audit } from "./lib/audit";
 import { requireProfile, signedInProfile } from "./lib/auth";
-import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
+import { birthdayProblem, personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
 import { availableCredit, creditParts } from "./lib/ledger";
 import { localDate } from "./lib/time";
 import { activeBookingForDriver, openOfferForDriver, takeDriverOffDuty } from "./lib/dispatch";
@@ -114,6 +114,7 @@ export const ensureProfile = mutation({
       username: handle,
       // Never derive the name from the email: drivers and dispatchers see it.
       name: displayName(args.name),
+      onboardingPending: true,
       phone: null,
       roles: ["tourist"],
       activeRole: "tourist",
@@ -192,9 +193,48 @@ export const profile = query({
       roles: p.roles,
       activeRole: p.activeRole,
       suspended: p.suspended,
+      onboardingPending: p.onboardingPending === true,
+      onboardingBirthdaySaved: p.onboardingPending === true && !!p.birthday,
+      travelInterests: p.travelInterests ?? null,
       tenantSlug: tenant?.slug ?? DEFAULT_TENANT,
       tenantName: tenant?.name ?? "",
     };
+  },
+});
+
+export const saveOnboardingBirthday = mutation({
+  args: { birthday: v.string() },
+  handler: async (ctx, { birthday }) => {
+    const profile = await requireProfile(ctx, { allowPendingOnboarding: true });
+    if (!profile.onboardingPending) return null;
+    const input = birthday.trim();
+    const problem = birthdayProblem(input, localDate(Date.now()));
+    if (problem) return problem;
+    await ctx.db.patch("profiles", profile._id, { birthday: input });
+    return null;
+  },
+});
+
+export const saveTravelInterests = mutation({
+  args: { interests: v.array(travelInterest) },
+  handler: async (ctx, { interests }) => {
+    const profile = await requireProfile(ctx, { allowPendingOnboarding: true });
+    if (profile.activeRole !== "tourist" || (profile.onboardingPending && !profile.birthday)) {
+      throw new ConvexError({ code: "onboarding_required" });
+    }
+    await ctx.db.patch("profiles", profile._id, { travelInterests: [...new Set(interests)] });
+    return null;
+  },
+});
+
+export const completeOnboarding = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const profile = await requireProfile(ctx, { allowPendingOnboarding: true });
+    if (!profile.onboardingPending) return null;
+    if (!profile.birthday) throw new ConvexError({ code: "onboarding_required" });
+    await ctx.db.patch("profiles", profile._id, { onboardingPending: undefined });
+    return null;
   },
 });
 
@@ -408,7 +448,7 @@ async function deletionBlocker(ctx: QueryCtx, me: Doc<"profiles">, today: string
 export const deletionCheck = query({
   args: {},
   handler: async (ctx) => {
-    const me = await requireProfile(ctx);
+    const me = await requireProfile(ctx, { allowPendingOnboarding: true });
     return { blocker: await deletionBlocker(ctx, me, localDate(Date.now())), credit: await availableCredit(ctx, me._id) };
   },
 });
@@ -423,7 +463,7 @@ export const deleteAccount = mutation({
   args: { confirm: v.literal("DELETE") },
   returns: v.null(),
   handler: async (ctx) => {
-    const me = await requireProfile(ctx);
+    const me = await requireProfile(ctx, { allowPendingOnboarding: true });
     const today = localDate(Date.now());
     const blocker = await deletionBlocker(ctx, me, today);
     if (blocker) throw new ConvexError({ code: blocker });
@@ -451,6 +491,9 @@ export const deleteAccount = mutation({
       if (o.deliveryAddress || o.deliveryPin) await ctx.db.patch("restaurantOrders", o._id, { deliveryAddress: undefined, deliveryPin: undefined });
     }
     await deleteApplicationsOf(ctx, me._id);
+    for (const request of await ctx.db.query("accountRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(100)) {
+      await ctx.db.delete("accountRequests", request._id);
+    }
     if (me.photoId) await ctx.storage.delete(me.photoId);
     // A Clerk sign-in is deleted at Clerk too (when the deployment has its Backend API key).
     const clerkSubject = me.clerkTokenIdentifier?.split("|").at(-1);
@@ -493,7 +536,7 @@ function exported<T extends { _id: string; _creationTime: number }>(doc: T) {
 export const exportData = query({
   args: {},
   handler: async (ctx) => {
-    const me = await requireProfile(ctx);
+    const me = await requireProfile(ctx, { allowPendingOnboarding: true });
     const mine = <T extends { _id: string; _creationTime: number }>(rows: T[]) => rows.map(exported);
     const [rides, orders, stays, guideBookings, events, claims, ledger, cashOuts, notifications, sos] = await Promise.all([
       ctx.db.query("bookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).order("desc").take(EXPORT_ROWS),
@@ -515,6 +558,7 @@ export const exportData = query({
       exportedAt: new Date().toISOString(),
       account: {
         username: me.username, name: me.name, phone: me.phone, roles: me.roles, birthday: me.birthday ?? null,
+        travelInterests: me.travelInterests ?? [],
         address: me.address ?? null, emergencyContact: me.emergencyContact ?? null, alertEmail: me.alertEmail ?? null, hasPhoto: me.photoId !== undefined,
         createdAt: new Date(me._creationTime).toISOString(),
       },

@@ -1,6 +1,6 @@
 import { api } from '@kadao/backend/api';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import { Redirect } from 'expo-router';
+import { Redirect, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { Button, MessageScreen } from '@/components/ui';
@@ -10,7 +10,7 @@ import { WorkScreen } from '@/features/updates/work-screen';
 import { useClerkName, useSession } from '@/lib/auth';
 import { errorMessage } from '@/lib/format';
 
-/** Entry gate: signed out → sign-in; signed in → the home of the active role. */
+/** Entry gate: signed out → welcome; signed in → the home of the active role. */
 export default function Index() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const profile = useQuery(api.me.profile, isAuthenticated ? {} : 'skip');
@@ -50,7 +50,7 @@ export default function Index() {
       </MessageScreen></StartScreen>
     );
   }
-  if (!isAuthenticated) return <Redirect href="/sign-in" />;
+  if (!isAuthenticated) return <Redirect href="/welcome" />;
 
   if (profile!.suspended) {
     return (
@@ -60,13 +60,20 @@ export default function Index() {
     );
   }
 
+  if (profile!.onboardingPending) return <Redirect href="/account-setup" />;
+
+  // Role URLs open their tab index. Expo can generate an explicit /index type after changing a route group.
   switch (profile!.activeRole) {
     case 'tourist':
       return <Redirect href="/tourist" />;
     case 'driver':
-      return <Redirect href="/driver" />;
+      return <Redirect href={'/driver' as Href} />;
     case 'guide':
       return <Redirect href="/guide" />;
+    case 'resort':
+      return <Redirect href={'/resort' as Href} />;
+    case 'restaurant':
+      return <Redirect href={'/restaurant' as Href} />;
     default:
       return <WorkScreen />;
   }

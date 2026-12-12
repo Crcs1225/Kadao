@@ -23,6 +23,10 @@ npx expo install --fix      # fix incompatible package versions
 
 Run lint and typecheck before declaring any task done.
 
+## UI reference
+
+Use the [Gluestack Patterns catalog](https://gluestack.io/patterns) as the reference for new and redesigned mobile screens. Adapt the relevant layouts, navigation, and interaction states using Kadao's palette, Plus Jakarta Sans typography, and shared components. Reuse Kadao assets where they fit and create original images when a screen needs a new asset. For onboarding and authentication, use the references for layout, motion, and states. Use Kadao color tokens throughout.
+
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`: screens and feature code in `src/features/<feature>/`, shared primitives in `src/components/ui/`, app-wide infrastructure in `src/lib/` (see `docs/guidelines/project-structure.md`).

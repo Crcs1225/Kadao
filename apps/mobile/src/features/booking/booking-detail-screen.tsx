@@ -4,11 +4,37 @@ import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { CheckCircle, CreditCard, Flag, Search, Share2, ShieldCheck, XCircle } from 'lucide-react-native';
-import { useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { CheckCircle, CreditCard, Flag, MapPin, Search, Share2, ShieldCheck, XCircle, type LucideIcon } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { Alert, View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Chip, Confetti, ErrorText, Header, Input, Label, Loading, RatingPill, Screen, StarRating, Text, TextButton } from '@/components/ui';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Chip,
+  ConfirmDialog,
+  enterStep,
+  ErrorText,
+  GlassCard,
+  Header,
+  Icon,
+  InfoNote,
+  Input,
+  Label,
+  LoadingState,
+  MotionView,
+  RatingPill,
+  Screen,
+  Spinner,
+  StarRating,
+  StatusSteps,
+  SuccessHero,
+  Text,
+  TextButton,
+} from '@/components/ui';
 import { shareSos, SOS_FALLBACK_ERROR } from '@/features/safety/sos';
 import { ExtrasCard } from './extras-card';
 import { OvertimeCard } from '@/features/tours/overtime-card';
@@ -22,11 +48,13 @@ import { LateDriverCard } from './late-driver-card';
 import { TripMap } from './trip-map';
 import { ChatButton } from '@/features/chat/chat-button';
 import { useT } from '@/lib/i18n';
+import { TripPass } from './trip-pass';
+import { ReceiptButton } from './receipt-button';
 
 const demoPortrait = require('../../../assets/images/demo-driver.jpg');
 
 /** Draft 05 — Booking Confirmation, plus the "finding your driver" state before it. Live via Convex. */
-export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
+export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id<'bookings'>; paid?: boolean }) {
   const t = useT();
   const booking = useQuery(api.bookings.get, { bookingId });
   const cancel = useMutation(api.bookings.cancel);
@@ -36,6 +64,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
   const [cancelling, setCancelling] = useState(false);
   const [openedAt] = useState(() => Date.now());
   const [refundToCredit, setRefundToCredit] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [sosError, setSosError] = useState<string | null>(null);
   const me = useProfile()?._id ?? null;
@@ -43,7 +72,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
   if (!booking) {
     return (
       <Screen header={<Header title={t("Booking Status")} />}>
-        <Loading />
+        <LoadingState label={t('Loading your booking…')} />
       </Screen>
     );
   }
@@ -57,6 +86,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
       setMessage(errorMessage(e));
     } finally {
       setCancelling(false);
+      setConfirmCancel(false);
     }
   }
 
@@ -66,13 +96,9 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
   const charterCancel = booking.charterCancel;
   const canCancel = booking.status === 'pending_payment' || booking.status === 'offering' || charterCancel !== null;
 
-  function confirmCancel() {
-    if (!charterCancel || charterCancel.free) return void onCancel();
-    Alert.alert(t('Cancel this ride?'), t("{amount} is kept (your driver's part and Kadao's fee); the rest is refunded.", { amount: pesoExact(charterCancel.kept) }), [
-      { text: t('Keep the ride'), style: 'cancel' },
-      { text: t('Cancel ride'), style: 'destructive', onPress: () => void onCancel() },
-    ]);
-  }
+  const status = booking.dispatchScheduled ? 'scheduled' : booking.status === 'offering' && booking.charter ? 'booked' : booking.status === 'accepted' && ahead ? 'confirmed' : booking.status;
+  const live = (booking.status === 'accepted' && !ahead) || booking.status === 'in_progress';
+  const justPaid = paid && (status === 'offering' || status === 'scheduled' || status === 'booked');
 
   function confirmOtherDriver() {
     Alert.alert(t('Ask for a different driver?'), t('Your driver is told, it is not held against them, and we find you another driver. You can do this once for this ride.'), [
@@ -89,11 +115,11 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
 
   return (
     <Screen
-      header={<Header title={t("Booking Status")} onBack={() => router.replace('/tourist/bookings')} />}
+      header={<Header title={t("Booking Status")} onBack={() => router.replace('/tourist/trips')} />}
       footer={
         canCancel ? (
           <View className="gap-2">
-            {message ? <Text className="text-sm text-muted">{message}</Text> : null}
+            {message ? <InfoNote>{message}</InfoNote> : null}
             {booking.status === 'pending_payment' ? (
               <Button
                 title={t('Pay {amount}', { amount: pesoExact(booking.quote.prepaid ? booking.quote.total : booking.quote.bookingFee + booking.quote.deposit) })}
@@ -117,14 +143,29 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
                 onPress={() => setRefundToCredit(!refundToCredit)}
               />
             ) : null}
-            <Button title={t("Cancel booking")} variant="outline" loading={cancelling} onPress={confirmCancel} />
+            <Button title={t("Cancel booking")} variant="outline" textClassName="text-danger" onPress={() => setConfirmCancel(true)} />
           </View>
         ) : (
           <Button title={t("Back to Home")} variant="secondary" onPress={() => router.replace('/tourist')} />
         )
       }>
       <View className="gap-5 px-6">
-        <StatusHero status={booking.dispatchScheduled ? 'scheduled' : booking.status === 'offering' && booking.charter ? 'booked' : booking.status === 'accepted' && ahead ? 'confirmed' : booking.status} />
+        {justPaid ? (
+          <SuccessHero
+            title={t('Payment received!')}
+            body={status === 'scheduled' ? 'Your ride is booked. We’ll find a driver at your pickup time.' : 'We’re finding your driver now.'}
+            code={booking.tripCode}
+            codeLabel="Trip code"
+          />
+        ) : (
+          <StatusHero status={status} />
+        )}
+        {live || status === 'offering' ? <LiveStrip status={status} /> : null}
+        {STEP_OF[status] !== undefined ? (
+          <Card className="p-4">
+            <StatusSteps steps={STEPS} current={STEP_OF[status]!} tone={status === 'completed' ? 'success' : 'primary'} />
+          </Card>
+        ) : null}
 
         {booking.overtime?.status === 'proposed' && booking.status === 'in_progress' ? <OvertimeCard key={booking.overtime.proposedAt} bookingId={bookingId} overtime={booking.overtime} cutoff={booking.tour?.cutoffTime ?? ''} /> : null}
         {booking.extras?.status === 'proposed' && booking.status === 'in_progress' ? <ExtrasCard key={booking.extras.proposedAt} bookingId={bookingId} extras={booking.extras} /> : null}
@@ -148,7 +189,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
                 {booking.driver.name}
               </Text>
               {booking.driver.demoPortrait && !booking.driver.photoUrl ? <Text className="text-xs text-muted">{t("Demo portrait")}</Text> : null}
-              <Badge label={t("Kadao Verified")} icon={<ShieldCheck size={10} color={colors.primary} />} />
+              <Badge label={t("Kadao Verified")} tone="success" icon={<Icon as={ShieldCheck} size="2xs" className="text-success" />} />
               <Text className="text-xs text-muted">
                 {booking.driver.vehicleDescription} • {booking.driver.plate}
               </Text>
@@ -161,20 +202,51 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
           </Card>
         ) : null}
 
-        {(booking.status === 'accepted' && !ahead) || booking.status === 'in_progress' ? <TripMap key={bookingId} bookingId={bookingId} role="passenger" /> : null}
+        {live ? (
+          <>
+            <Button title={t('Open live map')} variant="outline" icon={<Icon as={MapPin} size="sm" className="text-primary" />}
+              onPress={() => router.push({ pathname: '/tourist/live', params: { activity: bookingId } })} />
+            <TripMap key={bookingId} bookingId={bookingId} role="passenger" />
+          </>
+        ) : null}
 
-        <Card className="items-center gap-1">
-          <Label>{t("Trip code — show this to your driver")}</Label>
-          <Text weight="extrabold" className="mt-1 text-4xl tracking-widest text-primary">
-            {booking.tripCode}
-          </Text>
-        </Card>
+        <MotionView entering={enterStep(2)}>
+          <TripPass
+            from={booking.pickup}
+            to={booking.destinationName}
+            when={booking.pickupAt != null ? pickupTimeLabel(booking.pickupAt) : t('Pickup now')}
+            code={booking.tripCode}
+            driver={booking.driver ? { name: booking.driver.name, vehicle: booking.driver.vehicleDescription, plate: booking.driver.plate } : null}
+            back={
+              <>
+                <FareBreakdown
+                  kind={booking.kind}
+                  fare={booking.quote.fare}
+                  bookingFee={booking.quote.bookingFee}
+                  total={booking.quote.total}
+                  overtime={(booking.overtime?.status === 'confirmed' ? booking.overtime.amount : 0) + (booking.extras?.status === 'confirmed' ? booking.extras.amount : 0)}
+                  prepaid={booking.quote.prepaid === true}
+                  note={false}
+                />
+                {booking.payment ? (
+                  <View className="flex-row items-center gap-2 rounded-2xl bg-success-soft p-3">
+                    <CreditCard size={16} color={colors.success} />
+                    <Text className="flex-1 text-xs text-success">
+                      {booking.payment.method === 'resort'
+                        ? t('Pick-up booked and paid by your resort')
+                        : `${booking.quote.prepaid ? t('Paid in full') : t('Booking fee paid')} · ${booking.payment.method === 'credit' ? t('Kadao credit') : booking.payment.method === 'gcash' ? 'GCash' : 'Maya'}`}{' '}
+                      · {t('ref')} {booking.payment.reference}
+                    </Text>
+                  </View>
+                ) : null}
+              </>
+            }
+          />
+        </MotionView>
 
-        <Card className="gap-3">
-          <Detail label={t("Pickup Location")} value={booking.pickup} />
-          {booking.pickupAt != null ? <Detail label={t("Pickup Time")} value={pickupTimeLabel(booking.pickupAt)} /> : null}
-          <Detail label={t("Destination")} value={booking.destinationName} />
-        </Card>
+        {booking.payment || booking.status === 'completed' ? (
+          <ReceiptButton kind="booking" transactionId={bookingId} />
+        ) : null}
 
         {booking.status === 'accepted' && booking.driverLateAt !== null ? <LateDriverCard bookingId={bookingId} lateAt={booking.driverLateAt} /> : null}
 
@@ -182,7 +254,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
           <Button
             title={t("SOS · share my location")}
             variant="danger"
-            icon={<Share2 size={18} color={colors.white} />}
+            icon={<Icon as={Share2} size="md" className="text-white" />}
             loading={sharing}
             onPress={() => {
               setSharing(true);
@@ -196,7 +268,7 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
             }}
           />
         ) : null}
-        {sosError ? <Text className="text-sm text-danger">{sosError}</Text> : null}
+        {sosError ? <InfoNote tone="error">{sosError}</InfoNote> : null}
 
         {booking.status === 'completed' && booking.driver ? <RateTrip bookingId={bookingId} driverName={booking.driver.name} /> : null}
 
@@ -214,29 +286,6 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
           </Card>
         ) : null}
 
-        <Card>
-          <FareBreakdown
-            kind={booking.kind}
-            fare={booking.quote.fare}
-            bookingFee={booking.quote.bookingFee}
-            total={booking.quote.total}
-            overtime={(booking.overtime?.status === 'confirmed' ? booking.overtime.amount : 0) + (booking.extras?.status === 'confirmed' ? booking.extras.amount : 0)}
-            prepaid={booking.quote.prepaid === true}
-            note={false}
-          />
-          {booking.payment ? (
-            <View className="mt-3 flex-row items-center gap-2 rounded-2xl bg-success-soft p-3">
-              <CreditCard size={16} color={colors.success} />
-              <Text className="flex-1 text-xs text-success">
-                {booking.payment.method === 'resort'
-                  ? t('Pick-up booked and paid by your resort')
-                  : `${booking.quote.prepaid ? t('Paid in full') : t('Booking fee paid')} · ${booking.payment.method === 'credit' ? t('Kadao credit') : booking.payment.method === 'gcash' ? 'GCash' : 'Maya'}`}{' '}
-                · {t('ref')} {booking.payment.reference}
-              </Text>
-            </View>
-          ) : null}
-        </Card>
-
         {booking.myReport ? (
           <Card className="gap-1">
             <Text weight="bold">{t('Your report: {what}', { what: t(booking.myReport.categoryLabel) })}</Text>
@@ -248,9 +297,55 @@ export function BookingDetailScreen({ bookingId }: { bookingId: Id<'bookings'> }
           <TextButton title={t("Report a problem")} tone="muted" icon={<Flag size={14} color={colors.muted} />} onPress={() => router.push({ pathname: '/tourist/report/[bookingId]', params: { bookingId } })} />
         ) : null}
       </View>
+
+      <ConfirmDialog
+        open={confirmCancel}
+        tone="danger"
+        icon={<Icon as={XCircle} size="xl" className="text-danger" />}
+        title={charterCancel && !charterCancel.free ? t('Cancel this ride?') : 'Cancel this booking?'}
+        message={charterCancel && !charterCancel.free
+          ? t("{amount} is kept (your driver's part and Kadao's fee); the rest is refunded.", { amount: pesoExact(charterCancel.kept) })
+          : 'Anything you paid goes back to how you paid it, or to your Kadao credit if you chose that.'}
+        confirmLabel={charterCancel && !charterCancel.free ? t('Cancel ride') : 'Cancel booking'}
+        loading={cancelling}
+        onConfirm={() => void onCancel()}
+        onClose={() => setConfirmCancel(false)}
+      />
     </Screen>
   );
 }
+
+/** Live status pill: a pulsing dot and what is happening now. */
+function LiveStrip({ status }: { status: string }) {
+  const label = status === 'offering' ? 'Looking for a driver' : status === 'accepted' ? 'Driver on the way' : 'Trip in progress';
+  return (
+    <View className="flex-row items-center justify-center">
+      <View className="flex-row items-center gap-2 rounded-full bg-success-soft px-4 py-2">
+        <LiveDot />
+        <Text weight="bold" className="text-xs text-success">
+          {label}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function LiveDot() {
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.value = withRepeat(withTiming(1, { duration: 1000 }), -1);
+  }, [p]);
+  const ring = useAnimatedStyle(() => ({ opacity: 0.6 * (1 - p.value), transform: [{ scale: 1 + p.value * 1.6 }] }));
+  return (
+    <View className="h-2.5 w-2.5 items-center justify-center">
+      <Animated.View style={[{ position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: colors.success }, ring]} />
+      <View className="h-2.5 w-2.5 rounded-full bg-success" />
+    </View>
+  );
+}
+
+const STEPS = ['Paid', 'Finding', 'Coming', 'On trip', 'Done'];
+const STEP_OF: Record<string, number> = { pending_payment: 0, offering: 1, booked: 1, scheduled: 1, confirmed: 2, accepted: 2, in_progress: 3, completed: 4 };
 
 /** Draft 17 — Post-Trip Rating (D-12). Once per trip; tips are cash only. */
 function RateTrip({ bookingId, driverName }: { bookingId: Id<'bookings'>; driverName: string }) {
@@ -293,12 +388,15 @@ function RateTrip({ bookingId, driverName }: { bookingId: Id<'bookings'>; driver
   );
 }
 
+
 function DriverPortrait({ driver }: { driver: { name: string; photoUrl: string | null; demoPortrait: boolean } }) {
   const [failedSource, setFailedSource] = useState<string | number | null>(null);
   const source = driver.photoUrl ?? (driver.demoPortrait ? demoPortrait : null);
-  return source && source !== failedSource
-    ? <Image source={source} style={{ width: 56, height: 56, borderRadius: 28 }} contentFit="cover" onError={() => setFailedSource(source)} />
-    : <Avatar name={driver.name} size={56} />;
+  return source && source !== failedSource ? (
+    <Image source={source} style={{ width: 56, height: 56, borderRadius: 28 }} contentFit="cover" onError={() => setFailedSource(source)} />
+  ) : (
+    <Avatar name={driver.name} size={56} />
+  );
 }
 
 /** Good news gets confetti. */
@@ -306,47 +404,37 @@ const HAPPY = new Set(['confirmed', 'scheduled', 'accepted', 'in_progress', 'com
 
 function StatusHero({ status }: { status: string }) {
   const t = useT();
-  const content: Record<string, { icon: React.ReactNode; title: string; body: string }> = {
-    pending_payment: { icon: <CreditCard size={36} color={colors.warning} />, title: 'Waiting for payment', body: 'Pay to send your ride to drivers.' },
+  const content: Record<string, { Glyph: LucideIcon; tone: string; title: string; body: string }> = {
+    pending_payment: { Glyph: CreditCard, tone: 'text-warning', title: 'Waiting for payment', body: 'Pay to send your ride to drivers.' },
     offering: {
-      icon: <Search size={36} color={colors.primary} />,
+      Glyph: Search,
+      tone: 'text-primary',
       title: 'Finding your driver',
       body: 'Your trip is offered to drivers in turn. You get a notification when one accepts.',
     },
     booked: {
-      icon: <Search size={36} color={colors.primary} />,
+      Glyph: Search, tone: 'text-primary',
       title: 'Finding your driver',
       body: 'We are asking drivers for your ride now. You get a notification when one accepts, and a full refund if nobody can take it.',
     },
-    confirmed: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Driver confirmed', body: 'Your driver picks you up at the time below. Show your trip code to start.' },
-    scheduled: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Ride scheduled', body: "We'll find your driver before your pickup time." },
-    accepted: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Driver assigned', body: 'Your driver is on the way. Show your trip code to start.' },
-    in_progress: { icon: <CheckCircle size={36} color={colors.primary} />, title: 'On your trip', body: 'Enjoy Bolinao! Use SOS if you need help.' },
-    completed: { icon: <CheckCircle size={36} color={colors.success} />, title: 'Trip completed', body: 'Thanks for riding with Kadao.' },
-    cancelled: { icon: <XCircle size={36} color={colors.faint} />, title: 'Booking cancelled', body: 'Anything you paid went back to how you paid it, or to your Kadao credit if you chose that.' },
-    no_show: { icon: <XCircle size={36} color={colors.danger} />, title: 'Marked as no-show', body: 'Contact the Kadao admin if this is wrong.' },
+    confirmed: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver confirmed', body: 'Your driver picks you up at the time below. Show your trip code to start.' },
+    scheduled: { Glyph: CheckCircle, tone: 'text-success', title: 'Ride scheduled', body: "We'll find your driver before your pickup time." },
+    accepted: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver assigned', body: 'Your driver is on the way. Show your trip code to start.' },
+    in_progress: { Glyph: CheckCircle, tone: 'text-primary', title: 'On your trip', body: 'Enjoy Bolinao! Use SOS if you need help.' },
+    completed: { Glyph: CheckCircle, tone: 'text-success', title: 'Trip completed', body: 'Thanks for riding with Kadao.' },
+    cancelled: { Glyph: XCircle, tone: 'text-faint', title: 'Booking cancelled', body: 'Anything you paid went back to how you paid it, or to your Kadao credit if you chose that.' },
+    no_show: { Glyph: XCircle, tone: 'text-danger', title: 'Marked as no-show', body: 'Contact the Kadao admin if this is wrong.' },
   };
   const c = content[status] ?? content.offering!;
   return (
-    <View className="items-center gap-2 py-4">
-      {HAPPY.has(status) ? <Confetti><View className="h-20 w-20 items-center justify-center rounded-full bg-white shadow-soft">{c.icon}</View></Confetti>
-        : <View className="h-20 w-20 items-center justify-center rounded-full bg-white shadow-soft">{c.icon}</View>}
+    <MotionView entering={enterStep(0)} className="items-center gap-2 py-3">
+      <GlassCard className="h-24 w-24 items-center justify-center rounded-full shadow-soft">
+        {status === 'offering' || status === 'booked' ? <Spinner size="large" /> : <Icon as={c.Glyph} className={`h-10 w-10 ${c.tone}`} />}
+      </GlassCard>
       <Text weight="extrabold" className="mt-2 text-2xl tracking-tight">
         {t(c.title)}
       </Text>
       <Text className="text-center text-sm text-muted">{t(c.body)}</Text>
-      {status === 'offering' || status === 'booked' ? <ActivityIndicator className="mt-2" color={colors.primary} /> : null}
-    </View>
-  );
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <View>
-      <Label>{label}</Label>
-      <Text weight="semibold" className="mt-1">
-        {value}
-      </Text>
-    </View>
+    </MotionView>
   );
 }

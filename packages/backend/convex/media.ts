@@ -5,11 +5,8 @@ import type { Id } from "./_generated/dataModel";
 import { action, internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission, requireProfile } from "./lib/auth";
 
-export const mediaPurpose = v.union(
-  v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"), v.literal("restaurant_claim"),
-  v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper"),
-);
-type Purpose = "profile_photo" | "restaurant_photo" | "resort_permit" | "restaurant_claim" | "payment_proof" | "payment_qr" | "partner_paper";
+import { mediaPurpose } from "./schema";
+type Purpose = typeof mediaPurpose.type;
 
 const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PENDING = 24;
