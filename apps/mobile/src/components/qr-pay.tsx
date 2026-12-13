@@ -2,6 +2,7 @@ import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useAction, useMutation, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Check, Clock, ImageUp, QrCode, XCircle } from 'lucide-react-native';
@@ -54,18 +55,10 @@ const MAX_PROOF = 5 * 1024 * 1024;
  * amount shown, then send the wallet's reference number. An admin confirms it; the screen updates by itself.
  */
 export function QrPay({ subject, amount }: { subject: QrSubject; amount: number }) {
-  const t = useT();
-  const confirmation = useMoneyConfirmation();
-  const [reviewedPayment, setReviewedPayment] = useState<string>();
   const accounts = useQuery(api.manualPayments.options, {});
   const latest = useQuery(api.manualPayments.forSubject, { subject });
-  const submit = useMutation(api.manualPayments.submit);
-  const uploadMedia = useAction(api.media.upload);
   const [method, setMethod] = useState<'gcash' | 'maya' | null>(null);
-  const [reference, setReference] = useState('');
-  const [proof, setProof] = useState<{ uri: string; mime: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const [review, setReview] = useState<{ id: string; key: string }>();
 
   if (!accounts || accounts.length === 0 || latest === undefined) return null;
   if (latest?.status === 'submitted') {
@@ -84,7 +77,37 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
   }
 
   const account = accounts.find((a) => a.method === method) ?? accounts[0]!;
-  const reviewKey = JSON.stringify([subject.kind, subject.id, amount, account.method, account.accountNumber, account.accountName, account.qrUrl]);
+  // Changing the transaction, amount or recipient invalidates the open prompt and its draft.
+  const reviewKey = JSON.stringify([subject.kind, subject.id, amount, account.method, account.version]);
+  return (
+    <QrPaymentForm key={reviewKey} subject={subject} amount={amount} accounts={accounts} account={account}
+      latest={latest} detailsChanged={review?.id === subject.id && review.key !== reviewKey}
+      onReviewed={() => setReview({ id: subject.id, key: reviewKey })}
+      onMethodChange={(next) => { setReview(undefined); setMethod(next); }} />
+  );
+}
+
+type QrAccount = FunctionReturnType<typeof api.manualPayments.options>[number];
+
+function QrPaymentForm({ subject, amount, accounts, account, latest, detailsChanged, onReviewed, onMethodChange }: {
+  subject: QrSubject;
+  amount: number;
+  accounts: QrAccount[];
+  account: QrAccount;
+  latest: FunctionReturnType<typeof api.manualPayments.forSubject>;
+  detailsChanged: boolean;
+  onReviewed: () => void;
+  onMethodChange: (method: QrAccount['method']) => void;
+}) {
+  const t = useT();
+  const confirmation = useMoneyConfirmation();
+  const [reviewed, setReviewed] = useState(false);
+  const submit = useMutation(api.manualPayments.submit);
+  const uploadMedia = useAction(api.media.upload);
+  const [reference, setReference] = useState('');
+  const [proof, setProof] = useState<{ uri: string; mime: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const recipient = t('Send {amount} to {name} ({number}) through {method}.', {
     amount: pesoExact(amount), name: account.accountName, number: account.accountNumber, method: account.name,
   });
@@ -109,7 +132,10 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
         if (bytes.byteLength > MAX_PROOF) throw new Error('Choose a screenshot under 5 MB.');
         proofId = await uploadMedia({ purpose: 'payment_proof', bytes, mime: proof.mime });
       }
-      await submit({ subject, method: account.method, reference, ...(proofId ? { proofId } : {}) });
+      await submit({
+        subject, method: account.method, reference, ...(proofId ? { proofId } : {}),
+        expected: { amount, accountVersion: account.version },
+      });
       setReference('');
       setProof(null);
     } catch (e) {
@@ -149,7 +175,7 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
                 accessibilityRole="radio"
                 accessibilityState={{ selected: account.method === a.method }}
                 disabled={sending}
-                onPress={() => { if (a.method !== account.method) { setMethod(a.method); setReviewedPayment(undefined); setReference(''); setProof(null); } }}
+                onPress={() => onMethodChange(a.method)}
                 className={`flex-1 flex-row items-center gap-2 rounded-2xl border bg-white p-3 ${account.method === a.method ? 'border-primary' : 'border-line'}`}>
                 <Text weight="bold" className="flex-1">{a.name}</Text>
                 {account.method === a.method ? <Check size={16} color={colors.primary} /> : null}
@@ -159,13 +185,14 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
         </View>
       ) : null}
 
-      {reviewedPayment !== reviewKey ? (
+      {detailsChanged ? <ErrorText>{t('Payment details changed. If you already paid, contact Kadao support before paying again.')}</ErrorText> : null}
+      {!reviewed ? (
         <Button title={t('Review QR payment')} icon={<QrCode size={18} color={colors.white} />} onPress={() => {
           confirmation.confirm({
             title: t('Check the payment recipient'),
             message: recipient,
             confirmLabel: t('Show payment details'),
-          }, () => setReviewedPayment(reviewKey));
+          }, () => { setReviewed(true); onReviewed(); });
         }} />
       ) : (
         <>

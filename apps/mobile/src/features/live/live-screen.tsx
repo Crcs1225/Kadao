@@ -115,7 +115,8 @@ export function LiveScreen() {
     id: 'pickup-demo', kind: 'Ride', label: 'Driver demo',
     headline: preview.etaMinutes > 0 ? 'Your driver is on the way' : 'Your driver has arrived',
     detail: 'Bolinao town center pickup',
-    steps: RIDE_STEPS, step: 1, gpsFresh: true,
+    steps: preview.etaMinutes > 0 ? RIDE_STEPS : ['Finding driver', 'At pickup', 'On trip', 'Arrived'],
+    step: 1, gpsFresh: true,
     etaMinutes: preview.etaMinutes || null, etaTarget: 'pickup',
     name: 'Demo driver', vehicle: 'Tricycle', plate: null,
     pins: [

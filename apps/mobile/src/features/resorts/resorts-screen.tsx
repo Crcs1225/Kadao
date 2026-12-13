@@ -36,7 +36,7 @@ export function ResortsScreen() {
   const needle = q.trim().toLowerCase();
   const filtered = Boolean(needle) || filter !== 'all';
   const shown = rankResorts(results).filter((resort) =>
-    (filter === 'all' || resort.canBookOnline === (filter === 'bookable')) &&
+    (filter === 'all' || (filter === 'bookable' ? resort.canBookOnline && resort.bookingsOpen : !resort.canBookOnline)) &&
     (!needle || [resort.name, resort.description].some((text) => text.toLowerCase().includes(needle))));
   const noResults = status === 'Exhausted' && !shown.length;
   return (
@@ -72,6 +72,7 @@ export function ResortsScreen() {
 function ResortCard({ resort }: { resort: Resort }) {
   const t = useT();
   const tier = TIER_BADGE[resort.tier];
+  const bookingLabel = !resort.canBookOnline ? 'Inquiry only' : resort.bookingsOpen ? 'Book online' : 'Bookings not open';
   return (
     <DirectoryCard photo={stayCover(resort.cover, resort.demoMedia)} FallbackIcon={Hotel} hint={t('Open resort details')}
       onPress={() => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: resort._id } })}>
@@ -82,7 +83,7 @@ function ResortCard({ resort }: { resort: Resort }) {
       <HStack className="flex-wrap items-center gap-2">
         <Badge label={t(tier.label)} tone={tier.tone}
           icon={resort.tier === 'verified' ? <ShieldCheck size={12} color={colors.success} /> : undefined} />
-        <Badge label={t(resort.canBookOnline ? 'Book online' : 'Inquiry only')} tone="neutral" />
+        <Badge label={t(bookingLabel)} tone="neutral" />
         <RatingPill value={resort.rating} />
       </HStack>
       {resort.description ? <Text className="text-sm leading-5 text-muted" numberOfLines={2}>{resort.description}</Text> : null}

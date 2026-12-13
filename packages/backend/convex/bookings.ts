@@ -1,4 +1,4 @@
-import { TRIP_LABEL, charterCancellation, driverLateAt, formatPesoExact, inServiceArea, quoteRide, shouldStoreRidePoint, type VehicleType } from "@kadao/core";
+import { MAX_CHARTER_RETURN_HOURS, TRIP_LABEL, charterCancellation, driverLateAt, formatPesoExact, inServiceArea, quoteRide, shouldStoreRidePoint, type VehicleType } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -198,7 +198,7 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
     let returnAt: number | undefined;
     if (args.tripType === "two_way") {
       returnAt = args.returnAt;
-      if (returnAt === undefined || !Number.isSafeInteger(returnAt) || returnAt < args.pickupAt + queue.returnGapMinutes * 60_000 || returnAt > args.pickupAt + 16 * 3_600_000) {
+      if (returnAt === undefined || !Number.isSafeInteger(returnAt) || returnAt < args.pickupAt + queue.returnGapMinutes * 60_000 || returnAt > args.pickupAt + MAX_CHARTER_RETURN_HOURS * 3_600_000) {
         throw new ConvexError({ code: "invalid_return_time" });
       }
     }

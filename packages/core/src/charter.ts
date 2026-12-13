@@ -20,6 +20,7 @@ export type TripType = "one_way" | "two_way" | "half_day" | "whole_day";
 
 export const VEHICLE_TYPES: readonly VehicleType[] = ["tricycle", "motorcycle", "car"];
 export const TRIP_TYPES: readonly TripType[] = ["one_way", "two_way", "half_day", "whole_day"];
+export const MAX_CHARTER_RETURN_HOURS = 16;
 export const VEHICLE_LABEL: Record<VehicleType, string> = { tricycle: "Tricycle", motorcycle: "Motorcycle", car: "Car" };
 export const TRIP_LABEL: Record<TripType, string> = { one_way: "One-way", two_way: "Two-way", half_day: "Half-day tour", whole_day: "Whole-day tour" };
 

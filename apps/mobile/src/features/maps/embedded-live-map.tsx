@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking } from 'react-native';
-import { Box } from '@/components/ui/gluestack';
+import { Box, Pressable } from '@/components/ui/gluestack';
 import { WebView } from 'react-native-webview';
 import { colors } from '@kadao/ui';
 
+import { Text } from '@/components/ui';
 import { useT } from '@/lib/i18n';
 
 import { LiveMapStatus } from './live-map-status';
-import { BOLINAO, frameBounds, MAP_STYLE, MAX_ZOOM } from './map-frame';
+import { BOLINAO, frameBounds, MAP_PADDING, MAP_STYLE, MAX_ZOOM } from './map-frame';
 import type { LiveMapProps } from './map-pin';
 
 // Expo Go cannot register MapLibre Native. Keep the browser renderer pinned to the
@@ -50,9 +51,22 @@ const SOURCE = { html: `<!doctype html>
           attributionControl: { compact: true },
         });
         let markers = new Map();
-        let lastBounds = '';
-        map.once('load', () => send('ready'));
-        window.updateRideMap = ({ points, bounds }) => {
+        let frame = '';
+        let center = '';
+        const line = (coordinates) => ({
+          type: 'FeatureCollection',
+          features: coordinates.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } }] : [],
+        });
+        map.once('load', () => {
+          map.addSource('direction', { type: 'geojson', data: line([]) });
+          map.addLayer({ id: 'direction-line', source: 'direction', type: 'line',
+            paint: { 'line-color': '${colors.primary}', 'line-width': 4, 'line-dasharray': [2, 2] } });
+          send('ready');
+        });
+        for (const event of ['dragstart', 'zoomstart']) {
+          map.on(event, (change) => { if (change.originalEvent) send('manual'); });
+        }
+        window.updateRideMap = ({ points, bounds, direction, follow, fitAll, following }) => {
           const next = new Map();
           for (const point of points) {
             let pin = markers.get(point.id);
@@ -77,11 +91,21 @@ const SOURCE = { html: `<!doctype html>
           }
           for (const [id, pin] of markers) if (!next.has(id)) pin.marker.remove();
           markers = next;
-          const key = bounds.join(',');
-          if (bounds.length && key !== lastBounds) {
-            lastBounds = key;
-            map.fitBounds(bounds, { padding: { top: 50, bottom: 44, left: 35, right: 35 }, maxZoom: ${MAX_ZOOM}, duration: 350 });
+          map.getSource('direction').setData(line(direction));
+          if (!following) {
+            frame = '';
+            center = '';
+            return;
           }
+          const nextFrame = fitAll ? bounds.map((number) => number.toFixed(5)).join(',') : points.map((point) => point.id).join(',');
+          const nextCenter = follow ? follow.join(',') : '';
+          if (bounds.length && nextFrame !== frame) {
+            frame = nextFrame;
+            map.fitBounds(bounds, { padding: ${JSON.stringify(MAP_PADDING)}, maxZoom: ${MAX_ZOOM}, duration: 350 });
+          } else if (nextCenter && nextCenter !== center) {
+            map.easeTo({ center: follow, duration: 350 });
+          }
+          center = nextCenter;
         };
       } catch {
         send('failed');
@@ -92,11 +116,12 @@ const SOURCE = { html: `<!doctype html>
 
 const ATTRIBUTION_HOSTS = new Set(['openfreemap.org', 'www.openstreetmap.org', 'www.openmaptiles.org', 'openmaptiles.org', 'maplibre.org']);
 
-/** Expo Go has no MapLibre Native: the same open map in a web view (pins and framing; no route line). */
-export function EmbeddedLiveMap({ pins, height = 256 }: LiveMapProps) {
+/** Expo Go has no MapLibre Native, so render the same tracking data in a web view. */
+export function EmbeddedLiveMap({ pins, direction, follow, fitAll = false, height = 256 }: LiveMapProps) {
   const t = useT();
   const webView = useRef<WebView<object>>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [following, setFollowing] = useState(true);
 
   useEffect(() => {
     if (status !== 'loading') return;
@@ -106,9 +131,13 @@ export function EmbeddedLiveMap({ pins, height = 256 }: LiveMapProps) {
 
   useEffect(() => {
     if (status !== 'ready') return;
-    const data = JSON.stringify({ points: pins, bounds: frameBounds(pins) ?? [] });
+    const data = JSON.stringify({
+      points: pins, bounds: frameBounds(pins) ?? [],
+      direction: direction?.map(({ lng, lat }) => [lng, lat]) ?? [],
+      follow: follow ? [follow.lng, follow.lat] : null, fitAll, following,
+    });
     webView.current?.injectJavaScript(`window.updateRideMap(${data}); true;`);
-  }, [pins, status]);
+  }, [pins, direction, follow, fitAll, following, status]);
 
   return (
     <Box style={{ height }} className="overflow-hidden rounded-2xl bg-cream" accessibilityLabel={t('Map showing {places}', { places: pins.map((pin) => pin.title).join(', ') || 'Bolinao' })}>
@@ -124,6 +153,7 @@ export function EmbeddedLiveMap({ pins, height = 256 }: LiveMapProps) {
         onMessage={({ nativeEvent }) => {
           if (nativeEvent.data === 'ready') setStatus('ready');
           if (nativeEvent.data === 'failed') setStatus('failed');
+          if (nativeEvent.data === 'manual') setFollowing(false);
         }}
         onShouldStartLoadWithRequest={({ url }) => {
           if (url === 'about:blank') return true;
@@ -132,6 +162,12 @@ export function EmbeddedLiveMap({ pins, height = 256 }: LiveMapProps) {
           return false;
         }}
       />
+      {status === 'ready' && (follow || fitAll) ? (
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: following }}
+          className="absolute right-3 top-3 min-h-10 justify-center rounded-full bg-white px-4" onPress={() => setFollowing((value) => !value)}>
+          <Text weight="bold" className="text-sm text-ink">{t(following ? 'Following trip' : 'Follow trip')}</Text>
+        </Pressable>
+      ) : null}
       {status !== 'ready' ? (
         <Box className="absolute inset-0" pointerEvents="none">
           <LiveMapStatus height={height} message={status === 'failed' ? t('Map background unavailable.') : t('Loading map…')} />

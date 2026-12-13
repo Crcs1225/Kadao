@@ -706,6 +706,7 @@ export default defineSchema({
     bookingId: v.id("bookings"),
     authorId: v.id("profiles"),
     photoId: v.optional(v.id("_storage")),
+    sanitized: v.optional(v.boolean()),
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
   }).index("by_bookingId", ["bookingId"])
     .index("by_authorId", ["authorId"])

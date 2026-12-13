@@ -9,9 +9,8 @@ import { action, internalMutation, internalQuery, mutation, query, type QueryCtx
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { privateMediaUrl } from "./lib/privateMedia";
-import { withStayPhotos } from "./lib/stays";
 import { spotForCompletedRide } from "./lib/spotPhotos";
-import { ridePlaces } from "./lib/rideRoutes";
+import { destinationCoordinates, ridePlaces } from "./lib/rideRoutes";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
 import { canBrowseService, enabledServices, operationsVersionInForce, settingsInForce, tenantBySlug } from "./lib/tenant";
@@ -60,7 +59,8 @@ export const spots = query({
       .query("destinations")
       .withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id))
       .take(100);
-    return (args.featuredOnly ? rows.filter((r) => r.featured) : rows).sort((a, b) => b.rating - a.rating);
+    return (args.featuredOnly ? rows.filter((r) => r.featured) : rows).sort((a, b) => b.rating - a.rating)
+      .map((row) => ({ ...row, ...destinationCoordinates(tenant.slug, row) }));
   },
 });
 
@@ -77,10 +77,10 @@ export const spot = query({
       q.eq("destinationId", row._id).eq("status", "approved")).order("desc").take(12);
     const visitorPhotos = (await Promise.all(approved.map(async (photo) => {
       const author = await ctx.db.get("profiles", photo.authorId);
-      return photo.photoId && author && author.deletedAt === undefined ? ctx.storage.getUrl(photo.photoId) : null;
+      return photo.photoId && photo.sanitized && author && author.deletedAt === undefined ? ctx.storage.getUrl(photo.photoId) : null;
     })))
       .filter((url): url is string => url !== null);
-    return { ...row, visitorPhotos };
+    return { ...row, ...destinationCoordinates(tenant.slug, row), visitorPhotos };
   },
 });
 
@@ -130,7 +130,8 @@ export const resortDirectory = query({
     if (!(await canBrowseService(ctx, tenant, "stays"))) return { page: [], isDone: true, continueCursor: "" };
     const result = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
       .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems), maximumRowsRead: 60, maximumBytesRead: 512 * 1024 });
-    const page = await Promise.all(result.page.map((resort) => presentResort(ctx, resort, onDate)));
+    const bookingsOpen = enabledServices(tenant).stays && (await operationsVersionInForce(ctx, tenant._id, onDate)) !== null;
+    const page = await Promise.all(result.page.map(async (resort) => ({ ...await presentResort(ctx, resort, onDate), bookingsOpen })));
     return { ...result, page };
   },
 });
@@ -187,7 +188,7 @@ export const saveSpotPhoto = internalMutation({
   handler: async (ctx, { bookingId, photoId }) => {
     const { me, spot } = await spotPhotoAccess(ctx, bookingId);
     await ctx.db.insert("spotPhotos", {
-      tenantId: me.tenantId, destinationId: spot._id, bookingId, authorId: me._id, photoId, status: "pending",
+      tenantId: me.tenantId, destinationId: spot._id, bookingId, authorId: me._id, photoId, sanitized: true, status: "pending",
     });
     return null;
   },
@@ -197,9 +198,7 @@ export const submitSpotPhoto = action({
   args: { bookingId: v.id("bookings"), bytes: v.bytes(), mime: v.string() },
   returns: v.null(),
   handler: async (ctx, { bookingId, bytes, mime }): Promise<null> => {
-    await ctx.runQuery(internal.catalog.checkSpotPhotoAccess, { bookingId });
-    return withStayPhotos(ctx, [{ bytes, mime }], 1, ([photoId]) =>
-      ctx.runMutation(internal.catalog.saveSpotPhoto, { bookingId, photoId: photoId! }));
+    return ctx.runAction(internal.spotPhotoImages.store, { bookingId, bytes, mime });
   },
 });
 
@@ -217,16 +216,17 @@ export const removeSpotPhoto = mutation({
 });
 
 export const spotPhotoQueue = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { status: v.union(v.literal("pending"), v.literal("approved")), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { status, paginationOpts }) => {
     const { tenantId } = await requirePermission(ctx, "verification:manage");
     const rows = await ctx.db.query("spotPhotos").withIndex("by_tenantId_and_status", (q) =>
-      q.eq("tenantId", tenantId).eq("status", "pending")).take(24);
-    return Promise.all(rows.map(async (row) => ({
+      q.eq("tenantId", tenantId).eq("status", status)).order(status === "pending" ? "asc" : "desc").paginate(paginationOpts);
+    const page = await Promise.all(rows.page.map(async (row) => ({
       id: row._id,
       spot: (await ctx.db.get("destinations", row.destinationId))?.name ?? "Place removed",
-      url: row.photoId ? await privateMediaUrl(ctx, row.photoId, { requireSignature: true }) : null,
+      url: row.photoId && row.sanitized ? await privateMediaUrl(ctx, row.photoId, { requireSignature: true }) : null,
     })));
+    return { ...rows, page };
   },
 });
 
@@ -236,7 +236,7 @@ export const moderateSpotPhoto = mutation({
   handler: async (ctx, { id, approve }) => {
     const me = await requirePermission(ctx, "verification:manage");
     const row = await ctx.db.get("spotPhotos", id);
-    if (!row || row.tenantId !== me.tenantId || row.status !== "pending" || !row.photoId) {
+    if (!row || row.tenantId !== me.tenantId || row.status === "rejected" || !row.photoId || (approve && (row.status !== "pending" || !row.sanitized))) {
       throw new ConvexError({ code: "spot_photo_unavailable" });
     }
     if (approve) {
@@ -248,7 +248,7 @@ export const moderateSpotPhoto = mutation({
       await ctx.db.patch("spotPhotos", id, { status: "rejected", photoId: undefined });
     }
     await audit(ctx, {
-      tenantId: me.tenantId, actorId: me._id, action: approve ? "spot_photo.approved" : "spot_photo.rejected",
+      tenantId: me.tenantId, actorId: me._id, action: approve ? "spot_photo.approved" : row.status === "approved" ? "spot_photo.unpublished" : "spot_photo.rejected",
       entity: "spotPhotos", entityId: id,
     });
     return null;

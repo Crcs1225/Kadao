@@ -96,6 +96,7 @@ import type * as safety from "../safety.js";
 import type * as sales from "../sales.js";
 import type * as seed from "../seed.js";
 import type * as sms from "../sms.js";
+import type * as spotPhotoImages from "../spotPhotoImages.js";
 import type * as stayRefunds from "../stayRefunds.js";
 import type * as touristDrivers from "../touristDrivers.js";
 import type * as tours from "../tours.js";
@@ -198,6 +199,7 @@ declare const fullApi: ApiFromModules<{
   sales: typeof sales;
   seed: typeof seed;
   sms: typeof sms;
+  spotPhotoImages: typeof spotPhotoImages;
   stayRefunds: typeof stayRefunds;
   touristDrivers: typeof touristDrivers;
   tours: typeof tours;

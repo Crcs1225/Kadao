@@ -24,6 +24,7 @@ import { ResortCalendar } from "./resort-calendar";
 import { ResortLocationForm } from "./resort-location-form";
 import { ResortReviews } from "./resort-reviews";
 import { StayOwnerTools } from "./stay-owner-tools";
+import { useGuestPickup } from "./use-guest-pickup";
 import { ChatToggle } from "@/features/chat/chat-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -102,7 +103,6 @@ function BookingsPage({ d }: { d: Dashboard }) {
   const completeStay = useMutation(api.resorts.completeStay);
   const cancelByPlace = useMutation(api.resorts.cancelByPlace);
   const confirmedPage = usePaginatedQuery(api.resorts.confirmedStayPage, {}, { initialNumItems: 15 });
-  const requestPickup = useMutation(api.resorts.requestPickup);
   const replyInquiry = useMutation(api.resorts.replyInquiry);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -112,6 +112,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
   const [stayUntil, setStayUntil] = useState("");
   const [replies, setReplies] = useState<Record<string, string>>({});
   const today = manilaToday();
+  const pickup = useGuestPickup(today);
 
   const act = (id: string, fn: () => Promise<unknown>) => {
     setError(null);
@@ -137,6 +138,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
   return (
     <>
       {error ? <Alert>{error}</Alert> : null}
+      {pickup.error ? <Alert>{pickup.error}</Alert> : null}
       <DashboardColumns>
         <div className="min-w-0 space-y-5 lg:col-span-2">
           <Section variant="admin" title="New requests and inquiries" count={open.length} action={<ManualRequest rooms={d.rooms} />}>
@@ -204,7 +206,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
                     <TableCell className="px-3 py-4 font-bold text-ink">{r.guestName ?? r.guestFirstName}{r.depositPaid && <span className="block text-xs font-normal text-success">Deposit paid</span>}{r.guestPhone && <a href={`tel:${r.guestPhone.replace(/[^+0-9]/g, "")}`} className="block text-xs font-normal text-primary">{r.guestPhone}</a>}{r.guestFacebook && <a href={r.guestFacebook} target="_blank" rel="noopener noreferrer" className="block text-xs font-normal text-primary underline">Facebook or Messenger</a>}{!r.isManual ? <div className="mt-2 min-w-72 font-normal"><ChatToggle thread={{ kind: "stay", id: r._id }} label="Message" /></div> : null}</TableCell>
                     <TableCell className="px-3 py-4">{r.roomName ?? "Room"}</TableCell><TableCell className="whitespace-nowrap px-3 py-4">{r.checkIn}</TableCell><TableCell className="whitespace-nowrap px-3 py-4">{r.checkOut}</TableCell>
                     <TableCell className="px-3 py-4"><Pill tone={r.completedAt !== null ? "success" : r.checkOut <= today ? "warning" : "primary"}>{r.completedAt !== null ? "Completed" : r.checkOut <= today ? "Ready to complete" : "Confirmed"}</Pill></TableCell>
-                    <TableCell className="px-3 py-4">{r.completedAt !== null ? <span className="text-muted">—</span> : r.checkOut <= today ? <Button type="button" disabled={pending !== null} variant="outline" onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</Button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <Button type="button" disabled={pending !== null} variant="soft" onClick={() => act(r._id, () => requestPickup({ resortBookingId: r._id }))}>Request a pick-up</Button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}
+                    <TableCell className="px-3 py-4">{r.completedAt !== null ? <span className="text-muted">—</span> : r.checkOut <= today ? <Button type="button" disabled={pending !== null} variant="outline" onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</Button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <Button type="button" disabled={pending !== null || pickup.busy !== null} variant="soft" onClick={() => void pickup.reviewPickup(r._id)}>{pickup.busy === r._id ? "Reviewing pick-up..." : "Request a pick-up"}</Button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}
                       {r.completedAt === null && r.checkIn >= today && !r.pickupBookingId ? <div className="mt-2 font-normal"><CancelWithReason label="Cancel stay" confirmLabel="Cancel this stay" note={r.depositPaid ? "The guest gets the deposit and Kadao's fee back in full." : "The dates open again."} onCancel={(reason) => cancelByPlace({ resortBookingId: r._id, reason })} /></div> : null}</TableCell>
                   </TableRow>)}</TableBody>
                 </Table>

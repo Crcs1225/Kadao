@@ -1,11 +1,11 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { DEFAULT_RATE_CARD, TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from '@kadao/core';
+import { DEFAULT_RATE_CARD, MAX_CHARTER_RETURN_HOURS, OPS_DEFAULTS, TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from '@kadao/core';
 import { useMutation, useQuery } from 'convex/react';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { ArrowLeftRight, ArrowRight, CalendarDays, CarFront, ChevronDown, ChevronRight, CircleDot, Clock3, Sun, Map as MapIcon, MapPin, ReceiptText, Route, UserRound, type LucideIcon } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 import { HStack, Icon, Pressable, Spinner, VStack } from '@/components/ui/gluestack';
 
@@ -54,12 +54,17 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
   const [pickupDay, setPickupDay] = useState(manilaToday);
   const [pickupTime, setPickupTime] = useState('');
   const [returnTime, setReturnTime] = useState('');
+  const [returnNextDay, setReturnNextDay] = useState<boolean>();
   const [activeTime, setActiveTime] = useState<'pickup' | 'return' | null>(null);
   const [placeQuery, setPlaceQuery] = useState('');
   const [placeLimit, setPlaceLimit] = useState(PLACE_PAGE);
   const submit = useSubmit(errorMessage);
-  // The screen's own "now", captured once (renders must not read the clock).
-  const [openedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useFocusEffect(useCallback(() => {
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, []));
 
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
   const canBook = launch?.services.rides === true && launch.settingsReady && (launch.faresReady || launch.demoPaymentsAvailable);
@@ -81,18 +86,27 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
 
   const minLead = card?.minLeadMinutes ?? DEFAULT_RATE_CARD.minLeadMinutes;
   const bookAheadDays = card?.bookAheadDays ?? DEFAULT_RATE_CARD.bookAheadDays;
-  const minPickupAt = openedAt + minLead * MINUTE;
-  const maxPickupAt = openedAt + bookAheadDays * DAY;
+  const minPickupAt = now + minLead * MINUTE;
+  const maxPickupAt = now + bookAheadDays * DAY;
   const firstDate = manilaToday(minPickupAt);
   const lastDate = manilaToday(maxPickupAt);
   const date = pickupDay < firstDate ? firstDate : pickupDay > lastDate ? lastDate : pickupDay;
   const pickupAt = rideTime(date, pickupTime);
-  const returnAt = rideTime(date, returnTime);
+  const returnGap = priced?.returnGapMinutes ?? OPS_DEFAULTS.queue.returnGapMinutes;
+  const earliestReturn = pickupAt + returnGap * MINUTE;
+  const latestReturn = pickupAt + MAX_CHARTER_RETURN_HOURS * 60 * MINUTE;
+  const canReturnNextDay = Number.isFinite(latestReturn) && manilaToday(latestReturn) !== date;
+  const returnMustBeNextDay = Number.isFinite(earliestReturn) && manilaToday(earliestReturn) !== date;
+  const nextDay = canReturnNextDay && (returnMustBeNextDay || returnNextDay === true);
+  const returnDay = nextDay ? manilaToday(rideTime(date, '00:00') + DAY) : date;
+  const returnAt = rideTime(returnDay, returnTime);
   const timeProblem = !pickupTime ? t('Choose a pickup time.')
     : Number.isNaN(pickupAt) ? t('Enter a valid time in HH:MM format.')
     : pickupAt < minPickupAt ? t('Book at least {minutes} minutes ahead.', { minutes: minLead })
     : pickupAt > maxPickupAt ? t('Pick a time within {days} days.', { days: bookAheadDays })
-    : trip === 'two_way' && (Number.isNaN(returnAt) || returnAt <= pickupAt) ? t('Choose a later time for the way back.')
+    : trip === 'two_way' && !Number.isFinite(returnAt) ? t('Choose a later time for the way back.')
+    : trip === 'two_way' && returnAt < earliestReturn ? t('Choose a return at least {minutes} minutes after pickup.', { minutes: returnGap })
+    : trip === 'two_way' && returnAt > latestReturn ? t('Choose a return within {hours} hours of pickup.', { hours: MAX_CHARTER_RETURN_HOURS })
     : null;
   // The driver calls or texts the tourist (decided 2026-12-08): ask for a mobile number if none is saved.
   const details = useQuery(api.me.details, {});
@@ -115,6 +129,11 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
 
   async function book() {
     if (!ready || !priced || !from) return;
+    const currentTime = Date.now();
+    if (pickupAt < currentTime + minLead * MINUTE || pickupAt > currentTime + bookAheadDays * DAY) {
+      setNow(currentTime);
+      return;
+    }
     await submit.run('book', async () => {
       if (needsPhone) await savePhone({ phone });
       const bookingId = await createCharter({
@@ -233,14 +252,26 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
             <DateCalendarField date={date} firstDate={firstDate} lastDate={lastDate} label={t('Pickup day')}
               onOpen={() => setActiveTime(null)} onSelect={setPickupDay} />
             <RideTimeField label={t('Pickup time')} value={pickupTime} open={activeTime === 'pickup'}
-              initialTime={date === firstDate ? MANILA_CLOCK.format(Math.ceil(minPickupAt / MINUTE) * MINUTE) : '09:00'}
+              initialTime={date === firstDate
+                ? MANILA_CLOCK.format(Math.min(Math.ceil(minPickupAt / MINUTE) * MINUTE + MINUTE, rideTime(firstDate, '23:59')))
+                : '09:00'}
               onToggle={() => setActiveTime(activeTime === 'pickup' ? null : 'pickup')} onClose={() => setActiveTime(null)}
-              onSelect={setPickupTime} />
+              onSelect={(time) => { setPickupTime(time); setReturnNextDay(undefined); }} />
             {trip === 'two_way' ? (
-              <RideTimeField label={t('Way back')} value={returnTime} open={activeTime === 'return'}
-                initialTime={Number.isFinite(pickupAt) ? MANILA_CLOCK.format(pickupAt + 60 * MINUTE) : '10:00'}
-                onToggle={() => setActiveTime(activeTime === 'return' ? null : 'return')} onClose={() => setActiveTime(null)}
-                onSelect={setReturnTime} />
+              <>
+                {returnMustBeNextDay ? <Text className="text-sm text-muted">{t('Return the next day')}</Text> : canReturnNextDay ? (
+                  <HStack className="flex-wrap gap-2">
+                    <Chip label={t('Return on pickup day')} selected={!nextDay} onPress={() => setReturnNextDay(false)} />
+                    <Chip label={t('Return the next day')} selected={nextDay} onPress={() => setReturnNextDay(true)} />
+                  </HStack>
+                ) : null}
+                <RideTimeField label={t('Way back')} value={returnTime} open={activeTime === 'return'}
+                  initialTime={Number.isFinite(earliestReturn)
+                    ? MANILA_CLOCK.format(Math.max(earliestReturn, rideTime(returnDay, '00:00')))
+                    : '10:00'}
+                  onToggle={() => setActiveTime(activeTime === 'return' ? null : 'return')} onClose={() => setActiveTime(null)}
+                  onSelect={setReturnTime} />
+              </>
             ) : null}
             <Text className="text-sm text-muted">{t('Book up to {days} days ahead.', { days: bookAheadDays })}</Text>
           </VStack>

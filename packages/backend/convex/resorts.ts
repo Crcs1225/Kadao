@@ -3,7 +3,7 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { action, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission } from "./lib/auth";
 import { refundInFull, refundSentence, releaseToBusiness } from "./lib/gateway";
@@ -440,35 +440,53 @@ export const replyInquiry = mutation({
  * at Kadao's rates, offered to drivers at once. The resort pays the full price: it is added to what the
  * resort owes Kadao once the trip is done (lib/resortPickup.ts).
  */
-export const requestPickup = mutation({
-  args: { resortBookingId: v.id("resortBookings") },
-  handler: async (ctx, args) => {
-    const { resort } = await ownResort(ctx);
-    await requirePermission(ctx, "resort:request_pickup");
-    await requireOpenService(ctx, resort.tenantId, "rides");
-    const stay = await ctx.db.get("resortBookings", args.resortBookingId);
-    if (!stay || stay.resortId !== resort._id) throw new ConvexError({ code: "request_not_found" });
-    if (stay.status !== "confirmed") throw new ConvexError({ code: "pickup_needs_confirmed_booking" });
-    if (!stay.touristId) throw new ConvexError({ code: "pickup_requires_guest_account" });
-    if (stay.pickupBookingId) throw new ConvexError({ code: "pickup_already_requested" });
-    // The pick-up is dispatched at once, so it is only for a guest arriving today.
-    if (stay.checkIn !== localDate(Date.now())) throw new ConvexError({ code: "pickup_only_on_check_in_day", checkIn: stay.checkIn });
-    if (!resort.location && !resort.fareDestinationSlug) throw new ConvexError({ code: "resort_has_no_fare_zone" });
+async function priceGuestPickup(ctx: QueryCtx, stayId: Id<"resortBookings">, today: string) {
+  const { resort } = await ownResort(ctx);
+  await requirePermission(ctx, "resort:request_pickup");
+  await requireOpenService(ctx, resort.tenantId, "rides");
+  const stay = await ctx.db.get("resortBookings", stayId);
+  if (!stay || stay.resortId !== resort._id) throw new ConvexError({ code: "request_not_found" });
+  if (stay.status !== "confirmed") throw new ConvexError({ code: "pickup_needs_confirmed_booking" });
+  const touristId = stay.touristId;
+  if (!touristId) throw new ConvexError({ code: "pickup_requires_guest_account" });
+  if (stay.pickupBookingId) throw new ConvexError({ code: "pickup_already_requested" });
+  // The pick-up is dispatched at once, so it is only for a guest arriving today.
+  if (stay.checkIn !== today) throw new ConvexError({ code: "pickup_only_on_check_in_day", checkIn: stay.checkIn });
+  if (!resort.location && !resort.fareDestinationSlug) throw new ConvexError({ code: "resort_has_no_fare_zone" });
 
-    // Priced like any private ride (one way from the town center, Kadao's rate card) and paid in full by
-    // the resort, so the driver collects no cash and is paid their share by Kadao.
-    const { card } = await rateCardFor(ctx, resort.tenantId);
-    const vehicle = firstBookableVehicle(card);
-    if (!vehicle) throw new ConvexError({ code: "vehicle_coming_soon" });
-    const to = resort.location ? `resort:${resort._id}` : resort.fareDestinationSlug!;
-    // The town center is the pick-up's starting point; create it if this is the town's first booking.
+  // Resort pickups use Kadao's one-way rate from the town center.
+  const { card } = await rateCardFor(ctx, resort.tenantId);
+  const vehicle = firstBookableVehicle(card);
+  if (!vehicle) throw new ConvexError({ code: "vehicle_coming_soon" });
+  const to = resort.location ? `resort:${resort._id}` : resort.fareDestinationSlug!;
+  const priced = await priceCharter(ctx, resort.tenantId, { vehicle, tripType: "one_way", from: terminalPlace, to });
+  return { resort, stay, touristId, to, vehicle, priced };
+}
+
+const guestPickupPrice = v.object({ total: v.number(), rateVersion: v.number(), settingsVersion: v.number() });
+
+export const guestPickupQuote = query({
+  args: { resortBookingId: v.id("resortBookings"), today: v.string() },
+  returns: guestPickupPrice,
+  handler: async (ctx, { resortBookingId, today }) => {
+    const { priced } = await priceGuestPickup(ctx, resortBookingId, today);
+    return { total: priced.quote.total, rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion };
+  },
+});
+
+export const requestPickup = mutation({
+  args: { resortBookingId: v.id("resortBookings"), expected: v.optional(guestPickupPrice) },
+  handler: async (ctx, { resortBookingId, expected }) => {
+    const { resort, stay, touristId, to, vehicle, priced } = await priceGuestPickup(ctx, resortBookingId, localDate(Date.now()));
+    if (expected && (expected.total !== priced.quote.total || expected.rateVersion !== priced.rateVersion || expected.settingsVersion !== priced.settingsVersion)) {
+      throw new ConvexError({ code: "ride_quote_changed" });
+    }
     const terminal = await dispatchAreaFor(ctx, resort.tenantId);
-    const priced = await priceCharter(ctx, resort.tenantId, { vehicle, tripType: "one_way", from: terminalPlace, to });
     const fields = charterBookingFields(priced, { vehicle, tripType: "one_way" });
 
     const bookingId = await ctx.db.insert("bookings", {
       tenantId: resort.tenantId,
-      touristId: stay.touristId,
+      touristId,
       terminalId: terminal._id,
       kind: "ride",
       status: "offering",
@@ -485,7 +503,7 @@ export const requestPickup = mutation({
       dropoffName: resort.name,
     });
     await ctx.db.insert("payments", {
-      tenantId: resort.tenantId, bookingId, profileId: stay.touristId, method: "resort", amount: fields.quote.total, creditApplied: 0,
+      tenantId: resort.tenantId, bookingId, profileId: touristId, method: "resort", amount: fields.quote.total, creditApplied: 0,
       // Billed to the resort once the pick-up is earned (lib/resortPickup.ts), not charged now.
       reference: `RESORT-${resort._id.slice(-6).toUpperCase()}`, status: "paid",
     });

@@ -37,6 +37,32 @@ describe("manual QR payments", () => {
     expect(await tourist.query(api.manualPayments.options, {})).toMatchObject([{ method: "gcash", accountName: "Kadao Travel", accountNumber: "09171234567" }]);
   });
 
+  it("rejects a reviewed payment if the amount or receiving account changed before submission", async () => {
+    const { superAdmin, tourist } = await qrTown();
+    const bookingId = await bookRide(tourist);
+    const subject = { kind: "booking" as const, id: bookingId };
+    const booking = await tourist.query(api.bookings.get, { bookingId });
+    const [original] = await tourist.query(api.manualPayments.options, {});
+    const payment = { subject, method: "gcash" as const, reference: "5012 345 678901" };
+
+    await expect(tourist.mutation(api.manualPayments.submit, {
+      ...payment, expected: { amount: booking.quote.bookingFee + 1, accountVersion: original!.version },
+    })).rejects.toThrow(/manual_payment_review_changed/);
+    await superAdmin.mutation(api.manualPayments.setAccount, {
+      method: "gcash", accountName: "Kadao Travel", accountNumber: "09171234568",
+    });
+    await expect(tourist.mutation(api.manualPayments.submit, {
+      ...payment, expected: { amount: booking.quote.bookingFee, accountVersion: original!.version },
+    })).rejects.toThrow(/manual_payment_review_changed/);
+    expect(await tourist.query(api.manualPayments.forSubject, { subject })).toBeNull();
+
+    const [current] = await tourist.query(api.manualPayments.options, {});
+    await tourist.mutation(api.manualPayments.submit, {
+      ...payment, expected: { amount: booking.quote.bookingFee, accountVersion: current!.version },
+    });
+    expect(await tourist.query(api.manualPayments.forSubject, { subject })).toMatchObject({ status: "submitted" });
+  });
+
   it("a ride paid by QR waits for the admin, then is paid and dispatched like a gateway payment", async () => {
     const { tourist, admin } = await qrTown();
     const bookingId = await bookRide(tourist);

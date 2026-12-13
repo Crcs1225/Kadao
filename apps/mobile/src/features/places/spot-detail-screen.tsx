@@ -3,7 +3,7 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { CarFront, Clock3, Images, Info, MapPin, Navigation } from 'lucide-react-native';
+import { CarFront, Clock3, Images, Info, MapPin, Navigation, Ticket } from 'lucide-react-native';
 import { Linking } from 'react-native';
 
 import { api } from '@kadao/backend/api';
@@ -11,6 +11,7 @@ import { api } from '@kadao/backend/api';
 import { Button, DetailScreen, EmptyState, ErrorText, Header, Icon, InfoNote, LoadingState, PhotoViewer, RatingPill, Screen, SectionCard, Text } from '@/components/ui';
 import { HStack, VStack } from '@/components/ui/gluestack';
 import { LiveMapView } from '@/features/live/live-map-view';
+import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { spotCover } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
@@ -57,6 +58,12 @@ export function SpotDetailScreen({ slug }: { slug: string }) {
         {spot.openHours.trim() ? (
           <SectionCard Icon={Clock3} title={t('Opening hours')}>
             <Text className="text-sm text-muted">{spot.openHours}</Text>
+          </SectionCard>
+        ) : null}
+        {spot.entryFee !== null ? (
+          <SectionCard Icon={Ticket} title={t('Listed entrance fee')}>
+            <Text weight="bold">{pesoExact(spot.entryFee * 100)}</Text>
+            <Text className="text-sm text-muted">{t('Paid at the place, separate from the ride fare.')}</Text>
           </SectionCard>
         ) : null}
         {spot.visitorPhotos?.length ? (
