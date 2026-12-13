@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { FileText, Handshake, Info, KeyRound, LogOut, Mail, ReceiptText, ShieldCheck, UserRoundPen } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, View } from 'react-native';
+import { ActivityIndicator, Linking } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Chip, ErrorText, MenuRow, Screen, sky, Text, WaveHeader } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
@@ -14,10 +15,10 @@ import { RoleSwitch } from './role-switch';
 
 export function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <View className="gap-2">
+    <Box className="gap-2">
       <Text weight="bold" accessibilityRole="header" className="mb-1 text-base">{title}</Text>
       {children}
-    </View>
+    </Box>
   );
 }
 
@@ -44,15 +45,15 @@ export function AccountPage({ name, detail, children, onSignOut }: { name: strin
   return (
     <Screen topColor={sky()[0]}>
       <WaveHeader boat={false}>
-        <View className="flex-row items-center gap-4">
+        <Box className="flex-row items-center gap-4">
           <ProfilePhoto name={name} />
-          <View className="flex-1">
+          <Box className="flex-1">
             <Text weight="extrabold" accessibilityRole="header" className="text-2xl text-white" numberOfLines={2}>{name}</Text>
             {detail ? <Text className="text-sm text-white" numberOfLines={1}>{detail}</Text> : null}
-          </View>
-        </View>
+          </Box>
+        </Box>
       </WaveHeader>
-      <View className="gap-6 px-6">
+      <Box className="gap-6 px-6">
         <MenuGroup title={t('Me and my work')}>
           <MenuRow Icon={UserRoundPen} tone="primary" label={t('Edit my name, mobile and contacts')} onPress={() => router.push('/my-details')} />
           <RoleSwitch />
@@ -60,10 +61,10 @@ export function AccountPage({ name, detail, children, onSignOut }: { name: strin
         </MenuGroup>
         {children}
         <MenuGroup title={t('Language')}>
-          <View className="flex-row gap-2">
+          <Box className="flex-row gap-2">
             <Chip label="English" selected={lang === 'en'} onPress={() => setLang('en')} />
             <Chip label="Filipino" selected={lang === 'fil'} onPress={() => setLang('fil')} />
-          </View>
+          </Box>
         </MenuGroup>
         <MenuGroup title={t('Help and safety')}>
           <MenuRow Icon={KeyRound} tone="accent" label={t('Change password')} onPress={() => router.push('/change-password')} />
@@ -75,7 +76,7 @@ export function AccountPage({ name, detail, children, onSignOut }: { name: strin
         </MenuGroup>
         <ErrorText>{error}</ErrorText>
         {leaving ? <ActivityIndicator color={colors.danger} /> : <MenuRow Icon={LogOut} tone="danger" label={t('Sign out')} onPress={() => void leave()} />}
-      </View>
+      </Box>
     </Screen>
   );
 }

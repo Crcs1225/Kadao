@@ -3,7 +3,7 @@ import { colors } from '@kadao/ui';
 import { reloadAppAsync } from 'expo';
 import { CloudOff } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Card, Label, LaunchScreen, Screen, Text, useAfter } from '@/components/ui';
 import { ContactButtons } from '@/features/booking/contact-buttons';
@@ -40,18 +40,18 @@ function KeptScreen({ kit }: { kit: Kit }) {
   const others = trips.filter((x) => x !== first);
   return (
     <Screen>
-      <View className="gap-4 px-6 pt-6">
-        <View className="flex-row items-center gap-3">
+      <Box className="gap-4 px-6 pt-6">
+        <Box className="flex-row items-center gap-3">
           <CloudOff size={28} color={colors.primary} />
           <Text weight="extrabold" accessibilityRole="header" className="flex-1 text-2xl">{t('No signal yet')}</Text>
-        </View>
+        </Box>
         <Text className="text-sm text-muted">{t('This is what your phone saved. Kadao opens by itself when there is signal.')}</Text>
         <Button title={t('Try again')} variant="outline" onPress={() => void reloadAppAsync()} />
         <WaitingNote owner={kit.owner} />
         {first ? <TripCard kit={kit} trip={first} now /> : null}
         {others.map((x) => <TripCard key={x.bookingId} kit={kit} trip={x} />)}
         {trips.length === 0 ? <Text className="text-sm text-muted">{t('You have no ride with a driver right now.')}</Text> : null}
-      </View>
+      </Box>
       <SosPanel owner={kit.owner} contact={kit.contact} numbers={numbers} trip={first && kit.role === 'tourist'
         ? { bookingId: first.bookingId, driverName: first.who, vehicle: first.vehicle ?? undefined, tripCode: first.tripCode ?? undefined, destination: first.destination }
         : { bookingId: first?.bookingId ?? null, destination: first?.destination }} />
@@ -64,16 +64,16 @@ function TripCard({ kit, trip, now = false }: { kit: Kit; trip: KeptTrip; now?: 
   return (
     <Card className={now ? 'gap-3 border-primary' : 'gap-3'}>
       <Label>{trip.status === 'in_progress' ? t('On trip') : trip.pickupAt ? whenLabel(trip.pickupAt) : t('Ride')}</Label>
-      <View className="gap-1">
+      <Box className="gap-1">
         <Text weight="bold" className="text-lg">{trip.who}</Text>
         {trip.vehicle ? <Text className="text-sm text-muted">{trip.vehicle}</Text> : null}
         <Text className="text-sm">{trip.pickup}{trip.destination ? ` → ${trip.destination}` : ''}</Text>
-      </View>
+      </Box>
       {trip.tripCode ? (
-        <View className="items-center gap-1 rounded-2xl bg-cream p-3">
+        <Box className="items-center gap-1 rounded-2xl bg-cream p-3">
           <Label>{t('Trip code — show this to your driver')}</Label>
           <Text weight="extrabold" className="text-3xl tracking-widest text-primary">{trip.tripCode}</Text>
-        </View>
+        </Box>
       ) : null}
       <ContactButtons phone={trip.phone} who={trip.who} />
       {kit.role === 'driver' && now ? (

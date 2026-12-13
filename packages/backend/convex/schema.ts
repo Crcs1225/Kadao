@@ -1211,6 +1211,7 @@ export default defineSchema({
     bookingId: v.union(v.id("bookings"), v.null()),
     /** A new chat message: the phone opens that chat when the alert is tapped. */
     chat: v.optional(chatThread),
+    staffQueue: v.optional(v.union(v.literal("sos"), v.literal("reports"))),
     read: v.boolean(),
   }).index("by_profileId", ["profileId"]).index("by_profileId_and_read", ["profileId", "read"]),
 

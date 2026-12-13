@@ -7,7 +7,7 @@ import {
   Palette, PartyPopper, Sailboat, Shuffle, Store, Users, Utensils, Waves, Wind, type LucideIcon,
 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 import { ZoomIn } from 'react-native-reanimated';
 
 import { Button, enterStep, MotionView, Text } from '@/components/ui';
@@ -81,18 +81,18 @@ export function InterestPicker({ initial, onSaved, onBack, onboarding = false }:
     <AuthLayout signIn eyebrow={onboarding ? 'Step 2 of 3' : undefined} title="Pick your interests"
       subtitle={onboarding ? 'Pick at least three things you’d like to explore in the Philippines.' : 'Choose what you’d like to explore in the Philippines.'}
       footer={
-        <View className="gap-2">
+        <Box className="gap-2">
           <FormError message={error} />
           <Button title={onboarding ? 'Continue' : 'Save interests'} loading={busy}
             disabled={busy || (onboarding && selected.length < PICK_GOAL)} onPress={() => void submit(selected)} />
-          <View className="flex-row justify-between gap-3">
+          <Box className="flex-row justify-between gap-3">
             <Button title="Back" variant="ghost" disabled={busy} onPress={onBack} />
             {onboarding ? <Button title="Skip for now" variant="ghost" disabled={busy} onPress={() => void submit([])} /> : null}
-          </View>
-        </View>
+          </Box>
+        </Box>
       }>
-      <View className="gap-4">
-        <View className="flex-row items-center justify-between gap-3">
+      <Box className="gap-4">
+        <Box className="flex-row items-center justify-between gap-3">
           <Text weight="bold" accessibilityLiveRegion="polite" className="text-sm text-muted">
             {onboarding && selected.length < PICK_GOAL ? `${selected.length} of ${PICK_GOAL} selected` : `${selected.length} selected`}
           </Text>
@@ -100,8 +100,8 @@ export function InterestPicker({ initial, onSaved, onBack, onboarding = false }:
             <Shuffle size={16} color={colors.primary} />
             <Text weight="bold" className="text-sm text-primary">Surprise me</Text>
           </Pressable>
-        </View>
-        <View className="flex-row flex-wrap gap-3">
+        </Box>
+        <Box className="flex-row flex-wrap gap-3">
           {TOPICS.map(({ id, title, icon: Icon, tint }, index) => {
             const chosen = selected.includes(id);
             return (
@@ -124,8 +124,8 @@ export function InterestPicker({ initial, onSaved, onBack, onboarding = false }:
               </MotionView>
             );
           })}
-        </View>
-      </View>
+        </Box>
+      </Box>
     </AuthLayout>
   );
 }

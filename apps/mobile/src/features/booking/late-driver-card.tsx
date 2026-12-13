@@ -4,7 +4,8 @@ import { colors } from '@kadao/ui';
 import { useMutation } from 'convex/react';
 import { Clock } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Card, ErrorText, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
@@ -35,10 +36,10 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<'bookings'
 
   if (now < lateAt) {
     return (
-      <View className="flex-row items-center gap-2 px-1">
+      <Box className="flex-row items-center gap-2 px-1">
         <Clock size={14} color={colors.faint} />
         <Text className="flex-1 text-xs text-muted">{t('Driver not here by {time}? You can then ask for another driver.', { time: timeLabel(lateAt) })}</Text>
-      </View>
+      </Box>
     );
   }
 

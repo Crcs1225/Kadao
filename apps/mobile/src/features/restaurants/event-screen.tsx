@@ -4,7 +4,8 @@ import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { PartyPopper, Phone, Wallet, XCircle } from 'lucide-react-native';
-import { Linking, View } from 'react-native';
+import { Linking } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { DateCalendarField } from '@/components/date-calendar';
 import { PayMethodChips, payMethodName, type PayMethod } from '@/components/pay-method-chips';
@@ -61,22 +62,22 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
 
   return (
     <Screen header={<Header title="Event inquiry" />}>
-      <View className="gap-4 px-6">
+      <Box className="gap-4 px-6">
         <MotionView entering={enterStep(0)}>
           <GlassCard className="rounded-card-lg">
-            <View className="gap-2 bg-pink/40 p-5">
-              <View className="flex-row items-center justify-between gap-2">
-                <View className="h-11 w-11 items-center justify-center rounded-input bg-white">
+            <Box className="gap-2 bg-pink/40 p-5">
+              <Box className="flex-row items-center justify-between gap-2">
+                <Box className="h-11 w-11 items-center justify-center rounded-input bg-white">
                   <Icon as={PartyPopper} size="lg" className="text-primary" />
-                </View>
+                </Box>
                 <Badge label={st.label} tone={st.tone} />
-              </View>
+              </Box>
               <Text weight="extrabold" className="text-xl">
                 {e.occasion}
               </Text>
               <Text className="text-sm text-muted">{`${e.restaurant.name} · ${e.date} at ${clockLabel(e.time)} · ${e.guests} guests`}</Text>
               {e.restaurant.address ? <Text className="text-xs text-muted">{e.restaurant.address}</Text> : null}
-            </View>
+            </Box>
           </GlassCard>
         </MotionView>
         {e.message ? (
@@ -109,7 +110,7 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
             onPress={() => void Linking.openURL(`tel:${e.restaurant.phone!.replace(/\s/g, '')}`)}
           />
         ) : null}
-      </View>
+      </Box>
       <ConfirmDialog
         open={confirming}
         tone="danger"
@@ -209,7 +210,7 @@ export function EventInquiryForm({ restaurantId, name, capacity, maxDaysAhead }:
   const windowHint = `Choose a time in Philippine time, at least 24 hours and up to ${maxDaysAhead} days ahead.`;
 
   return (
-    <View className="gap-3">
+    <Box className="gap-3">
       <Label>Event place inquiry</Label>
       <InfoNote>{`${name} hosts up to ${capacity} guests. Ask first: the place answers with its terms, and a deposit if it wants one.`}</InfoNote>
       <Input placeholder="Occasion, e.g. Birthday dinner" value={occasion} onChangeText={setOccasion} maxLength={80} accessibilityLabel="Occasion" />
@@ -256,6 +257,6 @@ export function EventInquiryForm({ restaurantId, name, capacity, maxDaysAhead }:
             .finally(() => setBusy(false));
         }}
       />
-    </View>
+    </Box>
   );
 }

@@ -3,7 +3,8 @@ import { usePaginatedQuery, useQuery } from 'convex/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Hotel, MapPin, Route, UserCheck, UtensilsCrossed } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ScrollView, View, type TextInput } from 'react-native';
+import { ScrollView, type TextInput } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Chip, EmptyState, Loading, PlaceRow, Screen, SearchBar, TabHeader, Text, TextButton } from '@/components/ui';
 import { CartButton } from '@/features/restaurants/cart-button';
@@ -42,18 +43,19 @@ export function ExploreScreen() {
 
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
   const services = launch?.services as Record<string, boolean> | undefined;
-  const on = (service: string) => services?.[service] !== false;
+  const on = (service: string) => services != null && services[service] !== false;
+  const rides = on('rides') && launch?.settingsReady === true && (launch.faresReady || launch.demoPaymentsAvailable);
   const spots = useQuery(api.catalog.spots, { tenantSlug });
   const stays = useQuery(api.catalog.resorts, on('stays') ? { tenantSlug, onDate } : 'skip');
   const food = usePaginatedQuery(api.restaurants.list, on('restaurants') ? { tenantSlug, q: search, method: 'any' } : 'skip', { initialNumItems: 12 });
-  const tours = useQuery(api.catalog.tours, on('tours') ? { tenantSlug, onDate } : 'skip');
+  const tours = useQuery(api.catalog.tours, on('tours') && rides ? { tenantSlug, onDate } : 'skip');
   const guides = useQuery(api.guides.list, on('guides') ? { tenantSlug, onDate } : 'skip');
 
   const has = (...texts: (string | null | undefined)[]) => texts.join(' ').toLowerCase().includes(search.toLowerCase());
   const found: Record<Exclude<Kind, 'all'>, ReactNode[]> = {
     spots: (spots ?? []).filter((s) => has(s.name, s.tagline)).map((s) => (
       <PlaceRow key={s._id} photo={spotPhoto(s.photoKey)} Icon={MapPin} tone="primary" title={s.name} subtitle={s.tagline} rating={s.rating}
-        onPress={on('rides') ? () => router.push({ pathname: '/tourist/book-ride', params: { to: s.slug } }) : undefined} />
+        onPress={rides ? () => router.push({ pathname: '/tourist/book-ride', params: { to: s.slug } }) : undefined} />
     )),
     stays: (stays ?? []).filter((r) => has(r.name, r.description)).map((r) => (
       <PlaceRow key={r._id} photo={stayCover(r.cover, r.demoMedia)} Icon={Hotel} tone="pink" title={r.name} subtitle={r.description} rating={r.rating} badge={<Badge label={t(TIER_BADGE[r.tier].label)} tone={TIER_BADGE[r.tier].tone} />}
@@ -77,22 +79,22 @@ export function ExploreScreen() {
 
   return (
     <Screen header={<TabHeader title={t('Explore')} right={<CartButton hideWhenEmpty />} />} onEndReached={kind === 'food' && food.status === 'CanLoadMore' ? () => food.loadMore(12) : undefined}>
-      <View className="px-6"><SearchBar ref={input} placeholder={t('Search beaches, stays, food…')} value={q} onChangeText={setQ} /></View>
+      <Box className="px-6"><SearchBar ref={input} placeholder={t('Search beaches, stays, food…')} value={q} onChangeText={setQ} /></Box>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-2 px-6 py-4">
         {KINDS.map((k) => <Chip key={k.id} label={t(k.label)} selected={kind === k.id} onPress={() => setKind(k.id)} />)}
       </ScrollView>
-      <View className="gap-6 px-6">
+      <Box className="gap-6 px-6">
         {shown.map((k) => (
-          <View key={k.id} className="gap-3">
-            <View className="flex-row items-center justify-between">
+          <Box key={k.id} className="gap-3">
+            <Box className="flex-row items-center justify-between">
               <Text weight="bold" accessibilityRole="header" className="text-lg">{t(k.label)}</Text>
               {kind === 'all' && found[k.id].length > FEW ? <TextButton title={t('See all')} onPress={() => setKind(k.id)} /> : null}
-            </View>
+            </Box>
             {kind === 'all' ? found[k.id].slice(0, FEW) : found[k.id]}
-          </View>
+          </Box>
         ))}
         {shown.length === 0 ? (loading ? <Loading /> : <EmptyState title={search ? t('Nothing matches') : t('Nothing here yet')} body={search ? t('Try another word.') : t('Check back when this opens in Bolinao.')} />) : null}
-      </View>
+      </Box>
     </Screen>
   );
 }

@@ -21,7 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, useWindowDimensions } from 'react-native';
 import Animated, {
   Extrapolation,
   FadeInDown,
@@ -88,7 +88,7 @@ export function TouristHomeScreen() {
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
   // Nothing is offered until the launch status is known, so a closed service never flashes in.
   const on = (service: Service) => launch != null && (launch.services as Partial<Record<Service, boolean>>)[service] !== false;
-  const rides = on('rides');
+  const rides = on('rides') && launch?.settingsReady === true && (launch.faresReady || launch.demoPaymentsAvailable);
   const spots = useQuery(api.catalog.spots, { tenantSlug });
   const tours = useQuery(api.catalog.tours, rides ? { tenantSlug, onDate } : 'skip');
   const bookings = useQuery(api.myBookings.list, { type: 'all', today: onDate });
@@ -119,7 +119,7 @@ export function TouristHomeScreen() {
   const barStyle = useAnimatedStyle(() => ({ shadowOpacity: interpolate(scrollY.value, [60, 100], [0, 0.08], Extrapolation.CLAMP) }));
 
   return (
-    <View className="flex-1 bg-cream" style={{ paddingTop: insets.top }}>
+    <Box className="flex-1 bg-cream" style={{ paddingTop: insets.top }}>
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -181,7 +181,7 @@ export function TouristHomeScreen() {
         {q ? (
           <SearchResults query={q} spots={spots ?? []} tours={tours ?? []} tenantSlug={tenantSlug} food={on('restaurants')} rides={rides} onPick={() => remember(q)} />
         ) : (
-          <View>
+          <Box>
             <RecentSearches onPick={setQuery} />
             {center ? (
               <MotionView entering={enterStep(1)} className="mt-3 px-6">
@@ -199,13 +199,13 @@ export function TouristHomeScreen() {
             </MotionView>
 
             {spots === undefined ? (
-              <View className="mt-7">
+              <Box className="mt-7">
                 <SectionHeader title={t('Featured spots')} />
                 <HStack className="justify-center gap-4 overflow-hidden">
                   <Skeleton className="h-80 w-64 rounded-card-lg" />
                   <Skeleton className="h-72 w-64 rounded-card-lg" />
                 </HStack>
-              </View>
+              </Box>
             ) : featured.length ? (
               <MotionView entering={enterStep(3)} className="mt-7">
                 <SectionHeader title={t('Featured spots')} />
@@ -216,7 +216,7 @@ export function TouristHomeScreen() {
             <MotionView entering={enterStep(4)} className="mt-6">
               <SectionHeader title={t('What do you need?')} />
               <HStack className="flex-wrap px-4">
-                {CATEGORIES.filter((c) => !c.service || on(c.service)).map(({ label, Icon, href, tone }) => (
+                {CATEGORIES.filter((c) => !c.service || (c.service === 'rides' ? rides : on(c.service))).map(({ label, Icon, href, tone }) => (
                   <Pressable
                     key={label}
                     accessibilityRole="button"
@@ -239,14 +239,14 @@ export function TouristHomeScreen() {
             </MotionView>
 
             {popular.length ? (
-              <View className="mt-8">
+              <Box className="mt-8">
                 <SectionHeader title={t('Popular places')} />
-                <View className="gap-3 px-6">
+                <Box className="gap-3 px-6">
                   {popular.map((spot, i) => (
                     <PlaceRow key={spot._id} spot={spot} index={i} rides={rides} />
                   ))}
-                </View>
-              </View>
+                </Box>
+              </Box>
             ) : null}
 
             {rides ? (
@@ -254,10 +254,10 @@ export function TouristHomeScreen() {
                 <RideCta />
               </MotionView>
             ) : null}
-          </View>
+          </Box>
         )}
       </Animated.ScrollView>
-    </View>
+    </Box>
   );
 }
 
@@ -280,7 +280,7 @@ function RecentSearches({ onPick }: { onPick: (q: string) => void }) {
   }, []);
   if (!items.length) return null;
   return (
-    <View className="mt-1 flex-row flex-wrap items-center gap-2 px-6">
+    <Box className="mt-1 flex-row flex-wrap items-center gap-2 px-6">
       <GIcon as={History} size="xs" className="text-faint" />
       {items.map((r) => (
         <MotionView key={r} entering={ZoomIn.springify().damping(16)} exiting={FadeOut.duration(150)} layout={LinearTransition}>
@@ -304,7 +304,7 @@ function RecentSearches({ onPick }: { onPick: (q: string) => void }) {
           </Pressable>
         </MotionView>
       ))}
-    </View>
+    </Box>
   );
 }
 
@@ -377,7 +377,7 @@ function SpotCarousel({ spots, rides }: { spots: Spot[]; rides: boolean }) {
   });
 
   return (
-    <View>
+    <Box>
       <Animated.ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -399,7 +399,7 @@ function SpotCarousel({ spots, rides }: { spots: Spot[]; rides: boolean }) {
           <PageDot key={spot._id} index={index} step={cardWidth + gap} scrollX={scrollX} />
         ))}
       </HStack>
-    </View>
+    </Box>
   );
 }
 
@@ -438,9 +438,9 @@ function SpotCard({ spot, index, width, step, scrollX, rides }: { spot: Spot; in
         onPress={() => bookRideTo(spot.slug)}
         className="h-[320px] overflow-hidden rounded-card-lg border-4 border-white bg-white shadow-soft data-[active=true]:opacity-90">
         <Image source={{ uri: spotPhoto(spot.photoKey) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={200} />
-        <View className="absolute right-3 top-3">
+        <Box className="absolute right-3 top-3">
           <RatingPill value={spot.rating} glass />
-        </View>
+        </Box>
         <LinearGradient
           colors={[...gradients.photoCaption]}
           style={{
@@ -550,7 +550,7 @@ function SearchResults({ query, spots, tours, tenantSlug, food: foodOpen, rides,
   const show = (k: Kind) => kind === 'all' || kind === k;
 
   return (
-    <View className="gap-3 px-6 pt-1">
+    <Box className="gap-3 px-6 pt-1">
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
         {(['all', 'places', 'tours', 'food'] as const).map((k) => (
           <Chip
@@ -615,7 +615,7 @@ function SearchResults({ query, spots, tours, tenantSlug, food: foodOpen, rides,
             />
           ))
         : null}
-    </View>
+    </Box>
   );
 }
 

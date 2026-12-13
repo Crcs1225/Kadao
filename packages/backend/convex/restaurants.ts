@@ -7,7 +7,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
-import { canBrowseService, settingsInForce, tenantBySlug } from "./lib/tenant";
+import { canBrowseService, operationsVersionInForce, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { requireInTown } from "./lib/town";
@@ -143,11 +143,12 @@ export const get = query({
     const id = ctx.db.normalizeId("restaurants", args.restaurantId);
     const r = id ? await ctx.db.get("restaurants", id) : null;
     if (!r || r.tenantId !== tenant._id || !restaurantListable(r)) return null;
+    const eventSettings = r.acceptsEvents && args.onDate ? await operationsVersionInForce(ctx, tenant._id, args.onDate) : null;
     return {
       _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
       phone: r.phone, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
-      eventMaxDaysAhead: r.acceptsEvents && args.onDate
-        ? (await settingsInForce(ctx, tenant, args.onDate)).config.restaurants.eventMaxDaysAhead
+      eventMaxDaysAhead: eventSettings && args.onDate
+        ? (await settingsInForce(ctx, tenant, args.onDate, eventSettings)).config.restaurants.eventMaxDaysAhead
         : null,
       menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
     };

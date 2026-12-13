@@ -4,7 +4,8 @@ import { useConvexAuth, useMutation } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { CalendarCheck, Car, ShieldCheck } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Keyboard, View } from 'react-native';
+import { Keyboard } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, enterStep, Icon, MotionView, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
@@ -95,21 +96,21 @@ export function AccountSetupScreen() {
   if (profile.onboardingBirthdaySaved && !editingBirthday) {
     return (
       <AuthLayout key="updates" signIn eyebrow="Step 3 of 3" title="Trip updates" subtitle="Find changes to your rides and bookings in the Updates tab.">
-        <View className="gap-4">
+        <Box className="gap-4">
           <UpdatePreview icon={Car} title="Ride updates" description="See when a driver accepts your ride." step={0} />
           <UpdatePreview icon={CalendarCheck} title="Booking changes" description="Check confirmations and changes to your plans." step={1} />
           <FormError message={error} />
           <Button title="Open Updates" disabled={busy} loading={busy} onPress={() => void finish(true)} />
           <Button title="Skip for now" variant="ghost" disabled={busy} onPress={() => void finish(false)} />
           <Button title="Back" variant="ghost" disabled={busy} onPress={() => setEditingInterests(true)} />
-        </View>
+        </Box>
       </AuthLayout>
     );
   }
 
   return (
     <AuthLayout signIn eyebrow="Step 1 of 3" title="Finish setting up" subtitle="Enter your date of birth to confirm you’re old enough to use Kadao.">
-      <View className="gap-5">
+      <Box className="gap-5">
         <FloatingField
           placeholder="Date of birth"
           accessibilityHint="Enter year, month, then day"
@@ -125,20 +126,20 @@ export function AccountSetupScreen() {
           onSubmitEditing={() => void submit()}
         />
         <Text className="-mt-3 px-1 text-sm text-muted">YYYY-MM-DD</Text>
-        <View className="gap-2 rounded-card-lg border border-line bg-white p-4">
-          <View className="flex-row items-center gap-2">
+        <Box className="gap-2 rounded-card-lg border border-line bg-white p-4">
+          <Box className="flex-row items-center gap-2">
             <Icon as={ShieldCheck} size="md" className="text-primary" />
             <Text weight="bold" className="text-base">Age requirements</Text>
-          </View>
+          </Box>
           <Text className="text-sm leading-5 text-muted">You must be 13 or older to use Kadao.</Text>
           <Text className="text-sm leading-5 text-muted">You must be 18 or older to pay online or register a business.</Text>
-        </View>
+        </Box>
         <FormError message={error} />
         <Button title="Continue" loading={busy} disabled={busy} onPress={() => void submit()} />
         <Button title="Sign out" variant="ghost" disabled={busy}
           onPress={() => void signOut().catch((cause: unknown) => setError(errorMessage(cause)))} />
         <Button title="Delete account" variant="ghost" disabled={busy} onPress={() => router.push('/close-incomplete-account')} />
-      </View>
+      </Box>
     </AuthLayout>
   );
 }
@@ -151,13 +152,13 @@ function UpdatePreview({ icon, title, description, step }: {
 }) {
   return (
     <MotionView entering={enterStep(step)} className="flex-row items-center gap-3 rounded-card-lg border border-line bg-white p-4">
-      <View className="h-11 w-11 items-center justify-center rounded-xl bg-primary-soft">
+      <Box className="h-11 w-11 items-center justify-center rounded-xl bg-primary-soft">
         <Icon as={icon} size="md" className="text-primary" />
-      </View>
-      <View className="flex-1 gap-1">
+      </Box>
+      <Box className="flex-1 gap-1">
         <Text weight="bold" className="text-sm">{title}</Text>
         <Text className="text-sm leading-5 text-muted">{description}</Text>
-      </View>
+      </Box>
     </MotionView>
   );
 }

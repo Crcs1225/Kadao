@@ -4,7 +4,7 @@ import { useConvexAuth, useMutation } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { CheckCircle2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Card, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
@@ -81,7 +81,7 @@ function PasswordForm({ change, needsCurrent = true }: { change: Change; needsCu
 
   return (
     <AuthLayout back eyebrow="Account security" title="Change password">
-      <View>
+      <Box>
         {done ? (
           <AuthNotice
             icon={CheckCircle2}
@@ -109,7 +109,7 @@ function PasswordForm({ change, needsCurrent = true }: { change: Change; needsCu
             <Button title="Change password" loading={pending} disabled={!current || !pw.ready} onPress={() => void submit()} />
           </Card>
         )}
-      </View>
+      </Box>
     </AuthLayout>
   );
 }

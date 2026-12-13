@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 import Svg, { Path } from 'react-native-svg';
 
 import { Text, WaveHeader } from '@/components/ui';
@@ -10,9 +10,9 @@ export function AuthHeader({ title }: { title: string }) {
   const t = useT();
   return (
     <WaveHeader>
-      <View className="h-16 w-16 items-center justify-center rounded-3xl bg-white/20">
+      <Box className="h-16 w-16 items-center justify-center rounded-3xl bg-white/20">
         <Image source={require('@/../assets/images/kadao-mark.png')} style={{ width: 44, height: 44 }} contentFit="contain" accessibilityElementsHidden />
-      </View>
+      </Box>
       <Text weight="semibold" className="mt-5 text-sm text-white">{t('Welcome to Bolinao')}</Text>
       <Text weight="extrabold" accessibilityRole="header" className="text-3xl tracking-tight text-white">{title}</Text>
     </WaveHeader>

@@ -1,12 +1,12 @@
 import { colors } from '@kadao/ui';
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { Children, Fragment, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { cn } from '@/lib/cn';
 
 import { Badge } from './controls';
-import { Card, Divider, Icon as GIcon, Pressable as GPressable } from './gluestack';
+import { Box, Card, Divider, Icon as GIcon, Pressable as GPressable } from './gluestack';
 import { Text } from './text';
 
 /** The website's palette, one color per service: rides blue, stays pink, food amber, tours green, guides lavender. */
@@ -22,9 +22,9 @@ export const TONE: Record<Tone, { box: string; icon: string }> = {
 
 export function IconTile({ Icon, tone, size = 44 }: { Icon: LucideIcon; tone: Tone; size?: number }) {
   return (
-    <View className={cn('items-center justify-center rounded-2xl', TONE[tone].box)} style={{ width: size, height: size }}>
+    <Box className={cn('items-center justify-center rounded-2xl', TONE[tone].box)} style={{ width: size, height: size }}>
       <Icon size={size * 0.48} color={TONE[tone].icon} />
-    </View>
+    </Box>
   );
 }
 
@@ -34,9 +34,9 @@ export function RoundButton({ Icon, label, count = 0, onPress }: { Icon: LucideI
     <Pressable accessibilityRole="button" accessibilityLabel={count ? `${label}, ${count}` : label} onPress={onPress} className="h-11 w-11 items-center justify-center rounded-full bg-white shadow-soft active:opacity-80">
       <Icon size={20} color={colors.ink} />
       {count > 0 ? (
-        <View className="absolute -right-1 -top-1 min-w-5 items-center rounded-full border-2 border-white bg-primary px-1">
+        <Box className="absolute -right-1 -top-1 min-w-5 items-center rounded-full border-2 border-white bg-primary px-1">
           <Text weight="bold" className="text-[10px] text-white">{count > 99 ? '99+' : count}</Text>
-        </View>
+        </Box>
       ) : null}
     </Pressable>
   );
@@ -46,7 +46,7 @@ export function RoundButton({ Icon, label, count = 0, onPress }: { Icon: LucideI
 export function MenuGroup({ title, children }: { title?: string; children: ReactNode }) {
   const rows = Children.toArray(children).filter(Boolean);
   return (
-    <View className="gap-2">
+    <Box className="gap-2">
       {title ? (
         <Text weight="bold" accessibilityRole="header" className="px-1 text-xs uppercase tracking-wider text-muted">
           {title}
@@ -60,7 +60,7 @@ export function MenuGroup({ title, children }: { title?: string; children: React
           </Fragment>
         ))}
       </Card>
-    </View>
+    </Box>
   );
 }
 
@@ -91,15 +91,15 @@ export function MenuRow({
       disabled={!onPress}
       accessibilityRole="button"
       className="min-h-16 flex-row items-center gap-4 px-4 py-3 data-[active=true]:bg-cream">
-      <View className={cn('h-10 w-10 items-center justify-center rounded-input', t.box)}>
+      <Box className={cn('h-10 w-10 items-center justify-center rounded-input', t.box)}>
         <Icon size={20} color={t.icon} />
-      </View>
-      <View className="min-w-0 flex-1">
+      </Box>
+      <Box className="min-w-0 flex-1">
         <Text weight="semibold" className={cn('text-[15px]', danger && 'text-danger')}>
           {label}
         </Text>
         {hint ? <Text className="text-xs text-muted">{hint}</Text> : null}
-      </View>
+      </Box>
       {badge ? <Badge label={badge} tone="neutral" /> : onPress ? <GIcon as={ChevronRight} size="md" className="text-faint" /> : null}
     </GPressable>
   );

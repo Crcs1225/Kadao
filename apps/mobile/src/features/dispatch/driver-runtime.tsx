@@ -9,6 +9,7 @@ import { useWaiting } from '@/features/offline/outbox';
 
 import { errorMessage } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
+import { useTenant } from '@/lib/session';
 
 import { startDriverTracking, stopDriverTracking, type TrackingState } from './driver-tracking';
 import { OfferSheet } from './offer-sheet';
@@ -24,7 +25,9 @@ export const useDriverTracking = () => useContext(TrackingContext);
 export function useDriverHome() {
   const account = useQuery(api.dispatch.driverAccount, {});
   const approved = account?.status === 'approved';
-  const home = useQuery(api.dispatch.driverHome, approved ? { onDate: manilaToday() } : 'skip');
+  const { tenantSlug } = useTenant();
+  const launch = useQuery(api.catalog.launchStatus, approved ? { tenantSlug } : 'skip');
+  const home = useQuery(api.dispatch.driverHome, launch?.settingsReady ? { onDate: manilaToday() } : 'skip');
   const waiting = useWaiting();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -37,7 +40,8 @@ export function useDriverHome() {
     const trip = currentTrip(trips, (x) => x.charter?.pickupAt ?? null, now);
     return { ...home, trip, upcoming: trips.filter((x) => x !== trip) };
   }, [home, waiting, now]);
-  return account === undefined ? undefined : approved ? shown : null;
+  if (account === undefined || (approved && launch === undefined)) return undefined;
+  return approved && launch?.settingsReady ? shown : null;
 }
 
 /**

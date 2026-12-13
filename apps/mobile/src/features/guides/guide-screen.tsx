@@ -84,7 +84,11 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
           {g.rates.photoAddOn !== null ? <SummaryRow label="Photographer add-on" value={`${pesoExact(g.rates.photoAddOn)} / tour`} /> : null}
           {g.rates.fullDayPackage !== null ? <SummaryRow label="Full day, photos included" value={pesoExact(g.rates.fullDayPackage)} /> : null}
         </SectionCard>
-        <RequestForm guideId={g._id} name={g.name} rates={g.rates} freeDates={g.freeDates} />
+        {g.bookingOpen ? (
+          <RequestForm guideId={g._id} name={g.name} rates={g.rates} freeDates={g.freeDates} />
+        ) : (
+          <InfoNote>Guide bookings are not open yet.</InfoNote>
+        )}
         <SectionCard Icon={MessageSquareQuote} title="Reviews" hint={g.reviews.length ? `${g.reviews.length}` : undefined} tone="accent">
           {g.reviews.length === 0 ? <Text className="text-sm text-muted">No reviews yet.</Text> : null}
           {g.reviews.map((r) => (

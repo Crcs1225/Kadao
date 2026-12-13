@@ -7,7 +7,8 @@ import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowRight, Car, Compass } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 import Animated, { interpolate, useAnimatedProps, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
@@ -96,18 +97,18 @@ function SlidePage({ slide, offset, width, index, photoHeight, active, reduceMot
       showsVerticalScrollIndicator={false}
       importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
       accessibilityElementsHidden={!active}>
-      <View className="justify-end overflow-hidden rounded-card-lg bg-primary-soft" style={{ height: photoHeight }}>
+      <Box className="justify-end overflow-hidden rounded-card-lg bg-primary-soft" style={{ height: photoHeight }}>
         <Animated.View style={[StyleSheet.absoluteFill, { left: -24, right: -24 }, photo]}>
           <Image source={slide.image} style={StyleSheet.absoluteFill} contentFit="cover" />
         </Animated.View>
         <LinearGradient colors={['transparent', 'rgba(13,32,63,0.72)']} style={StyleSheet.absoluteFill} />
         <Animated.View style={label}>
-          <View className="m-4 flex-row items-center gap-2 self-start rounded-full bg-white px-3 py-2">
+          <Box className="m-4 flex-row items-center gap-2 self-start rounded-full bg-white px-3 py-2">
             <SlideGlyph offset={offset} width={width} index={index} reduceMotion={reduceMotion} />
             <Text weight="bold" className="text-xs">{t(slide.label)}</Text>
-          </View>
+          </Box>
         </Animated.View>
-      </View>
+      </Box>
       <Animated.View style={copy}>
         <Text accessibilityRole="header" weight="extrabold" className="mt-5 text-[34px] leading-[41px] tracking-tight">
           {t(slide.title)}
@@ -131,16 +132,16 @@ function SlideGlyph({ offset, width, index, reduceMotion }: Swipe & { reduceMoti
   }));
 
   return (
-    <View pointerEvents="none" className="h-6 w-6 items-center justify-center">
+    <Box pointerEvents="none" className="h-6 w-6 items-center justify-center">
       {index === 0 ? (
         <Icon as={Car} size="sm" className="text-primary" />
       ) : index === 1 ? (
         <Animated.View style={bars}>
-          <View className="h-4 flex-row items-end gap-0.5">
-            <View className="h-1.5 w-1 rounded-full bg-primary/50" />
-            <View className="h-2.5 w-1 rounded-full bg-primary/75" />
-            <View className="h-4 w-1 rounded-full bg-primary" />
-          </View>
+          <Box className="h-4 flex-row items-end gap-0.5">
+            <Box className="h-1.5 w-1 rounded-full bg-primary/50" />
+            <Box className="h-2.5 w-1 rounded-full bg-primary/75" />
+            <Box className="h-4 w-1 rounded-full bg-primary" />
+          </Box>
         </Animated.View>
       ) : (
         <>
@@ -152,7 +153,7 @@ function SlideGlyph({ offset, width, index, reduceMotion }: Swipe & { reduceMoti
           </Svg>
         </>
       )}
-    </View>
+    </Box>
   );
 }
 
@@ -218,7 +219,7 @@ export function WelcomeScreen() {
 
   if (!previewing) {
     if (isAuthenticated) return <Redirect href="/" />;
-    if (isLoading || seen === null) return <View className="flex-1 bg-cream" />;
+    if (isLoading || seen === null) return <Box className="flex-1 bg-cream" />;
     if (seen) return <Redirect href="/sign-in" />;
   }
 
@@ -234,22 +235,22 @@ export function WelcomeScreen() {
     if (finishing.current) return;
     finishing.current = true;
     await rememberSeen().catch(() => undefined);
-    router.replace(mode === 'signUp' ? { pathname: '/sign-in', params: { start: 'signUp' } } : '/sign-in');
+    router.replace(mode === 'signUp' ? '/sign-up' : '/sign-in');
   }
 
   return (
-    <View className="flex-1 items-center bg-cream" style={{ paddingTop: insets.top }}>
+    <Box className="flex-1 items-center bg-cream" style={{ paddingTop: insets.top }}>
       <StatusBar style="dark" />
       {SLIDES.map((slide, index) => <Backdrop key={slide.title} offset={offset} width={width} index={index} tint={slide.tint} />)}
-      <View style={{ width, flex: 1 }}>
-        <View className="flex-row items-center justify-between px-6 pb-4 pt-3">
+      <Box style={{ width, flex: 1 }}>
+        <Box className="flex-row items-center justify-between px-6 pb-4 pt-3">
           <KadaoLogo size={38} />
           {!last ? (
             <Pressable accessibilityRole="button" accessibilityLabel={t('Skip introduction')} onPress={() => goTo(lastIndex)} className="min-h-11 justify-center rounded-full border border-line bg-white px-4">
               <Text weight="bold" className="text-sm">{t('Skip')}</Text>
             </Pressable>
-          ) : <View className="h-11" />}
-        </View>
+          ) : <Box className="h-11" />}
+        </Box>
         <Animated.ScrollView ref={scroller} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={16}
           onScroll={onScroll} style={{ flex: 1 }}>
           {SLIDES.map((slide, index) => (
@@ -257,13 +258,13 @@ export function WelcomeScreen() {
               active={index === page} reduceMotion={reduceMotion} />
           ))}
         </Animated.ScrollView>
-        <View className="items-center gap-3 px-6 pt-2" style={{ paddingBottom: Math.max(insets.bottom, Platform.OS === 'android' ? 26 : 12) }}>
-          <View accessibilityRole="tablist" className="flex-row items-center justify-center">
+        <Box className="items-center gap-3 px-6 pt-2" style={{ paddingBottom: Math.max(insets.bottom, Platform.OS === 'android' ? 26 : 12) }}>
+          <Box accessibilityRole="tablist" className="flex-row items-center justify-center">
             {SLIDES.map((slide, index) => (
               <PageDot key={slide.title} offset={offset} width={width} index={index} active={index === page} title={slide.title}
                 onPress={() => goTo(index)} reduceMotion={reduceMotion} />
             ))}
-          </View>
+          </Box>
           <Animated.View style={primary}>
             <Button title={last ? t('Get started') : t('Next')} icon={<ArrowRight size={18} color={colors.white} />}
               onPress={last ? () => void finish('signUp') : () => goTo(page + 1)} />
@@ -273,8 +274,8 @@ export function WelcomeScreen() {
               {t('Already have an account?')} <Text weight="bold" className="text-primary">{t('Sign in')}</Text>
             </Text>
           </Pressable>
-        </View>
-      </View>
-    </View>
+        </Box>
+      </Box>
+    </Box>
   );
 }

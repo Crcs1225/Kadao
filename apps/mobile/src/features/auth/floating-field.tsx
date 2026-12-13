@@ -1,7 +1,8 @@
 import { colors } from '@kadao/ui';
 import { Check } from 'lucide-react-native';
 import { useEffect, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Platform, TextInput, View, type TextInputProps } from 'react-native';
+import { Platform, TextInput, type TextInputProps } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 import Animated, { Easing, FadeInDown, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 
 import { Icon, MotionView } from '@/components/ui';
@@ -37,13 +38,13 @@ export function FloatingField({
   }));
 
   return (
-    <View>
+    <Box>
       <Animated.View
         style={[
           { height: 60, borderRadius: 20, borderWidth: 1.5, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white },
           boxStyle,
         ]}>
-        <View className="h-full flex-1 justify-center">
+        <Box className="h-full flex-1 justify-center">
           <Animated.Text
             pointerEvents="none"
             style={[
@@ -75,7 +76,7 @@ export function FloatingField({
             selectionColor={colors.primary}
             className={`h-full pt-[18px] font-sans text-base text-ink ${Platform.OS === 'web' ? 'outline-none' : ''}`}
           />
-        </View>
+        </Box>
         {valid && !trailing ? (
           <MotionView entering={ZoomIn.springify().damping(14)} className="h-[22px] w-[22px] items-center justify-center rounded-full bg-primary">
             <Icon as={Check} size="2xs" className="text-white" />
@@ -90,6 +91,6 @@ export function FloatingField({
           {error}
         </Animated.Text>
       ) : null}
-    </View>
+    </Box>
   );
 }

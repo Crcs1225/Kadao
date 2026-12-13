@@ -15,7 +15,7 @@ export const ROLES = [
 export type Role = (typeof ROLES)[number];
 
 /** Roles served by the single mobile app. */
-export const MOBILE_ROLES = ["tourist", "driver", "guide"] as const satisfies readonly Role[];
+export const MOBILE_ROLES = ["tourist", "driver", "guide", "admin", "super_admin"] as const satisfies readonly Role[];
 export type MobileRole = (typeof MOBILE_ROLES)[number];
 
 /** Roles served by the single web app. */

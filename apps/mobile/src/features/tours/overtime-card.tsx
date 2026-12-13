@@ -2,7 +2,7 @@ import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { useMutation } from 'convex/react';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Card, ErrorText, Label, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -31,10 +31,10 @@ export function OvertimeCard({ bookingId, overtime, cutoff }: { bookingId: Id<'b
       </Text>
       <Text className="text-xs text-muted">Per started hour plus the return fee for far spots. If you decline, nothing is added.</Text>
       <ErrorText>{error}</ErrorText>
-      <View className="flex-row gap-3">
+      <Box className="flex-row gap-3">
         <Button title="Decline" variant="outline" className="flex-1" loading={pending === 'no'} disabled={pending !== null} onPress={() => answer(false)} />
         <Button title="Confirm" className="flex-1" loading={pending === 'yes'} disabled={pending !== null} onPress={() => answer(true)} />
-      </View>
+      </Box>
     </Card>
   );
 }

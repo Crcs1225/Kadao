@@ -3,7 +3,7 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 
 import { Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -24,9 +24,9 @@ export function ChatButton({ thread, label, className }: { thread: ChatThread; l
       <MessageCircle size={18} color={colors.primary} />
       <Text weight="bold" className="text-primary">{label}</Text>
       {unread > 0 ? (
-        <View className="min-w-5 items-center rounded-full bg-danger px-1.5">
+        <Box className="min-w-5 items-center rounded-full bg-danger px-1.5">
           <Text weight="bold" className="text-[11px] text-white">{unread > 9 ? '9+' : unread}</Text>
-        </View>
+        </Box>
       ) : null}
     </Pressable>
   );

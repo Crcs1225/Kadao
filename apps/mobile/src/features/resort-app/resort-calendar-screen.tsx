@@ -3,7 +3,7 @@ import type { Id } from '@kadao/backend/dataModel';
 import { useMutation, useQuery } from 'convex/react';
 import { BedDouble, Lock, Unlock } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, ConfirmDialog, Icon, InfoNote, LargeTitleScreen, LoadingState, SectionCard, Text, useNotify } from '@/components/ui';
 import { DateCalendar } from '@/components/date-calendar';
@@ -28,7 +28,7 @@ export function ResortCalendarScreen() {
 
   return (
     <LargeTitleScreen title="Calendar" subtitle="Next two weeks">
-      <View className="gap-5 px-6 pt-2">
+      <Box className="gap-5 px-6 pt-2">
         <InfoNote>The number below each date shows how many rooms are free that night. Tap a night with a free room to close one for repairs or private use.</InfoNote>
         {error ? <InfoNote tone="error">{error}</InfoNote> : null}
         {rooms.length === 0 ? <InfoNote tone="warning">Add rooms on the web console first.</InfoNote> : null}
@@ -49,18 +49,18 @@ export function ResortCalendarScreen() {
                 return {
                   label: `${day.available} free, ${day.booked} booked, ${day.closed} closed${day.requested ? `, ${day.requested} waiting` : ''}`,
                   content: (
-                    <View className={cn('my-0.5 min-h-12 w-9 items-center justify-center rounded-input border',
+                    <Box className={cn('my-0.5 min-h-12 w-9 items-center justify-center rounded-input border',
                       day.available > 0 ? 'border-success/40 bg-success-soft' : full ? 'border-primary bg-primary' : 'border-line bg-cream')}>
                       <Text weight="semibold" className={cn('text-[10px]', full ? 'text-white' : 'text-muted')}>{Number(date.slice(8))}</Text>
                       <Text weight="extrabold" className={cn('text-sm', day.available > 0 ? 'text-success' : full ? 'text-white' : 'text-muted')}>{day.available}</Text>
-                      {day.requested ? <View className="h-1.5 w-1.5 rounded-full bg-warning" /> : <View className="h-1.5" />}
-                    </View>
+                      {day.requested ? <Box className="h-1.5 w-1.5 rounded-full bg-warning" /> : <Box className="h-1.5" />}
+                    </Box>
                   ),
                 };
               }}
             />
             {room.closures.map((c) => (
-              <View key={c._id} className="flex-row items-center gap-3 rounded-input bg-cream px-3 py-2">
+              <Box key={c._id} className="flex-row items-center gap-3 rounded-input bg-cream px-3 py-2">
                 <Icon as={Lock} size="sm" className="text-muted" />
                 <Text className="flex-1 text-xs">{`${c.units} closed · ${c.from} → ${c.until}${c.note ? ` · ${c.note}` : ''}`}</Text>
                 <Button
@@ -76,17 +76,17 @@ export function ResortCalendarScreen() {
                       .catch((e: unknown) => setError(errorMessage(e)));
                   }}
                 />
-              </View>
+              </Box>
             ))}
           </SectionCard>
         ))}
-        <View className="flex-row flex-wrap gap-4">
+        <Box className="flex-row flex-wrap gap-4">
           <Legend className="border border-success/40 bg-success-soft" label="Free" />
           <Legend className="bg-primary" label="Full" />
           <Legend className="bg-cream" label="Closed" />
           <Legend className="bg-warning" label="Guest waiting" round />
-        </View>
-      </View>
+        </Box>
+      </Box>
       <ConfirmDialog
         open={pick !== null}
         icon={<Icon as={Lock} size="xl" className="text-primary" />}
@@ -110,9 +110,9 @@ export function ResortCalendarScreen() {
 
 function Legend({ className, label, round }: { className: string; label: string; round?: boolean }) {
   return (
-    <View className="flex-row items-center gap-1.5">
-      <View className={cn(round ? 'h-2 w-2 rounded-full' : 'h-3.5 w-3.5 rounded', className)} />
+    <Box className="flex-row items-center gap-1.5">
+      <Box className={cn(round ? 'h-2 w-2 rounded-full' : 'h-3.5 w-3.5 rounded', className)} />
       <Text className="text-xs text-muted">{label}</Text>
-    </View>
+    </Box>
   );
 }

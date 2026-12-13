@@ -6,7 +6,8 @@ import type { FunctionReturnType } from 'convex/server';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Bike, Car, Check, ChefHat, Phone } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Linking, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Linking, ScrollView, useWindowDimensions } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Avatar, Badge, Button, Card, Chip, EmptyState, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { LiveMap } from '@/features/maps/live-map';
@@ -105,7 +106,7 @@ export function LiveScreen() {
 
   return (
     <Screen header={<Header title={t('Live map')} />}>
-      <View className="gap-4 px-4">
+      <Box className="gap-4 px-4">
         {activities.length > 1 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-1 py-1">
             {activities.map((entry) => <Chip key={entry.id} label={entry.label} selected={entry.id === activity?.id} onPress={() => setSelectedId(entry.id)} />)}
@@ -113,16 +114,16 @@ export function LiveScreen() {
         ) : null}
         {activity ? (
           <>
-            <View>
+            <Box>
               {/* A new key per activity: the camera frames the newly picked trip from scratch. */}
               <LiveMap key={activity.id} pins={activity.pins.map((pin) => ({ ...pin, title: t(pin.title) }))} fitAll height={mapHeight} />
-              <View pointerEvents="none" className="absolute left-3 top-3 rounded-full bg-white px-3 py-2">
-                <View className="flex-row items-center gap-2">
-                  <View className={activity.gpsFresh ? 'h-2 w-2 rounded-full bg-success' : 'h-2 w-2 rounded-full bg-warning'} />
+              <Box pointerEvents="none" className="absolute left-3 top-3 rounded-full bg-white px-3 py-2">
+                <Box className="flex-row items-center gap-2">
+                  <Box className={activity.gpsFresh ? 'h-2 w-2 rounded-full bg-success' : 'h-2 w-2 rounded-full bg-warning'} />
                   <Text weight="bold" className="text-xs">{activity.gpsFresh ? t('Live location') : t('Awaiting GPS')}</Text>
-                </View>
-              </View>
-            </View>
+                </Box>
+              </Box>
+            </Box>
             <TrackingPanel activity={activity} showSteps={fontScale <= 1.35} />
           </>
         ) : live.kitchen.length === 0 ? (
@@ -131,17 +132,17 @@ export function LiveScreen() {
         {live.kitchen.length ? <Label>{t('In the kitchen')}</Label> : null}
         {live.kitchen.map((k) => (
           <Card key={k.orderId} onPress={() => router.push({ pathname: '/tourist/restaurants/order/[orderId]', params: { orderId: k.orderId } })} className="flex-row items-center gap-3">
-            <View className="h-10 w-10 items-center justify-center rounded-xl bg-pink">
+            <Box className="h-10 w-10 items-center justify-center rounded-xl bg-pink">
               <ChefHat size={20} color={colors.ink} />
-            </View>
-            <View className="flex-1">
+            </Box>
+            <Box className="flex-1">
               <Text weight="bold">{k.restaurant}</Text>
               <Text className="text-xs text-muted">{t('Order {code}', { code: k.code })} · {k.time}</Text>
-            </View>
+            </Box>
             <Badge label={t(KITCHEN[k.status] ?? k.status)} tone={k.status === 'ready' ? 'success' : 'primary'} />
           </Card>
         ))}
-      </View>
+      </Box>
     </Screen>
   );
 }
@@ -153,11 +154,11 @@ function TrackingPanel({ activity, showSteps }: { activity: Activity; showSteps:
   const who = activity.name ?? (isDelivery ? t('Rider') : t('Driver'));
   return (
     <Card className="gap-4">
-      <View className="gap-1">
-        <View className="flex-row flex-wrap items-center gap-2">
+      <Box className="gap-1">
+        <Box className="flex-row flex-wrap items-center gap-2">
           <Badge label={t(activity.kind)} />
           <Text weight="semibold" className="flex-1 text-sm text-muted">{t(activity.headline)}</Text>
-        </View>
+        </Box>
         {activity.etaMinutes != null ? (
           <Text weight="extrabold" className="text-2xl" accessibilityLiveRegion="polite">
             {t(activity.etaTarget === 'pickup' ? 'About {min} min to pickup' : activity.etaTarget === 'drop-off' ? 'About {min} min to drop-off' : 'About {min} min to you', { min: activity.etaMinutes })}
@@ -165,41 +166,41 @@ function TrackingPanel({ activity, showSteps }: { activity: Activity; showSteps:
         ) : null}
         <Text className="text-sm text-muted">{activity.detail}</Text>
         {!activity.gpsFresh && activity.step > 0 ? <Text className="text-xs text-muted">{isDelivery ? t('Waiting for the rider to share their location.') : t('Waiting for the driver to share their location.')}</Text> : null}
-      </View>
+      </Box>
       {showSteps ? (
-        <View className="flex-row" accessibilityLabel={t('Step {n} of {total}: {step}', { n: activity.step + 1, total: activity.steps.length, step: t(activity.steps[activity.step]!) })}>
+        <Box className="flex-row" accessibilityLabel={t('Step {n} of {total}: {step}', { n: activity.step + 1, total: activity.steps.length, step: t(activity.steps[activity.step]!) })}>
           {activity.steps.map((step, i) => (
-            <View className="flex-1 items-center gap-1" key={step}>
-              <View className="w-full flex-row items-center">
-                <View className={i === 0 ? 'h-0.5 flex-1' : i <= activity.step ? 'h-0.5 flex-1 bg-primary' : 'h-0.5 flex-1 bg-line'} />
-                <View className={i <= activity.step ? 'h-6 w-6 items-center justify-center rounded-full bg-primary' : 'h-6 w-6 items-center justify-center rounded-full bg-cream'}>
-                  {i < activity.step ? <Check size={13} color={colors.white} /> : i === activity.step ? <VehicleIcon size={13} color={colors.white} /> : <View className="h-1.5 w-1.5 rounded-full bg-faint" />}
-                </View>
-                <View className={i === activity.steps.length - 1 ? 'h-0.5 flex-1' : i < activity.step ? 'h-0.5 flex-1 bg-primary' : 'h-0.5 flex-1 bg-line'} />
-              </View>
+            <Box className="flex-1 items-center gap-1" key={step}>
+              <Box className="w-full flex-row items-center">
+                <Box className={i === 0 ? 'h-0.5 flex-1' : i <= activity.step ? 'h-0.5 flex-1 bg-primary' : 'h-0.5 flex-1 bg-line'} />
+                <Box className={i <= activity.step ? 'h-6 w-6 items-center justify-center rounded-full bg-primary' : 'h-6 w-6 items-center justify-center rounded-full bg-cream'}>
+                  {i < activity.step ? <Check size={13} color={colors.white} /> : i === activity.step ? <VehicleIcon size={13} color={colors.white} /> : <Box className="h-1.5 w-1.5 rounded-full bg-faint" />}
+                </Box>
+                <Box className={i === activity.steps.length - 1 ? 'h-0.5 flex-1' : i < activity.step ? 'h-0.5 flex-1 bg-primary' : 'h-0.5 flex-1 bg-line'} />
+              </Box>
               <Text weight={i === activity.step ? 'bold' : 'medium'} className={i <= activity.step ? 'text-center text-[11px]' : 'text-center text-[11px] text-muted'}>{t(step)}</Text>
-            </View>
+            </Box>
           ))}
-        </View>
+        </Box>
       ) : null}
       {activity.name || activity.plate || activity.phone ? (
-        <View className="flex-row items-center gap-3 rounded-2xl bg-cream p-3">
+        <Box className="flex-row items-center gap-3 rounded-2xl bg-cream p-3">
           <Avatar name={who} size={42} />
-          <View className="min-w-0 flex-1 gap-1">
+          <Box className="min-w-0 flex-1 gap-1">
             <Text weight="bold">{who}</Text>
             {activity.vehicle || activity.plate ? <Text className="text-xs text-muted">{[activity.vehicle, activity.plate].filter(Boolean).join(' · ')}</Text> : null}
-          </View>
+          </Box>
           {activity.phone ? (
             <Button title={t('Call')} accessibilityLabel={isDelivery ? t('Call the rider') : t('Call the driver')} variant="outline" className="min-h-11 px-3"
               icon={<Phone size={16} color={colors.primary} />} onPress={() => void Linking.openURL(`tel:${activity.phone}`)} />
           ) : null}
-        </View>
+        </Box>
       ) : null}
-      <View className="flex-row flex-wrap items-center justify-between gap-1">
+      <Box className="flex-row flex-wrap items-center justify-between gap-1">
         {activity.tripCode ? <Text weight="bold" className="text-sm text-primary">{t('Trip code {code}', { code: activity.tripCode })}</Text> : null}
         <Button title={isDelivery ? t('Order details') : t('Trip details')} variant="ghost" className="ml-auto min-h-11 px-3"
           icon={<VehicleIcon size={16} color={colors.primary} />} onPress={activity.open} />
-      </View>
+      </Box>
     </Card>
   );
 }

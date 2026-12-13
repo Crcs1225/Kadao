@@ -7,7 +7,8 @@ import { router } from 'expo-router';
 import { CheckCircle, CreditCard, Flag, MapPin, Search, Share2, ShieldCheck, XCircle, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import {
   Avatar,
@@ -118,7 +119,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
       header={<Header title={t("Booking Status")} onBack={() => router.replace('/tourist/trips')} />}
       footer={
         canCancel ? (
-          <View className="gap-2">
+          <Box className="gap-2">
             {message ? <InfoNote>{message}</InfoNote> : null}
             {booking.status === 'pending_payment' ? (
               <Button
@@ -144,12 +145,12 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
               />
             ) : null}
             <Button title={t("Cancel booking")} variant="outline" textClassName="text-danger" onPress={() => setConfirmCancel(true)} />
-          </View>
+          </Box>
         ) : (
           <Button title={t("Back to Home")} variant="secondary" onPress={() => router.replace('/tourist')} />
         )
       }>
-      <View className="gap-5 px-6">
+      <Box className="gap-5 px-6">
         {justPaid ? (
           <SuccessHero
             title={t('Payment received!')}
@@ -172,19 +173,19 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
 
         {booking.status === 'accepted' && booking.arrivedAt !== null ? (
           <Card className="gap-1 border-success bg-success-soft">
-            <View className="flex-row items-center gap-2">
+            <Box className="flex-row items-center gap-2">
               <CheckCircle size={18} color={colors.success} />
               <Text accessibilityRole="alert" weight="extrabold" className="text-base">{t("Your driver has arrived")}</Text>
-            </View>
+            </Box>
             <Text className="text-sm">{t('{name} is waiting at {place}. Show your trip code to start the ride.', { name: booking.driver?.name.split(/\s+/)[0] ?? t('Your driver'), place: booking.pickup })}</Text>
           </Card>
         ) : null}
 
         {booking.driver ? (
           <Card className="gap-3">
-          <View className="flex-row items-center gap-4">
+          <Box className="flex-row items-center gap-4">
             <DriverPortrait driver={booking.driver} />
-            <View className="flex-1 gap-1">
+            <Box className="flex-1 gap-1">
               <Text weight="bold" className="text-base">
                 {booking.driver.name}
               </Text>
@@ -193,9 +194,9 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
               <Text className="text-xs text-muted">
                 {booking.driver.vehicleDescription} • {booking.driver.plate}
               </Text>
-            </View>
+            </Box>
             <RatingPill value={booking.driver.rating} count={booking.driver.tripCount} />
-          </View>
+          </Box>
           {booking.status === 'accepted' || booking.status === 'in_progress'
             ? <ContactButtons phone={booking.driver.phone} who={booking.driver.name.split(/\s+/)[0] ?? t('Your driver')} /> : null}
           {booking.status !== 'cancelled' ? <ChatButton thread={{ kind: 'ride', id: bookingId }} label={t('Message {name}', { name: booking.driver.name.split(/\s+/)[0] ?? '' })} className="mt-3" /> : null}
@@ -229,7 +230,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
                   note={false}
                 />
                 {booking.payment ? (
-                  <View className="flex-row items-center gap-2 rounded-2xl bg-success-soft p-3">
+                  <Box className="flex-row items-center gap-2 rounded-2xl bg-success-soft p-3">
                     <CreditCard size={16} color={colors.success} />
                     <Text className="flex-1 text-xs text-success">
                       {booking.payment.method === 'resort'
@@ -237,7 +238,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
                         : `${booking.quote.prepaid ? t('Paid in full') : t('Booking fee paid')} · ${booking.payment.method === 'credit' ? t('Kadao credit') : booking.payment.method === 'gcash' ? 'GCash' : 'Maya'}`}{' '}
                       · {t('ref')} {booking.payment.reference}
                     </Text>
-                  </View>
+                  </Box>
                 ) : null}
               </>
             }
@@ -296,7 +297,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
         ) : booking.canReport ? (
           <TextButton title={t("Report a problem")} tone="muted" icon={<Flag size={14} color={colors.muted} />} onPress={() => router.push({ pathname: '/tourist/report/[bookingId]', params: { bookingId } })} />
         ) : null}
-      </View>
+      </Box>
 
       <ConfirmDialog
         open={confirmCancel}
@@ -319,14 +320,14 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
 function LiveStrip({ status }: { status: string }) {
   const label = status === 'offering' ? 'Looking for a driver' : status === 'accepted' ? 'Driver on the way' : 'Trip in progress';
   return (
-    <View className="flex-row items-center justify-center">
-      <View className="flex-row items-center gap-2 rounded-full bg-success-soft px-4 py-2">
+    <Box className="flex-row items-center justify-center">
+      <Box className="flex-row items-center gap-2 rounded-full bg-success-soft px-4 py-2">
         <LiveDot />
         <Text weight="bold" className="text-xs text-success">
           {label}
         </Text>
-      </View>
-    </View>
+      </Box>
+    </Box>
   );
 }
 
@@ -337,10 +338,10 @@ function LiveDot() {
   }, [p]);
   const ring = useAnimatedStyle(() => ({ opacity: 0.6 * (1 - p.value), transform: [{ scale: 1 + p.value * 1.6 }] }));
   return (
-    <View className="h-2.5 w-2.5 items-center justify-center">
+    <Box className="h-2.5 w-2.5 items-center justify-center">
       <Animated.View style={[{ position: 'absolute', width: 10, height: 10, borderRadius: 5, backgroundColor: colors.success }, ring]} />
-      <View className="h-2.5 w-2.5 rounded-full bg-success" />
-    </View>
+      <Box className="h-2.5 w-2.5 rounded-full bg-success" />
+    </Box>
   );
 }
 

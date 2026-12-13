@@ -5,14 +5,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Check, ChevronLeft, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { type ViewStyle } from 'react-native';
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cn } from '@/lib/cn';
 
 import { Card } from './controls';
-import {
+import { Box,
   Icon,
   ImageViewer,
   ImageViewerCloseButton,
@@ -47,11 +47,11 @@ export function GlassCard({
   tone?: 'light' | 'clear';
 }) {
   return (
-    <View className={cn('overflow-hidden rounded-card border', tone === 'light' ? 'border-white/70' : 'border-white/30', className)} style={style}>
+    <Box className={cn('overflow-hidden rounded-card border', tone === 'light' ? 'border-white/70' : 'border-white/30', className)} style={style}>
       <BlurView intensity={intensity} tint="light" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
-      <View className={cn('absolute inset-0', tone === 'light' ? 'bg-white/60' : 'bg-white/15')} />
+      <Box className={cn('absolute inset-0', tone === 'light' ? 'bg-white/60' : 'bg-white/15')} />
       {children}
-    </View>
+    </Box>
   );
 }
 
@@ -59,7 +59,7 @@ export function GlassCard({
 export function GlassPill({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <GlassCard intensity={30} className={cn('self-start rounded-full', className)}>
-      <View className="flex-row items-center gap-1.5 px-3 py-1.5">{children}</View>
+      <Box className="flex-row items-center gap-1.5 px-3 py-1.5">{children}</Box>
     </GlassCard>
   );
 }
@@ -74,9 +74,9 @@ export function GlassBackButton({ onPress }: { onPress?: () => void }) {
       className="data-[active=true]:scale-95">
       <GlassCard intensity={30} className="h-11 w-11 items-center justify-center rounded-full">
         {/* Positioned, so on the web it paints above the glass layers (absolute siblings). */}
-        <View className="relative">
+        <Box className="relative">
           <Icon as={ChevronLeft} size="xl" className="text-ink" />
-        </View>
+        </Box>
       </GlassCard>
     </Pressable>
   );
@@ -121,17 +121,17 @@ export function DetailHero({
     transform: [{ translateY: y.value < 0 ? y.value / 2 : y.value * 0.45 }, { scale: y.value < 0 ? 1 + -y.value / height : 1 }],
   }));
   return (
-    <View className="mb-2">
-      <View style={{ height }} className="overflow-hidden rounded-b-section bg-primary-soft">
+    <Box className="mb-2">
+      <Box style={{ height }} className="overflow-hidden rounded-b-section bg-primary-soft">
         <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, height }, coverStyle]}>
           {image ? (
             <Image source={image} style={{ width: '100%', height: '100%' }} contentFit="cover" />
           ) : (
             <LinearGradient colors={[...gradients[gradient]]} start={diagonal.start} end={diagonal.end} style={{ flex: 1 }}>
               {FallbackIcon ? (
-                <View className="flex-1 items-center justify-center opacity-90">
+                <Box className="flex-1 items-center justify-center opacity-90">
                   <FallbackIcon size={84} color={colors.white} strokeWidth={1.4} />
-                </View>
+                </Box>
               ) : null}
             </LinearGradient>
           )}
@@ -141,14 +141,14 @@ export function DetailHero({
           locations={[0, 0.5]}
           style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
         />
-        <View className="flex-row items-center justify-between px-6" style={{ paddingTop: insets.top + 12 }}>
+        <Box className="flex-row items-center justify-between px-6" style={{ paddingTop: insets.top + 12 }}>
           <GlassBackButton onPress={onBack} />
           {right}
-        </View>
-      </View>
+        </Box>
+      </Box>
       <MotionView entering={enterStep(0)} className="-mt-16 px-6">
         <GlassCard intensity={50} className="rounded-card-lg shadow-soft">
-          <View className="gap-1.5 p-5">
+          <Box className="gap-1.5 p-5">
             {eyebrow ? (
               <Text weight="bold" className="text-xs uppercase tracking-widest text-primary">
                 {eyebrow}
@@ -158,11 +158,11 @@ export function DetailHero({
               {title}
             </Text>
             {subtitle ? <Text className="text-sm leading-5 text-muted">{subtitle}</Text> : null}
-            {chips ? <View className="mt-1.5 flex-row flex-wrap items-center gap-2">{chips}</View> : null}
-          </View>
+            {chips ? <Box className="mt-1.5 flex-row flex-wrap items-center gap-2">{chips}</Box> : null}
+          </Box>
         </GlassCard>
       </MotionView>
-    </View>
+    </Box>
   );
 }
 
@@ -192,31 +192,31 @@ export function DetailScreen({
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [COVER - 120, COVER - 60], [0, 1], 'clamp') }));
   const heroNode = <DetailHero {...hero} scrollY={scrollY} />;
   return (
-    <View className="flex-1 bg-cream">
+    <Box className="flex-1 bg-cream">
       <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
         {wrapHero ? wrapHero(heroNode) : heroNode}
-        {tabs ? <View className="px-6 pb-2 pt-3">{tabs}</View> : null}
+        {tabs ? <Box className="px-6 pb-2 pt-3">{tabs}</Box> : null}
         {children}
       </Animated.ScrollView>
 
       {/* Compact bar: fades in as the cover scrolls away. */}
       <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', top: 0, left: 0, right: 0 }, barStyle]}>
         <GlassCard intensity={60} className="rounded-none border-0 border-b border-line">
-          <View className="flex-row items-center gap-3 px-6 pb-3" style={{ paddingTop: insets.top + 8 }}>
+          <Box className="flex-row items-center gap-3 px-6 pb-3" style={{ paddingTop: insets.top + 8 }}>
             <GlassBackButton onPress={hero.onBack} />
             <Text weight="bold" numberOfLines={1} className="flex-1 text-lg">
               {hero.title}
             </Text>
-          </View>
+          </Box>
         </GlassCard>
       </Animated.View>
 
       {footer ? (
-        <View className="border-t border-line bg-white px-6 pt-4" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
+        <Box className="border-t border-line bg-white px-6 pt-4" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
           {footer}
-        </View>
+        </Box>
       ) : null}
-    </View>
+    </Box>
   );
 }
 
@@ -252,18 +252,18 @@ export function SectionCard({
   const t = SECTION_TONE[tone];
   return (
     <Card index={index} className={cn('gap-3', className)}>
-      <View className="mb-0.5 flex-row items-center gap-3">
+      <Box className="mb-0.5 flex-row items-center gap-3">
         {SectionIcon ? (
-          <View className={cn('h-9 w-9 items-center justify-center rounded-input', t.box)}>
+          <Box className={cn('h-9 w-9 items-center justify-center rounded-input', t.box)}>
             <Icon as={SectionIcon} size="md" className={t.icon} />
-          </View>
+          </Box>
         ) : null}
         <Text weight="bold" className="flex-1 text-base">
           {title}
         </Text>
         {hint ? <Text className="text-xs text-faint">{hint}</Text> : null}
         {right}
-      </View>
+      </Box>
       {children}
     </Card>
   );
@@ -299,14 +299,14 @@ export function OptionRow({
         disabled && 'opacity-50',
       )}>
       {leading}
-      <View className="min-w-0 flex-1">
+      <Box className="min-w-0 flex-1">
         <Text weight="bold">{title}</Text>
         {detail ? <Text className="text-xs text-muted">{detail}</Text> : null}
-      </View>
+      </Box>
       {trailing}
-      <View className={cn('h-6 w-6 items-center justify-center rounded-full border-2', selected ? 'border-primary bg-primary' : 'border-line bg-white')}>
+      <Box className={cn('h-6 w-6 items-center justify-center rounded-full border-2', selected ? 'border-primary bg-primary' : 'border-line bg-white')}>
         {selected ? <Icon as={Check} size="xs" className="text-white" /> : null}
-      </View>
+      </Box>
     </Pressable>
   );
 }
@@ -316,20 +316,20 @@ export function StatusSteps({ steps, current, tone = 'primary' }: { steps: strin
   const pct = steps.length > 1 ? (Math.max(0, Math.min(current, steps.length - 1)) / (steps.length - 1)) * 100 : 100;
   const fill = tone === 'success' ? 'bg-success' : tone === 'danger' ? 'bg-danger' : 'bg-primary';
   return (
-    <View className="gap-2" accessibilityLabel={`Step ${current + 1} of ${steps.length}: ${steps[current] ?? ''}`}>
-      <View style={{ marginHorizontal: steps.length > 1 ? `${50 / steps.length}%` : 0 }}>
+    <Box className="gap-2" accessibilityLabel={`Step ${current + 1} of ${steps.length}: ${steps[current] ?? ''}`}>
+      <Box style={{ marginHorizontal: steps.length > 1 ? `${50 / steps.length}%` : 0 }}>
         <Progress value={pct} className="h-2 bg-line">
           <ProgressFilledTrack className={fill} />
         </Progress>
-      </View>
-      <View className="flex-row">
+      </Box>
+      <Box className="flex-row">
         {steps.map((s, i) => (
           <Text key={s} weight={i === current ? 'bold' : 'medium'} className={cn('flex-1 text-center text-[11px]', i <= current ? 'text-ink' : 'text-faint')}>
             {s}
           </Text>
         ))}
-      </View>
-    </View>
+      </Box>
+    </Box>
   );
 }
 
@@ -338,17 +338,17 @@ export function SummaryRow({ label, value, strong, hint, alignBaseline }: {
   label: string; value: string; strong?: boolean; hint?: string; alignBaseline?: boolean;
 }) {
   return (
-    <View className={cn('flex-row justify-between gap-3 py-1', alignBaseline ? 'items-baseline' : 'items-start')}>
-      <View className="flex-1">
+    <Box className={cn('flex-row justify-between gap-3 py-1', alignBaseline ? 'items-baseline' : 'items-start')}>
+      <Box className="flex-1">
         <Text weight={strong ? 'bold' : 'medium'} className={strong ? 'text-base' : 'text-sm text-muted'}>
           {label}
         </Text>
         {hint ? <Text className="text-xs text-faint">{hint}</Text> : null}
-      </View>
+      </Box>
       <Text weight={strong ? 'extrabold' : 'semibold'} className={strong ? 'text-xl text-primary' : 'text-sm'}>
         {value}
       </Text>
-    </View>
+    </Box>
   );
 }
 
@@ -373,14 +373,14 @@ export function PhotoViewer({ images, children, initialIndex = 0 }: { images: { 
 /** Centred spinner with a short line (gluestack Spinner), for detail pages while they load. */
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   return (
-    <View className="items-center gap-3 py-16" accessibilityLiveRegion="polite">
+    <Box className="items-center gap-3 py-16" accessibilityLiveRegion="polite">
       <GlassCard className="h-16 w-16 items-center justify-center rounded-full shadow-soft">
         <Spinner size="large" />
       </GlassCard>
       <Text weight="semibold" className="text-sm text-muted">
         {label}
       </Text>
-    </View>
+    </Box>
   );
 }
 
@@ -416,7 +416,7 @@ export function LargeTitleScreen({
   }));
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [20, 50], [0, 1], 'clamp') }));
   return (
-    <View className="flex-1 bg-cream">
+    <Box className="flex-1 bg-cream">
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -430,37 +430,37 @@ export function LargeTitleScreen({
           if (onEndReached && layoutMeasurement.height + contentOffset.y >= contentSize.height - 600) onEndReached();
         }}>
         <Animated.View style={[{ transformOrigin: 'left center' }, largeStyle]}>
-          <View className="flex-row items-end justify-between gap-3 px-6 pb-2">
-            <View className="min-w-0 flex-1">
+          <Box className="flex-row items-end justify-between gap-3 px-6 pb-2">
+            <Box className="min-w-0 flex-1">
               <Text weight="extrabold" className="text-[34px] leading-[41px] tracking-tight">
                 {title}
               </Text>
               {subtitle ? <Text className="mt-0.5 text-sm text-muted">{subtitle}</Text> : null}
-            </View>
+            </Box>
             {right}
-          </View>
+          </Box>
         </Animated.View>
-        {sticky ? <View className="bg-cream px-6 py-3">{sticky}</View> : null}
+        {sticky ? <Box className="bg-cream px-6 py-3">{sticky}</Box> : null}
         {children}
       </Animated.ScrollView>
 
-      <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
+      <Box pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, barStyle]}>
           <GlassCard intensity={60} className="flex-1 rounded-none border-0 border-b border-line">
-            <View />
+            <Box />
           </GlassCard>
         </Animated.View>
-        <View className="h-11 flex-row items-center px-4" style={{ marginTop: insets.top }}>
-          {back ? <GlassBackButton /> : <View className="w-11" />}
+        <Box className="h-11 flex-row items-center px-4" style={{ marginTop: insets.top }}>
+          {back ? <GlassBackButton /> : <Box className="w-11" />}
           <Animated.View style={[{ flex: 1, alignItems: 'center' }, barStyle]}>
             <Text weight="bold" className="text-[17px]">
               {title}
             </Text>
           </Animated.View>
-          <View className="w-11" />
-        </View>
-      </View>
-    </View>
+          <Box className="w-11" />
+        </Box>
+      </Box>
+    </Box>
   );
 }
 
@@ -481,30 +481,30 @@ export function StatHero({
   return (
     <MotionView entering={enterStep(0)}>
       <LinearGradient colors={[...gradients[gradient]]} start={diagonal.start} end={diagonal.end} style={{ borderRadius: 28, overflow: 'hidden' }}>
-        <View className="gap-1 p-5">
-          <View className="flex-row items-center gap-2">
+        <Box className="gap-1 p-5">
+          <Box className="flex-row items-center gap-2">
             {HeroIcon ? <Icon as={HeroIcon} size="md" className="text-white" /> : null}
             <Text weight="semibold" className="text-xs uppercase tracking-widest text-white/80">
               {label}
             </Text>
-          </View>
+          </Box>
           <Text weight="extrabold" className="text-4xl tracking-tight text-white">
             {value}
           </Text>
-        </View>
+        </Box>
         {stats?.length ? (
-          <View className="flex-row gap-2 px-3 pb-3">
+          <Box className="flex-row gap-2 px-3 pb-3">
             {stats.map((s) => (
               <GlassCard key={s.label} tone="clear" intensity={25} className="flex-1 rounded-field">
-                <View className="px-3 py-2.5">
+                <Box className="px-3 py-2.5">
                   <Text className="text-[11px] text-white/80">{s.label}</Text>
                   <Text weight="extrabold" className="text-lg text-white">
                     {s.value}
                   </Text>
-                </View>
+                </Box>
               </GlassCard>
             ))}
-          </View>
+          </Box>
         ) : null}
       </LinearGradient>
     </MotionView>

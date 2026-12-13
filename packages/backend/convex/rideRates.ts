@@ -7,6 +7,7 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { ridePlaces, terminalPlace } from "./lib/rideRoutes";
 import { canBrowseService, settingsInForce, tenantBySlug } from "./lib/tenant";
+import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
 import { rateCard, tripType, vehicleType } from "./schema";
 
@@ -31,6 +32,7 @@ export async function priceCharter(ctx: QueryCtx, tenantId: Id<"tenants">, input
   const tenant = await ctx.db.get("tenants", tenantId);
   if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
   const { version, card } = await rateCardFor(ctx, tenantId);
+  if (version === 0 && !demoPaymentsEnabled()) throw new ConvexError({ code: "ride_rates_not_published" });
   const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, localDate(Date.now()));
   const places: Place[] = await ridePlaces(ctx, tenantId);
   const origin = places.find((place) => place.id === input.from);

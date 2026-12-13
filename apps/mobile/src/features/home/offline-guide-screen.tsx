@@ -1,6 +1,6 @@
 import { Compass, MapPin, WifiOff } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { EmptyState, Header, InfoNote, LoadingState, Screen, SectionCard, Text } from '@/components/ui';
 import { shortDateTime } from '@/lib/format';
@@ -24,21 +24,21 @@ export function OfflineGuideScreen() {
           {guide.places.length ? (
             <SectionCard Icon={MapPin} title="Places">
               {guide.places.map((place) => (
-                <View key={place.slug} className="gap-1 border-b border-line pb-3">
+                <Box key={place.slug} className="gap-1 border-b border-line pb-3">
                   <Text weight="bold">{place.name}</Text>
                   {place.description ? <Text className="text-sm text-muted">{place.description}</Text> : null}
                   {place.hours ? <Text className="text-xs text-muted">{place.hours}</Text> : null}
-                </View>
+                </Box>
               ))}
             </SectionCard>
           ) : null}
           {guide.tours.length ? (
             <SectionCard Icon={Compass} title="Tours">
               {guide.tours.map((tour) => (
-                <View key={tour.id} className="gap-1 border-b border-line pb-3">
+                <Box key={tour.id} className="gap-1 border-b border-line pb-3">
                   <Text weight="bold">{tour.name}</Text>
                   <Text className="text-sm text-muted">{tour.hours} hours. {tour.stops.join(', ')}</Text>
-                </View>
+                </Box>
               ))}
             </SectionCard>
           ) : null}

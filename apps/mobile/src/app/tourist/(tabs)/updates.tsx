@@ -4,11 +4,11 @@ import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { BellRing, Car, CheckCheck, ShieldCheck, TicketPercent } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+
 import Animated, { FadeInDown, LinearTransition, useAnimatedStyle, useSharedValue, withSpring, ZoomOut } from 'react-native-reanimated';
 
 import { EmptyState, Icon, LargeTitleScreen, ListSkeleton, MotionView, Text } from '@/components/ui';
-import { Pressable } from '@/components/ui/gluestack';
+import { Box, Pressable } from '@/components/ui/gluestack';
 import { cn } from '@/lib/cn';
 
 type Filter = 'all' | 'booking' | 'promotion' | 'system';
@@ -39,7 +39,7 @@ function Tabs({ value, onChange }: { value: Filter; onChange: (f: Filter) => voi
   }, [index, x]);
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: (x.value * w) / TABS.length }] }));
   return (
-    <View className="rounded-full bg-line/70 p-1" onLayout={(e) => setW(e.nativeEvent.layout.width - 8)} accessibilityRole="tablist">
+    <Box className="rounded-full bg-line/70 p-1" onLayout={(e) => setW(e.nativeEvent.layout.width - 8)} accessibilityRole="tablist">
       {w > 0 ? (
         <Animated.View
           style={[
@@ -59,7 +59,7 @@ function Tabs({ value, onChange }: { value: Filter; onChange: (f: Filter) => voi
           ]}
         />
       ) : null}
-      <View className="flex-row">
+      <Box className="flex-row">
         {TABS.map((t) => (
           <Pressable
             key={t.id}
@@ -72,8 +72,8 @@ function Tabs({ value, onChange }: { value: Filter; onChange: (f: Filter) => voi
             </Text>
           </Pressable>
         ))}
-      </View>
-    </View>
+      </Box>
+    </Box>
   );
 }
 
@@ -120,13 +120,13 @@ export default function Updates() {
         ) : null
       }
       sticky={<Tabs value={filter} onChange={setFilter} />}>
-      <View className="px-6">
+      <Box className="px-6">
         {status === 'LoadingFirstPage' ? <ListSkeleton /> : null}
         {status !== 'LoadingFirstPage' && rows.length === 0 ? (
           <EmptyState Icon={BellRing} title="You're all caught up" body="Booking updates and messages show up here." />
         ) : null}
         {groups.map((g) => (
-          <View key={g.title} className="mt-2 gap-2">
+          <Box key={g.title} className="mt-2 gap-2">
             <Text weight="bold" className="px-1 pt-2 text-xs uppercase tracking-wider text-muted">
               {g.title}
             </Text>
@@ -144,26 +144,26 @@ export default function Updates() {
                       'flex-row gap-3 rounded-field border p-4 data-[active=true]:scale-[0.98]',
                       n.read ? 'border-line bg-white' : 'border-primary/20 bg-primary-soft/70 shadow-soft',
                     )}>
-                    <View className={cn('h-11 w-11 items-center justify-center rounded-full', n.read ? 'bg-cream' : TONE[n.type])}>
+                    <Box className={cn('h-11 w-11 items-center justify-center rounded-full', n.read ? 'bg-cream' : TONE[n.type])}>
                       <Icon as={Glyph} size="lg" className={n.read ? 'text-muted' : 'text-primary'} />
-                    </View>
-                    <View className="flex-1">
-                      <View className="flex-row items-center gap-2">
+                    </Box>
+                    <Box className="flex-1">
+                      <Box className="flex-row items-center gap-2">
                         <Text weight="bold" className="flex-1 text-sm">
                           {n.title}
                         </Text>
                         <Text className="text-xs text-faint">{ago(n._creationTime, now)}</Text>
                         {!n.read ? <MotionView exiting={ZoomOut.duration(200)} className="h-2.5 w-2.5 rounded-full bg-primary" /> : null}
-                      </View>
+                      </Box>
                       <Text className="mt-1 text-xs leading-5 text-muted">{n.body}</Text>
-                    </View>
+                    </Box>
                   </Pressable>
                 </MotionView>
               );
             })}
-          </View>
+          </Box>
         ))}
-      </View>
+      </Box>
     </LargeTitleScreen>
   );
 }

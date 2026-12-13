@@ -5,7 +5,7 @@ import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { Lock } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
@@ -42,13 +42,13 @@ export function GuideCheckoutScreen({ guideBookingId }: { guideBookingId: Id<'gu
     <Screen
       header={<Header title="Confirm your tour" />}
       footer={mode === 'qr' ? undefined :
-        <View className="gap-2">
+        <Box className="gap-2">
           {mode === 'unavailable' ? <Text className="text-sm text-danger">Online payments are currently unavailable.</Text> : error ? <Text className="text-sm text-danger">{error}</Text> : null}
           <Button title={mode === 'unavailable' ? 'Payment unavailable' : dueNow === 0 ? 'Confirm with credit' : `Pay ${pesoExact(dueNow)}`} icon={<Lock size={16} color={colors.white} />} loading={busy || mode === 'loading'} disabled={mode === 'unavailable'} onPress={() => void submit()} />
           {mode === 'demo' ? <Text className="text-center text-xs text-faint" onPress={() => void submit(true)}>Demo: simulate a failed payment</Text> : null}
-        </View>
+        </Box>
       }>
-      <View className="gap-5 px-6">
+      <Box className="gap-5 px-6">
         <Card className="gap-1">
           <Label>Local guide</Label>
           <Text weight="bold">{tour.guideName}</Text>
@@ -57,25 +57,25 @@ export function GuideCheckoutScreen({ guideBookingId }: { guideBookingId: Id<'gu
         <Card className="gap-2">
           <Row label="Kadao booking fee" amount={tour.fee} />
           {creditApplied ? <Row label="Kadao credit" amount={-creditApplied} /> : null}
-          <View className="border-t border-line pt-2"><Row label="Pay now" amount={dueNow} strong /></View>
+          <Box className="border-t border-line pt-2"><Row label="Pay now" amount={dueNow} strong /></Box>
           <Row label="Cash to the guide on the day" amount={tour.quote.total} muted />
         </Card>
         {usesCredit ? <Card className="bg-cream"><Text weight="bold" className="text-sm">{usesCredit}</Text></Card> : null}
         {mode === 'demo' ? <PayMethodChips value={method} onChange={setMethod} /> : null}
         {mode === 'qr' ? <QrPay subject={{ kind: 'guide', id: guideBookingId }} amount={dueNow} /> : null}
         <Text className="text-xs text-muted">{`${mode === 'demo' ? 'Demo checkout: no real money moves. ' : ''}${tour.payBy ? `Pay by ${whenLabel(tour.payBy)}, or the tour is cancelled. ` : ''}Cancel 24 hours or more before the tour and the fee comes back; later, Kadao keeps it.`}</Text>
-      </View>
+      </Box>
     </Screen>
   );
 }
 
 function Row({ label, amount, strong, muted }: { label: string; amount: number; strong?: boolean; muted?: boolean }) {
   return (
-    <View className="flex-row justify-between gap-3">
+    <Box className="flex-row justify-between gap-3">
       <Text weight={strong ? 'bold' : 'regular'} className={muted ? 'text-sm text-muted' : 'text-sm'}>{label}</Text>
       <Text weight={strong ? 'bold' : 'semibold'} className={amount < 0 ? 'text-sm text-success' : muted ? 'text-sm text-muted' : 'text-sm'}>
         {amount < 0 ? `−${pesoExact(-amount)}` : pesoExact(amount)}
       </Text>
-    </View>
+    </Box>
   );
 }

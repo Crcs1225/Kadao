@@ -6,7 +6,8 @@ import type { FunctionReturnType } from 'convex/server';
 import { useFocusEffect } from 'expo-router';
 import { ClipboardList } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Share, View } from 'react-native';
+import { Share } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, Chip, ConfirmDialog, InfoNote, Input, LargeTitleScreen, LoadingState, SectionCard, SummaryRow, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
@@ -34,20 +35,21 @@ export function RestaurantOrdersScreen() {
 
   return (
     <LargeTitleScreen title="Orders" sticky={
-      <View className="flex-row flex-wrap gap-2">
+      <Box className="flex-row flex-wrap gap-2">
         <Chip label={counts?.new ? 'New (' + Math.min(counts.new, 99) + (counts.new > 99 ? '+)' : ')') : 'New'} selected={group === 'new'} onPress={() => setGroup('new')} />
         <Chip label={groups.active} selected={group === 'active'} onPress={() => setGroup('active')} />
         <Chip label={groups.done} selected={group === 'done'} onPress={() => setGroup('done')} />
-      </View>
+      </Box>
     }>
-      <View className="gap-4 px-6">
+      <Box className="gap-4 px-6">
+        {rules === null ? <InfoNote>Cooking and completion controls will be available after Kadao completes booking setup.</InfoNote> : null}
         {page.status === 'LoadingFirstPage' ? <LoadingState /> : null}
         {page.status === 'Exhausted' && page.results.length === 0 ? <InfoNote>No orders in this group.</InfoNote> : null}
         {page.results.map((order) => <OrderCard key={order._id} order={order} riders={listing?.riders ?? []} rules={rules} now={now} />)}
         {page.status === 'CanLoadMore' || page.status === 'LoadingMore' ? (
           <Button title="Show more orders" variant="outline" loading={page.status === 'LoadingMore'} onPress={() => page.loadMore(10)} />
         ) : null}
-      </View>
+      </Box>
     </LargeTitleScreen>
   );
 }
@@ -92,22 +94,22 @@ function OrderCard({ order, riders, rules, now }: {
             <Button title="Back to order" variant="ghost" disabled={busy !== null} onPress={() => setDeclining(false)} />
           </>
         ) : (
-          <View className="flex-row gap-2">
+          <Box className="flex-row gap-2">
             <Button title="Decline" variant="outline" className="flex-1" disabled={busy !== null} onPress={() => setDeclining(true)} />
             <Button title="Accept" className="flex-1" loading={busy === 'accept'} onPress={() => void run('accept', () => respond({ orderId: order._id, accept: true }))} />
-          </View>
+          </Box>
         )
       ) : null}
       {dispatch ? (
         <>
           <Text weight="bold">Delivery rider</Text>
-          {activeRiders.length ? <View className="flex-row flex-wrap gap-2">
+          {activeRiders.length ? <Box className="flex-row flex-wrap gap-2">
             {activeRiders.map((rider) => <Chip key={rider._id} label={rider.name} selected={riderId === rider._id} onPress={() => setRiderId(rider._id)} />)}
-          </View> : <InfoNote>Add an active rider in the web console.</InfoNote>}
+          </Box> : <InfoNote>Add an active rider in the web console.</InfoNote>}
         </>
       ) : null}
       {nextLabel ? (
-        <Button title={nextLabel} loading={busy === 'advance'} disabled={busy !== null || (order.next === 'cooking' && !canCook) || (dispatch && !activeRiders.some((rider) => rider._id === riderId))}
+        <Button title={nextLabel} loading={busy === 'advance'} disabled={!rules || busy !== null || (order.next === 'cooking' && !canCook) || (dispatch && !activeRiders.some((rider) => rider._id === riderId))}
           onPress={() => void run('advance', () => advance({ orderId: order._id, ...(dispatch ? { riderId } : {}) }))} />
       ) : null}
       {order.next === 'cooking' && rules && !canCook ? <Text className="text-xs text-muted">Cooking can start {rules.cookWindowMinutes} minutes before the scheduled time.</Text> : null}
@@ -115,7 +117,7 @@ function OrderCard({ order, riders, rules, now }: {
         <Button title="Share rider link" variant="outline" onPress={() => void run('share', () => Share.share({ message: site.replace(/\/$/, '') + '/rider/' + order.riderToken }))} />
       ) : null}
       {canCloseOrder(order.status, 'served', order.fulfillment) ? (
-        <Button title={order.fulfillment === 'delivery' ? 'Mark delivered' : order.fulfillment === 'pickup' ? 'Mark collected' : 'Mark served'} loading={busy === 'served'} disabled={busy !== null}
+        <Button title={order.fulfillment === 'delivery' ? 'Mark delivered' : order.fulfillment === 'pickup' ? 'Mark collected' : 'Mark served'} loading={busy === 'served'} disabled={!rules || busy !== null}
           onPress={() => void run('served', () => complete({ orderId: order._id, outcome: 'served' }))} />
       ) : null}
       {canCloseOrder(order.status, 'no_show', order.fulfillment) ? (

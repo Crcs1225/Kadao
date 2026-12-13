@@ -22,3 +22,4 @@ export * from './icon';
 export * from './image-viewer';
 export * from './spinner';
 export * from './switch';
+export * from './form-control';
