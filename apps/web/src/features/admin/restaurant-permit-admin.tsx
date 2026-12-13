@@ -1,0 +1,90 @@
+"use client";
+
+import { api } from "@kadao/backend/api";
+import type { Id } from "@kadao/backend/dataModel";
+import { RESTAURANT_PAPER_LABEL, type RestaurantPaperKind } from "@kadao/core";
+import { useMutation, useQuery } from "convex/react";
+import { useState } from "react";
+
+import { Alert, btn, Pill, Section } from "@/components/ui/console-ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { manilaDateTime, manilaToday } from "@/lib/format";
+
+import { useAction } from "./use-action";
+
+const KINDS = Object.keys(RESTAURANT_PAPER_LABEL) as RestaurantPaperKind[];
+
+/** G-06: business permits and barangay clearances restaurant owners uploaded. Accept puts it on file until its expiry. */
+export function RestaurantPermitQueue() {
+  const rows = useQuery(api.restaurantPermits.queue, {});
+  const decide = useMutation(api.restaurantPermits.decide);
+  const { error, pending, run } = useAction();
+  const [rejecting, setRejecting] = useState<Id<"restaurants"> | null>(null);
+  const [note, setNote] = useState("");
+  if (!rows?.length) return null;
+  return (
+    <Section variant="admin" title="Uploaded restaurant papers">
+      <p className="mb-3 text-sm text-muted">Open the file, check the business name and the expiry date, then accept or say what is wrong.</p>
+      {error ? <Alert>{error}</Alert> : null}
+      <ul className="divide-y divide-line">
+        {rows.map((r) => (
+          <li key={r.restaurantId} className="space-y-2 py-3 text-sm">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="min-w-52 flex-1">
+                <b>{r.name}</b>
+                <span className="block text-xs text-muted">{RESTAURANT_PAPER_LABEL[r.kind]} · sent {manilaDateTime(r.submittedAt)} · expires {r.expiresOn}</span>
+              </span>
+              {r.fileUrl ? <a href={r.fileUrl} target="_blank" rel="noopener noreferrer" className={btn.outline}>Open file</a> : <span className="text-xs text-danger">File missing</span>}
+              <Button type="button" variant="soft" disabled={pending} onClick={() => void run(() => decide({ restaurantId: r.restaurantId, accept: true }))}>Accept, on file until {r.expiresOn}</Button>
+              <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting(r.restaurantId); setNote(""); }}>Reject</Button>
+            </div>
+            {rejecting === r.restaurantId ? (
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="block min-w-64 flex-1 text-xs font-semibold">What is wrong (the owner sees this)
+                  <Input className="mt-1" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. The clearance shown is for 2025." />
+                </label>
+                <Button type="button" variant="destructive" disabled={pending || note.trim().length < 3}
+                  onClick={() => void run(async () => { await decide({ restaurantId: r.restaurantId, accept: false, note }); setRejecting(null); })}>Reject</Button>
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** The paper on file in the admin table, and a form to record one seen in person (or clear it). */
+export function RestaurantPaperCell({ restaurantId, permit }: { restaurantId: Id<"restaurants">; permit: { kind: RestaurantPaperKind; expiresOn: string } | null }) {
+  const record = useMutation(api.restaurantPermits.record);
+  const { error, pending, run } = useAction();
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<RestaurantPaperKind>(permit?.kind ?? "business_permit");
+  const [expiresOn, setExpiresOn] = useState("");
+  const today = manilaToday();
+  const valid = !!permit && permit.expiresOn >= today;
+  return (
+    <div className="space-y-1">
+      <Pill tone={valid ? "primary" : "warning"}>{valid ? "Verified" : "Pending"}</Pill>
+      <p className="text-xs text-muted">{permit ? `${RESTAURANT_PAPER_LABEL[permit.kind]} · ${valid ? "until" : "expired"} ${permit.expiresOn}` : "No paper on file"}</p>
+      {open ? (
+        <div className="space-y-2 pt-1">
+          <NativeSelect aria-label="Paper" value={kind} onChange={(e) => setKind(e.target.value as RestaurantPaperKind)}>
+            {KINDS.map((k) => <option key={k} value={k}>{RESTAURANT_PAPER_LABEL[k]}</option>)}
+          </NativeSelect>
+          <Input type="date" aria-label="Expires on" min={today} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
+          {error ? <Alert>{error}</Alert> : null}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" disabled={pending || !expiresOn} onClick={() => void run(async () => { await record({ restaurantId, kind, expiresOn }); setOpen(false); setExpiresOn(""); })}>Save</Button>
+            {permit ? <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => void run(async () => { await record({ restaurantId, kind: null }); setOpen(false); })}>Clear</Button> : null}
+            <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="text-xs font-semibold text-primary underline" onClick={() => setOpen(true)}>Record paper seen in person</button>
+      )}
+    </div>
+  );
+}

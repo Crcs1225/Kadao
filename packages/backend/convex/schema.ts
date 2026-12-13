@@ -20,6 +20,7 @@ export const chatAttachment = v.object({
 export const mediaPurpose = v.union(
   v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"),
   v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper"),
+  v.literal("restaurant_permit"),
 );
 export const travelInterest = v.union(
   spotCategory,
@@ -871,6 +872,22 @@ export default defineSchema({
     websiteUrl: v.optional(v.string()),
     /** Free listing: where Kadao emails tourists' inquiries (never shown on the public page). */
     businessEmail: v.optional(v.string()),
+    /**
+     * G-06: the paper on file (a business permit or a barangay business clearance), checked by the admin. Without it,
+     * or past its expiry, the restaurant is not Verified and takes no online orders.
+     */
+    permit: v.optional(v.object({ kind: v.union(v.literal("business_permit"), v.literal("barangay_clearance")), expiresOn: v.string() })),
+    permitFileId: v.optional(v.id("_storage")),
+    permitUpload: v.optional(v.object({
+      fileId: v.id("_storage"),
+      kind: v.union(v.literal("business_permit"), v.literal("barangay_clearance")),
+      expiresOn: v.string(),
+      submittedAt: v.number(),
+      status: v.union(v.literal("submitted"), v.literal("rejected")),
+      note: v.optional(v.string()),
+    })),
+    /** The last expiry reminder sent ("<expiresOn>:<30|7|1|expired>"). */
+    permitNotice: v.optional(v.string()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_ownerId", ["ownerId"]),

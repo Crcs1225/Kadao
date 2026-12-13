@@ -16,6 +16,7 @@ import { useAction } from "./use-action";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Choice, Choices } from "@/components/ui/choices";
+import { RestaurantPaperCell, RestaurantPermitQueue } from "./restaurant-permit-admin";
 import { StrikeNote } from "./strike-note";
 
 const FILTERS = ["all", "pending", "approved", "suspended"] as const;
@@ -35,10 +36,12 @@ export function RestaurantsAdminPanel() {
   }, { initialNumItems: 10 });
 
   return (
+    <div className="space-y-5">
+    <RestaurantPermitQueue />
     <Card as="section" className="overflow-hidden rounded-[2.5rem]" aria-label="Restaurants">
       <div className="space-y-5 border-b border-line px-5 py-6 sm:px-8">
         <DashboardHeading title="Restaurants" icon={<UtensilsCrossed className="text-primary" aria-hidden="true" />} />
-        <p className="text-sm text-muted">Approve a restaurant after checking its business permit. Only listed restaurants are shown to tourists. Every change is logged.</p>
+        <p className="text-sm text-muted">Approve a restaurant after checking its business permit. Only listed restaurants are shown to tourists. Online orders need a business permit or barangay business clearance on file (Verified). Every change is logged.</p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Choices value={String(filter)} aria-label="Restaurant status" className="flex flex-wrap gap-2">
             {FILTERS.map((f) => (
@@ -55,12 +58,13 @@ export function RestaurantsAdminPanel() {
         {error ? <Alert>{error}</Alert> : null}
       </div>
 
-      <AdminTable label="Restaurants" className="min-w-[48rem]">
+      <AdminTable label="Restaurants" className="min-w-[58rem]">
         <TableHeader className={adminTableHeader}>
           <TableRow>
             <TableHead scope="col" className="px-5 py-4 sm:px-8">Restaurant</TableHead>
             <TableHead scope="col" className="px-4 py-4">Owner</TableHead>
             <TableHead scope="col" className="px-4 py-4">Menu</TableHead>
+            <TableHead scope="col" className="px-4 py-4">Paper</TableHead>
             <TableHead scope="col" className="px-4 py-4">Status</TableHead>
             <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Action</TableHead>
           </TableRow>
@@ -77,6 +81,7 @@ export function RestaurantsAdminPanel() {
                 <p>{r.dishes} dishes</p>
                 <p className="text-xs text-muted">{r.acceptsPreorders ? "Takes pre-orders" : "No pre-orders"}</p>
               </TableCell>
+              <TableCell className="px-4 py-4"><RestaurantPaperCell key={`${r._id}-${r.permit?.expiresOn ?? ""}`} restaurantId={r._id} permit={r.permit} /></TableCell>
               <TableCell className="px-4 py-4"><Pill tone={TONE[r.status]}>{LABEL[r.status]}</Pill><StrikeNote partner={r} partnerId={r._id} name={r.name} /></TableCell>
               <TableCell className="space-x-2 whitespace-nowrap px-5 py-4 text-right sm:px-8">
                 {r.status === "approved" ? <Link href={`/restaurants/${r._id}`} className="text-sm font-semibold text-primary underline">Public page</Link> : null}
@@ -91,11 +96,12 @@ export function RestaurantsAdminPanel() {
             </TableRow>
           ))}
           {!shown.length ? (
-            <TableRow><TableCell colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{pageStatus === "LoadingFirstPage" || pageStatus === "LoadingMore" ? "Loading restaurants..." : pageStatus === "Exhausted" ? "No restaurants match." : "No matches in the restaurants checked so far."}</TableCell></TableRow>
+            <TableRow><TableCell colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">{pageStatus === "LoadingFirstPage" || pageStatus === "LoadingMore" ? "Loading restaurants..." : pageStatus === "Exhausted" ? "No restaurants match." : "No matches in the restaurants checked so far."}</TableCell></TableRow>
           ) : null}
         </TableBody>
       </AdminTable>
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" searching={Boolean(needle)} automatic={false} />
     </Card>
+    </div>
   );
 }

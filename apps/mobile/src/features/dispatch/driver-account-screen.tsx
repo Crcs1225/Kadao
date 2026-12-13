@@ -6,6 +6,7 @@ import { Box } from '@/components/ui/gluestack';
 
 import { Card, Label, MenuRow, RatingPill, Text } from '@/components/ui';
 import { AccountPage, MenuGroup } from '@/features/account/account-page';
+import { VerificationChecklist } from '@/features/account/verification-checklist';
 import { SosScreen } from '@/features/safety/sos-screen';
 import { useSession } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
@@ -36,6 +37,7 @@ export function DriverAccountScreen() {
     <AccountPage name={profile?.name ?? ''} detail={home ? `${home.driver.plate} · ${home.driver.vehicleDescription}` : null} onSignOut={leave}>
       {home ? (
         <>
+          <VerificationChecklist />
           <Card className="gap-3">
             <Box className="flex-row items-center justify-between"><Label>{t('Your papers')}</Label><RatingPill value={home.driver.rating} /></Box>
             <Paper label={t("driver's license")} value={home.papers.licenseExpiresOn} />

@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, customerMayCancel, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, customerMayCancel, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, restaurantPaperValid, serviceFee } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -126,6 +126,8 @@ export const create = idempotentMutation("restaurantOrders.create", {
     if (!Number.isInteger(args.pax) || args.pax < 1 || args.pax > 30) throw new ConvexError({ code: "invalid_pax" });
     const fulfillment = args.fulfillment ?? "dine_in";
     if (!r.acceptsPreorders || !offersFulfillment(r.fulfillment ?? DEFAULT_FULFILLMENT, fulfillment)) throw new ConvexError({ code: "fulfillment_unavailable" });
+    // G-06: not Verified (no permit or barangay clearance on file, or it expired): no online orders.
+    if (!restaurantPaperValid(r.permit, localDate(now))) throw new ConvexError({ code: "restaurant_not_verified" });
     const deliveryAddress = fulfillment === "delivery" ? (args.deliveryAddress ?? "").trim() : "";
     if (fulfillment === "delivery" && (deliveryAddress.length < 5 || deliveryAddress.length > 200)) throw new ConvexError({ code: "invalid_delivery_address" });
     const deliveryPin = fulfillment === "delivery" ? args.deliveryPin : undefined;

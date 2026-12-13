@@ -18,6 +18,7 @@ import { HoursSection } from "./restaurant-hours";
 import { RestaurantEvents, RestaurantOrders } from "./restaurant-orders";
 import { PageLoading } from "@/components/ui/loading";
 import { RestaurantPayouts } from "./restaurant-payouts";
+import { RestaurantPermitSection } from "./restaurant-permit";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,7 @@ export function RestaurantConsole({ section }: { section: RestaurantSection }) {
         <>
           <StatusBanner mine={mine} />
           <ProfileSection mine={mine} />
+          <RestaurantPermitSection />
           <HoursSection hours={mine.restaurant.hours} />
           <ServicesSection mine={mine} />
         </>
