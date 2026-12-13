@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { afterSteps, currentTrip, tripCodeCheck } from "./tripRun";
+import { afterSteps, currentTrip, tripCodeCheck, tripCodeFromQr, tripQrText } from "./tripRun";
 
 const HOUR = 3_600_000;
 
@@ -34,5 +34,24 @@ describe("running a trip without signal", () => {
     expect(currentTrip([{ status: "accepted", pickupAt: null }], at, 0)).not.toBeNull();
     const running = { status: "in_progress", pickupAt: 5 * HOUR };
     expect(currentTrip([soon, running], at, 2 * HOUR)).toBe(running);
+  });
+});
+
+describe("trip QR", () => {
+  it("reads back the code it wrote", () => {
+    expect(tripQrText(" bln-7k2q ")).toBe("KADAO-TRIP:BLN-7K2Q");
+    expect(tripCodeFromQr(tripQrText("BLN-7K2Q"))).toBe("BLN-7K2Q");
+    expect(tripCodeFromQr("KADAO-TRIP:BLN-7K2Q-ABC")).toBe("BLN-7K2Q-ABC");
+    expect(tripCodeFromQr("kadao-trip:live-demo")).toBe("LIVE-DEMO");
+  });
+
+  it("accepts a plain trip code", () => {
+    expect(tripCodeFromQr(" bln-7k2q\n")).toBe("BLN-7K2Q");
+  });
+
+  it("rejects other QR codes", () => {
+    for (const text of ["", "https://kadao.app", "KADAO-TRIP:", "KADAO-TRIP:hello world", "00020101021127", "BLN7K2Q"]) {
+      expect(tripCodeFromQr(text)).toBeNull();
+    }
   });
 });

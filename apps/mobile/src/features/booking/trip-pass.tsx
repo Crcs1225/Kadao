@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Box } from '@/components/ui/gluestack';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
+import { TripQr } from '@/components/trip-qr';
 import { Icon, Text } from '@/components/ui';
 
 type Props = {
@@ -12,6 +13,8 @@ type Props = {
   to: string;
   code: string;
   driver?: { name: string; vehicle: string; plate: string } | null;
+  /** Show the trip code as a QR too, for the driver to scan when they arrive. */
+  qr?: boolean;
   /** What the back of the pass shows: fare breakdown and payment. */
   back: ReactNode;
 };
@@ -22,7 +25,7 @@ const FLIP = { damping: 16, stiffness: 140, mass: 0.8 };
  * Wallet-style ride pass: route, driver and the trip code on the front;
  * tap to flip it over in 3D to the fare and payment on the back.
  */
-export function TripPass({ from, to, code, driver, back }: Props) {
+export function TripPass({ from, to, code, driver, qr = false, back }: Props) {
   const [flipped, setFlipped] = useState(false);
   const spin = useSharedValue(0);
   useEffect(() => {
@@ -80,6 +83,14 @@ export function TripPass({ from, to, code, driver, back }: Props) {
                   className="w-full text-center text-3xl tracking-[5px] text-white">
                   {code}
                 </Text>
+                {qr ? (
+                  <Box className="mt-2 items-center gap-1">
+                    <Box className="rounded-2xl bg-white p-2">
+                      <TripQr code={code} size={168} />
+                    </Box>
+                    <Text className="text-[11px] text-white/80">Your driver scans this to start the trip</Text>
+                  </Box>
+                ) : null}
               </Box>
               <Box className="flex-row items-center justify-center gap-1.5">
                 <Icon as={RotateCw} size="2xs" className="text-white/70" />

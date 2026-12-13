@@ -69,7 +69,16 @@
         "expo-image-picker",
         {
           "photosPermission": "Kadao uses only the photos you choose: for your profile, a safety report or a refund claim.",
-          "cameraPermission": "Kadao uses your camera only when you choose to take a photo: for your profile, a safety report or a refund claim."
+          "cameraPermission": "Kadao uses your camera only when you choose to: to scan a passenger's trip QR, or to take a photo for your profile, a safety report or a refund claim."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Kadao uses your camera only when you choose to: to scan a passenger's trip QR, or to take a photo for your profile, a safety report or a refund claim.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
         }
       ],
       [

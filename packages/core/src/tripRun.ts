@@ -9,6 +9,20 @@ export type TripStep = { kind: "start"; bookingId: string; tripCode: string } | 
 const CHECKS = 64;
 export const normalTripCode = (code: string) => code.trim().toUpperCase();
 
+/** What the passenger's trip QR holds: the trip code with a Kadao tag, so other QR codes are not mistaken for one. */
+export const tripQrText = (code: string) => `KADAO-TRIP:${normalTripCode(code)}`;
+
+/**
+ * The trip code in a scanned QR, or null when it is not a Kadao trip QR. A plain trip code (for example from a printed
+ * slip) is accepted too. The server still checks the code against the booking.
+ */
+export function tripCodeFromQr(text: string): string | null {
+  const raw = text.trim();
+  const tagged = /^KADAO-TRIP:(.+)$/i.exec(raw);
+  const code = normalTripCode(tagged ? tagged[1]! : raw);
+  return code.length <= 32 && /^[A-Z0-9]+(?:-[A-Z0-9]+)+$/.test(code) ? code : null;
+}
+
 /**
  * A small number the driver's phone gets instead of the passenger's code. It catches a mistyped code without signal
  * (63 of 64), and still fits thousands of codes, so it does not tell the driver the real one.
