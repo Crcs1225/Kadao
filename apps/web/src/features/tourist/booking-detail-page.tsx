@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { TripQr } from "@/components/trip-qr";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -163,6 +164,12 @@ export function BookingDetailPage() {
           <section className={`${card} text-center`}>
             <p className="text-xs font-bold uppercase tracking-widest text-muted">Trip code · show this to your driver</p>
             <p className="mt-2 font-mono text-4xl font-extrabold tracking-[0.2em] text-primary">{booking.tripCode}</p>
+            {booking.status === "accepted" && booking.driver ? (
+              <div className="mt-4 flex flex-col items-center gap-2">
+                <TripQr code={booking.tripCode} />
+                <p className="text-xs text-muted">Your driver scans this to start the trip.</p>
+              </div>
+            ) : null}
           </section>
 
           {booking.overtime?.status === "proposed" && booking.status === "in_progress" ? (

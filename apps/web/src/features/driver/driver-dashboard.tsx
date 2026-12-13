@@ -5,7 +5,7 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { Banknote, Check, CircleCheck, CircleX, Headphones, Slash, X, Zap, Clock, Hash, MapPin, Power, ShieldAlert, Signal, Star } from "lucide-react";
+import { Banknote, Check, CircleCheck, CircleX, Headphones, Slash, X, Zap, Clock, Hash, MapPin, Power, ScanLine, ShieldAlert, Signal, Star } from "lucide-react";
 import { TRIP_LABEL } from "@kadao/core";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -25,6 +25,7 @@ import appPackage from "../../../package.json";
 
 import { DriverLocationSharing } from "./driver-location-sharing";
 import { DriverTripMap } from "./driver-trip-map";
+import { TripQrScanner } from "./trip-qr-scanner";
 import { Loading, PageLoading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
@@ -376,6 +377,7 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
   const markArrived = useMutation(api.dispatch.markArrived);
   const confirm = useConfirm();
   const [code, setCode] = useState("");
+  const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState<"start" | "end" | "no_show" | "cancel" | "arrived" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cash = trip.cashDue;
@@ -390,6 +392,15 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
     } finally {
       setBusy(null);
     }
+  }
+
+  function start(tripCode: string) {
+    void act("start", async () => {
+      const r = await startTrip({ bookingId: trip.bookingId as Id<"bookings">, tripCode, clientEventId: `${trip.bookingId}:start` });
+      // A wrong code is returned (so the server can count it), not thrown.
+      if (r) throw new ConvexError({ code: r.wrongTripCode.attemptsLeft > 0 ? "wrong_trip_code" : "trip_code_locked" });
+      setCode("");
+    });
   }
 
   return (
@@ -436,22 +447,21 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
           className="mt-5 flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            void act("start", async () => {
-              const r = await startTrip({ bookingId: trip.bookingId as Id<"bookings">, tripCode: code, clientEventId: `${trip.bookingId}:start` });
-              // A wrong code is returned (so the server can count it), not thrown.
-              if (r) throw new ConvexError({ code: r.wrongTripCode.attemptsLeft > 0 ? "wrong_trip_code" : "trip_code_locked" });
-              setCode("");
-            });
+            start(code);
           }}
- >
+        >
+          <Button type="button" className="w-full" disabled={busy !== null} size="lg" onClick={() => { setError(null); setScanning(true); }}>
+            <ScanLine size={18} aria-hidden /> {busy === "start" ? "Starting…" : "Scan trip QR"}
+          </Button>
+          <TripQrScanner open={scanning} onClose={() => setScanning(false)} onCode={(scanned) => { setScanning(false); setCode(scanned); start(scanned); }} />
           <label className="min-w-56 flex-1">
-            <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-muted">Tourist&apos;s trip code</span>
+            <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-muted">Or type the trip code</span>
             <span className="relative block">
               <Hash size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
               <Input className={`min-h-11 rounded-2xl px-4 pl-10 uppercase`} placeholder="e.g. BLN-7K2Q" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
             </span>
           </label>
-          <Button type="submit" disabled={busy !== null || code.trim().length < 4} size="lg">
+          <Button type="submit" variant="outline" disabled={busy !== null || code.trim().length < 4} size="lg">
             {busy === "start" ? "Starting…" : "Start trip"}
           </Button>
           <Button type="button" disabled={busy !== null} variant="outline" size="lg" onClick={async () => {
