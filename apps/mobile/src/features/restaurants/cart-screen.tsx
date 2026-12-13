@@ -5,7 +5,8 @@ import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Plus, UtensilsCrossed } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Card, Chip, DayPicker, EmptyState, ErrorText, Header, Input, Label, Loading, Photo, Screen, Stepper, Text, TextButton, TimePicker } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -96,40 +97,40 @@ function FilledCart({ restaurantId, restaurantName }: { restaurantId: string; re
     <Screen
       header={header}
       footer={
-        <View className="gap-3">
+        <Box className="gap-3">
           <ErrorText>{error}</ErrorText>
           {missing ? <Text className="text-center text-sm text-muted">{missing}</Text> : null}
           <Button title={t('Continue to payment · {amount}', { amount: pesoExact(itemsTotal + deliveryFee) })} loading={busy} disabled={missing !== null} onPress={() => void order()} />
-        </View>
+        </Box>
       }>
-      <View className="gap-6 px-6">
+      <Box className="gap-6 px-6">
         <Card className="gap-4">
           <Text weight="bold" className="text-lg">{r.name}</Text>
           {gone ? <Text className="rounded-2xl bg-warning-soft p-3 text-sm">{t('Some dishes are no longer available and will not be ordered.')}</Text> : null}
           {lines.map((d) => (
-            <View key={d._id} className="flex-row items-center gap-3">
+            <Box key={d._id} className="flex-row items-center gap-3">
               <Photo uri={imageUri(d.photoUrl)} Icon={UtensilsCrossed} tone="warning" width={56} height={56} radius={16} />
-              <View className="flex-1">
+              <Box className="flex-1">
                 <Text weight="bold" numberOfLines={2}>{d.name}</Text>
                 <Text className="text-sm text-muted">{pesoExact(d.price * qty(r._id, d._id))}</Text>
-              </View>
+              </Box>
               <Stepper label={d.name} value={qty(r._id, d._id)} max={MAX_DISH_QTY} trash onChange={(n) => set(r, d._id, n)} />
-            </View>
+            </Box>
           ))}
-          <View className="flex-row justify-between border-t border-line pt-2">
+          <Box className="flex-row justify-between border-t border-line pt-2">
             <TextButton title={t('Add more')} icon={<Plus size={16} color={colors.primary} />} onPress={() => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: r._id } })} />
             <TextButton title={t('Clear cart')} tone="danger" onPress={() => Alert.alert(t('Remove every dish?'), undefined, [{ text: t('Keep'), style: 'cancel' }, { text: t('Clear cart'), style: 'destructive', onPress: clear }])} />
-          </View>
+          </Box>
         </Card>
 
-        <View className="gap-3">
+        <Box className="gap-3">
           <Label>{t('How do you want it?')}</Label>
-          <View className="flex-row flex-wrap gap-2">{r.methods.map((m) => <Chip key={m} label={t(METHOD_LABEL[m])} selected={how === m} onPress={() => setMethod(m)} />)}</View>
+          <Box className="flex-row flex-wrap gap-2">{r.methods.map((m) => <Chip key={m} label={t(METHOD_LABEL[m])} selected={how === m} onPress={() => setMethod(m)} />)}</Box>
           {how === 'dine_in' ? (
-            <View className="flex-row items-center justify-between rounded-field bg-white px-4 py-2">
+            <Box className="flex-row items-center justify-between rounded-field bg-white px-4 py-2">
               <Text weight="semibold">{t('People')}</Text>
               <Stepper label={t('People')} value={pax} min={1} max={30} onChange={setPax} />
-            </View>
+            </Box>
           ) : null}
           {how === 'delivery' ? (
             <>
@@ -137,18 +138,18 @@ function FilledCart({ restaurantId, restaurantName }: { restaurantId: string; re
               {r.deliveryArea ? <Text className="text-xs text-muted">{t('Delivers to: {area}. Fee {amount}.', { area: r.deliveryArea, amount: pesoExact(r.deliveryFee) })}</Text> : null}
             </>
           ) : null}
-        </View>
+        </Box>
 
-        <View className="gap-3">
+        <Box className="gap-3">
           <Label>{t('Day')}</Label>
           <DayPicker days={days} value={date} onChange={setDate} note={(d) => (closedOn(d) ? t('Closed') : null)} />
           <Label>{t('Time')} · {clockLabel(time)}</Label>
           <TimePicker value={time} onChange={setTime} isOff={(x) => r.hours !== null && !openAt(r.hours, date, x)} />
-        </View>
+        </Box>
 
         <Input placeholder={t('Note for the restaurant (optional)')} value={note} onChangeText={setNote} maxLength={300} multiline accessibilityLabel={t('Note for the restaurant (optional)')} />
         <Text className="text-xs text-muted">{t("Kadao's booking fee is added at payment. Cancel for a full refund until the kitchen starts cooking.")}</Text>
-      </View>
+      </Box>
     </Screen>
   );
 }

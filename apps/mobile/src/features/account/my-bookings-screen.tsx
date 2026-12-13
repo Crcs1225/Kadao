@@ -2,7 +2,8 @@ import { api } from '@kadao/backend/api';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Chip, EmptyState, Loading, Screen, SearchBar, TabHeader, Text, TextButton } from '@/components/ui';
 import { useT } from '@/lib/i18n';
@@ -35,23 +36,23 @@ export function MyBookingsScreen() {
 
   return (
     <Screen header={<TabHeader title={t('My bookings')} />}>
-      <View className="px-6"><SearchBar placeholder={t('Search your bookings')} value={q} onChangeText={setQ} /></View>
+      <Box className="px-6"><SearchBar placeholder={t('Search your bookings')} value={q} onChangeText={setQ} /></Box>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-6 py-4">
         {TYPES.map((x) => <Chip key={x.id} label={t(x.label)} selected={type === x.id} onPress={() => setType(x.id)} />)}
       </ScrollView>
-      <View className="gap-6 px-6">
+      <Box className="gap-6 px-6">
         {data === undefined ? <Loading /> : null}
         {data && rows.length === 0 ? (needle
           ? <EmptyState title={t('Nothing matches')} body={t('Try another word.')} />
           : <EmptyState title={t('Nothing booked yet')} body={t('Rides, stays, food and tours you book show up here.')} action={t('Explore Bolinao')} onAction={() => router.navigate('/tourist/explore')} />) : null}
         {groups.filter((g) => g.rows.length).map((g) => (
-          <View key={g.phase} className="gap-3">
+          <Box key={g.phase} className="gap-3">
             <Text weight="bold" accessibilityRole="header" className="text-lg">{t(PHASE[g.phase])}</Text>
             {g.rows.slice(0, limit(g.phase)).map((r) => <BookingRow key={r.key} row={r} />)}
             {g.rows.length > limit(g.phase) ? <TextButton title={t('Show more')} onPress={() => setMore((m) => ({ ...m, [g.phase]: (m[g.phase] ?? 0) + STEP }))} /> : null}
-          </View>
+          </Box>
         ))}
-      </View>
+      </Box>
     </Screen>
   );
 }

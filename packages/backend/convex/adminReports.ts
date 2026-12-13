@@ -52,15 +52,28 @@ export const activeSos = query({
     const me = await requirePermission(ctx, "dispute:resolve");
     const rows = await ctx.db.query("sosEvents").withIndex("by_tenantId_and_acknowledgedAt", (q) =>
       q.eq("tenantId", me.tenantId).eq("acknowledgedAt", undefined)).order("desc").take(10);
-    return await Promise.all(rows.map(async (row) => {
-      const person = await ctx.db.get("profiles", row.profileId);
-      return {
-        id: row._id, time: row._creationTime, pressedAt: row.pressedAt ?? null, bookingId: row.bookingId, name: person?.name ?? "Kadao user",
-        // Who to call: the person's own mobile and the emergency contact they saved on their account.
-        phone: person?.phone ?? null, emergencyContact: person?.emergencyContact ?? null,
-        lat: row.lat, lng: row.lng,
-      };
-    }));
+    return Promise.all(rows.map((row) => sosRow(ctx, row)));
+  },
+});
+
+async function sosRow(ctx: QueryCtx, row: Doc<"sosEvents">) {
+  const person = await ctx.db.get("profiles", row.profileId);
+  return {
+    id: row._id, time: row._creationTime, pressedAt: row.pressedAt ?? null,
+    bookingId: row.bookingId, name: person?.name ?? "Kadao user",
+    phone: person?.phone ?? null, emergencyContact: person?.emergencyContact ?? null,
+    lat: row.lat, lng: row.lng,
+  };
+}
+
+export const activeSosPage = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const { tenantId } = await requirePermission(ctx, "dispute:resolve");
+    const result = await ctx.db.query("sosEvents")
+      .withIndex("by_tenantId_and_acknowledgedAt", (q) => q.eq("tenantId", tenantId).eq("acknowledgedAt", undefined))
+      .order("desc").paginate(paginationOpts);
+    return { ...result, page: await Promise.all(result.page.map((row) => sosRow(ctx, row))) };
   },
 });
 

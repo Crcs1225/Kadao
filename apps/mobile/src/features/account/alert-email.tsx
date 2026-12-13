@@ -1,13 +1,13 @@
 import { api } from '@kadao/backend/api';
 import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Card, VStack } from '@/components/ui/gluestack';
 
 import { Button, ErrorText, Input, Label, Text, TextButton } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 
 /** Where Kadao emails important news when the app cannot alert this person. Same steps as the website. */
-export function AlertEmail() {
+export function AlertEmail({ card = false }: { card?: boolean } = {}) {
   const email = useQuery(api.email.mine, {});
   const add = useMutation(api.email.add);
   const confirm = useMutation(api.email.confirm);
@@ -23,8 +23,9 @@ export function AlertEmail() {
     fn().then((problem) => (problem ? setError(problem) : setText('')), (e: unknown) => setError(errorMessage(e))).finally(() => setBusy(false));
   };
 
+  const Content = card ? Card : VStack;
   return (
-    <View className="gap-3">
+    <Content className="gap-3">
       <Label>Email for important news</Label>
       {email.waitingFor ? (
         <>
@@ -46,6 +47,6 @@ export function AlertEmail() {
         </>
       )}
       <ErrorText>{error}</ErrorText>
-    </View>
+    </Content>
   );
 }

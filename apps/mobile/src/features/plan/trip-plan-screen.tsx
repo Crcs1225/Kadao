@@ -1,11 +1,11 @@
 import { colors } from '@kadao/ui';
 import { Check, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput } from 'react-native';
 import { FadeInDown, FadeOut, LinearTransition, ZoomIn } from 'react-native-reanimated';
 
 import { Chip, EmptyState, enterStep, Header, Icon, InfoNote, MotionView, ProgressRing, Screen, Text } from '@/components/ui';
-import { Pressable } from '@/components/ui/gluestack';
+import { Box, Pressable } from '@/components/ui/gluestack';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import { useTripPlan, type PlanItem } from '@/lib/trip-plan';
@@ -35,8 +35,8 @@ export function TripPlanScreen() {
     <Screen
       header={<Header title={t('My trip plan')} />}
       footer={
-        <View className="flex-row items-center gap-2">
-          <View className="min-h-14 flex-1 justify-center rounded-field border border-line bg-cream px-4">
+        <Box className="flex-row items-center gap-2">
+          <Box className="min-h-14 flex-1 justify-center rounded-field border border-line bg-cream px-4">
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -48,7 +48,7 @@ export function TripPlanScreen() {
               accessibilityLabel={t('New plan item')}
               className="font-sans text-base text-ink"
             />
-          </View>
+          </Box>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('Add to plan')}
@@ -60,9 +60,9 @@ export function TripPlanScreen() {
             )}>
             <Icon as={Plus} size="xl" className="text-white" />
           </Pressable>
-        </View>
+        </Box>
       }>
-      <View className="gap-5 px-6">
+      <Box className="gap-5 px-6">
         <MotionView entering={enterStep(0)} className="flex-row items-center gap-5 rounded-card-lg border border-line bg-white p-5 shadow-soft">
           <ProgressRing
             value={items.length ? done / items.length : 0}
@@ -73,19 +73,19 @@ export function TripPlanScreen() {
               {items.length ? `${Math.round((done / items.length) * 100)}%` : '0%'}
             </Text>
           </ProgressRing>
-          <View className="flex-1 gap-1">
+          <Box className="flex-1 gap-1">
             <Text weight="extrabold" className="text-lg">
               {items.length === 0 ? t('Plan your days') : done === items.length ? t('All done. Nice trip!') : t('{n} to go', { n: items.length - done })}
             </Text>
             <Text className="text-xs text-muted">{t('{done} of {total} done', { done, total: items.length })}</Text>
-          </View>
+          </Box>
         </MotionView>
 
-        <View className="flex-row gap-2">
+        <Box className="flex-row gap-2">
           <Chip label={`${t('All')} ${items.length}`} selected={filter === 'all'} onPress={() => setFilter('all')} />
           <Chip label={`${t('To do')} ${items.length - done}`} selected={filter === 'todo'} onPress={() => setFilter('todo')} />
           <Chip label={`${t('Done')} ${done}`} selected={filter === 'done'} onPress={() => setFilter('done')} />
-        </View>
+        </Box>
 
         {ready && items.length === 0 ? (
           <>
@@ -103,7 +103,7 @@ export function TripPlanScreen() {
         ))}
 
         <InfoNote>{t('Your plan is saved on this phone only.')}</InfoNote>
-      </View>
+      </Box>
     </Screen>
   );
 }
@@ -112,7 +112,7 @@ function PlanRow({ item, onToggle, onRemove }: { item: PlanItem; onToggle: () =>
   const t = useT();
   return (
     <MotionView entering={FadeInDown.duration(260)} exiting={FadeOut.duration(180)} layout={LinearTransition.springify().damping(18)}>
-      <View
+      <Box
         className={cn('flex-row items-center gap-3 rounded-field border bg-white px-4 py-3', item.done ? 'border-line opacity-70' : 'border-line shadow-soft')}>
         <Pressable
           accessibilityRole="checkbox"
@@ -138,7 +138,7 @@ function PlanRow({ item, onToggle, onRemove }: { item: PlanItem; onToggle: () =>
           className="h-9 w-9 items-center justify-center rounded-full data-[active=true]:bg-danger-soft">
           <Icon as={Trash2} size="sm" className="text-faint" />
         </Pressable>
-      </View>
+      </Box>
     </MotionView>
   );
 }

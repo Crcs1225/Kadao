@@ -121,8 +121,21 @@ describe("TC-P1-14-01 an SOS pressed without signal", () => {
     await r.tourist.mutation(api.safety.logSos, sos);
     const rows = await r.t.run((ctx) => ctx.db.query("sosEvents").withIndex("by_clientEventId", (q) => q.eq("clientEventId", "sos-12345678")).collect());
     expect(rows).toMatchObject([{ pressedAt: pressed, located: true }]);
-    expect((await notices(r, "SOS: call now"))[0]!.body).toContain("where there was no signal");
+    expect((await notices(r, "SOS: call now"))[0]).toMatchObject({
+      body: expect.stringContaining("where there was no signal"), staffQueue: "sos",
+    });
     const admin = await signInAs(r.t, "admin");
     expect((await admin.query(api.adminReports.activeSos, {}))[0]).toMatchObject({ pressedAt: pressed });
+    await r.t.run(async (ctx) => {
+      const { _id, _creationTime, clientEventId, ...event } = rows[0]!;
+      for (let index = 0; index < 10; index++) await ctx.db.insert("sosEvents", event);
+    });
+    const first = await admin.query(api.adminReports.activeSosPage, { paginationOpts: { cursor: null, numItems: 10 } });
+    expect(first.page).toHaveLength(10);
+    expect(first.isDone).toBe(false);
+    const older = await admin.query(api.adminReports.activeSosPage, { paginationOpts: { cursor: first.continueCursor, numItems: 10 } });
+    expect(older.page).toHaveLength(1);
+    expect(older.isDone).toBe(true);
+    await expect(r.tourist.query(api.adminReports.activeSosPage, { paginationOpts: { cursor: null, numItems: 10 } })).rejects.toThrow(/forbidden/);
   });
 });

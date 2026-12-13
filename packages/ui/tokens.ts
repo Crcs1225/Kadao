@@ -13,6 +13,7 @@ export const colors = {
   success: "#059669",
   warning: "#D97706",
   danger: "#DC2626",
+  dangerSoft: "#FEF2F2",
   star: "#FACC15",
   /** Text and icons on lavender and on pink (the website's pairs). */
   onAccent: "#554398",

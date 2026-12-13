@@ -3,7 +3,7 @@ import { colors } from '@kadao/ui';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
 import { CarFront, ChevronRight, Hotel, PartyPopper, Route, UserCheck, UtensilsCrossed, type LucideIcon } from 'lucide-react-native';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Card, IconTile, Text, type Tone } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
@@ -23,15 +23,15 @@ export function BookingRow({ row }: { row: Booking }) {
   return (
     <Card onPress={to ? () => router.push(to) : undefined} className="flex-row items-center gap-4 p-4">
       <IconTile Icon={kind.Icon} tone={kind.tone} size={52} />
-      <View className="flex-1 gap-1">
+      <Box className="flex-1 gap-1">
         <Text weight="bold" numberOfLines={2}>{row.title}</Text>
         <Text className="text-xs text-muted" numberOfLines={2}>{row.detail}</Text>
-        <View className="flex-row flex-wrap items-center gap-2">
+        <Box className="flex-row flex-wrap items-center gap-2">
           <Badge label={row.status} tone={row.tone} />
           {row.amount !== null ? <Text weight="semibold" className="text-sm">{pesoExact(row.amount)}</Text> : null}
-        </View>
+        </Box>
         {row.action ? <Text weight="bold" className="text-sm text-primary">{row.action}</Text> : null}
-      </View>
+      </Box>
       {to ? <ChevronRight size={18} color={colors.faint} /> : null}
     </Card>
   );

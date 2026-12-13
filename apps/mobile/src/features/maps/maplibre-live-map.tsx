@@ -1,7 +1,8 @@
 import { Camera, GeoJSONSource, Layer, Map as MapLibre, Marker, type CameraBoundsStop, type CameraCenterStop, type CameraRef, type CameraStop } from '@maplibre/maplibre-react-native';
 import { colors } from '@kadao/ui';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 
 import { Text } from '@/components/ui';
 import { useT } from '@/lib/i18n';
@@ -52,8 +53,8 @@ export default function MapLibreLiveMap({ pins, direction, follow, fitAll = fals
   }, [state, pins, frameKey, fitAll, following, lat, lng]);
 
   return (
-    <View className="gap-1">
-      <View style={{ height }} className="overflow-hidden rounded-2xl bg-primary-soft" accessibilityLabel={t('Map showing {places}', { places: pins.map((p) => p.title).join(', ') || 'Bolinao' })}>
+    <Box className="gap-1">
+      <Box style={{ height }} className="overflow-hidden rounded-2xl bg-primary-soft" accessibilityLabel={t('Map showing {places}', { places: pins.map((p) => p.title).join(', ') || 'Bolinao' })}>
         <MapLibre
           style={StyleSheet.absoluteFill}
           mapStyle={MAP_STYLE}
@@ -73,10 +74,10 @@ export default function MapLibreLiveMap({ pins, direction, follow, fitAll = fals
           ) : null}
           {pins.map((pin) => (
             <Marker key={pin.id} id={pin.id} lngLat={[pin.lng, pin.lat]} anchor="bottom">
-              <View style={styles.pin} accessibilityLabel={pin.title}>
-                <View style={styles.label}><Text weight="bold" className="text-[11px]" numberOfLines={1}>{pin.title}</Text></View>
-                <View style={[styles.dot, { backgroundColor: pin.color }]} />
-              </View>
+              <Box style={styles.pin} accessibilityLabel={pin.title}>
+                <Box style={styles.label}><Text weight="bold" className="text-[11px]" numberOfLines={1}>{pin.title}</Text></Box>
+                <Box style={[styles.dot, { backgroundColor: pin.color }]} />
+              </Box>
             </Marker>
           ))}
         </MapLibre>
@@ -85,10 +86,10 @@ export default function MapLibreLiveMap({ pins, direction, follow, fitAll = fals
             <Text weight="bold" className="text-sm text-ink">{following ? t('Following trip') : t('Follow trip')}</Text>
           </Pressable>
         ) : null}
-      </View>
+      </Box>
       {state === 'failed' ? <Text className="text-xs text-muted">{t('The map could not be loaded. Positions still update.')}</Text> : null}
       <Text className="text-right text-[10px] text-muted">OpenFreeMap © OpenMapTiles · Data from OpenStreetMap</Text>
-    </View>
+    </Box>
   );
 }
 

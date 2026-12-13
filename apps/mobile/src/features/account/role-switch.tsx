@@ -2,7 +2,7 @@ import { api } from '@kadao/backend/api';
 import { MOBILE_ROLES, type MobileRole } from '@kadao/core';
 import { useMutation } from 'convex/react';
 import { router } from 'expo-router';
-import { CarFront, Compass, Hotel, UserCheck, UtensilsCrossed } from 'lucide-react-native';
+import { CarFront, Compass, Hotel, Shield, ShieldCheck, UserCheck, UtensilsCrossed } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { ErrorText, MenuRow } from '@/components/ui';
@@ -15,6 +15,8 @@ const ROLE = {
   tourist: { label: 'Switch to travelling', Icon: Compass, tone: 'primary' },
   driver: { label: 'Switch to driving', Icon: CarFront, tone: 'success' },
   guide: { label: 'Switch to guiding', Icon: UserCheck, tone: 'accent' },
+  admin: { label: 'Switch to admin', Icon: Shield, tone: 'primary' },
+  super_admin: { label: 'Switch to super admin', Icon: ShieldCheck, tone: 'accent' },
 } as const satisfies Record<MobileRole, unknown>;
 
 /** One account, several jobs: rows to switch to the person's other roles. Businesses are run on the website. */

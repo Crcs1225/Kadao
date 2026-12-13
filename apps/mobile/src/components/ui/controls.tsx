@@ -1,11 +1,11 @@
 import { colors, diagonal, gradients } from '@kadao/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { TextInput, View, type PressableProps, type TextInputProps } from 'react-native';
+import { TextInput, type PressableProps, type TextInputProps } from 'react-native';
 
 import { cn } from '@/lib/cn';
 
-import {
+import { Box,
   Badge as GBadge,
   BadgeText as GBadgeText,
   Card as GCard,
@@ -169,19 +169,19 @@ export function Input({
 
 export function IconBox({ children, tone = 'soft' }: { children: ReactNode; tone?: 'soft' | 'glass' | 'white' }) {
   const bg = tone === 'glass' ? 'bg-white/20' : tone === 'white' ? 'bg-white/60' : 'bg-accent/20';
-  return <View className={cn('h-11 w-11 items-center justify-center rounded-2xl', bg)}>{children}</View>;
+  return <Box className={cn('h-11 w-11 items-center justify-center rounded-2xl', bg)}>{children}</Box>;
 }
 
 /** Hairline rule (gluestack Divider); pass `label` for an "or"-style divider with text in the middle. */
 export function Divider({ label }: { label?: string }) {
   if (!label) return <GDivider className="my-3" />;
   return (
-    <View className="my-3 flex-row items-center gap-3">
+    <Box className="my-3 flex-row items-center gap-3">
       <GDivider className="flex-1" />
       <Text weight="semibold" className="text-xs uppercase tracking-wider text-faint">
         {label}
       </Text>
       <GDivider className="flex-1" />
-    </View>
+    </Box>
   );
 }

@@ -2,7 +2,7 @@ import { api } from '@kadao/backend/api';
 import { useMutation } from 'convex/react';
 import { router } from 'expo-router';
 import { Banknote } from 'lucide-react-native';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Card, Label, MenuRow, RatingPill, Text } from '@/components/ui';
 import { AccountPage, MenuGroup } from '@/features/account/account-page';
@@ -37,7 +37,7 @@ export function DriverAccountScreen() {
       {home ? (
         <>
           <Card className="gap-3">
-            <View className="flex-row items-center justify-between"><Label>{t('Your papers')}</Label><RatingPill value={home.driver.rating} /></View>
+            <Box className="flex-row items-center justify-between"><Label>{t('Your papers')}</Label><RatingPill value={home.driver.rating} /></Box>
             <Paper label={t("driver's license")} value={home.papers.licenseExpiresOn} />
             <Paper label={t('vehicle OR/CR')} value={home.papers.registrationExpiresOn} />
             <Text className="text-xs text-muted">{t('Show renewed papers to Kadao before they expire to keep getting offers.')}</Text>
@@ -60,10 +60,10 @@ export function DriverAccountScreen() {
 function Paper({ label, value }: { label: string; value: string | null }) {
   const t = useT();
   return (
-    <View className="flex-row justify-between gap-3">
+    <Box className="flex-row justify-between gap-3">
       <Text className="flex-1 text-sm capitalize">{label}</Text>
       <Text weight="semibold" className="text-sm">{value ? t('until {date}', { date: value }) : t('Not on file')}</Text>
-    </View>
+    </Box>
   );
 }
 

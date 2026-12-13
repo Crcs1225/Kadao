@@ -5,7 +5,7 @@ import { useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { Banknote, Lock, Receipt } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Card, enterStep, GlassCard, Header, Label, LoadingState, MotionView, Screen, SectionCard, SelectRow, Text, TextButton } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -66,7 +66,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
     <Screen
       header={<Header title={t("Checkout")} />}
       footer={mode === 'qr' ? undefined :
-        <View className="gap-2">
+        <Box className="gap-2">
           {mode === 'unavailable' ? <Text className="text-sm text-danger">{t("Online payments are currently unavailable.")}</Text> : error ? <Text className="text-sm text-danger">{error}</Text> : null}
           <Button
             title={mode === 'unavailable' ? t('Payment unavailable') : toPay === 0 ? t('Confirm with credit') : t('Pay {amount}', { amount: pesoExact(toPay) })}
@@ -78,12 +78,12 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
           {mode === 'demo' ? (
             <TextButton title={t("Demo: simulate a failed payment")} tone="muted" onPress={() => void submit(true)} />
           ) : null}
-        </View>
+        </Box>
       }>
-      <View className="gap-5 px-6">
+      <Box className="gap-5 px-6">
         <MotionView entering={enterStep(0)}>
           <GlassCard className="rounded-card-lg">
-            <View className="items-center gap-1 bg-primary-soft/60 p-5">
+            <Box className="items-center gap-1 bg-primary-soft/60 p-5">
               <Text weight="semibold" className="text-xs uppercase tracking-widest text-primary">
                 {t('Pay now')}
               </Text>
@@ -91,7 +91,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
                 {pesoExact(toPay)}
               </Text>
               <Text className="text-center text-sm text-muted">{booking.destinationName}</Text>
-            </View>
+            </Box>
           </GlassCard>
         </MotionView>
 
@@ -108,41 +108,41 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
 
         {mode === 'qr' ? <QrPay subject={{ kind: 'booking', id: bookingId }} amount={toPay} /> : null}
 
-        {mode === 'demo' ? (<View>
+        {mode === 'demo' ? (<Box>
           <Label className="mb-3">{t('Pay with')}</Label>
-          <View className="gap-3">
+          <Box className="gap-3">
             <SelectRow title="GCash" detail={t('Demo wallet')} icon={<WalletMark name="GCash" />} selected={method === 'gcash'} onPress={() => setMethod('gcash')} />
             <SelectRow title="Maya" detail={t('Demo wallet')} icon={<WalletMark name="Maya" />} selected={method === 'maya'} onPress={() => setMethod('maya')} />
-          </View>
-        </View>) : null}
+          </Box>
+        </Box>) : null}
 
         {prepaid ? null : (
           <Card className="flex-row items-center gap-4 bg-cream">
             <Banknote size={22} color={colors.success} />
-            <View className="flex-1">
+            <Box className="flex-1">
               <Text weight="bold" className="text-sm">
                 {t('{amount} cash to your driver', { amount: pesoExact(booking.quote.fare) })}
               </Text>
               <Text className="text-xs text-muted">{t('Pay this directly to the driver at the end of the trip.')}</Text>
-            </View>
+            </Box>
           </Card>
         )}
 
         {mode === 'demo' ? (
-          <View className="flex-row items-center justify-center gap-2">
+          <Box className="flex-row items-center justify-center gap-2">
             <Lock size={12} color={colors.faint} />
             <Text className="text-xs text-faint">{t("Demo checkout · no real money is charged")}</Text>
-          </View>
+          </Box>
         ) : null}
-      </View>
+      </Box>
     </Screen>
   );
 }
 
 function WalletMark({ name }: { name: 'GCash' | 'Maya' }) {
   return (
-    <View className={cn('h-10 w-10 items-center justify-center rounded-xl', name === 'GCash' ? 'bg-primary' : 'bg-success')}>
+    <Box className={cn('h-10 w-10 items-center justify-center rounded-xl', name === 'GCash' ? 'bg-primary' : 'bg-success')}>
       <Text weight="extrabold" className="text-sm text-white">{name[0]}</Text>
-    </View>
+    </Box>
   );
 }

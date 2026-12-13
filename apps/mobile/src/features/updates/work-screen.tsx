@@ -1,7 +1,8 @@
 import { Globe, LogOut, UserRoundPen } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { ErrorText, MenuRow, Text } from '@/components/ui';
 import { RoleSwitch } from '@/features/account/role-switch';
@@ -38,14 +39,14 @@ export function WorkScreen() {
 
   return (
     <UpdatesScreen role="work" top={
-      <View className="gap-3 px-6 pb-4">
+      <Box className="gap-3 px-6 pb-4">
         <Text className="text-sm text-muted">Your news shows here. Answer orders and bookings on the Kadao website; it works in this phone&apos;s browser too.</Text>
         {isOwner ? null : <MenuRow Icon={Globe} tone="primary" label="Open my work page" onPress={() => void openWebPage('/console')} />}
         <RoleSwitch />
         <MenuRow Icon={UserRoundPen} tone="accent" label="My details and email for news" onPress={() => router.push('/my-details')} />
         {leaving ? <ActivityIndicator color={colors.danger} /> : <MenuRow Icon={LogOut} tone="danger" label="Sign out" onPress={() => void leave()} />}
         <ErrorText>{error}</ErrorText>
-      </View>
+      </Box>
     } />
   );
 }

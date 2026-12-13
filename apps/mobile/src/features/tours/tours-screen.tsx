@@ -4,7 +4,7 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { ChevronRight, Clock, MapPin, UserCheck } from 'lucide-react-native';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, Card, Header, Loading, Screen, Text } from '@/components/ui';
 import { useTenant } from '@/lib/session';
@@ -19,13 +19,13 @@ export function ToursScreen() {
 
   return (
     <Screen header={<Header title="Tours" />}>
-      <View className="gap-4 px-6">
+      <Box className="gap-4 px-6">
         <Card onPress={() => router.push('/tourist/guides')} className="flex-row items-center gap-4">
           <UserCheck size={22} color={colors.primary} />
-          <View className="flex-1">
+          <Box className="flex-1">
             <Text weight="bold">Local guides</Text>
             <Text className="text-xs text-muted">LGU-certified guides, photographer add-on. Cash on the day.</Text>
-          </View>
+          </Box>
           <ChevronRight size={18} color={colors.faint} />
         </Card>
         <Text className="text-sm text-muted">Suggested routes for a tricycle by the half or whole day. You pay the day ride online; your driver follows the stops.</Text>
@@ -33,22 +33,22 @@ export function ToursScreen() {
         {routes?.length === 0 ? <Text className="text-sm text-muted">No suggested routes right now.</Text> : null}
         {(routes ?? []).map((r) => (
           <Card key={r._id} onPress={() => router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: r._id } })} className="gap-3">
-            <View className="flex-row items-start justify-between gap-3">
+            <Box className="flex-row items-start justify-between gap-3">
               <Text weight="bold" className="flex-1 text-base">{r.name}</Text>
               {r.tag ? <Badge label={r.tag} /> : null}
-            </View>
-            <View className="flex-row items-center gap-2">
+            </Box>
+            <Box className="flex-row items-center gap-2">
               <Clock size={14} color={colors.muted} />
               <Text className="text-xs text-muted">About {r.durationHours} h · {TRIP_LABEL[r.trip]} ride</Text>
-            </View>
-            <View className="flex-row items-start gap-2">
+            </Box>
+            <Box className="flex-row items-start gap-2">
               <MapPin size={14} color={colors.muted} />
               <Text className="flex-1 text-xs text-muted">{r.stopNames.join(' → ')}</Text>
-            </View>
+            </Box>
             <Button title={`Book a ${TRIP_LABEL[r.trip].toLowerCase()} ride`} onPress={() => router.push({ pathname: '/tourist/book-ride', params: { trip: r.trip, route: r._id } })} />
           </Card>
         ))}
-      </View>
+      </Box>
     </Screen>
   );
 }

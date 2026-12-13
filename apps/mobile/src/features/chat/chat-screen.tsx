@@ -5,7 +5,8 @@ import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Flag, Send } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 
 import { Button, Card, Chip, ErrorText, Header, Input, Loading, RoundButton, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -95,34 +96,34 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
           keyExtractor={(m) => m._id}
           contentContainerClassName="gap-2 px-4 py-3"
           ListEmptyComponent={
-            <View className="items-center px-6 py-10" style={{ transform: [{ scaleY: -1 }] }}>
+            <Box className="items-center px-6 py-10" style={{ transform: [{ scaleY: -1 }] }}>
               <Text className="text-center text-sm text-muted">
                 {chat.open ? `Say hello to ${chat.withName ?? 'them'}. Messages stay in Kadao and are deleted after 90 days.` : chat.closedReason}
               </Text>
-            </View>
+            </Box>
           }
           renderItem={({ item, index }) => {
             const older = messages[index + 1];
             const newDay = !older || dayOf.format(older.at) !== dayOf.format(item.at);
             const seen = item.mine && index === messages.findIndex((m) => m.mine) && chat.theyReadAt >= item.at;
             return (
-              <View>
+              <Box>
                 {newDay ? <Text className="my-2 text-center text-[11px] text-faint">{dayOf.format(item.at)}</Text> : null}
-                <View className={cn('max-w-[80%] rounded-3xl px-4 py-2', item.mine ? 'self-end rounded-br-md bg-primary' : 'self-start rounded-bl-md border border-line bg-white')}>
+                <Box className={cn('max-w-[80%] rounded-3xl px-4 py-2', item.mine ? 'self-end rounded-br-md bg-primary' : 'self-start rounded-bl-md border border-line bg-white')}>
                   <Text className={item.mine ? 'text-white' : 'text-ink'}>{item.body}</Text>
                   <Text className={cn('mt-1 text-[10px]', item.mine ? 'text-white/70' : 'text-faint')}>{timeOf.format(item.at)}{seen ? ' · Seen' : ''}</Text>
-                </View>
-              </View>
+                </Box>
+              </Box>
             );
           }}
         />
         {chat.open ? (
-          <View className="gap-2 border-t border-line bg-white px-4 pb-6 pt-3">
+          <Box className="gap-2 border-t border-line bg-white px-4 pb-6 pt-3">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-2">
               {replies.map((q) => <Chip key={q} label={q} selected={false} onPress={() => void submit(q)} />)}
             </ScrollView>
             <ErrorText>{error}</ErrorText>
-            <View className="flex-row items-end gap-2">
+            <Box className="flex-row items-end gap-2">
               <Input multiline value={text} onChangeText={setText} placeholder="Message" maxLength={1000} accessibilityLabel="Message" className="max-h-32 min-h-12 flex-1" />
               <Pressable
                 accessibilityRole="button"
@@ -132,12 +133,12 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
                 className={cn('h-12 w-12 items-center justify-center rounded-full bg-primary', (!text.trim() || sending) && 'opacity-40')}>
                 {sending ? <ActivityIndicator color={colors.white} /> : <Send size={20} color={colors.white} />}
               </Pressable>
-            </View>
-          </View>
+            </Box>
+          </Box>
         ) : (
-          <View className="border-t border-line bg-white px-6 pb-8 pt-4">
+          <Box className="border-t border-line bg-white px-6 pb-8 pt-4">
             <Text className="text-center text-sm text-muted">{chat.closedReason}</Text>
-          </View>
+          </Box>
         )}
       </KeyboardAvoidingView>
     </Screen>
@@ -153,7 +154,7 @@ function ReportBox({ thread, onDone }: { thread: ChatThread; onDone: () => void 
       <Text weight="bold">Report this chat</Text>
       <Text className="text-xs text-muted">Kadao staff can then read this chat to look into it. For danger, use SOS.</Text>
       <Input multiline value={reason} onChangeText={setReason} placeholder="What happened?" maxLength={500} accessibilityLabel="Reason" />
-      <View className="flex-row gap-2">
+      <Box className="flex-row gap-2">
         <Button title="Send report" variant="danger" className="flex-1" loading={busy} disabled={reason.trim().length < 5} onPress={() => {
           setBusy(true);
           report({ thread, reason })
@@ -161,7 +162,7 @@ function ReportBox({ thread, onDone }: { thread: ChatThread; onDone: () => void 
             .finally(() => setBusy(false));
         }} />
         <Button title="Cancel" variant="outline" className="flex-1" onPress={onDone} />
-      </View>
+      </Box>
     </Card>
   );
 }

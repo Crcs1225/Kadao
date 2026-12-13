@@ -2,7 +2,7 @@ import { colors, diagonal, gradients } from '@kadao/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Car, CircleDot, MapPin, RotateCw } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { Icon, Text } from '@/components/ui';
@@ -41,86 +41,86 @@ export function TripPass({ from, to, when, code, driver, back }: Props) {
 
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={flipped ? 'Show the ride pass' : 'Show fare and payment'} onPress={flip}>
-      <View>
+      <Box>
         {/* Front */}
         <Animated.View style={[{ backfaceVisibility: 'hidden' }, front]}>
           <LinearGradient colors={[...gradients.ride]} start={diagonal.start} end={diagonal.end} style={{ borderRadius: 28, overflow: 'hidden' }}>
-            <View className="gap-4 p-5">
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-2">
-                  <View className="h-8 w-8 items-center justify-center rounded-full bg-white/20">
+            <Box className="gap-4 p-5">
+              <Box className="flex-row items-center justify-between">
+                <Box className="flex-row items-center gap-2">
+                  <Box className="h-8 w-8 items-center justify-center rounded-full bg-white/20">
                     <Icon as={Car} size="sm" className="text-white" />
-                  </View>
+                  </Box>
                   <Text weight="bold" className="text-sm text-white">
                     Ride pass
                   </Text>
-                </View>
+                </Box>
                 <Text className="text-xs text-white/80">{when}</Text>
-              </View>
+              </Box>
 
-              <View className="gap-1">
+              <Box className="gap-1">
                 <Stop Glyph={CircleDot} label="From" value={from} />
-                <View className="ml-[11px] h-4 w-0.5 border-l-2 border-dashed border-white/50" />
+                <Box className="ml-[11px] h-4 w-0.5 border-l-2 border-dashed border-white/50" />
                 <Stop Glyph={MapPin} label="To" value={to} />
-              </View>
+              </Box>
 
               {/* Tear line with punched notches, like a ticket. */}
-              <View className="-mx-5 flex-row items-center">
-                <View className="h-6 w-3 rounded-r-full bg-cream" />
-                <View className="mx-2 h-0 flex-1 border-t-2 border-dashed border-white/40" />
-                <View className="h-6 w-3 rounded-l-full bg-cream" />
-              </View>
+              <Box className="-mx-5 flex-row items-center">
+                <Box className="h-6 w-3 rounded-r-full bg-cream" />
+                <Box className="mx-2 h-0 flex-1 border-t-2 border-dashed border-white/40" />
+                <Box className="h-6 w-3 rounded-l-full bg-cream" />
+              </Box>
 
-              <View className="flex-row items-end justify-between">
-                <View className="flex-1">
+              <Box className="flex-row items-end justify-between">
+                <Box className="flex-1">
                   <Text className="text-[11px] uppercase tracking-widest text-white/70">Driver</Text>
                   <Text weight="bold" numberOfLines={1} className="text-base text-white">
                     {driver ? driver.name : 'Finding a driver…'}
                   </Text>
                   {driver ? <Text className="text-xs text-white/80">{`${driver.vehicle} · ${driver.plate}`}</Text> : null}
-                </View>
-                <View className="items-end">
+                </Box>
+                <Box className="items-end">
                   <Text className="text-[11px] uppercase tracking-widest text-white/70">Trip code</Text>
                   <Text weight="extrabold" className="text-3xl tracking-[5px] text-white">
                     {code}
                   </Text>
-                </View>
-              </View>
-              <View className="flex-row items-center justify-center gap-1.5">
+                </Box>
+              </Box>
+              <Box className="flex-row items-center justify-center gap-1.5">
                 <Icon as={RotateCw} size="2xs" className="text-white/70" />
                 <Text className="text-[11px] text-white/70">Tap for fare and payment</Text>
-              </View>
-            </View>
+              </Box>
+            </Box>
           </LinearGradient>
         </Animated.View>
 
         {/* Back */}
         <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backfaceVisibility: 'hidden' }, rear]}>
-          <View className="flex-1 gap-2 rounded-card-lg border border-line bg-white p-5 shadow-soft">
-            <View className="flex-row items-center justify-between">
+          <Box className="flex-1 gap-2 rounded-card-lg border border-line bg-white p-5 shadow-soft">
+            <Box className="flex-row items-center justify-between">
               <Text weight="bold">Fare and payment</Text>
               <Icon as={RotateCw} size="xs" className="text-faint" />
-            </View>
+            </Box>
             {back}
-          </View>
+          </Box>
         </Animated.View>
-      </View>
+      </Box>
     </Pressable>
   );
 }
 
 function Stop({ Glyph, label, value }: { Glyph: typeof MapPin; label: string; value: string }) {
   return (
-    <View className="flex-row items-center gap-3">
-      <View className="h-6 w-6 items-center justify-center">
+    <Box className="flex-row items-center gap-3">
+      <Box className="h-6 w-6 items-center justify-center">
         <Glyph size={20} color={colors.white} />
-      </View>
-      <View className="flex-1">
+      </Box>
+      <Box className="flex-1">
         <Text className="text-[11px] uppercase tracking-widest text-white/70">{label}</Text>
         <Text weight="bold" numberOfLines={1} className="text-base text-white">
           {value}
         </Text>
-      </View>
-    </View>
+      </Box>
+    </Box>
   );
 }

@@ -1,7 +1,8 @@
 import { colors } from '@kadao/ui';
 import { Check, Minus, Moon, Plus, Search, Star, Sun, Sunrise, Trash2, X, type LucideIcon } from 'lucide-react-native';
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput } from 'react-native';
+import { Pressable, Box } from './gluestack';
 
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
@@ -14,9 +15,9 @@ import { Text } from './text';
 export function ErrorText({ children, className }: { children?: string | null; className?: string }) {
   if (!children) return null;
   return (
-    <View accessibilityRole="alert" className={cn('rounded-2xl bg-danger-soft px-4 py-3', className)}>
+    <Box accessibilityRole="alert" className={cn('rounded-2xl bg-danger-soft px-4 py-3', className)}>
       <Text weight="medium" className="text-sm text-danger">{children}</Text>
-    </View>
+    </Box>
   );
 }
 
@@ -37,7 +38,7 @@ export function SearchBar({ placeholder, value, onChangeText, ref }: SearchProps
   const t = useT();
   const [focused, setFocused] = useState(false);
   return (
-    <View className={cn('min-h-14 flex-row items-center gap-3 rounded-full border-2 bg-white pl-5 pr-2 shadow-soft', focused ? 'border-primary' : 'border-white')}>
+    <Box className={cn('min-h-14 flex-row items-center gap-3 rounded-full border-2 bg-white pl-5 pr-2 shadow-soft', focused ? 'border-primary' : 'border-white')}>
       <Search size={20} color={colors.primary} />
       <TextInput
         ref={ref}
@@ -58,8 +59,8 @@ export function SearchBar({ placeholder, value, onChangeText, ref }: SearchProps
         <Pressable accessibilityRole="button" accessibilityLabel={t('Clear search')} onPress={() => onChangeText('')} className="h-11 w-11 items-center justify-center rounded-full active:bg-cream">
           <X size={18} color={colors.muted} />
         </Pressable>
-      ) : <View className="w-2" />}
-    </View>
+      ) : <Box className="w-2" />}
+    </Box>
   );
 }
 
@@ -78,7 +79,7 @@ export function Stepper({ label, value, min = 0, max, onChange, trash }: { label
   const t = useT();
   const Less = trash && value === 1 ? Trash2 : Minus;
   return (
-    <View className="flex-row items-center gap-1">
+    <Box className="flex-row items-center gap-1">
       <Pressable accessibilityRole="button" accessibilityLabel={t('Fewer: {what}', { what: label })} disabled={value <= min} onPress={() => onChange(value - 1)} className={cn('h-11 w-11 items-center justify-center rounded-full bg-primary-soft active:opacity-70', value <= min && 'opacity-40')}>
         <Less size={18} color={trash && value === 1 ? colors.danger : colors.primary} />
       </Pressable>
@@ -86,7 +87,7 @@ export function Stepper({ label, value, min = 0, max, onChange, trash }: { label
       <Pressable accessibilityRole="button" accessibilityLabel={t('More: {what}', { what: label })} disabled={value >= max} onPress={() => onChange(value + 1)} className={cn('h-11 w-11 items-center justify-center rounded-full bg-primary active:opacity-70', value >= max && 'opacity-40')}>
         <Plus size={18} color={colors.white} />
       </Pressable>
-    </View>
+    </Box>
   );
 }
 
@@ -96,14 +97,14 @@ const MONTH = new Intl.DateTimeFormat('en-PH', { month: 'short', timeZone: 'UTC'
 /** Two or three choices side by side, one always on. */
 export function Segmented<T extends string | number>({ options, value, disabled, onChange }: { options: { id: T; label: string; Icon?: LucideIcon }[]; value: T; disabled?: boolean; onChange: (id: T) => void }) {
   return (
-    <View accessibilityRole="tablist" className="flex-row rounded-full bg-cream p-1">
+    <Box accessibilityRole="tablist" className="flex-row rounded-full bg-cream p-1">
       {options.map(({ id, label, Icon }) => (
         <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: id === value, disabled }} disabled={disabled} onPress={() => { if (id !== value) onChange(id); }} className={cn('min-h-11 flex-1 flex-row items-center justify-center gap-1 rounded-full px-1', id === value && 'bg-white shadow-soft')}>
           {Icon ? <Icon size={15} color={id === value ? colors.primary : colors.muted} /> : null}
           <Text weight="bold" numberOfLines={1} className={cn(Icon ? 'text-xs' : 'text-sm', id === value ? 'text-primary' : 'text-muted')}>{label}</Text>
         </Pressable>
       ))}
-    </View>
+    </Box>
   );
 }
 
@@ -113,14 +114,14 @@ const CODE_LENGTH = 6;
 export function CodeInput({ label, value, onChange, onComplete, disabled }: { label: string; value: string; onChange: (code: string) => void; onComplete: (code: string) => void; disabled?: boolean }) {
   const [focused, setFocused] = useState(false);
   return (
-    <View className="h-16">
-      <View className="flex-1 flex-row gap-2" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Box className="h-16">
+      <Box className="flex-1 flex-row gap-2" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {Array.from({ length: CODE_LENGTH }, (_, i) => (
-          <View key={i} className={cn('flex-1 items-center justify-center rounded-2xl border-2 bg-white', focused && i === Math.min(value.length, CODE_LENGTH - 1) ? 'border-primary' : value[i] ? 'border-primary/40' : 'border-faint/40')}>
+          <Box key={i} className={cn('flex-1 items-center justify-center rounded-2xl border-2 bg-white', focused && i === Math.min(value.length, CODE_LENGTH - 1) ? 'border-primary' : value[i] ? 'border-primary/40' : 'border-faint/40')}>
             <Text weight="extrabold" className="text-2xl">{value[i] ?? ''}</Text>
-          </View>
+          </Box>
         ))}
-      </View>
+      </Box>
       {/* One real field over the boxes: the keyboard, paste and the phone's code suggestion work as usual. */}
       <TextInput
         accessibilityLabel={label}
@@ -141,7 +142,7 @@ export function CodeInput({ label, value, onChange, onComplete, disabled }: { la
         }}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.01, outlineWidth: 0 }}
       />
-    </View>
+    </Box>
   );
 }
 
@@ -183,12 +184,12 @@ export function TimePicker({ value, onChange, isOff }: { value: string; onChange
   const t = useT();
   const [part, setPart] = useState(() => Math.max(0, PARTS.findIndex((p) => p.times.includes(value))));
   return (
-    <View className="gap-3">
+    <Box className="gap-3">
       <Segmented options={PARTS.map((p, i) => ({ id: i, label: t(p.label), Icon: p.Icon }))} value={part} onChange={setPart} />
-      <View className="flex-row flex-wrap gap-2">
+      <Box className="flex-row flex-wrap gap-2">
         {PARTS[part]!.times.map((time) => <Chip key={time} label={clockLabel(time)} selected={time === value} disabled={isOff?.(time)} onPress={() => onChange(time)} />)}
-      </View>
-    </View>
+      </Box>
+    </Box>
   );
 }
 
@@ -197,13 +198,13 @@ export function SelectRow({ title, detail, icon, selected, onPress }: { title: s
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected, selected }} onPress={onPress} className={cn('min-h-14 flex-row items-center gap-3 rounded-field border px-4 py-3 active:opacity-80', selected ? 'border-primary bg-primary-soft' : 'border-line bg-white')}>
       {icon}
-      <View className="flex-1">
+      <Box className="flex-1">
         <Text weight="semibold">{title}</Text>
         {detail ? <Text className="text-xs text-muted">{detail}</Text> : null}
-      </View>
-      <View className={cn('h-6 w-6 items-center justify-center rounded-full border-2', selected ? 'border-primary bg-primary' : 'border-line')}>
+      </Box>
+      <Box className={cn('h-6 w-6 items-center justify-center rounded-full border-2', selected ? 'border-primary bg-primary' : 'border-line')}>
         {selected ? <Check size={14} color={colors.white} /> : null}
-      </View>
+      </Box>
     </Pressable>
   );
 }
@@ -212,12 +213,12 @@ export function SelectRow({ title, detail, icon, selected, onPress }: { title: s
 export function StarRating({ value, onChange }: { value: number; onChange?: (n: number) => void }) {
   const t = useT();
   return (
-    <View className="flex-row gap-1">
+    <Box className="flex-row gap-1">
       {[1, 2, 3, 4, 5].map((n) => (
         <Pressable key={n} disabled={!onChange} accessibilityRole="button" accessibilityLabel={t('{n} of 5 stars', { n })} accessibilityState={{ selected: n === value }} onPress={() => onChange?.(n)} className="h-11 w-11 items-center justify-center active:opacity-70">
           <Star size={32} color={colors.star} fill={n <= value ? colors.star : 'transparent'} />
         </Pressable>
       ))}
-    </View>
+    </Box>
   );
 }

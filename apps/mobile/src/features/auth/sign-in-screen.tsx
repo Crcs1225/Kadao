@@ -8,11 +8,11 @@ import { startActivityAsync } from 'expo-intent-launcher';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { ArrowRight, Check, LockKeyhole, MailCheck, WifiOff } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, Linking, Platform, TextInput, View } from 'react-native';
+import { Keyboard, Linking, Platform, TextInput } from 'react-native';
 import { FadeInDown, useReducedMotion, ZoomIn } from 'react-native-reanimated';
 
 import { Button, Chip, Divider, Icon, MotionView, Text } from '@/components/ui';
-import { Pressable } from '@/components/ui/gluestack';
+import { Box, Pressable } from '@/components/ui/gluestack';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/format';
 import { openWebPage } from '@/lib/web';
@@ -169,23 +169,23 @@ export function SignInScreen({ initialMode }: { initialMode?: Mode }) {
           <MotionView entering={ZoomIn.duration(250)} className="h-16 w-16 items-center justify-center rounded-full bg-success-soft">
             <Icon as={MailCheck} size="xl" className="text-success" />
           </MotionView>
-          <View className="gap-1">
+          <Box className="gap-1">
             <Text weight="bold" className="text-base">{maskEmail(sent.email)}</Text>
             <Text className="text-base leading-6 text-muted">
               {sent.purpose === 'signUp'
                 ? 'Open the verification link on this device to finish setting up your account.'
                 : 'If there is an account for this email, a reset link will arrive. Open it on this device within 10 minutes.'}
             </Text>
-          </View>
+          </Box>
           <FormError message={error} />
           {sent.purpose === 'forgot' ? <>
             {Platform.OS === 'web' ? null : (
               <Button title="Open mail app" onPress={() => void openInbox()} />
             )}
             {seconds > 0 ? (
-              <View className="min-h-11 justify-center">
+              <Box className="min-h-11 justify-center">
                 <Text className="text-center text-sm text-muted">{'Resend available in ' + seconds + 's'}</Text>
-              </View>
+              </Box>
             ) : <Button title="Resend link" variant="outline" loading={busy} onPress={() => void submit()} />}
             <Button title="Change email" variant="ghost" disabled={busy} onPress={() => { setSent(null); setError(null); }} />
           </> : null}
@@ -193,13 +193,13 @@ export function SignInScreen({ initialMode }: { initialMode?: Mode }) {
             onPress={backToSignIn} />
         </MotionView>
       ) : mode !== 'signIn' && !emailAvailable ? (
-        <View className="gap-4">
+        <Box className="gap-4">
           <Text className="text-muted">{mode === 'signUp' ? 'Account creation by email is unavailable on this server.' : 'Email recovery is unavailable on this server. Contact Kadao support for help with your account.'}</Text>
           <Button title="Back to sign in" variant="outline" onPress={backToSignIn} />
-        </View>
+        </Box>
       ) : (
         <Shake trigger={error}>
-          <View className="gap-4">
+          <Box className="gap-4">
             {mode === 'forgot' ? (
               <MotionView entering={ZoomIn.duration(250)} className="h-14 w-14 items-center justify-center rounded-full bg-primary-soft">
                 <Icon as={LockKeyhole} size="lg" className="text-primary" />
@@ -225,20 +225,20 @@ export function SignInScreen({ initialMode }: { initialMode?: Mode }) {
             ) : null}
             {mode === 'signUp' ? <>
               {password ? <PasswordStrength check={newPassword} segmented /> : null}
-              <View className="flex-row items-start gap-2">
+              <Box className="flex-row items-start gap-2">
                 <Pressable accessibilityRole="checkbox" accessibilityLabel="I agree to the Terms and Privacy Policy"
                   accessibilityState={{ checked: accepted }} onPress={() => { setAccepted(!accepted); setError(null); }}
                   className="h-11 w-11 items-center justify-center rounded-input">
-                  <View className={cn('h-6 w-6 items-center justify-center rounded-md border', accepted ? 'border-primary bg-primary' : 'border-faint')}>
+                  <Box className={cn('h-6 w-6 items-center justify-center rounded-md border', accepted ? 'border-primary bg-primary' : 'border-faint')}>
                     {accepted ? <MotionView entering={ZoomIn.duration(160)}><Check size={16} color={colors.white} /></MotionView> : null}
-                  </View>
+                  </Box>
                 </Pressable>
                 <Text className="flex-1 pt-2 text-sm leading-6 text-muted">
                   I agree to the <Text accessibilityRole="link" weight="bold" className="text-primary" onPress={() => openLegal('/terms')}>Terms</Text>
                   {' and '}
                   <Text accessibilityRole="link" weight="bold" className="text-primary" onPress={() => openLegal('/privacy')}>Privacy Policy</Text>.
                 </Text>
-              </View>
+              </Box>
             </> : null}
             <FormError message={error} />
             <Button title={status === 'done' ? 'Signed in' : isAuthenticated ? 'Continue' : ACTIONS[mode]}
@@ -248,22 +248,22 @@ export function SignInScreen({ initialMode }: { initialMode?: Mode }) {
               icon={status === 'done' ? <Check size={18} color={colors.white} /> : <ArrowRight size={17} color={colors.white} />}
               onPress={() => void submit()} />
             {mode === 'signIn' ? (
-              <View className="min-h-11 flex-row flex-wrap items-center justify-center gap-1">
+              <Box className="min-h-11 flex-row flex-wrap items-center justify-center gap-1">
                 <Text className="text-sm text-muted">New to Kadao?</Text>
                 <Pressable accessibilityRole="link" disabled={busy} onPress={() => router.push('/sign-up')} className="min-h-11 justify-center">
                   <Text weight="bold" className="text-sm text-primary">Create an account</Text>
                 </Pressable>
-              </View>
+              </Box>
             ) : (
               <Button title="Back to sign in" variant="ghost" disabled={busy} onPress={backToSignIn} />
             )}
-          </View>
+          </Box>
         </Shake>
       )}
       {__DEV__ && mode === 'signIn' && !sent ? (
-        <View className="mt-6 gap-3">
+        <Box className="mt-6 gap-3">
           <Divider label="Demo accounts" />
-          <View className="flex-row flex-wrap gap-2">
+          <Box className="flex-row flex-wrap gap-2">
             {[
               { username: 'tourist', label: 'Tourist (Marc)' },
               { username: 'driver01', label: 'Driver 01' },
@@ -271,8 +271,8 @@ export function SignInScreen({ initialMode }: { initialMode?: Mode }) {
             ].map(({ username, label }) => (
               <Chip key={username} label={label} onPress={() => void submit({ username, password: 'Bolinao-Demo-2026' })} />
             ))}
-          </View>
-        </View>
+          </Box>
+        </Box>
       ) : null}
       {mode === 'signIn' && !sent ? (
         <Button title="Browse offline guide" variant="ghost" className="mt-5 self-center"

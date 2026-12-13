@@ -18,7 +18,7 @@ export function greeting(now = Date.now()) {
 }
 
 export function shortDateTime(ms: number) {
-  return new Date(ms).toLocaleString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return new Date(ms).toLocaleString('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 /** The message for a backend error code (for codes a query returns rather than throws). */

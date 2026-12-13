@@ -7,7 +7,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { FileText, Flag, ImagePlus, MessageSquareWarning, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { TextInput } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 
 import { Button, Chip, enterStep, GlassCard, Header, Icon, InfoNote, MotionView, Screen, SectionCard, SuccessHero, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
@@ -51,7 +52,7 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   if (done) {
     return (
       <Screen header={<Header title="Report" />} footer={<Button title="Back to trip" onPress={() => router.back()} />}>
-        <View className="px-6">
+        <Box className="px-6">
           <SuccessHero
             title="Report sent"
             body={
@@ -60,7 +61,7 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
                 : 'The admin will review it. Thank you for helping keep rides safe.'
             }
           />
-        </View>
+        </Box>
       </Screen>
     );
   }
@@ -69,30 +70,30 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
     <Screen
       header={<Header title="Report a problem" />}
       footer={
-        <View className="gap-2">
+        <Box className="gap-2">
           {error ? <InfoNote tone="error">{error}</InfoNote> : null}
           <Button title="Send report" variant={selected?.serious ? 'danger' : 'primary'} disabled={!selected} loading={pending} onPress={() => void submit()} />
-        </View>
+        </Box>
       }>
-      <View className="gap-5 px-6">
+      <Box className="gap-5 px-6">
         {booking?.driver ? (
           <MotionView entering={enterStep(0)}>
             <GlassCard className="rounded-card-lg">
-              <View className="flex-row items-center gap-3 bg-danger-soft/50 p-4">
-                <View className="h-11 w-11 items-center justify-center rounded-input bg-white">
+              <Box className="flex-row items-center gap-3 bg-danger-soft/50 p-4">
+                <Box className="h-11 w-11 items-center justify-center rounded-input bg-white">
                   <Icon as={Flag} size="lg" className="text-danger" />
-                </View>
+                </Box>
                 <Text className="flex-1 text-sm">{`About your trip with ${booking.driver.name} (${booking.driver.plate}), trip code ${booking.tripCode}.`}</Text>
-              </View>
+              </Box>
             </GlassCard>
           </MotionView>
         ) : null}
         <SectionCard Icon={MessageSquareWarning} title="What happened?" tone="danger" index={1}>
-          <View className="flex-row flex-wrap gap-2">
+          <Box className="flex-row flex-wrap gap-2">
             {(categories ?? []).map((c) => (
               <Chip key={c.id} label={c.label} selected={c.id === category} onPress={() => setCategory(c.id)} />
             ))}
-          </View>
+          </Box>
           {selected?.serious ? <InfoNote tone="error">Staff will review this serious report. If you are in danger now, use SOS.</InfoNote> : null}
         </SectionCard>
         <SectionCard Icon={FileText} title="Details" hint="Optional" index={2}>
@@ -109,7 +110,7 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
         </SectionCard>
         <SectionCard Icon={ImagePlus} title="Photo" hint="Optional" tone="accent" index={3}>
           {photo ? (
-            <View className="self-start">
+            <Box className="self-start">
               <Image source={{ uri: photo.uri }} style={{ width: 120, height: 120, borderRadius: 16 }} contentFit="cover" />
               <Pressable
                 accessibilityLabel="Remove photo"
@@ -117,13 +118,13 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
                 className="absolute -right-2 -top-2 h-8 w-8 items-center justify-center rounded-full bg-ink">
                 <X size={16} color={colors.white} />
               </Pressable>
-            </View>
+            </Box>
           ) : (
             <Button title="Add a photo" variant="outline" icon={<ImagePlus size={18} color={colors.ink} />} onPress={() => void pickPhoto()} />
           )}
           <Text className="text-xs text-faint">Only the Kadao admin sees the photo.</Text>
         </SectionCard>
-      </View>
+      </Box>
     </Screen>
   );
 }

@@ -6,7 +6,8 @@ import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
 import { Banknote, Clock, MapPin, Power, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Avatar, Badge, Button, Card, Chip, ErrorText, Input, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
 import { ContactButtons } from '@/features/booking/contact-buttons';
@@ -78,42 +79,42 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'book
 
   if (overtime?.status === 'confirmed') {
     return (
-      <View className="rounded-2xl bg-primary-soft p-3">
+      <Box className="rounded-2xl bg-primary-soft p-3">
         <Text weight="bold" className="text-primary">
           {t('Overtime confirmed: {minutes} min · {amount} cash', { minutes: overtime.minutesPastCutoff, amount: pesoExact(overtime.amount) })}
         </Text>
-      </View>
+      </Box>
     );
   }
   if (overtime?.status === 'proposed' && !open) {
     return (
-      <View className="gap-1 rounded-2xl bg-warning-soft p-3">
+      <Box className="gap-1 rounded-2xl bg-warning-soft p-3">
         <Text weight="bold" className="text-warning">
           {t('Waiting for the tourist to confirm {amount}', { amount: pesoExact(overtime.amount) })}
         </Text>
         <Text className="text-xs text-muted">{t('Do not add the time until they confirm in their app.')}</Text>
-      </View>
+      </Box>
     );
   }
   if (!open) {
     return (
-      <View className="gap-2">
+      <Box className="gap-2">
         {overtime?.status === 'declined' ? <Text className="text-xs text-danger">{t('The tourist declined the extra time. Finish by {cutoff}.', { cutoff })}</Text> : null}
         <Button title={t('Add time / one more stop')} variant="outline" icon={<Clock size={16} color={colors.ink} />} onPress={() => setOpen(true)} />
-      </View>
+      </Box>
     );
   }
   return (
-    <View className="gap-3 rounded-2xl border border-line p-3">
+    <Box className="gap-3 rounded-2xl border border-line p-3">
       <Label>{t('Minutes past {cutoff}', { cutoff })}</Label>
-      <View className="flex-row flex-wrap gap-2">
+      <Box className="flex-row flex-wrap gap-2">
         {[30, 60, 90, 120].map((m) => (
           <Chip key={m} label={`${m} min`} selected={m === minutes} onPress={() => setMinutes(m)} />
         ))}
-      </View>
+      </Box>
       <Input icon={<MapPin size={18} color={colors.faint} />} placeholder={t('Extra stop (optional)')} value={stop} onChangeText={setStop} maxLength={80} />
       <ErrorText>{error}</ErrorText>
-      <View className="flex-row gap-2">
+      <Box className="flex-row gap-2">
         <Button title={t('Cancel')} variant="ghost" className="flex-1" onPress={() => setOpen(false)} />
         <Button
           title={t('Ask the tourist')}
@@ -128,8 +129,8 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<'book
               .finally(() => setPending(false));
           }}
         />
-      </View>
-    </View>
+      </Box>
+    </Box>
   );
 }
 
@@ -167,47 +168,47 @@ function DriverHome() {
   return (
     <Screen>
       {papersNotice(home.papers, lang) ? (
-        <View className={`mx-6 mt-6 rounded-2xl p-4 ${papersNotice(home.papers, lang)!.urgent ? 'bg-danger-soft' : 'bg-warning-soft'}`}>
+        <Box className={`mx-6 mt-6 rounded-2xl p-4 ${papersNotice(home.papers, lang)!.urgent ? 'bg-danger-soft' : 'bg-warning-soft'}`}>
           <Text weight="semibold" className={papersNotice(home.papers, lang)!.urgent ? 'text-danger' : ''}>{papersNotice(home.papers, lang)!.text}</Text>
-        </View>
+        </Box>
       ) : null}
 
-      <View className="flex-row items-center gap-4 px-6 pt-6">
+      <Box className="flex-row items-center gap-4 px-6 pt-6">
         <Avatar name={driver.name} photoUrl={details?.photoUrl} size={56} />
-        <View className="flex-1 gap-1">
+        <Box className="flex-1 gap-1">
           <Text weight="extrabold" className="text-xl">
             {driver.name}
           </Text>
           <Text className="text-xs text-muted">
             {driver.plate} • {driver.vehicleDescription}
           </Text>
-          <View className="flex-row items-center gap-2">
+          <Box className="flex-row items-center gap-2">
             <RatingPill value={driver.rating} />
             <Badge label={t('Verified Driver')} icon={<ShieldCheck size={10} color={colors.primary} />} />
-          </View>
-        </View>
-      </View>
+          </Box>
+        </Box>
+      </Box>
 
-      <View className="mt-6 gap-4 px-6">
+      <Box className="mt-6 gap-4 px-6">
         <ErrorText>{error}</ErrorText>
         <WaitingNote owner={me} />
 
         {trip ? (
           <Card className="gap-4 border-primary">
-            <View className="flex-row items-center justify-between">
+            <Box className="flex-row items-center justify-between">
               <Label>{trip.status === 'in_progress' ? t('On trip') : t('Pick up your passenger')}</Label>
               <Badge label={trip.kind === 'tour' ? t('Tour') : t('Ride')} />
-            </View>
-            <View className="gap-1">
+            </Box>
+            <Box className="gap-1">
               <Text weight="bold" className="text-lg">
                 {trip.touristFirstName} · {trip.pickup}
               </Text>
-              <View className="flex-row items-center gap-2">
+              <Box className="flex-row items-center gap-2">
                 <MapPin size={14} color={colors.danger} />
                 <Text weight="semibold">{trip.destinationName}</Text>
-              </View>
+              </Box>
               {trip.route ? <Text className="text-sm text-muted">{t('Stops')}: {trip.route.stops.join(' → ')}</Text> : null}
-            </View>
+            </Box>
             <ContactButtons phone={trip.touristPhone} who={trip.touristFirstName} />
             <ChatButton thread={{ kind: 'ride', id: trip.bookingId }} label={t('Message {name}', { name: trip.touristFirstName })} />
             {trip.status === 'accepted' ? (
@@ -220,12 +221,12 @@ function DriverHome() {
               : tracking === 'foreground_only' ? <Text className="text-xs text-warning">{t('Allow location “All the time” for Kadao in your phone settings, so your passenger sees you while you use Maps. Until then, keep Kadao open.')}</Text>
               : tracking === 'denied' ? <Text className="text-xs text-danger">{t('Allow location for Kadao in your phone settings so your passenger can see you coming.')}</Text>
               : null}
-            <View className="flex-row items-center gap-3 rounded-2xl bg-success-soft p-3">
+            <Box className="flex-row items-center gap-3 rounded-2xl bg-success-soft p-3">
               <Banknote size={20} color={colors.success} />
               <Text weight="bold" className="flex-1 text-success">
                 {trip.cashDue > 0 ? t('Collect {amount} cash at the end', { amount: pesoExact(trip.cashDue) }) : t('Paid online: collect no cash. Kadao pays your share weekly.')}
               </Text>
-            </View>
+            </Box>
             <TripMap key={trip.bookingId} bookingId={trip.bookingId} role="driver" autoSharing={tracking === 'on'} />
             {trip.kind === 'tour' && trip.status === 'in_progress' ? <OvertimeControls bookingId={trip.bookingId} overtime={trip.overtime} cutoff={trip.tour?.cutoffTime ?? ''} /> : null}
             {trip.charter && trip.extraRates && trip.status === 'in_progress' && trip.charter.tripType !== 'one_way'
@@ -270,19 +271,19 @@ function DriverHome() {
         ) : (
           <Card className="gap-3">
             <Label>{t('Current status')}</Label>
-            <View className="flex-row items-center gap-3">
-              <View className={home.checkedIn ? 'h-3 w-3 rounded-full bg-success' : 'h-3 w-3 rounded-full bg-faint'} />
+            <Box className="flex-row items-center gap-3">
+              <Box className={home.checkedIn ? 'h-3 w-3 rounded-full bg-success' : 'h-3 w-3 rounded-full bg-faint'} />
               <Text weight="extrabold" className="text-xl">
                 {home.checkedIn ? t('You are online') : t('You are offline')}
               </Text>
-            </View>
+            </Box>
             {home.checkedIn ? (
               <>
-                <View className="flex-row gap-3">
+                <Box className="flex-row gap-3">
                   <Stat label={t('Ride turn')} value={home.position.ride ? t('#{n} of {total}', { n: home.position.ride, total: home.lineLength }) : '—'} />
                   <Stat label={t('Tour turn')} value={home.position.tour ? `#${home.position.tour}` : '—'} />
                   <Stat label={t('Free skips')} value={String(home.skipsLeft)} />
-                </View>
+                </Box>
                 <Text className="text-sm text-muted">{t('Ride offers arrive here in turn — no need to refresh. Booked rides still reach you when you are offline.')}</Text>
                 <Button title={t('Go offline')} variant="outline" icon={<Power size={16} color={colors.ink} />} loading={busy === 'out'} disabled={!online} onPress={() => void run('out', () => checkOut({}))} />
               </>
@@ -299,7 +300,7 @@ function DriverHome() {
           <Card className="gap-3">
             <Label>{t('Booked rides')}</Label>
             {home.upcoming.map((r) => (
-              <View key={r.bookingId} className="gap-2 rounded-2xl bg-cream p-3">
+              <Box key={r.bookingId} className="gap-2 rounded-2xl bg-cream p-3">
                 <Text weight="bold">{r.charter?.pickupAt ? whenLabel(r.charter.pickupAt) : t('Booked')} · {r.charter ? t(TRIP_LABEL[r.charter.tripType]) : t('Ride')}</Text>
                 <Text className="text-sm text-muted">{r.touristFirstName} · {r.pickup}{r.destinationName ? ` → ${r.destinationName}` : ''}</Text>
                 <Text className="text-xs text-muted">{t('Kadao pays you {amount}. An hour before pickup it becomes your current trip.', { amount: pesoExact(r.feeShare) })}</Text>
@@ -309,36 +310,36 @@ function DriverHome() {
                     { text: t('Keep it'), style: 'cancel' },
                     { text: t('Give it back'), style: 'destructive', onPress: () => void run(`give-${r.bookingId}`, () => cancelTrip({ bookingId: r.bookingId })) },
                   ])} />
-              </View>
+              </Box>
             ))}
           </Card>
         ) : null}
 
         <Card className="gap-3">
           <Label>{t('Today')}</Label>
-          <View className="flex-row gap-3">
+          <Box className="flex-row gap-3">
             <Stat label={t('Trips')} value={String(home.today.trips)} />
             <Stat label={t('Cash fares')} value={peso(home.today.cashFares)} />
             <Stat label={t('Your pay')} value={peso(home.today.feeShare)} />
-          </View>
+          </Box>
           <Text className="text-xs text-muted">{t('Kadao pays what it owes you every Monday for the week before.')}</Text>
           <Button title={t('Earnings and pay')} variant="outline" icon={<Banknote size={18} color={colors.ink} />} onPress={() => router.navigate('/driver/earnings')} />
         </Card>
 
-      </View>
+      </Box>
     </Screen>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <View className="flex-1 rounded-2xl bg-cream p-3">
+    <Box className="flex-1 rounded-2xl bg-cream p-3">
       <Label>{label}</Label>
       {/* One line: three tiles share a phone's width, so a long amount shrinks instead of wrapping. */}
       <Text weight="extrabold" className="mt-1 text-lg" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
         {value}
       </Text>
-    </View>
+    </Box>
   );
 }
 
