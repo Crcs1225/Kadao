@@ -52,7 +52,7 @@ export function ClerkSignup({ query }: { query: string }) {
         return;
       }
       leaveTo(managed);
-    }, "We couldn't create your account. Check your email and password, or use more sign-up options.");
+    }, "We couldn't create your account. Check your email and password.");
   }
 
   return (

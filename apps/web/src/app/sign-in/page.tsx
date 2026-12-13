@@ -11,8 +11,8 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
 }
 
 async function SignInEntry({ searchParams }: Pick<PageProps<"/sign-in">, "searchParams">) {
-  const { returnTo, staff } = await searchParams;
+  const { returnTo, staff, login } = await searchParams;
   const target = touristReturnPath(typeof returnTo === "string" ? returnTo : null);
   const query = target ? `?returnTo=${encodeURIComponent(target)}` : "";
-  return staff === "1" ? <SignInForm clerkHref={`/sign-in/clerk${query}`} /> : <ClerkLogin query={query} />;
+  return staff === "1" ? <SignInForm clerkHref={`/sign-in/clerk${query}`} initialLogin={typeof login === "string" ? login.slice(0, 80) : ""} /> : <ClerkLogin query={query} />;
 }

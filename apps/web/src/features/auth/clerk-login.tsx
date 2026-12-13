@@ -57,12 +57,18 @@ export function ClerkLogin({ query }: { query: string }) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const login = email.trim();
+    // Accounts Kadao made for drivers, guides and businesses use a username: they sign in on the Kadao form.
+    if (!login.includes("@")) {
+      leaveTo(`/sign-in${query ? `${query}&` : "?"}staff=1&login=${encodeURIComponent(login)}`);
+      return;
+    }
     void action.run(async () => {
-      const { error } = await signIn.password({ identifier: email.trim(), password });
+      const { error } = await signIn.password({ identifier: login, password });
       if (error) throw error;
       setPassword("");
       await advance();
-    }, "We couldn't sign you in. Check your credentials or use more sign-in options.");
+    }, "We couldn't sign you in. Check your email and password.");
   }
 
   return (
@@ -92,7 +98,7 @@ export function ClerkLogin({ query }: { query: string }) {
       </> : <>
         <AuthHeading title="Welcome back">Sign in to your Kadao account to continue.</AuthHeading>
         <form onSubmit={submit} className="space-y-4">
-          <AuthField label="Email address" type="email" autoComplete="username" autoCapitalize="none" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+          <AuthField label="Email or username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           <AuthField label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           <div className="text-right text-sm"><Link href={`/sign-in/clerk/recover${query}`} className="font-bold text-blue-800 underline">Forgot password?</Link></div>
           <AuthError>{action.error}</AuthError>
