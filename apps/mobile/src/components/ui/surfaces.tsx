@@ -73,7 +73,10 @@ export function GlassBackButton({ onPress }: { onPress?: () => void }) {
       onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
       className="data-[active=true]:scale-95">
       <GlassCard intensity={30} className="h-11 w-11 items-center justify-center rounded-full">
-        <Icon as={ChevronLeft} size="xl" className="text-ink" />
+        {/* Positioned, so on the web it paints above the glass layers (absolute siblings). */}
+        <Box className="relative">
+          <Icon as={ChevronLeft} size="xl" className="text-ink" />
+        </Box>
       </GlassCard>
     </Pressable>
   );
