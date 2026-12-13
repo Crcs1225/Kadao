@@ -246,6 +246,9 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
             ) : (
               <>
                 {step === 'signUp' ? (
+                  <Text className="text-xs text-muted">{t('Sign-up is for travellers. Drivers, boat operators and businesses: request access instead.')}</Text>
+                ) : null}
+                {step === 'signUp' ? (
                   <FloatingField placeholder={t('First name (shown to your driver)')} autoCapitalize="words" autoComplete="given-name" maxLength={40} value={name} onChangeText={setName} />
                 ) : null}
                 {step === 'forgot' ? (
@@ -322,6 +325,10 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
                     <Box className="flex-row flex-wrap items-center justify-center gap-2">
                       <Text className="text-sm text-muted">{t('New to Kadao?')}</Text>
                       <TextButton title={t('Create an account')} disabled={busy} onPress={() => router.push('/sign-up')} />
+                    </Box>
+                    <Box className="flex-row flex-wrap items-center justify-center gap-2">
+                      <Text className="text-sm text-muted">{t('Driver, boat operator or business?')}</Text>
+                      <TextButton title={t('Request access')} disabled={busy} onPress={() => router.push('/request-access')} />
                     </Box>
                     <Button title={t('Browse offline guide')} variant="ghost" icon={<WifiOff size={16} color={colors.primary} />} disabled={busy} onPress={() => router.push('/offline')} />
                   </>

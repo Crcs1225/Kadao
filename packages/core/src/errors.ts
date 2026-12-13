@@ -15,6 +15,9 @@ const PERSONAL_DETAILS: Record<string, string> = {
   birthday: "Enter a valid birthday (13 or older).",
   address: "Enter at least the town or city and province.",
   emergencyContact: "Enter the emergency contact's name and Philippine mobile number.",
+  email: "Enter a valid email address, or leave it empty.",
+  businessName: "Keep the business name under 120 characters.",
+  message: "Keep the message under 1,500 characters.",
 };
 
 /** Codes whose details make a better sentence. Undefined: fall back to the plain one. */
@@ -301,6 +304,8 @@ const MESSAGES: Record<string, string> = {
   review_not_found: "Review not found.",
   ride_place_limit: "The ride catalog has reached its place limit.",
   ride_quote_changed: "The fare changed. Review the updated price before continuing.",
+  lead_limit: "Kadao got many requests today. Please try again tomorrow, or message support@kadao.app.",
+  lead_not_found: "That request is no longer here.",
   boat_unavailable: "Boat trips are not offered here. Choose a spot or route marked for boats.",
   ride_route_unavailable: "Kadao can't price a ride between these places yet. Choose another pickup or drop-off.",
   ride_too_soon: "Book at least two hours ahead (the time is set by Kadao). Choose a later pickup.",
