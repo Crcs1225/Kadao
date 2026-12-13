@@ -254,6 +254,14 @@ export function SignInScreen({ initialMode }: { initialMode?: Mode }) {
                   <Text weight="bold" className="text-sm text-primary">Create an account</Text>
                 </Pressable>
               </Box>
+            ) : null}
+            {mode === 'signIn' ? (
+              <Box className="min-h-11 flex-row flex-wrap items-center justify-center gap-1">
+                <Text className="text-sm text-muted">Driver, boat operator or business?</Text>
+                <Pressable accessibilityRole="link" disabled={busy} onPress={() => router.push('/request-access')} className="min-h-11 justify-center">
+                  <Text weight="bold" className="text-sm text-primary">Request access</Text>
+                </Pressable>
+              </Box>
             ) : (
               <Button title="Back to sign in" variant="ghost" disabled={busy} onPress={backToSignIn} />
             )}

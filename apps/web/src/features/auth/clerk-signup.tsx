@@ -79,7 +79,7 @@ export function ClerkSignup({ query }: { query: string }) {
           ))}
         </fieldset>
         {role === "tourist" ? <AuthButton type="button" className="w-full" onClick={() => setStep(1)}>Continue</AuthButton> : (
-          <p role="status" className="rounded-input bg-primary-soft p-4 text-sm text-ink">Partner accounts are set up with Kadao. If you already have an account, <Link href="/sign-in?staff=1" className="font-bold text-blue-800 underline">sign in as staff</Link>.</p>
+          <p role="status" className="rounded-input bg-primary-soft p-4 text-sm text-ink">Partner accounts are set up with Kadao: <Link href="/partners#request" className="font-bold text-blue-800 underline">send a request for access</Link> and we call you back. If you already have an account, <Link href="/sign-in?staff=1" className="font-bold text-blue-800 underline">sign in as staff</Link>.</p>
         )}
       </>}
       {step === 1 && <>

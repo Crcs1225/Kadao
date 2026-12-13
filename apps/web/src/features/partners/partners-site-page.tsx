@@ -4,12 +4,12 @@ import Link from "next/link";
 import { Band, PageHero } from "@/features/site/site-parts";
 
 import { KIND_LOOK } from "./partner-kinds";
+import { RequestAccessForm } from "./request-access-form";
 
-const BACK = `returnTo=${encodeURIComponent("/dashboard/partner")}`;
 const STEPS = [
-  { title: "Create your account", body: "Free, with your email or Google." },
-  { title: "Fill in one form", body: "Your details and photos of your papers, on this website or in the Kadao app." },
-  { title: "Kadao checks and answers", body: "We may call you. Once approved, your dashboard opens on the same account." },
+  { title: "Send the request form", body: "Your name, mobile number and what you do. No account needed." },
+  { title: "Kadao calls you back", body: "We check your papers with you, by phone or in person." },
+  { title: "We set up your account", body: "We send you an invite or make your account, and your dashboard is ready." },
 ];
 
 /** Public page: who can work with Kadao and how to start. */
@@ -19,8 +19,8 @@ export function PartnersSitePage() {
       <PageHero eyebrow="Become a partner" title="Earn with visitors." accent="Work with Kadao.">
         <p>Drivers, guides, resorts and restaurants of Bolinao: apply online and get bookings in one place.</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href={`/sign-up/clerk?${BACK}`} className="inline-flex min-h-12 items-center rounded-full bg-primary px-7 font-bold text-white shadow-cta">Apply now</Link>
-          <Link href={`/sign-in?${BACK}`} className="inline-flex min-h-12 items-center rounded-full border border-line bg-white px-7 font-bold text-ink">I have an account</Link>
+          <Link href="#request" className="inline-flex min-h-12 items-center rounded-full bg-primary px-7 font-bold text-white shadow-cta">Request access</Link>
+          <Link href="/sign-in?staff=1" className="inline-flex min-h-12 items-center rounded-full border border-line bg-white px-7 font-bold text-ink">I have a partner account</Link>
         </div>
       </PageHero>
       <Band title="What you can be">
@@ -37,7 +37,10 @@ export function PartnersSitePage() {
             );
           })}
         </ul>
-        <p className="mt-6 text-sm text-muted">More ways to work with Kadao are coming soon.</p>
+        <p className="mt-6 text-sm text-muted">Boat operators are welcome too. More ways to work with Kadao are coming soon.</p>
+      </Band>
+      <Band id="request" title="Request access" intro="Drivers, boat operators, guides and businesses don't sign up themselves: send this form and Kadao sets up your account with you.">
+        <RequestAccessForm />
       </Band>
       <Band title="How it works" tint="bg-transparent">
         <ol className="grid gap-5 sm:grid-cols-3">

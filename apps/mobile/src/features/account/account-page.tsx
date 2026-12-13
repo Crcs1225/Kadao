@@ -57,7 +57,7 @@ export function AccountPage({ name, detail, children, onSignOut }: { name: strin
         <MenuGroup title={t('Me and my work')}>
           <MenuRow Icon={UserRoundPen} tone="primary" label={t('Edit my name, mobile and contacts')} onPress={() => router.push('/my-details')} />
           <RoleSwitch />
-          <MenuRow Icon={Handshake} tone="success" label={t('Work with Kadao')} onPress={() => router.push('/partner')} />
+          <MenuRow Icon={Handshake} tone="success" label={t('Work with Kadao')} onPress={() => router.push('/request-access')} />
         </MenuGroup>
         {children}
         <MenuGroup title={t('Language')}>
