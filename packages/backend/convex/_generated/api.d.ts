@@ -67,6 +67,7 @@ import type * as lib_tenant from "../lib/tenant.js";
 import type * as lib_time from "../lib/time.js";
 import type * as lib_town from "../lib/town.js";
 import type * as lib_usernameAccount from "../lib/usernameAccount.js";
+import type * as listingLeads from "../listingLeads.js";
 import type * as live from "../live.js";
 import type * as maintenance from "../maintenance.js";
 import type * as manualPayments from "../manualPayments.js";
@@ -172,6 +173,7 @@ declare const fullApi: ApiFromModules<{
   "lib/time": typeof lib_time;
   "lib/town": typeof lib_town;
   "lib/usernameAccount": typeof lib_usernameAccount;
+  listingLeads: typeof listingLeads;
   live: typeof live;
   maintenance: typeof maintenance;
   manualPayments: typeof manualPayments;

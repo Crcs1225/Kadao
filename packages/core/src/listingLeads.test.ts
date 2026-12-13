@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+
+import { cleanContact, leadSource } from "./listingLeads";
+
+describe("listing leads", () => {
+  it("keeps only safe contact links for each channel", () => {
+    expect(cleanContact("facebook", "facebook.com/CasaBolinao")).toBe("https://facebook.com/CasaBolinao");
+    expect(cleanContact("facebook", "https://m.me/CasaBolinao")).toBe("https://m.me/CasaBolinao");
+    expect(cleanContact("facebook", "https://facebook.com/")).toBeNull();
+    expect(cleanContact("facebook", "https://evil.example/facebook.com")).toBeNull();
+    expect(cleanContact("facebook", "javascript:alert(1)")).toBeNull();
+    expect(cleanContact("instagram", "http://instagram.com/casa")).toBe("https://instagram.com/casa");
+    expect(cleanContact("instagram", "https://facebook.com/casa")).toBeNull();
+    expect(cleanContact("website", "casabolinao.ph")).toBe("https://casabolinao.ph/");
+    expect(cleanContact("website", "https://user:pw@casa.ph")).toBeNull();
+    expect(cleanContact("website", "localhost")).toBeNull();
+    expect(cleanContact("phone", "0917 123 4567")).toBe("09171234567");
+    expect(cleanContact("phone", "+63 917 123 4567")).toBe("+639171234567");
+    expect(cleanContact("phone", "12345")).toBeNull();
+  });
+
+  it("names where a visit came from: UTM tags, then the referring site, else direct", () => {
+    expect(leadSource({ source: "Facebook", medium: "Social Post", campaign: "Dec Launch" }, "https://google.com/", "kadao.app"))
+      .toEqual({ source: "facebook", medium: "social_post", campaign: "dec_launch" });
+    expect(leadSource({}, "https://www.google.com/search?q=x", "kadao.app")).toEqual({ source: "google", medium: "organic", campaign: null });
+    expect(leadSource({}, "https://l.facebook.com/l.php", "kadao.app")).toEqual({ source: "facebook", medium: "social", campaign: null });
+    expect(leadSource({}, "https://casabolinao.ph/rooms", "kadao.app")).toEqual({ source: "casabolinao.ph", medium: "referral", campaign: null });
+    expect(leadSource({}, "https://kadao.app/resorts", "kadao.app")).toEqual({ source: "direct", medium: "none", campaign: null });
+    expect(leadSource({ source: "<script>" }, null, null)).toEqual({ source: "script", medium: "link", campaign: null });
+  });
+});

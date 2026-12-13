@@ -34,6 +34,8 @@ import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { imageUri } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
+import { useListingView } from '@/lib/lead-tracking';
+import { ListingContacts } from '@/features/listings/listing-contacts';
 
 import { useCart } from './cart';
 import { EventInquiryForm } from './event-screen';
@@ -47,6 +49,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
   const [tab, setTab] = useState<'order' | 'event'>('order');
   const [category, setCategory] = useState('All');
   const [pending, setPending] = useState<{ dishId: string; n: number } | null>(null);
+  useListingView('restaurant', restaurantId);
 
   if (r === undefined)
     return (
@@ -146,7 +149,8 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
       }>
       <Box className="gap-4 px-6 pt-2">
         {r.description ? <Text className="text-sm text-muted">{r.description}</Text> : null}
-        {r.phone ? (
+        <ListingContacts kind="restaurant" listingId={r._id} name={r.name} contacts={r.contacts} />
+        {r.phone && !r.contacts?.phone ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => void Linking.openURL(`tel:${r.phone!.replace(/\s/g, '')}`)}

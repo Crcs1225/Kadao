@@ -28,9 +28,11 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 export function ShareListingCard({ path, name, listed }: { path: string; name: string; listed: boolean }) {
   const origin = useOrigin();
   const url = origin ? `${origin}${path}` : "";
+  // Tagged, so the admins' Listing leads page shows which shared link brought each guest.
+  const tagged = (source: string, medium: string) => (url ? `${url}?utm_source=${source}&utm_medium=${medium}` : "");
   const badge = origin ? `${origin}/badge/find-us-on-kadao.svg` : "";
-  const html = url ? `<a href="${url}" target="_blank" rel="noopener"><img src="${badge}" alt="Find ${name.replace(/["<>&]/g, "")} on Kadao" width="180" height="48"></a>` : "";
-  const post = url ? `Book with us on Kadao, the Bolinao travel app: ${url}` : "";
+  const html = url ? `<a href="${tagged("business_site", "badge")}" target="_blank" rel="noopener"><img src="${badge}" alt="Find ${name.replace(/["<>&]/g, "")} on Kadao" width="180" height="48"></a>` : "";
+  const post = url ? `Book with us on Kadao, the Bolinao travel app: ${tagged("facebook", "business_post")}` : "";
   return (
     <section className={`${dashboardCard} p-5 sm:p-6`} aria-labelledby="share-listing">
       <h2 id="share-listing" className="text-lg font-bold text-ink">Share your Kadao page</h2>
@@ -42,7 +44,7 @@ export function ShareListingCard({ path, name, listed }: { path: string; name: s
             <p className="font-semibold text-ink">Your page</p>
             <p className="mt-1 break-all text-muted">{url || path}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <CopyButton text={url} label="Copy link" />
+              <CopyButton text={tagged("business", "shared_link")} label="Copy link" />
               <CopyButton text={post} label="Copy Facebook post" />
               <a href={path} target="_blank" rel="noopener" className="inline-flex min-h-9 items-center gap-1.5 px-2 text-sm font-semibold text-primary hover:underline">
                 Open <ExternalLink size={14} aria-hidden />
