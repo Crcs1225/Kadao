@@ -25,6 +25,8 @@ import { TIER_PILL } from "./tier-pill";
 import { PageLoading } from "@/components/ui/loading";
 import type { ModalHandle } from "@/components/ui/modal";
 import { ListingContacts } from "@/features/site/listing-contacts";
+import { ListingInquiryForm } from "@/features/site/listing-inquiry-form";
+import { ShareButton } from "@/features/site/share-button";
 import { useListingView } from "@/lib/lead-tracking";
 
 export function StayDetail() {
@@ -79,6 +81,7 @@ export function StayDetail() {
             {demo && <Pill tone="warning">Demo listing</Pill>}
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{stay.name}</h1>
+          <ShareButton kind="resort" listingId={stay._id} name={stay.name} className="w-fit" />
           <p className="max-w-3xl whitespace-pre-wrap text-muted">{stay.description}</p>
         </div>
       </div>
@@ -151,8 +154,11 @@ export function StayDetail() {
         {stay.canBookOnline && selected ? <StayBookingForm key={selected._id} resortId={stay._id} room={selected}
           selection={dates} onDatesChange={setDates} promotion={promotion}
           onClearPromotion={(id) => setPromoId((current) => current === id ? null : current)} /> :
-          stay.contacts && Object.keys(stay.contacts).length > 0
-            ? <ListingContacts kind="resort" listingId={stay._id} name={stay.name} contacts={stay.contacts} className="h-fit" />
+          stay.freeListing || (stay.contacts && Object.keys(stay.contacts).length > 0)
+            ? <div className="grid h-fit gap-3">
+                <ListingContacts kind="resort" listingId={stay._id} name={stay.name} contacts={stay.contacts} />
+                {stay.freeListing ? <ListingInquiryForm kind="resort" listingId={stay._id} name={stay.name} /> : null}
+              </div>
             : <p className={card}>This property is currently unavailable for online booking.</p>}
       </div>
       <StayPhotoViewer dialog={dialog} title={roomGallery?.title ?? "Room photo"}

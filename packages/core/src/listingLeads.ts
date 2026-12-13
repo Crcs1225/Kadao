@@ -101,3 +101,19 @@ export function leadSource(utm: { source?: string | null; medium?: string | null
   if (social) return { source: social[1], medium: "social", campaign: null };
   return { source: leadTag(host) ?? "referral", medium: "referral", campaign: null };
 }
+
+/** How a shared link left Kadao (G-01): the phone's share sheet, or a copied link. */
+export type ShareMedium = "share_sheet" | "copy_link";
+export const SHARE_SOURCE = "tourist_share";
+
+/**
+ * The link a customer shares from a listing page (G-01, decided 2026-12-14): tagged so a visit counts as a share,
+ * with the sharer's code when they are signed in. Never the account id, name or phone.
+ */
+export function shareLink(origin: string, path: string, medium: ShareMedium, ref?: string | null) {
+  const url = new URL(path, origin);
+  url.searchParams.set("utm_source", SHARE_SOURCE);
+  url.searchParams.set("utm_medium", medium);
+  if (ref) url.searchParams.set("ref", ref);
+  return url.toString();
+}

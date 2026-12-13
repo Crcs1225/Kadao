@@ -17,6 +17,7 @@ import { AdminLoadMore } from "./admin-pagination";
 
 type Summary = FunctionReturnType<typeof api.listingLeads.summary>;
 type Row = Summary["listings"][number];
+type ShareSummary = FunctionReturnType<typeof api.shares.summary>;
 
 const PERIODS = [7, 30, 90] as const;
 const KIND = { resort: "Stay", restaurant: "Restaurant" } as const;
@@ -31,13 +32,14 @@ export function ListingLeadsPanel() {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
   // Read once (and on Refresh), not live: every page view anywhere adds a lead, which would re-run this big count.
   const convex = useConvex();
-  const [result, setResult] = useState<{ days: number; summary?: Summary; failed?: boolean } | null>(null);
-  const load = useCallback(() => convex.query(api.listingLeads.summary, { days }).then(
-    (summary) => setResult({ days, summary }),
+  const [result, setResult] = useState<{ days: number; summary?: Summary; shares?: ShareSummary; failed?: boolean } | null>(null);
+  const load = useCallback(() => Promise.all([convex.query(api.listingLeads.summary, { days }), convex.query(api.shares.summary, { days })]).then(
+    ([summary, shares]) => setResult({ days, summary, shares }),
     () => setResult({ days, failed: true }),
   ), [convex, days]);
   useEffect(() => { void load(); }, [load]);
   const summary = result?.days === days ? result.summary : undefined;
+  const shares = result?.days === days ? result.shares : undefined;
   const failed = result?.days === days && result.failed === true;
   return (
     <div className="space-y-6">
@@ -60,6 +62,7 @@ export function ListingLeadsPanel() {
         </section>
         <ListingTable rows={summary.listings} />
         <Sources sources={summary.sources} />
+        {shares ? <Shares shares={shares} /> : null}
         <LinkBuilder rows={summary.listings} />
       </>}
       <Recent />
@@ -122,6 +125,33 @@ function Sources({ sources }: { sources: Summary["sources"] }) {
     </section>
   );
 }
+
+/** Visits from links customers shared from a listing page (G-01), and who shared the most (code and first name only). */
+function Shares({ shares }: { shares: ShareSummary }) {
+  return (
+    <section className="rounded-[2rem] bg-white p-5 shadow-soft sm:p-6" aria-labelledby="shares">
+      <h2 id="shares" className="text-lg font-bold text-ink">Shared by customers</h2>
+      <p className="mt-1 text-sm text-muted">Visits through the Share button on stay, restaurant and guide pages, once per visitor a day. {shares.total} in this period.{shares.truncated ? " Only the latest 4,000 are counted." : ""}</p>
+      {shares.listings.length === 0 ? <p className="mt-3 text-sm text-muted">No shared visits in this period.</p> : (
+        <div className="mt-3 grid gap-6 lg:grid-cols-2">
+          <ul className="divide-y divide-line text-sm" aria-label="Shared listings">
+            {shares.listings.map((l) => <li key={l.listingId} className="flex items-center justify-between gap-3 py-2"><span className="font-semibold text-ink">{l.name} <Pill>{SHARE_KIND[l.kind]}</Pill></span><span className="text-muted">{l.visits} visits · {l.sharers} {l.sharers === 1 ? "sharer" : "sharers"}</span></li>)}
+          </ul>
+          <div>
+            <h3 className="text-sm font-bold text-ink">Top sharers</h3>
+            {shares.sharers.length === 0 ? <p className="mt-2 text-sm text-muted">No signed-in customer shared yet.</p> : (
+              <ul className="mt-2 divide-y divide-line text-sm">
+                {shares.sharers.map((s) => <li key={s.code} className="flex items-center justify-between gap-3 py-2"><span className="text-ink"><b>{s.firstName}</b> <span className="font-mono text-muted">{s.code}</span></span><span className="text-muted">{s.visits} visits</span></li>)}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const SHARE_KIND = { resort: "Stay", restaurant: "Restaurant", guide: "Guide" } as const;
 
 const noSubscribe = () => () => {};
 

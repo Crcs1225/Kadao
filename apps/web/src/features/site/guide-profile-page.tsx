@@ -14,6 +14,7 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { PageLoading } from "@/components/ui/loading";
 import { PublicCatalogGate } from "./public-catalog-gate";
+import { ShareButton } from "./share-button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -67,6 +68,7 @@ function GuideProfileContent() {
                     </span>
                   ) : null}
                 </p>
+                <ShareButton kind="guide" listingId={g._id} name={g.name} className="mt-2 w-fit" />
               </div>
             </div>
             <p className="mt-5 text-ink">{g.bio}</p>

@@ -15,6 +15,8 @@ import { pesoExact } from "@/lib/format";
 import { Band, PageHero, TENANT } from "./site-parts";
 import { PageLoading } from "@/components/ui/loading";
 import { ListingContacts } from "./listing-contacts";
+import { ListingInquiryForm } from "./listing-inquiry-form";
+import { ShareButton } from "./share-button";
 import { useListingView } from "@/lib/lead-tracking";
 
 /** Public restaurant directory (P2-12): search, filter by service and how you get the meal. */
@@ -63,6 +65,7 @@ export function RestaurantMenuPage() {
         <div className="min-w-0">
           <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{r.name}</h1>
           <p className="font-semibold text-primary">{r.cuisine}</p>
+          <ShareButton kind="restaurant" listingId={r._id} name={r.name} className="mt-2 w-fit" />
           {r.description ? <p className="mt-2 text-muted">{r.description}</p> : null}
           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
             <span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden />{r.address}</span>
@@ -91,6 +94,7 @@ export function RestaurantMenuPage() {
       </div>
 
       <ListingContacts kind="restaurant" listingId={r._id} name={r.name} contacts={r.contacts} className="mt-3" />
+      {r.freeListing ? <ListingInquiryForm kind="restaurant" listingId={r._id} name={r.name} className="mt-3" /> : null}
 
       <div className="mt-8"><RestaurantMenu r={r} /></div>
 

@@ -40,6 +40,8 @@ import { addDays, canEndOn, tapStayDay } from '@/lib/stay-dates';
 import { manilaToday } from '@/lib/time';
 import { useListingView } from '@/lib/lead-tracking';
 import { ListingContacts } from '@/features/listings/listing-contacts';
+import { ListingInquiryForm } from '@/features/listings/listing-inquiry-form';
+import { ShareButton } from '@/features/listings/share-button';
 
 import { TIER_BADGE } from './tier-badge';
 
@@ -108,6 +110,7 @@ function ResortDetail({ r }: { r: Resort }) {
                 </Text>
               </GlassPill>
             ) : null}
+            <ShareButton kind="resort" listingId={r._id} name={r.name} />
             <FavoriteButton kind="stay" targetId={r._id} label={r.name} />
           </View>
         ),
@@ -370,8 +373,13 @@ function Inquiry({ r }: { r: Resort }) {
   const why = r.tier === 'pending' ? 'This stay’s business permit is still in process, so it cannot take online bookings yet.' : 'This stay has no business permit on file, so it cannot take online bookings.';
 
   if (!r.canInquire) {
-    if (r.contacts && Object.keys(r.contacts).length > 0) {
-      return <ListingContacts kind="resort" listingId={r._id} name={r.name} contacts={r.contacts} />;
+    if (r.freeListing || (r.contacts && Object.keys(r.contacts).length > 0)) {
+      return (
+        <View className="gap-3">
+          <ListingContacts kind="resort" listingId={r._id} name={r.name} contacts={r.contacts} />
+          {r.freeListing ? <ListingInquiryForm kind="resort" listingId={r._id} name={r.name} /> : null}
+        </View>
+      );
     }
     return (
       <InfoNote tone="warning">{`${why} It has no account on Kadao either, so messages cannot reach it here. Contact the stay directly.`}</InfoNote>

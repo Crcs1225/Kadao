@@ -641,6 +641,8 @@ export default defineSchema({
     instagramUrl: v.optional(v.string()),
     websiteUrl: v.optional(v.string()),
     contactPhone: v.optional(v.string()),
+    /** Free listing: where Kadao emails tourists' inquiries (never shown on the public page). */
+    businessEmail: v.optional(v.string()),
     permit: v.union(
       v.object({ status: v.union(v.literal("on_file"), v.literal("in_process")), expiresOn: v.union(v.string(), v.null()) }),
       v.null(),
@@ -867,6 +869,8 @@ export default defineSchema({
     facebookUrl: v.optional(v.string()),
     instagramUrl: v.optional(v.string()),
     websiteUrl: v.optional(v.string()),
+    /** Free listing: where Kadao emails tourists' inquiries (never shown on the public page). */
+    businessEmail: v.optional(v.string()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_ownerId", ["ownerId"]),
@@ -1365,6 +1369,8 @@ export default defineSchema({
     clerkRevocation: v.optional(v.union(v.literal("pending"), v.literal("complete"), v.literal("failed"))),
     grantedRole: v.optional(v.boolean()),
     acceptedBy: v.optional(v.id("profiles")),
+    /** The access request this invite answers: its status follows the invite (sent, accepted, expired). */
+    leadId: v.optional(v.id("partnerLeads")),
   })
     .index("by_tenantId", ["tenantId"])
     .index("by_acceptedBy_and_role_and_status", ["acceptedBy", "role", "status"])
@@ -1463,9 +1469,108 @@ export default defineSchema({
     .index("by_tenantId_and_at", ["tenantId", "at"])
     .index("by_visitor_and_day", ["visitor", "day"]),
 
+  /**
+   * Inquiries for free listings (G-02, decided 2026-12-14): a tourist asks Kadao to pass their details to a
+   * business that is not a partner yet. Kadao emails the business when it can, or an admin forwards it by hand.
+   * Kept 180 days (listingInquiries.purgeOld).
+   */
+  listingInquiries: defineTable({
+    tenantId: v.id("tenants"),
+    kind: v.union(v.literal("resort"), v.literal("restaurant")),
+    listingId: v.string(),
+    listingName: v.string(),
+    name: v.string(),
+    mobile: v.string(),
+    /** Stays: check-in and check-out; restaurants: the date (dateTo null) and a time. */
+    dateFrom: v.union(v.string(), v.null()),
+    dateTo: v.union(v.string(), v.null()),
+    time: v.union(v.string(), v.null()),
+    guests: v.number(),
+    message: v.string(),
+    status: v.union(v.literal("new"), v.literal("sent"), v.literal("booked"), v.literal("no_booking"), v.literal("spam")),
+    /** How it reached the business: Kadao's email at once, the end-of-day summary, or an admin by hand. */
+    sentBy: v.union(v.literal("email"), v.literal("summary"), v.literal("admin"), v.null()),
+    /** Over the business's emails for the day: goes in that day's summary. */
+    inSummary: v.boolean(),
+    nights: v.union(v.number(), v.null()),
+    amount: v.union(v.number(), v.null()),
+    note: v.union(v.string(), v.null()),
+    source: v.union(v.string(), v.null()),
+    medium: v.union(v.string(), v.null()),
+    handledBy: v.union(v.id("profiles"), v.null()),
+    handledAt: v.union(v.number(), v.null()),
+    day: v.string(),
+    at: v.number(),
+  })
+    .index("by_tenantId_and_status_and_at", ["tenantId", "status", "at"])
+    .index("by_tenantId_and_at", ["tenantId", "at"])
+    .index("by_mobile_and_day", ["mobile", "day"])
+    .index("by_listingId_and_day", ["listingId", "day"])
+    .index("by_inSummary_and_day", ["inSummary", "day"]),
+
+  /**
+   * Share codes (G-01, decided 2026-12-14): one short random code per account, added as `ref` to the links a
+   * signed-in customer shares. Never the account id, name or phone.
+   */
+  shareCodes: defineTable({ profileId: v.id("profiles"), code: v.string() })
+    .index("by_profileId", ["profileId"])
+    .index("by_code", ["code"]),
+
+  /** Visits from a shared listing link, credited to the sharer when the `ref` code is known. Kept 180 days. */
+  shareVisits: defineTable({
+    tenantId: v.id("tenants"),
+    kind: v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide")),
+    listingId: v.string(),
+    sharerId: v.union(v.id("profiles"), v.null()),
+    /** "share_sheet" or "copy_link". */
+    medium: v.string(),
+    visitor: v.string(),
+    day: v.string(),
+    at: v.number(),
+  })
+    .index("by_tenantId_and_at", ["tenantId", "at"])
+    .index("by_visitor_and_day", ["visitor", "day"]),
+
   /** Leads counted per town and day: anonymous counting stops at a daily cap (listingLeads.track). */
   listingLeadDays: defineTable({ tenantId: v.id("tenants"), day: v.string(), count: v.number() })
     .index("by_tenantId_and_day", ["tenantId", "day"]),
+
+  /**
+   * Email budget (decided 2026-12-14): Resend's free plan allows 100 emails a day and 3,000 a month, so Kadao
+   * counts what it sends. One row per day ("d:2026-12-14") and per month ("m:2026-12").
+   */
+  emailUsage: defineTable({
+    key: v.string(),
+    total: v.number(),
+    invite: v.number(),
+    code: v.number(),
+    notice: v.number(),
+    inquiry: v.number(),
+    report: v.number(),
+    /** Warning levels (80, 100 %) super admins were already told about. */
+    warned: v.array(v.number()),
+  }).index("by_key", ["key"]),
+
+  /** The email limits, set by a super admin (one row; defaults when missing). */
+  emailBudget: defineTable({
+    dailyLimit: v.number(),
+    monthlyLimit: v.number(),
+    inquiryDaily: v.number(),
+    perBusinessDaily: v.number(),
+  }),
+
+  /** The emails Kadao sent in the last week, with Resend's delivery status. Deleted after 7 days (privacy). */
+  emailLog: defineTable({
+    at: v.number(),
+    kind: v.union(v.literal("invite"), v.literal("code"), v.literal("notice"), v.literal("inquiry"), v.literal("report")),
+    to: v.string(),
+    subject: v.string(),
+    emailId: v.string(),
+    status: v.string(),
+    bounced: v.boolean(),
+  })
+    .index("by_at", ["at"])
+    .index("by_emailId", ["emailId"]),
 
   /**
    * Requests for access from people who want to work with Kadao (decided 2026-12-13): only tourists sign up; drivers,
@@ -1480,7 +1585,9 @@ export default defineSchema({
     email: v.optional(v.string()),
     businessName: v.optional(v.string()),
     message: v.string(),
-    status: v.union(v.literal("new"), v.literal("contacted"), v.literal("invited"), v.literal("account_created"), v.literal("declined")),
+    status: v.union(v.literal("new"), v.literal("contacted"), v.literal("invited"), v.literal("account_created"), v.literal("declined"), v.literal("spam")),
+    /** Set when the invite email to this person bounced (Resend's report). */
+    inviteBounced: v.optional(v.boolean()),
     /** The admin's notes: what was agreed on the phone, why it was declined. */
     note: v.optional(v.string()),
     handledBy: v.optional(v.id("profiles")),
@@ -1489,6 +1596,7 @@ export default defineSchema({
   })
     .index("by_tenantId_and_status_and_submittedAt", ["tenantId", "status", "submittedAt"])
     .index("by_tenantId_and_phone", ["tenantId", "phone"])
+    .index("by_tenantId_and_email", ["tenantId", "email"])
     .index("by_tenantId_and_submittedAt", ["tenantId", "submittedAt"]),
 
   /** Append-only audit log. */

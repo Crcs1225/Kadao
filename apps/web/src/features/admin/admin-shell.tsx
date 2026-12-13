@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Activity, Banknote, Bell, Building2, ChartNoAxesColumn, ClipboardList, Database, Handshake, History, Inbox, Landmark, LayoutDashboard, LogOut, Image as ImageIcon, Megaphone, MessageSquare, Percent, QrCode, Settings, ShieldAlert, Table2, Undo2, UserCheck, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { Activity, Banknote, Bell, Building2, ChartNoAxesColumn, ClipboardList, Database, Handshake, History, Inbox, Landmark, LayoutDashboard, LogOut, Image as ImageIcon, Megaphone, MessageSquare, Percent, QrCode, Send, Settings, ShieldAlert, Table2, Undo2, UserCheck, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -32,6 +32,7 @@ const navigation = [
     links: [
       { label: "Access Requests", href: "/admin/leads", icon: Inbox },
       { label: "Listing Leads", href: "/admin/listing-leads", icon: Megaphone },
+      { label: "Listing Inquiries", href: "/admin/listing-inquiries", icon: Send },
       { label: "Applications", href: "/admin/applications", icon: Handshake },
       { label: "Driver Queue", href: "/admin/drivers", icon: UserCheck },
       { label: "Ride Rates", href: "/admin/rates", icon: Banknote },
@@ -73,6 +74,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const isAdmin = isSuperAdmin || profile?.activeRole === "admin";
   const waiting = useQuery(api.partners.openCount, isAdmin ? {} : "skip");
   const leads = useQuery(api.partnerLeads.newCount, isAdmin ? {} : "skip");
+  const inquiries = useQuery(api.listingInquiries.newCount, isAdmin ? {} : "skip");
   const unread = useQuery(api.notifications.unreadCount, isAdmin ? {} : "skip");
 
   const brand = (
@@ -94,6 +96,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 {label}
                 {href === "/admin/updates" && unread ? <span className="ml-auto rounded-full bg-danger px-2 text-xs font-bold text-white">{unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span></span> : null}
                 {href === "/admin/leads" && leads ? <span className="ml-auto rounded-full bg-accent px-2 text-xs font-bold text-on-accent">{leads}<span className="sr-only"> new</span></span> : null}
+                {href === "/admin/listing-inquiries" && inquiries ? <span className="ml-auto rounded-full bg-accent px-2 text-xs font-bold text-on-accent">{inquiries}<span className="sr-only"> new</span></span> : null}
                 {href === "/admin/applications" && waiting ? <span className="ml-auto rounded-full bg-accent px-2 text-xs font-bold text-on-accent">{waiting}<span className="sr-only"> to check</span></span> : null}
               </Link>
             </li>

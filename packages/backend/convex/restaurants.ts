@@ -150,6 +150,7 @@ export const get = query({
       phone: r.phone, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
       // Free listing (no owner yet): its own socials, reached through tracked links.
       contacts: r.ownerId === null ? listingContacts({ kind: "restaurant", doc: r }) : null,
+      freeListing: r.ownerId === null,
       eventMaxDaysAhead: eventSettings && args.onDate
         ? (await settingsInForce(ctx, tenant, args.onDate, eventSettings)).config.restaurants.eventMaxDaysAhead
         : null,
