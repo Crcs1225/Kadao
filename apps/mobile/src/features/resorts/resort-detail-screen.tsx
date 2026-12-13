@@ -4,12 +4,33 @@ import { colors } from '@kadao/ui';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { BedDouble, CheckCircle2, MapPin, MessageSquareQuote, Star, TicketPercent, Users } from 'lucide-react-native';
+import { BedDouble, CalendarDays, CheckCircle2, Hotel, Images, MapPin, MessageCircle, MessageSquareQuote, Phone, Receipt, Star, TicketPercent } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { FavoriteButton } from '@/components/favorite-button';
-import { Badge, Button, Card, ErrorText, Header, Input, Label, Loading, MonthCalendar, RatingPill, Screen, Stepper, Text } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  DetailScreen,
+  EmptyState,
+  GlassPill,
+  Header,
+  Icon,
+  InfoNote,
+  Input,
+  Label,
+  LoadingState,
+  MonthCalendar,
+  OptionRow,
+  PhotoViewer,
+  RatingPill,
+  Screen,
+  SectionCard,
+  Stepper,
+  Text,
+} from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
@@ -36,15 +57,15 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
 
   if (resort === undefined) {
     return (
-      <Screen header={<Header title="Resort" />}>
-        <Loading />
+      <Screen header={<Header title="Stay" />}>
+        <LoadingState label="Loading the stay…" />
       </Screen>
     );
   }
   if (resort === null) {
     return (
-      <Screen header={<Header title="Resort" />}>
-        <Text className="px-6 text-muted">This resort is not listed.</Text>
+      <Screen header={<Header title="Stay" />}>
+        <EmptyState Icon={Hotel} title="This stay is not listed" body="It may have been removed by the owner." />
       </Screen>
     );
   }
@@ -62,52 +83,66 @@ function ResortDetail({ r }: { r: Resort }) {
   const checkOut = addDays(checkIn, nights);
   const photos = r.photos.length > 0 ? r.photos : [stayCover(null, r.demoMedia, 900)].filter((p): p is string => p !== null);
 
-  return (
-    <Screen header={<Header title={r.name} right={<FavoriteButton kind="stay" targetId={r._id} label={r.name} />} />}>
-      <View className="gap-5">
-        {photos.length > 0 ? (
-          <ScrollView horizontal pagingEnabled={photos.length > 1} showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 px-6">
-            {photos.map((uri) => (
-              <Image key={uri} source={{ uri }} accessibilityLabel={`${r.name} photo`} style={{ width: photos.length > 1 ? 300 : 340, height: 210, borderRadius: 24 }} contentFit="cover" transition={200} />
-            ))}
-          </ScrollView>
-        ) : null}
-        {r.demoMedia && r.photos.length === 0 ? <Text className="-mt-3 px-6 text-xs text-faint">Sample photo: it does not show the actual place.</Text> : null}
+  const gallery = photos.map((url) => ({ url, alt: r.name }));
 
-        <View className="gap-2 px-6">
-          <Text weight="extrabold" className="text-2xl tracking-tight">{r.name}</Text>
-          <View className="flex-row flex-wrap items-center gap-3">
+  return (
+    <DetailScreen
+      wrapHero={(hero) => <PhotoViewer images={gallery}>{hero}</PhotoViewer>}
+      hero={{
+        image: photos[0] ?? null,
+        Icon: Hotel,
+        gradient: 'ride',
+        eyebrow: 'Stay',
+        title: r.name,
+        subtitle: r.description,
+        right: (
+          <View className="flex-row items-center gap-2">
+            {gallery.length > 1 ? (
+              <GlassPill>
+                <Icon as={Images} size="xs" className="text-ink" />
+                <Text weight="bold" className="text-xs">
+                  {gallery.length}
+                </Text>
+              </GlassPill>
+            ) : null}
+            <FavoriteButton kind="stay" targetId={r._id} label={r.name} />
+          </View>
+        ),
+        chips: (
+          <>
             <Badge label={TIER_BADGE[r.tier].label} tone={TIER_BADGE[r.tier].tone} />
             <RatingPill value={r.rating} count={r.ratingCount} />
-          </View>
-          <Text className="text-sm text-muted">{r.description}</Text>
-          {r.location ? (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => void openMap(r.location!, r.name)}
-              className="mt-1 flex-row items-center gap-2 self-start rounded-full bg-white px-3 py-2 active:opacity-80">
-              <MapPin size={14} color={colors.primary} />
-              <Text weight="semibold" className="text-xs text-primary">Open in maps</Text>
-            </Pressable>
-          ) : null}
-        </View>
+          </>
+        ),
+      }}>
+      <View className="gap-5 px-6 pt-3">
+        {r.demoMedia && r.photos.length === 0 ? <Text className="-mt-2 text-xs text-faint">Sample photo: it does not show the actual place.</Text> : null}
+        {r.location ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => void openMap(r.location!, r.name)}
+            className="flex-row items-center gap-2 self-start rounded-full bg-white px-3 py-2 active:opacity-80">
+            <MapPin size={14} color={colors.primary} />
+            <Text weight="semibold" className="text-xs text-primary">Open in maps</Text>
+          </Pressable>
+        ) : null}
 
         {r.canBookOnline ? (
           <>
-            <View className="gap-3 px-6">
-              <Label>Rooms</Label>
+            <SectionCard Icon={BedDouble} title="Choose a room" index={1}>
               {r.rooms.length === 0 ? <Text className="text-sm text-muted">No rooms listed yet.</Text> : null}
-              {r.rooms.map((x) => (
-                <RoomCard key={x._id} room={x} selected={x._id === roomId} onPress={() => {
-                  setRoomId(x._id);
-                  setGuests((g) => Math.min(g, x.capacity));
-                }} />
-              ))}
-            </View>
+              <View className="gap-2">
+                {r.rooms.map((x) => (
+                  <RoomOption key={x._id} room={x} selected={x._id === roomId} onPress={() => {
+                    setRoomId(x._id);
+                    setGuests((g) => Math.min(g, x.capacity));
+                  }} />
+                ))}
+              </View>
+            </SectionCard>
 
             {r.promos.length > 0 ? (
-              <View className="gap-2 px-6">
-                <Label>Promotions</Label>
+              <SectionCard Icon={TicketPercent} title="Promotions" tone="success">
                 {r.promos.map((p) => {
                   const lastNight = addDays(checkOut, -1);
                   const reason = p.used ? 'Already used' : p.roomId && p.roomId !== roomId ? 'Other room type' : checkIn < p.from || lastNight > p.through ? 'Not for these dates' : null;
@@ -119,7 +154,7 @@ function ResortDetail({ r }: { r: Resort }) {
                       accessibilityState={{ checked: active, disabled: reason !== null }}
                       disabled={reason !== null}
                       onPress={() => setPromoId(active ? null : p.id)}
-                      className={cn('flex-row items-center gap-3 rounded-card border p-4', active ? 'border-primary bg-primary-soft' : 'border-line bg-white', reason ? 'opacity-60' : '')}>
+                      className={cn('flex-row items-center gap-3 rounded-input border p-4', active ? 'border-primary bg-primary-soft' : 'border-line bg-white', reason ? 'opacity-60' : '')}>
                       <TicketPercent size={22} color={colors.primary} />
                       <View className="flex-1">
                         <Text weight="bold">{p.flatAmount !== undefined ? `${pesoExact(p.flatAmount)} off` : `${p.percent}% off`} · {p.name}</Text>
@@ -128,7 +163,7 @@ function ResortDetail({ r }: { r: Resort }) {
                     </Pressable>
                   );
                 })}
-              </View>
+              </SectionCard>
             ) : null}
 
             {room ? (
@@ -145,7 +180,7 @@ function ResortDetail({ r }: { r: Resort }) {
                 promoId={promoId && r.promos.some((p) => p.id === promoId) ? promoId : null}
                 onPromoUsed={() => setPromoId(null)}
               />
-            ) : r.rooms.length > 0 ? <Text className="px-6 text-sm text-muted">Choose a room to see dates and the price.</Text> : null}
+            ) : r.rooms.length > 0 ? <InfoNote>Choose a room to see dates and the price.</InfoNote> : null}
           </>
         ) : (
           <Inquiry r={r} />
@@ -153,38 +188,30 @@ function ResortDetail({ r }: { r: Resort }) {
 
         <Reviews resortId={r._id} />
       </View>
-    </Screen>
+    </DetailScreen>
   );
 }
 
-function RoomCard({ room, selected, onPress }: { room: Room; selected: boolean; onPress: () => void }) {
+function RoomOption({ room, selected, onPress }: { room: Room; selected: boolean; onPress: () => void }) {
+  const units = `${room.units} ${room.units === 1 ? 'room' : 'rooms'} of this type`;
   return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
+    <OptionRow
+      title={room.name}
+      detail={`Up to ${room.capacity} guests · ${pesoExact(room.nightlyRate)} / night · ${units}${room.description ? `\n${room.description}` : ''}`}
+      selected={selected}
       onPress={onPress}
-      className={cn('gap-3 rounded-card border bg-white p-4', selected ? 'border-primary' : 'border-line')}>
-      {room.photos.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-          {room.photos.map((uri) => <Image key={uri} source={{ uri }} style={{ width: 140, height: 96, borderRadius: 14 }} contentFit="cover" />)}
-        </ScrollView>
-      ) : null}
-      <View className="flex-row items-center gap-4">
-        <BedDouble size={22} color={selected ? colors.primary : colors.muted} />
-        <View className="flex-1">
-          <Text weight="bold">{room.name}</Text>
-          <View className="mt-1 flex-row items-center gap-1">
-            <Users size={12} color={colors.muted} />
-            <Text className="text-xs text-muted">Up to {room.capacity} · {room.units} {room.units === 1 ? 'room' : 'rooms'} of this type</Text>
+      leading={
+        room.photos[0] ? (
+          <PhotoViewer images={room.photos.map((url) => ({ url, alt: room.name }))}>
+            <Image source={{ uri: room.photos[0] }} style={{ width: 52, height: 52, borderRadius: 14 }} contentFit="cover" />
+          </PhotoViewer>
+        ) : (
+          <View className="h-[52px] w-[52px] items-center justify-center rounded-input bg-white">
+            <Icon as={BedDouble} size="lg" className="text-primary" />
           </View>
-        </View>
-        <Text weight="extrabold" className="text-primary">
-          {pesoExact(room.nightlyRate)}
-          <Text className="text-xs text-muted"> / night</Text>
-        </Text>
-      </View>
-      {room.description ? <Text className="text-xs text-muted">{room.description}</Text> : null}
-    </Pressable>
+        )
+      }
+    />
   );
 }
 
@@ -250,9 +277,11 @@ function StayRequest(props: {
 
   if (sent) {
     return (
-      <View className="px-6">
+      <View>
         <Card className="items-center gap-2">
-          <CheckCircle2 size={36} color={colors.success} />
+          <View className="h-16 w-16 items-center justify-center rounded-full bg-success-soft">
+            <Icon as={CheckCircle2} className="h-8 w-8 text-success" />
+          </View>
           <Text weight="bold" className="text-lg">Request sent</Text>
           <Text className="text-center text-sm text-muted">The resort will confirm or decline. Once confirmed, pay the deposit from My stays.</Text>
           <Button title="See my stays" variant="secondary" className="mt-2 self-stretch" onPress={() => router.replace('/tourist/resorts/stays')} />
@@ -262,8 +291,8 @@ function StayRequest(props: {
   }
 
   return (
-    <View className="gap-4 px-6">
-      <Card className="gap-3">
+    <View className="gap-5">
+      <SectionCard Icon={CalendarDays} title="Dates" tone="accent" index={2}>
         <View className="flex-row gap-2">
           <StayDay label="Check-in" day={dayLabel(checkIn)} active={!choosingEnd} />
           <StayDay label="Check-out" day={dayLabel(checkOut)} active={choosingEnd} />
@@ -283,10 +312,9 @@ function StayRequest(props: {
           <Text weight="semibold">Guests <Text className="text-sm text-muted">(up to {room.capacity})</Text></Text>
           <Stepper label="guests" value={guests} min={1} max={room.capacity} onChange={props.setGuests} />
         </View>
-      </Card>
+      </SectionCard>
 
-      <Card className="gap-2">
-        <Label>Stay quote</Label>
+      <SectionCard Icon={Receipt} title="Stay quote" tone="success" index={3}>
         {quote === undefined ? <ActivityIndicator color={colors.primary} /> : quote === null ? (
           <Text className="text-sm text-danger">Choose between 1 and {MAX_NIGHTS} nights from today.</Text>
         ) : !quote.available ? (
@@ -310,16 +338,15 @@ function StayRequest(props: {
           </>
         )}
         {quote?.promotionUnavailable ? <Text className="text-sm text-danger">This promotion is unavailable. Remove it or choose another.</Text> : null}
-      </Card>
+      </SectionCard>
 
-      <Card className="gap-3">
-        <Text weight="bold">Contact for this booking</Text>
+      <SectionCard Icon={Phone} title="Contact for this booking" hint="Optional" tone="pink" index={4}>
         <Text className="text-xs text-muted">The property can use these to reach you about your stay. Left blank, your account phone is used.</Text>
         <Input accessibilityLabel="Phone number (optional)" placeholder="Phone number (optional)" keyboardType="phone-pad" maxLength={40} value={phone} onChangeText={setPhone} />
         <Input accessibilityLabel="Facebook or Messenger link (optional)" placeholder="https://facebook.com/... (optional)" autoCapitalize="none" keyboardType="url" maxLength={500} value={facebook} onChangeText={setFacebook} />
-      </Card>
+      </SectionCard>
 
-      <ErrorText>{error}</ErrorText>
+      {error ? <InfoNote tone="error">{error}</InfoNote> : null}
       <Button
         title={quote?.available ? `Request this room · ${pesoExact(quote.total)}` : 'Request this room'}
         disabled={!quote?.available || quote.promotionUnavailable}
@@ -337,38 +364,32 @@ function Inquiry({ r }: { r: Resort }) {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const why = r.tier === 'pending' ? 'This resort’s business permit is still in process, so it cannot take online bookings yet.' : 'This resort has no business permit on file, so it cannot take online bookings.';
+  const why = r.tier === 'pending' ? 'This stay’s business permit is still in process, so it cannot take online bookings yet.' : 'This stay has no business permit on file, so it cannot take online bookings.';
 
   if (!r.canInquire) {
     return (
-      <View className="px-6">
-        <Card className="gap-2">
-          <Label>Not on Kadao yet</Label>
-          <Text className="text-sm text-muted">{why} It has no account on Kadao either, so messages cannot reach it here. Contact the resort directly.</Text>
-        </Card>
-      </View>
+      <InfoNote tone="warning">{`${why} It has no account on Kadao either, so messages cannot reach it here. Contact the stay directly.`}</InfoNote>
     );
   }
   if (sent) {
     return (
-      <View className="px-6">
-        <Card className="items-center gap-2">
-          <CheckCircle2 size={36} color={colors.success} />
+      <Card className="items-center gap-2">
+          <View className="h-16 w-16 items-center justify-center rounded-full bg-success-soft">
+            <Icon as={CheckCircle2} className="h-8 w-8 text-success" />
+          </View>
           <Text weight="bold" className="text-lg">Inquiry sent</Text>
-          <Text className="text-center text-sm text-muted">The resort will reply to you. You can see it in My stays.</Text>
+          <Text className="text-center text-sm text-muted">The stay will reply to you. You can see it in My stays.</Text>
           <Button title="See my stays" variant="secondary" className="mt-2 self-stretch" onPress={() => router.replace('/tourist/resorts/stays')} />
-        </Card>
-      </View>
+      </Card>
     );
   }
   return (
-    <View className="gap-3 px-6">
-      <Card className="gap-3">
-        <Label>Send an inquiry</Label>
-        <Text className="text-xs text-muted">{why}</Text>
+    <View className="gap-3">
+      <SectionCard Icon={MessageCircle} title="Send an inquiry" index={1}>
+        <InfoNote tone="warning">{why}</InfoNote>
         <Input multiline maxLength={500} value={message} onChangeText={setMessage} placeholder="Dates, number of guests, questions…" accessibilityLabel="Inquiry message" />
-      </Card>
-      <ErrorText>{error}</ErrorText>
+      </SectionCard>
+      {error ? <InfoNote tone="error">{error}</InfoNote> : null}
       <Button title="Send inquiry" disabled={!message.trim()} loading={busy} onPress={() => {
         setBusy(true);
         setError(null);
@@ -384,10 +405,9 @@ function Reviews({ resortId }: { resortId: Id<'resorts'> }) {
   const { results, status, loadMore } = usePaginatedQuery(api.resorts.approvedReviewPage, { resortId }, { initialNumItems: 5 });
   if (status === 'LoadingFirstPage' || results.length === 0) return null;
   return (
-    <View className="gap-3 px-6">
-      <Label>Guest reviews</Label>
+    <SectionCard Icon={MessageSquareQuote} title="Guest reviews" tone="accent">
       {results.map((rv) => (
-        <Card key={rv.id} className="gap-2">
+        <View key={rv.id} className="gap-2 rounded-input bg-cream p-3">
           <View className="flex-row items-center gap-1">
             {Array.from({ length: 5 }, (_, i) => <Star key={i} size={14} color={colors.star} fill={i < rv.rating ? colors.star : 'transparent'} />)}
             <Text className="ml-2 text-xs text-muted">{dayLabel(new Date(rv.createdAt + 8 * 3_600_000).toISOString().slice(0, 10))}</Text>
@@ -399,15 +419,15 @@ function Reviews({ resortId }: { resortId: Id<'resorts'> }) {
             </ScrollView>
           ) : null}
           {rv.reply ? (
-            <View className="flex-row gap-2 rounded-xl bg-cream p-3">
+            <View className="flex-row gap-2 rounded-xl bg-white p-3">
               <MessageSquareQuote size={14} color={colors.muted} />
               <Text className="flex-1 text-xs">Reply from the resort: {rv.reply}</Text>
             </View>
           ) : null}
-        </Card>
+        </View>
       ))}
       {status === 'CanLoadMore' || status === 'LoadingMore' ? <Button title="More reviews" variant="outline" loading={status === 'LoadingMore'} onPress={() => loadMore(5)} /> : null}
-    </View>
+    </SectionCard>
   );
 }
 

@@ -8,7 +8,7 @@ import { Banknote, Clock, MapPin, Power, ShieldCheck } from 'lucide-react-native
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
-import { Avatar, Badge, Button, Card, Chip, ErrorText, Input, Label, Loading, RatingPill, Screen, Text } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, ErrorText, Input, Label, LargeTitleScreen, Loading, RatingPill, Screen, StatHero, Text } from '@/components/ui';
 import { ContactButtons } from '@/features/booking/contact-buttons';
 import { TripMap } from '@/features/booking/trip-map';
 import { useSession } from '@/lib/auth';
@@ -162,15 +162,15 @@ function DriverHome() {
   const { driver, trip } = home;
 
   return (
-    <Screen>
+    <LargeTitleScreen title={t('Duty')}>
       {papersNotice(home.papers, lang) ? (
-        <View className={`mx-6 mt-6 rounded-2xl p-4 ${papersNotice(home.papers, lang)!.urgent ? 'bg-danger-soft' : 'bg-warning-soft'}`}>
+        <View className={`mx-6 mb-4 rounded-2xl p-4 ${papersNotice(home.papers, lang)!.urgent ? 'bg-danger-soft' : 'bg-warning-soft'}`}>
           <Text weight="semibold" className={papersNotice(home.papers, lang)!.urgent ? 'text-danger' : ''}>{papersNotice(home.papers, lang)!.text}</Text>
         </View>
       ) : null}
 
-      <View className="flex-row items-center gap-4 px-6 pt-6">
-        <Avatar name={driver.name} photoUrl={details?.photoUrl} size={56} />
+      <View className="mx-6 mt-2 flex-row items-center gap-3 rounded-card border border-line bg-white p-4">
+        <Avatar name={driver.name} photoUrl={details?.photoUrl} size={48} />
         <View className="flex-1 gap-1">
           <Text weight="extrabold" className="text-xl">
             {driver.name}
@@ -185,7 +185,7 @@ function DriverHome() {
         </View>
       </View>
 
-      <View className="mt-6 gap-4 px-6">
+      <View className="mt-4 gap-4 px-6">
         <ErrorText>{error}</ErrorText>
         <WaitingNote owner={me} />
 
@@ -266,7 +266,7 @@ function DriverHome() {
           </Card>
         ) : (
           <Card className="gap-3">
-            <Label>{t('Current status')}</Label>
+            <Label>{t('Duty status')}</Label>
             <View className="flex-row items-center gap-3">
               <View className={home.checkedIn ? 'h-3 w-3 rounded-full bg-success' : 'h-3 w-3 rounded-full bg-faint'} />
               <Text weight="extrabold" className="text-xl">
@@ -311,19 +311,15 @@ function DriverHome() {
           </Card>
         ) : null}
 
-        <Card className="gap-3">
-          <Label>{t('Today')}</Label>
-          <View className="flex-row gap-3">
-            <Stat label={t('Trips')} value={String(home.today.trips)} />
-            <Stat label={t('Cash fares')} value={peso(home.today.cashFares)} />
-            <Stat label={t('Your pay')} value={peso(home.today.feeShare)} />
-          </View>
-          <Text className="text-xs text-muted">{t('Kadao pays what it owes you every Monday for the week before.')}</Text>
-          <Button title={t('Earnings and pay')} variant="outline" icon={<Banknote size={18} color={colors.ink} />} onPress={() => router.navigate('/driver/earnings')} />
-        </Card>
+        <StatHero label={t('Your pay today')} value={pesoExact(home.today.feeShare)} Icon={Banknote} stats={[
+          { label: t('Trips completed'), value: String(home.today.trips) },
+          { label: t('Cash collected'), value: peso(home.today.cashFares) },
+        ]} />
+        <Text className="text-xs text-muted">{t('Kadao pays what it owes you every Monday for the week before.')}</Text>
+        <Button title={t('Earnings and pay')} variant="outline" icon={<Banknote size={18} color={colors.ink} />} onPress={() => router.navigate('/driver/earnings')} />
 
       </View>
-    </Screen>
+    </LargeTitleScreen>
   );
 }
 

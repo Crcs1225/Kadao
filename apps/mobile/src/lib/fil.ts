@@ -735,4 +735,13 @@ export const FIL: Record<string, string> = {
   "About {min} min to pickup": "Mga {min} min bago ang sundo",
   "About {min} min to drop-off": "Mga {min} min bago ang babaan",
   "About {min} min to you": "Mga {min} min bago makarating sa iyo",
+  "Duty": "Duty",
+  "Duty status": "Status ng duty",
+  "Your pay today": "Kita mo ngayong araw",
+  "Trips completed": "Natapos na biyahe",
+  "Cash collected": "Nakolektang cash",
+  "Now": "Ngayon",
+  "Past": "Nakaraan",
+  "Up next": "Susunod",
+  "Nothing here right now.": "Wala pa rito sa ngayon.",
 };
