@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { ChatButton } from '@/features/chat/chat-button';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
@@ -188,6 +189,7 @@ function Chip({ Glyph, text }: { Glyph: typeof Users; text: string }) {
 }
 
 function ConfirmedStays({ today }: { today: string }) {
+  const money = useMoneyConfirmation();
   const page = usePaginatedQuery(api.resorts.confirmedStayPage, {}, { initialNumItems: 15 });
   const completeStay = useMutation(api.resorts.completeStay);
   const requestPickup = useMutation(api.resorts.requestPickup);
@@ -227,7 +229,11 @@ function ConfirmedStays({ today }: { today: string }) {
                   textClassName="text-sm"
                   loading={busy === `c${s._id}`}
                   icon={<Icon as={CheckCircle2} size="sm" className="text-ink" />}
-                  onPress={() => act(`c${s._id}`, () => completeStay({ resortBookingId: s._id }), 'Stay completed')}
+                  onPress={() => money.confirm({
+                    title: 'Complete this stay?',
+                    message: 'Kadao will release any held deposit to your resort.',
+                    confirmLabel: 'Complete stay',
+                  }, () => act(`c${s._id}`, () => completeStay({ resortBookingId: s._id }), 'Stay completed'))}
                 />
               ) : s.pickupStatus ? (
                 <Badge label={PICKUP_STATUS[s.pickupStatus] ?? s.pickupStatus} />
@@ -239,7 +245,11 @@ function ConfirmedStays({ today }: { today: string }) {
                   textClassName="text-sm"
                   loading={busy === `p${s._id}`}
                   icon={<Icon as={Car} size="sm" className="text-ink" />}
-                  onPress={() => act(`p${s._id}`, () => requestPickup({ resortBookingId: s._id }), 'Pick-up requested')}
+                  onPress={() => money.confirm({
+                    title: 'Book this guest’s pickup?',
+                    message: 'Kadao will bill your resort for the private ride after it is completed and pay the driver. Your guest does not pay the driver.',
+                    confirmLabel: 'Book pickup',
+                  }, () => act(`p${s._id}`, () => requestPickup({ resortBookingId: s._id }), 'Pick-up requested'))}
                 />
               ) : null}
             </Box>
@@ -247,6 +257,7 @@ function ConfirmedStays({ today }: { today: string }) {
         );
       })}
       {page.status === 'CanLoadMore' ? <Button title="Show older stays" variant="ghost" onPress={() => page.loadMore(15)} /> : null}
+      {money.dialog}
     </SectionCard>
   );
 }

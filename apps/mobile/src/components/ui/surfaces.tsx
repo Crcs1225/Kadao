@@ -204,7 +204,7 @@ export function DetailScreen({
         <GlassCard intensity={60} className="rounded-none border-0 border-b border-line">
           <Box className="flex-row items-center gap-3 px-6 pb-3" style={{ paddingTop: insets.top + 8 }}>
             <GlassBackButton onPress={hero.onBack} />
-            <Text weight="bold" numberOfLines={1} className="flex-1 text-lg">
+            <Text weight="extrabold" accessibilityRole="header" numberOfLines={2} className="min-w-0 flex-1 text-xl leading-6">
               {hero.title}
             </Text>
           </Box>

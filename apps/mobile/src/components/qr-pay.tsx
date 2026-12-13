@@ -8,8 +8,10 @@ import { Check, Clock, ImageUp, QrCode, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { Button, Card, ErrorText, Input, Label, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { useDemoPayments } from '@/lib/session';
 import { pickupTimeLabel } from '@/lib/time';
 
@@ -52,6 +54,9 @@ const MAX_PROOF = 5 * 1024 * 1024;
  * amount shown, then send the wallet's reference number. An admin confirms it; the screen updates by itself.
  */
 export function QrPay({ subject, amount }: { subject: QrSubject; amount: number }) {
+  const t = useT();
+  const confirmation = useMoneyConfirmation();
+  const [reviewedPayment, setReviewedPayment] = useState<string>();
   const accounts = useQuery(api.manualPayments.options, {});
   const latest = useQuery(api.manualPayments.forSubject, { subject });
   const submit = useMutation(api.manualPayments.submit);
@@ -79,6 +84,10 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
   }
 
   const account = accounts.find((a) => a.method === method) ?? accounts[0]!;
+  const reviewKey = JSON.stringify([subject.kind, subject.id, amount, account.method, account.accountNumber, account.accountName, account.qrUrl]);
+  const recipient = t('Send {amount} to {name} ({number}) through {method}.', {
+    amount: pesoExact(amount), name: account.accountName, number: account.accountNumber, method: account.name,
+  });
 
   async function pickProof() {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
@@ -139,7 +148,8 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
                 key={a.method}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: account.method === a.method }}
-                onPress={() => setMethod(a.method)}
+                disabled={sending}
+                onPress={() => { if (a.method !== account.method) { setMethod(a.method); setReviewedPayment(undefined); setReference(''); setProof(null); } }}
                 className={`flex-1 flex-row items-center gap-2 rounded-2xl border bg-white p-3 ${account.method === a.method ? 'border-primary' : 'border-line'}`}>
                 <Text weight="bold" className="flex-1">{a.name}</Text>
                 {account.method === a.method ? <Check size={16} color={colors.primary} /> : null}
@@ -149,29 +159,51 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
         </View>
       ) : null}
 
-      <Card className="items-center gap-3 bg-cream">
-        {account.qrUrl ? (
-          <Image source={{ uri: account.qrUrl }} accessibilityLabel={`Kadao ${account.name} QR code`} style={{ width: 200, height: 200, borderRadius: 16, backgroundColor: '#fff' }} contentFit="contain" />
-        ) : (
-          <View className="h-48 w-48 items-center justify-center rounded-2xl bg-white"><QrCode size={48} color={colors.muted} /></View>
-        )}
-        <View className="gap-1 self-stretch">
-          <Text className="text-sm">1. Open {account.name} and scan this QR (save a screenshot of it first if you pay on this phone), or send to {account.accountNumber} ({account.accountName}).</Text>
-          <Text className="text-sm">2. Send exactly <Text weight="bold">{pesoExact(amount)}</Text>.</Text>
-          <Text className="text-sm">3. Copy the reference number from the receipt and enter it below.</Text>
-        </View>
-      </Card>
+      {reviewedPayment !== reviewKey ? (
+        <Button title={t('Review QR payment')} icon={<QrCode size={18} color={colors.white} />} onPress={() => {
+          confirmation.confirm({
+            title: t('Check the payment recipient'),
+            message: recipient,
+            confirmLabel: t('Show payment details'),
+          }, () => setReviewedPayment(reviewKey));
+        }} />
+      ) : (
+        <>
+          <Card className="items-center gap-3 bg-cream">
+            {account.qrUrl ? (
+              <Image source={{ uri: account.qrUrl }} accessibilityLabel={`Kadao ${account.name} QR code`} style={{ width: 200, height: 200, borderRadius: 16, backgroundColor: '#fff' }} contentFit="contain" />
+            ) : (
+              <View className="h-48 w-48 items-center justify-center rounded-2xl bg-white"><QrCode size={48} color={colors.muted} /></View>
+            )}
+            <View className="gap-1 self-stretch">
+              <Text className="text-sm">1. Open {account.name} and scan this QR (save a screenshot of it first if you pay on this phone), or send to {account.accountNumber} ({account.accountName}).</Text>
+              <Text className="text-sm">2. Send exactly <Text weight="bold">{pesoExact(amount)}</Text>.</Text>
+              <Text className="text-sm">3. Copy the reference number from the receipt and enter it below.</Text>
+            </View>
+          </Card>
 
-      <Input placeholder="e.g. 5012 345 678901" value={reference} onChangeText={setReference} maxLength={40} autoCapitalize="characters" autoCorrect={false} accessibilityLabel={`${account.name} reference number`} />
-      <View className="flex-row items-center gap-3">
-        <Pressable onPress={() => void pickProof()} className="flex-row items-center gap-2 rounded-full border border-line bg-white px-4 py-2 active:opacity-80">
-          <ImageUp size={16} color={colors.ink} />
-          <Text weight="semibold" className="text-sm">{proof ? 'Screenshot added' : 'Add a screenshot (optional)'}</Text>
-        </Pressable>
-        {proof ? <Text className="text-sm text-muted underline" onPress={() => setProof(null)}>Remove</Text> : null}
-      </View>
-      <ErrorText>{error}</ErrorText>
-      <Button title={`I paid ${pesoExact(amount)}: send for confirmation`} loading={sending} disabled={reference.trim().length < 6} onPress={() => void send()} />
+          <Input placeholder="e.g. 5012 345 678901" value={reference} onChangeText={setReference} maxLength={40} autoCapitalize="characters" autoCorrect={false} accessibilityLabel={`${account.name} reference number`} />
+          <View className="flex-row items-center gap-3">
+            <Pressable onPress={() => void pickProof()} className="flex-row items-center gap-2 rounded-full border border-line bg-white px-4 py-2 active:opacity-80">
+              <ImageUp size={16} color={colors.ink} />
+              <Text weight="semibold" className="text-sm">{proof ? 'Screenshot added' : 'Add a screenshot (optional)'}</Text>
+            </Pressable>
+            {proof ? <Text className="text-sm text-muted underline" onPress={() => setProof(null)}>Remove</Text> : null}
+          </View>
+          <ErrorText>{error}</ErrorText>
+          <Button title={`I paid ${pesoExact(amount)}: send for confirmation`} loading={sending} disabled={reference.trim().length < 6} onPress={() => {
+            if (reference.trim().length < 6 || sending) return;
+            confirmation.confirm({
+              title: t('Submit payment for review?'),
+              message: t('Confirm you sent {amount} to {name} through {method}. Kadao will check reference {reference}.', {
+                amount: pesoExact(amount), name: account.accountName, method: account.name, reference: reference.trim(),
+              }),
+              confirmLabel: t('Send for review'),
+            }, () => { void send(); });
+          }} />
+        </>
+      )}
+      {confirmation.dialog}
     </View>
   );
 }

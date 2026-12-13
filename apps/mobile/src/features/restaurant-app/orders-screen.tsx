@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { ChatButton } from '@/features/chat/chat-button';
 import { canCloseOrder, canRecordNoShow, canStartCooking } from '@kadao/core';
@@ -61,6 +62,7 @@ function OrderCard({ order, riders, rules, now }: {
   rules: FunctionReturnType<typeof api.restaurantOrders.kitchenRules> | undefined;
 }) {
   const respond = useMutation(api.restaurantOrders.respond);
+  const money = useMoneyConfirmation();
   const advance = useMutation(api.restaurantOrders.advance);
   const complete = useMutation(api.restaurantOrders.complete);
   const { busy, error, run } = useOwnerAction();
@@ -90,7 +92,11 @@ function OrderCard({ order, riders, rules, now }: {
         declining ? (
           <>
             <Input accessibilityLabel="Reason for declining" placeholder="Reason for declining" value={reason} onChangeText={setReason} maxLength={300} />
-            <Button title="Decline and refund" loading={busy === 'decline'} disabled={reason.trim().length < 3} onPress={() => void run('decline', () => respond({ orderId: order._id, accept: false, reason }))} />
+            <Button title="Decline and refund" loading={busy === 'decline'} disabled={reason.trim().length < 3} onPress={() => money.confirm({
+              title: 'Decline and refund this order?',
+              message: `Kadao will return the original ${pesoExact(order.quote.total)} payment to the customer through their original payment method and Kadao credit, as applicable.`,
+              confirmLabel: 'Decline and refund',
+            }, () => { void run('decline', () => respond({ orderId: order._id, accept: false, reason })); })} />
             <Button title="Back to order" variant="ghost" disabled={busy !== null} onPress={() => setDeclining(false)} />
           </>
         ) : (
@@ -118,15 +124,20 @@ function OrderCard({ order, riders, rules, now }: {
       ) : null}
       {canCloseOrder(order.status, 'served', order.fulfillment) ? (
         <Button title={order.fulfillment === 'delivery' ? 'Mark delivered' : order.fulfillment === 'pickup' ? 'Mark collected' : 'Mark served'} loading={busy === 'served'} disabled={!rules || busy !== null}
-          onPress={() => void run('served', () => complete({ orderId: order._id, outcome: 'served' }))} />
+          onPress={() => money.confirm({
+            title: 'Complete this order?',
+            message: `Kadao will release the restaurant’s share of the ${pesoExact(order.quote.total)} order payment.`,
+            confirmLabel: 'Complete order',
+          }, () => { void run('served', () => complete({ orderId: order._id, outcome: 'served' })); })} />
       ) : null}
       {canCloseOrder(order.status, 'no_show', order.fulfillment) ? (
         <Button title="Mark no-show" variant="outline" loading={busy === 'no_show'} disabled={busy !== null || !canNoShow}
           onPress={() => setConfirmNoShow(true)} />
       ) : null}
-      <ConfirmDialog open={confirmNoShow} title="Mark order as a no-show?" message="The meal stays paid." confirmLabel="Mark no-show" tone="danger"
+      <ConfirmDialog open={confirmNoShow} title="Mark order as a no-show?" message="Kadao releases the restaurant’s share. The customer does not receive a refund." confirmLabel="Mark no-show" tone="danger"
         loading={busy === 'no_show'} onClose={() => setConfirmNoShow(false)}
         onConfirm={() => void run('no_show', () => complete({ orderId: order._id, outcome: 'no_show' })).then(() => setConfirmNoShow(false))} />
+      {money.dialog}
     </SectionCard>
   );
 }

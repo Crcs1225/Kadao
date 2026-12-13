@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { CLAIM_REASON_LABEL, CLAIM_REASONS, MAX_CLAIM_PHOTOS, parsePesos, type ClaimReason } from '@kadao/core';
@@ -44,6 +45,7 @@ export function OrderClaim({ orderId }: { orderId: Id<'restaurantOrders'> }) {
 }
 
 function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurantOrders'>; itemsTotal: number; fileUntil: number }) {
+  const money = useMoneyConfirmation();
   const file = useMutation(api.restaurantClaims.file);
   const uploadMedia = useAction(api.media.upload);
   const [open, setOpen] = useState(false);
@@ -103,7 +105,15 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurant
       </Box>
       {photos.length < MAX_CLAIM_PHOTOS ? <Button title="Add photos (receipt, dish)" variant="outline" icon={<ImagePlus size={18} color={colors.ink} />} onPress={() => void pick()} /> : null}
       <ErrorText>{error}</ErrorText>
-      <Button title="Send to the restaurant" loading={busy} disabled={!valid} onPress={() => void send()} />
+      <Button title="Send to the restaurant" loading={busy} disabled={!valid} onPress={() => {
+        if (!valid || centavos === null) return;
+        money.confirm({
+          title: 'Send refund claim?',
+          message: `You are asking the restaurant to return ${pesoExact(centavos)}. If approved in Kadao, the refund goes back to how you paid.`,
+          confirmLabel: 'Send refund claim',
+        }, () => { void send(); });
+      }} />
+      {money.dialog}
       <Button title="Cancel" variant="ghost" disabled={busy} onPress={() => setOpen(false)} />
     </Card>
   );
@@ -113,6 +123,7 @@ type Claim = NonNullable<NonNullable<ReturnType<typeof useQuery<typeof api.resta
 
 function ClaimStatus({ claim: c, now }: { claim: Claim; now: number }) {
   const confirm = useMutation(api.restaurantClaims.confirmInPerson);
+  const money = useMoneyConfirmation();
   const escalate = useMutation(api.restaurantClaims.escalate);
   const [note, setNote] = useState('');
   const [escalating, setEscalating] = useState(false);
@@ -144,7 +155,12 @@ function ClaimStatus({ claim: c, now }: { claim: Claim; now: number }) {
       {c.refunded ? <Text weight="semibold" className="text-sm text-success">{`${pesoExact(c.refunded.amount)} goes back to your ${c.paidWith ?? 'payment method'}.`}</Text> : null}
       {c.decision ? <Text className="text-sm">{`Kadao's decision: ${c.decision.note}`}</Text> : null}
       <ErrorText>{error}</ErrorText>
-      {c.status === 'in_person' ? <Button title="Yes, I got the money back" loading={busy} onPress={() => act(() => confirm({ claimId: c._id }))} /> : null}
+      {c.status === 'in_person' ? <Button title="Yes, I got the money back" loading={busy} onPress={() => money.confirm({
+        title: 'Confirm you received the refund?',
+        message: `Only confirm if ${c.restaurant.name} already gave you the refund. Confirming closes the claim.`,
+        confirmLabel: 'Confirm refund received',
+      }, () => act(() => confirm({ claimId: c._id })))} /> : null}
+      {money.dialog}
       {canEscalate ? (escalating ? (
         <Box className="gap-2">
           <Input placeholder="Tell Kadao what happened" value={note} onChangeText={setNote} maxLength={1000} multiline accessibilityLabel="Note for Kadao" />

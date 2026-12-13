@@ -3,7 +3,13 @@ import { paginationOptsValidator } from "convex/server";
 import { rankResorts, verificationTier, routeTrip } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
-import { query, type QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { internal } from "./_generated/api";
+import { action, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
+import { audit } from "./lib/audit";
+import { requirePermission } from "./lib/auth";
+import { withStayPhotos } from "./lib/stays";
+import { spotForCompletedRide } from "./lib/spotPhotos";
 import { ridePlaces } from "./lib/rideRoutes";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
@@ -66,7 +72,11 @@ export const spot = query({
       .withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id).eq("slug", args.slug))
       .unique();
     if (!row) throw new ConvexError({ code: "spot_not_found", slug: args.slug });
-    return row;
+    const approved = await ctx.db.query("spotPhotos").withIndex("by_destinationId_and_status", (q) =>
+      q.eq("destinationId", row._id).eq("status", "approved")).order("desc").take(12);
+    const visitorPhotos = (await Promise.all(approved.map((photo) => photo.photoId ? ctx.storage.getUrl(photo.photoId) : null)))
+      .filter((url): url is string => url !== null);
+    return { ...row, visitorPhotos };
   },
 });
 
@@ -142,5 +152,101 @@ export const resorts = query({
       .withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
       .take(30);
     return rankResorts(await Promise.all(docs.map((resort) => presentResort(ctx, resort, args.onDate))));
+  },
+});
+
+async function spotPhotoAccess(ctx: QueryCtx, bookingId: Id<"bookings">) {
+  const me = await requirePermission(ctx, "booking:review");
+  const booking = await ctx.db.get("bookings", bookingId);
+  if (!booking || booking.touristId !== me._id || booking.tenantId !== me.tenantId) {
+    throw new ConvexError({ code: "spot_photo_unavailable" });
+  }
+  const spot = await spotForCompletedRide(ctx, booking);
+  if (!spot) throw new ConvexError({ code: "spot_photo_unavailable" });
+  const existing = await ctx.db.query("spotPhotos").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).unique();
+  if (existing) throw new ConvexError({ code: "spot_photo_already_submitted" });
+  return { me, spot };
+}
+
+export const checkSpotPhotoAccess = internalQuery({
+  args: { bookingId: v.id("bookings") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    await spotPhotoAccess(ctx, bookingId);
+    return null;
+  },
+});
+
+export const saveSpotPhoto = internalMutation({
+  args: { bookingId: v.id("bookings"), photoId: v.id("_storage") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId, photoId }) => {
+    const { me, spot } = await spotPhotoAccess(ctx, bookingId);
+    await ctx.db.insert("spotPhotos", {
+      tenantId: me.tenantId, destinationId: spot._id, bookingId, authorId: me._id, photoId, status: "pending",
+    });
+    return null;
+  },
+});
+
+export const submitSpotPhoto = action({
+  args: { bookingId: v.id("bookings"), bytes: v.bytes(), mime: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { bookingId, bytes, mime }): Promise<null> => {
+    await ctx.runQuery(internal.catalog.checkSpotPhotoAccess, { bookingId });
+    return withStayPhotos(ctx, [{ bytes, mime }], 1, ([photoId]) =>
+      ctx.runMutation(internal.catalog.saveSpotPhoto, { bookingId, photoId: photoId! }));
+  },
+});
+
+export const removeSpotPhoto = mutation({
+  args: { bookingId: v.id("bookings") },
+  returns: v.null(),
+  handler: async (ctx, { bookingId }) => {
+    const me = await requirePermission(ctx, "booking:review");
+    const photo = await ctx.db.query("spotPhotos").withIndex("by_bookingId", (q) => q.eq("bookingId", bookingId)).unique();
+    if (!photo || photo.authorId !== me._id || photo.tenantId !== me.tenantId) throw new ConvexError({ code: "spot_photo_unavailable" });
+    if (photo.photoId) await ctx.storage.delete(photo.photoId);
+    await ctx.db.delete("spotPhotos", photo._id);
+    return null;
+  },
+});
+
+export const spotPhotoQueue = query({
+  args: {},
+  handler: async (ctx) => {
+    const { tenantId } = await requirePermission(ctx, "verification:manage");
+    const rows = await ctx.db.query("spotPhotos").withIndex("by_tenantId_and_status", (q) =>
+      q.eq("tenantId", tenantId).eq("status", "pending")).take(24);
+    return Promise.all(rows.map(async (row) => ({
+      id: row._id,
+      spot: (await ctx.db.get("destinations", row.destinationId))?.name ?? "Place removed",
+      url: row.photoId ? await ctx.storage.getUrl(row.photoId) : null,
+    })));
+  },
+});
+
+export const moderateSpotPhoto = mutation({
+  args: { id: v.id("spotPhotos"), approve: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { id, approve }) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const row = await ctx.db.get("spotPhotos", id);
+    if (!row || row.tenantId !== me.tenantId || row.status !== "pending" || !row.photoId) {
+      throw new ConvexError({ code: "spot_photo_unavailable" });
+    }
+    if (approve) {
+      const spot = await ctx.db.get("destinations", row.destinationId);
+      if (!spot || spot.tenantId !== me.tenantId) throw new ConvexError({ code: "spot_not_found" });
+      await ctx.db.patch("spotPhotos", id, { status: "approved" });
+    } else {
+      await ctx.storage.delete(row.photoId);
+      await ctx.db.patch("spotPhotos", id, { status: "rejected", photoId: undefined });
+    }
+    await audit(ctx, {
+      tenantId: me.tenantId, actorId: me._id, action: approve ? "spot_photo.approved" : "spot_photo.rejected",
+      entity: "spotPhotos", entityId: id,
+    });
+    return null;
   },
 });

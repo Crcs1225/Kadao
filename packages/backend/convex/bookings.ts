@@ -27,6 +27,7 @@ import { notifyActiveRoles } from "./lib/notify";
 import { driverToReport, REPORT_CATEGORIES } from "./safety";
 import { requireInTown } from "./lib/town";
 import { routeView } from "./lib/routes";
+import { bookingSpotPhoto } from "./lib/spotPhotos";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
   const me = await requireProfile(ctx);
@@ -648,6 +649,7 @@ export const get = query({
       .withIndex("by_bookingId_and_status", (q) => q.eq("bookingId", booking._id).eq("status", "paid"))
       .first();
     return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null, returnLeg: returnLeg ? await present(ctx, returnLeg) : null,
+      spotPhoto: await bookingSpotPhoto(ctx, booking),
       /** A driver served (or let down) this booking and the tourist has not reported it yet. */
       canReport: report === null && (await driverToReport(ctx, booking)) !== null,
       myReport: report ? { category: report.category, categoryLabel: REPORT_CATEGORIES[report.category as keyof typeof REPORT_CATEGORIES]?.label ?? report.category, status: report.status, reply: report.reply ?? null, at: report._creationTime } : null };

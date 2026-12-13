@@ -69,6 +69,7 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
   icon,
+  stackActions = false,
 }: {
   open: boolean;
   title: string;
@@ -79,6 +80,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onClose: () => void;
   icon?: ReactNode;
+  stackActions?: boolean;
 }) {
   return (
     <AlertDialog isOpen={open} onClose={onClose}>
@@ -91,9 +93,10 @@ export function ConfirmDialog({
           {title}
         </Text>
         {message ? <Text className="text-sm leading-5 text-muted">{message}</Text> : null}
-        <AlertDialogFooter>
-          <Button title="Cancel" variant="secondary" className="flex-1" onPress={onClose} />
-          <Button title={confirmLabel} variant={tone === 'danger' ? 'danger' : 'primary'} className="flex-1" loading={loading} onPress={onConfirm} />
+        <AlertDialogFooter className={stackActions ? 'flex-col-reverse items-stretch gap-2' : undefined}>
+          <Button title="Cancel" variant="secondary" className={stackActions ? undefined : 'flex-1'} onPress={onClose} />
+          <Button title={confirmLabel} variant={tone === 'danger' ? 'danger' : 'primary'}
+            className={stackActions ? undefined : 'flex-1'} loading={loading} onPress={onConfirm} />
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

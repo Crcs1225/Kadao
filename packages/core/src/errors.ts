@@ -309,6 +309,8 @@ const MESSAGES: Record<string, string> = {
   settings_schedule_changed: "The scheduled operations version has changed. Refresh and review its current status.",
   settings_version_not_found: "That settings version was not found.",
   settlement_amount_changed: "The amount owed changed (a trip finished meanwhile). Check the new amount and record again.",
+  spot_photo_unavailable: "You can share a photo after completing a ride to this place.",
+  spot_photo_already_submitted: "You already submitted a photo for this trip.",
   spot_not_found: "That place was not found.",
   stay_already_reviewed: "A review has already been submitted for this stay.",
   stay_cancellation_unavailable: "Contact the property to cancel this stay.",

@@ -36,6 +36,7 @@ import {
   Text,
   TextButton,
 } from '@/components/ui';
+import { SpotPhotoSubmission } from '@/features/places/spot-photo-submission';
 import { shareSos, SOS_FALLBACK_ERROR } from '@/features/safety/sos';
 import { ExtrasCard } from './extras-card';
 import { OvertimeCard } from '@/features/tours/overtime-card';
@@ -211,11 +212,11 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
           </>
         ) : null}
 
-        <MotionView entering={enterStep(2)}>
+        <MotionView entering={enterStep(2)} className="gap-2">
+          <Text className="text-sm text-muted">{booking.pickupAt != null ? pickupTimeLabel(booking.pickupAt) : t('Pickup now')}</Text>
           <TripPass
             from={booking.pickup}
             to={booking.destinationName}
-            when={booking.pickupAt != null ? pickupTimeLabel(booking.pickupAt) : t('Pickup now')}
             code={booking.tripCode}
             driver={booking.driver ? { name: booking.driver.name, vehicle: booking.driver.vehicleDescription, plate: booking.driver.plate } : null}
             back={
@@ -248,6 +249,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
         {booking.payment || booking.status === 'completed' ? (
           <ReceiptButton kind="booking" transactionId={bookingId} />
         ) : null}
+        {booking.spotPhoto ? <SpotPhotoSubmission bookingId={bookingId} spot={booking.spotPhoto} /> : null}
 
         {booking.status === 'accepted' && booking.driverLateAt !== null ? <LateDriverCard bookingId={bookingId} lateAt={booking.driverLateAt} /> : null}
 
@@ -304,9 +306,14 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
         tone="danger"
         icon={<Icon as={XCircle} size="xl" className="text-danger" />}
         title={charterCancel && !charterCancel.free ? t('Cancel this ride?') : 'Cancel this booking?'}
-        message={charterCancel && !charterCancel.free
-          ? t("{amount} is kept (your driver's part and Kadao's fee); the rest is refunded.", { amount: pesoExact(charterCancel.kept) })
-          : 'Anything you paid goes back to how you paid it, or to your Kadao credit if you chose that.'}
+        message={[
+          charterCancel && !charterCancel.free
+            ? t("{amount} is kept (your driver's part and Kadao's fee); the rest is refunded.", { amount: pesoExact(charterCancel.kept) })
+            : null,
+          refundToCredit || booking.payment?.method === 'credit'
+            ? t('Any eligible refund goes to your Kadao credit.')
+            : t('Any eligible refund goes back to your original payment method.'),
+        ].filter(Boolean).join(' ')}
         confirmLabel={charterCancel && !charterCancel.free ? t('Cancel ride') : 'Cancel booking'}
         loading={cancelling}
         onConfirm={() => void onCancel()}
@@ -399,9 +406,6 @@ function DriverPortrait({ driver }: { driver: { name: string; photoUrl: string |
     <Avatar name={driver.name} size={56} />
   );
 }
-
-/** Good news gets confetti. */
-const HAPPY = new Set(['confirmed', 'scheduled', 'accepted', 'in_progress', 'completed']);
 
 function StatusHero({ status }: { status: string }) {
   const t = useT();

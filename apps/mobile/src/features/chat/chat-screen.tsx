@@ -86,9 +86,8 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
   );
 
   return (
-    <Screen scroll={false} header={<Header title={chat.withName ?? 'Chat'} right={reportButton} />}>
+    <Screen scroll={false} header={<Header title={chat.withName ?? 'Chat'} subtitle={chat.title} right={reportButton} />}>
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
-        <Text className="-mt-2 px-6 pb-2 text-center text-xs text-muted" numberOfLines={1}>{chat.title}</Text>
         {reporting ? <ReportBox thread={thread} onDone={() => setReporting(false)} /> : null}
         <FlatList
           inverted

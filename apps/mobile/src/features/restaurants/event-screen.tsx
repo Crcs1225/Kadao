@@ -8,6 +8,7 @@ import { Linking } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
 import { DateCalendarField } from '@/components/date-calendar';
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { PayMethodChips, payMethodName, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 import { ReceiptButton } from '@/features/booking/receipt-button';
@@ -32,6 +33,7 @@ import {
   Text,
   TimePicker,
 } from '@/components/ui';
+import { useT } from '@/lib/i18n';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { clockLabel, manilaToday } from '@/lib/time';
@@ -132,6 +134,8 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
 type Event = NonNullable<ReturnType<typeof useQuery<typeof api.restaurantEvents.get>>>;
 
 function EventDeposit({ e }: { e: Event }) {
+  const t = useT();
+  const confirmation = useMoneyConfirmation();
   const pay = useKeyedMutation(api.restaurantEvents.payDeposit);
   const credit = useQuery(api.bookings.creditBalance, {}) ?? 0;
   const [method, setMethod] = useState<PayMethod>('gcash');
@@ -173,18 +177,23 @@ function EventDeposit({ e }: { e: Event }) {
         loading={busy || mode === 'loading'}
         disabled={mode === 'unavailable'}
         onPress={() => {
-          setBusy(true);
-          setError(null);
-          pay({ eventId: e._id, method })
-            .then(
-              (r) => {
-                if (r.status === 'failed') setError('The payment did not go through. Try again or use another method.');
-              },
-              (err: unknown) => setError(errorMessage(err)),
-            )
-            .finally(() => setBusy(false));
+          if (mode !== 'demo' && mode !== 'credit') return;
+          confirmation.checkout({ amount: toPay, credit: creditApplied, demo: mode === 'demo',
+            recipient: t('Kadao holds the deposit for {place} until the event is over.', { place: e.restaurant.name }) }, () => {
+            setBusy(true);
+            setError(null);
+            pay({ eventId: e._id, method })
+              .then(
+                (r) => {
+                  if (r.status === 'failed') setError('The payment did not go through. Try again or use another method.');
+                },
+                (err: unknown) => setError(errorMessage(err)),
+              )
+              .finally(() => setBusy(false));
+          });
         }}
       />}
+      {confirmation.dialog}
     </SectionCard>
   );
 }

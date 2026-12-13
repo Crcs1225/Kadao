@@ -88,7 +88,7 @@ function PaymentCard({ payment }: { payment: Payment }) {
       ) : null}
       {payment.status === 'submitted' ? (
         <VStack className="gap-2">
-          <InfoNote>Check the amount and reference in Kadao?s receiving wallet before confirming. A screenshot alone is insufficient.</InfoNote>
+          <InfoNote>Check the amount and reference in Kadao’s receiving wallet before confirming. A screenshot alone is insufficient.</InfoNote>
           <Input accessibilityLabel="Reason for rejecting or returning payment" placeholder="Reason for rejecting or returning" value={reason}
             onChangeText={setReason} maxLength={300} editable={!action.pending} />
           {(['confirm', 'reject', 'return'] as const).map((key) => (
@@ -100,9 +100,12 @@ function PaymentCard({ payment }: { payment: Payment }) {
       ) : null}
       <ErrorText>{action.error}</ErrorText>
       <ConfirmDialog open={!!selected} title={selected ? ACTIONS[selected] + '?' : ''} loading={action.pending}
-        message={selected === 'confirm' ? 'Confirm only if this exact amount and reference appear in Kadao?s receiving wallet.' :
-          selected === 'return' ? 'This starts a refund for money Kadao received. Staff still need to send it back.' :
-            'Choose this if the money did not arrive or does not match the submission.'}
+        message={selected ? [
+          `${pesoExact(payment.amount)} via ${payment.methodName}, reference ${payment.reference}.`,
+          selected === 'confirm' ? 'Confirm only if the amount and reference match money received in Kadao’s wallet.'
+            : selected === 'return' ? `This starts a refund to ${payment.customer?.name ?? 'the customer'} through their original payment method. Staff still need to send it back.`
+              : 'Reject if the payment did not arrive or the submission does not match the transfer.',
+        ].join('\n') : undefined}
         confirmLabel={selected ? ACTIONS[selected] : 'Continue'}
         tone={selected === 'confirm' ? 'primary' : 'danger'}
         onClose={() => { if (!action.pending) setSelected(undefined); }} onConfirm={() => void review()} />

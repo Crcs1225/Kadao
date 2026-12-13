@@ -5,8 +5,9 @@ import { ScrollView, type NativeScrollEvent, type NativeSyntheticEvent } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cn } from '@/lib/cn';
+import { useT } from '@/lib/i18n';
 
-import { Box, Icon, Pressable } from './gluestack';
+import { Box, HStack, Icon, Pressable, VStack } from './gluestack';
 import { enterStep, MotionView } from './motion';
 import { Text } from './text';
 
@@ -74,22 +75,29 @@ export function Screen({
   );
 }
 
-/** Minimal header: back button + title + optional right action. */
-export function Header({ title, titleContent, right, onBack }: { title: string; titleContent?: ReactNode; right?: ReactNode; onBack?: () => void }) {
+/** Secondary screen header with room for a long title and an optional action. */
+export function Header({ title, subtitle, right, onBack }: {
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+  onBack?: () => void;
+}) {
+  const t = useT();
   return (
-    <Box className="flex-row items-center justify-between px-6 pb-4 pt-4">
+    <HStack className="min-h-[76px] items-center gap-3 px-6 py-4">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Back"
+        accessibilityLabel={t('Back')}
         onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
-        className="h-11 w-11 items-center justify-center rounded-full border border-line bg-white shadow-soft data-[active=true]:scale-95">
+        className="h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-white shadow-soft data-[active=true]:scale-95">
         <Icon as={ChevronLeft} size="xl" className="text-ink" />
       </Pressable>
-      {titleContent ? <Box className="min-w-0 flex-1 pl-3">{titleContent}</Box> : (
-        <Text weight="bold" numberOfLines={1} className="flex-1 px-3 text-center text-lg">{title}</Text>
-      )}
-      {!titleContent || right ? <Box className="h-11 min-w-11 items-end justify-center">{right}</Box> : null}
-    </Box>
+      <VStack className="min-w-0 flex-1 gap-0.5">
+        <Text weight="extrabold" accessibilityRole="header" className="text-xl leading-6">{title}</Text>
+        {subtitle ? <Text className="text-sm text-muted">{subtitle}</Text> : null}
+      </VStack>
+      {right ? <Box className="max-w-[44%] shrink-0 items-end justify-center">{right}</Box> : null}
+    </HStack>
   );
 }
 

@@ -1,32 +1,41 @@
+import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from '@kadao/core';
-import { colors } from '@kadao/ui';
+import { DEFAULT_RATE_CARD, TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from '@kadao/core';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { CircleDot, Map as MapIcon, MapPin } from 'lucide-react-native';
-import { useRef, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
-import { Pressable, Box } from '@/components/ui/gluestack';
+import { ArrowLeftRight, ArrowRight, CalendarDays, CarFront, ChevronDown, ChevronRight, CircleDot, Clock3, Sun, Map as MapIcon, MapPin, ReceiptText, Route, UserRound, type LucideIcon } from 'lucide-react-native';
+import { useState } from 'react';
+import { Platform } from 'react-native';
+import { HStack, Icon, Pressable, Spinner, VStack } from '@/components/ui/gluestack';
 
-import { Button, Card, Chip, DayPicker, Header, Input, Label, Screen, SearchBar, SelectRow, Text } from '@/components/ui';
+import { DateCalendarField } from '@/components/date-calendar';
+import { Button, Chip, EmptyState, ErrorText, Header, Label, LabeledInput, ListSkeleton, OptionRow, Screen, SearchBar, SectionCard, SelectRow, Text, TextButton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
+import { useSubmit } from '@kadao/ui/use-submit';
 import { errorMessage, messageForCode, pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
-import { manilaAt, manilaToday } from '@/lib/time';
+import { clockLabel, manilaToday } from '@/lib/time';
 
 import { FareBreakdown } from './fare-breakdown';
 import { useT } from '@/lib/i18n';
 
-const TRIPS: { value: TripType; hint: string }[] = [
-  { value: 'one_way', hint: 'Pickup to drop-off' },
-  { value: 'two_way', hint: 'There and back, same driver' },
-  { value: 'half_day', hint: 'By the hours' },
-  { value: 'whole_day', hint: 'All day' },
+const TRIPS: { value: TripType; hint: string; Glyph: LucideIcon }[] = [
+  { value: 'one_way', hint: 'Pickup to drop-off', Glyph: ArrowRight },
+  { value: 'two_way', hint: 'There and back, same driver', Glyph: ArrowLeftRight },
+  { value: 'half_day', hint: 'By the hours', Glyph: Clock3 },
+  { value: 'whole_day', hint: 'All day', Glyph: Sun },
 ];
-const HOURS = Array.from({ length: 13 }, (_, i) => i + 6); // 6 AM to 6 PM
-const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? 'AM' : 'PM'}`;
+const PLACE_PAGE = 6;
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+const MANILA_CLOCK = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+const CLOCK_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const pad = (part: number) => String(part).padStart(2, '0');
+const rideTime = (day: string, time: string) => CLOCK_PATTERN.test(time) ? Date.parse(`${day}T${time}:00+08:00`) : NaN;
 
 /**
  * Book a private charter (decided 2026-12-07): a vehicle for you only at Kadao's set price per km,
@@ -37,24 +46,29 @@ const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? 'A
 export function BookRideScreen({ to: preselected, trip: presetTrip, route: routeParam }: { to?: string; trip?: TripType; route?: string }) {
   const t = useT();
   const { tenantSlug } = useTenant();
-  const [vehicle, setVehicle] = useState<VehicleType>('tricycle');
+  const [vehicleChoice, setVehicle] = useState<VehicleType | null>(null);
   const [trip, setTrip] = useState<TripType>(presetTrip && TRIPS.some((x) => x.value === presetTrip) ? presetTrip : 'one_way');
   const [fromId, setFrom] = useState('terminal');
   const [toId, setTo] = useState<string | null>(preselected ?? null);
-  const [picking, setPicking] = useState<'from' | 'to'>(presetTrip === 'half_day' || presetTrip === 'whole_day' ? 'from' : 'to');
-  const [day, setDay] = useState(0);
-  const [hour, setHour] = useState<number | null>(null);
-  const [returnHour, setReturnHour] = useState<number | null>(null);
+  const [picking, setPicking] = useState<'from' | 'to' | null>(null);
+  const [pickupDay, setPickupDay] = useState(manilaToday);
+  const [pickupTime, setPickupTime] = useState('');
+  const [returnTime, setReturnTime] = useState('');
+  const [activeTime, setActiveTime] = useState<'pickup' | 'return' | null>(null);
   const [placeQuery, setPlaceQuery] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const inFlight = useRef(false);
+  const [placeLimit, setPlaceLimit] = useState(PLACE_PAGE);
+  const submit = useSubmit(errorMessage);
   // The screen's own "now", captured once (renders must not read the clock).
   const [openedAt] = useState(() => Date.now());
 
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
   const canBook = launch?.services.rides === true && launch.settingsReady && (launch.faresReady || launch.demoPaymentsAvailable);
   const rates = useQuery(api.rideRates.current, canBook ? { tenantSlug } : 'skip');
+  const card = rates?.card;
+  const vehicleIsEnabled = (type: VehicleType) => card?.vehicles[type].enabled ?? type === 'tricycle';
+  const vehicle = vehicleChoice && vehicleIsEnabled(vehicleChoice)
+    ? vehicleChoice
+    : VEHICLE_TYPES.find(vehicleIsEnabled) ?? 'tricycle';
   const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
   const routes = useQuery(api.catalog.tours, canBook && routeParam ? { tenantSlug } : 'skip');
   const route = trip === 'half_day' || trip === 'whole_day' ? routes?.find((r) => r._id === routeParam) ?? null : null;
@@ -65,14 +79,19 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
   const quote = useQuery(api.rideRates.quote, canBook && validRoute ? { tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}) } : 'skip');
   const priced = quote && !('unavailable' in quote) ? quote : null;
 
-  const card = rates?.card;
-  const minLead = card?.minLeadMinutes ?? 120;
-  const dateOf = (d: number) => manilaToday(manilaAt(d, 12, openedAt));
-  const days = Array.from({ length: card?.bookAheadDays ?? 7 }, (_, i) => i);
-  const pickupAt = hour === null ? NaN : manilaAt(day, hour, openedAt);
-  const returnAt = returnHour === null ? NaN : manilaAt(day, returnHour, openedAt);
-  const timeProblem = hour === null ? t('Choose a pickup time.')
-    : pickupAt < openedAt + minLead * 60_000 ? t('Book at least {hours} h ahead.', { hours: Math.ceil(minLead / 60) })
+  const minLead = card?.minLeadMinutes ?? DEFAULT_RATE_CARD.minLeadMinutes;
+  const bookAheadDays = card?.bookAheadDays ?? DEFAULT_RATE_CARD.bookAheadDays;
+  const minPickupAt = openedAt + minLead * MINUTE;
+  const maxPickupAt = openedAt + bookAheadDays * DAY;
+  const firstDate = manilaToday(minPickupAt);
+  const lastDate = manilaToday(maxPickupAt);
+  const date = pickupDay < firstDate ? firstDate : pickupDay > lastDate ? lastDate : pickupDay;
+  const pickupAt = rideTime(date, pickupTime);
+  const returnAt = rideTime(date, returnTime);
+  const timeProblem = !pickupTime ? t('Choose a pickup time.')
+    : Number.isNaN(pickupAt) ? t('Enter a valid time in HH:MM format.')
+    : pickupAt < minPickupAt ? t('Book at least {minutes} minutes ahead.', { minutes: minLead })
+    : pickupAt > maxPickupAt ? t('Pick a time within {days} days.', { days: bookAheadDays })
     : trip === 'two_way' && (Number.isNaN(returnAt) || returnAt <= pickupAt) ? t('Choose a later time for the way back.')
     : null;
   // The driver calls or texts the tourist (decided 2026-12-08): ask for a mobile number if none is saved.
@@ -80,7 +99,7 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
   const needsPhone = details !== undefined && details !== null && !details.phone;
   const [phone, setPhone] = useState('');
   // Drivers the tourist rode with before: they may ask for one, who is asked first (decided 2026-12-08).
-  const pastDrivers = useQuery(api.bookings.pastDrivers, { vehicle });
+  const pastDrivers = useQuery(api.bookings.pastDrivers, canBook ? { vehicle } : 'skip');
   const [askFor, setAskFor] = useState<string | null>(null);
   const requested = pastDrivers?.find((d) => d.driverId === askFor);
   const savePhone = useMutation(api.me.setPhone);
@@ -88,12 +107,15 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
   const ready = !!priced && !timeProblem && phoneOk;
   const createCharter = useKeyedMutation(api.bookings.createCharter);
 
+  function choosePlace(field: 'from' | 'to' | null) {
+    setPlaceQuery('');
+    setPlaceLimit(PLACE_PAGE);
+    setPicking(field);
+  }
+
   async function book() {
-    if (!ready || !priced || !from || inFlight.current) return;
-    inFlight.current = true;
-    setError(null);
-    setSubmitting(true);
-    try {
+    if (!ready || !priced || !from) return;
+    await submit.run('book', async () => {
       if (needsPhone) await savePhone({ phone });
       const bookingId = await createCharter({
         vehicle, tripType: trip, from: from.id, ...(needsDropoff && to ? { to: to.id } : {}),
@@ -103,136 +125,219 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
         expected: { rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, total: priced.total },
       });
       router.push({ pathname: '/tourist/checkout/[bookingId]', params: { bookingId } });
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      inFlight.current = false;
-      setSubmitting(false);
-    }
+    });
   }
 
-  if (launch && !canBook) {
-    return (
-      <Screen header={<Header title={t('Book a private ride')} />}>
-        <Text className="px-6 pt-6 text-base text-muted">{t('Ride bookings are not open yet.')}</Text>
-      </Screen>
-    );
+  const title = t('Book a private ride');
+  const header = (
+    <VStack className="w-full max-w-[640px] self-center">
+      <Header title={title} />
+    </VStack>
+  );
+
+  if (!launch) return <Screen header={header} className="px-6"><ListSkeleton /></Screen>;
+  if (!canBook) {
+    return <Screen header={header}>
+      <EmptyState Icon={CarFront} title={t('Ride bookings are not open yet.')} />
+    </Screen>;
   }
 
   const unavailable = quote && 'unavailable' in quote ? messageForCode(quote.unavailable ?? '') : null;
+  const matchingPlaces = places?.filter((place) =>
+    (!needsDropoff || place.id !== (picking === 'from' ? toId : fromId)) &&
+    place.name.toLowerCase().includes(placeQuery.trim().toLowerCase()));
+
   return (
-    <Screen
-      header={<Header title={t("Book a private ride")} />}
-      footer={
-        <Box className="gap-2">
-          {error ?? unavailable ? <Text className="text-sm text-danger">{error ?? unavailable}</Text> : null}
-          {priced && timeProblem ? <Text className="text-sm text-muted">{timeProblem}</Text> : null}
-          <Button title={priced ? t('Book · {amount}', { amount: pesoExact(priced.total) }) : needsDropoff ? t('Choose where to') : t('Choose the pickup')} disabled={!ready} loading={submitting} onPress={() => void book()} />
-        </Box>
-      }>
-      <Box className="gap-6 px-6">
-        <Text className="text-sm text-muted">{t("A driver and vehicle for you only, at Kadao's set price. Pay online before the ride; your driver takes no other passengers.")}</Text>
+    <Screen header={header} footer={
+      <VStack className="w-full max-w-[592px] self-center gap-2">
+        <ErrorText>{submit.error ?? unavailable}</ErrorText>
+        {!validRoute ? <Text className="text-sm text-muted">{t(!from ? 'Choose the pickup' : 'Choose where to')}</Text> : null}
+        {priced && timeProblem ? <Text className="text-sm text-muted">{timeProblem}</Text> : null}
+        {priced ? (
+          <HStack className="flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <Text className="text-sm text-muted">{t('Total')}</Text>
+            <Text weight="extrabold" className="text-xl">{pesoExact(priced.total)}</Text>
+          </HStack>
+        ) : validRoute && quote === undefined ? (
+          <HStack accessibilityLiveRegion="polite" className="items-center gap-2">
+            <Spinner size="small" />
+            <Text className="text-sm text-muted">{t('Calculating fare...')}</Text>
+          </HStack>
+        ) : null}
+        <Button title={t('Continue to payment')} disabled={!ready} loading={submit.pending} onPress={() => void book()} />
+      </VStack>
+    }>
+      <VStack className="w-full max-w-[640px] self-center gap-4 px-6">
         {route ? (
-          <Card className="gap-1 bg-primary-soft">
-            <Box className="flex-row items-center gap-2"><MapIcon size={16} color={colors.primary} /><Text weight="bold">{t('Suggested route')}: {route.name}</Text></Box>
+          <SectionCard Icon={MapIcon} title={t('Suggested route')} className="bg-primary-soft">
+            <Text weight="bold">{route.name}</Text>
             <Text className="text-sm">{route.stopNames.join(' → ')}</Text>
-            <Text className="text-xs text-muted">{t('Your driver gets these stops. You can change them with the driver on the day.')}</Text>
-          </Card>
+            <Text className="text-sm text-muted">{t('Your driver gets these stops. You can change them with the driver on the day.')}</Text>
+          </SectionCard>
         ) : null}
 
-        <Box>
-          <Label className="mb-3">{t("Vehicle")}</Label>
-          <Box className="flex-row flex-wrap gap-2">
+        <SectionCard Icon={CarFront} title={t('Ride options')}>
+          <Label>{t('Vehicle')}</Label>
+          <HStack className="flex-wrap gap-2">
             {VEHICLE_TYPES.map((type) => {
-              const enabled = card?.vehicles[type].enabled ?? type === 'tricycle';
-              return <Chip key={type} label={enabled ? t(VEHICLE_LABEL[type]) : `${t(VEHICLE_LABEL[type])} · ${t('Soon')}`} selected={vehicle === type} disabled={!enabled} onPress={() => setVehicle(type)} />;
+              const enabled = vehicleIsEnabled(type);
+              return <Chip key={type}
+                label={enabled ? t(VEHICLE_LABEL[type]) : t('{vehicle} (soon)', { vehicle: t(VEHICLE_LABEL[type]) })}
+                selected={vehicle === type} disabled={!enabled} onPress={() => setVehicle(type)} />;
             })}
-          </Box>
-        </Box>
+          </HStack>
+          <Label>{t('Trip')}</Label>
+          <VStack accessibilityRole="radiogroup" accessibilityLabel={t('Trip')} className="gap-2">
+            {TRIPS.map(({ value, hint, Glyph }) => (
+              <OptionRow key={value} title={t(TRIP_LABEL[value])} detail={t(hint)}
+                leading={<Icon as={Glyph} size="md" className="text-primary" />} selected={trip === value} onPress={() => {
+                  setTrip(value);
+                  choosePlace(null);
+                  if ((value === 'one_way' || value === 'two_way') && fromId === toId) setTo(null);
+                }} />
+            ))}
+          </VStack>
+        </SectionCard>
 
-        <Box>
-          <Label className="mb-3">{t("Trip")}</Label>
-          <Box className="flex-row flex-wrap gap-2">
-            {TRIPS.map(({ value }) => <Chip key={value} label={t(TRIP_LABEL[value])} selected={trip === value} onPress={() => { setTrip(value); if (value === 'half_day' || value === 'whole_day') setPicking('from'); }} />)}
-          </Box>
-          <Text className="mt-2 text-xs text-muted">{t(TRIPS.find((x) => x.value === trip)!.hint)}</Text>
-        </Box>
-
-        <Card className="gap-3">
-          <PlaceRow icon={<CircleDot size={18} color={colors.primary} />} label={from?.name ?? t('Pickup')} active={picking === 'from'} onPress={() => setPicking('from')} />
-          {needsDropoff ? <PlaceRow icon={<MapPin size={18} color={colors.danger} />} label={to?.name ?? t('Where to?')} muted={!to} active={picking === 'to'} onPress={() => setPicking('to')} /> : null}
-        </Card>
-
-        <Box>
-          <Label className="mb-3">{picking === 'from' || !needsDropoff ? t('Choose the pickup') : t('Choose where to')}</Label>
-          {!places ? <ActivityIndicator color={colors.primary} /> : (
-            <Box className="gap-2">
-              <SearchBar placeholder={t('Search places')} value={placeQuery} onChangeText={setPlaceQuery} />
-              {places.filter((p) => p.name.toLowerCase().includes(placeQuery.trim().toLowerCase())).map((p) => (
-                <SelectRow key={p.id} title={p.name} selected={(picking === 'from' || !needsDropoff ? fromId : toId) === p.id} onPress={() => { (picking === 'from' || !needsDropoff ? setFrom : setTo)(p.id); setPlaceQuery(''); }} />
+        <SectionCard Icon={Route} title={t('Route')}>
+          <PlaceRow Glyph={CircleDot} title={t('Pickup location')} value={from?.name}
+            active={picking === 'from'} onPress={() => choosePlace(picking === 'from' ? null : 'from')} />
+          {needsDropoff ? (
+            <PlaceRow Glyph={MapPin} title={t('Drop-off location')} value={to?.name}
+              active={picking === 'to'} onPress={() => choosePlace(picking === 'to' ? null : 'to')} />
+          ) : null}
+          {picking ? (
+            <VStack className="gap-2">
+              <SearchBar placeholder={t('Search places')} value={placeQuery}
+                onChangeText={(value) => { setPlaceQuery(value); setPlaceLimit(PLACE_PAGE); }} />
+              {!matchingPlaces ? <Spinner /> : matchingPlaces.length === 0 ? (
+                <Text className="text-sm text-muted">{t('No matching places.')}</Text>
+              ) : matchingPlaces.slice(0, placeLimit).map((place) => (
+                <SelectRow key={place.id} title={place.name} selected={(picking === 'from' ? fromId : toId) === place.id}
+                  onPress={() => {
+                    if (picking === 'from') setFrom(place.id);
+                    else setTo(place.id);
+                    choosePlace(null);
+                  }} />
               ))}
-            </Box>
-          )}
-        </Box>
+              {matchingPlaces && matchingPlaces.length > placeLimit ? (
+                <TextButton title={t('Show more places')} onPress={() => setPlaceLimit((limit) => limit + PLACE_PAGE)} />
+              ) : null}
+            </VStack>
+          ) : null}
+        </SectionCard>
 
-        <Box>
-          <Label className="mb-3">{t("Pickup day")}</Label>
-          <DayPicker days={days.map(dateOf)} value={dateOf(day)} onChange={(date) => setDay(days.find((d) => dateOf(d) === date) ?? 0)} />
-        </Box>
-
-        <Box>
-          <Label className="mb-3">{t("Pickup time")}</Label>
-          <Box className="flex-row flex-wrap gap-2">
-            {HOURS.map((h) => <Chip key={h} label={hourLabel(h)} selected={hour === h} disabled={manilaAt(day, h, openedAt) < openedAt + minLead * 60_000} onPress={() => setHour(h)} />)}
-          </Box>
-        </Box>
-
-        {trip === 'two_way' ? (
-          <Box>
-            <Label className="mb-3">{t("Way back")}</Label>
-            <Box className="flex-row flex-wrap gap-2">
-              {HOURS.filter((h) => hour === null || h > hour).map((h) => <Chip key={h} label={hourLabel(h)} selected={returnHour === h} onPress={() => setReturnHour(h)} />)}
-            </Box>
-          </Box>
-        ) : null}
+        <SectionCard Icon={CalendarDays} title={t('Schedule')} hint={t('Manila time')}>
+          <VStack className="gap-3">
+            <Label>{t('Pickup day')}</Label>
+            <DateCalendarField date={date} firstDate={firstDate} lastDate={lastDate} label={t('Pickup day')}
+              onOpen={() => setActiveTime(null)} onSelect={setPickupDay} />
+            <RideTimeField label={t('Pickup time')} value={pickupTime} open={activeTime === 'pickup'}
+              initialTime={date === firstDate ? MANILA_CLOCK.format(Math.ceil(minPickupAt / MINUTE) * MINUTE) : '09:00'}
+              onToggle={() => setActiveTime(activeTime === 'pickup' ? null : 'pickup')} onClose={() => setActiveTime(null)}
+              onSelect={setPickupTime} />
+            {trip === 'two_way' ? (
+              <RideTimeField label={t('Way back')} value={returnTime} open={activeTime === 'return'}
+                initialTime={Number.isFinite(pickupAt) ? MANILA_CLOCK.format(pickupAt + 60 * MINUTE) : '10:00'}
+                onToggle={() => setActiveTime(activeTime === 'return' ? null : 'return')} onClose={() => setActiveTime(null)}
+                onSelect={setReturnTime} />
+            ) : null}
+            <Text className="text-sm text-muted">{t('Book up to {days} days ahead.', { days: bookAheadDays })}</Text>
+          </VStack>
+        </SectionCard>
 
         {pastDrivers && pastDrivers.length > 0 ? (
-          <Box>
-            <Label className="mb-3">{t("Driver")}</Label>
-            <Box className="flex-row flex-wrap gap-2">
-              <Chip label={t("Any available")} selected={!requested} onPress={() => setAskFor(null)} />
-              {pastDrivers.map((d) => <Chip key={d.driverId} label={d.name} selected={requested?.driverId === d.driverId} onPress={() => setAskFor(d.driverId)} />)}
-            </Box>
-            <Text className="mt-2 text-xs text-muted">{requested ? t("{name} is asked first. If they can't make it, the next available driver takes your ride.", { name: requested.name }) : t('You can ask for a driver you rode with before.')}</Text>
-          </Box>
+          <SectionCard Icon={UserRound} title={t('Driver preference')}>
+            <HStack className="flex-wrap gap-2">
+              <Chip label={t('Any available')} selected={!requested} onPress={() => setAskFor(null)} />
+              {pastDrivers.map((driver) => <Chip key={driver.driverId} label={driver.name} selected={requested?.driverId === driver.driverId} onPress={() => setAskFor(driver.driverId)} />)}
+            </HStack>
+            <Text className="text-sm text-muted">{requested ? t("{name} is asked first. If they can't make it, the next available driver takes your ride.", { name: requested.name }) : t('You can ask for a driver you rode with before.')}</Text>
+          </SectionCard>
         ) : null}
 
         {needsPhone ? (
-          <Card className="gap-2">
-            <Label>{t("Your mobile number")}</Label>
-            <Input placeholder={t("09XX XXX XXXX")} keyboardType="phone-pad" autoComplete="tel" value={phone} onChangeText={setPhone} />
-            <Text className="text-xs text-muted">{t("Your driver calls or texts you on it. It is shown to them only while your ride is on.")}</Text>
-          </Card>
+          <SectionCard Icon={UserRound} title={t('Contact details')}>
+            <LabeledInput label={t('Your mobile number')} placeholder={t('09XX XXX XXXX')} keyboardType="phone-pad" autoComplete="tel" value={phone} onChangeText={setPhone} />
+            <Text className="text-sm text-muted">{t('Your driver calls or texts you on it. It is shown to them only while your ride is on.')}</Text>
+          </SectionCard>
         ) : null}
 
         {priced ? (
-          <Card>
-            <Label className="mb-2">{t("Price")}</Label>
+          <SectionCard Icon={ReceiptText} title={t('Price')}>
             <FareBreakdown prepaid fare={priced.fare} bookingFee={priced.bookingFee} total={priced.total} />
-            {priced.terms.hours ? <Text className="mt-2 text-xs text-muted">{t('Includes {hours} h and {km} km.', { hours: priced.terms.hours, km: priced.terms.includedKm ?? 0 })}</Text> : null}
-            {trip === 'two_way' && priced.terms.waitingFreeMinutes ? <Text className="mt-2 text-xs text-muted">{t('The driver waits up to {minutes} min free.', { minutes: priced.terms.waitingFreeMinutes })}</Text> : null}
-          </Card>
+            {priced.terms.hours ? <Text className="text-sm text-muted">{t('Includes {hours} h and {km} km.', { hours: priced.terms.hours, km: priced.terms.includedKm ?? 0 })}</Text> : null}
+            {trip === 'two_way' && priced.terms.waitingFreeMinutes ? <Text className="text-sm text-muted">{t('The driver waits up to {minutes} min free.', { minutes: priced.terms.waitingFreeMinutes })}</Text> : null}
+          </SectionCard>
         ) : null}
-      </Box>
+      </VStack>
     </Screen>
   );
 }
 
-function PlaceRow({ icon, label, muted, active, onPress }: { icon: React.ReactNode; label: string; muted?: boolean; active: boolean; onPress: () => void }) {
+function PlaceRow({ Glyph, title, value, active, onPress }: { Glyph: LucideIcon; title: string; value?: string; active: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} className={cn('flex-row items-center gap-3 rounded-field px-4 py-4', active ? 'bg-primary-soft' : 'bg-cream')}>
-      {icon}
-      <Text weight={muted ? 'regular' : 'semibold'} className={cn('flex-1 text-base', muted && 'text-faint')}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: active }} onPress={onPress}
+      className={cn('min-h-14 flex-row items-center gap-3 rounded-field px-3 py-2', active ? 'bg-primary-soft' : 'bg-cream')}>
+      <Icon as={Glyph} size="md" className="text-primary" />
+      <VStack className="min-w-0 flex-1">
+        <Text weight={value ? 'medium' : 'bold'} className={value ? 'text-xs text-muted' : 'text-sm'}>{title}</Text>
+        {value ? <Text weight="bold" className="text-sm">{value}</Text> : null}
+      </VStack>
+      <Icon as={ChevronRight} size="sm" className="text-primary" />
     </Pressable>
+  );
+}
+
+function RideTimeField({ label, value, initialTime, open, onToggle, onClose, onSelect }: {
+  label: string;
+  value: string;
+  initialTime: string;
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  onSelect: (time: string) => void;
+}) {
+  const t = useT();
+  const [draft, setDraft] = useState<Date>();
+  const [hours, minutes] = (CLOCK_PATTERN.test(value) ? value : initialTime).split(':').map(Number);
+  const pickerValue = draft ?? new Date(2000, 0, 15, hours, minutes);
+
+  function confirm(selection: Date) {
+    onSelect(`${pad(selection.getHours())}:${pad(selection.getMinutes())}`);
+    onClose();
+  }
+
+  if (Platform.OS === 'web') {
+    return <LabeledInput label={label} value={value} placeholder="HH:MM" inputMode="numeric" maxLength={5}
+      onChangeText={(text) => {
+        const digits = text.replace(/\D/g, '').slice(0, 4);
+        onSelect(digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits);
+      }} />;
+  }
+
+  return (
+    <VStack className="gap-2">
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
+        onPress={() => { setDraft(undefined); onToggle(); }}
+        className="min-h-12 flex-row items-center gap-3 rounded-input border border-line px-3 py-2 data-[active=true]:bg-primary-soft">
+        <Icon as={Clock3} size="md" className="text-primary" />
+        <VStack className="min-w-0 flex-1">
+          <Text weight={value ? 'medium' : 'semibold'} className={value ? 'text-xs text-muted' : 'text-sm'}>{label}</Text>
+          {value ? <Text weight="bold" className="text-sm">{clockLabel(value)}</Text> : null}
+        </VStack>
+        <Icon as={ChevronDown} size="md" className="text-muted" />
+      </Pressable>
+      {open && Platform.OS === 'android' ? (
+        <DateTimePicker mode="time" presentation="dialog" is24Hour={false} value={pickerValue} onDismiss={onClose}
+          onValueChange={(_, selection) => confirm(selection)} />
+      ) : null}
+      {open && Platform.OS === 'ios' ? (
+        <VStack className="gap-2 rounded-input border border-line p-2">
+          <DateTimePicker mode="time" display="spinner" locale="en_US" value={pickerValue} onValueChange={(_, selection) => setDraft(selection)} />
+          <Button title={t('Use this time')} variant="outline" onPress={() => confirm(pickerValue)} />
+        </VStack>
+      ) : null}
+    </VStack>
   );
 }

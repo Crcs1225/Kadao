@@ -10,7 +10,6 @@ import { Icon, Text } from '@/components/ui';
 type Props = {
   from: string;
   to: string;
-  when: string;
   code: string;
   driver?: { name: string; vehicle: string; plate: string } | null;
   /** What the back of the pass shows: fare breakdown and payment. */
@@ -20,10 +19,10 @@ type Props = {
 const FLIP = { damping: 16, stiffness: 140, mass: 0.8 };
 
 /**
- * Wallet-style ride pass: route, pickup time, driver and the trip code on the front;
+ * Wallet-style ride pass: route, driver and the trip code on the front;
  * tap to flip it over in 3D to the fare and payment on the back.
  */
-export function TripPass({ from, to, when, code, driver, back }: Props) {
+export function TripPass({ from, to, code, driver, back }: Props) {
   const [flipped, setFlipped] = useState(false);
   const spin = useSharedValue(0);
   useEffect(() => {
@@ -46,16 +45,20 @@ export function TripPass({ from, to, when, code, driver, back }: Props) {
         <Animated.View style={[{ backfaceVisibility: 'hidden' }, front]}>
           <LinearGradient colors={[...gradients.ride]} start={diagonal.start} end={diagonal.end} style={{ borderRadius: 28, overflow: 'hidden' }}>
             <Box className="gap-4 p-5">
-              <Box className="flex-row items-center justify-between">
+              <Box className="gap-3">
                 <Box className="flex-row items-center gap-2">
                   <Box className="h-8 w-8 items-center justify-center rounded-full bg-white/20">
                     <Icon as={Car} size="sm" className="text-white" />
                   </Box>
-                  <Text weight="bold" className="text-sm text-white">
-                    Ride pass
-                  </Text>
+                  <Text weight="bold" className="text-sm text-white">Ride pass</Text>
                 </Box>
-                <Text className="text-xs text-white/80">{when}</Text>
+                <Box className="gap-0.5">
+                  <Text className="text-[11px] uppercase tracking-widest text-white/70">Driver</Text>
+                  <Text weight="bold" className="text-base text-white">
+                    {driver ? driver.name : 'Finding a driver…'}
+                  </Text>
+                  {driver ? <Text className="text-xs text-white/80">{`${driver.vehicle} · ${driver.plate}`}</Text> : null}
+                </Box>
               </Box>
 
               <Box className="gap-1">
@@ -71,20 +74,12 @@ export function TripPass({ from, to, when, code, driver, back }: Props) {
                 <Box className="h-6 w-3 rounded-l-full bg-cream" />
               </Box>
 
-              <Box className="flex-row items-end justify-between">
-                <Box className="flex-1">
-                  <Text className="text-[11px] uppercase tracking-widest text-white/70">Driver</Text>
-                  <Text weight="bold" numberOfLines={1} className="text-base text-white">
-                    {driver ? driver.name : 'Finding a driver…'}
-                  </Text>
-                  {driver ? <Text className="text-xs text-white/80">{`${driver.vehicle} · ${driver.plate}`}</Text> : null}
-                </Box>
-                <Box className="items-end">
-                  <Text className="text-[11px] uppercase tracking-widest text-white/70">Trip code</Text>
-                  <Text weight="extrabold" className="text-3xl tracking-[5px] text-white">
-                    {code}
-                  </Text>
-                </Box>
+              <Box className="items-center gap-0.5">
+                <Text className="text-[11px] uppercase tracking-widest text-white/70">Trip code</Text>
+                <Text weight="extrabold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
+                  className="w-full text-center text-3xl tracking-[5px] text-white">
+                  {code}
+                </Text>
               </Box>
               <Box className="flex-row items-center justify-center gap-1.5">
                 <Icon as={RotateCw} size="2xs" className="text-white/70" />

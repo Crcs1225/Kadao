@@ -1,55 +1,85 @@
-import { api } from '@kadao/backend/api';
-import { colors } from '@kadao/ui';
 import { usePaginatedQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
-import { BadgeCheck, Star, UserRound } from 'lucide-react-native';
-import { Box } from '@/components/ui/gluestack';
+import { CalendarCheck, ChevronRight, UserRound } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 
-import { Avatar, Badge, Button, Card, EmptyState, Header, InfoNote, ListSkeleton, Screen, Text } from '@/components/ui';
+import { api } from '@kadao/backend/api';
+
+import { Avatar, Badge, Button, EmptyState, Header, InfoNote, ListSkeleton, RatingPill, RoundButton, Screen, SearchBar, Text } from '@/components/ui';
+import { Card, Divider, HStack, Icon, Pressable, VStack } from '@/components/ui/gluestack';
 import { pesoExact } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { useTenant } from '@/lib/session';
 
-/** LGU-certified local guides (P2-02). Request a day; the guide is paid in cash on the day. */
+const PAGE = 12;
+type Guide = FunctionReturnType<typeof api.guides.directory>['page'][number];
+
 export function GuidesScreen() {
+  const t = useT();
   const { tenantSlug } = useTenant();
-  const { results, status, loadMore } = usePaginatedQuery(api.guides.directory, { tenantSlug }, { initialNumItems: 12 });
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
+  const { results, status, loadMore } = usePaginatedQuery(api.guides.directory, { tenantSlug }, { initialNumItems: PAGE });
+  const shown = needle ? results.filter((guide) =>
+    [guide.name, ...guide.specialties].some((text) => text.toLowerCase().includes(needle))) : results;
+  useEffect(() => {
+    if ((needle || results.length === 0) && status === 'CanLoadMore') loadMore(PAGE);
+  }, [needle, results.length, status, loadMore]);
+
+  const noResults = status === 'Exhausted' && !shown.length;
   return (
-    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(12) : undefined} header={<Header title="Local guides" />}>
-      <Box className="gap-4 px-6">
-        <InfoNote>LGU-certified guides, some with a photographer add-on. Nothing is paid in the app: you pay your guide in cash on the day.</InfoNote>
-        <Button title="Your guide tours" variant="outline" onPress={() => router.push('/tourist/guides/mine')} />
-        {status === 'LoadingFirstPage' ? <ListSkeleton /> : null}
-        {status !== 'LoadingFirstPage' && results.length === 0 ? (
-          <EmptyState Icon={UserRound} title="No guides available right now" body="Check back later." />
+    <Screen header={
+      <VStack className="w-full max-w-[640px] self-center">
+        <Header title={t('Local guides')} right={<RoundButton Icon={CalendarCheck} label={t('My guide tours')} onPress={() => router.push('/tourist/guides/mine')} />} />
+      </VStack>
+    }>
+      <VStack className="w-full max-w-[640px] self-center gap-4 px-6">
+        <SearchBar placeholder={t('Search by name or specialty')} value={query} onChangeText={setQuery} />
+        {shown.length ? <InfoNote>{t('Pay your guide in cash on the day of the tour.')}</InfoNote> : null}
+        {!shown.length && !noResults ? <ListSkeleton /> : null}
+        {noResults ? (
+          <EmptyState Icon={UserRound} title={t(needle ? 'Nothing matches' : 'No guides available right now')}
+            body={t(needle ? 'Try another word.' : 'Check back later.')}
+            action={needle ? { title: t('Clear search'), onPress: () => setQuery('') } : undefined} />
         ) : null}
-        {results.map((g, i) => (
-          <Card key={g._id} index={i} onPress={() => router.push({ pathname: '/tourist/guides/[guideId]', params: { guideId: g._id } })} className="gap-2">
-            <Box className="flex-row items-center justify-between gap-3">
-              <Avatar name={g.name} size={44} />
-              <Text weight="bold" className="flex-1 text-base">
-                {g.name}
-              </Text>
-              <Badge label="Certified" tone="success" icon={<BadgeCheck size={12} color={colors.success} />} />
-            </Box>
-            {g.ratingCount > 0 ? (
-              <Box className="flex-row items-center gap-1">
-                <Star size={14} color={colors.star} fill={colors.star} />
-                <Text className="text-xs text-muted">
-                  {g.rating.toFixed(1)} ({g.ratingCount}) · {g.toursServed} tours
-                </Text>
-              </Box>
-            ) : null}
-            <Text className="text-sm text-muted" numberOfLines={2}>
-              {g.bio}
-            </Text>
-            {g.specialties.length ? <Text className="text-xs text-primary">{g.specialties.join(' · ')}</Text> : null}
-            <Text weight="bold" className="text-sm">
-              {pesoExact(g.rates.hourly)} / hour{g.rates.fullDayPackage !== null ? ` · full day ${pesoExact(g.rates.fullDayPackage)}` : ''}
-            </Text>
-          </Card>
-        ))}
-        {status === 'CanLoadMore' ? <Button title="Show more guides" variant="outline" onPress={() => loadMore(12)} /> : null}
-      </Box>
+        {shown.map((guide) => <GuideCard key={guide._id} guide={guide} />)}
+        {shown.length > 0 && (status === 'CanLoadMore' || status === 'LoadingMore') ? (
+          <Button title={t('Show more guides')} variant="outline" loading={status === 'LoadingMore'} onPress={() => loadMore(PAGE)} />
+        ) : null}
+      </VStack>
     </Screen>
+  );
+}
+
+function GuideCard({ guide }: { guide: Guide }) {
+  const t = useT();
+  const { name, rating, ratingCount, rates, specialties, toursServed } = guide;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityHint={t('Open guide profile')}
+      onPress={() => router.push({ pathname: '/tourist/guides/[guideId]', params: { guideId: guide._id } })}
+      className="rounded-card data-[active=true]:opacity-80">
+      <Card size="sm">
+        <HStack className="items-center gap-3">
+          <Avatar name={name} size={52} />
+          <VStack className="min-w-0 flex-1 gap-1">
+            <Text weight="extrabold" className="text-lg">{name}</Text>
+            <HStack className="flex-wrap items-center gap-2">
+              <Badge label={t('Certified')} tone="success" />
+              {ratingCount > 0 ? <RatingPill value={rating} count={ratingCount} /> : null}
+            </HStack>
+          </VStack>
+          <Icon as={ChevronRight} size="md" className="text-primary" />
+        </HStack>
+        {guide.bio ? <Text className="text-sm leading-5 text-muted" numberOfLines={2}>{guide.bio}</Text> : null}
+        {specialties.length ? <Text className="text-sm text-primary" numberOfLines={2}>{specialties.join(' · ')}</Text> : null}
+        <Divider />
+        <HStack className="flex-wrap items-baseline justify-between gap-2">
+          <Text weight="bold" className="text-sm">{t('{price} / hour', { price: pesoExact(rates.hourly) })}</Text>
+          {rates.fullDayPackage !== null ? <Text className="text-sm text-muted">{t('{price} full day', { price: pesoExact(rates.fullDayPackage) })}</Text> : null}
+        </HStack>
+        {toursServed > 0 ? <Text className="text-xs text-muted">{t(toursServed === 1 ? '{count} tour led' : '{count} tours led', { count: toursServed })}</Text> : null}
+      </Card>
+    </Pressable>
   );
 }

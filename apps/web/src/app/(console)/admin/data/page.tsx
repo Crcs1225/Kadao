@@ -1,5 +1,6 @@
 import { AdminPanelPage } from "@/features/admin/admin-panel-page";
 import { DataConsole } from "@/features/admin/data-console";
+import { SpotPhotoQueue } from "@/features/admin/spot-photo-queue";
 
 export const metadata = { title: "Data Console | Kadao" };
 
@@ -8,6 +9,7 @@ export default function Page() {
   return (
     <AdminPanelPage section="Data Console">
       <DataConsole />
+      <SpotPhotoQueue />
     </AdminPanelPage>
   );
 }
