@@ -33,6 +33,9 @@ crons.daily("purge old listing leads", { hourUTC: 19, minuteUTC: 50 }, internal.
 crons.daily("send inquiry summaries", { hourUTC: 15, minuteUTC: 50 }, internal.listingInquiries.sendSummaries, {});
 crons.daily("purge old listing inquiries", { hourUTC: 19, minuteUTC: 55 }, internal.listingInquiries.purgeOld, {});
 crons.daily("purge old share visits", { hourUTC: 19, minuteUTC: 58 }, internal.shares.purgeOld, {});
+// "Traffic we send" (G-07): bookings on Kadao of the day before (00:20 Manila), and old daily rows.
+crons.daily("count bookings for traffic", { hourUTC: 16, minuteUTC: 20 }, internal.traffic.countBookings, {});
+crons.daily("purge old traffic days", { hourUTC: 20, minuteUTC: 5 }, internal.traffic.purgeOld, {});
 
 // 08:00 Manila: driver license and OR/CR reminders, and expired papers taken offline (R-07).
 crons.daily("remind driver papers", { hourUTC: 0, minuteUTC: 10 }, internal.driverPapers.remind, {});

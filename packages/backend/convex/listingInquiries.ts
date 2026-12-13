@@ -11,6 +11,7 @@ import { notifyActiveRoles } from "./lib/notify";
 import { canBrowseService } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 import { phMobile, purgeDailyCounters, takeDailySlot } from "./lib/dailyCounter";
+import { bumpTraffic } from "./lib/traffic";
 import { findListing, isPartner } from "./listingLeads";
 
 /**
@@ -125,6 +126,7 @@ export const submit = mutation({
     };
     const id = await ctx.db.insert("listingInquiries", row);
     if (spam) return { ok: true as const, already: false };
+    await bumpTraffic(ctx, { tenantId: tenant._id, day: today, kind: listing.kind, listingId }, { inquiries: 1 });
 
     const to = listing.doc.businessEmail?.trim();
     if (to) {
@@ -223,6 +225,11 @@ export const update = mutation({
     if (nights !== null && (!Number.isInteger(nights) || nights < 1 || nights > 365)) throw new ConvexError({ code: "invalid_details", fields: ["nights"] });
     if (amount !== null && (!Number.isInteger(amount) || amount < 0 || amount > 100_000_000)) throw new ConvexError({ code: "invalid_details", fields: ["amount"] });
     const booked = args.status === "booked";
+    // The traffic report counts what the admins recorded, on the inquiry's day (G-07).
+    const was = { inquiries: inquiry.status === "spam" ? 0 : 1, booked: inquiry.status === "booked" ? 1 : 0, bookedValue: inquiry.status === "booked" ? inquiry.amount ?? 0 : 0 };
+    const now = { inquiries: args.status === "spam" ? 0 : 1, booked: booked ? 1 : 0, bookedValue: booked ? amount ?? 0 : 0 };
+    await bumpTraffic(ctx, { tenantId: inquiry.tenantId, day: inquiry.day, kind: inquiry.kind, listingId: inquiry.listingId },
+      { inquiries: now.inquiries - was.inquiries, booked: now.booked - was.booked, bookedValue: now.bookedValue - was.bookedValue });
     const passedOn = inquiry.sentBy ?? (args.status === "new" || args.status === "spam" ? null : "admin" as const);
     await ctx.db.patch("listingInquiries", inquiry._id, {
       status: args.status, sentBy: passedOn, inSummary: args.status === "new" ? inquiry.inSummary : false,

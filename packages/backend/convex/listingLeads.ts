@@ -7,6 +7,7 @@ import { internalMutation, mutation, query, type QueryCtx } from "./_generated/s
 import { requirePermission } from "./lib/auth";
 import { canBrowseService } from "./lib/tenant";
 import { localDate } from "./lib/time";
+import { bumpTraffic } from "./lib/traffic";
 
 /**
  * Free-listing leads (decided 2026-12-13). Resorts and restaurants that are not Kadao partners yet
@@ -104,6 +105,10 @@ export const track = mutation({
       source: from.source, medium: from.medium, campaign: from.campaign, via: args.via,
       visitor: args.visitor, day, at: Date.now(),
     });
+    const firstView = args.event === "view" && !today.some((row) => row.listingId === listingId && row.event === "view");
+    await bumpTraffic(ctx, { tenantId: tenant._id, day, kind: args.kind, listingId },
+      args.event === "view" ? { views: 1, ...(firstView ? { visitors: 1 } : {}) } : { contacts: 1 },
+      args.event === "view" ? `${from.source}/${from.medium}` : undefined);
     return null;
   },
 });
