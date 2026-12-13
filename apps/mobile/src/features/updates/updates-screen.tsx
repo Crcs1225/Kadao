@@ -27,7 +27,7 @@ function ago(ms: number) {
 }
 
 /** Every notice for the signed-in person. In the menu for drivers and guides; tourists open it from the bell; `work`: owners and staff. */
-export function UpdatesScreen({ role, top }: { role: 'tourist' | 'driver' | 'guide' | 'work'; top?: ReactNode }) {
+export function UpdatesScreen({ role, top }: { role: 'tourist' | 'driver' | 'guide' | 'work' | 'admin'; top?: ReactNode }) {
   const t = useT();
   const markAllRead = useMutation(api.notifications.markAllRead);
   const markRead = useMutation(api.notifications.markRead);
@@ -38,26 +38,28 @@ export function UpdatesScreen({ role, top }: { role: 'tourist' | 'driver' | 'gui
 
   const open = (bookingId: string) => {
     if (role === 'tourist') router.push({ pathname: '/tourist/booking/[bookingId]', params: { bookingId } });
-    else if (role !== 'work') router.navigate(role === 'driver' ? '/driver' : '/guide');
+    else if (role === 'driver' || role === 'guide') router.navigate(role === 'driver' ? '/driver' : '/guide');
   };
 
   return (
-    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(20) : undefined} header={role === 'tourist' ? <Header title={t('Notifications')} /> : <TabHeader title={t('Updates')} right={readAll} />}>
+    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(20) : undefined} header={role === 'tourist' || role === 'admin' ? <Header title={t('Notifications')} /> : <TabHeader title={t('Updates')} right={readAll} />}>
       {top}
       {role === 'tourist' ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-6 pb-2">
           {(['all', 'booking', 'promotion', 'system'] as const).map((f) => <Chip key={f} label={t(f === 'all' ? 'All' : KIND[f].label)} selected={filter === f} onPress={() => setFilter(f)} />)}
         </ScrollView>
       ) : null}
-      {role === 'tourist' && readAll ? <Box className="items-end px-6">{readAll}</Box> : null}
-      {status === 'LoadingFirstPage' ? <Loading /> : rows.length === 0 ? <EmptyState title={t("You're all caught up")} body={t('News about your bookings shows here.')} /> : (
+      {(role === 'tourist' || role === 'admin') && readAll ? <Box className="items-end px-6">{readAll}</Box> : null}
+      {status === 'LoadingFirstPage' ? <Loading /> : rows.length === 0 ? <EmptyState title={t("You're all caught up")} body={t(role === 'admin' ? 'Staff notifications appear here.' : 'News about your bookings shows here.')} /> : (
         <Box className="mt-2 gap-3 px-6">
           {rows.map((n) => (
             <Card
               key={n._id}
               onPress={() => {
                 if (!n.read) void markRead({ notificationId: n._id });
-                if (n.bookingId) open(n.bookingId);
+                if (role === 'admin' && n.staffQueue) {
+                  router.navigate({ pathname: '/admin/reviews', params: { queue: n.staffQueue } });
+                } else if (n.bookingId) open(n.bookingId);
               }}
               className={cn('flex-row gap-4 p-4', !n.read && 'border-primary/30 bg-primary-soft')}>
               <IconTile Icon={KIND[n.type].Icon} tone={KIND[n.type].tone} />

@@ -1,13 +1,13 @@
 import { api } from '@kadao/backend/api';
 import { useSubmit } from '@kadao/ui/use-submit';
-import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
+import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router, useLocalSearchParams } from 'expo-router';
 import { AlertTriangle, ClipboardList, Phone, Shield, UserCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking } from 'react-native';
 
-import { Badge, Button, Chip, ConfirmDialog, ErrorText, InfoNote, Input, LoadingState, PhotoViewer, SectionCard, Text } from '@/components/ui';
+import { Badge, Button, Chip, ConfirmDialog, ErrorText, Input, PhotoViewer, SectionCard, Text } from '@/components/ui';
 import { Box, HStack, Icon, Switch, VStack } from '@/components/ui/gluestack';
 import { errorMessage, shortDateTime } from '@/lib/format';
 
@@ -37,9 +37,9 @@ export function AdminReviewsScreen() {
 }
 
 function SosQueue() {
-  const entries = useQuery(api.adminReports.activeSos, {});
+  const entries = usePaginatedQuery(api.adminReports.activeSosPage, {}, { initialNumItems: 10 });
   const acknowledge = useMutation(api.adminReports.acknowledgeSos);
-  const [selected, setSelected] = useState<NonNullable<typeof entries>[number]>();
+  const [selected, setSelected] = useState<(typeof entries.results)[number]>();
   const action = useSubmit(errorMessage);
 
   async function confirm() {
@@ -54,9 +54,8 @@ function SosQueue() {
 
   return (
     <>
-      {entries === undefined ? <LoadingState label="Loading SOS alerts..." /> : entries.length === 0 ? (
-        <InfoNote>No unacknowledged SOS alerts.</InfoNote>
-      ) : entries.map((entry) => (
+      <QueueList status={entries.status} count={entries.results.length} empty="No unacknowledged SOS alerts." loadMore={() => entries.loadMore(10)}>
+      {entries.results.map((entry) => (
         <SectionCard key={entry.id} Icon={AlertTriangle} title={entry.name} tone="danger" right={<Badge label="SOS" tone="danger" />}>
           <Text className="text-sm text-muted">{shortDateTime(entry.pressedAt ?? entry.time)}</Text>
           {entry.lat != null && entry.lng != null ? (
@@ -73,6 +72,7 @@ function SosQueue() {
           }} />
         </SectionCard>
       ))}
+      </QueueList>
       <ErrorText>{action.error}</ErrorText>
       <ConfirmDialog open={!!selected} title="Acknowledge this SOS?" message="The alert will leave the unacknowledged list. Continue following your incident response procedure."
         confirmLabel="Acknowledge" loading={action.pending}

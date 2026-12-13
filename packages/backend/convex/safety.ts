@@ -75,7 +75,7 @@ export const logSos = mutation({
     await ctx.db.insert("sosEvents", { tenantId: me.tenantId, profileId: me._id, bookingId, lat: located ? lat : null, lng: located ? lng : null, located, ...(late ? { pressedAt: args.at } : {}), ...(clientEventId ? { clientEventId } : {}) });
     // At once: the 5-minute check in opsWatch is only a reminder that nobody answered.
     const trip = bookingId ? await ctx.db.get("bookings", bookingId) : null;
-    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "SOS: call now", `${me.name}${me.phone ? ` (${me.phone})` : ""} pressed SOS${trip ? ` on trip ${trip.tripCode}` : ""}${late ? ` at ${manilaWhen(args.at!)}, where there was no signal` : ""}. Call them now and open Incidents for their location.`);
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "SOS: call now", `${me.name}${me.phone ? ` (${me.phone})` : ""} pressed SOS${trip ? ` on trip ${trip.tripCode}` : ""}${late ? ` at ${manilaWhen(args.at!)}, where there was no signal` : ""}. Call them now and open Incidents for their location.`, "sos");
     return null;
   },
 });
@@ -175,7 +175,7 @@ async function saveReport(ctx: MutationCtx, args: { bookingId: Id<"bookings">; c
     status: "open",
   });
   const label = REPORT_CATEGORIES[args.category].label;
-  await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], serious ? "Urgent report" : "New report", `${label}: trip ${booking.tripCode}. Open Disputes or Incidents to answer.`);
+  await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], serious ? "Urgent report" : "New report", `${label}: trip ${booking.tripCode}. Open Disputes or Incidents to answer.`, "reports");
   if (args.category === "lost_item") {
     // The driver may still have the item: tell them, so they can bring it back through the booking chat.
     const driver = await ctx.db.get("drivers", driverId);

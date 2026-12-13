@@ -1,9 +1,11 @@
+import * as WebBrowser from 'expo-web-browser';
+import { useSubmit } from '@kadao/ui/use-submit';
 import { Globe } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 
-import { Button, Screen, TabHeader, Text } from '@/components/ui';
+import { Button, ErrorText, Screen, TabHeader, Text } from '@/components/ui';
 import { Divider, VStack } from '@/components/ui/gluestack';
-import { openWebPage } from '@/lib/web';
+import { webUrl } from '@/lib/web';
 
 export function AdminPage({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -16,7 +18,14 @@ export function AdminPage({ title, children }: { title: string; children: ReactN
 }
 
 export function AdminWebButton({ path, title }: { path: string; title: string }) {
-  return <Button title={title} variant="outline" icon={<Globe size={17} />} onPress={() => void openWebPage(path)} />;
+  const action = useSubmit(() => 'Could not open the web console. Try again.');
+  return (
+    <VStack className="gap-2">
+      <Button title={title} variant="outline" icon={<Globe size={17} />} loading={action.pending}
+        onPress={() => void action.run('web', () => WebBrowser.openBrowserAsync(webUrl(path)))} />
+      <ErrorText>{action.error}</ErrorText>
+    </VStack>
+  );
 }
 
 export function QueueList({ status, count, empty, loadMore, children }: {

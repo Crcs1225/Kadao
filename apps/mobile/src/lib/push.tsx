@@ -52,8 +52,7 @@ export function PushSetup() {
   const profile = useQuery(api.me.profile, isAuthenticated ? {} : 'skip');
   const register = useMutation(api.push.register);
   const role = profile?.activeRole;
-  const roleRef = useRef(role);
-  useEffect(() => { roleRef.current = role; }, [role]);
+  const handled = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated || !profile) return;
@@ -71,23 +70,33 @@ export function PushSetup() {
   }, [isAuthenticated, profile?._id]);
 
   useEffect(() => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web' || !isAuthenticated || !role) return;
     const open = (response: Notifications.NotificationResponse | null) => {
-      const data = response?.notification.request.content.data;
+      if (!response) return;
+      const { data } = response.notification.request.content;
+      const id = response.notification.request.identifier;
+      if (handled.current === id) return;
+      handled.current = id;
+      if (data?.staffQueue === 'sos' || data?.staffQueue === 'reports') {
+        if (role === 'admin' || role === 'super_admin') {
+          router.navigate({ pathname: '/admin/reviews', params: { queue: data.staffQueue } });
+        }
+        return;
+      }
       if (typeof data?.chatKind === 'string' && typeof data.chatId === 'string') {
         router.push({ pathname: '/chat/[kind]/[id]', params: { kind: data.chatKind, id: data.chatId } });
         return;
       }
       const bookingId = data?.bookingId;
       if (typeof bookingId !== 'string') return;
-      if (roleRef.current === 'driver') router.navigate('/driver');
-      else if (roleRef.current === 'guide') router.navigate('/guide');
+      if (role === 'driver') router.navigate('/driver');
+      else if (role === 'guide') router.navigate('/guide');
       else router.push({ pathname: '/tourist/booking/[bookingId]', params: { bookingId } });
     };
     void Notifications.getLastNotificationResponseAsync().then(open).catch(() => undefined);
     const subscription = Notifications.addNotificationResponseReceivedListener(open);
     return () => subscription.remove();
-  }, []);
+  }, [isAuthenticated, role]);
 
   return null;
 }

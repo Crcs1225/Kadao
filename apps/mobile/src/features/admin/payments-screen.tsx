@@ -1,11 +1,13 @@
 import { api } from '@kadao/backend/api';
-import { usePaginatedQuery, useQuery } from 'convex/react';
+import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
+import { useSubmit } from '@kadao/ui/use-submit';
+import type { FunctionReturnType } from 'convex/server';
 import { Banknote, ReceiptText } from 'lucide-react-native';
 import { useState } from 'react';
 
-import { Badge, Chip, InfoNote, LoadingState, SectionCard, SummaryRow, Text } from '@/components/ui';
-import { HStack } from '@/components/ui/gluestack';
-import { pesoExact, shortDateTime } from '@/lib/format';
+import { Badge, Button, Chip, ConfirmDialog, ErrorText, InfoNote, Input, LoadingState, PhotoViewer, SectionCard, SummaryRow, Text } from '@/components/ui';
+import { HStack, VStack } from '@/components/ui/gluestack';
+import { errorMessage, pesoExact, shortDateTime } from '@/lib/format';
 import { useTenant } from '@/lib/session';
 
 import { AdminPage, AdminWebButton, QueueList } from './admin-page';
@@ -43,17 +45,67 @@ export function AdminPaymentsScreen() {
         ))}
       </HStack>
       <QueueList status={payments.status} count={payments.results.length} empty="No submissions in this group." loadMore={() => payments.loadMore(10)}>
-        {payments.results.map((payment) => (
-          <SectionCard key={payment._id} Icon={ReceiptText} title={payment.what}
-            right={<Badge label={FILTERS[payment.status]} tone={payment.status === 'confirmed' ? 'success' : 'neutral'} />}>
-            <SummaryRow label={payment.methodName} value={pesoExact(payment.amount)} strong />
-            <Text className="text-sm text-muted">{payment.customer?.name ?? 'Customer'} / {shortDateTime(payment.submittedAt)}</Text>
-            <Text selectable className="text-sm">Reference {payment.reference}</Text>
-          </SectionCard>
-        ))}
+        {payments.results.map((payment) => <PaymentCard key={payment._id} payment={payment} />)}
       </QueueList>
-      <AdminWebButton path="/admin/payments" title="Verify payments in the web console" />
       <AdminWebButton path="/admin/refunds" title="Open refunds in the web console" />
     </AdminPage>
+  );
+}
+
+type Payment = FunctionReturnType<typeof api.manualPayments.page>['page'][number];
+const ACTIONS = { confirm: 'Confirm payment', reject: 'Reject payment', return: 'Send back' } as const;
+
+function PaymentCard({ payment }: { payment: Payment }) {
+  const confirm = useMutation(api.manualPayments.confirm);
+  const reject = useMutation(api.manualPayments.reject);
+  const sendBack = useMutation(api.manualPayments.sendBack);
+  const action = useSubmit(errorMessage);
+  const [selected, setSelected] = useState<keyof typeof ACTIONS>();
+  const [reason, setReason] = useState('');
+  const paymentId = payment._id;
+
+  async function review() {
+    if (!selected) return;
+    const note = reason.trim();
+    await action.run(selected, () => {
+      if (selected === 'confirm') return confirm({ paymentId });
+      return selected === 'reject' ? reject({ paymentId, reason: note }) : sendBack({ paymentId, reason: note });
+    });
+    setSelected(undefined);
+  }
+
+  return (
+    <SectionCard Icon={ReceiptText} title={payment.what}
+      right={<Badge label={FILTERS[payment.status]} tone={payment.status === 'confirmed' ? 'success' : 'neutral'} />}>
+      <SummaryRow label={payment.methodName} value={pesoExact(payment.amount)} strong />
+      <Text className="text-sm text-muted">{payment.customer?.name ?? 'Customer'} / {shortDateTime(payment.submittedAt)}</Text>
+      <Text selectable className="text-sm">Reference {payment.reference}</Text>
+      {payment.reason ? <Text className="text-sm text-muted">{payment.reason}</Text> : null}
+      {payment.proofUrl ? (
+        <PhotoViewer images={[{ url: payment.proofUrl, alt: 'Submitted payment proof' }]}>
+          <Text weight="bold" className="py-3 text-sm text-primary">View submitted proof</Text>
+        </PhotoViewer>
+      ) : null}
+      {payment.status === 'submitted' ? (
+        <VStack className="gap-2">
+          <InfoNote>Check the amount and reference in Kadao?s receiving wallet before confirming. A screenshot alone is insufficient.</InfoNote>
+          <Input accessibilityLabel="Reason for rejecting or returning payment" placeholder="Reason for rejecting or returning" value={reason}
+            onChangeText={setReason} maxLength={300} editable={!action.pending} />
+          {(['confirm', 'reject', 'return'] as const).map((key) => (
+            <Button key={key} title={ACTIONS[key]} variant={key === 'confirm' ? 'primary' : 'outline'}
+              disabled={action.pending || (key !== 'confirm' && reason.trim().length < 3)}
+              onPress={() => { action.setError(null); setSelected(key); }} />
+          ))}
+        </VStack>
+      ) : null}
+      <ErrorText>{action.error}</ErrorText>
+      <ConfirmDialog open={!!selected} title={selected ? ACTIONS[selected] + '?' : ''} loading={action.pending}
+        message={selected === 'confirm' ? 'Confirm only if this exact amount and reference appear in Kadao?s receiving wallet.' :
+          selected === 'return' ? 'This starts a refund for money Kadao received. Staff still need to send it back.' :
+            'Choose this if the money did not arrive or does not match the submission.'}
+        confirmLabel={selected ? ACTIONS[selected] : 'Continue'}
+        tone={selected === 'confirm' ? 'primary' : 'danger'}
+        onClose={() => { if (!action.pending) setSelected(undefined); }} onConfirm={() => void review()} />
+    </SectionCard>
   );
 }

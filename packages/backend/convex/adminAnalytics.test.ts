@@ -81,7 +81,7 @@ it("restricts mobile monitoring to admin roles and validates the chart window", 
   const admin = await signInAs(t, "admin");
   const superAdmin = await signInAs(t, "superadmin");
   const tourist = await signInAs(t, "tourist");
-  const onDate = localDate(Date.now());
+  const onDate = "2026-12-13";
 
   await expect(tourist.query(api.adminAnalytics.mobileOverview, { onDate })).rejects.toThrow(/forbidden/);
   await expect(admin.query(api.adminAnalytics.mobileOverview, { onDate: "2026-02-30" })).rejects.toThrow(/invalid_date/);
