@@ -9,6 +9,7 @@ import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, CalendarLegend, Card, EmptyState, ErrorText, Input, Label, Loading, MenuRow, MonthCalendar, Screen, TabHeader, Text, TextButton } from '@/components/ui';
 import { AccountPage, MenuGroup } from '@/features/account/account-page';
+import { VerificationChecklist } from '@/features/account/verification-checklist';
 import { useSession } from '@/lib/auth';
 import { errorMessage, peso } from '@/lib/format';
 import { forgetThisPhone } from '@/lib/push';
@@ -174,6 +175,7 @@ export function GuideAccountScreen() {
   const { signOut } = useSession();
   return (
     <AccountPage name={profile?.name ?? ''} detail="Local guide" onSignOut={() => forgetThisPhone().then(signOut)}>
+      <VerificationChecklist />
       <MenuGroup title="Guide profile">
         <MenuRow Icon={UserRoundPen} tone="accent" label="Profile, rates and certificate (website)" onPress={() => void openWebPage('/guide')} />
       </MenuGroup>

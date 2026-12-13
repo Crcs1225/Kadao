@@ -10,6 +10,7 @@ import { useState } from "react";
 import { CancelWithReason } from "@/components/ui/cancel-with-reason";
 import { DashboardColumns } from "@/components/ui/dashboard";
 import { ShareListingCard } from "@/features/business/share-listing-card";
+import { VerificationChecklist } from "@/features/business/verification-checklist";
 
 import { button, card, ErrorNote } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
@@ -73,6 +74,8 @@ export function GuideDashboard() {
           </div>
         </div>
       </header>
+
+      <VerificationChecklist links={{ certificate: "#profile", rates: "#profile" }} />
 
       <div className="grid gap-3 sm:grid-cols-2">
         <section className={`${card} space-y-2`}>

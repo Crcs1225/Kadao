@@ -307,6 +307,7 @@ const MESSAGES: Record<string, string> = {
   restaurant_exists: "This account already has a restaurant listing.",
   restaurant_not_found: "This restaurant is not available.",
   restaurant_not_taking_orders: "This restaurant is not taking orders right now.",
+  restaurant_not_verified: "This restaurant takes no online orders until its business permit or barangay clearance is on file.",
   review_not_found: "Review not found.",
   ride_place_limit: "The ride catalog has reached its place limit.",
   ride_quote_changed: "The fare changed. Review the updated price before continuing.",

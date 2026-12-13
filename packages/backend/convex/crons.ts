@@ -12,6 +12,8 @@ crons.daily("notify expired guide certificates", { hourUTC: 16, minuteUTC: 0 }, 
 
 // P1-13: resort permit reminders 30, 7 and 1 days before expiry, at 8:00 AM in Manila.
 crons.daily("remind expiring resort permits", { hourUTC: 0, minuteUTC: 0 }, internal.resortPermits.remindExpiring, {});
+// G-06: restaurant permits or barangay clearances, 30, 7 and 1 days before they expire, and when they lapse.
+crons.daily("remind expiring restaurant permits", { hourUTC: 0, minuteUTC: 5 }, internal.restaurantPermits.remindExpiring, {});
 
 crons.interval("purge stale live trips", { minutes: 15 }, internal.bookings.purgeOldLiveLocations, {});
 
