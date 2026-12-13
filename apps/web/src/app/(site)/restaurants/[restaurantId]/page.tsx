@@ -1,12 +1,22 @@
 import { PublicCatalogGate } from "@/features/site/public-catalog-gate";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
+import { ListingJsonLd } from "@/features/site/listing-json-ld";
 import { RestaurantMenuPage } from "@/features/site/restaurants-page";
+import { listingMetadata } from "@/lib/listing-seo";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Restaurant menu · Kadao", description: "A Bolinao restaurant's menu and prices on Kadao." };
+const FALLBACK: Metadata = { title: "Restaurant menu · Kadao", description: "A Bolinao restaurant's menu and prices on Kadao." };
 
-export default function Page() {
-  return <PublicCatalogGate service="restaurants"><RestaurantMenuPage /></PublicCatalogGate>;
+export async function generateMetadata({ params }: PageProps<"/restaurants/[restaurantId]">): Promise<Metadata> {
+  return listingMetadata("restaurant", (await params).restaurantId, FALLBACK);
+}
+
+export default function Page({ params }: PageProps<"/restaurants/[restaurantId]">) {
+  return <>
+    <Suspense fallback={null}><ListingJsonLd kind="restaurant" id={params.then((p) => p.restaurantId)} /></Suspense>
+    <PublicCatalogGate service="restaurants"><RestaurantMenuPage /></PublicCatalogGate>
+  </>;
 }

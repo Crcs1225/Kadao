@@ -10,6 +10,7 @@ import { PageLoading } from "@/components/ui/loading";
 import { DashboardColumns, DashboardHeading, DashboardMetric, dashboardCard } from "@/components/ui/dashboard";
 import { btn, Pill, TableScroll } from "@/components/ui/console-ui";
 import { ListCard, SetupChecklist, TakingsCard } from "@/features/business/overview-ui";
+import { ShareListingCard } from "@/features/business/share-listing-card";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { manilaToday, pesoExact } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -184,6 +185,7 @@ export function ResortOverview() {
             </li>)}
           </ListCard>
           <SetupChecklist items={d.setup} links={SETUP_LINKS} />
+          <ShareListingCard path={`/resorts/${d.resort._id}`} name={d.resort.name} listed />
           <ListCard title="Next arrivals" href="/resort/bookings" linkLabel="All stays" empty={d.arrivals.length ? null : "No confirmed arrivals yet."}>
             {d.arrivals.map((a) => (
               <li key={a._id} className="flex items-center justify-between gap-2 py-2 text-sm">

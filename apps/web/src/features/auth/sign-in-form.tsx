@@ -64,12 +64,12 @@ function describe(e: Failure): string {
 }
 
 /** Tourists use their email. Staff and demo accounts use a username. */
-export function SignInForm({ clerkHref }: { clerkHref?: string } = {}) {
+export function SignInForm({ clerkHref, initialLogin = "" }: { clerkHref?: string; initialLogin?: string } = {}) {
   const { signIn: signInWithUsername } = useSignInWithUsernamePassword(api.auth);
   const { signIn: signInWithEmail } = useSignInWithEmailPassword(api.auth);
   const ensureProfile = useMutation(api.me.ensureProfile);
   const { signOut } = useAuthActions();
-  const [login, setLogin] = useState("");
+  const [login, setLogin] = useState(initialLogin);
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);

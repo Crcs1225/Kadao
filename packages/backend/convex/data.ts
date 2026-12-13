@@ -1,3 +1,4 @@
+import { cleanContact } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -99,6 +100,10 @@ const TABLES = {
       { name: "name", label: "Name", type: "string" },
       { name: "description", label: "Description", type: "text", ...TEXT },
       { name: "fareDestinationSlug", label: "Fare destination slug", type: "optionalString" },
+      { name: "facebookUrl", label: "Facebook page (free listing)", type: "optionalString" },
+      { name: "instagramUrl", label: "Instagram (free listing)", type: "optionalString" },
+      { name: "websiteUrl", label: "Website (free listing)", type: "optionalString" },
+      { name: "contactPhone", label: "Phone (free listing)", type: "optionalString" },
     ],
     defaults: { ownerId: null, rating: 0, ratingCount: 0, permit: null },
   },
@@ -132,7 +137,21 @@ const TABLES = {
   resortBookings: { label: "Resort bookings", group: "Trips", description: "Stay requests and inquiries.", masked: ["message"] },
   guideBookings: { label: "Guide bookings", group: "Trips", description: "Requests for guided tours." },
   guideDays: { label: "Guide days", group: "Trips", description: "Days guides marked available." },
-  restaurants: { label: "Restaurants", group: "Trips", description: "Restaurant listings and their services.", manageAt: "/admin/restaurants", masked: ["payoutAccount"] },
+  restaurants: {
+    label: "Restaurants", group: "Places", description: "Restaurant listings. A new one has no owner (a free listing) and is approved on the Restaurants page.", manageAt: "/admin/restaurants", masked: ["payoutAccount"],
+    fields: [
+      { name: "name", label: "Name", type: "string", max: 80 },
+      { name: "description", label: "Description", type: "text", max: 600 },
+      { name: "cuisine", label: "Cuisine", type: "string", max: 60 },
+      { name: "address", label: "Address", type: "string", max: 160 },
+      { name: "openingHours", label: "Opening hours", type: "string", max: 120 },
+      { name: "phone", label: "Phone", type: "nullableString" },
+      { name: "facebookUrl", label: "Facebook page (free listing)", type: "optionalString" },
+      { name: "instagramUrl", label: "Instagram (free listing)", type: "optionalString" },
+      { name: "websiteUrl", label: "Website (free listing)", type: "optionalString" },
+    ],
+    defaults: { ownerId: null, status: "pending", acceptsPreorders: false },
+  },
   menuItems: { label: "Menu items", group: "Trips", description: "Dishes on restaurant menus. Owners edit them in their console." },
   restaurantRiders: { label: "Restaurant riders", group: "People", description: "Restaurants' own delivery riders.", masked: ["phone", "photoId"] },
   restaurantOrders: { label: "Restaurant orders", group: "Trips", description: "Meal pre-orders. Changed only by the order flow.", masked: ["deliveryAddress", "deliveryPin", "riderToken", "riderLocation", "note"] },
@@ -410,6 +429,18 @@ async function checkRow(ctx: QueryCtx, table: EditableTable, tenantId: Id<"tenan
     const same = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenantId).eq("slug", values.slug as string)).first();
     if (same && same._id !== selfId) invalid("slug", "already used");
   }
+  if (table === "resorts" || table === "restaurants") {
+    // Free-listing contacts: only links Kadao will send tourists to (the public page drops any other).
+    // A free restaurant's phone is its contact link too; an owner's own phone keeps the owner form's rules.
+    const phoneField = table === "restaurants" ? (values.ownerId ? null : "phone") : "contactPhone";
+    const fields = [["facebookUrl", "facebook"], ["instagramUrl", "instagram"], ["websiteUrl", "website"], ...(phoneField ? [[phoneField, "phone"]] : [])] as const;
+    for (const [field, channel] of fields as readonly (readonly [string, "facebook" | "instagram" | "website" | "phone"])[]) {
+      const value = values[field];
+      if (typeof value === "string" && value.trim() && !cleanContact(channel, value)) {
+        invalid(field, channel === "phone" ? "a Philippine number such as 0917 123 4567" : channel === "website" ? "an https web address" : `a ${channel === "facebook" ? "facebook.com or m.me" : "instagram.com"} page link`);
+      }
+    }
+  }
   if (table === "resorts" && typeof values.fareDestinationSlug === "string") {
     const dest = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenantId).eq("slug", values.fareDestinationSlug as string)).first();
     if (!dest) invalid("fareDestinationSlug", "no destination with this slug");
@@ -500,6 +531,15 @@ async function usedBy(ctx: QueryCtx, table: EditableTable, row: Row, tenantId: I
       const resortId = row.resortId as Id<"resorts">;
       const booked = await ctx.db.query("resortBookings").withIndex("by_resortId_and_status", (q) => q.eq("resortId", resortId)).filter((q) => q.eq(q.field("roomId"), row._id)).first();
       return booked ? "resort bookings" : null;
+    }
+    case "restaurants": {
+      const id = row._id as Id<"restaurants">;
+      if (row.ownerId) return "an owner account";
+      if (await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) return "menu items";
+      if (await ctx.db.query("restaurantOrders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) return "orders";
+      if (await ctx.db.query("restaurantEvents").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) return "event inquiries";
+      if (await ctx.db.query("restaurantRiders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) return "riders";
+      return (await ctx.db.query("restaurantClaims").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) ? "refund claims" : null;
     }
     case "notifications":
       return null;

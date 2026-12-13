@@ -7,6 +7,7 @@ import { ModalGuard } from "@/components/ui/modal-guard";
 import { OfflineBanner } from "@/components/ui/offline-banner";
 import { PageLoading } from "@/components/ui/loading";
 import { publicSiteUrl } from "@/lib/site-url";
+import { SourceCapture } from "@/lib/lead-tracking";
 
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <Suspense fallback={null}><ModalGuard /></Suspense>
         <OfflineBanner />
+        <SourceCapture />
       </body>
     </html>
   );

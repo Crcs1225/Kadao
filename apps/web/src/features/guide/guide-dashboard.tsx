@@ -9,6 +9,7 @@ import { useState } from "react";
 
 import { CancelWithReason } from "@/components/ui/cancel-with-reason";
 import { DashboardColumns } from "@/components/ui/dashboard";
+import { ShareListingCard } from "@/features/business/share-listing-card";
 
 import { button, card, ErrorNote } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
@@ -108,6 +109,7 @@ export function GuideDashboard() {
             </dl>
             <a className={`${button.outline} mt-3 w-full`} href="#profile">Manage rates</a>
           </section>
+          <ShareListingCard path={`/guides/${d.guideId}`} name={d.name} listed={d.listed} />
           <Reviews reviews={d.reviews} />
           <Certificate certificate={d.certificate} valid={d.certificateValid} status={d.status} />
           <ProfileEditor key={`${d.bio}|${d.specialties.join()}|${JSON.stringify(d.rates)}`} bio={d.bio} specialties={d.specialties} rates={d.rates} />
