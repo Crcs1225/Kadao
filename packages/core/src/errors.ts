@@ -228,6 +228,7 @@ const MESSAGES: Record<string, string> = {
   no_payout_account: "No payout account for this method yet. Ask the owner or driver to add one, or pay in cash.",
   no_resort_listing: "This account has no resort listing yet.",
   no_restaurant_listing: "Create your restaurant listing first.",
+  ride_rates_not_published: "Ride bookings are not open yet. Check back after Kadao publishes its rates.",
   no_settings_in_force: "Bookings are not open yet for this day. Try again later.",
   no_show_wait: "Wait at the pickup a little longer before marking a no-show.",
   no_terminal: "Dispatch is not set up yet. Try again in a moment.",

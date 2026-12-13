@@ -157,6 +157,8 @@ export const FIL: Record<string, string> = {
   "Done": "Tapos na",
   "Download my data": "I-download ang data ko",
   "Drive tourists around Bolinao with your own tricycle. Kadao pays you every week.": "Ihatid ang mga turista sa Bolinao gamit ang sarili mong tricycle. Lingguhan ang bayad ng Kadao.",
+  "Ride bookings are not open yet.": "Hindi pa bukas ang booking ng biyahe.",
+  "Driver bookings are not open yet.": "Hindi pa bukas ang booking para sa mga driver.",
   "Driver assigned": "May driver ka na",
   "Driver confirmed": "May driver ka na",
   "Driver not here by {time}? You can then ask for another driver.": "Wala pa ang driver pagdating ng {time}? Puwede ka nang humingi ng iba.",

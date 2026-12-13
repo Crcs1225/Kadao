@@ -42,18 +42,19 @@ export function ExploreScreen() {
 
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
   const services = launch?.services as Record<string, boolean> | undefined;
-  const on = (service: string) => services?.[service] !== false;
+  const on = (service: string) => services != null && services[service] !== false;
+  const rides = on('rides') && launch?.settingsReady === true && (launch.faresReady || launch.demoPaymentsAvailable);
   const spots = useQuery(api.catalog.spots, { tenantSlug });
   const stays = useQuery(api.catalog.resorts, on('stays') ? { tenantSlug, onDate } : 'skip');
   const food = usePaginatedQuery(api.restaurants.list, on('restaurants') ? { tenantSlug, q: search, method: 'any' } : 'skip', { initialNumItems: 12 });
-  const tours = useQuery(api.catalog.tours, on('tours') ? { tenantSlug, onDate } : 'skip');
+  const tours = useQuery(api.catalog.tours, on('tours') && rides ? { tenantSlug, onDate } : 'skip');
   const guides = useQuery(api.guides.list, on('guides') ? { tenantSlug, onDate } : 'skip');
 
   const has = (...texts: (string | null | undefined)[]) => texts.join(' ').toLowerCase().includes(search.toLowerCase());
   const found: Record<Exclude<Kind, 'all'>, ReactNode[]> = {
     spots: (spots ?? []).filter((s) => has(s.name, s.tagline)).map((s) => (
       <PlaceRow key={s._id} photo={spotPhoto(s.photoKey)} Icon={MapPin} tone="primary" title={s.name} subtitle={s.tagline} rating={s.rating}
-        onPress={on('rides') ? () => router.push({ pathname: '/tourist/book-ride', params: { to: s.slug } }) : undefined} />
+        onPress={rides ? () => router.push({ pathname: '/tourist/book-ride', params: { to: s.slug } }) : undefined} />
     )),
     stays: (stays ?? []).filter((r) => has(r.name, r.description)).map((r) => (
       <PlaceRow key={r._id} photo={stayCover(r.cover, r.demoMedia)} Icon={Hotel} tone="pink" title={r.name} subtitle={r.description} rating={r.rating} badge={<Badge label={t(TIER_BADGE[r.tier].label)} tone={TIER_BADGE[r.tier].tone} />}

@@ -151,6 +151,9 @@ function DriverHome() {
   const { busy, error, run } = useSubmit(errorMessage);
 
 
+  if (home === null) {
+    return <Screen className="px-6"><Text className="mt-8 text-base text-muted">{t('Driver bookings are not open yet.')}</Text></Screen>;
+  }
   if (!home || !me) {
     return (
       <Screen>

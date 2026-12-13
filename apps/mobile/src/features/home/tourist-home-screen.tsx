@@ -88,7 +88,7 @@ export function TouristHomeScreen() {
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
   // Nothing is offered until the launch status is known, so a closed service never flashes in.
   const on = (service: Service) => launch != null && (launch.services as Partial<Record<Service, boolean>>)[service] !== false;
-  const rides = on('rides');
+  const rides = on('rides') && launch?.settingsReady === true && (launch.faresReady || launch.demoPaymentsAvailable);
   const spots = useQuery(api.catalog.spots, { tenantSlug });
   const tours = useQuery(api.catalog.tours, rides ? { tenantSlug, onDate } : 'skip');
   const bookings = useQuery(api.myBookings.list, { type: 'all', today: onDate });
@@ -216,7 +216,7 @@ export function TouristHomeScreen() {
             <MotionView entering={enterStep(4)} className="mt-6">
               <SectionHeader title={t('What do you need?')} />
               <HStack className="flex-wrap px-4">
-                {CATEGORIES.filter((c) => !c.service || on(c.service)).map(({ label, Icon, href, tone }) => (
+                {CATEGORIES.filter((c) => !c.service || (c.service === 'rides' ? rides : on(c.service))).map(({ label, Icon, href, tone }) => (
                   <Pressable
                     key={label}
                     accessibilityRole="button"
