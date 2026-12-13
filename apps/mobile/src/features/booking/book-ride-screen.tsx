@@ -51,15 +51,17 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
   // The screen's own "now", captured once (renders must not read the clock).
   const [openedAt] = useState(() => Date.now());
 
-  const rates = useQuery(api.rideRates.current, { tenantSlug });
+  const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
+  const canBook = launch?.services.rides === true && launch.settingsReady && (launch.faresReady || launch.demoPaymentsAvailable);
+  const rates = useQuery(api.rideRates.current, canBook ? { tenantSlug } : 'skip');
   const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
-  const routes = useQuery(api.catalog.tours, routeParam ? { tenantSlug } : 'skip');
+  const routes = useQuery(api.catalog.tours, canBook && routeParam ? { tenantSlug } : 'skip');
   const route = trip === 'half_day' || trip === 'whole_day' ? routes?.find((r) => r._id === routeParam) ?? null : null;
   const from = places?.find((p) => p.id === fromId);
   const to = places?.find((p) => p.id === toId);
   const needsDropoff = trip === 'one_way' || trip === 'two_way';
   const validRoute = !!from && (!needsDropoff || (!!to && from.id !== to.id));
-  const quote = useQuery(api.rideRates.quote, validRoute ? { tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}) } : 'skip');
+  const quote = useQuery(api.rideRates.quote, canBook && validRoute ? { tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}) } : 'skip');
   const priced = quote && !('unavailable' in quote) ? quote : null;
 
   const card = rates?.card;
@@ -106,6 +108,14 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
       inFlight.current = false;
       setSubmitting(false);
     }
+  }
+
+  if (launch && !canBook) {
+    return (
+      <Screen header={<Header title={t('Book a private ride')} />}>
+        <Text className="px-6 pt-6 text-base text-muted">{t('Ride bookings are not open yet.')}</Text>
+      </Screen>
+    );
   }
 
   const unavailable = quote && 'unavailable' in quote ? messageForCode(quote.unavailable ?? '') : null;

@@ -8,7 +8,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { chargeWithSplit, METHOD_LABEL, refundInFull, refundSentence, releaseToBusiness, type GatewayMethod, type ManualCharge } from "./lib/gateway";
-import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
+import { configToday, operationsVersionInForce, settingsInForce, requireOpenService } from "./lib/tenant";
 import { presentRider } from "./restaurants";
 import { localDate } from "./lib/time";
 import { idempotentMutation } from "./lib/idempotency";
@@ -308,7 +308,12 @@ export const kitchenRules = query({
   args: {},
   handler: async (ctx) => {
     const me = await requirePermission(ctx, "restaurant:manage_listing");
-    const { restaurants } = await configToday(ctx, me.tenantId);
+    const tenant = await ctx.db.get("tenants", me.tenantId);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    const today = localDate(Date.now());
+    const version = await operationsVersionInForce(ctx, tenant._id, today);
+    if (!version) return null;
+    const { config: { restaurants } } = await settingsInForce(ctx, tenant, today, version);
     return { cookWindowMinutes: restaurants.cookWindowMinutes, noShowGraceMinutes: restaurants.noShowGraceMinutes };
   },
 });

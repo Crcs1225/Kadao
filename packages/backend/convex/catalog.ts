@@ -7,7 +7,7 @@ import { query, type QueryCtx } from "./_generated/server";
 import { ridePlaces } from "./lib/rideRoutes";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
-import { canBrowseService, enabledServices, settingsInForce, tenantBySlug } from "./lib/tenant";
+import { canBrowseService, enabledServices, operationsVersionInForce, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { rateCardFor } from "./rideRates";
 import { serviceAvailability } from "./schema";
 
@@ -89,7 +89,9 @@ export const tours = query({
     // Suggested routes for half-day and whole-day rides (decided 2026-12-11): listed while rides are open.
     if (!(await canBrowseService(ctx, tenant, "rides"))) return [];
     const onDate = args.onDate ?? new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
-    const { config } = await settingsInForce(ctx, tenant, onDate);
+    const version = await operationsVersionInForce(ctx, tenant._id, onDate);
+    if (!version) return [];
+    const { config } = await settingsInForce(ctx, tenant, onDate, version);
     const spots = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id)).take(100);
     const nameOf = new Map(spots.map((s) => [s.slug, s.name]));
     const rows = await ctx.db.query("tours").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(50);
