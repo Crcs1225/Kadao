@@ -5,6 +5,7 @@ import { CloudOff } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Box } from '@/components/ui/gluestack';
 
+import { TripQr } from '@/components/trip-qr';
 import { Button, Card, Label, LaunchScreen, Screen, Text, useAfter } from '@/components/ui';
 import { ContactButtons } from '@/features/booking/contact-buttons';
 import { useKeptNumbers } from '@/features/safety/emergency-numbers';
@@ -73,6 +74,11 @@ function TripCard({ kit, trip, now = false }: { kit: Kit; trip: KeptTrip; now?: 
         <Box className="items-center gap-1 rounded-2xl bg-cream p-3">
           <Label>{t('Trip code — show this to your driver')}</Label>
           <Text weight="extrabold" className="text-3xl tracking-widest text-primary">{trip.tripCode}</Text>
+          {trip.status === 'accepted' ? (
+            <Box className="mt-1 rounded-2xl bg-white p-2">
+              <TripQr code={trip.tripCode} size={168} />
+            </Box>
+          ) : null}
         </Box>
       ) : null}
       <ContactButtons phone={trip.phone} who={trip.who} />

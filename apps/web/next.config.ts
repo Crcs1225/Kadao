@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@kadao/core", "@kadao/backend", "@kadao/ui"],
   cacheComponents: true,
   // No other site may frame the app (clickjacking on console actions); sensible defaults besides.
-  // Geolocation stays allowed for this origin: the tourist SOS button uses it.
+  // Geolocation stays allowed for this origin: the tourist SOS button uses it. The camera too: drivers scan the trip QR.
   async headers() {
     return [
       {
@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self)" },
         ],
       },
     ];
