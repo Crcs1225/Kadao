@@ -1537,6 +1537,33 @@ export default defineSchema({
     .index("by_tenantId_and_at", ["tenantId", "at"])
     .index("by_visitor_and_day", ["visitor", "day"]),
 
+  /**
+   * "Traffic we send" (G-07, decided 2026-12-14): one row per business, guide or driver and day, so the admin table
+   * and the one-page report read a few rows instead of every lead. Leads, inquiries and shares add to it as they
+   * happen; bookings on Kadao (stays, guide tours, restaurant orders, rides) are counted each night for the day before.
+   */
+  trafficDays: defineTable({
+    tenantId: v.id("tenants"),
+    day: v.string(),
+    kind: v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide"), v.literal("driver")),
+    listingId: v.string(),
+    views: v.number(),
+    visitors: v.number(),
+    contacts: v.number(),
+    /** Page views by source ("facebook / social"), at most 20 sources a day. */
+    sources: v.record(v.string(), v.number()),
+    inquiries: v.number(),
+    /** Inquiries the admins marked Booked, and the amount they reported (centavos). */
+    booked: v.number(),
+    bookedValue: v.number(),
+    shares: v.number(),
+    /** Bookings on Kadao that day (drivers: rides finished), and their value (drivers: fare and share). Centavos. */
+    bookings: v.number(),
+    bookingValue: v.number(),
+  })
+    .index("by_tenantId_and_day", ["tenantId", "day"])
+    .index("by_listingId_and_day", ["listingId", "day"]),
+
   /** Public submissions counted per town, kind and day ("inquiries", "shares"): a script cannot flood a table. */
   dailyCounters: defineTable({ tenantId: v.id("tenants"), key: v.string(), day: v.string(), count: v.number() })
     .index("by_tenantId_and_key_and_day", ["tenantId", "key", "day"]),
