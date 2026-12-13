@@ -1,7 +1,7 @@
+/// <reference path="./sharp-wasm.d.ts" />
 "use node";
 
 import { Buffer } from "node:buffer";
-import sharp from "sharp";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -22,6 +22,10 @@ export const store = internalAction({
 
     let cleaned: Uint8Array<ArrayBuffer>;
     try {
+      // Convex's Linux ARM64 runtime may install Sharp without its optional native binary.
+      // Reference the WASM binding explicitly so Convex ships it with the Node action.
+      if (process.platform === "linux" && process.arch === "arm64") await import("@img/sharp-wasm32/sharp.node");
+      const { default: sharp } = await import("sharp");
       const image = sharp(Buffer.from(bytes), { limitInputPixels: 24_000_000, failOn: "warning" });
       const metadata = await image.metadata();
       if (metadata.format !== ALLOWED_FORMATS[mime]) throw new Error("Unexpected photo format");
