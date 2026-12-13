@@ -14,6 +14,7 @@ import { hasUsernameSignIn, resetUsernamePassword } from "./lib/usernameAccount"
 import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
 import { role } from "./schema";
 import { requireInTown } from "./lib/town";
+import { leadFollowsInvite } from "./lib/leadInvites";
 
 const access = v.union(v.literal("active"), v.literal("suspended"), v.literal("unlinked"));
 const account = v.object({
@@ -213,7 +214,7 @@ export const listInvites = query({
 });
 
 export const reserveInvite = internalMutation({
-  args: { email: v.string(), role },
+  args: { email: v.string(), role, leadId: v.optional(v.id("partnerLeads")) },
   returns: v.id("accountInvites"),
   handler: async (ctx, args) => {
     const actor = await requirePermission(ctx, "data:browse");
@@ -230,7 +231,11 @@ export const reserveInvite = internalMutation({
         q.eq("tenantId", actor.tenantId).eq("email", email).eq("status", status)).order("desc").first();
       if (current && current.expiresAt > now) throw new ConvexError({ code: "invite_already_pending" });
     }
-    const inviteId = await ctx.db.insert("accountInvites", { tenantId: actor.tenantId, actorId: actor._id, email, role: args.role, status: "sending", expiresAt: now + 60_000 });
+    const lead = args.leadId ? await ctx.db.get("partnerLeads", args.leadId) : null;
+    if (args.leadId && (!lead || lead.tenantId !== actor.tenantId)) throw new ConvexError({ code: "lead_not_found" });
+    const inviteId = await ctx.db.insert("accountInvites", {
+      tenantId: actor.tenantId, actorId: actor._id, email, role: args.role, status: "sending", expiresAt: now + 60_000, ...(lead ? { leadId: lead._id } : {}),
+    });
     await ctx.scheduler.runAt(now + 60_000, internal.adminUsers.redactExpiredInvite, { inviteId });
     return inviteId;
   },
@@ -251,6 +256,7 @@ export const finishInvite = internalMutation({
     await ctx.db.patch("accountInvites", inviteId, { status: uncertain ? "delivery_unknown" : "pending", clerkInvitationId, expiresAt });
     await ctx.scheduler.runAt(expiresAt, internal.adminUsers.redactExpiredInvite, { inviteId });
     if (uncertain) return false;
+    await leadFollowsInvite(ctx, invite.leadId, "sent");
     await audit(ctx, { tenantId: invite.tenantId, actorId: invite.actorId, action: "user.invite_sent", entity: "accountInvites", entityId: inviteId, detail: invite.role });
     return true;
   },
@@ -272,13 +278,14 @@ export const redactExpiredInvite = internalMutation({
         }
       }
       await ctx.db.patch("accountInvites", inviteId, { email: undefined });
+      if (invite.status === "pending" || invite.status === "delivery_unknown") await leadFollowsInvite(ctx, invite.leadId, "expired");
     }
     return null;
   },
 });
 
 export const sendInvite = action({
-  args: { email: v.string(), role },
+  args: { email: v.string(), role, leadId: v.optional(v.id("partnerLeads")) },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
     const inviteId: Id<"accountInvites"> = await ctx.runMutation(internal.adminUsers.reserveInvite, args);

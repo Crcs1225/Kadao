@@ -29,6 +29,7 @@ import {
 } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
+import { ShareButton } from '@/features/listings/share-button';
 
 /** A guide's profile, rates and reviews, with the request form. */
 export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
@@ -54,6 +55,7 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
         gradient: 'ride',
         eyebrow: 'Local guide',
         title: g.name,
+        right: <ShareButton kind="guide" listingId={g._id} name={g.name} />,
         subtitle: g.bio,
         chips: (
           <>

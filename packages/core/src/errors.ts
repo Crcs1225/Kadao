@@ -18,6 +18,12 @@ const PERSONAL_DETAILS: Record<string, string> = {
   email: "Enter a valid email address, or leave it empty.",
   businessName: "Keep the business name under 120 characters.",
   message: "Keep the message under 1,500 characters.",
+  guests: "Enter the number of guests (1 to 100).",
+  dateFrom: "Choose a date from today up to a year ahead.",
+  dateTo: "Choose a check-out date after check-in.",
+  time: "Choose a time.",
+  nights: "Enter the nights (1 to 365), or leave it empty.",
+  amount: "Enter the amount in pesos, or leave it empty.",
 };
 
 /** Codes whose details make a better sentence. Undefined: fall back to the plain one. */
@@ -306,6 +312,12 @@ const MESSAGES: Record<string, string> = {
   ride_quote_changed: "The fare changed. Review the updated price before continuing.",
   lead_limit: "Kadao got many requests today. Please try again tomorrow, or message support@kadao.app.",
   lead_not_found: "That request is no longer here.",
+  consent_required: "Tick the box so Kadao may pass your details to the business.",
+  not_free_listing: "This place takes bookings on Kadao. Book or send your inquiry from its page.",
+  listing_not_found: "This place is no longer listed on Kadao.",
+  inquiry_limit: "You sent the most inquiries for today. Please try again tomorrow, or message the place directly.",
+  inquiry_town_limit: "Kadao got many inquiries today. Please try again tomorrow, or message the place directly.",
+  inquiry_not_found: "That inquiry is no longer here.",
   boat_unavailable: "Boat trips are not offered here. Choose a spot or route marked for boats.",
   ride_route_unavailable: "Kadao can't price a ride between these places yet. Choose another pickup or drop-off.",
   ride_too_soon: "Book at least two hours ahead (the time is set by Kadao). Choose a later pickup.",

@@ -12,6 +12,8 @@ const app = defineApp({
     KADAO_LEGACY_EMAIL_DISABLED: v.optional(v.string()),
     /** Resend API key (`npx convex env set RESEND_API_KEY re_...`). Without it, emails are not delivered. */
     RESEND_API_KEY: v.optional(v.string()),
+    /** Resend webhook signing secret (Resend → Webhooks, pointed at <site>.convex.site/resend-webhook): delivery and bounce reports. */
+    RESEND_WEBHOOK_SECRET: v.optional(v.string()),
     /** From address on a domain verified in Resend, e.g. `Kadao <hello@kadao.ph>`. */
     AUTH_EMAIL_FROM: v.optional(v.string()),
     /** Web app origin that the emailed links point at, e.g. `https://kadao.ph`. */

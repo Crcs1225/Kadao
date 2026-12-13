@@ -23,7 +23,7 @@ type Status = Lead["status"];
 
 const TABS: { id: Status; label: string }[] = [
   { id: "new", label: "New" }, { id: "contacted", label: "Called back" }, { id: "invited", label: "Invited" },
-  { id: "account_created", label: "Account made" }, { id: "declined", label: "Declined" },
+  { id: "account_created", label: "Account made" }, { id: "declined", label: "Declined" }, { id: "spam", label: "Spam" },
 ];
 const KIND_LABEL: Record<Lead["kind"], string> = { driver: "Driver", boat: "Boat operator", guide: "Tour guide", resort: "Resort or stay", restaurant: "Restaurant", other: "Other business" };
 /** The role an email invite gives, per kind (boat operators are drivers with a boat). */
@@ -58,7 +58,7 @@ export function LeadsPanel() {
 }
 
 function LeadCard({ lead, superAdmin, onSet }: { lead: Lead; superAdmin: boolean; onSet: (next: Status) => void }) {
-  const closed = lead.status === "invited" || lead.status === "account_created" || lead.status === "declined";
+  const closed = lead.status === "invited" || lead.status === "account_created" || lead.status === "declined" || lead.status === "spam";
   return (
     <li className="rounded-[2rem] border border-line bg-white p-5 shadow-soft sm:p-6">
       <div className="flex flex-wrap items-start gap-4">
@@ -66,6 +66,7 @@ function LeadCard({ lead, superAdmin, onSet }: { lead: Lead; superAdmin: boolean
           <p className="text-lg font-bold text-ink">{lead.name} <Pill tone="primary">{KIND_LABEL[lead.kind]}</Pill></p>
           {lead.businessName ? <p className="text-sm font-semibold text-ink">{lead.businessName}</p> : null}
           <p className="text-sm text-muted">Sent {manilaDateTime(lead.submittedAt)}</p>
+          {lead.status === "invited" && lead.inviteBounced ? <p className="mt-1 text-sm font-semibold text-danger">The invite email bounced: check the address, then send it again.</p> : null}
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
             <a href={`tel:${lead.phone}`} className="inline-flex min-h-9 items-center gap-1 text-primary"><Phone size={14} aria-hidden />{lead.phone}</a>
             <a href={`sms:${lead.phone}`} className="inline-flex min-h-9 items-center gap-1 text-primary"><MessageSquare size={14} aria-hidden />Text</a>
@@ -79,6 +80,7 @@ function LeadCard({ lead, superAdmin, onSet }: { lead: Lead; superAdmin: boolean
               {superAdmin && lead.email && INVITE_ROLE[lead.kind] ? <Button type="button" variant="outline" onClick={() => onSet("invited")}>Send invite</Button> : null}
               <Button type="button" variant="outline" onClick={() => onSet("account_created")}>Account made</Button>
               <Button type="button" variant="outline" onClick={() => onSet("declined")}>Decline</Button>
+              <Button type="button" variant="ghost" onClick={() => onSet("spam")}>Spam</Button>
             </>
           ) : <Button type="button" variant="outline" onClick={() => onSet("contacted")}>Reopen</Button>}
         </div>
@@ -89,7 +91,7 @@ function LeadCard({ lead, superAdmin, onSet }: { lead: Lead; superAdmin: boolean
   );
 }
 
-const TITLE: Record<Status, string> = { new: "Back to new", contacted: "Called back", invited: "Send an invite", account_created: "Account made", declined: "Decline the request" };
+const TITLE: Record<Status, string> = { new: "Back to new", contacted: "Called back", invited: "Send an invite", account_created: "Account made", declined: "Decline the request", spam: "Mark as spam" };
 
 function UpdateDialog({ lead, next, superAdmin, onClose }: { lead: Lead; next: Status; superAdmin: boolean; onClose: () => void }) {
   const update = useMutation(api.partnerLeads.update);
@@ -107,6 +109,8 @@ function UpdateDialog({ lead, next, superAdmin, onClose }: { lead: Lead; next: S
           <p className="text-sm text-ink">Make the account first: <Link href={CREATE_AT[lead.kind]} className="font-bold text-primary underline">open {CREATE_AT[lead.kind] === "/admin/drivers" ? "Driver Queue" : CREATE_AT[lead.kind] === "/admin/users" ? "Users" : "Applications"}</Link>{lead.kind === "boat" ? " and choose Boat as the vehicle" : ""}. Then mark the request here.</p>
         ) : next === "declined" ? (
           <p className="text-sm text-ink">Say why in the note. Tell them yourself by phone or text: Kadao does not message them.</p>
+        ) : next === "spam" ? (
+          <p className="text-sm text-ink">Later requests from this phone number or email go straight to Spam, and admins are not told. Spam is deleted after 30 days.</p>
         ) : null}
         <label className="grid gap-1 text-sm font-semibold text-ink">
           Note {next === "declined" ? "" : <span className="font-normal text-muted">(optional)</span>}
@@ -116,7 +120,7 @@ function UpdateDialog({ lead, next, superAdmin, onClose }: { lead: Lead; next: S
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
           <Button type="button" disabled={pending || (next === "declined" && !note.trim())} onClick={() => void run(async () => {
-            if (invite) await sendInvite({ email: lead.email!, role });
+            if (invite) await sendInvite({ email: lead.email!, role, leadId: lead._id as Id<"partnerLeads"> });
             await update({ leadId: lead._id as Id<"partnerLeads">, status: next, note });
             onClose();
           })}>{pending ? "Saving…" : invite ? "Send invite" : "Save"}</Button>

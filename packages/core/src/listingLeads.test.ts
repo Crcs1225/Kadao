@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanContact, leadSource, NOT_A_SOURCE } from "./listingLeads";
+import { cleanContact, leadSource, NOT_A_SOURCE, shareLink } from "./listingLeads";
 
 describe("listing leads", () => {
   it("keeps only safe contact links for each channel", () => {
@@ -32,5 +32,18 @@ describe("listing leads", () => {
   it("never takes a sign-in or payment page as the source", () => {
     for (const host of ["accounts.google.com", "clerk.kadao.app", "happy-cat-12.clerk.accounts.dev", "pm.paymongo.com"]) expect(NOT_A_SOURCE.test(host), host).toBe(true);
     for (const host of ["google.com", "facebook.com", "casabolinao.ph"]) expect(NOT_A_SOURCE.test(host), host).toBe(false);
+  });
+});
+
+describe("shared links (G-01)", () => {
+  it("tags a signed-in customer's link with the share source, medium and their code", () => {
+    const url = new URL(shareLink("https://kadao.app", "/resorts/abc", "share_sheet", "k7m2p9qa"));
+    expect(url.pathname).toBe("/resorts/abc");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ utm_source: "tourist_share", utm_medium: "share_sheet", ref: "k7m2p9qa" });
+  });
+  it("leaves the code out for a guest", () => {
+    const url = new URL(shareLink("https://kadao.app", "/guides/g1", "copy_link", null));
+    expect(url.searchParams.get("ref")).toBeNull();
+    expect(url.searchParams.get("utm_medium")).toBe("copy_link");
   });
 });

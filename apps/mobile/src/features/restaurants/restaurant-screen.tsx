@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Clock3, MapPin, Phone, Plus, ShoppingBag, UtensilsCrossed } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, ScrollView } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import { Pressable, Box } from '@/components/ui/gluestack';
 import { FadeInDown, LinearTransition, ZoomIn } from 'react-native-reanimated';
 
@@ -36,6 +36,8 @@ import { imageUri } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 import { useListingView } from '@/lib/lead-tracking';
 import { ListingContacts } from '@/features/listings/listing-contacts';
+import { ListingInquiryForm } from '@/features/listings/listing-inquiry-form';
+import { ShareButton } from '@/features/listings/share-button';
 
 import { useCart } from './cart';
 import { EventInquiryForm } from './event-screen';
@@ -111,7 +113,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
         gradient: 'ride',
         eyebrow: r.cuisine,
         title: r.name,
-        right: <FavoriteButton kind="restaurant" targetId={r._id} label={r.name} />,
+        right: <View className="flex-row gap-2"><ShareButton kind="restaurant" listingId={r._id} name={r.name} /><FavoriteButton kind="restaurant" targetId={r._id} label={r.name} /></View>,
         chips: (
           <>
             <GlassPill>
@@ -150,6 +152,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
       <Box className="gap-4 px-6 pt-2">
         {r.description ? <Text className="text-sm text-muted">{r.description}</Text> : null}
         <ListingContacts kind="restaurant" listingId={r._id} name={r.name} contacts={r.contacts} />
+        {r.freeListing ? <ListingInquiryForm kind="restaurant" listingId={r._id} name={r.name} /> : null}
         {r.phone && !r.contacts?.phone ? (
           <Pressable
             accessibilityRole="button"
