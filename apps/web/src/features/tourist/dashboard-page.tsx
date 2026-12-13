@@ -130,7 +130,7 @@ export function DashboardPage() {
             ) : (
               <ul className="space-y-3">
                 {history.map((b) => {
-                  const rebook = b.kind === "tour" && b.tour ? `/dashboard/tours?tour=${b.tour._id}` : b.pickupPlace && b.destinationSlug ? `/dashboard/book?${new URLSearchParams({ from: b.pickupPlace, to: b.destinationSlug })}` : slugOf.get(b.destinationName) ? `/dashboard/book?to=${slugOf.get(b.destinationName)}` : null;
+                  const rebook = b.kind === "tour" && b.tour ? `/dashboard/tours?tour=${b.tour._id}` : b.pickupPlace?.startsWith("boat:") ? (b.destinationSlug ? `/dashboard/book?vehicle=boat&to=${b.destinationSlug}` : null) : b.pickupPlace && b.destinationSlug ? `/dashboard/book?${new URLSearchParams({ from: b.pickupPlace, to: b.destinationSlug })}` : slugOf.get(b.destinationName) ? `/dashboard/book?to=${slugOf.get(b.destinationName)}` : null;
                   return (
                     <li key={b._id}>
                       <Card className="flex flex-wrap items-center gap-3 border-white p-4 sm:p-5">

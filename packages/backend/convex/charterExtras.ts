@@ -24,7 +24,7 @@ export const propose = mutation({
     const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique();
     const booking = await ctx.db.get("bookings", args.bookingId);
     if (!driver || !booking || booking.driverId !== driver._id) throw new ConvexError({ code: "booking_not_found" });
-    if (!booking.charter || booking.status !== "in_progress") throw new ConvexError({ code: "extras_not_allowed" });
+    if (!booking.charter || booking.charter.vehicle === "boat" || booking.status !== "in_progress") throw new ConvexError({ code: "extras_not_allowed" });
     if (booking.extras?.status === "confirmed") throw new ConvexError({ code: "extras_already_confirmed" });
     let amount: number;
     try {

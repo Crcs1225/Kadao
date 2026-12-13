@@ -301,6 +301,7 @@ const MESSAGES: Record<string, string> = {
   review_not_found: "Review not found.",
   ride_place_limit: "The ride catalog has reached its place limit.",
   ride_quote_changed: "The fare changed. Review the updated price before continuing.",
+  boat_unavailable: "Boat trips are not offered here. Choose a spot or route marked for boats.",
   ride_route_unavailable: "Kadao can't price a ride between these places yet. Choose another pickup or drop-off.",
   ride_too_soon: "Book at least two hours ahead (the time is set by Kadao). Choose a later pickup.",
   rider_not_found: "Choose one of your active riders for this delivery.",

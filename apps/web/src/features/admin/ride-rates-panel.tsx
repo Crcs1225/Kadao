@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { rateCardProblems, VEHICLE_LABEL, VEHICLE_TYPES, type RateCard, type VehicleRates, type VehicleType } from "@kadao/core";
+import { rateCardProblems, VEHICLE_LABEL, VEHICLE_TYPES, type LandVehicle, type RateCard, type VehicleRates } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
@@ -75,7 +75,7 @@ function RateEditor({ version, card: initial }: { version: number; card: RateCar
   const [done, setDone] = useState<string | null>(null);
   const problems = rateCardProblems(card);
   const changed = JSON.stringify(card) !== JSON.stringify(initial);
-  const setVehicle = (type: VehicleType, patch: Partial<VehicleRates>) =>
+  const setVehicle = (type: LandVehicle, patch: Partial<VehicleRates>) =>
     setCard((c) => ({ ...c, vehicles: { ...c.vehicles, [type]: { ...c.vehicles[type], ...patch } } }));
   const num = (value: string) => (value === "" ? Number.NaN : Number(value));
 

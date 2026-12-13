@@ -9,6 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { useCatalogTenant } from "@/features/site/public-catalog-gate";
+import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 
 import { TourItinerary } from "./tour-itinerary";
@@ -47,7 +48,8 @@ export function ToursPage() {
                 <h3 className="mt-3 text-xl font-bold text-ink">{r.name}</h3>
                 <p className="mt-1 text-sm text-muted">{r.stopNames.join(" → ")}</p>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Link href={`/dashboard/book?trip=${r.trip}&route=${r._id}`} className={button.primary}>Book a {TRIP_LABEL[r.trip].toLowerCase()} ride</Link>
+                  {r.boat ? <Link href={`/dashboard/book?vehicle=boat&trip=${r.trip}&route=${r._id}`} className={button.primary}>Book by boat · {pesoExact(r.boat.fare)}</Link> : null}
+                  <Link href={`/dashboard/book?trip=${r.trip}&route=${r._id}`} className={r.boat ? button.outline : button.primary}>Book a {TRIP_LABEL[r.trip].toLowerCase()} ride</Link>
                   <button type="button" className={button.outline} aria-pressed={selected?._id === r._id} onClick={() => setRouteId(selected?._id === r._id ? null : r._id)}>
                     {selected?._id === r._id ? "Hide the stops" : "See the stops"}
                   </button>

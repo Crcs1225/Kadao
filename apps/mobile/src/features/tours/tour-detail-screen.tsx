@@ -3,10 +3,11 @@ import type { Id } from '@kadao/backend/dataModel';
 import { TRIP_LABEL } from '@kadao/core';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Car, Clock, Info, MapPin, Route } from 'lucide-react-native';
+import { Car, Clock, Info, MapPin, Route, Ship } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { Badge, Button, DetailScreen, EmptyState, GlassPill, Header, Icon, LoadingState, Screen, SectionCard, Text } from '@/components/ui';
+import { pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
 
 /** A suggested route (decided 2026-12-11): its stops, and booking it as a half-day or whole-day ride. */
@@ -34,10 +35,20 @@ export function TourDetailScreen({ tourId }: { tourId: Id<'tours'> }) {
   return (
     <DetailScreen
       footer={
-        <Button
-          title={`Book a ${trip} ride`}
-          onPress={() => router.push({ pathname: '/tourist/book-ride', params: { trip: route.trip, route: route._id } })}
-        />
+        <View className="gap-2">
+          {route.boat ? (
+            <Button
+              title={`Book a boat trip · ${pesoExact(route.boat.fare)}`}
+              icon={<Icon as={Ship} size="md" className="text-white" />}
+              onPress={() => router.push({ pathname: '/tourist/book-ride', params: { trip: route.trip, route: route._id, vehicle: 'boat' } })}
+            />
+          ) : null}
+          <Button
+            title={`Book a ${trip} ride`}
+            variant={route.boat ? 'outline' : 'primary'}
+            onPress={() => router.push({ pathname: '/tourist/book-ride', params: { trip: route.trip, route: route._id } })}
+          />
+        </View>
       }
       hero={{
         Icon: Route,
