@@ -2,11 +2,12 @@ import { ConvexError, v } from "convex/values";
 
 /**
  * An independent driver's details (decided 2026-12-07: no TODA; drivers contract with Kadao).
- * Tricycles only for now: motorbikes and cars are shown as "coming soon".
+ * Tricycles and boat operators (decided 2026-12-13) for now: motorbikes and cars are shown as "coming soon". For a boat,
+ * `plate` is the boat's name or registration and the license is the operator's permit.
  */
-export const driverVehicle = v.union(v.literal("tricycle"), v.literal("motorbike"), v.literal("car"));
-export type DriverVehicle = "tricycle" | "motorbike" | "car";
-export const VEHICLE_DESCRIPTION: Record<DriverVehicle, string> = { tricycle: "Tricycle", motorbike: "Motorcycle", car: "Car" };
+export const driverVehicle = v.union(v.literal("tricycle"), v.literal("motorbike"), v.literal("car"), v.literal("boat"));
+export type DriverVehicle = "tricycle" | "motorbike" | "car" | "boat";
+export const VEHICLE_DESCRIPTION: Record<DriverVehicle, string> = { tricycle: "Tricycle", motorbike: "Motorcycle", car: "Car", boat: "Boat" };
 
 export const driverDetailsArgs = {
   licenseNo: v.string(),
@@ -26,6 +27,6 @@ export function cleanDriverDetails(args: { licenseNo: string; registrationNo: st
       !Number.isSafeInteger(seats) || seats < 1 || seats > 20) {
     throw new ConvexError({ code: "invalid_driver_account" });
   }
-  if (args.vehicle !== "tricycle") throw new ConvexError({ code: "vehicle_coming_soon" });
+  if (args.vehicle !== "tricycle" && args.vehicle !== "boat") throw new ConvexError({ code: "vehicle_coming_soon" });
   return { licenseNo, registrationNo, plate, seats, vehicle: args.vehicle, vehicleDescription: VEHICLE_DESCRIPTION[args.vehicle] };
 }

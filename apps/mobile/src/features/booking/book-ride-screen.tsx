@@ -1,10 +1,10 @@
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { DEFAULT_RATE_CARD, MAX_CHARTER_RETURN_HOURS, OPS_DEFAULTS, TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from '@kadao/core';
+import { DEFAULT_RATE_CARD, MAX_CHARTER_RETURN_HOURS, OPS_DEFAULTS, TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type LandVehicle, type TripType, type VehicleType } from '@kadao/core';
 import { useMutation, useQuery } from 'convex/react';
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowLeftRight, ArrowRight, CalendarDays, CarFront, ChevronDown, ChevronRight, CircleDot, Clock3, Sun, Map as MapIcon, MapPin, ReceiptText, Route, UserRound, type LucideIcon } from 'lucide-react-native';
+import { ArrowLeftRight, ArrowRight, CalendarDays, Ship, CarFront, ChevronDown, ChevronRight, CircleDot, Clock3, Sun, Map as MapIcon, MapPin, ReceiptText, Route, UserRound, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 import { HStack, Icon, Pressable, Spinner, VStack } from '@/components/ui/gluestack';
@@ -42,12 +42,14 @@ const rideTime = (day: string, time: string) => CLOCK_PATTERN.test(time) ? Date.
  * or by the half or whole day, paid online before the ride and booked ahead.
  * `to`: a place preselected from a deep link or the home screen. `trip` and `route`: a suggested route (a former tour
  * package, decided 2026-12-11) booked as a half-day or whole-day ride.
+ * `boat`: a boat trip (decided 2026-12-13) to the spot `to` and back, or on the boat route `route`, from its landing at
+ * its fixed price. Vehicle, trip and places are fixed then.
  */
-export function BookRideScreen({ to: preselected, trip: presetTrip, route: routeParam }: { to?: string; trip?: TripType; route?: string }) {
+export function BookRideScreen({ to: preselected, trip: presetTrip, route: routeParam, boat = false }: { to?: string; trip?: TripType; route?: string; boat?: boolean }) {
   const t = useT();
   const { tenantSlug } = useTenant();
-  const [vehicleChoice, setVehicle] = useState<VehicleType | null>(null);
-  const [trip, setTrip] = useState<TripType>(presetTrip && TRIPS.some((x) => x.value === presetTrip) ? presetTrip : 'one_way');
+  const [vehicleChoice, setVehicle] = useState<LandVehicle | null>(null);
+  const [tripChoice, setTrip] = useState<TripType>(presetTrip && TRIPS.some((x) => x.value === presetTrip) ? presetTrip : 'one_way');
   const [fromId, setFrom] = useState('terminal');
   const [toId, setTo] = useState<string | null>(preselected ?? null);
   const [picking, setPicking] = useState<'from' | 'to' | null>(null);
@@ -70,18 +72,26 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
   const canBook = launch?.services.rides === true && launch.settingsReady && (launch.faresReady || launch.demoPaymentsAvailable);
   const rates = useQuery(api.rideRates.current, canBook ? { tenantSlug } : 'skip');
   const card = rates?.card;
-  const vehicleIsEnabled = (type: VehicleType) => card?.vehicles[type].enabled ?? type === 'tricycle';
-  const vehicle = vehicleChoice && vehicleIsEnabled(vehicleChoice)
+  const vehicleIsEnabled = (type: LandVehicle) => card?.vehicles[type].enabled ?? type === 'tricycle';
+  const vehicle: VehicleType = boat ? 'boat' : vehicleChoice && vehicleIsEnabled(vehicleChoice)
     ? vehicleChoice
     : VEHICLE_TYPES.find(vehicleIsEnabled) ?? 'tricycle';
   const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
   const routes = useQuery(api.catalog.tours, canBook && routeParam ? { tenantSlug } : 'skip');
+  const boatSpot = useQuery(api.catalog.spot, boat && !routeParam && preselected ? { tenantSlug, slug: preselected } : 'skip');
+  const boatRoute = boat && routeParam ? routes?.find((r) => r._id === routeParam) ?? null : null;
+  // A boat goes from the landing to the spot and back, or for the route's hours.
+  const trip: TripType = boat ? (boatRoute ? boatRoute.trip : 'two_way') : tripChoice;
+  const boatOffer = boat ? (boatRoute ? boatRoute.boat : boatSpot?.boat) ?? null : null;
   const route = trip === 'half_day' || trip === 'whole_day' ? routes?.find((r) => r._id === routeParam) ?? null : null;
-  const from = places?.find((p) => p.id === fromId);
-  const to = places?.find((p) => p.id === toId);
+  const from = boat ? (boatOffer ? { id: 'boat', name: boatOffer.landing } : undefined) : places?.find((p) => p.id === fromId);
+  const to = boat ? (boatSpot && !boatRoute ? { id: boatSpot.slug, name: boatSpot.name } : undefined) : places?.find((p) => p.id === toId);
   const needsDropoff = trip === 'one_way' || trip === 'two_way';
   const validRoute = !!from && (!needsDropoff || (!!to && from.id !== to.id));
-  const quote = useQuery(api.rideRates.quote, canBook && validRoute ? { tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}) } : 'skip');
+  const quote = useQuery(api.rideRates.quote, canBook && validRoute ? {
+    tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}),
+    ...(boat && route ? { route: route._id as Id<'tours'> } : {}),
+  } : 'skip');
   const priced = quote && !('unavailable' in quote) ? quote : null;
 
   const minLead = card?.minLeadMinutes ?? DEFAULT_RATE_CARD.minLeadMinutes;
@@ -147,7 +157,7 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
     });
   }
 
-  const title = t('Book a private ride');
+  const title = t(boat ? 'Book a boat trip' : 'Book a private ride');
   const header = (
     <VStack className="w-full max-w-[640px] self-center">
       <Header title={title} />
@@ -158,6 +168,12 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
   if (!canBook) {
     return <Screen header={header}>
       <EmptyState Icon={CarFront} title={t('Ride bookings are not open yet.')} />
+    </Screen>;
+  }
+  // A link to a spot or route that is not (or no longer) marked for boats.
+  if (boat && !boatOffer && (boatSpot !== undefined || routes !== undefined)) {
+    return <Screen header={header}>
+      <EmptyState Icon={Ship} title={t('Boat trips are not offered here.')} />
     </Screen>;
   }
 
@@ -191,10 +207,19 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
           <SectionCard Icon={MapIcon} title={t('Suggested route')} className="bg-primary-soft">
             <Text weight="bold">{route.name}</Text>
             <Text className="text-sm">{route.stopNames.join(' → ')}</Text>
-            <Text className="text-sm text-muted">{t('Your driver gets these stops. You can change them with the driver on the day.')}</Text>
+            <Text className="text-sm text-muted">{t(boat ? 'Your boat operator gets these stops.' : 'Your driver gets these stops. You can change them with the driver on the day.')}</Text>
           </SectionCard>
         ) : null}
 
+        {boat ? (
+          <SectionCard Icon={Ship} title={t('Boat trip')}>
+            <FixedPlace Glyph={CircleDot} title={t('Boat leaves from')} value={from?.name} />
+            {to ? <FixedPlace Glyph={MapPin} title={t('To and back')} value={to.name} /> : null}
+            <Text className="text-sm text-muted">{t('Get to the landing on your own, or book a ride to it. The boat is for your group only.')}</Text>
+          </SectionCard>
+        ) : null}
+
+        {boat ? null : <>
         <SectionCard Icon={CarFront} title={t('Ride options')}>
           <Label>{t('Vehicle')}</Label>
           <HStack className="flex-wrap gap-2">
@@ -245,6 +270,7 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
             </VStack>
           ) : null}
         </SectionCard>
+        </>}
 
         <SectionCard Icon={CalendarDays} title={t('Schedule')} hint={t('Manila time')}>
           <VStack className="gap-3">
@@ -297,12 +323,25 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
         {priced ? (
           <SectionCard Icon={ReceiptText} title={t('Price')}>
             <FareBreakdown prepaid fare={priced.fare} bookingFee={priced.bookingFee} total={priced.total} />
-            {priced.terms.hours ? <Text className="text-sm text-muted">{t('Includes {hours} h and {km} km.', { hours: priced.terms.hours, km: priced.terms.includedKm ?? 0 })}</Text> : null}
+            {boat ? <Text className="text-sm text-muted">{t('Fixed boat price. The boat waits while you visit.')}</Text>
+              : priced.terms.hours ? <Text className="text-sm text-muted">{t('Includes {hours} h and {km} km.', { hours: priced.terms.hours, km: priced.terms.includedKm ?? 0 })}</Text> : null}
             {trip === 'two_way' && priced.terms.waitingFreeMinutes ? <Text className="text-sm text-muted">{t('The driver waits up to {minutes} min free.', { minutes: priced.terms.waitingFreeMinutes })}</Text> : null}
           </SectionCard>
         ) : null}
       </VStack>
     </Screen>
+  );
+}
+
+function FixedPlace({ Glyph, title, value }: { Glyph: LucideIcon; title: string; value?: string }) {
+  return (
+    <HStack className="min-h-14 items-center gap-3 rounded-field bg-cream px-3 py-2">
+      <Icon as={Glyph} size="md" className="text-primary" />
+      <VStack className="min-w-0 flex-1">
+        <Text weight="medium" className="text-xs text-muted">{title}</Text>
+        <Text weight="bold" className="text-sm">{value ?? '…'}</Text>
+      </VStack>
+    </HStack>
   );
 }
 

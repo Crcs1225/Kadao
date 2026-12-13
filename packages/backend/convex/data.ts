@@ -17,7 +17,7 @@ import { requirePermission } from "./lib/auth";
 
 // ───────────────────────── table catalogue ─────────────────────────
 
-type FieldType = "string" | "text" | "nullableString" | "optionalString" | "number" | "integer" | "money" | "nullableMoney" | "boolean" | "time" | "stringList" | "enum" | "ref";
+type FieldType = "string" | "text" | "nullableString" | "optionalString" | "number" | "optionalNumber" | "integer" | "money" | "nullableMoney" | "boolean" | "time" | "stringList" | "enum" | "ref";
 
 interface FieldSpec {
   name: string;
@@ -63,6 +63,10 @@ const TABLES = {
       { name: "featured", label: "Featured", type: "boolean" },
       { name: "lat", label: "Latitude", type: "number", min: -90, max: 90 },
       { name: "lng", label: "Longitude", type: "number", min: -180, max: 180 },
+      { name: "boatFare", label: "Boat price (blank = no boat)", type: "nullableMoney" },
+      { name: "boatLanding", label: "Boat landing", type: "optionalString" },
+      { name: "boatLandingLat", label: "Boat landing latitude", type: "optionalNumber", min: -90, max: 90 },
+      { name: "boatLandingLng", label: "Boat landing longitude", type: "optionalNumber", min: -180, max: 180 },
     ],
     defaults: { rating: 0, reviewCount: 0 },
   },
@@ -83,6 +87,10 @@ const TABLES = {
       { name: "price", label: "Price", type: "money" },
       { name: "cutoffTime", label: "Cutoff time", type: "time" },
       { name: "returnFee", label: "Return fee", type: "money" },
+      { name: "boatFare", label: "Boat price (blank = no boat)", type: "nullableMoney" },
+      { name: "boatLanding", label: "Boat landing", type: "optionalString" },
+      { name: "boatLandingLat", label: "Boat landing latitude", type: "optionalNumber", min: -90, max: 90 },
+      { name: "boatLandingLng", label: "Boat landing longitude", type: "optionalNumber", min: -180, max: 180 },
     ],
   },
   resorts: {
@@ -354,13 +362,14 @@ async function cleanValue(ctx: QueryCtx, tenantId: Id<"tenants">, f: FieldSpec, 
     case "nullableString": return raw === null || (typeof raw === "string" && raw.trim() === "") ? null : str(200);
     case "optionalString": return raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "") ? undefined : str(200);
     case "number": return num();
+    case "optionalNumber": return raw === null || raw === undefined ? undefined : num();
     case "integer": {
       const n = num();
       if (!Number.isInteger(n)) invalid(f.name, "whole number expected");
       return n;
     }
     case "money": return money(raw);
-    case "nullableMoney": return raw === null ? null : money(raw);
+    case "nullableMoney": return raw === null || raw === undefined ? null : money(raw);
     case "boolean":
       if (typeof raw !== "boolean") invalid(f.name, "yes or no expected");
       return raw;
@@ -388,8 +397,14 @@ async function cleanValue(ctx: QueryCtx, tenantId: Id<"tenants">, f: FieldSpec, 
   }
 }
 
-/** Rules beyond one field's type (unique slugs, existing fare destinations). */
+/** Rules beyond one field's type (unique slugs, existing fare destinations, complete boat details). */
 async function checkRow(ctx: QueryCtx, table: EditableTable, tenantId: Id<"tenants">, values: Record<string, unknown>, selfId: string | null) {
+  if (table === "destinations" || table === "tours") {
+    // A boat label needs all four parts (boatOffer); half of one would silently hide the boat.
+    const parts = [values.boatFare, values.boatLanding, values.boatLandingLat, values.boatLandingLng];
+    const set = parts.filter((p) => p !== null && p !== undefined && p !== 0).length;
+    if (set > 0 && set < 4) invalid("boatFare", "set the boat price, landing, latitude and longitude together, or clear them all");
+  }
   if (table === "destinations" && typeof values.slug === "string") {
     if (!SLUG.test(values.slug) || values.slug.length > 40) invalid("slug", "lowercase letters, numbers and dashes");
     const same = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenantId).eq("slug", values.slug as string)).first();

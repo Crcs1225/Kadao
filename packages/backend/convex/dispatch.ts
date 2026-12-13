@@ -98,8 +98,8 @@ async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
     cashDue: cashFor(b),
     overtime: b.overtime ?? null,
     extras: b.extras ?? null,
-    /** The rates for extras saved with the booking. */
-    extraRates: b.charter ? { waitingFreeMinutes: b.charter.waitingFreeMinutes ?? null, waitingPerHour: b.charter.waitingPerHour ?? null, overtimePerHour: b.charter.overtimePerHour ?? null, extraKm: b.charter.extraKm ?? null, includedKm: b.charter.includedKm ?? null } : null,
+    /** The rates for extras saved with the booking (none on a boat: its price is fixed). */
+    extraRates: b.charter && b.charter.vehicle !== "boat" ? { waitingFreeMinutes: b.charter.waitingFreeMinutes ?? null, waitingPerHour: b.charter.waitingPerHour ?? null, overtimePerHour: b.charter.overtimePerHour ?? null, extraKm: b.charter.extraKm ?? null, includedKm: b.charter.includedKm ?? null } : null,
   };
 }
 

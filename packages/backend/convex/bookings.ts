@@ -183,7 +183,7 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
     const me = await requirePermission(ctx, "booking:create");
     await requireOpenService(ctx, me.tenantId, "rides");
     const now = Date.now();
-    const priced = await priceCharter(ctx, me.tenantId, { vehicle: args.vehicle, tripType: args.tripType, from: args.from, to: args.to });
+    const priced = await priceCharter(ctx, me.tenantId, { vehicle: args.vehicle, tripType: args.tripType, from: args.from, to: args.to, ...(args.vehicle === "boat" && args.routeId !== undefined ? { route: args.routeId } : {}) });
     const { quote, card, origin, destination } = priced;
     if (args.expected.rateVersion !== priced.rateVersion || args.expected.settingsVersion !== priced.settingsVersion || args.expected.total !== quote.total) {
       throw new ConvexError({ code: "ride_quote_changed" });
@@ -224,7 +224,7 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
       pickup: origin.name,
       pickupPlace: origin.id,
       ...(origin.location ? { pickupLocation: origin.location } : {}),
-      dropoffName: destination?.name ?? (route ? `${TRIP_LABEL[args.tripType]}: ${route.name}` : timed ? `${TRIP_LABEL[args.tripType]} from ${origin.name}` : origin.name),
+      dropoffName: destination?.name ?? (route ? `${args.vehicle === "boat" ? "Boat trip" : TRIP_LABEL[args.tripType]}: ${route.name}` : timed ? `${TRIP_LABEL[args.tripType]} from ${origin.name}` : origin.name),
       ...(destination?.location ? { dropoffLocation: destination.location } : {}),
       pickupAt: args.pickupAt,
       destinationSlug: destination?.id ?? null,

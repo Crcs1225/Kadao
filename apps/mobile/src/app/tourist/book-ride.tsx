@@ -5,6 +5,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { BookRideScreen } from '@/features/booking/book-ride-screen';
 
 export default function Route() {
-  const { to, trip, route } = useLocalSearchParams<{ to?: string; trip?: TripType; route?: string }>();
-  return <ServiceLaunchGate service="rides"><BookRideScreen to={to} trip={trip} route={route} /></ServiceLaunchGate>;
+  const { to, trip, route, vehicle } = useLocalSearchParams<{ to?: string; trip?: TripType; route?: string; vehicle?: string }>();
+  return <ServiceLaunchGate service="rides"><BookRideScreen to={to} trip={trip} route={route} boat={vehicle === 'boat'} /></ServiceLaunchGate>;
 }

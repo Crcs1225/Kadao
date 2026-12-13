@@ -152,7 +152,7 @@ export const rateCard = v.object({
   roadFactor: v.number(), minLeadMinutes: v.number(), bookAheadDays: v.number(),
   vehicles: v.object({ tricycle: vehicleRates, motorcycle: vehicleRates, car: vehicleRates }),
 });
-export const vehicleType = v.union(v.literal("tricycle"), v.literal("motorcycle"), v.literal("car"));
+export const vehicleType = v.union(v.literal("tricycle"), v.literal("motorcycle"), v.literal("car"), v.literal("boat"));
 export const tripType = v.union(v.literal("one_way"), v.literal("two_way"), v.literal("half_day"), v.literal("whole_day"));
 /** What a booking chat belongs to: a ride, a stay, a restaurant order or an event inquiry. */
 export const chatThread = v.union(
@@ -232,6 +232,14 @@ export default defineSchema({
     featured: v.boolean(),
     lat: v.number(),
     lng: v.number(),
+    /**
+     * Labelled for boats (decided 2026-12-13) when all are set: the fixed boat price (centavos) and the landing the boat
+     * leaves from. See boatOffer in packages/core charter.ts.
+     */
+    boatFare: v.optional(v.union(v.number(), v.null())),
+    boatLanding: v.optional(v.string()),
+    boatLandingLat: v.optional(v.number()),
+    boatLandingLng: v.optional(v.number()),
   }).index("by_tenantId_and_slug", ["tenantId", "slug"]),
 
   /**
@@ -401,7 +409,7 @@ export default defineSchema({
     /** When the driver accepted the private-charter terms (no other passengers on a booked ride). */
     termsAcceptedAt: v.optional(v.number()),
     plate: v.string(),
-    vehicle: v.union(v.literal("tricycle"), v.literal("motorbike"), v.literal("car")),
+    vehicle: v.union(v.literal("tricycle"), v.literal("motorbike"), v.literal("car"), v.literal("boat")),
     vehicleDescription: v.string(),
     rating: v.number(),
     tripCount: v.number(),
@@ -595,6 +603,14 @@ export default defineSchema({
     price: v.number(),
     cutoffTime: v.string(),
     returnFee: v.number(),
+    /**
+     * Labelled for boats (decided 2026-12-13) when all are set: the fixed boat price (centavos) and the landing the boat
+     * leaves from. See boatOffer in packages/core charter.ts.
+     */
+    boatFare: v.optional(v.union(v.number(), v.null())),
+    boatLanding: v.optional(v.string()),
+    boatLandingLat: v.optional(v.number()),
+    boatLandingLng: v.optional(v.number()),
   }).index("by_tenantId", ["tenantId"]),
 
   resorts: defineTable({

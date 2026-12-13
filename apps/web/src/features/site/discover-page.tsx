@@ -4,7 +4,7 @@ import { api } from "@kadao/backend/api";
 import { formatPeso, TRIP_LABEL } from "@kadao/core";
 import Link from "next/link";
 import { useQuery } from "convex/react";
-import { Clock, Droplets, Landmark, Mountain, Store, Ticket, Timer, Waves, type LucideIcon } from "lucide-react";
+import { Clock, Droplets, Landmark, Mountain, Ship, Store, Ticket, Timer, Waves, type LucideIcon } from "lucide-react";
 
 import { manilaToday } from "@/lib/format";
 
@@ -69,6 +69,11 @@ export function DiscoverPage() {
                         <Clock size={14} aria-hidden /> {s.openHours}
                       </div>
                     </dl>
+                    {s.boat ? (
+                      <Link href={`/dashboard/book?vehicle=boat&to=${s.slug}`} className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white">
+                        <Ship size={16} aria-hidden /> Boat trip from {s.boat.landing}: {formatPeso(s.boat.fare)}
+                      </Link>
+                    ) : null}
                   </div>
                 </li>
               );
@@ -109,7 +114,12 @@ export function DiscoverPage() {
                   <Ticket size={14} className="mt-0.5 shrink-0" aria-hidden />
                   Fits a {TRIP_LABEL[t.trip].toLowerCase()} ride{prices ? ` by ${prices.vehicle}: ${formatPeso(t.trip === "half_day" ? prices.halfDay : prices.wholeDay)}, paid online` : ""}.
                 </p>
-                <Link href={`/dashboard/book?trip=${t.trip}&route=${t._id}`} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-bold text-white">Book this route</Link>
+                {t.boat ? (
+                  <Link href={`/dashboard/book?vehicle=boat&trip=${t.trip}&route=${t._id}`} className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white">
+                    <Ship size={16} aria-hidden /> Book by boat: {formatPeso(t.boat.fare)}
+                  </Link>
+                ) : null}
+                <Link href={`/dashboard/book?trip=${t.trip}&route=${t._id}`} className={`${t.boat ? "mt-2" : "mt-4"} inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-bold ${t.boat ? "border border-line bg-white text-ink" : "bg-primary text-white"}`}>Book this route</Link>
               </li>
             ))}
           </ul>

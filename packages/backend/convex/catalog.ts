@@ -1,6 +1,6 @@
 import type { Doc } from "./_generated/dataModel";
 import { paginationOptsValidator } from "convex/server";
-import { rankResorts, verificationTier, routeTrip } from "@kadao/core";
+import { boatOffer, rankResorts, verificationTier, routeTrip } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
@@ -60,7 +60,7 @@ export const spots = query({
       .withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id))
       .take(100);
     return (args.featuredOnly ? rows.filter((r) => r.featured) : rows).sort((a, b) => b.rating - a.rating)
-      .map((row) => ({ ...row, ...destinationCoordinates(tenant.slug, row) }));
+      .map((row) => ({ ...row, ...destinationCoordinates(tenant.slug, row), boat: boatOffer(row) }));
   },
 });
 
@@ -80,7 +80,7 @@ export const spot = query({
       return photo.photoId && photo.sanitized && author && author.deletedAt === undefined ? ctx.storage.getUrl(photo.photoId) : null;
     })))
       .filter((url): url is string => url !== null);
-    return { ...row, ...destinationCoordinates(tenant.slug, row), visitorPhotos };
+    return { ...row, ...destinationCoordinates(tenant.slug, row), visitorPhotos, boat: boatOffer(row) };
   },
 });
 
@@ -116,6 +116,8 @@ export const tours = query({
       stopNames: t.stops.map((slug) => nameOf.get(slug) ?? slug),
       /** The day ride it fits in. */
       trip: routeTrip(t.durationHours),
+      /** Labelled for boats: the fixed boat price and landing (decided 2026-12-13). */
+      boat: boatOffer(t),
       serviceFee: config.fees.tourServiceFee,
       overtimePerHour: config.tours.overtimePerHour,
     }));

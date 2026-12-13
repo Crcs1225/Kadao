@@ -77,6 +77,7 @@ function fromForm(f: FieldInfo, raw: string | boolean): unknown {
     case "nullableMoney": return s.trim() === "" ? null : fareCentavos(s) ?? Number.NaN;
     case "number":
     case "integer": return s.trim() === "" ? Number.NaN : Number(s);
+    case "optionalNumber": return s.trim() === "" ? null : Number(s);
     case "stringList": return s.split("\n").map((x) => x.trim()).filter(Boolean);
     case "nullableString":
     case "optionalString": return s.trim() === "" ? null : s;
@@ -123,8 +124,9 @@ function FieldInput({ f, value, onChange }: { f: FieldInfo; value: string | bool
         </div>
       );
     case "number":
+    case "optionalNumber":
     case "integer":
-      return <Input type="number" step={f.type === "integer" ? 1 : "any"} min={f.min} max={f.max} value={s} onChange={(e) => onChange(e.target.value)} />;
+      return <Input type="number" step={f.type === "integer" ? 1 : "any"} placeholder={f.type === "optionalNumber" ? "None" : undefined} min={f.min} max={f.max} value={s} onChange={(e) => onChange(e.target.value)} />;
     case "ref":
       return <RefSelect f={f} value={s} onChange={onChange} />;
     default:

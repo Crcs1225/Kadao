@@ -127,7 +127,7 @@ export async function activeBookingForDriver(ctx: QueryCtx, driverId: Id<"driver
 }
 
 /** Driver records call a motorcycle a "motorbike"; charters use the rate card's names. */
-export const DRIVER_VEHICLE = { tricycle: "tricycle", motorcycle: "motorbike", car: "car" } as const;
+export const DRIVER_VEHICLE = { tricycle: "tricycle", motorcycle: "motorbike", car: "car", boat: "boat" } as const;
 
 /** A charter goes only to a driver with the vehicle the tourist booked. */
 export function driverFitsBooking(driver: Doc<"drivers">, booking: Doc<"bookings">) {
