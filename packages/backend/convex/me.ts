@@ -19,6 +19,8 @@ import { activeBookingForDriver, openOfferForDriver, takeDriverOffDuty } from ".
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { DEFAULT_TENANT } from "@kadao/core";
+import { phMobile } from "./lib/dailyCounter";
+import { attachClaim } from "./lib/inviteBusiness";
 import { leadFollowsInvite } from "./lib/leadInvites";
 
 
@@ -139,14 +141,19 @@ export const previewInvite = query({
         invite.email !== identity.email.trim().toLowerCase())) return null;
     if (me && (me.suspended || me.tenantId !== invite.tenantId)) return null;
     const tenant = await ctx.db.get("tenants", invite.tenantId);
-    return tenant ? { email: identity.email, role: invite.role, tenant: tenant.name, accepted } : null;
+    const business = invite.claim ? { name: invite.claim.name, kind: invite.claim.kind, claim: true }
+      : invite.businessName ? { name: invite.businessName, kind: invite.role, claim: false } : null;
+    return tenant ? { email: identity.email, role: invite.role, tenant: tenant.name, accepted, business, needsPhone: PARTNER_ROLES.has(invite.role) && !me?.phone } : null;
   },
 });
 
+/** Roles that work with tourists: Kadao needs a mobile to reach them (G-05). */
+const PARTNER_ROLES = new Set<string>(["resort", "restaurant", "guide", "driver"]);
+
 export const acceptInvite = mutation({
-  args: { inviteId: v.id("accountInvites") },
+  args: { inviteId: v.id("accountInvites"), phone: v.optional(v.string()) },
   returns: v.id("profiles"),
-  handler: async (ctx, { inviteId }) => {
+  handler: async (ctx, { inviteId, phone: rawPhone }) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity || identity.issuer !== clerkIssuer() || !identity.email || identity.emailVerified !== true) {
       throw new ConvexError({ code: "verified_email_required" });
@@ -166,13 +173,18 @@ export const acceptInvite = mutation({
       const reserved = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", email)).unique();
       if (reserved) throw new ConvexError({ code: "profile_reserved" });
     }
+    const phone = rawPhone ? phMobile(rawPhone) : null;
+    if (phone !== null && !/^09\d{9}$/.test(phone)) throw new ConvexError({ code: "invalid_details", fields: ["phone"] });
+    if (PARTNER_ROLES.has(invite.role) && !existing?.phone && !phone) throw new ConvexError({ code: "invalid_details", fields: ["phone"] });
     const roles = [...new Set([...(existing?.roles ?? ["tourist" as const]), invite.role])];
     const profileId = existing?._id ?? await ctx.db.insert("profiles", {
       tenantId: invite.tenantId, clerkTokenIdentifier: identity.tokenIdentifier,
       userId: null, username: email, name: displayName(identity.givenName ?? identity.name),
-      phone: null, roles, activeRole: invite.role, suspended: false,
+      phone, roles, activeRole: invite.role, suspended: false,
     });
-    if (existing) await ctx.db.patch("profiles", profileId, { roles });
+    if (existing) await ctx.db.patch("profiles", profileId, { roles, ...(phone && !existing.phone ? { phone } : {}) });
+    // G-05: the claimed free listing becomes this owner's (refused if someone else took it first).
+    await attachClaim(ctx, invite, profileId);
     await ctx.db.patch("accountInvites", inviteId, {
       status: "accepted", acceptedBy: profileId, grantedRole: !existing?.roles.includes(invite.role), email: undefined,
     });

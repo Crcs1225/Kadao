@@ -14,6 +14,8 @@ import { hasUsernameSignIn, resetUsernamePassword } from "./lib/usernameAccount"
 import { personalDetailsFields, validatePersonalDetails } from "./lib/personalDetails";
 import { role } from "./schema";
 import { requireInTown } from "./lib/town";
+import { emailBody, emailEnabled, sendCountedEmail } from "./lib/emailBudget";
+import { inviteBusiness, inviteEmail } from "./lib/inviteBusiness";
 import { leadFollowsInvite } from "./lib/leadInvites";
 
 const access = v.union(v.literal("active"), v.literal("suspended"), v.literal("unlinked"));
@@ -213,8 +215,10 @@ export const listInvites = query({
   },
 });
 
+const claimArg = v.optional(v.object({ kind: v.union(v.literal("resort"), v.literal("restaurant")), id: v.string() }));
+
 export const reserveInvite = internalMutation({
-  args: { email: v.string(), role, leadId: v.optional(v.id("partnerLeads")) },
+  args: { email: v.string(), role, leadId: v.optional(v.id("partnerLeads")), claim: claimArg, businessName: v.optional(v.string()) },
   returns: v.id("accountInvites"),
   handler: async (ctx, args) => {
     const actor = await requirePermission(ctx, "data:browse");
@@ -233,8 +237,9 @@ export const reserveInvite = internalMutation({
     }
     const lead = args.leadId ? await ctx.db.get("partnerLeads", args.leadId) : null;
     if (args.leadId && (!lead || lead.tenantId !== actor.tenantId)) throw new ConvexError({ code: "lead_not_found" });
+    const business = await inviteBusiness(ctx, actor.tenantId, args.role, args, lead);
     const inviteId = await ctx.db.insert("accountInvites", {
-      tenantId: actor.tenantId, actorId: actor._id, email, role: args.role, status: "sending", expiresAt: now + 60_000, ...(lead ? { leadId: lead._id } : {}),
+      tenantId: actor.tenantId, actorId: actor._id, email, role: args.role, status: "sending", expiresAt: now + 60_000, ...(lead ? { leadId: lead._id } : {}), ...business,
     });
     await ctx.scheduler.runAt(now + 60_000, internal.adminUsers.redactExpiredInvite, { inviteId });
     return inviteId;
@@ -242,9 +247,9 @@ export const reserveInvite = internalMutation({
 });
 
 export const finishInvite = internalMutation({
-  args: { inviteId: v.id("accountInvites"), clerkInvitationId: v.optional(v.string()), uncertain: v.optional(v.boolean()) },
+  args: { inviteId: v.id("accountInvites"), clerkInvitationId: v.optional(v.string()), uncertain: v.optional(v.boolean()), inviteUrl: v.optional(v.string()) },
   returns: v.boolean(),
-  handler: async (ctx, { inviteId, clerkInvitationId, uncertain }) => {
+  handler: async (ctx, { inviteId, clerkInvitationId, uncertain, inviteUrl }) => {
     const invite = await ctx.db.get("accountInvites", inviteId);
     if (!invite || !["sending", "delivery_unknown"].includes(invite.status) || !invite.email) return false;
     if (!clerkInvitationId && !uncertain) {
@@ -256,6 +261,12 @@ export const finishInvite = internalMutation({
     await ctx.db.patch("accountInvites", inviteId, { status: uncertain ? "delivery_unknown" : "pending", clerkInvitationId, expiresAt });
     await ctx.scheduler.runAt(expiresAt, internal.adminUsers.redactExpiredInvite, { inviteId });
     if (uncertain) return false;
+    // Kadao's own email (G-05): Clerk was asked not to send one. Invites always go, past the email limit too.
+    if (inviteUrl) {
+      const { subject, paragraphs } = inviteEmail(invite);
+      const mail = emailBody(subject, paragraphs, { label: "Accept the invite", url: inviteUrl });
+      await sendCountedEmail(ctx, { kind: "invite", to: invite.email, subject, ...mail, inviteId });
+    }
     await leadFollowsInvite(ctx, invite.leadId, "sent");
     await audit(ctx, { tenantId: invite.tenantId, actorId: invite.actorId, action: "user.invite_sent", entity: "accountInvites", entityId: inviteId, detail: invite.role });
     return true;
@@ -285,7 +296,7 @@ export const redactExpiredInvite = internalMutation({
 });
 
 export const sendInvite = action({
-  args: { email: v.string(), role, leadId: v.optional(v.id("partnerLeads")) },
+  args: { email: v.string(), role, leadId: v.optional(v.id("partnerLeads")), claim: claimArg, businessName: v.optional(v.string()) },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
     const inviteId: Id<"accountInvites"> = await ctx.runMutation(internal.adminUsers.reserveInvite, args);
@@ -297,6 +308,7 @@ export const sendInvite = action({
     }
     let clerkInvitationId: string | undefined;
     let uncertain = false;
+    const ownEmail = emailEnabled();
     try {
       const redirectUrl = new URL(`/sign-up/clerk/managed?invite=${encodeURIComponent(inviteId)}`, origin);
       if (secret.startsWith("sk_live_") && redirectUrl.protocol !== "https:") throw new Error("Clerk requires a production HTTPS origin");
@@ -309,16 +321,20 @@ export const sendInvite = action({
           email_address: args.email.trim().toLowerCase(), expires_in_days: INVITE_DAYS,
           ignore_existing: true, public_metadata: { kadaoInviteId: inviteId },
           redirect_url: redirectUrl.href,
+          // Kadao sends its own invite email when it can (G-05); otherwise Clerk sends its plain one.
+          notify: !ownEmail,
         }),
       });
       if (!response.ok) {
         uncertain = response.status >= 500 || response.status === 408;
         throw new Error("Clerk invitation request failed");
       }
-      const invitation: { id?: unknown } = await response.json();
+      const invitation: { id?: unknown; url?: unknown } = await response.json();
       if (typeof invitation.id !== "string") throw new Error("Clerk invitation ID missing");
       clerkInvitationId = invitation.id;
-      const sent = await ctx.runMutation(internal.adminUsers.finishInvite, { inviteId, clerkInvitationId });
+      // Clerk's link carries the sign-up ticket; without it the plain sign-up page works with the same email.
+      const inviteUrl = ownEmail ? (typeof invitation.url === "string" && invitation.url.startsWith("https://") ? invitation.url : redirectUrl.href) : undefined;
+      const sent = await ctx.runMutation(internal.adminUsers.finishInvite, { inviteId, clerkInvitationId, ...(inviteUrl ? { inviteUrl } : {}) });
       if (!sent) throw new Error("Kadao invitation could not be activated");
       return null;
     } catch {
@@ -356,7 +372,10 @@ export const checkInviteDelivery = action({
       : payload && typeof payload === "object" && "data" in payload && Array.isArray(payload.data) ? payload.data : [];
     const match = entries.find((item) => typeof item?.email_address === "string" && item.email_address.toLowerCase() === invite.email && item?.public_metadata?.kadaoInviteId === inviteId &&
       (item.status === "pending" || item.status === "accepted") && typeof item.id === "string");
-    if (!match || !(await ctx.runMutation(internal.adminUsers.finishInvite, { inviteId, clerkInvitationId: match.id }))) {
+    // Kadao sends the email itself when it can (Clerk was told not to): use the invitation's ticket link.
+    const inviteUrl = emailEnabled() ? (typeof match?.url === "string" && match.url.startsWith("https://") ? match.url
+      : env.SITE_URL ? new URL(`/sign-up/clerk/managed?invite=${encodeURIComponent(inviteId)}`, env.SITE_URL).href : undefined) : undefined;
+    if (!match || !(await ctx.runMutation(internal.adminUsers.finishInvite, { inviteId, clerkInvitationId: match.id, ...(inviteUrl ? { inviteUrl } : {}) }))) {
       throw new ConvexError({ code: "invite_delivery_unknown" });
     }
     return null;
@@ -451,5 +470,18 @@ export const revokeClerkInvitation = internalAction({
       await ctx.runMutation(internal.adminUsers.recordClerkRevocation, { inviteId: args.inviteId, complete });
     }
     return null;
+  },
+});
+
+/** Free listings (no owner yet) an invite can hand to their owner (G-05), by name. */
+export const freeListings = query({
+  args: { kind: v.union(v.literal("resort"), v.literal("restaurant")) },
+  returns: v.array(v.object({ id: v.string(), name: v.string() })),
+  handler: async (ctx, { kind }) => {
+    const actor = await requirePermission(ctx, "data:browse");
+    const rows = kind === "resort"
+      ? await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", actor.tenantId).eq("ownerId", null)).take(300)
+      : (await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", null)).take(300)).filter((r) => r.tenantId === actor.tenantId);
+    return rows.map((r) => ({ id: r._id as string, name: r.name })).sort((a, b) => a.name.localeCompare(b.name));
   },
 });

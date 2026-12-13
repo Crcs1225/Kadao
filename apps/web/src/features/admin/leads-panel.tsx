@@ -16,6 +16,7 @@ import { manilaDateTime } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
+import { InviteBusinessField, inviteBusinessArgs, type InviteBusiness } from "./invite-business-field";
 import { useAction } from "./use-action";
 
 type Lead = FunctionReturnType<typeof api.partnerLeads.list>["page"][number];
@@ -98,13 +99,17 @@ function UpdateDialog({ lead, next, superAdmin, onClose }: { lead: Lead; next: S
   const sendInvite = useConvexAction(api.adminUsers.sendInvite);
   const { error, pending, run } = useAction();
   const [note, setNote] = useState(lead.note ?? "");
+  const [business, setBusiness] = useState<InviteBusiness>({ claimId: "", newName: lead.businessName ?? "" });
   const role = INVITE_ROLE[lead.kind];
   const invite = next === "invited" && superAdmin && lead.email && role;
   return (
     <AdminDialog title={`${TITLE[next]}: ${lead.name}`} pending={pending} onClose={onClose}>
       <div className="space-y-4">
         {next === "invited" ? (
-          <p className="text-sm text-ink">Kadao emails an invite to <b className="break-all">{lead.email}</b>. They make a password and their {role === "driver" ? "driver" : role} dashboard opens.{lead.kind === "boat" ? " Then set their vehicle to Boat on the Driver Queue page." : ""}</p>
+          <>
+            <p className="text-sm text-ink">Kadao emails an invite to <b className="break-all">{lead.email}</b>. They make a password and their {role === "driver" ? "driver" : role} dashboard opens.{lead.kind === "boat" ? " Then set their vehicle to Boat on the Driver Queue page." : ""}</p>
+            {role ? <InviteBusinessField role={role} value={business} onChange={setBusiness} /> : null}
+          </>
         ) : next === "account_created" ? (
           <p className="text-sm text-ink">Make the account first: <Link href={CREATE_AT[lead.kind]} className="font-bold text-primary underline">open {CREATE_AT[lead.kind] === "/admin/drivers" ? "Driver Queue" : CREATE_AT[lead.kind] === "/admin/users" ? "Users" : "Applications"}</Link>{lead.kind === "boat" ? " and choose Boat as the vehicle" : ""}. Then mark the request here.</p>
         ) : next === "declined" ? (
@@ -120,7 +125,7 @@ function UpdateDialog({ lead, next, superAdmin, onClose }: { lead: Lead; next: S
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button>
           <Button type="button" disabled={pending || (next === "declined" && !note.trim())} onClick={() => void run(async () => {
-            if (invite) await sendInvite({ email: lead.email!, role, leadId: lead._id as Id<"partnerLeads"> });
+            if (invite) await sendInvite({ email: lead.email!, role, leadId: lead._id as Id<"partnerLeads">, ...inviteBusinessArgs(role, business) });
             await update({ leadId: lead._id as Id<"partnerLeads">, status: next, note });
             onClose();
           })}>{pending ? "Saving…" : invite ? "Send invite" : "Save"}</Button>

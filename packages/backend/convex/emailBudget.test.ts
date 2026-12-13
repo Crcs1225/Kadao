@@ -87,7 +87,7 @@ describe("access requests follow spam and invites (G-03)", () => {
     expect(await root.mutation(internal.adminUsers.finishInvite, { inviteId, clerkInvitationId: "inv_rosel" })).toBe(true);
     expect(await t.run((ctx) => ctx.db.get("partnerLeads", lead!._id))).toMatchObject({ status: "invited", inviteBounced: false });
     const guest = t.withIdentity({ issuer: "https://clerk.example.test", subject: "user_rosel", email: "rosel@example.test", emailVerified: true });
-    await guest.mutation(api.me.acceptInvite, { inviteId });
+    await guest.mutation(api.me.acceptInvite, { inviteId, phone: "09171234567" });
     expect(await t.run((ctx) => ctx.db.get("partnerLeads", lead!._id))).toMatchObject({ status: "account_created" });
   });
 
