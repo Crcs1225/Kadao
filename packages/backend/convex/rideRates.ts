@@ -46,7 +46,7 @@ export async function priceCharter(ctx: QueryCtx, tenantId: Id<"tenants">, input
   }
   try {
     const quote = quoteCharter(card, input.vehicle, input.tripType, km, config.fees);
-    return { quote, rateVersion: version, settingsVersion, card, origin, destination: destination ?? null };
+    return { quote, rateVersion: version, settingsVersion, returnGapMinutes: config.queue.returnGapMinutes, card, origin, destination: destination ?? null };
   } catch (error) {
     if (error instanceof RateCardError) {
       throw new ConvexError({ code: card.vehicles[input.vehicle].enabled ? "ride_route_unavailable" : "vehicle_coming_soon" });
@@ -102,7 +102,7 @@ export const quote = query({
     if (!(await canBrowseService(ctx, tenant, "rides"))) return null;
     try {
       const priced = await priceCharter(ctx, tenant._id, input);
-      return { ...priced.quote, rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion };
+      return { ...priced.quote, rateVersion: priced.rateVersion, settingsVersion: priced.settingsVersion, returnGapMinutes: priced.returnGapMinutes };
     } catch (error) {
       if (error instanceof ConvexError) return { unavailable: (error.data as { code: string }).code };
       throw error;

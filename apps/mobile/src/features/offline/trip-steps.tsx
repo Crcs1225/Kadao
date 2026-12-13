@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { describeError, tripCodeCheck } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { Hash } from 'lucide-react-native';
@@ -13,6 +14,7 @@ import type { Action } from './queue';
 /** Start a trip with the passenger's code, or end it. Works the same with and without signal. */
 export function TripSteps({ owner, trip }: { owner: string; trip: { bookingId: string; status: string; codeCheck: number | null; cashDue: number } }) {
   const t = useT();
+  const money = useMoneyConfirmation();
   const [tripCode, setTripCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +34,16 @@ export function TripSteps({ owner, trip }: { owner: string; trip: { bookingId: s
       <>
         <ErrorText>{error}</ErrorText>
         <Button title={trip.cashDue > 0 ? t('End trip · {amount} received', { amount: pesoExact(trip.cashDue) }) : t('End trip')} loading={busy}
-          onPress={() => void send({ kind: 'end', bookingId: trip.bookingId, cashShown: trip.cashDue })} />
+          onPress={() => {
+            const end = () => { void send({ kind: 'end', bookingId: trip.bookingId, cashShown: trip.cashDue }); };
+            money.confirm({
+              title: t(trip.cashDue > 0 ? 'Confirm cash received' : 'End this trip?'),
+              message: trip.cashDue > 0 ? t('Confirm you received {amount} in cash from your passenger before ending the trip.', { amount: pesoExact(trip.cashDue) })
+                : t('This ride is paid online. Kadao includes your share in your payout.'),
+              confirmLabel: t('End trip'),
+            }, end);
+          }} />
+        {money.dialog}
       </>
     );
   }

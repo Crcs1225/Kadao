@@ -1,0 +1,5 @@
+{
+  "node": {
+    "externalPackages": ["sharp", "@img/sharp-wasm32"]
+  }
+}

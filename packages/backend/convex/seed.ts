@@ -6,7 +6,7 @@ import { env, internalAction, internalMutation, type MutationCtx } from "./_gene
 import type { Doc, Id } from "./_generated/dataModel";
 import { activeBookingForDriver, joinLines, openOfferForDriver } from "./lib/dispatch";
 import { appendCredit } from "./lib/ledger";
-import { ridePlaces, terminalPlace } from "./lib/rideRoutes";
+import { destinationCoordinates, ridePlaces, terminalPlace } from "./lib/rideRoutes";
 import { fareTableFor, settingsInForce } from "./lib/tenant";
 import { stayQuote } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
@@ -672,7 +672,7 @@ type Spot = {
   category: "beach" | "falls" | "landmark" | "cave" | "town"; rating: number; reviewCount: number;
   entryFee: number | null; openHours: string; featured: boolean; lat: number; lng: number;
 };
-const BOLINAO_DEMO_SPOTS: Spot[] = [
+const DEMO_SPOTS: Spot[] = [
   { slug: "patar", name: "Patar Beach", fare: 50, tagline: "Golden sand and sunsets", category: "beach", rating: 4.8, reviewCount: 1200, entryFee: 20, openHours: "5:00 AM - 7:00 PM", featured: true, lat: 16.3352, lng: 119.7957,
     description: "A long stretch of fine golden sand on Bolinao's west coast, known for calm mornings and wide sunsets over the South China Sea." },
   { slug: "lighthouse", name: "Cape Bolinao Lighthouse", fare: 60, tagline: "Historic landmark view", category: "landmark", rating: 4.9, reviewCount: 860, entryFee: null, openHours: "6:00 AM - 6:00 PM", featured: true, lat: 16.3339, lng: 119.7836,
@@ -686,6 +686,7 @@ const BOLINAO_DEMO_SPOTS: Spot[] = [
   { slug: "poblacion", name: "Bolinao Town Proper", fare: 30, tagline: "Market, food and tricycles", category: "town", rating: 4.4, reviewCount: 300, entryFee: null, openHours: "Open all day", featured: false, lat: 16.3885, lng: 119.8936,
     description: "The town center with the public market, food stalls and the tricycle stand." },
 ];
+const BOLINAO_DEMO_SPOTS = DEMO_SPOTS.map((spot) => ({ ...spot, ...destinationCoordinates(BOLINAO_PILOT.id, spot) }));
 
 /**
  * Add the Bolinao destinations (spots) to a fresh production tenant, with no demo ratings or fares.
@@ -992,7 +993,7 @@ async function setDemoRiderPoint(ctx: MutationCtx, orderId: Id<"restaurantOrders
 
 const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
-  "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "rideCatalogPlaces", "liveTripLocations", "liveRiderLocations", "reviews", "reports",
+  "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "spotPhotos", "rideCatalogPlaces", "liveTripLocations", "liveRiderLocations", "reviews", "reports",
   "ledgerEntries", "pricingChangeRequests", "auditLog", "accountInvites", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites", "stayRefundRequests", "roomClosures",
   "liveTouristLocations", "feeSchedules", "restaurantClaims", "businessDeductions", "driverSettlements", "businessPayouts", "chatMessages", "chatReads", "chatReports", "pushTokens", "refundRequests", "manualPayments", "refundTransfers", "opsAlerts", "rideRates", "partnerApplications", "accountRequests",
 ] as const;

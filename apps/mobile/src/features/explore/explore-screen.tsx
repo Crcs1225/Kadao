@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { ScrollView, type TextInput } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
-import { Badge, Chip, EmptyState, Loading, PlaceRow, Screen, SearchBar, TabHeader, Text, TextButton } from '@/components/ui';
+import { Badge, Chip, EmptyState, Loading, PlaceRow, Screen, SearchBar, Header, Text, TextButton } from '@/components/ui';
 import { CartButton } from '@/features/restaurants/cart-button';
 import { TIER_BADGE } from '@/features/resorts/tier-badge';
 import { pesoExact } from '@/lib/format';
@@ -55,7 +55,7 @@ export function ExploreScreen() {
   const found: Record<Exclude<Kind, 'all'>, ReactNode[]> = {
     spots: (spots ?? []).filter((s) => has(s.name, s.tagline)).map((s) => (
       <PlaceRow key={s._id} photo={spotPhoto(s.photoKey)} Icon={MapPin} tone="primary" title={s.name} subtitle={s.tagline} rating={s.rating}
-        onPress={rides ? () => router.push({ pathname: '/tourist/book-ride', params: { to: s.slug } }) : undefined} />
+        onPress={() => router.push({ pathname: '/tourist/spots/[slug]', params: { slug: s.slug } })} />
     )),
     stays: (stays ?? []).filter((r) => has(r.name, r.description)).map((r) => (
       <PlaceRow key={r._id} photo={stayCover(r.cover, r.demoMedia)} Icon={Hotel} tone="pink" title={r.name} subtitle={r.description} rating={r.rating} badge={<Badge label={t(TIER_BADGE[r.tier].label)} tone={TIER_BADGE[r.tier].tone} />}
@@ -78,7 +78,7 @@ export function ExploreScreen() {
   const shown = KINDS.filter((k): k is { id: Exclude<Kind, 'all'>; label: string } => k.id !== 'all' && (kind === 'all' || kind === k.id) && found[k.id].length > 0);
 
   return (
-    <Screen header={<TabHeader title={t('Explore')} right={<CartButton hideWhenEmpty />} />} onEndReached={kind === 'food' && food.status === 'CanLoadMore' ? () => food.loadMore(12) : undefined}>
+    <Screen header={<Header title={t('Explore')} right={<CartButton hideWhenEmpty />} />} onEndReached={kind === 'food' && food.status === 'CanLoadMore' ? () => food.loadMore(12) : undefined}>
       <Box className="px-6"><SearchBar ref={input} placeholder={t('Search beaches, stays, food…')} value={q} onChangeText={setQ} /></Box>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-2 px-6 py-4">
         {KINDS.map((k) => <Chip key={k.id} label={t(k.label)} selected={kind === k.id} onPress={() => setKind(k.id)} />)}

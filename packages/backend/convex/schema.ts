@@ -700,6 +700,19 @@ export default defineSchema({
     .index("by_tenantId", ["tenantId"])
     .index("by_touristId", ["touristId"]),
 
+  spotPhotos: defineTable({
+    tenantId: v.id("tenants"),
+    destinationId: v.id("destinations"),
+    bookingId: v.id("bookings"),
+    authorId: v.id("profiles"),
+    photoId: v.optional(v.id("_storage")),
+    sanitized: v.optional(v.boolean()),
+    status: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+  }).index("by_bookingId", ["bookingId"])
+    .index("by_authorId", ["authorId"])
+    .index("by_destinationId_and_status", ["destinationId", "status"])
+    .index("by_tenantId_and_status", ["tenantId", "status"]),
+
   stayReviews: defineTable({
     tenantId: v.id("tenants"),
     resortId: v.id("resorts"),

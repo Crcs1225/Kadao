@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { closedNote } from '@kadao/core';
@@ -45,6 +46,7 @@ export function MyGuideToursScreen() {
 
 function TourCard({ b }: { b: Booking }) {
   const cancel = useMutation(api.guides.cancel);
+  const money = useMoneyConfirmation();
   const review = useMutation(api.guides.review);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
@@ -81,7 +83,11 @@ function TourCard({ b }: { b: Booking }) {
           <Button title={`Pay ${pesoExact(b.fee)} fee`} onPress={() => router.push(`/tourist/guides/checkout/${b._id}`)} />
         </Box>
       ) : b.feePaid && b.status === 'accepted' ? <Text className="text-sm text-muted">{`Kadao's ${pesoExact(b.fee)} booking fee is paid. The tour is confirmed.`}</Text> : null}
-      {canCancel ? <Button title={b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request'} variant="outline" loading={busy} onPress={() => act(() => cancel({ guideBookingId: id }))} /> : null}
+      {canCancel ? <Button title={b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request'} variant="outline" loading={busy} onPress={() => money.confirm({
+        title: b.status === 'accepted' ? 'Cancel this guided tour?' : 'Withdraw this request?',
+        message: 'If you paid the booking fee, Kadao applies the cancellation policy. Any eligible refund goes back to how you paid.',
+        confirmLabel: b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request',
+      }, () => act(() => cancel({ guideBookingId: id })))} /> : null}
       {b.status === 'completed' ? (
         b.myRating !== null ? <Text className="text-sm text-muted">You rated this tour {'★'.repeat(b.myRating)}</Text> : (
           <Box className="gap-2 border-t border-line pt-3">
@@ -92,6 +98,7 @@ function TourCard({ b }: { b: Booking }) {
           </Box>
         )
       ) : null}
+      {money.dialog}
     </Card>
   );
 }

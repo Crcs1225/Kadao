@@ -4,6 +4,7 @@ import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Eye, Pencil, Trash2, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
@@ -20,6 +21,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+
+const DestinationMap = dynamic(() => import("@/features/maps/live-map").then((module) => module.LiveMap), {
+  ssr: false, loading: () => <div className="h-64 rounded-2xl bg-primary-soft" />,
+});
 
 export type TableInfo = FunctionReturnType<typeof api.data.tables>[number];
 type FieldInfo = NonNullable<TableInfo["fields"]>[number];
@@ -134,6 +139,13 @@ export function RecordForm({ table, row, onDone }: { table: TableInfo; row?: Rec
   const create = useMutation(api.data.create);
   const update = useMutation(api.data.update);
   const { error, pending, run } = useAction();
+  const latitude = String(values.lat ?? "").trim();
+  const longitude = String(values.lng ?? "").trim();
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  const destinationPin = latitude && longitude && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+    ? [{ id: "destination", label: String(values.name || "Destination"), color: "#3A86FF", lat, lng }]
+    : [];
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -156,6 +168,16 @@ export function RecordForm({ table, row, onDone }: { table: TableInfo; row?: Rec
           {f.type === "boolean" ? f.label : null}
         </label>
       ))}
+      {table.name === "destinations" ? (
+        <div className="space-y-2">
+          <p className="text-sm font-semibold text-ink">Destination pin</p>
+          <p className="text-sm text-muted">Select the place on the map or enter latitude and longitude above. Saving updates the pin shown to customers.</p>
+          <DestinationMap label="Choose destination coordinates" className="h-64 rounded-2xl"
+            pins={destinationPin} onSelect={({ lat: nextLat, lng: nextLng }) => {
+              if (!pending) setValues((current) => ({ ...current, lat: nextLat.toFixed(6), lng: nextLng.toFixed(6) }));
+            }} />
+        </div>
+      ) : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
         <Button type="button" variant="outline" onClick={() => onDone()} disabled={pending}>Cancel</Button>
         <Button type="submit" disabled={pending}>{pending ? "Saving…" : row ? "Save changes" : "Create"}</Button>

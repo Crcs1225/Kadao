@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { useMutation } from 'convex/react';
@@ -10,6 +11,7 @@ import { useT } from '@/lib/i18n';
 
 /** R-18: extras the driver asked for on a private ride. Nothing is owed unless the tourist confirms this exact amount. */
 export function ExtrasCard({ bookingId, extras }: { bookingId: Id<'bookings'>; extras: { waitingMinutes: number; overtimeMinutes: number; extraKm: number; amount: number; proposedAt: number } }) {
+  const confirmation = useMoneyConfirmation();
   const respond = useMutation(api.charterExtras.respond);
   const t = useT();
   const [pending, setPending] = useState<'yes' | 'no' | null>(null);
@@ -35,8 +37,13 @@ export function ExtrasCard({ bookingId, extras }: { bookingId: Id<'bookings'>; e
       <ErrorText>{error}</ErrorText>
       <Box className="flex-row gap-3">
         <Button title={t('Decline')} variant="outline" className="flex-1" loading={pending === 'no'} disabled={pending !== null} onPress={() => answer(false)} />
-        <Button title={t('Confirm')} className="flex-1" loading={pending === 'yes'} disabled={pending !== null} onPress={() => answer(true)} />
+        <Button title={t('Confirm')} className="flex-1" loading={pending === 'yes'} disabled={pending !== null} onPress={() => confirmation.confirm({
+          title: t('Accept extra charges?'),
+          message: t('You agree to pay your driver {amount} in cash at the end of the ride.', { amount: pesoExact(extras.amount) }),
+          confirmLabel: t('Accept charge'),
+        }, () => answer(true))} />
       </Box>
+      {confirmation.dialog}
     </Card>
   );
 }

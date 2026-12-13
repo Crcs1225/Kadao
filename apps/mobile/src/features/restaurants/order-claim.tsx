@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { CLAIM_REASON_LABEL, CLAIM_REASONS, MAX_CLAIM_PHOTOS, parsePesos, type ClaimReason } from '@kadao/core';
@@ -10,6 +11,7 @@ import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, Card, Chip, ErrorText, Input, Label, PickedPhoto, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 
 const when = (at: number) => new Date(at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -44,6 +46,8 @@ export function OrderClaim({ orderId }: { orderId: Id<'restaurantOrders'> }) {
 }
 
 function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurantOrders'>; itemsTotal: number; fileUntil: number }) {
+  const t = useT();
+  const money = useMoneyConfirmation();
   const file = useMutation(api.restaurantClaims.file);
   const uploadMedia = useAction(api.media.upload);
   const [open, setOpen] = useState(false);
@@ -103,8 +107,16 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurant
       </Box>
       {photos.length < MAX_CLAIM_PHOTOS ? <Button title="Add photos (receipt, dish)" variant="outline" icon={<ImagePlus size={18} color={colors.ink} />} onPress={() => void pick()} /> : null}
       <ErrorText>{error}</ErrorText>
-      <Button title="Send to the restaurant" loading={busy} disabled={!valid} onPress={() => void send()} />
-      <Button title="Cancel" variant="ghost" disabled={busy} onPress={() => setOpen(false)} />
+      <Button title={t('Send to the restaurant')} loading={busy} disabled={!valid} onPress={() => {
+        if (!valid || centavos === null) return;
+        money.confirm({
+          title: t('Send refund claim?'),
+          message: t('You are asking the restaurant to return {amount}. If approved in Kadao, the refund goes back to how you paid.', { amount: pesoExact(centavos) }),
+          confirmLabel: t('Send refund claim'),
+        }, () => { void send(); });
+      }} />
+      {money.dialog}
+      <Button title={t('Cancel')} variant="ghost" disabled={busy} onPress={() => setOpen(false)} />
     </Card>
   );
 }
@@ -112,7 +124,9 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurant
 type Claim = NonNullable<NonNullable<ReturnType<typeof useQuery<typeof api.restaurantClaims.forOrder>>>['claim']>;
 
 function ClaimStatus({ claim: c, now }: { claim: Claim; now: number }) {
+  const t = useT();
   const confirm = useMutation(api.restaurantClaims.confirmInPerson);
+  const money = useMoneyConfirmation();
   const escalate = useMutation(api.restaurantClaims.escalate);
   const [note, setNote] = useState('');
   const [escalating, setEscalating] = useState(false);
@@ -144,12 +158,17 @@ function ClaimStatus({ claim: c, now }: { claim: Claim; now: number }) {
       {c.refunded ? <Text weight="semibold" className="text-sm text-success">{`${pesoExact(c.refunded.amount)} goes back to your ${c.paidWith ?? 'payment method'}.`}</Text> : null}
       {c.decision ? <Text className="text-sm">{`Kadao's decision: ${c.decision.note}`}</Text> : null}
       <ErrorText>{error}</ErrorText>
-      {c.status === 'in_person' ? <Button title="Yes, I got the money back" loading={busy} onPress={() => act(() => confirm({ claimId: c._id }))} /> : null}
+      {c.status === 'in_person' ? <Button title={t('Yes, I got the money back')} loading={busy} onPress={() => money.confirm({
+        title: t('Confirm you received the refund?'),
+        message: t('Only confirm if {restaurant} already gave you the refund. Confirming closes the claim.', { restaurant: c.restaurant.name }),
+        confirmLabel: t('Confirm refund received'),
+      }, () => act(() => confirm({ claimId: c._id })))} /> : null}
+      {money.dialog}
       {canEscalate ? (escalating ? (
         <Box className="gap-2">
           <Input placeholder="Tell Kadao what happened" value={note} onChangeText={setNote} maxLength={1000} multiline accessibilityLabel="Note for Kadao" />
           <Button title="Ask Kadao to decide" loading={busy} disabled={note.trim().length < 5} onPress={() => act(() => escalate({ claimId: c._id, note }))} />
-          <Button title="Cancel" variant="ghost" onPress={() => setEscalating(false)} />
+          <Button title={t('Cancel')} variant="ghost" onPress={() => setEscalating(false)} />
         </Box>
       ) : (
         <Button title={c.status === 'in_person' ? 'I did not get it back' : 'Ask Kadao to decide'} variant="outline" onPress={() => setEscalating(true)} />

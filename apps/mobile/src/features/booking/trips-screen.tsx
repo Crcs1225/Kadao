@@ -1,18 +1,23 @@
 import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
-import { useQuery } from 'convex/react';
+import { usePaginatedQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { Car, MapPin } from 'lucide-react-native';
-import { useState } from 'react';
-import { ActivityIndicator } from 'react-native';
-import { Box } from '@/components/ui/gluestack';
+import { CalendarClock, Car, CheckCircle2, List, MapPin, XCircle } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Box, HStack, Icon, Pressable, VStack } from '@/components/ui/gluestack';
 
-import { Badge, Card, Chip, EmptyState, PageTitle, Screen, Text } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, ListSkeleton, PageTitle, Screen, Text } from '@/components/ui';
+import { cn } from '@/lib/cn';
+import { useT } from '@/lib/i18n';
 import { pesoExact, shortDateTime } from '@/lib/format';
 import { pickupTimeLabel } from '@/lib/time';
 
-type Tab = 'all' | 'upcoming' | 'completed' | 'cancelled';
-const UPCOMING = new Set(['pending_payment', 'offering', 'accepted', 'in_progress', 'scheduled']);
+const FILTER_ROWS = [
+  [{ id: 'all', label: 'All', Glyph: List }, { id: 'upcoming', label: 'Upcoming', Glyph: CalendarClock }],
+  [{ id: 'completed', label: 'Completed', Glyph: CheckCircle2 }, { id: 'cancelled', label: 'Cancelled', Glyph: XCircle }],
+] as const;
+type Tab = (typeof FILTER_ROWS)[number][number]['id'];
+const PAGE = 12;
 
 const STATUS: Record<string, { label: string; tone: 'primary' | 'success' | 'warning' | 'neutral' | 'danger' }> = {
   pending_payment: { label: 'Unpaid', tone: 'warning' },
@@ -27,36 +32,43 @@ const STATUS: Record<string, { label: string; tone: 'primary' | 'success' | 'war
 
 /** Draft 06 — Trip History. */
 export function TripsScreen() {
-  const bookings = useQuery(api.bookings.mine, {});
+  const t = useT();
   const [tab, setTab] = useState<Tab>('all');
+  const { results: rows, status, loadMore } = usePaginatedQuery(api.bookings.history, { status: tab, kind: 'all' }, { initialNumItems: PAGE });
+  useEffect(() => {
+    if (status === 'CanLoadMore' && rows.length === 0) loadMore(PAGE);
+  }, [status, rows.length, loadMore]);
 
-  const rows = (bookings ?? []).filter((b) =>
-    tab === 'all'
-      ? true
-      : tab === 'upcoming'
-        ? UPCOMING.has(b.status)
-        : tab === 'completed'
-          ? b.status === 'completed'
-          : b.status === 'cancelled' || b.status === 'no_show',
-  );
-
+  const empty = rows.length === 0 && status === 'Exhausted';
   return (
-    <Screen>
-      <PageTitle title="Your trips" subtitle="Rides and tours, newest first." />
-      <Box className="flex-row flex-wrap gap-2 px-6 py-5">
-        {(['all', 'upcoming', 'completed', 'cancelled'] as const).map((t) => (
-          <Chip key={t} label={t[0]!.toUpperCase() + t.slice(1)} selected={tab === t} onPress={() => setTab(t)} />
+    <Screen onEndReached={status === 'CanLoadMore' && rows.length ? () => loadMore(PAGE) : undefined}>
+      <PageTitle title={t('Your trips')} subtitle={t('Rides and tours, newest first.')} />
+      <VStack accessibilityRole="tablist" className="gap-2 px-6 py-4">
+        {FILTER_ROWS.map((filters) => (
+          <HStack key={filters[0].id} className="gap-2">
+            {filters.map(({ id, label, Glyph }) => {
+              const selected = tab === id;
+              return (
+                <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected }}
+                  onPress={() => setTab(id)}
+                  className={cn('min-h-12 min-w-0 flex-1 flex-row items-center gap-2 rounded-input border px-3 py-2 data-[active=true]:opacity-70',
+                    selected ? 'border-primary bg-primary text-white' : 'border-line bg-white')}>
+                  <Icon as={Glyph} size="sm" className={selected ? 'text-white' : 'text-primary'} />
+                  <Text weight="bold" className={cn('min-w-0 flex-1 text-sm', selected ? 'text-white' : 'text-ink')}>{t(label)}</Text>
+                </Pressable>
+              );
+            })}
+          </HStack>
         ))}
-      </Box>
-      {!bookings ? (
-        <ActivityIndicator color={colors.primary} />
-      ) : rows.length === 0 ? (
-        <EmptyState
-          Icon={Car}
-          title="No trips here yet"
-          body="Book a ride from Home and it shows up here."
-          action={{ title: 'Book a ride', onPress: () => router.push('/tourist/book-ride') }}
-        />
+      </VStack>
+      {rows.length === 0 && !empty ? <Box className="px-6"><ListSkeleton /></Box> : empty ? (
+        tab === 'all' ? (
+          <EmptyState Icon={Car} title={t('No trips here yet')} body={t('Book a ride from Home and it shows up here.')}
+            action={{ title: t('Book a ride'), onPress: () => router.push('/tourist/book-ride') }} />
+        ) : (
+          <EmptyState Icon={Car} title={t('No trips match this filter')}
+            action={{ title: t('Show all trips'), onPress: () => setTab('all') }} />
+        )
       ) : (
         <Box className="gap-4 px-6">
           {rows.map((b, i) => {
@@ -76,11 +88,11 @@ export function TripsScreen() {
                       <Car size={20} color={colors.primary} />
                     </Box>
                     <Box className="flex-1">
-                      <Text weight="bold">{title}</Text>
+                      <Text weight="bold">{t(title)}</Text>
                       <Text className="text-xs text-muted">{b.pickupAt != null ? pickupTimeLabel(b.pickupAt) : shortDateTime(b._creationTime)}</Text>
                     </Box>
                   </Box>
-                  {s ? <Badge label={s.label} tone={s.tone} /> : null}
+                  {s ? <Badge label={t(s.label)} tone={s.tone} /> : null}
                 </Box>
                 <Box className="flex-row items-center gap-2">
                   <MapPin size={16} color={colors.muted} />
@@ -95,6 +107,9 @@ export function TripsScreen() {
               </Card>
             );
           })}
+          {status === 'CanLoadMore' || status === 'LoadingMore' ? (
+            <Button title={t('Show more trips')} variant="outline" loading={status === 'LoadingMore'} onPress={() => loadMore(PAGE)} />
+          ) : null}
         </Box>
       )}
     </Screen>

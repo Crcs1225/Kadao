@@ -32,6 +32,8 @@ import { afterPayableRefused, payableDue, payableLabel, payPayable } from "./lib
 
 type Method = "gcash" | "maya";
 const METHOD_NAME: Record<Method, string> = { gcash: "GCash", maya: "Maya" };
+const accountVersion = (account: Infer<typeof qrAccount>) =>
+  JSON.stringify([account.qrId, account.accountNumber, account.accountName]);
 
 function cleanReference(raw: string) {
   const reference = raw.trim().replace(/\s+/g, " ").toUpperCase();
@@ -63,7 +65,10 @@ export const options = query({
     const out = [];
     for (const method of ["gcash", "maya"] as const) {
       const account = tenant.qrPayments?.[method];
-      if (account) out.push({ method, name: METHOD_NAME[method], accountName: account.accountName, accountNumber: account.accountNumber, qrUrl: await ctx.storage.getUrl(account.qrId) });
+      if (account) out.push({
+        method, name: METHOD_NAME[method], accountName: account.accountName, accountNumber: account.accountNumber,
+        qrUrl: await ctx.storage.getUrl(account.qrId), version: accountVersion(account),
+      });
     }
     return out;
   },
@@ -81,15 +86,22 @@ export const forSubject = query({
 });
 
 export const submit = mutation({
-  args: { subject: manualPaymentSubject, method: v.union(v.literal("gcash"), v.literal("maya")), reference: v.string(), proofId: v.optional(v.id("_storage")) },
+  args: {
+    subject: manualPaymentSubject, method: v.union(v.literal("gcash"), v.literal("maya")), reference: v.string(), proofId: v.optional(v.id("_storage")),
+    expected: v.optional(v.object({ amount: v.number(), accountVersion: v.string() })),
+  },
   returns: v.id("manualPayments"),
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "booking:create");
     const tenant = await tenantOf(ctx, me.tenantId);
-    if (!tenant.qrPayments?.[args.method]) throw new ConvexError({ code: "manual_payments_unavailable" });
+    const account = tenant.qrPayments?.[args.method];
+    if (!account) throw new ConvexError({ code: "manual_payments_unavailable" });
     const reference = cleanReference(args.reference);
     if (await manualPaymentWaiting(ctx, args.subject.id)) throw new ConvexError({ code: "manual_payment_pending" });
     const { due, label } = await payableDue(ctx, me, args.subject);
+    if (args.expected && (args.expected.amount !== due || args.expected.accountVersion !== accountVersion(account))) {
+      throw new ConvexError({ code: "manual_payment_review_changed" });
+    }
     // Nothing to send: the customer's credit covers it (the normal checkout confirms with credit).
     if (due <= 0) throw new ConvexError({ code: "nothing_to_pay" });
     // One wallet reference pays one booking: a second claim with the same number is someone's mistake (or worse).

@@ -93,4 +93,40 @@ describe("seed + catalog", () => {
     expect(resorts.map((r) => r.tier)).toEqual(["verified", "verified", "pending", "unverified"]);
     expect(resorts.filter((r) => r.canBookOnline)).toHaveLength(2);
   });
+
+  it("shows the dispatch coordinates for untouched legacy pins and respects an edited destination", async () => {
+    const t = await seeded();
+    const { tenantSlug } = base;
+    const slug = "patar";
+    const place = await t.query(api.catalog.spot, { tenantSlug, slug });
+    const corrected = { lat: 16.301255, lng: 119.780459 };
+    expect(place).toMatchObject(corrected);
+    await t.run((ctx) => ctx.db.patch("destinations", place!._id, { lat: 16.3352, lng: 119.7957 }));
+    expect(await t.query(api.catalog.spot, { tenantSlug, slug })).toMatchObject(corrected);
+    expect((await t.query(api.catalog.ridePlacesForTenant, { tenantSlug })).find((row) => row.id === slug)?.location)
+      .toEqual(corrected);
+
+    const override = { lat: 16.32, lng: 119.79 };
+    await t.run((ctx) => ctx.db.patch("destinations", place!._id, override));
+    expect(await t.query(api.catalog.spot, { tenantSlug, slug })).toMatchObject(override);
+    expect((await t.query(api.catalog.spots, { tenantSlug })).find((row) => row.slug === slug)).toMatchObject(override);
+    expect((await t.query(api.catalog.ridePlacesForTenant, { tenantSlug })).find((row) => row.id === slug)?.location)
+      .toEqual(override);
+  });
+
+  it("distinguishes a verified resort from a town ready to accept bookings", async () => {
+    const t = await seeded();
+    const args = { ...base, paginationOpts: { cursor: null, numItems: 10 } };
+    const open = await t.query(api.catalog.resortDirectory, args);
+    const eligible = open.page.find((resort) => resort.canBookOnline);
+    expect(eligible).toMatchObject({ bookingsOpen: true });
+    await t.run(async (ctx) => {
+      for (const settings of await ctx.db.query("settingsVersions").collect()) {
+        await ctx.db.patch("settingsVersions", settings._id, { approvalRef: null });
+      }
+    });
+    const closed = await t.query(api.catalog.resortDirectory, args);
+    expect(closed.page.find((resort) => resort._id === eligible?._id))
+      .toMatchObject({ canBookOnline: true, bookingsOpen: false });
+  });
 });

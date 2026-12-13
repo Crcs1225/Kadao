@@ -18,10 +18,10 @@ async function hmac(secret: string, message: string) {
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function privateMediaUrl(ctx: QueryCtx, id: Id<"_storage">): Promise<string | null> {
+export async function privateMediaUrl(ctx: QueryCtx, id: Id<"_storage">, options?: { requireSignature?: boolean }): Promise<string | null> {
   const secret = env.MEDIA_URL_SECRET;
   const site = env.CONVEX_SITE_URL;
-  if (!secret || secret.length < 32 || !site) return await ctx.storage.getUrl(id);
+  if (!secret || secret.length < 32 || !site) return options?.requireSignature ? null : await ctx.storage.getUrl(id);
   const expires = (Math.floor(Date.now() / WINDOW_MS) + 2) * WINDOW_MS;
   const sig = await hmac(secret, `${id}.${expires}`);
   return `${site.replace(/\/$/, "")}/private-media?id=${encodeURIComponent(id)}&exp=${expires}&sig=${sig}`;

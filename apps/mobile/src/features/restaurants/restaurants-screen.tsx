@@ -1,122 +1,119 @@
-import { api } from '@kadao/backend/api';
-import { colors } from '@kadao/ui';
 import { usePaginatedQuery } from 'convex/react';
-import { Image } from 'expo-image';
+import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
-import { Clock3, MapPin, Search, UtensilsCrossed } from 'lucide-react-native';
+import { ChevronRight, Clock3, MapPin, UtensilsCrossed } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Box } from '@/components/ui/gluestack';
 
-import { Badge, Button, Card, Chip, EmptyState, Header, Input, ListSkeleton, Screen, Text } from '@/components/ui';
+import { api } from '@kadao/backend/api';
+
+import { Badge, Button, Chip, EmptyState, Header, ListSkeleton, Screen, SearchBar, Text } from '@/components/ui';
+import { DirectoryCard } from '@/components/ui/directory-card';
+import { Divider, HStack, Icon, VStack } from '@/components/ui/gluestack';
 import { pesoExact } from '@/lib/format';
+import { useT } from '@/lib/i18n';
+import { imageUri } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 
-type Method = 'any' | 'dine_in' | 'pickup' | 'delivery';
-const METHODS: { id: Method; label: string }[] = [
-  { id: 'any', label: 'Any' },
-  { id: 'dine_in', label: 'Dine-in' },
-  { id: 'pickup', label: 'Pickup' },
-  { id: 'delivery', label: 'Delivery' },
-];
 export const METHOD_LABEL = { dine_in: 'Dine-in', pickup: 'Pickup', delivery: 'Delivery' } as const;
+const METHODS = ['any', 'dine_in', 'pickup', 'delivery'] as const;
 const PAGE = 10;
 
-/** Restaurants of the town, a page at a time, searched and filtered on the server. */
+type Restaurant = FunctionReturnType<typeof api.restaurants.list>['page'][number];
+
 export function RestaurantsScreen() {
+  const t = useT();
   const { tenantSlug } = useTenant();
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
-  const [method, setMethod] = useState<Method>('any');
+  const [method, setMethod] = useState<(typeof METHODS)[number]>('any');
   useEffect(() => {
     const id = setTimeout(() => setSearch(q.trim()), 300);
     return () => clearTimeout(id);
   }, [q]);
+
   const { results, status, loadMore } = usePaginatedQuery(api.restaurants.list, { tenantSlug, q: search, method }, { initialNumItems: PAGE });
-  // Filters apply after paging: keep loading until a screenful shows.
+  // Server filters can leave a short or empty page before later matches.
   useEffect(() => {
     if (status === 'CanLoadMore' && results.length < PAGE) loadMore(PAGE);
   }, [status, results.length, loadMore]);
 
+  const filtered = Boolean(q.trim()) || method !== 'any';
+  const noResults = status === 'Exhausted' && !results.length;
   return (
-    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(PAGE) : undefined} header={<Header title="Restaurants" />}>
-      <Box className="gap-4 px-6">
-        <Input
-          icon={<Search size={18} color={colors.muted} />}
-          placeholder="Name, cuisine or dish"
-          value={q}
-          onChangeText={setQ}
-          accessibilityLabel="Search restaurants"
-        />
-        <Box className="flex-row flex-wrap gap-2">
-          {METHODS.map((m) => (
-            <Chip key={m.id} label={m.label} selected={method === m.id} onPress={() => setMethod(m.id)} />
-          ))}
-        </Box>
-        {status === 'LoadingFirstPage' ? <ListSkeleton variant="media" /> : null}
-        {status === 'Exhausted' && results.length === 0 ? (
-          <EmptyState
-            Icon={UtensilsCrossed}
-            title="No restaurant matches"
-            body="Try another search or filter."
-            action={{
-              title: 'Clear filters',
-              onPress: () => {
-                setQ('');
-                setMethod('any');
-              },
-            }}
-          />
+    <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(PAGE) : undefined} header={
+      <VStack className="w-full max-w-[640px] self-center">
+        <Header title={t('Restaurants')} />
+      </VStack>
+    }>
+      <VStack className="w-full max-w-[640px] self-center gap-4 px-6">
+        <VStack className="gap-3">
+          <SearchBar placeholder={t('Search restaurants')} value={q} onChangeText={setQ} />
+          <HStack className="flex-wrap gap-2">
+            {METHODS.map((value) => (
+              <Chip key={value} label={value === 'any' ? t('All') : value === 'pickup' ? t('Food pickup') : t(METHOD_LABEL[value])}
+                selected={method === value} onPress={() => setMethod(value)} />
+            ))}
+          </HStack>
+        </VStack>
+
+        {!results.length && !noResults ? <ListSkeleton variant="media" /> : null}
+        {noResults ? (
+          <EmptyState Icon={UtensilsCrossed}
+            title={t(filtered ? 'No restaurant matches' : 'No restaurants listed yet.')}
+            body={filtered ? t('Try another search or filter.') : undefined}
+            action={filtered ? { title: t('Clear filters'), onPress: () => { setQ(''); setSearch(''); setMethod('any'); } } : undefined} />
         ) : null}
-        {results.map((r, i) => (
-          <Card
-            key={r._id}
-            index={i}
-            onPress={() => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: r._id } })}
-            className="flex-row gap-4">
-            {r.photoUrl ? (
-              <Image source={{ uri: r.photoUrl }} style={{ width: 80, height: 80, borderRadius: 16 }} contentFit="cover" />
-            ) : (
-              <Box className="h-20 w-20 items-center justify-center rounded-2xl bg-primary-soft">
-                <UtensilsCrossed size={24} color={colors.primary} />
-              </Box>
-            )}
-            <Box className="flex-1 gap-1">
-              <Text weight="bold" className="text-base">
-                {r.name}
-              </Text>
-              <Text weight="semibold" className="text-xs text-primary">
-                {r.cuisine}
-              </Text>
-              <Box className="flex-row items-center gap-1">
-                <MapPin size={12} color={colors.muted} />
-                <Text className="flex-1 text-xs text-muted" numberOfLines={1}>
-                  {r.address}
-                </Text>
-              </Box>
-              <Box className="flex-row items-center gap-1">
-                <Clock3 size={12} color={colors.muted} />
-                <Text className="flex-1 text-xs text-muted" numberOfLines={1}>
-                  {r.openingHours}
-                </Text>
-              </Box>
-              <Box className="mt-1 flex-row flex-wrap gap-1">
-                {r.methods.map((m) => (
-                  <Badge key={m} label={METHOD_LABEL[m]} />
-                ))}
-                {r.acceptsEvents ? <Badge label="Events" tone="neutral" /> : null}
-              </Box>
-              {r.priceRange ? (
-                <Text className="text-xs text-muted">
-                  {r.dishes} dishes · {pesoExact(r.priceRange.min)} – {pesoExact(r.priceRange.max)}
-                </Text>
-              ) : null}
-            </Box>
-          </Card>
-        ))}
-        {status === 'CanLoadMore' || status === 'LoadingMore' ? (
-          <Button title="Show more restaurants" variant="outline" loading={status === 'LoadingMore'} onPress={() => loadMore(PAGE)} />
+        {results.map((restaurant) => <RestaurantCard key={restaurant._id} restaurant={restaurant} />)}
+        {results.length > 0 && (status === 'CanLoadMore' || status === 'LoadingMore') ? (
+          <Button title={t('Show more restaurants')} variant="outline" loading={status === 'LoadingMore'} onPress={() => loadMore(PAGE)} />
         ) : null}
-      </Box>
+      </VStack>
     </Screen>
+  );
+}
+
+function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
+  const t = useT();
+  const { photoUrl, name, cuisine, address, openingHours, methods, acceptsEvents, priceRange, dishes } = restaurant;
+  const hasMenuInfo = priceRange || dishes > 0;
+  return (
+    <DirectoryCard photo={imageUri(photoUrl)} FallbackIcon={UtensilsCrossed} hint={t('Open restaurant menu')}
+      onPress={() => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: restaurant._id } })}>
+      <HStack className="items-center justify-between gap-3">
+        <VStack className="min-w-0 flex-1 gap-0.5">
+          <Text weight="extrabold" className="text-lg">{name}</Text>
+          {cuisine ? <Text weight="semibold" className="text-sm text-primary">{cuisine}</Text> : null}
+        </VStack>
+        <Icon as={ChevronRight} size="md" className="text-primary" />
+      </HStack>
+
+      {address || openingHours ? (
+        <VStack className="gap-1.5">
+          {address ? <HStack className="items-start gap-2">
+            <Icon as={MapPin} size="sm" className="mt-0.5 text-muted" />
+            <Text className="flex-1 text-sm text-muted" numberOfLines={2}>{address}</Text>
+          </HStack> : null}
+          {openingHours ? <HStack className="items-start gap-2">
+            <Icon as={Clock3} size="sm" className="mt-0.5 text-muted" />
+            <Text className="flex-1 text-sm text-muted" numberOfLines={2}>{openingHours}</Text>
+          </HStack> : null}
+        </VStack>
+      ) : null}
+
+      <HStack className="flex-wrap gap-1.5">
+        {methods.map((value) => <Badge key={value} label={t(value === 'pickup' ? 'Food pickup' : METHOD_LABEL[value])} />)}
+        {acceptsEvents ? <Badge label={t('Events')} tone="neutral" /> : null}
+      </HStack>
+
+      {hasMenuInfo ? <>
+        <Divider />
+        <HStack className="flex-wrap items-center justify-between gap-2">
+          {dishes > 0 ? <Text className="text-sm text-muted">{t(dishes === 1 ? '{count} dish' : '{count} dishes', { count: dishes })}</Text> : null}
+          {priceRange ? <Text weight="bold" className="text-sm">
+            {priceRange.min === priceRange.max ? pesoExact(priceRange.min) : pesoExact(priceRange.min) + ' – ' + pesoExact(priceRange.max)}
+          </Text> : null}
+        </HStack>
+      </> : null}
+    </DirectoryCard>
   );
 }
