@@ -342,6 +342,7 @@ export const dashboard = query({
     const reviews = await ctx.db.query("guideReviews").withIndex("by_guideId", (q) => q.eq("guideId", guide._id)).order("desc").take(5);
 
     return {
+      guideId: guide._id,
       name: me.name,
       status: guide.status,
       certificate: guide.certificate,

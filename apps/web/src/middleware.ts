@@ -103,5 +103,5 @@ export default async function middleware(request: NextRequest, event: NextFetchE
 // Netlify packages this web-standard middleware directly as an Edge Function.
 export const config = {
   // Auth handlers set their own cookies. The image optimizer fetches public assets without a session.
-  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|kadao-icon.png|icon-192.png|icon-512.png|(?:landing|stay-demo|tour-stops|restaurant-demo)/).*)"],
+  matcher: ["/((?!auth(?:/|$)|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|kadao-icon.png|icon-192.png|icon-512.png|(?:landing|stay-demo|tour-stops|restaurant-demo|badge)/).*)"],
 };
