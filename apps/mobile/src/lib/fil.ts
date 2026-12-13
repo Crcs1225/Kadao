@@ -3,6 +3,8 @@
  * used in `t()`. Missing entries fall back to English (lib/i18n.tsx). R-12, 2026-12-10.
  */
 export const FIL: Record<string, string> = {
+  "No matches in the results loaded so far.": "Walang tugma sa mga resultang na-load pa lang.",
+  "Any eligible refund goes back to your original payment method and Kadao credit according to how you paid.": "Babalik ang puwedeng i-refund sa orihinal na paraan ng pagbabayad at sa Kadao credit ayon sa kung paano ka nagbayad.",
   "Your position is marked You on the map.": "May marka na Ikaw sa lokasyon mo sa mapa.",
   "Share with your assigned driver for this trip only. This phone stops sending when you leave this screen or the trip ends. The last shared fix expires automatically.": "Ibahagi sa nakatalagang driver para lang sa biyaheng ito. Hihinto ang pagpapadala kapag umalis ka sa screen o natapos ang biyahe. Kusang mawawala ang huling lokasyong ibinahagi.",
   "Share my GPS": "Ibahagi ang GPS ko",

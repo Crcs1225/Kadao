@@ -312,7 +312,9 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
             : null,
           refundToCredit || booking.payment?.method === 'credit'
             ? t('Any eligible refund goes to your Kadao credit.')
-            : t('Any eligible refund goes back to your original payment method.'),
+            : booking.payment?.creditApplied
+              ? t('Any eligible refund goes back to your original payment method and Kadao credit according to how you paid.')
+              : t('Any eligible refund goes back to your original payment method.'),
         ].filter(Boolean).join(' ')}
         confirmLabel={charterCancel && !charterCancel.free ? t('Cancel ride') : 'Cancel booking'}
         loading={cancelling}

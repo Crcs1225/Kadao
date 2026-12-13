@@ -2,7 +2,7 @@ import { usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
 import { BedDouble, ChevronRight, Hotel, ShieldCheck } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { api } from '@kadao/backend/api';
 import { rankResorts } from '@kadao/core';
@@ -38,10 +38,6 @@ export function ResortsScreen() {
   const shown = rankResorts(results).filter((resort) =>
     (filter === 'all' || resort.canBookOnline === (filter === 'bookable')) &&
     (!needle || [resort.name, resort.description].some((text) => text.toLowerCase().includes(needle))));
-  useEffect(() => {
-    if (filtered && status === 'CanLoadMore') loadMore(PAGE);
-  }, [filtered, status, loadMore]);
-
   const noResults = status === 'Exhausted' && !shown.length;
   return (
     <Screen header={
@@ -56,14 +52,15 @@ export function ResortsScreen() {
             {FILTERS.map((item) => <Chip key={item.id} label={t(item.label)} selected={filter === item.id} onPress={() => setFilter(item.id)} />)}
           </HStack>
         </VStack>
-        {!shown.length && !noResults ? <ListSkeleton variant="media" /> : null}
+        {!shown.length && (status === 'LoadingFirstPage' || status === 'LoadingMore') ? <ListSkeleton variant="media" /> : null}
         {noResults ? (
           <EmptyState Icon={Hotel} title={t(filtered ? 'Nothing matches' : 'No resorts listed yet.')}
             body={filtered ? t('Try another search or filter.') : undefined}
             action={filtered ? { title: t('Clear filters'), onPress: () => { setQ(''); setFilter('all'); } } : undefined} />
         ) : null}
+        {!shown.length && status === 'CanLoadMore' ? <Text className="text-sm text-muted">{t('No matches in the results loaded so far.')}</Text> : null}
         {shown.map((resort) => <ResortCard key={resort._id} resort={resort} />)}
-        {shown.length > 0 && (status === 'CanLoadMore' || status === 'LoadingMore') ? (
+        {status === 'CanLoadMore' || status === 'LoadingMore' ? (
           <Button title={t('Show more resorts')} variant="outline" loading={status === 'LoadingMore'} onPress={() => loadMore(PAGE)} />
         ) : null}
 
@@ -76,7 +73,7 @@ function ResortCard({ resort }: { resort: Resort }) {
   const t = useT();
   const tier = TIER_BADGE[resort.tier];
   return (
-    <DirectoryCard photo={stayCover(resort.cover, resort.demoMedia)} FallbackIcon={Hotel} label={resort.name} hint={t('Open resort details')}
+    <DirectoryCard photo={stayCover(resort.cover, resort.demoMedia)} FallbackIcon={Hotel} hint={t('Open resort details')}
       onPress={() => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: resort._id } })}>
       <HStack className="items-center justify-between gap-3">
         <Text weight="extrabold" className="min-w-0 flex-1 text-lg">{resort.name}</Text>

@@ -4,10 +4,9 @@ import { useState, type ReactNode } from 'react';
 
 import { Box, Card, HStack, Icon, Pressable, VStack } from './gluestack';
 
-export function DirectoryCard({ photo, FallbackIcon, label, hint, onPress, children }: {
+export function DirectoryCard({ photo, FallbackIcon, hint, onPress, children }: {
   photo: string | null;
   FallbackIcon: LucideIcon;
-  label: string;
   hint: string;
   onPress: () => void;
   children: ReactNode;
@@ -16,7 +15,7 @@ export function DirectoryCard({ photo, FallbackIcon, label, hint, onPress, child
   const showPhoto = photo && photo !== failedPhoto;
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
+    <Pressable accessibilityRole="button" accessibilityHint={hint}
       onPress={onPress} className="rounded-card data-[active=true]:opacity-80">
       <Card size="sm">
         <HStack className="items-start gap-3">

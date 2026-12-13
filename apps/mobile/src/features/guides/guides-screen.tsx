@@ -2,7 +2,7 @@ import { usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
 import { CalendarCheck, ChevronRight, UserRound } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { api } from '@kadao/backend/api';
 
@@ -23,10 +23,6 @@ export function GuidesScreen() {
   const { results, status, loadMore } = usePaginatedQuery(api.guides.directory, { tenantSlug }, { initialNumItems: PAGE });
   const shown = needle ? results.filter((guide) =>
     [guide.name, ...guide.specialties].some((text) => text.toLowerCase().includes(needle))) : results;
-  useEffect(() => {
-    if ((needle || results.length === 0) && status === 'CanLoadMore') loadMore(PAGE);
-  }, [needle, results.length, status, loadMore]);
-
   const noResults = status === 'Exhausted' && !shown.length;
   return (
     <Screen header={
@@ -37,14 +33,15 @@ export function GuidesScreen() {
       <VStack className="w-full max-w-[640px] self-center gap-4 px-6">
         <SearchBar placeholder={t('Search by name or specialty')} value={query} onChangeText={setQuery} />
         {shown.length ? <InfoNote>{t('Pay your guide in cash on the day of the tour.')}</InfoNote> : null}
-        {!shown.length && !noResults ? <ListSkeleton /> : null}
+        {!shown.length && (status === 'LoadingFirstPage' || status === 'LoadingMore') ? <ListSkeleton /> : null}
         {noResults ? (
           <EmptyState Icon={UserRound} title={t(needle ? 'Nothing matches' : 'No guides available right now')}
             body={t(needle ? 'Try another word.' : 'Check back later.')}
             action={needle ? { title: t('Clear search'), onPress: () => setQuery('') } : undefined} />
         ) : null}
+        {!shown.length && status === 'CanLoadMore' ? <Text className="text-sm text-muted">{t('No matches in the results loaded so far.')}</Text> : null}
         {shown.map((guide) => <GuideCard key={guide._id} guide={guide} />)}
-        {shown.length > 0 && (status === 'CanLoadMore' || status === 'LoadingMore') ? (
+        {status === 'CanLoadMore' || status === 'LoadingMore' ? (
           <Button title={t('Show more guides')} variant="outline" loading={status === 'LoadingMore'} onPress={() => loadMore(PAGE)} />
         ) : null}
       </VStack>
@@ -56,7 +53,7 @@ function GuideCard({ guide }: { guide: Guide }) {
   const t = useT();
   const { name, rating, ratingCount, rates, specialties, toursServed } = guide;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name} accessibilityHint={t('Open guide profile')}
+    <Pressable accessibilityRole="button" accessibilityHint={t('Open guide profile')}
       onPress={() => router.push({ pathname: '/tourist/guides/[guideId]', params: { guideId: guide._id } })}
       className="rounded-card data-[active=true]:opacity-80">
       <Card size="sm">

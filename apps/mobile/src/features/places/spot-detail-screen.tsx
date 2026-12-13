@@ -24,10 +24,10 @@ export function SpotDetailScreen({ slug }: { slug: string }) {
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
   const map = useSubmit(() => t('Could not open maps. Try again.'));
 
-  if (!slug || spot === undefined) {
+  if (!spot) {
     return (
       <Screen header={<Header title={t('Place details')} />}>
-        {slug ? <LoadingState label={t('Loading place details...')} /> : <EmptyState Icon={MapPin} title={t('That place was not found.')} />}
+        {slug && spot === undefined ? <LoadingState label={t('Loading place details...')} /> : <EmptyState Icon={MapPin} title={t('That place was not found.')} />}
       </Screen>
     );
   }

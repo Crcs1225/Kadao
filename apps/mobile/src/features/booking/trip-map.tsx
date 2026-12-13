@@ -28,7 +28,6 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
   const sharePassenger = useMutation(api.bookings.shareMyLocation);
   const stopPassenger = useMutation(api.bookings.stopSharingMyLocation);
   const stopRemote = driver ? stopDriver : stopPassenger;
-  const publish = driver ? updateDriver : sharePassenger;
   const subscription = useRef<Location.LocationSubscription | null>(null);
   const generation = useRef(0);
   const activeSession = useRef<string | null>(null);
@@ -66,10 +65,11 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
       .then(() => stopRemote({ bookingId, sessionId })).catch(() => undefined);
   }, [bookingId, stopRemote]);
 
-  const canShare = focused && trip != null;
+  const assignedDriverId = passengerMap?.assignedDriverId;
+  const canShare = focused && trip != null && (driver || !!assignedDriverId);
   useEffect(() => {
     if (canShare) return stopOnExit;
-  }, [canShare, stopOnExit]);
+  }, [assignedDriverId, canShare, stopOnExit]);
   useEffect(() => {
     const appState = AppState.addEventListener('change', (next) => {
       if (next === 'background') stopOnExit();
@@ -107,7 +107,8 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
           const at = Date.now();
           if (inFlight.current || at - lastAttempt.current < RIDE_LOCATION_UPLOAD_MS || !shouldPublishRidePoint(lastPublished.current, point, at)) return;
           lastAttempt.current = at;
-          const request = publish({ bookingId, sessionId, ...point });
+          const update = { bookingId, sessionId, ...point };
+          const request = driver ? updateDriver(update) : sharePassenger({ ...update, assignedDriverId: assignedDriverId ?? undefined });
           inFlight.current = request;
           void request.then(() => {
             if (session === generation.current) {
@@ -182,7 +183,7 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
     {state === 'on' && !currentPosition ? <Text className="text-sm text-muted">Waiting for a GPS fix.</Text> : null}
     <ErrorText>{message}</ErrorText>
     {!driver && state === 'off' ? <Text className="text-xs text-muted">{t('Share with your assigned driver for this trip only. This phone stops sending when you leave this screen or the trip ends. The last shared fix expires automatically.')}</Text> : null}
-    {autoSharing || !trip ? null : <Button title={t(state === 'on' || state === 'stopping' ? 'Stop sharing GPS' : 'Share my GPS')}
+    {autoSharing || !canShare ? null : <Button title={t(state === 'on' || state === 'stopping' ? 'Stop sharing GPS' : 'Share my GPS')}
       variant="outline" loading={state === 'starting' || state === 'stopping'}
       onPress={() => void (state === 'on' ? stop() : start())} />}
     {driver && navTarget ? (

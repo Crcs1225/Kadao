@@ -5,6 +5,7 @@ import { ConvexError, v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
+import { deleteSpotPhotosOf } from "./lib/spotPhotos";
 import { env, internalAction, internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { EMAIL_SIGN_IN_AVAILABLE } from "./auth";
 import { deleteApplicationsOf } from "./partners";
@@ -491,6 +492,7 @@ export const deleteAccount = mutation({
       if (o.deliveryAddress || o.deliveryPin) await ctx.db.patch("restaurantOrders", o._id, { deliveryAddress: undefined, deliveryPin: undefined });
     }
     await deleteApplicationsOf(ctx, me._id);
+    await deleteSpotPhotosOf(ctx, me._id);
     for (const request of await ctx.db.query("accountRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(100)) {
       await ctx.db.delete("accountRequests", request._id);
     }
@@ -516,9 +518,19 @@ export const deleteAccount = mutation({
 
 // ───────────────────────── data export ─────────────────────────
 
+export const purgeDeletedAccountSpotPhotos = internalMutation({
+  args: { authorId: v.id("profiles") },
+  returns: v.null(),
+  handler: async (ctx, { authorId }) => {
+    const author = await ctx.db.get("profiles", authorId);
+    if (author?.deletedAt !== undefined) await deleteSpotPhotosOf(ctx, authorId);
+    return null;
+  },
+});
+
 const EXPORT_ROWS = 500;
 /** Internal or other people's fields left out of a person's own export. */
-const NOT_EXPORTED = new Set(["tenantId", "touristId", "profileId", "userId", "clerkTokenIdentifier", "uploadBudget", "riderToken", "tripCodeFailures", "tripCodeLockedUntil", "photoId", "photos", "requestHash", "proofId", "reviewedBy", "sentBy"]);
+const NOT_EXPORTED = new Set(["tenantId", "touristId", "profileId", "userId", "clerkTokenIdentifier", "uploadBudget", "riderToken", "tripCodeFailures", "tripCodeLockedUntil", "photoId", "photos", "authorId", "requestHash", "proofId", "reviewedBy", "sentBy"]);
 
 function exported<T extends { _id: string; _creationTime: number }>(doc: T) {
   const out: Record<string, unknown> = { id: doc._id, createdAt: new Date(doc._creationTime).toISOString() };
@@ -569,6 +581,7 @@ export const exportData = query({
       guideBookings: mine(guideBookings),
       restaurantEvents: mine(events),
       refundClaims: mine(claims),
+      visitorPhotos: mine(await ctx.db.query("spotPhotos").withIndex("by_authorId", (q) => q.eq("authorId", me._id)).order("desc").take(EXPORT_ROWS)),
       // Payout details are the person's own; only the last digits are kept in the file.
       cashOuts: cashOuts.map((r) => ({ ...exported(r), payout: { method: r.payout.method, accountName: r.payout.accountName, accountNumber: `••••${r.payout.accountNumber.slice(-4)}` } })),
       qrPayments: mine(await ctx.db.query("manualPayments").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS)),

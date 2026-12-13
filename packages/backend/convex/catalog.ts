@@ -8,6 +8,7 @@ import { internal } from "./_generated/api";
 import { action, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
+import { privateMediaUrl } from "./lib/privateMedia";
 import { withStayPhotos } from "./lib/stays";
 import { spotForCompletedRide } from "./lib/spotPhotos";
 import { ridePlaces } from "./lib/rideRoutes";
@@ -71,10 +72,13 @@ export const spot = query({
       .query("destinations")
       .withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id).eq("slug", args.slug))
       .unique();
-    if (!row) throw new ConvexError({ code: "spot_not_found", slug: args.slug });
+    if (!row) return null;
     const approved = await ctx.db.query("spotPhotos").withIndex("by_destinationId_and_status", (q) =>
       q.eq("destinationId", row._id).eq("status", "approved")).order("desc").take(12);
-    const visitorPhotos = (await Promise.all(approved.map((photo) => photo.photoId ? ctx.storage.getUrl(photo.photoId) : null)))
+    const visitorPhotos = (await Promise.all(approved.map(async (photo) => {
+      const author = await ctx.db.get("profiles", photo.authorId);
+      return photo.photoId && author && author.deletedAt === undefined ? ctx.storage.getUrl(photo.photoId) : null;
+    })))
       .filter((url): url is string => url !== null);
     return { ...row, visitorPhotos };
   },
@@ -221,7 +225,7 @@ export const spotPhotoQueue = query({
     return Promise.all(rows.map(async (row) => ({
       id: row._id,
       spot: (await ctx.db.get("destinations", row.destinationId))?.name ?? "Place removed",
-      url: row.photoId ? await ctx.storage.getUrl(row.photoId) : null,
+      url: row.photoId ? await privateMediaUrl(ctx, row.photoId, { requireSignature: true }) : null,
     })));
   },
 });

@@ -62,7 +62,7 @@ export function ToursScreen() {
         ) : null}
         {shown?.map((route) => (
           <Card key={route._id} size="sm">
-            <Pressable accessibilityRole="button" accessibilityLabel={route.name} accessibilityHint={t('Open tour details')}
+            <Pressable accessibilityRole="button" accessibilityHint={t('Open tour details')}
               onPress={() => router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: route._id } })}
               className="gap-3 rounded-input data-[active=true]:opacity-80">
               <HStack className="items-center gap-3">

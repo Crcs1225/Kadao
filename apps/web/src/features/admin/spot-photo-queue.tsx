@@ -30,7 +30,7 @@ export function SpotPhotoQueue() {
                 <a href={photo.url} target="_blank" rel="noreferrer" className="relative block size-32 overflow-hidden rounded-xl">
                   <Image src={photo.url} alt="Visitor photo pending moderation" fill unoptimized className="object-cover" sizes="128px" />
                 </a>
-              ) : null}
+              ) : <p className="text-sm text-muted">Private preview unavailable. Check private media in Platform Health.</p>}
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" disabled={pending || !photo.url}
                   onClick={() => void run(() => moderate({ id: photo.id, approve: true }))}>Publish photo</Button>

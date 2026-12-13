@@ -1,15 +1,15 @@
 import { expect, it } from "vitest";
 
-import { seededBackend, signInAs } from "../test/helpers";
+import { seededBackend, signInAs, signUpTourist } from "../test/helpers";
 import { api } from "./_generated/api";
 
 it("publishes only moderated photos from completed rides to the booked place", async () => {
   const t = await seededBackend();
-  const [tourist, admin] = await Promise.all([signInAs(t, "tourist"), signInAs(t, "admin")]);
+  const [tourist, admin] = await Promise.all([signUpTourist(t, "place.photo@example.com"), signInAs(t, "admin")]);
   const bookingId = await t.run(async (ctx) => {
     const tenant = (await ctx.db.query("tenants").first())!;
     const terminal = (await ctx.db.query("terminals").first())!;
-    const passenger = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "tourist")).unique())!;
+    const passenger = (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "place.photo@example.com")).unique())!;
     return ctx.db.insert("bookings", {
       tenantId: tenant._id, terminalId: terminal._id, touristId: passenger._id, driverId: null,
       kind: "ride", pickup: "Town center", destinationSlug: "patar", tourId: null, status: "accepted", tripCode: "PHOTO",
@@ -26,15 +26,26 @@ it("publishes only moderated photos from completed rides to the booked place", a
   await tourist.action(api.catalog.submitSpotPhoto, upload);
   await expect(tourist.action(api.catalog.submitSpotPhoto, upload)).rejects.toThrow(/spot_photo_already_submitted/);
   await expect(tourist.query(api.catalog.spotPhotoQueue, {})).rejects.toThrow(/forbidden/);
-  expect((await tourist.query(api.catalog.spot, place)).visitorPhotos).toEqual([]);
+  expect((await tourist.query(api.catalog.spot, place))?.visitorPhotos).toEqual([]);
 
   const [photo] = await admin.query(api.catalog.spotPhotoQueue, {});
   expect(photo?.spot).toBe("Patar Beach");
   await expect(tourist.mutation(api.catalog.moderateSpotPhoto, { id: photo!.id, approve: true })).rejects.toThrow(/forbidden/);
   await admin.mutation(api.catalog.moderateSpotPhoto, { id: photo!.id, approve: true });
-  expect((await tourist.query(api.catalog.spot, place)).visitorPhotos).toHaveLength(1);
-  expect((await tourist.query(api.catalog.spot, { ...place, slug: "falls" })).visitorPhotos).toEqual([]);
+  expect((await tourist.query(api.catalog.spot, place))?.visitorPhotos).toHaveLength(1);
+  expect((await tourist.query(api.catalog.spot, { ...place, slug: "falls" }))?.visitorPhotos).toEqual([]);
 
+  await expect(admin.mutation(api.catalog.removeSpotPhoto, { bookingId })).rejects.toThrow();
+  expect(await tourist.query(api.catalog.spot, { ...place, slug: "unknown" })).toBeNull();
+  expect((await tourist.query(api.me.exportData, {})).visitorPhotos).toHaveLength(1);
   await tourist.mutation(api.catalog.removeSpotPhoto, { bookingId });
-  expect((await tourist.query(api.catalog.spot, place)).visitorPhotos).toEqual([]);
+  expect((await tourist.query(api.catalog.spot, place))?.visitorPhotos).toEqual([]);
+
+  await tourist.action(api.catalog.submitSpotPhoto, upload);
+  const [replacement] = await admin.query(api.catalog.spotPhotoQueue, {});
+  await admin.mutation(api.catalog.moderateSpotPhoto, { id: replacement!.id, approve: true });
+  const stored = (await t.run((ctx) => ctx.db.get("spotPhotos", replacement!.id)))!.photoId!;
+  await expect(tourist.mutation(api.me.deleteAccount, { confirm: "DELETE" })).resolves.toBeNull();
+  expect((await tourist.query(api.catalog.spot, place))?.visitorPhotos).toEqual([]);
+  expect(await t.run((ctx) => ctx.storage.getUrl(stored))).toBeNull();
 });

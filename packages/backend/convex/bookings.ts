@@ -714,6 +714,7 @@ export const tripMap = query({
       status: booking.status,
       pickup: booking.pickupLocation ?? null,
       dropoff: booking.dropoffLocation ?? null,
+      assignedDriverId: booking.driverId,
       driver: current && current.driverId === booking.driverId
         ? { lat: current.lat, lng: current.lng, updatedAt: current.updatedAt } : null,
     };
@@ -727,11 +728,11 @@ const touristPointFor = (ctx: QueryCtx, bookingId: Id<"bookings">) =>
 
 /** The passenger shares their GPS while the driver is coming and during the trip, so the driver can find them. */
 export const shareMyLocation = mutation({
-  args: { ...liveLocationArgs, sessionId: v.optional(v.string()), lat: v.number(), lng: v.number() },
+  args: { ...liveLocationArgs, sessionId: v.optional(v.string()), assignedDriverId: v.optional(v.id("drivers")), lat: v.number(), lng: v.number() },
   returns: v.null(),
-  handler: async (ctx, { bookingId, lat, lng, sessionId }) => {
+  handler: async (ctx, { bookingId, lat, lng, sessionId, assignedDriverId }) => {
     const { me, booking } = await ownBooking(ctx, bookingId);
-    if (!trackable(booking.status)) throw new ConvexError({ code: "trip_location_unavailable" });
+    if (!trackable(booking.status) || !booking.driverId || (assignedDriverId && booking.driverId !== assignedDriverId)) throw new ConvexError({ code: "trip_location_unavailable" });
     assertCoordinates(lat, lng);
     if (sessionId !== undefined && !/^[a-z0-9-]{8,80}$/.test(sessionId)) throw new ConvexError({ code: "invalid_location_session" });
     const current = await touristPointFor(ctx, bookingId);

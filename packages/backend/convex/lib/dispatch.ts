@@ -395,6 +395,8 @@ export async function giveTripBack(ctx: MutationCtx, b: Doc<"bookings">, body: s
   // The old driver's reminder for a booked ride finds the booking no longer theirs and does nothing.
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
+  const passengerLocation = await ctx.db.query("liveTouristLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).unique();
+  if (passengerLocation) await ctx.db.delete("liveTouristLocations", passengerLocation._id);
   await scheduleDispatchDeadline(ctx, b._id);
   await notify(ctx, b, "Finding you another driver", body);
 }

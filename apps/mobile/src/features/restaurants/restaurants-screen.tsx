@@ -77,7 +77,7 @@ function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
   const { photoUrl, name, cuisine, address, openingHours, methods, acceptsEvents, priceRange, dishes } = restaurant;
   const hasMenuInfo = priceRange || dishes > 0;
   return (
-    <DirectoryCard photo={imageUri(photoUrl)} FallbackIcon={UtensilsCrossed} label={name} hint={t('Open restaurant menu')}
+    <DirectoryCard photo={imageUri(photoUrl)} FallbackIcon={UtensilsCrossed} hint={t('Open restaurant menu')}
       onPress={() => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: restaurant._id } })}>
       <HStack className="items-center justify-between gap-3">
         <VStack className="min-w-0 flex-1 gap-0.5">

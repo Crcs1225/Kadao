@@ -6,6 +6,7 @@ const advance = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
 import { seededBackend, signInAs } from "../test/helpers";
 import { api, internal } from "./_generated/api";
+import { giveTripBack } from "./lib/dispatch";
 
 describe("both sides live on the map", () => {
   it("the passenger shares GPS during the ride; only the assigned driver sees it; it stops when the ride ends", async () => {
@@ -38,6 +39,25 @@ describe("both sides live on the map", () => {
     expect(await driver.query(api.bookings.driverTripMap, { bookingId })).toBeNull();
     await expect(tourist.mutation(api.bookings.shareMyLocation, here)).rejects.toThrow("trip_location_unavailable");
   });
+});
+
+it("does not transfer passenger GPS consent to a replacement driver", async () => {
+  const t = await seededBackend();
+  await t.mutation(internal.seed.touristDashboardExamples, {});
+  const tourist = await signInAs(t, "tourist");
+  const replacement = await signInAs(t, "driver02");
+  const { _id: bookingId } = (await tourist.query(api.bookings.mine, {})).find((b) => b.tripCode === "BLN-WL8T")!;
+  const { assignedDriverId } = (await tourist.query(api.bookings.tripMap, { bookingId }))!;
+  const point = { bookingId, assignedDriverId: assignedDriverId!, sessionId: "original-consent", lat: 16.39, lng: 119.9 };
+  await tourist.mutation(api.bookings.shareMyLocation, point);
+  const profileId = (await replacement.query(api.me.profile, {}))!._id;
+  await t.run(async (ctx) => {
+    await giveTripBack(ctx, (await ctx.db.get("bookings", bookingId))!, "Finding a replacement.");
+    const driver = (await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", profileId)).unique())!;
+    await ctx.db.patch("bookings", bookingId, { status: "accepted", driverId: driver._id });
+  });
+  expect((await replacement.query(api.bookings.driverTripMap, { bookingId }))?.passenger).toBeNull();
+  await expect(tourist.mutation(api.bookings.shareMyLocation, point)).rejects.toThrow("trip_location_unavailable");
 });
 
 it("seeds a GPS-ready demo ride and fills missing pins without making another booking", async () => {
