@@ -1,3 +1,4 @@
+/// <reference path="./sharp-wasm.d.ts" />
 "use node";
 
 import { Buffer } from "node:buffer";
