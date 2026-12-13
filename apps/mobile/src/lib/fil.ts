@@ -1010,4 +1010,10 @@ export const FIL: Record<string, string> = {
   "Past": "Nakaraan",
   "Up next": "Susunod",
   "Nothing here right now.": "Wala pa rito sa ngayon.",
+  "Facebook": "Facebook",
+  "Instagram": "Instagram",
+  "Website": "Website",
+  "Contact {name} directly": "Kontakin nang direkta ang {name}",
+  "{name} is not taking bookings on Kadao yet. Message or call them to ask about rooms, prices and availability.": "Hindi pa tumatanggap ng booking sa Kadao ang {name}. I-message o tawagan sila para magtanong tungkol sa mga kuwarto, presyo at bakante.",
+  "{name} is not taking orders on Kadao yet. Message or call them to ask about tables, the menu and opening hours.": "Hindi pa tumatanggap ng order sa Kadao ang {name}. I-message o tawagan sila para magtanong tungkol sa mesa, menu at oras ng bukas.",
 };

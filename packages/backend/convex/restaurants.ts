@@ -12,6 +12,7 @@ import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { requireInTown } from "./lib/town";
 import { strikeSummary } from "./lib/reliability";
+import { listingContacts } from "./listingLeads";
 
 /**
  * P2-12: restaurants and menus. Owners (role `restaurant`) manage their listing; the admin approves
@@ -147,6 +148,8 @@ export const get = query({
     return {
       _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
       phone: r.phone, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
+      // Free listing (no owner yet): its own socials, reached through tracked links.
+      contacts: r.ownerId === null ? listingContacts({ kind: "restaurant", doc: r }) : null,
       eventMaxDaysAhead: eventSettings && args.onDate
         ? (await settingsInForce(ctx, tenant, args.onDate, eventSettings)).config.restaurants.eventMaxDaysAhead
         : null,

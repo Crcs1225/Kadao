@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Activity, Banknote, Bell, Building2, ChartNoAxesColumn, ClipboardList, Database, Handshake, History, Inbox, Landmark, LayoutDashboard, LogOut, Image as ImageIcon, MessageSquare, Percent, QrCode, Settings, ShieldAlert, Table2, Undo2, UserCheck, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { Activity, Banknote, Bell, Building2, ChartNoAxesColumn, ClipboardList, Database, Handshake, History, Inbox, Landmark, LayoutDashboard, LogOut, Image as ImageIcon, Megaphone, MessageSquare, Percent, QrCode, Settings, ShieldAlert, Table2, Undo2, UserCheck, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -31,6 +31,7 @@ const navigation = [
     title: "Operations",
     links: [
       { label: "Access Requests", href: "/admin/leads", icon: Inbox },
+      { label: "Listing Leads", href: "/admin/listing-leads", icon: Megaphone },
       { label: "Applications", href: "/admin/applications", icon: Handshake },
       { label: "Driver Queue", href: "/admin/drivers", icon: UserCheck },
       { label: "Ride Rates", href: "/admin/rates", icon: Banknote },

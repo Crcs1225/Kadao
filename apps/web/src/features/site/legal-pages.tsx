@@ -150,9 +150,9 @@ export function RefundsPage() {
 
 export function CookiesPage() {
   return (
-    <LegalPage title="Cookies and storage" intro="Kadao uses only what it needs to work. We do not use advertising or tracking cookies." sections={[
+    <LegalPage title="Cookies and storage" intro="Kadao uses only what it needs to work. We do not use advertising cookies or share your visits with ad networks." sections={[
       { id: "needed", title: "Needed to work", body: <ul><li><strong>Sign-in cookies</strong> keep you signed in securely. Without them you cannot use your account.</li></ul> },
-      { id: "device", title: "Stored on your device", body: <ul><li><strong>Your restaurant cart</strong> is kept in this browser so it survives signing in. Clearing site data empties it.</li><li>The app may also remember small choices, such as a selected tab.</li></ul> },
+      { id: "device", title: "Stored on your device", body: <ul><li><strong>Your restaurant cart</strong> is kept in this browser so it survives signing in. Clearing site data empties it.</li><li><strong>Visit counting</strong>: a random id and where your visit came from (for example a Facebook post or a Google search) are kept in this browser for up to 30 days. When you open a resort or restaurant page or tap its contact links, Kadao counts it with that source, so we can show businesses how many guests found them here. It holds nothing about who you are and is never used for ads.</li><li>The app may also remember small choices, such as a selected tab.</li></ul> },
       { id: "control", title: "Your choices", body: <p>You can clear cookies and site data in your browser settings at any time. Blocking sign-in cookies signs you out.</p> },
     ]} />
   );

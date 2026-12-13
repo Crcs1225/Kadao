@@ -24,6 +24,8 @@ import { StayPromotionVoucher } from "./stay-promotion-voucher";
 import { TIER_PILL } from "./tier-pill";
 import { PageLoading } from "@/components/ui/loading";
 import type { ModalHandle } from "@/components/ui/modal";
+import { ListingContacts } from "@/features/site/listing-contacts";
+import { useListingView } from "@/lib/lead-tracking";
 
 export function StayDetail() {
   const { resortId } = useParams<{ resortId: string }>();
@@ -40,6 +42,7 @@ export function StayDetail() {
   const dialog = useRef<ModalHandle>(null);
   const photoOpener = useRef<HTMLButtonElement>(null);
   const [roomGallery, setRoomGallery] = useState<{ title: string; photos: string[]; index: number } | null>(null);
+  useListingView("resort", resortId);
   // Older deployments validate the ID before the handler runs.
   if (result instanceof Error && !(result.message.includes("ArgumentValidationError") && result.message.includes("resortId"))) {
     throw result;
@@ -148,7 +151,9 @@ export function StayDetail() {
         {stay.canBookOnline && selected ? <StayBookingForm key={selected._id} resortId={stay._id} room={selected}
           selection={dates} onDatesChange={setDates} promotion={promotion}
           onClearPromotion={(id) => setPromoId((current) => current === id ? null : current)} /> :
-          <p className={card}>This property is currently unavailable for online booking.</p>}
+          stay.contacts && Object.keys(stay.contacts).length > 0
+            ? <ListingContacts kind="resort" listingId={stay._id} name={stay.name} contacts={stay.contacts} className="h-fit" />
+            : <p className={card}>This property is currently unavailable for online booking.</p>}
       </div>
       <StayPhotoViewer dialog={dialog} title={roomGallery?.title ?? "Room photo"}
         photo={roomGallery?.photos[roomGallery.index]}

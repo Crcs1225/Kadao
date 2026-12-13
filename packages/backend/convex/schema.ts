@@ -636,6 +636,11 @@ export default defineSchema({
     depositPercent: v.optional(v.number()),
     /** Fare-table destination used for driver pick-ups to this resort (D-08). */
     fareDestinationSlug: v.optional(v.string()),
+    /** Free listing (not a partner yet): the place's own socials. Tourists reach them through tracked links. */
+    facebookUrl: v.optional(v.string()),
+    instagramUrl: v.optional(v.string()),
+    websiteUrl: v.optional(v.string()),
+    contactPhone: v.optional(v.string()),
     permit: v.union(
       v.object({ status: v.union(v.literal("on_file"), v.literal("in_process")), expiresOn: v.union(v.string(), v.null()) }),
       v.null(),
@@ -858,6 +863,10 @@ export default defineSchema({
     acceptsEvents: v.optional(v.boolean()),
     eventCapacity: v.optional(v.number()),
     eventDetails: v.optional(v.string()),
+    /** Free listing (not a partner yet): the place's own socials. Tourists reach them through tracked links. */
+    facebookUrl: v.optional(v.string()),
+    instagramUrl: v.optional(v.string()),
+    websiteUrl: v.optional(v.string()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_ownerId", ["ownerId"]),
@@ -1430,6 +1439,33 @@ export default defineSchema({
     .index("by_profileId", ["profileId"])
     .index("by_tenantId_and_status_and_submittedAt", ["tenantId", "status", "submittedAt"]),
 
+
+  /**
+   * Free-listing leads (decided 2026-12-13): a tourist opened a resort or restaurant page, or tapped
+   * one of its contact links, with where they came from. Anonymous: a random browser id, no account.
+   * One row per visitor, listing, event and day. Deleted after 180 days.
+   */
+  listingLeads: defineTable({
+    tenantId: v.id("tenants"),
+    kind: v.union(v.literal("resort"), v.literal("restaurant")),
+    listingId: v.string(),
+    event: v.union(v.literal("view"), v.literal("contact")),
+    channel: v.union(v.literal("facebook"), v.literal("instagram"), v.literal("website"), v.literal("phone"), v.null()),
+    source: v.string(),
+    medium: v.string(),
+    campaign: v.union(v.string(), v.null()),
+    /** "web" or "app". */
+    via: v.union(v.literal("web"), v.literal("app")),
+    visitor: v.string(),
+    day: v.string(),
+    at: v.number(),
+  })
+    .index("by_tenantId_and_at", ["tenantId", "at"])
+    .index("by_visitor_and_day", ["visitor", "day"]),
+
+  /** Leads counted per town and day: anonymous counting stops at a daily cap (listingLeads.track). */
+  listingLeadDays: defineTable({ tenantId: v.id("tenants"), day: v.string(), count: v.number() })
+    .index("by_tenantId_and_day", ["tenantId", "day"]),
 
   /**
    * Requests for access from people who want to work with Kadao (decided 2026-12-13): only tourists sign up; drivers,

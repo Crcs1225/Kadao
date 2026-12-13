@@ -38,6 +38,8 @@ import { stayCover } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 import { addDays, canEndOn, tapStayDay } from '@/lib/stay-dates';
 import { manilaToday } from '@/lib/time';
+import { useListingView } from '@/lib/lead-tracking';
+import { ListingContacts } from '@/features/listings/listing-contacts';
 
 import { TIER_BADGE } from './tier-badge';
 
@@ -73,6 +75,7 @@ export function ResortDetailScreen({ resortId }: { resortId: Id<'resorts'> }) {
 }
 
 function ResortDetail({ r }: { r: Resort }) {
+  useListingView('resort', r._id);
   const [today] = useState(() => manilaToday());
   const [roomId, setRoomId] = useState<Id<'rooms'> | null>(r.rooms.length === 1 ? r.rooms[0]!._id : null);
   const [checkIn, setCheckIn] = useState(() => addDays(manilaToday(), 1));
@@ -367,6 +370,9 @@ function Inquiry({ r }: { r: Resort }) {
   const why = r.tier === 'pending' ? 'This stay’s business permit is still in process, so it cannot take online bookings yet.' : 'This stay has no business permit on file, so it cannot take online bookings.';
 
   if (!r.canInquire) {
+    if (r.contacts && Object.keys(r.contacts).length > 0) {
+      return <ListingContacts kind="resort" listingId={r._id} name={r.name} contacts={r.contacts} />;
+    }
     return (
       <InfoNote tone="warning">{`${why} It has no account on Kadao either, so messages cannot reach it here. Contact the stay directly.`}</InfoNote>
     );

@@ -14,6 +14,8 @@ import { pesoExact } from "@/lib/format";
 
 import { Band, PageHero, TENANT } from "./site-parts";
 import { PageLoading } from "@/components/ui/loading";
+import { ListingContacts } from "./listing-contacts";
+import { useListingView } from "@/lib/lead-tracking";
 
 /** Public restaurant directory (P2-12): search, filter by service and how you get the meal. */
 export function RestaurantsPage() {
@@ -34,6 +36,7 @@ export function RestaurantMenuPage() {
   const { restaurantId } = useParams<{ restaurantId: string }>();
   const r = useQuery(api.restaurants.get, { tenantSlug: TENANT, restaurantId });
   const { qty } = useCart();
+  useListingView("restaurant", restaurantId);
 
   if (r === undefined) return <PageLoading />;
   if (r === null) {
@@ -64,7 +67,7 @@ export function RestaurantMenuPage() {
           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
             <span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden />{r.address}</span>
             <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden />{r.openingHours}</span>
-            {r.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-primary underline"><Phone size={14} aria-hidden />{r.phone}</a> : null}
+            {r.phone && !r.contacts?.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-primary underline"><Phone size={14} aria-hidden />{r.phone}</a> : null}
           </p>
           <p className="mt-3 flex flex-wrap gap-1.5">
             {r.methods.map((m) => <span key={m} className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary">{METHOD_LABEL[m]}{m === "delivery" && r.deliveryFee ? ` · ${pesoExact(r.deliveryFee)} fee` : ""}</span>)}
@@ -86,6 +89,8 @@ export function RestaurantMenuPage() {
           </Link>
         ) : null}
       </div>
+
+      <ListingContacts kind="restaurant" listingId={r._id} name={r.name} contacts={r.contacts} className="mt-3" />
 
       <div className="mt-8"><RestaurantMenu r={r} /></div>
 
