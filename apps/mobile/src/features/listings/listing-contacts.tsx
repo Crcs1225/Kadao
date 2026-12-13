@@ -35,7 +35,7 @@ export function ListingContacts({ kind, listingId, name, contacts }: {
             key={channel}
             accessibilityRole="link"
             onPress={() => {
-              track({ kind, listingId, event: 'contact', channel });
+              void track({ kind, listingId, event: 'contact', channel });
               void Linking.openURL(channel === 'phone' ? `tel:${contacts[channel]}` : contacts[channel]!);
             }}
             className="min-h-11 flex-row items-center gap-2 rounded-full border border-line bg-white px-4 active:opacity-80">

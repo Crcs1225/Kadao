@@ -18,25 +18,37 @@ const STAY_LABEL = { resort: "Resort", hotel: "Hotel", transient: "Transient hou
 /** A Convex id from the URL: anything else never reaches the backend. */
 const plausibleId = (id: string) => /^[a-z0-9]{10,64}$/.test(id);
 
-async function fetchListing(kind: ListingKind, id: string) {
+/** Cached for an hour. Throws when the backend cannot answer, so a failure is never cached. */
+async function cachedListing(kind: ListingKind, id: string) {
   "use cache";
   cacheLife("hours");
+  return await fetchQuery(api.seo.listing, { tenantSlug: TENANT, kind, id });
+}
+
+async function cachedSitemap() {
+  "use cache";
+  cacheLife("hours");
+  return await fetchQuery(api.seo.sitemap, { tenantSlug: TENANT });
+}
+
+/** The listing's public facts, or null (not listed, or the backend is down: the page keeps its generic text). */
+async function fetchListing(kind: ListingKind, id: string) {
   if (!process.env.NEXT_PUBLIC_CONVEX_URL || !plausibleId(id)) return null;
   try {
-    return await fetchQuery(api.seo.listing, { tenantSlug: TENANT, kind, id });
-  } catch {
+    return await cachedListing(kind, id);
+  } catch (error) {
+    console.error("listing search data unavailable", error);
     return null;
   }
 }
 
-/** The listing pages for the sitemap, refreshed hourly. Empty when the backend cannot be reached. */
+/** The listing pages for the sitemap, refreshed hourly. Null when the backend cannot be reached. */
 export async function sitemapListings() {
-  "use cache";
-  cacheLife("hours");
   if (!process.env.NEXT_PUBLIC_CONVEX_URL) return null;
   try {
-    return await fetchQuery(api.seo.sitemap, { tenantSlug: TENANT });
-  } catch {
+    return await cachedSitemap();
+  } catch (error) {
+    console.error("sitemap listings unavailable", error);
     return null;
   }
 }

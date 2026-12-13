@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
 /** Free-listing leads (decided 2026-12-13): views and contact taps on non-partner listings, by source. */
@@ -41,6 +41,8 @@ describe("listing leads", () => {
     const id = await freeResort(t);
     const base = { tenantSlug: TENANT, kind: "resort" as const, listingId: id, visitor: VISITOR, via: "web" as const };
     await t.mutation(api.listingLeads.track, { ...base, event: "view", source: "Facebook", medium: "social", campaign: "Dec Launch" });
+    await t.mutation(api.listingLeads.track, { ...base, event: "view", source: "facebook", medium: "social" });
+    // The same visitor later that day from another source still counts.
     await t.mutation(api.listingLeads.track, { ...base, event: "view" });
     await t.mutation(api.listingLeads.track, { ...base, event: "contact", channel: "facebook" });
     await t.mutation(api.listingLeads.track, { ...base, event: "contact", channel: "facebook" });
@@ -50,19 +52,34 @@ describe("listing leads", () => {
     await t.mutation(api.listingLeads.track, { ...base, visitor: "x", event: "view" });
     await t.mutation(api.listingLeads.track, { ...base, event: "view", channel: "phone" });
     await t.mutation(api.listingLeads.track, { ...base, listingId: "nonsense", event: "view" });
+    await t.mutation(api.listingLeads.track, { ...base, tenantSlug: "nowhere", event: "view" });
     const rows = await t.run((ctx) => ctx.db.query("listingLeads").collect());
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
     expect(rows.find((r) => r.event === "view")).toMatchObject({ source: "facebook", medium: "social", campaign: "dec_launch" });
 
     const tourist = await signInAs(t, "tourist");
     await expect(tourist.query(api.listingLeads.summary, { days: 30 })).rejects.toThrow();
     const admin = await signInAs(t, "admin");
     const summary = await admin.query(api.listingLeads.summary, { days: 30 });
-    expect(summary.totals).toEqual({ views: 1, contacts: 2 });
-    expect(summary.listings[0]).toMatchObject({ id, name: "Casa Free", partner: false, views: 1, contacts: 2, visitors: 1, channels: { facebook: 1, phone: 1 } });
+    expect(summary.totals).toEqual({ views: 2, contacts: 2 });
+    expect(summary.listings[0]).toMatchObject({ id, name: "Casa Free", partner: false, views: 2, contacts: 2, visitors: 1, channels: { facebook: 1, phone: 1 } });
     const recent = await admin.query(api.listingLeads.recent, { paginationOpts: { numItems: 10, cursor: null } });
-    expect(recent.page).toHaveLength(3);
+    expect(recent.page).toHaveLength(4);
     expect(recent.page[0]!.name).toBe("Casa Free");
+  });
+
+  it("caps what one visitor id can add in a day, and old leads are deleted", async () => {
+    const t = await seededBackend();
+    const id = await freeResort(t);
+    for (let i = 0; i < 45; i++) {
+      await t.mutation(api.listingLeads.track, { tenantSlug: TENANT, kind: "resort", listingId: id, visitor: VISITOR, via: "web", event: "view", source: `post${i}` });
+    }
+    expect(await t.run((ctx) => ctx.db.query("listingLeads").collect())).toHaveLength(40);
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("listingLeads").collect()) await ctx.db.patch("listingLeads", row._id, { at: Date.now() - 200 * 24 * 60 * 60 * 1000 });
+    });
+    await t.mutation(internal.listingLeads.purgeOld, {});
+    expect(await t.run((ctx) => ctx.db.query("listingLeads").collect())).toHaveLength(0);
   });
 
   it("rejects bad social links in the Data page", async () => {

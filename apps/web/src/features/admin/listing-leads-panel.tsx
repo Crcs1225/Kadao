@@ -1,11 +1,11 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { CONTACT_LABEL, type ContactChannel } from "@kadao/core";
-import { usePaginatedQuery, useQuery } from "convex/react";
+import { CONTACT_LABEL, leadTag, type ContactChannel } from "@kadao/core";
+import { useConvex, usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { Check, Copy } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { Check, Copy, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Choice, Choices } from "@/components/ui/choices";
@@ -29,16 +29,29 @@ const PATH = { resort: "/resorts", restaurant: "/restaurants" } as const;
  */
 export function ListingLeadsPanel() {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
-  const summary = useQuery(api.listingLeads.summary, { days });
+  // Read once (and on Refresh), not live: every page view anywhere adds a lead, which would re-run this big count.
+  const convex = useConvex();
+  const [result, setResult] = useState<{ days: number; summary?: Summary; failed?: boolean } | null>(null);
+  const load = useCallback(() => convex.query(api.listingLeads.summary, { days }).then(
+    (summary) => setResult({ days, summary }),
+    () => setResult({ days, failed: true }),
+  ), [convex, days]);
+  useEffect(() => { void load(); }, [load]);
+  const summary = result?.days === days ? result.summary : undefined;
+  const failed = result?.days === days && result.failed === true;
   return (
     <div className="space-y-6">
       <p className="max-w-3xl text-sm text-muted">
         Every resort and restaurant page view and every tap on a free listing&apos;s Facebook, Instagram, website or phone is counted once per visitor a day, with where the visitor came from. Use tagged links (below) in posts so each one shows up here by name.
       </p>
-      <Choices value={String(days)} aria-label="Period" className="flex flex-wrap gap-2">
-        {PERIODS.map((p) => <Choice key={p} value={String(p)} onClick={() => setDays(p)}>Last {p} days</Choice>)}
-      </Choices>
-      {summary === undefined ? <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">Loading leads…</p> : <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Choices value={String(days)} aria-label="Period" className="flex flex-wrap gap-2">
+          {PERIODS.map((p) => <Choice key={p} value={String(p)} onClick={() => setDays(p)}>Last {p} days</Choice>)}
+        </Choices>
+        <Button type="button" variant="outline" size="sm" onClick={() => { void load(); }}><RefreshCw size={14} aria-hidden />Refresh</Button>
+      </div>
+      {failed ? <Alert>Couldn&apos;t load the leads. Check your connection and press Refresh.</Alert> : null}
+      {summary === undefined ? (failed ? null : <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">Loading leads…</p>) : <>
         {summary.truncated ? <Alert>Very busy period: only the latest 4,000 leads are counted. Choose a shorter period for exact numbers.</Alert> : null}
         <section aria-label="Totals" className="grid gap-3 sm:grid-cols-3">
           <Stat label="Page views" value={summary.totals.views} />
@@ -111,7 +124,6 @@ function Sources({ sources }: { sources: Summary["sources"] }) {
 }
 
 const noSubscribe = () => () => {};
-const tag = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
 
 /** A tagged link to a listing (or the home page) for a post, a page bio or an ad. */
 function LinkBuilder({ rows }: { rows: Row[] }) {
@@ -122,7 +134,7 @@ function LinkBuilder({ rows }: { rows: Row[] }) {
   const [campaign, setCampaign] = useState("");
   const [copied, setCopied] = useState(false);
   const row = rows.find((r) => r.id === target);
-  const params = new URLSearchParams({ utm_source: tag(source) || "kadao", utm_medium: tag(medium) || "link", ...(tag(campaign) ? { utm_campaign: tag(campaign) } : {}) });
+  const params = new URLSearchParams({ utm_source: leadTag(source) ?? "kadao", utm_medium: leadTag(medium) ?? "link", ...(leadTag(campaign, 80) ? { utm_campaign: leadTag(campaign, 80)! } : {}) });
   const link = origin ? `${origin}${row ? `${PATH[row.kind]}/${row.id}` : "/"}?${params}` : "";
   return (
     <section className="rounded-[2rem] bg-white p-5 shadow-soft sm:p-6" aria-labelledby="link-builder">
@@ -141,7 +153,7 @@ function LinkBuilder({ rows }: { rows: Row[] }) {
       </div>
       <p className="mt-3 break-all rounded-xl bg-slate-50 p-3 text-sm text-ink">{link}</p>
       <Button type="button" variant="outline" className="mt-2" disabled={!link} onClick={() => {
-        void navigator.clipboard?.writeText(link).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); });
+        void navigator.clipboard?.writeText(link).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); }, () => window.prompt("Copy this link:", link));
       }}>{copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}{copied ? "Copied" : "Copy link"}</Button>
     </section>
   );

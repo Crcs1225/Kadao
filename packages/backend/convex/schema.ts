@@ -1441,11 +1441,6 @@ export default defineSchema({
 
 
   /**
-   * Requests for access from people who want to work with Kadao (decided 2026-12-13): only tourists sign up; drivers,
-   * boat operators, guides and businesses fill in this public form, and an admin calls them back, then invites them
-   * or makes their account. Closed requests are deleted after 90 days (partnerLeads.purgeClosed).
-   */
-  /**
    * Free-listing leads (decided 2026-12-13): a tourist opened a resort or restaurant page, or tapped
    * one of its contact links, with where they came from. Anonymous: a random browser id, no account.
    * One row per visitor, listing, event and day. Deleted after 180 days.
@@ -1466,9 +1461,17 @@ export default defineSchema({
     at: v.number(),
   })
     .index("by_tenantId_and_at", ["tenantId", "at"])
-    .index("by_listingId_and_at", ["listingId", "at"])
-    .index("by_visitor_and_listingId_and_day", ["visitor", "listingId", "day"]),
+    .index("by_visitor_and_day", ["visitor", "day"]),
 
+  /** Leads counted per town and day: anonymous counting stops at a daily cap (listingLeads.track). */
+  listingLeadDays: defineTable({ tenantId: v.id("tenants"), day: v.string(), count: v.number() })
+    .index("by_tenantId_and_day", ["tenantId", "day"]),
+
+  /**
+   * Requests for access from people who want to work with Kadao (decided 2026-12-13): only tourists sign up; drivers,
+   * boat operators, guides and businesses fill in this public form, and an admin calls them back, then invites them
+   * or makes their account. Closed requests are deleted after 90 days (partnerLeads.purgeClosed).
+   */
   partnerLeads: defineTable({
     tenantId: v.id("tenants"),
     kind: v.union(v.literal("driver"), v.literal("boat"), v.literal("guide"), v.literal("resort"), v.literal("restaurant"), v.literal("other")),

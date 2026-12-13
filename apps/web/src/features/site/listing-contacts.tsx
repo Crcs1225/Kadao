@@ -29,7 +29,7 @@ export function ListingContacts({ kind, listingId, name, contacts, className = "
           const href = channel === "phone" ? `tel:${value}` : value;
           return (
             <a key={channel} href={href} {...(channel === "phone" ? {} : { target: "_blank", rel: "noopener noreferrer nofollow" })}
-              onClick={() => track({ kind, listingId, event: "contact", channel })}
+              onClick={() => { void track({ kind, listingId, event: "contact", channel }); }}
               className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm font-semibold text-ink hover:border-primary hover:text-primary">
               <Icon size={16} aria-hidden />{channel === "phone" ? `${CONTACT_LABEL.phone} ${value}` : CONTACT_LABEL[channel]}
             </a>

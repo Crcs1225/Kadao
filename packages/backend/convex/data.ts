@@ -140,11 +140,11 @@ const TABLES = {
   restaurants: {
     label: "Restaurants", group: "Places", description: "Restaurant listings. A new one has no owner (a free listing) and is approved on the Restaurants page.", manageAt: "/admin/restaurants", masked: ["payoutAccount"],
     fields: [
-      { name: "name", label: "Name", type: "string" },
+      { name: "name", label: "Name", type: "string", max: 80 },
       { name: "description", label: "Description", type: "text", max: 600 },
-      { name: "cuisine", label: "Cuisine", type: "string" },
-      { name: "address", label: "Address", type: "string" },
-      { name: "openingHours", label: "Opening hours", type: "string" },
+      { name: "cuisine", label: "Cuisine", type: "string", max: 60 },
+      { name: "address", label: "Address", type: "string", max: 160 },
+      { name: "openingHours", label: "Opening hours", type: "string", max: 120 },
       { name: "phone", label: "Phone", type: "nullableString" },
       { name: "facebookUrl", label: "Facebook page (free listing)", type: "optionalString" },
       { name: "instagramUrl", label: "Instagram (free listing)", type: "optionalString" },
@@ -431,7 +431,10 @@ async function checkRow(ctx: QueryCtx, table: EditableTable, tenantId: Id<"tenan
   }
   if (table === "resorts" || table === "restaurants") {
     // Free-listing contacts: only links Kadao will send tourists to (the public page drops any other).
-    for (const [field, channel] of [["facebookUrl", "facebook"], ["instagramUrl", "instagram"], ["websiteUrl", "website"], ["contactPhone", "phone"]] as const) {
+    // A free restaurant's phone is its contact link too; an owner's own phone keeps the owner form's rules.
+    const phoneField = table === "restaurants" ? (values.ownerId ? null : "phone") : "contactPhone";
+    const fields = [["facebookUrl", "facebook"], ["instagramUrl", "instagram"], ["websiteUrl", "website"], ...(phoneField ? [[phoneField, "phone"]] : [])] as const;
+    for (const [field, channel] of fields as readonly (readonly [string, "facebook" | "instagram" | "website" | "phone"])[]) {
       const value = values[field];
       if (typeof value === "string" && value.trim() && !cleanContact(channel, value)) {
         invalid(field, channel === "phone" ? "a Philippine number such as 0917 123 4567" : channel === "website" ? "an https web address" : `a ${channel === "facebook" ? "facebook.com or m.me" : "instagram.com"} page link`);
@@ -534,7 +537,9 @@ async function usedBy(ctx: QueryCtx, table: EditableTable, row: Row, tenantId: I
       if (row.ownerId) return "an owner account";
       if (await ctx.db.query("menuItems").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) return "menu items";
       if (await ctx.db.query("restaurantOrders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) return "orders";
-      return (await ctx.db.query("restaurantEvents").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) ? "event inquiries" : null;
+      if (await ctx.db.query("restaurantEvents").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) return "event inquiries";
+      if (await ctx.db.query("restaurantRiders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) return "riders";
+      return (await ctx.db.query("restaurantClaims").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) ? "refund claims" : null;
     }
     case "notifications":
       return null;

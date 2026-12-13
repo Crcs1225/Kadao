@@ -52,6 +52,12 @@ export function cleanContact(channel: ContactChannel, raw: string): string | nul
   return url.toString();
 }
 
+/**
+ * Sites a tourist passes through on the way back to Kadao (sign-in and payment pages): never a source,
+ * so returning from them keeps the post or search that brought the tourist.
+ */
+export const NOT_A_SOURCE = /(^|\.)(accounts\.google\.com|clerk\.[a-z.]+|[a-z0-9-]+\.clerk\.accounts\.dev|accounts\.dev|paymongo\.com|xendit\.co|gcash\.com|maya\.ph|paymaya\.com)$/;
+
 /** Where a visit came from, as stored with each lead. Values are short, lower-case and plain. */
 export interface LeadSource {
   source: string;
@@ -59,7 +65,8 @@ export interface LeadSource {
   campaign: string | null;
 }
 
-const tag = (value: string | null | undefined, max = 60) => {
+/** A UTM value as stored: lower-case letters, digits and . _ - + only, spaces as _. Null when empty. */
+export const leadTag = (value: string | null | undefined, max = 60) => {
   const t = (value ?? "").trim().toLowerCase().replace(/[^a-z0-9._\-+ ]/g, "").replace(/\s+/g, "_").slice(0, max);
   return t || null;
 };
@@ -79,8 +86,8 @@ const SOCIAL: [RegExp, string][] = [
  * site), else "direct". `ownHost` is Kadao's own site, which is never a source.
  */
 export function leadSource(utm: { source?: string | null; medium?: string | null; campaign?: string | null }, referrer: string | null, ownHost: string | null): LeadSource {
-  const source = tag(utm.source);
-  if (source) return { source, medium: tag(utm.medium) ?? "link", campaign: tag(utm.campaign, 80) };
+  const source = leadTag(utm.source);
+  if (source) return { source, medium: leadTag(utm.medium) ?? "link", campaign: leadTag(utm.campaign, 80) };
   let host: string | null = null;
   try {
     host = referrer ? new URL(referrer).hostname.toLowerCase().replace(/^www\./, "") : null;
@@ -92,5 +99,5 @@ export function leadSource(utm: { source?: string | null; medium?: string | null
   if (engine) return { source: engine[2]!, medium: "organic", campaign: null };
   const social = SOCIAL.find(([re]) => re.test(host!));
   if (social) return { source: social[1], medium: "social", campaign: null };
-  return { source: tag(host) ?? "referral", medium: "referral", campaign: null };
+  return { source: leadTag(host) ?? "referral", medium: "referral", campaign: null };
 }

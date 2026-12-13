@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { leadSource, type ContactChannel, type LeadListingKind, type LeadSource } from "@kadao/core";
+import { leadSource, NOT_A_SOURCE, type ContactChannel, type LeadListingKind, type LeadSource } from "@kadao/core";
 import { useMutation } from "convex/react";
 import { useCallback, useEffect } from "react";
 
@@ -38,16 +38,25 @@ function visitorId(): string | null {
   return id;
 }
 
-/** Remember where this visit came from. A tagged or outside link replaces the last one; a plain visit keeps it. */
+/**
+ * Remember where this visit came from. Tagged links (UTM) always win; an outside site only fills in
+ * when nothing is saved, and sign-in or payment pages never count, so returning from them keeps the
+ * post or search that brought the tourist.
+ */
 export function captureSource() {
   const store = storage();
   if (!store) return;
   const params = new URLSearchParams(window.location.search);
-  const from = leadSource(
-    { source: params.get("utm_source"), medium: params.get("utm_medium"), campaign: params.get("utm_campaign") },
-    document.referrer || null, window.location.hostname,
-  );
+  const tagged = params.has("utm_source");
+  let referrer = document.referrer || null;
+  try {
+    if (referrer && NOT_A_SOURCE.test(new URL(referrer).hostname.toLowerCase())) referrer = null;
+  } catch {
+    referrer = null;
+  }
+  const from = leadSource({ source: params.get("utm_source"), medium: params.get("utm_medium"), campaign: params.get("utm_campaign") }, referrer, window.location.hostname);
   if (from.source === "direct") return;
+  if (!tagged && currentSource()) return;
   store.setItem(SOURCE_KEY, JSON.stringify({ ...from, at: Date.now() }));
 }
 
@@ -69,30 +78,37 @@ export function SourceCapture() {
 
 type Track = { kind: LeadListingKind; listingId: string; event: "view" } | { kind: LeadListingKind; listingId: string; event: "contact"; channel: ContactChannel };
 
-/** Send one lead. Never throws and never waits: counting must not get in the tourist's way. */
+/** Send one lead. Never throws: counting must not get in the tourist's way. Resolves true once counted. */
 export function useTrackLead() {
   const track = useMutation(api.listingLeads.track);
-  return useCallback((lead: Track) => {
+  return useCallback(async (lead: Track) => {
     const visitor = visitorId();
-    if (!visitor) return;
+    if (!visitor) return false;
     const from = currentSource();
-    void track({
-      tenantSlug: TENANT, visitor, via: "web", ...lead,
-      ...(from ? { source: from.source, medium: from.medium, ...(from.campaign ? { campaign: from.campaign } : {}) } : {}),
-    }).catch(() => {});
+    try {
+      await track({
+        tenantSlug: TENANT, visitor, via: "web", ...lead,
+        ...(from ? { source: from.source, medium: from.medium, ...(from.campaign ? { campaign: from.campaign } : {}) } : {}),
+      });
+      return true;
+    } catch {
+      return false;
+    }
   }, [track]);
 }
 
-/** Count a listing page view once per browser and day (the server also counts each visitor once a day). */
+/**
+ * Count a listing page view once per browser, day and source (the server checks the same). The day
+ * is only marked once the count went through, so a failed send is tried again next time.
+ */
 export function useListingView(kind: LeadListingKind, listingId: string | undefined) {
   const track = useTrackLead();
   useEffect(() => {
     if (!listingId) return;
     const store = storage();
     const key = `kadao_seen:${listingId}`;
-    const today = manilaToday();
-    if (store?.getItem(key) === today) return;
-    store?.setItem(key, today);
-    track({ kind, listingId, event: "view" });
+    const mark = `${manilaToday()}|${currentSource()?.source ?? "direct"}`;
+    if (store?.getItem(key) === mark) return;
+    void track({ kind, listingId, event: "view" }).then((ok) => { if (ok) store?.setItem(key, mark); });
   }, [kind, listingId, track]);
 }

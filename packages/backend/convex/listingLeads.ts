@@ -5,7 +5,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
-import { canBrowseService, tenantBySlug } from "./lib/tenant";
+import { canBrowseService } from "./lib/tenant";
 import { localDate } from "./lib/time";
 
 /**
@@ -22,6 +22,9 @@ const KEEP_DAYS = 180;
 /** Rows a summary reads at most: enough for the pilot; the page says when it is cut short. */
 const SUMMARY_READ_LIMIT = 4000;
 const VISITOR = /^[a-z0-9]{16,40}$/;
+/** Leads one visitor id can add in a day, and a town in a day: a script cannot flood the table. */
+const MAX_PER_VISITOR_DAY = 40;
+const MAX_PER_TOWN_DAY = 5000;
 
 const kindArg = v.union(v.literal("resort"), v.literal("restaurant"));
 const channelArg = v.union(v.literal("facebook"), v.literal("instagram"), v.literal("website"), v.literal("phone"));
@@ -55,7 +58,7 @@ async function findListing(ctx: QueryCtx, tenantId: Id<"tenants">, kind: "resort
   }
   const rid = ctx.db.normalizeId("restaurants", id);
   const doc = rid ? await ctx.db.get("restaurants", rid) : null;
-  return doc && doc.tenantId === tenantId && doc.status === "approved" ? { kind, doc } : null;
+  return doc && doc.tenantId === tenantId ? { kind, doc } : null;
 }
 
 /** Count one view of a listing page or one tap on a contact link. Quietly ignores repeats and bad input. */
@@ -76,21 +79,26 @@ export const track = mutation({
   handler: async (ctx, args) => {
     if (!VISITOR.test(args.visitor) || args.listingId.length > 64) return null;
     if ((args.event === "contact") !== (args.channel !== undefined)) return null;
-    const tenant = await tenantBySlug(ctx, args.tenantSlug);
-    if (!(await canBrowseService(ctx, tenant, args.kind === "resort" ? "stays" : "restaurants"))) return null;
+    const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", args.tenantSlug)).unique();
+    if (!tenant || !(await canBrowseService(ctx, tenant, args.kind === "resort" ? "stays" : "restaurants"))) return null;
     const listing = await findListing(ctx, tenant._id, args.kind, args.listingId);
-    if (!listing) return null;
+    if (!listing || (listing.kind === "restaurant" && listing.doc.status !== "approved")) return null;
     const channel = args.channel ?? null;
     if (channel && !listingContacts(listing)[channel]) return null;
-    const day = localDate(Date.now());
-    const listingId = listing.doc._id as string;
-    const earlier = await ctx.db.query("listingLeads").withIndex("by_visitor_and_listingId_and_day", (q) =>
-      q.eq("visitor", args.visitor).eq("listingId", listingId).eq("day", day)).take(10);
-    if (earlier.some((row) => row.event === args.event && row.channel === channel)) return null;
     // An app open has no referrer: it is its own source unless tagged.
     const from = args.source
       ? leadSource({ source: args.source, medium: args.medium, campaign: args.campaign }, null, null)
       : args.via === "app" ? { source: "kadao_app", medium: "app", campaign: null } : { source: "direct", medium: "none", campaign: null };
+    const day = localDate(Date.now());
+    const listingId = listing.doc._id as string;
+    // Once a day per visitor, listing, event, link and source: a second visit from another post still counts.
+    const today = await ctx.db.query("listingLeads").withIndex("by_visitor_and_day", (q) => q.eq("visitor", args.visitor).eq("day", day)).take(MAX_PER_VISITOR_DAY);
+    if (today.length >= MAX_PER_VISITOR_DAY) return null;
+    if (today.some((row) => row.listingId === listingId && row.event === args.event && row.channel === channel && row.source === from.source && row.medium === from.medium)) return null;
+    const counter = await ctx.db.query("listingLeadDays").withIndex("by_tenantId_and_day", (q) => q.eq("tenantId", tenant._id).eq("day", day)).unique();
+    if ((counter?.count ?? 0) >= MAX_PER_TOWN_DAY) return null;
+    if (counter) await ctx.db.patch("listingLeadDays", counter._id, { count: counter.count + 1 });
+    else await ctx.db.insert("listingLeadDays", { tenantId: tenant._id, day, count: 1 });
     await ctx.db.insert("listingLeads", {
       tenantId: tenant._id, kind: args.kind, listingId, event: args.event, channel,
       source: from.source, medium: from.medium, campaign: from.campaign, via: args.via,
@@ -186,6 +194,8 @@ export const purgeOld = internalMutation({
     for (const tenant of await ctx.db.query("tenants").take(50)) {
       const old = await ctx.db.query("listingLeads").withIndex("by_tenantId_and_at", (q) => q.eq("tenantId", tenant._id).lt("at", before)).take(1000);
       for (const row of old) await ctx.db.delete("listingLeads", row._id);
+      const oldDays = await ctx.db.query("listingLeadDays").withIndex("by_tenantId_and_day", (q) => q.eq("tenantId", tenant._id).lt("day", localDate(before))).take(500);
+      for (const row of oldDays) await ctx.db.delete("listingLeadDays", row._id);
     }
     return null;
   },

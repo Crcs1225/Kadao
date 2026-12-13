@@ -38,12 +38,19 @@ function visitorId() {
 
 type Lead = { kind: LeadListingKind; listingId: string; event: 'view' } | { kind: LeadListingKind; listingId: string; event: 'contact'; channel: ContactChannel };
 
-/** Send one lead. Never throws and never waits: counting must not get in the tourist's way. */
+/** Send one lead. Never throws: counting must not get in the tourist's way. Resolves true once counted. */
 export function useTrackLead() {
   const track = useMutation(api.listingLeads.track);
   const { tenantSlug } = useTenant();
-  return useCallback((lead: Lead) => {
-    void visitorId().then((visitor) => (visitor ? track({ tenantSlug, visitor, via: 'app', ...lead }) : null)).catch(() => {});
+  return useCallback(async (lead: Lead) => {
+    try {
+      const visitor = await visitorId();
+      if (!visitor) return false;
+      await track({ tenantSlug, visitor, via: 'app', ...lead });
+      return true;
+    } catch {
+      return false;
+    }
   }, [track, tenantSlug]);
 }
 
@@ -53,7 +60,7 @@ export function useListingView(kind: LeadListingKind, listingId: string) {
   useEffect(() => {
     const key = `${listingId}:${manilaToday()}`;
     if (seen.has(key)) return;
-    seen.add(key);
-    track({ kind, listingId, event: 'view' });
+    // Marked only once counted, so a failed send is tried again the next time the listing opens.
+    void track({ kind, listingId, event: 'view' }).then((ok) => { if (ok) seen.add(key); });
   }, [kind, listingId, track]);
 }

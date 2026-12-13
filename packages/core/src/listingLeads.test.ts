@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanContact, leadSource } from "./listingLeads";
+import { cleanContact, leadSource, NOT_A_SOURCE } from "./listingLeads";
 
 describe("listing leads", () => {
   it("keeps only safe contact links for each channel", () => {
@@ -27,5 +27,10 @@ describe("listing leads", () => {
     expect(leadSource({}, "https://casabolinao.ph/rooms", "kadao.app")).toEqual({ source: "casabolinao.ph", medium: "referral", campaign: null });
     expect(leadSource({}, "https://kadao.app/resorts", "kadao.app")).toEqual({ source: "direct", medium: "none", campaign: null });
     expect(leadSource({ source: "<script>" }, null, null)).toEqual({ source: "script", medium: "link", campaign: null });
+  });
+
+  it("never takes a sign-in or payment page as the source", () => {
+    for (const host of ["accounts.google.com", "clerk.kadao.app", "happy-cat-12.clerk.accounts.dev", "pm.paymongo.com"]) expect(NOT_A_SOURCE.test(host), host).toBe(true);
+    for (const host of ["google.com", "facebook.com", "casabolinao.ph"]) expect(NOT_A_SOURCE.test(host), host).toBe(false);
   });
 });

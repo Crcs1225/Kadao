@@ -53,8 +53,8 @@ export const get = query({
       // Listings without an owner account on Kadao have nobody to confirm a request or read an inquiry.
       canBookOnline: canBookOnline(tier) && owner !== null,
       canInquire: owner !== null,
-      // Free listing: the place's own socials, reached through tracked links (partners take inquiries here).
-      contacts: resort.ownerId === null ? listingContacts({ kind: "resort", doc: resort }) : null,
+      // Free listing (or its owner cannot answer): the place's own socials, reached through tracked links.
+      contacts: owner === null ? listingContacts({ kind: "resort", doc: resort }) : null,
       rooms: await Promise.all(rooms.map(async (r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity, units: r.units ?? 1, description: r.description ?? "", photos: (await Promise.all((r.photos ?? []).slice(0, 4).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null) }))),
     };
   },
