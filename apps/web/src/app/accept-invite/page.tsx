@@ -14,6 +14,7 @@ import { roleLabel } from "@/lib/role-labels";
 import { leaveTo } from "@/lib/leave-to";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export default function InvitePage() {
   return <Suspense fallback={<p role="status" className="p-6">Loading invitation...</p>}><AcceptInvite /></Suspense>;
@@ -27,12 +28,13 @@ function AcceptInvite() {
   const accept = useMutation(api.me.acceptInvite);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [phone, setPhone] = useState("");
 
   async function confirm(inviteId: Id<"accountInvites">) {
     setPending(true);
     setError("");
     try {
-      await accept({ inviteId });
+      await accept({ inviteId, ...(phone.trim() ? { phone: phone.trim() } : {}) });
       leaveTo("/console");
     } catch (error) {
       setError(errorText(error));
@@ -56,10 +58,16 @@ function AcceptInvite() {
                       <div><dt className="inline font-semibold">Signed in as </dt><dd className="inline break-all">{preview.email}</dd></div>
                       <div><dt className="inline font-semibold">Kadao workspace </dt><dd className="inline">{preview.tenant}</dd></div>
                       <div><dt className="inline font-semibold">Role </dt><dd className="inline">{roleLabel[preview.role]}</dd></div>
+                      {preview.business ? <div><dt className="inline font-semibold">Business </dt><dd className="inline">{preview.business.name}{preview.business.claim ? " (already listed on Kadao)" : " (new: set it up after accepting)"}</dd></div> : null}
                     </dl>
                   ) : <p role="alert" className="text-sm">This invitation is unavailable for this account. Use the invited email or ask your administrator to check the invitation.</p>}
+                {preview && !preview.accepted && preview.needsPhone ? (
+                  <label className="grid gap-1 text-sm font-semibold">Mobile number <span className="font-normal text-muted">(so Kadao and your guests can reach you)</span>
+                    <Input type="tel" inputMode="tel" autoComplete="tel" placeholder="09XX XXX XXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                  </label>
+                ) : null}
                 <div className="flex flex-wrap gap-2">
-                  {preview && <Button type="button" disabled={pending}
+                  {preview && <Button type="button" disabled={pending || (!preview.accepted && preview.needsPhone && !phone.trim())}
                     onClick={() => void confirm(code as Id<"accountInvites">)}>{preview.accepted ? "Go to Kadao" : "Accept invitation"}</Button>}
                   <SignOutButton className={btn.outline} returnTo={`/accept-invite?invite=${code}`}>Use another account</SignOutButton>
                 </div>

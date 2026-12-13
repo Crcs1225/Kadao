@@ -6,6 +6,7 @@ import { requirePermission, requireProfile } from "./lib/auth";
 import { canBrowseService } from "./lib/tenant";
 import { purgeDailyCounters, takeDailySlot } from "./lib/dailyCounter";
 import { DAY_MS, localDate } from "./lib/time";
+import { bumpTraffic } from "./lib/traffic";
 
 /**
  * Shared listing links (G-01, decided 2026-12-14). Links shared from a listing page carry
@@ -86,6 +87,7 @@ export const visit = mutation({
       tenantId: tenant._id, kind: args.kind, listingId: args.listingId, sharerId: sharer?.profileId ?? null,
       medium: args.medium && MEDIUMS.has(args.medium) ? args.medium : "unknown", visitor: args.visitor, day, at: Date.now(),
     });
+    await bumpTraffic(ctx, { tenantId: tenant._id, day, kind: args.kind, listingId: args.listingId }, { shares: 1 });
     return null;
   },
 });

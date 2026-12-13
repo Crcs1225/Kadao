@@ -13,7 +13,7 @@ const MAX_PENDING = 24;
 
 async function uploader(ctx: QueryCtx, purpose: Purpose) {
   if (purpose === "resort_permit") return await requirePermission(ctx, "resort:manage_listing");
-  if (purpose === "restaurant_photo") return await requirePermission(ctx, "restaurant:manage_listing");
+  if (purpose === "restaurant_photo" || purpose === "restaurant_permit") return await requirePermission(ctx, "restaurant:manage_listing");
   if (purpose === "payment_proof") return await requirePermission(ctx, "booking:create");
   if (purpose === "payment_qr") return await requirePermission(ctx, "payment:configure");
   if (purpose === "restaurant_claim") {
@@ -23,7 +23,7 @@ async function uploader(ctx: QueryCtx, purpose: Purpose) {
 }
 
 function allowedFile(purpose: Purpose, mime: string, bytes: ArrayBuffer) {
-  const max = (purpose === "resort_permit" || purpose === "partner_paper" ? 10 : 5) * 1024 * 1024;
+  const max = (purpose === "resort_permit" || purpose === "restaurant_permit" || purpose === "partner_paper" ? 10 : 5) * 1024 * 1024;
   if (bytes.byteLength === 0 || bytes.byteLength > max) return false;
   const data = new Uint8Array(bytes);
   if (mime === "image/jpeg") return data[0] === 255 && data[1] === 216 && data[2] === 255;
@@ -31,7 +31,7 @@ function allowedFile(purpose: Purpose, mime: string, bytes: ArrayBuffer) {
   const head = String.fromCharCode(...data.slice(0, 12));
   if (mime === "image/webp") return head.startsWith("RIFF") && head.endsWith("WEBP");
   if (purpose === "profile_photo") return false;
-  if (mime === "application/pdf") return (purpose === "resort_permit" || purpose === "partner_paper") && head.startsWith("%PDF-");
+  if (mime === "application/pdf") return (purpose === "resort_permit" || purpose === "restaurant_permit" || purpose === "partner_paper") && head.startsWith("%PDF-");
   if (mime === "image/gif") return head.startsWith("GIF87a") || head.startsWith("GIF89a");
   if (mime === "image/bmp") return head.startsWith("BM");
   return /^image\/(heic|heif|avif)$/.test(mime) && head.slice(4, 8) === "ftyp";

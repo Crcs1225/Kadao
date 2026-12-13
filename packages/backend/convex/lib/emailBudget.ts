@@ -3,7 +3,7 @@ import { Resend } from "@convex-dev/resend";
 import { makeFunctionReference } from "convex/server";
 
 import { components } from "../_generated/api";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { emailSettingsProblems } from "./emailSettings";
 import { addNotification } from "./notifications";
@@ -112,7 +112,7 @@ ${link ? `<p><a href="${escapeHtml(link.url)}" style="display:inline-block;backg
  * Send one email inside the budget. Returns false (nothing sent) when the limit is reached for this kind.
  * Callers keep their own fallback (the notice in Updates, the inquiry on the admin page).
  */
-export async function sendCountedEmail(ctx: MutationCtx, args: { kind: EmailKind; to: string; subject: string; text: string; html: string; priority?: boolean }) {
+export async function sendCountedEmail(ctx: MutationCtx, args: { kind: EmailKind; to: string; subject: string; text: string; html: string; priority?: boolean; inviteId?: Id<"accountInvites"> }) {
   if (!emailEnabled() || (!args.priority && !(await emailAllowed(ctx, args.kind)))) return false;
   const subject = args.subject.replace(/\s+/g, " ").slice(0, 150);
   const emailId = await resend.sendEmail(ctx, {
@@ -122,6 +122,6 @@ export async function sendCountedEmail(ctx: MutationCtx, args: { kind: EmailKind
   const keys = usageKeys();
   await bump(ctx, keys.day, args.kind, budget.dailyLimit, "today");
   await bump(ctx, keys.month, args.kind, budget.monthlyLimit, "this month");
-  await ctx.db.insert("emailLog", { at: Date.now(), kind: args.kind, to: args.to, subject, emailId, status: "queued", bounced: false });
+  await ctx.db.insert("emailLog", { at: Date.now(), kind: args.kind, to: args.to, subject, emailId, status: "queued", bounced: false, ...(args.inviteId ? { inviteId: args.inviteId } : {}) });
   return true;
 }

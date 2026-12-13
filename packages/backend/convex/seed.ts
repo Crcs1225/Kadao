@@ -937,6 +937,8 @@ export async function seedDemo(ctx: MutationCtx) {
         deliveryFee: pesos(sv.deliveryFee ?? 0), deliveryArea: sv.deliveryArea ?? "",
         acceptsEvents: sv.eventCapacity !== undefined, eventCapacity: sv.eventCapacity ?? 0, eventDetails: sv.eventDetails ?? "",
         ...demoPhoto(RESTAURANT_PHOTOS, r.name),
+        // G-06: demo partners are Verified (a permit on file for a year) so they take online orders.
+        ...(r.status === "approved" && r.owner ? { permit: { kind: "business_permit" as const, expiresOn: new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10) } } : {}),
       });
       restaurantIds.push(restaurantId);
       const ids: Id<"menuItems">[] = [];

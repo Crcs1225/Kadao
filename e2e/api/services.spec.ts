@@ -45,6 +45,12 @@ test.describe("restaurants (tourist + restaurant owner)", () => {
     test.skip(!mine, "The demo restaurant owner has no restaurant on staging");
     const item = mine!.menu.find((dish) => dish.orderable);
     test.skip(!item, `${mine!.restaurant.name} has no menu on staging`);
+    // G-06: online orders need a business permit or barangay clearance on file. Record one as the admin would after
+    // seeing the paper, when the demo restaurant has none or it ends within a month.
+    const paper = (await owner.query(api.restaurantPermits.mine, {})).permit;
+    if (!paper || paper.expiresOn < manilaDate(30)) {
+      await (await signIn("admin")).mutation(api.restaurantPermits.record, { restaurantId: mine!.restaurant._id, kind: "business_permit", expiresOn: manilaDate(365) });
+    }
     const orderId = await tourist.mutation(api.restaurantOrders.create, {
       restaurantId: mine!.restaurant._id, date: manilaDate(1), time: "12:00", pax: 2, note: "Automated staging test",
       items: [{ menuItemId: item!._id, qty: 1 }], idempotencyKey: retryKey("e2e-order"),

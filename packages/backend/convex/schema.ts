@@ -20,6 +20,7 @@ export const chatAttachment = v.object({
 export const mediaPurpose = v.union(
   v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"),
   v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper"),
+  v.literal("restaurant_permit"),
 );
 export const travelInterest = v.union(
   spotCategory,
@@ -871,6 +872,22 @@ export default defineSchema({
     websiteUrl: v.optional(v.string()),
     /** Free listing: where Kadao emails tourists' inquiries (never shown on the public page). */
     businessEmail: v.optional(v.string()),
+    /**
+     * G-06: the paper on file (a business permit or a barangay business clearance), checked by the admin. Without it,
+     * or past its expiry, the restaurant is not Verified and takes no online orders.
+     */
+    permit: v.optional(v.object({ kind: v.union(v.literal("business_permit"), v.literal("barangay_clearance")), expiresOn: v.string() })),
+    permitFileId: v.optional(v.id("_storage")),
+    permitUpload: v.optional(v.object({
+      fileId: v.id("_storage"),
+      kind: v.union(v.literal("business_permit"), v.literal("barangay_clearance")),
+      expiresOn: v.string(),
+      submittedAt: v.number(),
+      status: v.union(v.literal("submitted"), v.literal("rejected")),
+      note: v.optional(v.string()),
+    })),
+    /** The last expiry reminder sent ("<expiresOn>:<30|7|1|expired>"). */
+    permitNotice: v.optional(v.string()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
     .index("by_ownerId", ["ownerId"]),
@@ -1371,10 +1388,15 @@ export default defineSchema({
     acceptedBy: v.optional(v.id("profiles")),
     /** The access request this invite answers: its status follows the invite (sent, accepted, expired). */
     leadId: v.optional(v.id("partnerLeads")),
+    /** G-05: a free listing the invited owner takes over on accepting (it must still have no owner then). */
+    claim: v.optional(v.object({ kind: v.union(v.literal("resort"), v.literal("restaurant")), id: v.string(), name: v.string() })),
+    /** G-05: a business not on Kadao yet; the owner sets up its listing after accepting (hidden until approved). */
+    businessName: v.optional(v.string()),
   })
     .index("by_tenantId", ["tenantId"])
     .index("by_acceptedBy_and_role_and_status", ["acceptedBy", "role", "status"])
-    .index("by_tenantId_and_email_and_status", ["tenantId", "email", "status"]),
+    .index("by_tenantId_and_email_and_status", ["tenantId", "email", "status"])
+    .index("by_tenantId_and_claimId_and_status", ["tenantId", "claim.id", "status"]),
 
   /**
    * Manual payments (decided 2026-12-07, until a payment gateway is connected): the customer pays
@@ -1532,6 +1554,33 @@ export default defineSchema({
     .index("by_tenantId_and_at", ["tenantId", "at"])
     .index("by_visitor_and_day", ["visitor", "day"]),
 
+  /**
+   * "Traffic we send" (G-07, decided 2026-12-14): one row per business, guide or driver and day, so the admin table
+   * and the one-page report read a few rows instead of every lead. Leads, inquiries and shares add to it as they
+   * happen; bookings on Kadao (stays, guide tours, restaurant orders, rides) are counted each night for the day before.
+   */
+  trafficDays: defineTable({
+    tenantId: v.id("tenants"),
+    day: v.string(),
+    kind: v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide"), v.literal("driver")),
+    listingId: v.string(),
+    views: v.number(),
+    visitors: v.number(),
+    contacts: v.number(),
+    /** Page views by source ("facebook / social"), at most 20 sources a day. */
+    sources: v.record(v.string(), v.number()),
+    inquiries: v.number(),
+    /** Inquiries the admins marked Booked, and the amount they reported (centavos). */
+    booked: v.number(),
+    bookedValue: v.number(),
+    shares: v.number(),
+    /** Bookings on Kadao that day (drivers: rides finished), and their value (drivers: fare and share). Centavos. */
+    bookings: v.number(),
+    bookingValue: v.number(),
+  })
+    .index("by_tenantId_and_day", ["tenantId", "day"])
+    .index("by_listingId_and_day", ["listingId", "day"]),
+
   /** Public submissions counted per town, kind and day ("inquiries", "shares"): a script cannot flood a table. */
   dailyCounters: defineTable({ tenantId: v.id("tenants"), key: v.string(), day: v.string(), count: v.number() })
     .index("by_tenantId_and_key_and_day", ["tenantId", "key", "day"]),
@@ -1567,6 +1616,8 @@ export default defineSchema({
   /** The emails Kadao sent in the last week, with Resend's delivery status. Deleted after 7 days (privacy). */
   emailLog: defineTable({
     at: v.number(),
+    /** An invite email: a bounce flags the access request it answers. */
+    inviteId: v.optional(v.id("accountInvites")),
     kind: v.union(v.literal("invite"), v.literal("code"), v.literal("notice"), v.literal("inquiry"), v.literal("report")),
     to: v.string(),
     subject: v.string(),

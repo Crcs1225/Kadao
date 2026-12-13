@@ -1,5 +1,5 @@
 import { attachOwnedUpload } from "./media";
-import { DEFAULT_FULFILLMENT, formatOpeningHours, MENU_CATEGORIES, openingHoursValid, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, serviceSettingsProblems } from "@kadao/core";
+import { DEFAULT_FULFILLMENT, formatOpeningHours, MENU_CATEGORIES, openingHoursValid, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, restaurantPaperValid, serviceSettingsProblems } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -7,6 +7,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
+import { localDate } from "./lib/time";
 import { canBrowseService, operationsVersionInForce, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
@@ -82,12 +83,15 @@ function priceRange(items: Doc<"menuItems">[]) {
 /** What the restaurant offers: meal pre-orders (with how they are served) and event-space inquiries. */
 export function restaurantServices(r: Doc<"restaurants">) {
   const fulfillment = r.fulfillment ?? DEFAULT_FULFILLMENT;
+  // G-06: online orders only once Verified (a permit or barangay clearance on file and not expired).
+  const verified = restaurantPaperValid(r.permit, localDate(Date.now()));
   return {
     acceptsPreorders: r.acceptsPreorders,
+    verified,
     hours: r.hours ?? null,
     fulfillment,
     // Nobody can answer an order for a place without an owner account (restaurantOrders.create refuses it).
-    methods: r.acceptsPreorders && r.ownerId ? offeredFulfillment(fulfillment) : [],
+    methods: r.acceptsPreorders && r.ownerId && verified ? offeredFulfillment(fulfillment) : [],
     deliveryFee: r.deliveryFee ?? 0,
     deliveryArea: r.deliveryArea ?? "",
     acceptsEvents: (r.acceptsEvents ?? false) && !!r.ownerId,
@@ -383,6 +387,7 @@ async function adminRestaurantRow(ctx: QueryCtx, r: Doc<"restaurants">) {
   const ownerProfile = r.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
   return {
     _id: r._id, name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, status: r.status, ...restaurantServices(r),
+    permit: r.permit ?? null,
     owner: ownerProfile?.tenantId === r.tenantId ? { name: ownerProfile.name, username: ownerProfile.username } : null,
     dishes: (await itemsOf(ctx, r._id)).length,
     ...(await strikeSummary(ctx, r.tenantId, r._id)),

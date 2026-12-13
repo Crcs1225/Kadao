@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Activity, Banknote, Bell, Building2, ChartNoAxesColumn, ClipboardList, Database, Handshake, History, Inbox, Landmark, LayoutDashboard, LogOut, Image as ImageIcon, Megaphone, MessageSquare, Percent, QrCode, Send, Settings, ShieldAlert, Table2, Undo2, UserCheck, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { Activity, Banknote, Bell, Building2, ChartNoAxesColumn, ClipboardList, Database, Handshake, History, Inbox, Landmark, LayoutDashboard, LogOut, Image as ImageIcon, Megaphone, MessageSquare, Percent, QrCode, Send, Settings, ShieldAlert, Table2, TrendingUp, Undo2, UserCheck, Users, UtensilsCrossed, Wallet } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -33,6 +33,7 @@ const navigation = [
       { label: "Access Requests", href: "/admin/leads", icon: Inbox },
       { label: "Listing Leads", href: "/admin/listing-leads", icon: Megaphone },
       { label: "Listing Inquiries", href: "/admin/listing-inquiries", icon: Send },
+      { label: "Traffic We Send", href: "/admin/traffic", icon: TrendingUp },
       { label: "Applications", href: "/admin/applications", icon: Handshake },
       { label: "Driver Queue", href: "/admin/drivers", icon: UserCheck },
       { label: "Ride Rates", href: "/admin/rates", icon: Banknote },
@@ -119,17 +120,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen w-full bg-white text-ink">
-      <MobileDrawer brand={brand} label="Admin sections" hideAt="lg" footer={account}>
-        {links}
-      </MobileDrawer>
-      <aside className="fixed inset-y-0 z-50 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
+      <div className="print:hidden">
+        <MobileDrawer brand={brand} label="Admin sections" hideAt="lg" footer={account}>
+          {links}
+        </MobileDrawer>
+      </div>
+      <aside className="fixed inset-y-0 z-50 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex print:hidden">
         <div className="mb-4 p-6">{brand}</div>
         <nav aria-label="Admin sections" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
           {links}
         </nav>
         <div className="border-t border-slate-100 p-4">{account}</div>
       </aside>
-      <main className="flex min-h-[calc(100dvh-3.5rem)] min-w-0 flex-col lg:ml-64 lg:min-h-screen">{children}</main>
+      <main className="flex min-h-[calc(100dvh-3.5rem)] min-w-0 flex-col lg:ml-64 lg:min-h-screen print:ml-0">{children}</main>
     </div>
   );
 }

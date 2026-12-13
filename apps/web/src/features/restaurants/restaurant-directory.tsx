@@ -3,6 +3,7 @@
 import { api } from "@kadao/backend/api";
 import { usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { Bike, Clock3, MapPin, PartyPopper, Search, ShoppingBag, UtensilsCrossed, Utensils } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -102,7 +103,7 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
                       <img loading="lazy" decoding="async" src={r.photoUrl} alt="" className="h-36 w-full shrink-0 rounded-2xl object-cover sm:size-24" />
                     ) : <span className="grid h-24 w-full shrink-0 place-items-center rounded-2xl bg-pink/50 sm:size-24"><UtensilsCrossed className="text-primary" aria-hidden /></span>}
                     <span className="min-w-0 flex-1">
-                      <span className="block text-lg font-bold text-ink">{r.name}</span>
+                      <span className="block text-lg font-bold text-ink">{r.name}{r.verified ? <VerifiedBadge className="ml-2" /> : null}</span>
                       <span className="block text-sm font-semibold text-primary">{r.cuisine}</span>
                       <span className="mt-1 line-clamp-2 block text-sm text-muted">{r.description}</span>
                       <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
