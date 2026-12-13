@@ -5,7 +5,7 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Clock } from 'lucide-react-native';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Card, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { useTenant } from '@/lib/session';
@@ -23,27 +23,27 @@ export function TourDetailScreen({ tourId }: { tourId: Id<'tours'> }) {
     <Screen
       header={<Header title="Suggested route" />}
       footer={<Button title={`Book a ${TRIP_LABEL[route.trip].toLowerCase()} ride`} onPress={() => router.push({ pathname: '/tourist/book-ride', params: { trip: route.trip, route: route._id } })} />}>
-      <View className="gap-5 px-6">
-        <View>
+      <Box className="gap-5 px-6">
+        <Box>
           <Text weight="extrabold" className="text-2xl tracking-tight">{route.name}</Text>
-          <View className="mt-2 flex-row items-center gap-2">
+          <Box className="mt-2 flex-row items-center gap-2">
             <Clock size={14} color={colors.muted} />
             <Text className="text-sm text-muted">About {route.durationHours} h · fits a {TRIP_LABEL[route.trip].toLowerCase()} ride</Text>
-          </View>
-        </View>
+          </Box>
+        </Box>
         <Card className="gap-3">
           <Label>Stops</Label>
           {route.stopNames.map((name, i) => (
-            <View key={`${i}-${name}`} className="flex-row items-center gap-3">
-              <View className="h-7 w-7 items-center justify-center rounded-full bg-primary-soft">
+            <Box key={`${i}-${name}`} className="flex-row items-center gap-3">
+              <Box className="h-7 w-7 items-center justify-center rounded-full bg-primary-soft">
                 <Text weight="bold" className="text-xs text-primary">{i + 1}</Text>
-              </View>
+              </Box>
               <Text weight="semibold">{name}</Text>
-            </View>
+            </Box>
           ))}
         </Card>
         <Text className="text-xs text-muted">{"You pay the day ride online before it starts. Your driver gets these stops; you can change them together on the day, within the ride's hours."}</Text>
-      </View>
+      </Box>
     </Screen>
   );
 }

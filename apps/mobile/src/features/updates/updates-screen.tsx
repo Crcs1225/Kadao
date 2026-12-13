@@ -4,7 +4,8 @@ import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { CalendarCheck, ShieldCheck, TicketPercent, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Card, Chip, EmptyState, Header, IconTile, Loading, Screen, TabHeader, Text, TextButton, type Tone } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -48,9 +49,9 @@ export function UpdatesScreen({ role, top }: { role: 'tourist' | 'driver' | 'gui
           {(['all', 'booking', 'promotion', 'system'] as const).map((f) => <Chip key={f} label={t(f === 'all' ? 'All' : KIND[f].label)} selected={filter === f} onPress={() => setFilter(f)} />)}
         </ScrollView>
       ) : null}
-      {role === 'tourist' && readAll ? <View className="items-end px-6">{readAll}</View> : null}
+      {role === 'tourist' && readAll ? <Box className="items-end px-6">{readAll}</Box> : null}
       {status === 'LoadingFirstPage' ? <Loading /> : rows.length === 0 ? <EmptyState title={t("You're all caught up")} body={t('News about your bookings shows here.')} /> : (
-        <View className="mt-2 gap-3 px-6">
+        <Box className="mt-2 gap-3 px-6">
           {rows.map((n) => (
             <Card
               key={n._id}
@@ -60,17 +61,17 @@ export function UpdatesScreen({ role, top }: { role: 'tourist' | 'driver' | 'gui
               }}
               className={cn('flex-row gap-4 p-4', !n.read && 'border-primary/30 bg-primary-soft')}>
               <IconTile Icon={KIND[n.type].Icon} tone={KIND[n.type].tone} />
-              <View className="flex-1">
-                <View className="flex-row justify-between gap-2">
+              <Box className="flex-1">
+                <Box className="flex-row justify-between gap-2">
                   <Text weight="bold" className="flex-1 text-sm">{n.title}</Text>
                   <Text className="text-xs text-muted">{ago(n._creationTime)}</Text>
-                  {!n.read ? <View className="mt-1.5 h-2 w-2 rounded-full" style={{ backgroundColor: colors.primary }} /> : null}
-                </View>
+                  {!n.read ? <Box className="mt-1.5 h-2 w-2 rounded-full" style={{ backgroundColor: colors.primary }} /> : null}
+                </Box>
                 <Text className="mt-1 text-sm leading-5 text-muted">{n.body}</Text>
-              </View>
+              </Box>
             </Card>
           ))}
-        </View>
+        </Box>
       )}
     </Screen>
   );

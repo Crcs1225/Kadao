@@ -1,9 +1,10 @@
 import { api } from '@kadao/backend/api';
+import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { AlertCircle, Banknote, Bell, Briefcase, CalendarCheck, CalendarDays, Compass, Home, User, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Keyboard, Platform, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cn } from '@/lib/cn';
@@ -69,16 +70,17 @@ export function BottomNav({ state, navigateToTab, items = TOURIST_ITEMS }: Botto
                 if (!active) navigateToTab(route.key);
               }}
               className={cn('min-w-0 flex-1 items-center data-[active=true]:opacity-70',
-                compact ? 'min-h-11 flex-row justify-center gap-2 px-2 py-2' : 'min-h-14 justify-start gap-0.5 px-0.5 py-1',
-                compact && active && 'bg-primary')}
-              style={{ borderRadius: compact ? 22 : 16 }}>
-              <View
-                className={cn('items-center justify-center', compact ? 'h-6 w-6' : 'h-8 w-12',
-                  !compact && active && (item.danger ? 'bg-danger-soft' : 'bg-primary-soft'))}
-                style={{ borderRadius: 16 }}>
+                compact ? 'min-h-11 flex-row justify-center gap-2 px-2 py-2' : 'min-h-14 justify-start gap-0.5 px-0.5 py-1')}
+              style={compact ? styles.compactTab : styles.tab}>
+              {compact ? <Box pointerEvents="none" style={[styles.compactPill, active && styles.selectedCompact]} /> : null}
+              <Box className={cn('items-center justify-center', compact ? 'h-6 w-6' : 'h-8 w-12')}>
+                {!compact ? <Box pointerEvents="none" style={[
+                  styles.iconPill,
+                  active && (item.danger ? styles.selectedDanger : styles.selectedIcon),
+                ]} /> : null}
                 <Icon as={item.Icon} size="lg" className={iconTone} />
-                {count > 0 ? <View className="absolute right-2 top-0.5 h-2.5 w-2.5 rounded-full border border-white bg-primary" /> : null}
-              </View>
+                {count > 0 ? <Box className="absolute right-2 top-0.5 h-2.5 w-2.5 rounded-full border border-white bg-primary" /> : null}
+              </Box>
               <Text weight={active ? 'bold' : 'semibold'}
                 className={cn('text-center', compact ? 'shrink text-sm' : 'text-[11px] leading-4', labelTone)}>
                 {t(item.label)}
@@ -90,3 +92,13 @@ export function BottomNav({ state, navigateToTab, items = TOURIST_ITEMS }: Botto
     </Box>
   );
 }
+
+const styles = StyleSheet.create({
+  tab: { borderRadius: 16 },
+  compactTab: { borderRadius: 22 },
+  compactPill: { ...StyleSheet.absoluteFill, borderRadius: 22 },
+  iconPill: { ...StyleSheet.absoluteFill, borderRadius: 16 },
+  selectedCompact: { backgroundColor: colors.primary },
+  selectedIcon: { backgroundColor: colors.primarySoft },
+  selectedDanger: { backgroundColor: colors.dangerSoft },
+});

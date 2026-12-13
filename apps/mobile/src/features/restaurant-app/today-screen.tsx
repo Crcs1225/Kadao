@@ -2,7 +2,7 @@ import { api } from '@kadao/backend/api';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Banknote, CalendarDays, Check, ClipboardList, ListChecks } from 'lucide-react-native';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, InfoNote, LargeTitleScreen, LoadingState, SectionCard, StatHero, SummaryRow, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
@@ -12,7 +12,7 @@ export function RestaurantTodayScreen() {
   const dashboard = useQuery(api.businessDashboard.restaurant, { today: manilaToday() });
   return (
     <LargeTitleScreen title="Today" subtitle={dashboard?.restaurant.name}>
-      <View className="gap-4 px-6 pt-2">
+      <Box className="gap-4 px-6 pt-2">
         {dashboard === undefined ? <LoadingState /> : dashboard === null ? (
           <InfoNote>Set up your restaurant in the web console from Account to start receiving orders.</InfoNote>
         ) : (
@@ -39,16 +39,16 @@ export function RestaurantTodayScreen() {
             {dashboard.setup.some((step) => !step.done) ? (
               <SectionCard Icon={ListChecks} title="Listing setup">
                 {dashboard.setup.map((step) => (
-                  <View key={step.key} className="flex-row items-center gap-2">
+                  <Box key={step.key} className="flex-row items-center gap-2">
                     {step.done ? <Check size={16} /> : null}
                     <Text className={step.done ? 'text-muted' : undefined}>{step.label}</Text>
-                  </View>
+                  </Box>
                 ))}
               </SectionCard>
             ) : null}
           </>
         )}
-      </View>
+      </Box>
     </LargeTitleScreen>
   );
 }

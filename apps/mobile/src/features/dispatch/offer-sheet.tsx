@@ -5,7 +5,8 @@ import { useConvexConnectionState, useMutation } from 'convex/react';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { CircleDot, Clock, MapPin } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Modal, ScrollView, Vibration, View } from 'react-native';
+import { AppState, Modal, ScrollView, Vibration } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge, Button, Card, Label, Text } from '@/components/ui';
@@ -100,69 +101,69 @@ export function OfferSheet({
   return (
     <Modal visible animationType="slide" statusBarTranslucent onRequestClose={() => {}}>
       <ScrollView className="flex-1 bg-cream" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: Math.max(insets.bottom, 24) }}>
-        <View className="items-center">
+        <Box className="items-center">
           <Badge label={offer.kind === 'tour' ? t('Tour · tour rotation') : t('Ride offer')} />
           <Text weight="extrabold" className="mt-3 text-2xl tracking-tight">
             {t('New booking for you')}
           </Text>
-          <View className="mt-6">
+          <Box className="mt-6">
             {seconds === null ? (
               <Text className="text-sm text-muted">{isWebSocketConnected ? t('Syncing offer timer…') : t('Reconnecting…')}</Text>
             ) : (
               <CountdownRing seconds={seconds} fraction={fraction} />
             )}
-          </View>
-        </View>
+          </Box>
+        </Box>
 
         <Card className="mt-8 gap-4">
           {offer.charter?.pickupAt ? (
-            <View className="flex-row items-start gap-3">
+            <Box className="flex-row items-start gap-3">
               <Clock size={18} color={colors.primary} />
-              <View className="flex-1">
+              <Box className="flex-1">
                 <Label>{t('Pickup time')} · {t(TRIP_LABEL[offer.charter.tripType])}</Label>
                 <Text weight="bold" className="text-lg">
                   {whenLabel(offer.charter.pickupAt)}
                 </Text>
-              </View>
-            </View>
+              </Box>
+            </Box>
           ) : null}
-          <View className="flex-row items-start gap-3">
+          <Box className="flex-row items-start gap-3">
             <CircleDot size={18} color={colors.primary} />
-            <View className="flex-1">
+            <Box className="flex-1">
               <Label>{t('Pickup · {name}', { name: offer.touristFirstName })}</Label>
               <Text weight="bold" className="text-lg">
                 {offer.pickup}
               </Text>
-            </View>
-          </View>
-          <View className="flex-row items-start gap-3">
+            </Box>
+          </Box>
+          <Box className="flex-row items-start gap-3">
             <MapPin size={18} color={colors.danger} />
-            <View className="flex-1">
+            <Box className="flex-1">
               <Label>{t('Destination')}</Label>
               <Text weight="bold" className="text-lg">
                 {offer.destinationName}
               </Text>
-            </View>
-          </View>
-          <View className="flex-row justify-between rounded-2xl bg-cream p-4">
-            <View>
+            </Box>
+          </Box>
+          <Box className="flex-row justify-between rounded-2xl bg-cream p-4">
+            <Box>
               <Label>{offer.prepaid ? t('Your pay (from Kadao)') : t('Cash fare')}</Label>
               <Text weight="extrabold" className="text-2xl text-primary">
                 {offer.prepaid ? pesoExact(offer.feeShare) : pesoExact(offer.fare)}
               </Text>
-            </View>
+            </Box>
             {offer.prepaid ? null : (
-              <View className="items-end">
+              <Box className="items-end">
                 <Label>{t('+ Fee share')}</Label>
                 <Text weight="extrabold" className="text-2xl text-success">
                   {pesoExact(offer.feeShare)}
                 </Text>
-              </View>
+              </Box>
             )}
-          </View>
+          </Box>
         </Card>
 
-        <View className="flex-1" />
+        <Box className="flex-1" />
         {error ? (
           <Text accessibilityRole="alert" className="mt-4 rounded-2xl bg-danger-soft p-3 text-sm text-danger">{error}</Text>
         ) : seconds === 0 ? (
@@ -171,10 +172,10 @@ export function OfferSheet({
         <Text className="mb-3 mt-4 text-center text-sm text-muted">
           {offer.advance ? t('Declining a booked ride does not cost you a turn or a free skip.') : skipsLeft === 1 ? t('Declining keeps your turn (1 free skip left today).') : skipsLeft > 0 ? t('Declining keeps your turn ({n} free skips left today).', { n: skipsLeft }) : t('No free skips left: declining moves you to the end of the turn order.')}
         </Text>
-        <View className="flex-row gap-3">
+        <Box className="flex-row gap-3">
           <Button title={t('Decline')} variant="outline" className="min-h-16 flex-1" loading={busy === 'decline'} disabled={busy !== null || !playable} onPress={() => void onRespond(false)} />
           <Button title={t('Accept')} className="min-h-16 flex-[2]" loading={busy === 'accept'} disabled={busy !== null || !playable} onPress={() => void onRespond(true)} />
-        </View>
+        </Box>
       </ScrollView>
     </Modal>
   );

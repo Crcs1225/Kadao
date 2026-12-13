@@ -7,7 +7,8 @@ import { useMutation } from 'convex/react';
 import { router } from 'expo-router';
 import { ArrowRight, Check, LockKeyhole, MailCheck, WifiOff } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
+import { Platform, TextInput } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 
 import { Appear, Button, CodeInput, Icon, Text, TextButton } from '@/components/ui';
 import { useT } from '@/lib/i18n';
@@ -219,12 +220,12 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
     <AuthLayout signIn title={t(codeFor ? 'Enter your code' : TITLES[step])} subtitle={codeFor ? undefined : t(SUBTITLES[step])}>
       <Shake trigger={failures}>
         <Appear key={codeFor ?? step}>
-          <View className="gap-4">
+          <Box className="gap-4">
             {codeFor ? (
               <>
-                <View className="h-14 w-14 items-center justify-center rounded-full bg-primary-soft">
+                <Box className="h-14 w-14 items-center justify-center rounded-full bg-primary-soft">
                   <Icon as={MailCheck} size="lg" className="text-primary" />
-                </View>
+                </Box>
                 <Text className="text-sm text-muted">
                   {codeFor === 'totp' ? t('Enter the code from your authenticator app.')
                     : codeFor === 'reset' ? t('If there is an account for {email}, we sent it a code.', { email: trimmed })
@@ -249,14 +250,14 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
                 ) : null}
                 {step === 'forgot' ? (
                   <>
-                    <View className="h-14 w-14 items-center justify-center rounded-full bg-primary-soft">
+                    <Box className="h-14 w-14 items-center justify-center rounded-full bg-primary-soft">
                       <Icon as={LockKeyhole} size="lg" className="text-primary" />
-                    </View>
+                    </Box>
                     <Text className="text-sm text-muted">{t('Drivers and staff with a username: write to support@kadao.app and Kadao gives you a new password.')}</Text>
                   </>
                 ) : null}
                 {step !== 'newPassword' ? (
-                  <View className="gap-1">
+                  <Box className="gap-1">
                     <FloatingField
                       placeholder={t(step === 'signIn' ? 'Email or username' : 'Email')}
                       accessibilityLabel={t(step === 'signIn' ? 'Email or username' : 'Email')}
@@ -273,7 +274,7 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
                       onSubmitEditing={() => step === 'forgot' ? void submit() : passwordRef.current?.focus()}
                     />
                     {emailLeft && trimmed && !emailOk && (isEmail || step !== 'signIn') ? <Text className="px-2 text-xs text-danger">{t('Enter a valid email address.')}</Text> : null}
-                  </View>
+                  </Box>
                 ) : null}
                 {step !== 'forgot' ? (
                   <>
@@ -289,22 +290,22 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
                     {choosing ? <PasswordStrength check={newPassword} segmented /> : null}
                   </>
                 ) : null}
-                {step === 'signIn' ? <View className="items-end"><TextButton title={t('Forgot password?')} disabled={busy} onPress={() => router.push('/forgot-password')} /></View> : null}
+                {step === 'signIn' ? <Box className="items-end"><TextButton title={t('Forgot password?')} disabled={busy} onPress={() => router.push('/forgot-password')} /></Box> : null}
                 {step === 'signUp' ? (
-                  <View className="flex-row items-center gap-2">
+                  <Box className="flex-row items-center gap-2">
                     <Pressable accessibilityRole="checkbox" accessibilityLabel={t('I agree to the Terms and Privacy Policy')}
                       accessibilityState={{ checked: accepted }} onPress={() => setAccepted(!accepted)}
                       className="h-11 w-11 items-center justify-center">
-                      <View className={accepted ? 'h-6 w-6 items-center justify-center rounded-md bg-primary' : 'h-6 w-6 rounded-md border border-faint bg-white'}>
+                      <Box className={accepted ? 'h-6 w-6 items-center justify-center rounded-md bg-primary' : 'h-6 w-6 rounded-md border border-faint bg-white'}>
                         {accepted ? <Check size={16} color={colors.white} /> : null}
-                      </View>
+                      </Box>
                     </Pressable>
-                    <View className="flex-1 flex-row flex-wrap items-center gap-x-2">
+                    <Box className="flex-1 flex-row flex-wrap items-center gap-x-2">
                       <Text className="text-sm text-muted">{t('I agree to:')}</Text>
                       <TextButton title={t('Terms')} onPress={() => void openWebPage('/terms')} />
                       <TextButton title={t('Privacy policy')} onPress={() => void openWebPage('/privacy')} />
-                    </View>
-                  </View>
+                    </Box>
+                  </Box>
                 ) : null}
                 <FormError message={error ? t(error) : null} />
                 <Button title={t(step === 'forgot' ? 'Send code' : step === 'newPassword' ? 'Save password' : TITLES[step])}
@@ -312,25 +313,25 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
                 {/* Apple requires its own sign-in next to Google on iPhones; that comes with the iPhone release. */}
                 {(step === 'signIn' || step === 'signUp') && Platform.OS !== 'ios' ? (
                   <>
-                    <View className="flex-row items-center gap-3"><View className="h-px flex-1 bg-line" /><Text className="text-xs text-muted">{t('or')}</Text><View className="h-px flex-1 bg-line" /></View>
+                    <Box className="flex-row items-center gap-3"><Box className="h-px flex-1 bg-line" /><Text className="text-xs text-muted">{t('or')}</Text><Box className="h-px flex-1 bg-line" /></Box>
                     <Button title={t('Continue with Google')} variant="outline" icon={<GoogleMark />} disabled={busy} onPress={() => void google()} />
                   </>
                 ) : null}
                 {step === 'signIn' ? (
                   <>
-                    <View className="flex-row flex-wrap items-center justify-center gap-2">
+                    <Box className="flex-row flex-wrap items-center justify-center gap-2">
                       <Text className="text-sm text-muted">{t('New to Kadao?')}</Text>
                       <TextButton title={t('Create an account')} disabled={busy} onPress={() => router.push('/sign-up')} />
-                    </View>
+                    </Box>
                     <Button title={t('Browse offline guide')} variant="ghost" icon={<WifiOff size={16} color={colors.primary} />} disabled={busy} onPress={() => router.push('/offline')} />
                   </>
                 ) : <TextButton title={t('Back to sign in')} tone="muted" disabled={busy} onPress={() => router.replace('/sign-in')} />}
               </>
             )}
-          </View>
+          </Box>
         </Appear>
       </Shake>
-      <View nativeID="clerk-captcha" />
+      <Box nativeID="clerk-captcha" />
     </AuthLayout>
   );
 }

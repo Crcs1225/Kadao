@@ -3,7 +3,8 @@ import { colors } from '@kadao/ui';
 import { useFocusEffect } from 'expo-router';
 import { Clock } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Chip, Input, Text } from '@/components/ui';
 import { manilaAt, manilaPickupAt, manilaToday } from '@/lib/time';
@@ -60,12 +61,12 @@ export function PickupSchedule({ schedule, onChange }: {
   const error = day && !dayIsAvailable ? 'Choose today or tomorrow again.' :
     day && time.length === 5 && pickupAt === null ? 'Choose a valid future time.' : null;
   return (
-    <View className="gap-3">
-      <View className="flex-row flex-wrap gap-2">
+    <Box className="gap-3">
+      <Box className="flex-row flex-wrap gap-2">
         <Chip label="Now" selected={day === null} onPress={() => selectDay(null)} />
         <Chip label="Today" selected={day === today} onPress={() => selectDay(today)} />
         <Chip label="Tomorrow" selected={day === tomorrow} onPress={() => selectDay(tomorrow)} />
-      </View>
+      </Box>
       {dayIsAvailable ? Platform.OS === 'web' ? (
         <Input value={time} onChangeText={(value) => {
           const digits = value.replace(/\D/g, '').slice(0, 4);
@@ -80,13 +81,13 @@ export function PickupSchedule({ schedule, onChange }: {
         <DateTimePicker mode="time" value={draft} is24Hour={false} accentColor={colors.primary}
           onDismiss={() => setDraft(null)} onValueChange={(_, value) => setClock(value)} />
       ) : Platform.OS === 'ios' ? (
-        <View className="gap-2 rounded-card border border-line bg-white p-2">
+        <Box className="gap-2 rounded-card border border-line bg-white p-2">
           <DateTimePicker mode="time" display="spinner" value={draft} onValueChange={(_, value) => setDraft(value)} />
           <Button title="Use this time" variant="secondary" onPress={() => setClock(draft)} />
-        </View>
+        </Box>
       ) : null : null}
       <Text className="text-xs text-muted">Scheduled pickups are available today and tomorrow in Manila time.</Text>
       {error ? <Text accessibilityLiveRegion="polite" className="text-sm text-danger">{error}</Text> : null}
-    </View>
+    </Box>
   );
 }

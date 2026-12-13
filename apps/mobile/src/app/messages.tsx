@@ -1,11 +1,12 @@
 import { api } from '@kadao/backend/api';
 import { useConvexAuth, useQuery } from 'convex/react';
 import { Redirect } from 'expo-router';
-import { MessageCircle } from 'lucide-react-native';
-import { View } from 'react-native';
+import { ChevronRight, MessageCircle } from 'lucide-react-native';
 
-import { Avatar, Card, EmptyState, Header, LoadingState, Screen, Text } from '@/components/ui';
+import { Avatar, EmptyState, Header, LoadingState, Screen, Text } from '@/components/ui';
+import { Box, Card, Divider, HStack, Icon, Pressable, VStack } from '@/components/ui/gluestack';
 import { openConversation } from '@/features/chat/chat-link';
+import { shortDateTime } from '@/lib/format';
 
 export default function Route() {
   const { isLoading, isAuthenticated } = useConvexAuth();
@@ -16,19 +17,37 @@ export default function Route() {
       {!inbox ? <LoadingState label="Loading messages…" /> : !inbox.length ? (
         <EmptyState Icon={MessageCircle} title="No conversations yet" body="Open a stay, food order, or event inquiry to start a conversation." />
       ) : (
-        <View className="gap-3 px-6">
-          {inbox.map((thread) => (
-            <Card key={thread.id} className="flex-row items-center gap-3" onPress={() => openConversation(thread.subject)}>
-              <Avatar name={thread.name} size={44} />
-              <View className="min-w-0 flex-1 gap-1">
-                <Text weight="bold" numberOfLines={1}>{thread.name}</Text>
-                <Text className="text-xs text-muted">{thread.context}</Text>
-                <Text weight={thread.unread ? 'bold' : 'regular'} className="text-sm text-muted" numberOfLines={1}>{thread.preview}</Text>
-              </View>
-              {thread.unread ? <View accessibilityLabel="Unread" className="h-2.5 w-2.5 rounded-full bg-primary" /> : null}
-            </Card>
-          ))}
-        </View>
+        <Box className="w-full max-w-[640px] self-center px-6">
+          <Card className="gap-0 overflow-hidden p-0">
+            {inbox.map((thread, index) => (
+              <Box key={thread.id}>
+                {index > 0 ? <Divider className="ml-[76px]" /> : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={thread.unread ? thread.name + ', unread' : thread.name}
+                  accessibilityHint={thread.context}
+                  onPress={() => openConversation(thread.subject)}
+                  className="px-4 py-4 data-[active=true]:bg-cream">
+                  <HStack className="items-center gap-3">
+                    <Avatar name={thread.name} size={44} />
+                    <VStack className="min-w-0 flex-1 gap-1">
+                      <Text weight={thread.unread ? 'extrabold' : 'bold'} numberOfLines={1}>{thread.name}</Text>
+                      <Text className="text-xs text-muted" numberOfLines={1}>{thread.context}</Text>
+                      <Text weight={thread.unread ? 'semibold' : 'regular'} className={thread.unread ? 'text-sm' : 'text-sm text-muted'} numberOfLines={1}>{thread.preview}</Text>
+                    </VStack>
+                    <VStack className="items-end gap-2">
+                      <Text className="text-xs text-muted">{shortDateTime(thread.at)}</Text>
+                      <HStack className="items-center gap-1.5">
+                        {thread.unread ? <Box className="h-2 w-2 rounded-full bg-primary" /> : null}
+                        <Icon as={ChevronRight} size="sm" className="text-faint" />
+                      </HStack>
+                    </VStack>
+                  </HStack>
+                </Pressable>
+              </Box>
+            ))}
+          </Card>
+        </Box>
       )}
     </Screen>
   );

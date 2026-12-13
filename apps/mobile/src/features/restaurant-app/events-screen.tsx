@@ -5,7 +5,7 @@ import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { CalendarDays } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, Chip, InfoNote, Input, LargeTitleScreen, LoadingState, SectionCard, SummaryRow, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
@@ -22,19 +22,19 @@ export function RestaurantEventsScreen() {
 
   return (
     <LargeTitleScreen title="Events" sticky={
-      <View className="flex-row gap-2">
+      <Box className="flex-row gap-2">
         <Chip label="Inquiries" selected={open} onPress={() => setOpen(true)} />
         <Chip label="Answered" selected={!open} onPress={() => setOpen(false)} />
-      </View>
+      </Box>
     }>
-      <View className="gap-4 px-6">
+      <Box className="gap-4 px-6">
         {page.status === 'LoadingFirstPage' ? <LoadingState /> : null}
         {page.status === 'Exhausted' && page.results.length === 0 ? <InfoNote>{open ? 'No inquiries yet.' : 'No answered inquiries yet.'}</InfoNote> : null}
         {page.results.map((event) => <EventCard key={event._id} event={event} today={today} />)}
         {page.status === 'CanLoadMore' || page.status === 'LoadingMore' ? (
           <Button title="Show more events" variant="outline" loading={page.status === 'LoadingMore'} onPress={() => page.loadMore(10)} />
         ) : null}
-      </View>
+      </Box>
     </LargeTitleScreen>
   );
 }
@@ -62,10 +62,10 @@ function EventCard({ event, today }: { event: Event; today: string }) {
       {event.deposit ? <SummaryRow label={event.depositDue ? 'Deposit due' : 'Deposit'} value={pesoExact(event.deposit)} /> : null}
       {error ? <InfoNote tone="error">{error}</InfoNote> : null}
       {event.status === 'requested' && decision === null ? (
-        <View className="flex-row gap-2">
+        <Box className="flex-row gap-2">
           <Button title="Decline" variant="outline" className="flex-1" onPress={() => setDecision('decline')} />
           <Button title="Accept" className="flex-1" onPress={() => setDecision('accept')} />
-        </View>
+        </Box>
       ) : null}
       {event.status === 'requested' && decision !== null ? (
         <>

@@ -2,7 +2,7 @@ import { api } from '@kadao/backend/api';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, Card, Header, InfoNote, Input, LoadingState, Screen, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
@@ -35,7 +35,7 @@ export default function Route() {
   return (
     <Screen header={<Header title="Help & Support" />}>
       {request === undefined ? <LoadingState label="Loading your request…" /> : (
-        <View className="gap-4 px-6">
+        <Box className="gap-4 px-6">
           {request ? (
             <Card className="gap-2">
               <Badge label={request.status === 'open' ? 'Awaiting review' : 'Answered'} tone={request.status === 'open' ? 'warning' : 'success'} />
@@ -55,7 +55,7 @@ export default function Route() {
               <Button title="Send to Kadao" loading={busy} disabled={topic.trim().length < 3 || details.trim().length < 10} onPress={() => void send()} />
             </Card>
           ) : null}
-        </View>
+        </Box>
       )}
     </Screen>
   );

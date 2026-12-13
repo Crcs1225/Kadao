@@ -1,7 +1,8 @@
 import { colors } from '@kadao/ui';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { ExternalLink, Pause, Play } from 'lucide-react-native';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 
 import { Text } from '@/components/ui';
 
@@ -20,12 +21,12 @@ export function VoiceNote({ url }: { url: string }) {
     <Pressable accessibilityRole="button" accessibilityLabel={status.playing ? 'Pause voice note' : 'Play voice note'}
       onPress={() => void toggle()} className="min-w-36 flex-row items-center gap-3 py-2">
       {status.playing ? <Pause size={20} color={colors.primary} /> : <Play size={20} color={colors.primary} />}
-      <View className="flex-1 gap-1">
+      <Box className="flex-1 gap-1">
         <Text weight="bold" className="text-xs">Voice note</Text>
-        <View className="h-1 rounded-full bg-line">
-          <View className="h-full rounded-full bg-primary" style={{ width: `${progress * 100}%` }} />
-        </View>
-      </View>
+        <Box className="h-1 rounded-full bg-line">
+          <Box className="h-full rounded-full bg-primary" style={{ width: `${progress * 100}%` }} />
+        </Box>
+      </Box>
     </Pressable>
   );
 }

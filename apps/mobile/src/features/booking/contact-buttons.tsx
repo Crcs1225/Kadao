@@ -1,5 +1,6 @@
 import { MessageSquare, Phone } from 'lucide-react-native';
-import { Linking, View } from 'react-native';
+import { Linking } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Text } from '@/components/ui';
 import { useT } from '@/lib/i18n';
@@ -14,9 +15,9 @@ export function ContactButtons({ phone, who }: { phone: string | null; who: stri
   if (!phone) return <Text className="text-sm text-muted">{t('{name} has no mobile number on file.', { name: who })}</Text>;
   const tel = phone.replace(/[^\d+]/g, '');
   return (
-    <View className="flex-row gap-2">
+    <Box className="flex-row gap-2">
       <Button className="flex-1" title={t('Call')} variant="outline" accessibilityLabel={`Call ${who}`} icon={<Phone size={16} color={colors.ink} />} onPress={() => void Linking.openURL(`tel:${tel}`)} />
       <Button className="flex-1" title={t('Text')} variant="outline" accessibilityLabel={`Text ${who}`} icon={<MessageSquare size={16} color={colors.ink} />} onPress={() => void Linking.openURL(`sms:${tel}`)} />
-    </View>
+    </Box>
   );
 }

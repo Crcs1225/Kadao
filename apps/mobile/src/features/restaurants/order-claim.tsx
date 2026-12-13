@@ -6,7 +6,7 @@ import { useAction, useMutation, useQuery } from 'convex/react';
 import * as ImagePicker from 'expo-image-picker';
 import { ImagePlus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, Card, Chip, ErrorText, Input, Label, PickedPhoto, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -91,16 +91,16 @@ function ClaimForm({ orderId, itemsTotal, fileUntil }: { orderId: Id<'restaurant
     <Card className="gap-3">
       <Label>Ask for a refund</Label>
       <Text className="text-xs text-muted">The restaurant answers first. If it declines or does not answer, you can ask Kadao to decide.</Text>
-      <View className="flex-row flex-wrap gap-2">
+      <Box className="flex-row flex-wrap gap-2">
         {CLAIM_REASONS.map((r) => <Chip key={r} label={CLAIM_REASON_LABEL[r]} selected={reason === r} onPress={() => setReason(r)} />)}
-      </View>
+      </Box>
       <Input placeholder={`Amount to get back, up to ${pesoExact(itemsTotal)}`} keyboardType="decimal-pad" value={amount} onChangeText={setAmount} accessibilityLabel="Amount to get back" />
       <Input placeholder="What happened?" value={details} onChangeText={setDetails} maxLength={1000} multiline accessibilityLabel="What happened" />
-      <View className="flex-row flex-wrap gap-2">
+      <Box className="flex-row flex-wrap gap-2">
         {photos.map((p, i) => (
           <PickedPhoto key={p.uri} uri={p.uri} size={72} label={`Remove photo ${i + 1}`} onRemove={() => setPhotos(photos.filter((_, j) => j !== i))} />
         ))}
-      </View>
+      </Box>
       {photos.length < MAX_CLAIM_PHOTOS ? <Button title="Add photos (receipt, dish)" variant="outline" icon={<ImagePlus size={18} color={colors.ink} />} onPress={() => void pick()} /> : null}
       <ErrorText>{error}</ErrorText>
       <Button title="Send to the restaurant" loading={busy} disabled={!valid} onPress={() => void send()} />
@@ -129,28 +129,28 @@ function ClaimStatus({ claim: c, now }: { claim: Claim; now: number }) {
 
   return (
     <Card className="gap-3">
-      <View className="flex-row items-center justify-between gap-2">
+      <Box className="flex-row items-center justify-between gap-2">
         <Label>Your refund claim</Label>
         <Badge label={s.label} tone={s.tone} />
-      </View>
+      </Box>
       <Text className="text-sm">{`${c.reasonLabel} · ${pesoExact(c.amount)} · ${c.details}`}</Text>
       {c.status === 'open' ? <Text className="text-xs text-muted">{now < c.answerBy ? `The restaurant answers by ${when(c.answerBy)}.` : 'The restaurant did not answer in time. You can ask Kadao to decide.'}</Text> : null}
       {c.answer ? (
-        <View className="gap-1 rounded-xl bg-cream p-3">
+        <Box className="gap-1 rounded-xl bg-cream p-3">
           <Text weight="semibold" className="text-sm">{`${c.restaurant.name}: ${c.answer.kind === 'refund' ? `refunded ${pesoExact(c.answer.amount ?? c.amount)}` : c.answer.kind === 'in_person' ? 'says it refunded you in person' : 'declined'}`}</Text>
           {c.answer.note ? <Text className="text-sm">{c.answer.note}</Text> : null}
-        </View>
+        </Box>
       ) : null}
       {c.refunded ? <Text weight="semibold" className="text-sm text-success">{`${pesoExact(c.refunded.amount)} goes back to your ${c.paidWith ?? 'payment method'}.`}</Text> : null}
       {c.decision ? <Text className="text-sm">{`Kadao's decision: ${c.decision.note}`}</Text> : null}
       <ErrorText>{error}</ErrorText>
       {c.status === 'in_person' ? <Button title="Yes, I got the money back" loading={busy} onPress={() => act(() => confirm({ claimId: c._id }))} /> : null}
       {canEscalate ? (escalating ? (
-        <View className="gap-2">
+        <Box className="gap-2">
           <Input placeholder="Tell Kadao what happened" value={note} onChangeText={setNote} maxLength={1000} multiline accessibilityLabel="Note for Kadao" />
           <Button title="Ask Kadao to decide" loading={busy} disabled={note.trim().length < 5} onPress={() => act(() => escalate({ claimId: c._id, note }))} />
           <Button title="Cancel" variant="ghost" onPress={() => setEscalating(false)} />
-        </View>
+        </Box>
       ) : (
         <Button title={c.status === 'in_person' ? 'I did not get it back' : 'Ask Kadao to decide'} variant="outline" onPress={() => setEscalating(true)} />
       )) : null}

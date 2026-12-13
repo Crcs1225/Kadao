@@ -4,7 +4,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { UserRoundPen } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, CalendarLegend, Card, EmptyState, ErrorText, Input, Label, Loading, MenuRow, MonthCalendar, Screen, TabHeader, Text, TextButton } from '@/components/ui';
 import { AccountPage, MenuGroup } from '@/features/account/account-page';
@@ -39,7 +39,7 @@ export function GuideHomeScreen() {
 
   return (
     <Screen header={<TabHeader title="My tours" />}>
-      <View className="gap-4 px-6 pb-10">
+      <Box className="gap-4 px-6 pb-10">
         {d === undefined ? <Loading /> : d === null ? (
           <Card className="gap-1">
             <Text weight="bold">Finish your guide sign-up</Text>
@@ -50,23 +50,23 @@ export function GuideHomeScreen() {
           <>
             <Card className="gap-2">
               <Text weight="extrabold" className="text-xl">{d.name}</Text>
-              <View className="flex-row flex-wrap gap-2">
+              <Box className="flex-row flex-wrap gap-2">
                 <Badge label={d.listed ? 'Shown to tourists' : 'Hidden from tourists'} tone={d.listed ? 'success' : 'neutral'} />
                 {d.status !== 'approved' ? <Badge label={d.status === 'pending' ? 'Waiting for Kadao' : d.status} tone="warning" /> : null}
-              </View>
+              </Box>
               {!d.certificateValid ? (
                 <Text className="text-sm text-danger">Your certificate is missing or expired, so tourists cannot book you. Add the renewed certificate on the Kadao website.</Text>
               ) : null}
-              <View className="mt-1 flex-row gap-3">
-                <View className="flex-1 rounded-2xl bg-cream p-3">
+              <Box className="mt-1 flex-row gap-3">
+                <Box className="flex-1 rounded-2xl bg-cream p-3">
                   <Text className="text-xs text-muted">This month</Text>
                   <Text weight="bold" className="text-lg">{peso(d.monthEarnings)}</Text>
-                </View>
-                <View className="flex-1 rounded-2xl bg-cream p-3">
+                </Box>
+                <Box className="flex-1 rounded-2xl bg-cream p-3">
                   <Text className="text-xs text-muted">Rating</Text>
                   <Text weight="bold" className="text-lg">{d.ratingCount ? `${d.rating.toFixed(1)} ★ (${d.ratingCount})` : 'No ratings yet'}</Text>
-                </View>
-              </View>
+                </Box>
+              </Box>
             </Card>
 
             <ErrorText>{error}</ErrorText>
@@ -74,48 +74,48 @@ export function GuideHomeScreen() {
             <Card className="gap-3">
               <Label>Requests</Label>
               {d.requests.length === 0 ? <Text className="text-sm text-muted">No requests right now.</Text> : d.requests.map((r) => (
-                <View key={r._id} className="gap-2 rounded-2xl bg-cream p-3">
+                <Box key={r._id} className="gap-2 rounded-2xl bg-cream p-3">
                   <Text weight="bold">{fmtDay(r.date)} · {clockLabel(r.startTime)}</Text>
                   <Text className="text-sm text-muted">{r.touristFirstName} · {r.groupSize} {r.groupSize === 1 ? 'person' : 'people'} · {requestLabel(r.request)} · {peso(r.quote.total)} cash</Text>
                   {r.answerBy ? <Text className="text-xs text-danger">Answer by {whenLabel(r.answerBy)}, or the request closes.</Text> : null}
                   {r.note ? <Text className="text-sm">“{r.note}”</Text> : null}
                   <Input placeholder="Your plan for the day (optional)" value={plans[r._id] ?? ''} onChangeText={(text) => setPlans((p) => ({ ...p, [r._id]: text }))} maxLength={500} multiline />
-                  <View className="flex-row gap-2">
+                  <Box className="flex-row gap-2">
                     <Button title="Accept" className="flex-1" loading={busy === `accept-${r._id}`}
                       onPress={() => void run(`accept-${r._id}`, () => respond({ guideBookingId: r._id as Id<'guideBookings'>, accept: true, itinerary: plans[r._id] ?? '' }))} />
                     <Button title="Decline" variant="outline" className="flex-1" loading={busy === `decline-${r._id}`}
                       onPress={() => void run(`decline-${r._id}`, () => respond({ guideBookingId: r._id as Id<'guideBookings'>, accept: false }))} />
-                  </View>
-                </View>
+                  </Box>
+                </Box>
               ))}
             </Card>
 
             <Card className="gap-3">
               <Label>Upcoming tours</Label>
               {d.upcoming.length === 0 ? <Text className="text-sm text-muted">No tours booked yet.</Text> : d.upcoming.map((r) => (
-                <View key={r._id} className="gap-2 rounded-2xl bg-cream p-3">
+                <Box key={r._id} className="gap-2 rounded-2xl bg-cream p-3">
                   <Text weight="bold">{fmtDay(r.date)} · {clockLabel(r.startTime)}{r.date < today ? ' · to close' : ''}</Text>
                   <Text className="text-sm text-muted">{r.touristFirstName} · {r.groupSize} {r.groupSize === 1 ? 'person' : 'people'} · {requestLabel(r.request)} · collect {peso(r.quote.total)} in cash</Text>
                   {r.itinerary ? <Text className="text-sm">Plan: {r.itinerary}</Text> : null}
                   {r.feeWaiting ? <Text className="text-xs text-danger">{"Waiting for the tourist to pay Kadao's fee. If they do not, the tour is cancelled and your day freed."}</Text> : null}
                   {r.canCancel ? (cancelling === r._id ? (
-                    <View className="gap-2">
+                    <Box className="gap-2">
                       <Input placeholder="Why you cancel (the tourist reads this)" accessibilityLabel="Why you cancel" value={reason} onChangeText={setReason} maxLength={300} multiline />
                       <Button title="Cancel this tour" variant="danger" disabled={reason.trim().length < 3} loading={busy === `cancel-${r._id}`}
                         onPress={() => void run(`cancel-${r._id}`, () => cancel({ guideBookingId: r._id as Id<'guideBookings'>, reason }))} />
                       <Text className="text-xs text-muted">The tourist is told at once and the day closes in your calendar.</Text>
                       <TextButton title="Keep the tour" tone="muted" onPress={() => setCancelling(null)} />
-                    </View>
+                    </Box>
                   ) : <TextButton title="I can't make this tour" tone="muted" onPress={() => { setReason(''); setCancelling(r._id); }} />) : null}
                   <Button title="Tour done, cash received" variant="outline" loading={busy === `done-${r._id}`}
                     onPress={() => void run(`done-${r._id}`, () => complete({ guideBookingId: r._id as Id<'guideBookings'> }))} />
-                </View>
+                </Box>
               ))}
             </Card>
 
           </>
         )}
-      </View>
+      </Box>
     </Screen>
   );
 }
@@ -136,7 +136,7 @@ export function GuideCalendarScreen() {
 
   return (
     <Screen header={<TabHeader title="Calendar" />}>
-      <View className="gap-4 px-6">
+      <Box className="gap-4 px-6">
         <Text className="text-sm text-muted">Tap a day to open or close it. Tourists can only request open days; booked days stay booked.</Text>
         <ErrorText>{error}</ErrorText>
         {d === undefined ? <Loading /> : d === null ? <EmptyState title="Finish your guide sign-up first" body="Add your certificate and profile on the Kadao website." /> : (
@@ -153,7 +153,7 @@ export function GuideCalendarScreen() {
             <CalendarLegend items={[{ look: 'open', label: 'Open' }, { look: 'booked', label: 'Booked' }, { look: 'off', label: 'Closed' }]} />
           </Card>
         )}
-      </View>
+      </Box>
     </Screen>
   );
 }
