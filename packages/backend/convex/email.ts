@@ -4,6 +4,7 @@ import { components } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { requireProfile, signedInProfile } from "./lib/auth";
+import { emailBody, sendCountedEmail } from "./lib/emailBudget";
 import { emailSettingsProblems } from "./lib/emailSettings";
 
 /**
@@ -26,23 +27,15 @@ export const emailEnabled = () => Boolean(env.RESEND_API_KEY) && emailSettingsPr
 /** Both kinds were checked: a sign-in email by the sign-up, an added one by its code. */
 const addressOf = (p: Doc<"profiles">) => p.alertEmail ?? (p.username.includes("@") ? p.username : null);
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const UPDATES: Partial<Record<Doc<"profiles">["activeRole"], string>> = {
   tourist: "/dashboard/updates", driver: "/driver/updates", guide: "/guide/updates", resort: "/resort/updates",
   restaurant: "/restaurant/updates", accountant: "/accountant/updates", admin: "/admin/updates", super_admin: "/admin/updates",
 };
 
-async function deliver(ctx: MutationCtx, to: string, subject: string, body: string, link?: { label: string; url: string }) {
-  const text = `${body}${link ? `\n\n${link.label}: ${link.url}` : ""}\n\nKadao`;
-  const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#1f2937;max-width:520px">
-<h1 style="font-size:20px">${escapeHtml(subject)}</h1><p>${escapeHtml(body)}</p>
-${link ? `<p><a href="${escapeHtml(link.url)}">${escapeHtml(link.label)}</a></p>` : ""}<p style="color:#6b7280;font-size:13px">Kadao</p></div>`;
-  await ctx.runMutation(components.resend.lib.sendEmail, {
-    options: { apiKey: env.RESEND_API_KEY ?? "", initialBackoffMs: 30_000, retryAttempts: 5, testMode: false },
-    from: env.AUTH_EMAIL_FROM ?? "Kadao <onboarding@resend.dev>",
-    to: [to], subject: subject.replace(/\s+/g, " ").slice(0, 150), html, text,
-  });
+async function deliver(ctx: MutationCtx, kind: "notice" | "code", to: string, subject: string, body: string, link?: { label: string; url: string }) {
+  const { text, html } = emailBody(subject, [body], link);
+  return await sendCountedEmail(ctx, { kind, to, subject, text, html });
 }
 
 /** Scheduled by addNotification, so a mail problem never undoes the booking it is about. */
@@ -55,7 +48,7 @@ export const send = internalMutation({
     const to = p && !p.deletedAt ? addressOf(p) : null;
     if (!n || !p || !to || RESERVED.test(to) || !emailEnabled()) return null;
     const site = (env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
-    await deliver(ctx, to, n.title, n.body, { label: "Open Kadao", url: `${site}${UPDATES[p.activeRole] ?? "/console"}` });
+    await deliver(ctx, "notice", to, n.title, n.body, { label: "Open Kadao", url: `${site}${UPDATES[p.activeRole] ?? "/console"}` });
     return null;
   },
 });
@@ -67,6 +60,8 @@ export const purgeSent = internalMutation({
   handler: async (ctx) => {
     await ctx.runMutation(components.resend.lib.cleanupOldEmails, { olderThan: 7 * DAY });
     await ctx.runMutation(components.resend.lib.cleanupAbandonedEmails, { olderThan: 7 * DAY });
+    const old = await ctx.db.query("emailLog").withIndex("by_at", (q) => q.lt("at", Date.now() - 7 * DAY)).take(500);
+    for (const row of old) await ctx.db.delete("emailLog", row._id);
     return null;
   },
 });
@@ -97,7 +92,7 @@ export const add = mutation({
     if (sent.codes >= MAX_CODES_PER_DAY) throw new ConvexError({ code: "alert_email_wait" });
     const code = String(crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000).padStart(6, "0");
     await ctx.db.patch("profiles", me._id, { alertEmailCheck: { email, code, expiresAt: now + CODE_MS, tries: 0, since: sent.since, codes: sent.codes + 1 } });
-    await deliver(ctx, email, "Your Kadao code", `${code} is your code to get Kadao notices at this address. It works for 15 minutes. If you did not ask for it, ignore this email.`);
+    await deliver(ctx, "code", email, "Your Kadao code", `${code} is your code to get Kadao notices at this address. It works for 15 minutes. If you did not ask for it, ignore this email.`);
     return null;
   },
 });

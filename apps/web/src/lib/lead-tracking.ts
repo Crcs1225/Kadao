@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { leadSource, NOT_A_SOURCE, type ContactChannel, type LeadListingKind, type LeadSource } from "@kadao/core";
+import { leadSource, NOT_A_SOURCE, SHARE_SOURCE, type ContactChannel, type LeadListingKind, type LeadSource } from "@kadao/core";
 import { useMutation } from "convex/react";
 import { useCallback, useEffect } from "react";
 
@@ -60,7 +60,7 @@ export function captureSource() {
   store.setItem(SOURCE_KEY, JSON.stringify({ ...from, at: Date.now() }));
 }
 
-function currentSource(): LeadSource | null {
+export function currentSource(): LeadSource | null {
   try {
     const saved = JSON.parse(storage()?.getItem(SOURCE_KEY) ?? "null") as (LeadSource & { at: number }) | null;
     if (!saved || typeof saved.source !== "string" || Date.now() - saved.at > SOURCE_DAYS * 86_400_000) return null;
@@ -111,4 +111,28 @@ export function useListingView(kind: LeadListingKind, listingId: string | undefi
     if (store?.getItem(key) === mark) return;
     void track({ kind, listingId, event: "view" }).then((ok) => { if (ok) store?.setItem(key, mark); });
   }, [kind, listingId, track]);
+}
+
+/**
+ * Count a visit from a shared link (G-01): `utm_source=tourist_share`, with the sharer's `ref` code when there is
+ * one. Once per browser, listing and day; the server checks the same.
+ */
+export function useShareVisit(kind: "resort" | "restaurant" | "guide", listingId: string | undefined) {
+  const visit = useMutation(api.shares.visit);
+  useEffect(() => {
+    if (!listingId) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("utm_source") !== SHARE_SOURCE) return;
+    const visitor = visitorId();
+    if (!visitor) return;
+    const store = storage();
+    const key = `kadao_shared:${listingId}`;
+    const mark = manilaToday();
+    if (store?.getItem(key) === mark) return;
+    void visit({
+      tenantSlug: TENANT, kind, listingId, visitor,
+      ...(params.get("ref") ? { ref: params.get("ref")!.slice(0, 20) } : {}),
+      ...(params.get("utm_medium") ? { medium: params.get("utm_medium")!.slice(0, 20) } : {}),
+    }).then(() => store?.setItem(key, mark), () => undefined);
+  }, [kind, listingId, visit]);
 }

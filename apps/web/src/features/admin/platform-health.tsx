@@ -12,6 +12,8 @@ import { btn, Pill } from "@/components/ui/console-ui";
 import { manilaToday } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
+import { EmailHealthCard } from "./email-health-card";
+
 type Health = FunctionReturnType<typeof api.admin.platformHealth>;
 type Check = Health["checks"][number];
 
@@ -100,6 +102,7 @@ export function PlatformHealth() {
         <DashboardMetric label="Needs attention" value={checks.filter(({ status }) => status !== "ready" && status !== "paused").length} />
         <DashboardMetric label="Paused" value={checks.filter(({ status }) => status === "paused").length} />
       </section>}
+      <EmailHealthCard canEdit />
       <ul className="grid gap-3 md:grid-cols-2">
         {[...checks, ...(endpoint ? [endpoint] : [])].map((check) => {
           const action = destinations[check.id];

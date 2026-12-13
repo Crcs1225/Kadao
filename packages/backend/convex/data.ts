@@ -104,6 +104,7 @@ const TABLES = {
       { name: "instagramUrl", label: "Instagram (free listing)", type: "optionalString" },
       { name: "websiteUrl", label: "Website (free listing)", type: "optionalString" },
       { name: "contactPhone", label: "Phone (free listing)", type: "optionalString" },
+      { name: "businessEmail", label: "Email for inquiries (free listing, private)", type: "optionalString" },
     ],
     defaults: { ownerId: null, rating: 0, ratingCount: 0, permit: null },
   },
@@ -149,6 +150,7 @@ const TABLES = {
       { name: "facebookUrl", label: "Facebook page (free listing)", type: "optionalString" },
       { name: "instagramUrl", label: "Instagram (free listing)", type: "optionalString" },
       { name: "websiteUrl", label: "Website (free listing)", type: "optionalString" },
+      { name: "businessEmail", label: "Email for inquiries (free listing, private)", type: "optionalString" },
     ],
     defaults: { ownerId: null, status: "pending", acceptsPreorders: false },
   },
@@ -440,6 +442,10 @@ async function checkRow(ctx: QueryCtx, table: EditableTable, tenantId: Id<"tenan
         invalid(field, channel === "phone" ? "a Philippine number such as 0917 123 4567" : channel === "website" ? "an https web address" : `a ${channel === "facebook" ? "facebook.com or m.me" : "instagram.com"} page link`);
       }
     }
+  }
+  if ((table === "resorts" || table === "restaurants") && typeof values.businessEmail === "string" && values.businessEmail.trim()
+    && (values.businessEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.businessEmail.trim()))) {
+    invalid("businessEmail", "an email address such as hello@example.com");
   }
   if (table === "resorts" && typeof values.fareDestinationSlug === "string") {
     const dest = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenantId).eq("slug", values.fareDestinationSlug as string)).first();

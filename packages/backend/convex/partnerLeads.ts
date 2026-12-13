@@ -17,11 +17,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** New requests a town takes in a day: a flood of fake ones cannot bury real ones for long. */
 const MAX_NEW_PER_DAY = 100;
 const KEEP_CLOSED_DAYS = 90;
+const KEEP_SPAM_DAYS = 30;
 const PH_MOBILE = /^(\+639|09)\d{9}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const leadKind = v.union(v.literal("driver"), v.literal("boat"), v.literal("guide"), v.literal("resort"), v.literal("restaurant"), v.literal("other"));
-const leadStatus = v.union(v.literal("new"), v.literal("contacted"), v.literal("invited"), v.literal("account_created"), v.literal("declined"));
+const leadStatus = v.union(v.literal("new"), v.literal("contacted"), v.literal("invited"), v.literal("account_created"), v.literal("declined"), v.literal("spam"));
 export const LEAD_LABEL = { driver: "Driver", boat: "Boat operator", guide: "Tour guide", resort: "Resort or stay", restaurant: "Restaurant", other: "Other business" } as const;
 
 const text = (s: string | undefined) => s?.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().replace(/\s+/g, " ") ?? "";
@@ -58,15 +59,19 @@ export const submit = mutation({
     // One open request per phone: sending again only says it is already with Kadao.
     const earlier = await ctx.db.query("partnerLeads").withIndex("by_tenantId_and_phone", (q) => q.eq("tenantId", tenant._id).eq("phone", phone)).order("desc").take(5);
     if (earlier.some((l) => l.status === "new" || l.status === "contacted")) return { ok: true as const, already: true };
+    // A phone or email an admin marked as spam goes straight to Spam, without telling the admins.
+    const sameEmail = email ? await ctx.db.query("partnerLeads").withIndex("by_tenantId_and_email", (q) => q.eq("tenantId", tenant._id).eq("email", email)).order("desc").take(5) : [];
+    const spam = [...earlier, ...sameEmail].some((l) => l.status === "spam");
     const now = Date.now();
     const today = await ctx.db.query("partnerLeads").withIndex("by_tenantId_and_submittedAt", (q) => q.eq("tenantId", tenant._id).gt("submittedAt", now - DAY_MS)).take(MAX_NEW_PER_DAY);
     if (today.length >= MAX_NEW_PER_DAY) throw new ConvexError({ code: "lead_limit" });
 
     const id = await ctx.db.insert("partnerLeads", {
       tenantId: tenant._id, kind: args.kind, name, phone, ...(email ? { email } : {}), ...(businessName ? { businessName } : {}),
-      message, status: "new", submittedAt: now,
+      message, status: spam ? "spam" : "new", submittedAt: now,
     });
     await audit(ctx, { tenantId: tenant._id, actorId: null, action: "lead.submitted", entity: "partnerLeads", entityId: id, detail: args.kind });
+    if (spam) return { ok: true as const, already: false };
     await notifyActiveRoles(ctx, tenant._id, ["admin", "super_admin"], `Access request: ${LEAD_LABEL[args.kind]}`, `${name}${businessName ? ` (${businessName})` : ""} wants to work with Kadao. Call them back from Access requests.`);
     return { ok: true as const, already: false };
   },
@@ -114,7 +119,7 @@ export const update = mutation({
   },
 });
 
-/** Daily: requests closed (invited, account made or declined) more than 90 days ago are deleted (privacy). */
+/** Daily: requests closed (invited, account made or declined) more than 90 days ago, and spam after 30 days, are deleted (privacy). */
 export const purgeClosed = internalMutation({
   args: {},
   returns: v.null(),
@@ -126,6 +131,10 @@ export const purgeClosed = internalMutation({
           q.eq("tenantId", tenant._id).eq("status", status).lt("submittedAt", before)).take(200);
         for (const lead of old) if ((lead.handledAt ?? lead.submittedAt) < before) await ctx.db.delete("partnerLeads", lead._id);
       }
+      const spamBefore = Date.now() - KEEP_SPAM_DAYS * DAY_MS;
+      const spam = await ctx.db.query("partnerLeads").withIndex("by_tenantId_and_status_and_submittedAt", (q) =>
+        q.eq("tenantId", tenant._id).eq("status", "spam").lt("submittedAt", spamBefore)).take(200);
+      for (const lead of spam) if ((lead.handledAt ?? lead.submittedAt) < spamBefore) await ctx.db.delete("partnerLeads", lead._id);
     }
     return null;
   },

@@ -50,7 +50,7 @@ export function listingContacts(listing: Listing): Partial<Record<ContactChannel
 /** Partners take inquiries and bookings on Kadao; free listings send tourists to their own socials. */
 export const isPartner = (listing: Listing) => listing.doc.ownerId !== null;
 
-async function findListing(ctx: QueryCtx, tenantId: Id<"tenants">, kind: "resort" | "restaurant", id: string): Promise<Listing | null> {
+export async function findListing(ctx: QueryCtx, tenantId: Id<"tenants">, kind: "resort" | "restaurant", id: string): Promise<Listing | null> {
   if (kind === "resort") {
     const rid = ctx.db.normalizeId("resorts", id);
     const doc = rid ? await ctx.db.get("resorts", rid) : null;

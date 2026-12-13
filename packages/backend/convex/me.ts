@@ -19,6 +19,7 @@ import { activeBookingForDriver, openOfferForDriver, takeDriverOffDuty } from ".
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { DEFAULT_TENANT } from "@kadao/core";
+import { leadFollowsInvite } from "./lib/leadInvites";
 
 
 /** A display name others may see: trimmed, single-spaced, no control characters, at most 40 characters. */
@@ -175,6 +176,7 @@ export const acceptInvite = mutation({
     await ctx.db.patch("accountInvites", inviteId, {
       status: "accepted", acceptedBy: profileId, grantedRole: !existing?.roles.includes(invite.role), email: undefined,
     });
+    await leadFollowsInvite(ctx, invite.leadId, "accepted");
     await audit(ctx, { tenantId: invite.tenantId, actorId: profileId, action: "user.invite_accepted", entity: "accountInvites", entityId: inviteId, detail: invite.role });
     return profileId;
   },
@@ -483,6 +485,8 @@ export const deleteAccount = mutation({
     for (const n of await ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(1000)) {
       await ctx.db.delete("notifications", n._id);
     }
+    // Their share code stops working (links they shared still open, credited to no one).
+    for (const c of await ctx.db.query("shareCodes").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(5)) await ctx.db.delete("shareCodes", c._id);
     // This phone gets no more alerts, and contact details copied onto bookings go too.
     for (const token of await ctx.db.query("pushTokens").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(100)) await ctx.db.delete("pushTokens", token._id);
     for (const s of await ctx.db.query("resortBookings").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).take(1000)) {

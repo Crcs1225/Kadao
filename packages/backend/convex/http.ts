@@ -2,6 +2,7 @@ import { httpRouter } from "convex/server";
 
 import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
+import { resend } from "./lib/emailBudget";
 import { verifyPrivateMedia } from "./lib/privateMedia";
 
 const http = httpRouter();
@@ -26,6 +27,13 @@ http.route({
       },
     });
   }),
+});
+
+/** Resend delivery reports (delivered, bounced, complained), checked with RESEND_WEBHOOK_SECRET. */
+http.route({
+  path: "/resend-webhook",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => await resend.handleResendEventWebhook(ctx, request)),
 });
 
 export default http;

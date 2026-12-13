@@ -55,6 +55,8 @@ export const get = query({
       canInquire: owner !== null,
       // Free listing (or its owner cannot answer): the place's own socials, reached through tracked links.
       contacts: owner === null ? listingContacts({ kind: "resort", doc: resort }) : null,
+      /** No owner on Kadao yet: tourists can ask Kadao to pass on an inquiry (listingInquiries). */
+      freeListing: resort.ownerId === null,
       rooms: await Promise.all(rooms.map(async (r) => ({ _id: r._id, name: r.name, nightlyRate: r.nightlyRate, capacity: r.capacity, units: r.units ?? 1, description: r.description ?? "", photos: (await Promise.all((r.photos ?? []).slice(0, 4).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null) }))),
     };
   },
