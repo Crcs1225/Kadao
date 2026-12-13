@@ -6,10 +6,10 @@ import { router } from 'expo-router';
 import { Bell, CalendarCheck, ClipboardList, Compass, Download, FileText, Handshake, Heart, HelpCircle, KeyRound, Languages, LogOut, Mail, MessageCircle, Trash2, UserRound, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import Constants from 'expo-constants';
-import { Linking, Share, View } from 'react-native';
+import { Linking, Share } from 'react-native';
 
 import { Avatar, Button, Chip, ConfirmDialog, enterStep, LargeTitleScreen, MenuGroup, MenuRow, MotionView, Text, useNotify } from '@/components/ui';
-import { Pressable } from '@/components/ui/gluestack';
+import { Box, Pressable } from '@/components/ui/gluestack';
 import { RoleSwitch } from '@/features/account/role-switch';
 import { useSession } from '@/lib/auth';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -61,26 +61,26 @@ export default function Profile() {
           onPress={() => router.push('/my-details')}
           className="data-[active=true]:scale-[0.97]">
           <LinearGradient colors={[...gradients.ride]} start={diagonal.start} end={diagonal.end} style={{ borderRadius: 28, padding: 20 }}>
-            <View className="flex-row items-center gap-4">
+            <Box className="flex-row items-center gap-4">
               <Avatar name={profile?.name ?? '?'} photoUrl={details?.photoUrl} size={64} />
-              <View className="min-w-0 flex-1">
+              <Box className="min-w-0 flex-1">
                 <Text weight="extrabold" numberOfLines={1} className="text-xl text-white">
                   {profile?.name}
                 </Text>
                 <Text numberOfLines={1} className="text-sm text-white/80">
                   {handle}
                 </Text>
-              </View>
-            </View>
-            <View className="mt-5 flex-row items-center justify-between rounded-field bg-white/15 px-4 py-3">
-              <View>
+              </Box>
+            </Box>
+            <Box className="mt-5 flex-row items-center justify-between rounded-field bg-white/15 px-4 py-3">
+              <Box>
                 <Text weight="semibold" className="text-xs uppercase tracking-wider text-white/75">
                   Kadao credit
                 </Text>
                 <Text weight="extrabold" className="text-2xl text-white">
                   {pesoExact(credit ?? 0)}
                 </Text>
-              </View>
+              </Box>
               <Button
                 title="Wallet"
                 variant="outline"
@@ -88,13 +88,13 @@ export default function Profile() {
                 textClassName="text-sm text-white"
                 onPress={() => router.push('/tourist/wallet')}
               />
-            </View>
+            </Box>
             <Text className="mt-2 text-xs text-white/70">From cancelled bookings and promos. Used for booking fees.</Text>
           </LinearGradient>
         </Pressable>
       </MotionView>
 
-      <View className="mt-6 gap-6 px-6">
+      <Box className="mt-6 gap-6 px-6">
         <MotionView entering={enterStep(2)}>
           <MenuGroup title="Travel">
             <MenuRow
@@ -128,11 +128,11 @@ export default function Profile() {
         </MotionView>
         <MotionView entering={enterStep(4)}>
           <MenuGroup title="Language">
-            <View className="flex-row items-center gap-3 px-4 py-3">
+            <Box className="flex-row items-center gap-3 px-4 py-3">
               <Languages size={20} color={colors.muted} />
               <Chip label="English" selected={lang === 'en'} onPress={() => setLang('en')} />
               <Chip label="Filipino" selected={lang === 'fil'} onPress={() => setLang('fil')} />
-            </View>
+            </Box>
           </MenuGroup>
         </MotionView>
         <MotionView entering={enterStep(4)}>
@@ -155,7 +155,7 @@ export default function Profile() {
           />
         </MotionView>
         <Text className="text-center text-xs text-faint">{`Kadao ${Constants.expoConfig?.version ?? ''}`}</Text>
-      </View>
+      </Box>
 
       <ConfirmDialog
         open={confirmLogout}

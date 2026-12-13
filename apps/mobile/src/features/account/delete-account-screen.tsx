@@ -3,7 +3,8 @@ import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Card, ErrorText, Header, Input, Screen, Text } from '@/components/ui';
 import { useSession } from '@/lib/auth';
@@ -33,7 +34,7 @@ export function DeleteAccountScreen() {
 
   return (
     <Screen header={<Header title="Delete account" />}>
-      <View className="gap-4 px-6">
+      <Box className="gap-4 px-6">
         <Card className="gap-2">
           <Text className="text-sm">
             Your name, mobile, photo, address, emergency contact, favorites and notifications are erased and you are signed out.
@@ -41,21 +42,21 @@ export function DeleteAccountScreen() {
           </Text>
         </Card>
         {check === undefined ? <ActivityIndicator color={colors.primary} /> : check.blocker ? (
-          <View className="gap-3">
+          <Box className="gap-3">
             <Text className="text-sm">{messageForCode(check.blocker)}</Text>
             {check.blocker === 'account_has_credit' ? <Button title="Go to wallet and cash-out" variant="outline" onPress={() => router.push('/tourist/wallet')} /> : null}
-          </View>
+          </Box>
         ) : (
-          <View className="gap-3">
+          <Box className="gap-3">
             {check.credit > 0 ? <Text className="text-sm text-danger">You lose your {pesoExact(check.credit)} of promo credit.</Text> : null}
             <Text weight="semibold" className="text-sm">Type DELETE to confirm. This cannot be undone.</Text>
             <Input value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} accessibilityLabel="Type DELETE to confirm" />
             <ErrorText>{error}</ErrorText>
             <Button title="Delete my account" variant="danger" loading={busy} disabled={typed.trim() !== 'DELETE'} onPress={() => void submit()} />
             <Button title="Keep my account" variant="ghost" disabled={busy} onPress={() => router.back()} />
-          </View>
+          </Box>
         )}
-      </View>
+      </Box>
     </Screen>
   );
 }

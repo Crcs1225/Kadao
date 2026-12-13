@@ -2,7 +2,8 @@ import { colors } from '@kadao/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Cloud, CloudDrizzle, CloudLightning, CloudRain, CloudSun, Sun, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { GlassCard, Icon, Text } from '@/components/ui';
 import { useT } from '@/lib/i18n';
@@ -58,32 +59,32 @@ export function WeatherCard({ lat, lng, town }: { lat: number; lng: number; town
   const fg = s.light ? 'text-white' : 'text-ink';
   return (
     <LinearGradient colors={s.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, overflow: 'hidden' }}>
-      <View className="flex-row items-center gap-4 p-5 pb-3">
+      <Box className="flex-row items-center gap-4 p-5 pb-3">
         <Icon as={s.Glyph} className={`h-12 w-12 ${fg}`} />
-        <View className="flex-1">
+        <Box className="flex-1">
           <Text weight="semibold" className={`text-xs uppercase tracking-widest ${s.light ? 'text-white/80' : 'text-muted'}`}>{t('{town} now', { town })}</Text>
           <Text weight="bold" className={`text-base ${fg}`}>
             {t(s.label)}
           </Text>
-        </View>
+        </Box>
         <Text weight="extrabold" className={`text-5xl tracking-tighter ${fg}`}>{`${w.temp}°`}</Text>
-      </View>
-      <View className="px-3 pb-3">
+      </Box>
+      <Box className="px-3 pb-3">
         <GlassCard tone="clear" intensity={25} className="rounded-field">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1 px-2 py-2">
             {w.hours.map((h) => {
               const hs = sky(h.code);
               return (
-                <View key={h.time} className="w-14 items-center gap-1 py-1">
+                <Box key={h.time} className="w-14 items-center gap-1 py-1">
                   <Text className={`text-[11px] ${s.light ? 'text-white/80' : 'text-muted'}`}>{h.time}</Text>
                   <Icon as={hs.Glyph} size="md" className={fg} />
                   <Text weight="bold" className={`text-sm ${fg}`}>{`${h.temp}°`}</Text>
-                </View>
+                </Box>
               );
             })}
           </ScrollView>
         </GlassCard>
-      </View>
+      </Box>
     </LinearGradient>
   );
 }

@@ -5,7 +5,7 @@ import type { FunctionReturnType } from 'convex/server';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Utensils } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Chip, ConfirmDialog, Header, InfoNote, Input, Label, LoadingState, Screen, SectionCard } from '@/components/ui';
 
@@ -56,14 +56,14 @@ function EditDish({ item, initialCategory, onClose }: { item?: Item; initialCate
       <Label>Servings (optional)</Label>
       <Input accessibilityLabel="Servings" keyboardType="number-pad" value={serves} onChangeText={setServes} />
       <Label>Category</Label>
-      <View className="flex-row flex-wrap gap-2">
+      <Box className="flex-row flex-wrap gap-2">
         {MENU_CATEGORIES.map((name) => <Chip key={name} label={name} selected={category === name} onPress={() => setCategory(name)} />)}
-      </View>
+      </Box>
       <Label>Availability</Label>
-      <View className="flex-row flex-wrap gap-2">
+      <Box className="flex-row flex-wrap gap-2">
         <Chip label="Available" selected={available} onPress={() => setAvailable(true)} />
         <Chip label="Unavailable" selected={!available} onPress={() => setAvailable(false)} />
-      </View>
+      </Box>
       {error ? <InfoNote tone="error">{error}</InfoNote> : null}
       <Button title="Save dish" loading={busy === 'save'} disabled={busy !== null || !valid} onPress={() => void run('save', async () => {
         await save({ ...fields, itemId: item?._id });

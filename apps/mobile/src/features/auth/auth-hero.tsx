@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronLeft, type LucideIcon } from 'lucide-react-native';
 import { useEffect, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -48,7 +48,7 @@ function AuthHero({ eyebrow, title, subtitle, back }: {
   back?: boolean;
 }) {
   return (
-    <View>
+    <Box>
       <MotionView entering={enterStep(0)} className="flex-row items-center gap-3 px-6 pb-5 pt-4">
         {back ? (
           <Pressable
@@ -72,7 +72,7 @@ function AuthHero({ eyebrow, title, subtitle, back }: {
         </Text>
         {subtitle ? <Text className="mt-2 text-base leading-6 text-muted">{subtitle}</Text> : null}
       </MotionView>
-    </View>
+    </Box>
   );
 }
 
@@ -96,32 +96,32 @@ export function AuthLayout({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <View className="flex-1 bg-cream">
+    <Box className="flex-1 bg-cream">
       {signIn ? <StatusBar style="dark" /> : null}
-      <View pointerEvents="none" className="absolute left-0 right-0 top-0 h-[360px]">
+      <Box pointerEvents="none" className="absolute left-0 right-0 top-0 h-[360px]">
         {signIn ? (
           <>
             <BrandBloom side="left" color={colors.primarySoft} />
             <BrandBloom side="right" color={colors.pink} />
           </>
         ) : <LinearGradient colors={[colors.primarySoft, colors.cream]} style={{ flex: 1 }} />}
-      </View>
+      </Box>
       <KeyboardAvoidingView className="flex-1 overflow-hidden" style={{ marginTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: footer ? 16 : Math.max(insets.bottom, 24) }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View className="w-full max-w-[540px] flex-1 self-center">
+          <Box className="w-full max-w-[540px] flex-1 self-center">
             <AuthHero eyebrow={eyebrow} title={title} subtitle={subtitle} back={back} />
             <MotionView entering={enterStep(2)} className="flex-1 px-6 pt-6">
               {children}
             </MotionView>
-          </View>
+          </Box>
         </ScrollView>
         {footer ? (
-          <View className="border-t border-line bg-cream" style={{ paddingBottom: Math.max(insets.bottom, 20) }}>
-            <View className="w-full max-w-[540px] self-center px-6 pt-3">{footer}</View>
-          </View>
+          <Box className="border-t border-line bg-cream" style={{ paddingBottom: Math.max(insets.bottom, 20) }}>
+            <Box className="w-full max-w-[540px] self-center px-6 pt-3">{footer}</Box>
+          </Box>
         ) : null}
       </KeyboardAvoidingView>
-    </View>
+    </Box>
   );
 }
 

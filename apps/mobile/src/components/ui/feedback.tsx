@@ -1,11 +1,11 @@
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+
 
 import { cn } from '@/lib/cn';
 
 import { Button } from './controls';
-import {
+import { Box,
   Alert,
   AlertDialog,
   AlertDialogBackdrop,
@@ -43,18 +43,18 @@ export function InfoNote({ children, tone = 'info', className }: { children: Rea
 /** Placeholder cards while a list loads (gluestack Skeleton). `variant="media"` adds a photo square. */
 export function ListSkeleton({ count = 3, variant = 'card' }: { count?: number; variant?: 'card' | 'media' }) {
   return (
-    <View className="gap-4" accessibilityLabel="Loading" accessibilityRole="progressbar">
+    <Box className="gap-4" accessibilityLabel="Loading" accessibilityRole="progressbar">
       {Array.from({ length: count }).map((_, i) => (
-        <View key={i} className="flex-row gap-4 rounded-card border border-line bg-white p-5">
+        <Box key={i} className="flex-row gap-4 rounded-card border border-line bg-white p-5">
           {variant === 'media' ? <Skeleton className="h-20 w-20 rounded-input" /> : null}
-          <View className="flex-1 gap-2.5">
+          <Box className="flex-1 gap-2.5">
             <Skeleton className="h-4 w-3/5 rounded-full" />
             <Skeleton className="h-3 w-full rounded-full" />
             <Skeleton className="h-3 w-4/5 rounded-full" />
-          </View>
-        </View>
+          </Box>
+        </Box>
       ))}
-    </View>
+    </Box>
   );
 }
 
@@ -85,7 +85,7 @@ export function ConfirmDialog({
       <AlertDialogBackdrop />
       <AlertDialogContent>
         {icon ? (
-          <View className={cn('h-14 w-14 items-center justify-center rounded-full', tone === 'danger' ? 'bg-danger-soft' : 'bg-primary-soft')}>{icon}</View>
+          <Box className={cn('h-14 w-14 items-center justify-center rounded-full', tone === 'danger' ? 'bg-danger-soft' : 'bg-primary-soft')}>{icon}</Box>
         ) : null}
         <Text weight="extrabold" className="text-xl">
           {title}
@@ -111,10 +111,10 @@ export function useNotify() {
       render: ({ id }) => (
         <Toast nativeID={`toast-${id}`} action={action}>
           <GIcon as={Icon} size="lg" className={iconClass} />
-          <View className="flex-1">
+          <Box className="flex-1">
             <ToastTitle>{title}</ToastTitle>
             {description ? <ToastDescription>{description}</ToastDescription> : null}
-          </View>
+          </Box>
         </Toast>
       ),
     });

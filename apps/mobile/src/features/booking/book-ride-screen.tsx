@@ -6,7 +6,8 @@ import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { CircleDot, Map as MapIcon, MapPin } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 
 import { Button, Card, Chip, DayPicker, Header, Input, Label, Screen, SearchBar, SelectRow, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -123,87 +124,87 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
     <Screen
       header={<Header title={t("Book a private ride")} />}
       footer={
-        <View className="gap-2">
+        <Box className="gap-2">
           {error ?? unavailable ? <Text className="text-sm text-danger">{error ?? unavailable}</Text> : null}
           {priced && timeProblem ? <Text className="text-sm text-muted">{timeProblem}</Text> : null}
           <Button title={priced ? t('Book · {amount}', { amount: pesoExact(priced.total) }) : needsDropoff ? t('Choose where to') : t('Choose the pickup')} disabled={!ready} loading={submitting} onPress={() => void book()} />
-        </View>
+        </Box>
       }>
-      <View className="gap-6 px-6">
+      <Box className="gap-6 px-6">
         <Text className="text-sm text-muted">{t("A driver and vehicle for you only, at Kadao's set price. Pay online before the ride; your driver takes no other passengers.")}</Text>
         {route ? (
           <Card className="gap-1 bg-primary-soft">
-            <View className="flex-row items-center gap-2"><MapIcon size={16} color={colors.primary} /><Text weight="bold">{t('Suggested route')}: {route.name}</Text></View>
+            <Box className="flex-row items-center gap-2"><MapIcon size={16} color={colors.primary} /><Text weight="bold">{t('Suggested route')}: {route.name}</Text></Box>
             <Text className="text-sm">{route.stopNames.join(' → ')}</Text>
             <Text className="text-xs text-muted">{t('Your driver gets these stops. You can change them with the driver on the day.')}</Text>
           </Card>
         ) : null}
 
-        <View>
+        <Box>
           <Label className="mb-3">{t("Vehicle")}</Label>
-          <View className="flex-row flex-wrap gap-2">
+          <Box className="flex-row flex-wrap gap-2">
             {VEHICLE_TYPES.map((type) => {
               const enabled = card?.vehicles[type].enabled ?? type === 'tricycle';
               return <Chip key={type} label={enabled ? t(VEHICLE_LABEL[type]) : `${t(VEHICLE_LABEL[type])} · ${t('Soon')}`} selected={vehicle === type} disabled={!enabled} onPress={() => setVehicle(type)} />;
             })}
-          </View>
-        </View>
+          </Box>
+        </Box>
 
-        <View>
+        <Box>
           <Label className="mb-3">{t("Trip")}</Label>
-          <View className="flex-row flex-wrap gap-2">
+          <Box className="flex-row flex-wrap gap-2">
             {TRIPS.map(({ value }) => <Chip key={value} label={t(TRIP_LABEL[value])} selected={trip === value} onPress={() => { setTrip(value); if (value === 'half_day' || value === 'whole_day') setPicking('from'); }} />)}
-          </View>
+          </Box>
           <Text className="mt-2 text-xs text-muted">{t(TRIPS.find((x) => x.value === trip)!.hint)}</Text>
-        </View>
+        </Box>
 
         <Card className="gap-3">
           <PlaceRow icon={<CircleDot size={18} color={colors.primary} />} label={from?.name ?? t('Pickup')} active={picking === 'from'} onPress={() => setPicking('from')} />
           {needsDropoff ? <PlaceRow icon={<MapPin size={18} color={colors.danger} />} label={to?.name ?? t('Where to?')} muted={!to} active={picking === 'to'} onPress={() => setPicking('to')} /> : null}
         </Card>
 
-        <View>
+        <Box>
           <Label className="mb-3">{picking === 'from' || !needsDropoff ? t('Choose the pickup') : t('Choose where to')}</Label>
           {!places ? <ActivityIndicator color={colors.primary} /> : (
-            <View className="gap-2">
+            <Box className="gap-2">
               <SearchBar placeholder={t('Search places')} value={placeQuery} onChangeText={setPlaceQuery} />
               {places.filter((p) => p.name.toLowerCase().includes(placeQuery.trim().toLowerCase())).map((p) => (
                 <SelectRow key={p.id} title={p.name} selected={(picking === 'from' || !needsDropoff ? fromId : toId) === p.id} onPress={() => { (picking === 'from' || !needsDropoff ? setFrom : setTo)(p.id); setPlaceQuery(''); }} />
               ))}
-            </View>
+            </Box>
           )}
-        </View>
+        </Box>
 
-        <View>
+        <Box>
           <Label className="mb-3">{t("Pickup day")}</Label>
           <DayPicker days={days.map(dateOf)} value={dateOf(day)} onChange={(date) => setDay(days.find((d) => dateOf(d) === date) ?? 0)} />
-        </View>
+        </Box>
 
-        <View>
+        <Box>
           <Label className="mb-3">{t("Pickup time")}</Label>
-          <View className="flex-row flex-wrap gap-2">
+          <Box className="flex-row flex-wrap gap-2">
             {HOURS.map((h) => <Chip key={h} label={hourLabel(h)} selected={hour === h} disabled={manilaAt(day, h, openedAt) < openedAt + minLead * 60_000} onPress={() => setHour(h)} />)}
-          </View>
-        </View>
+          </Box>
+        </Box>
 
         {trip === 'two_way' ? (
-          <View>
+          <Box>
             <Label className="mb-3">{t("Way back")}</Label>
-            <View className="flex-row flex-wrap gap-2">
+            <Box className="flex-row flex-wrap gap-2">
               {HOURS.filter((h) => hour === null || h > hour).map((h) => <Chip key={h} label={hourLabel(h)} selected={returnHour === h} onPress={() => setReturnHour(h)} />)}
-            </View>
-          </View>
+            </Box>
+          </Box>
         ) : null}
 
         {pastDrivers && pastDrivers.length > 0 ? (
-          <View>
+          <Box>
             <Label className="mb-3">{t("Driver")}</Label>
-            <View className="flex-row flex-wrap gap-2">
+            <Box className="flex-row flex-wrap gap-2">
               <Chip label={t("Any available")} selected={!requested} onPress={() => setAskFor(null)} />
               {pastDrivers.map((d) => <Chip key={d.driverId} label={d.name} selected={requested?.driverId === d.driverId} onPress={() => setAskFor(d.driverId)} />)}
-            </View>
+            </Box>
             <Text className="mt-2 text-xs text-muted">{requested ? t("{name} is asked first. If they can't make it, the next available driver takes your ride.", { name: requested.name }) : t('You can ask for a driver you rode with before.')}</Text>
-          </View>
+          </Box>
         ) : null}
 
         {needsPhone ? (
@@ -222,7 +223,7 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
             {trip === 'two_way' && priced.terms.waitingFreeMinutes ? <Text className="mt-2 text-xs text-muted">{t('The driver waits up to {minutes} min free.', { minutes: priced.terms.waitingFreeMinutes })}</Text> : null}
           </Card>
         ) : null}
-      </View>
+      </Box>
     </Screen>
   );
 }

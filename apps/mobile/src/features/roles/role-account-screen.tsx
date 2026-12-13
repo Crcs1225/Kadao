@@ -8,7 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { FileText, Globe, HelpCircle, KeyRound, LogOut, MessageCircle, Repeat, UserRound, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Avatar, Button, ConfirmDialog, enterStep, InfoNote, LargeTitleScreen, MenuGroup, MenuRow, MotionView, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
@@ -46,23 +47,23 @@ export function RoleAccountScreen({ extra, webPath, beforeSignOut, onDuty, signO
   return (
     <LargeTitleScreen title="Account">
       <MotionView entering={enterStep(0)} className="px-6 pt-2">
-        <View className="overflow-hidden rounded-card-lg bg-primary">
+        <Box className="overflow-hidden rounded-card-lg bg-primary">
           <Image source={require('../../../assets/images/bolinao-coast.webp')} style={StyleSheet.absoluteFill} contentFit="cover" />
           <LinearGradient colors={['rgba(11,35,72,0.92)', 'rgba(11,35,72,0.48)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingHorizontal: 20, paddingVertical: 24 }}>
-            <View className="flex-row items-center gap-4">
+            <Box className="flex-row items-center gap-4">
               <Avatar name={profile?.name ?? '?'} photoUrl={details?.photoUrl} size={60} />
-              <View className="min-w-0 flex-1">
+              <Box className="min-w-0 flex-1">
                 <Text weight="extrabold" numberOfLines={1} className="text-xl text-white">
                   {profile?.name}
                 </Text>
                 <Text className="text-sm text-white/80">{`${ROLE_LABEL[profile?.activeRole ?? ''] ?? ''} · @${profile?.username ?? ''}`}</Text>
-              </View>
-            </View>
+              </Box>
+            </Box>
           </LinearGradient>
-        </View>
+        </Box>
       </MotionView>
 
-      <View className="mt-6 gap-6 px-6">
+      <Box className="mt-6 gap-6 px-6">
         {extra}
         {others.length ? (
           <MotionView entering={enterStep(1)}>
@@ -103,7 +104,7 @@ export function RoleAccountScreen({ extra, webPath, beforeSignOut, onDuty, signO
           <Button title={onDuty ? "Go off duty and log out" : "Log out"} variant="outline" disabled={signOutDisabled || leaving} icon={<LogOut size={18} color={colors.danger} />} textClassName="text-danger" onPress={() => setConfirm(true)} />
         </MotionView>
         <Text className="text-center text-xs text-faint">{`Kadao ${Constants.expoConfig?.version ?? ''}`}</Text>
-      </View>
+      </Box>
 
       <ConfirmDialog
         open={confirm}

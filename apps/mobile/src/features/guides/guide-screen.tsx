@@ -6,7 +6,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Star } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, CalendarLegend, Card, Chip, EmptyState, ErrorText, Header, Input, Label, Loading, MonthCalendar, Screen, Stepper, Text, TimePicker } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -20,14 +20,14 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
   if (g === null) return <Screen header={<Header title="Guide" />}><EmptyState title="This guide is not available" body="They may be paused or their certificate is being renewed." /></Screen>;
   return (
     <Screen header={<Header title={g.name} />}>
-      <View className="gap-4 px-6">
+      <Box className="gap-4 px-6">
         <Card className="gap-2">
           <Text className="text-xs text-success">LGU-certified · until {g.certificate?.expiresOn}</Text>
           {g.ratingCount > 0 ? (
-            <View className="flex-row items-center gap-1">
+            <Box className="flex-row items-center gap-1">
               <Star size={14} color={colors.star} fill={colors.star} />
               <Text className="text-xs text-muted">{g.rating.toFixed(1)} ({g.ratingCount})</Text>
-            </View>
+            </Box>
           ) : null}
           <Text className="text-sm">{g.bio}</Text>
           {g.specialties.length ? <Text className="text-xs text-primary">{g.specialties.join(' · ')}</Text> : null}
@@ -50,7 +50,7 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
             {r.reply ? <Text className="text-xs text-muted">{g.name.split(' ')[0]}: {r.reply}</Text> : null}
           </Card>
         ))}
-      </View>
+      </Box>
     </Screen>
   );
 }
@@ -79,28 +79,28 @@ function RequestForm({ guideId, name, rates, freeDates }: { guideId: Id<'guides'
       <MonthCalendar min={freeDates[0]!} max={freeDates.at(-1)!} start={date} onPress={setDate} mark={(day) => (freeDates.includes(day) ? { look: 'open', note: 'open' } : { off: true })} />
       <CalendarLegend items={[{ look: 'open', label: `Days ${name.split(' ')[0]} can guide` }]} />
       <TimePicker value={startTime} onChange={setStartTime} />
-      <View className="flex-row items-center justify-between">
+      <Box className="flex-row items-center justify-between">
         <Text weight="semibold">People</Text>
         <Stepper label="people" value={size} min={1} max={20} onChange={setSize} />
-      </View>
-      <View className="flex-row flex-wrap gap-2">
+      </Box>
+      <Box className="flex-row flex-wrap gap-2">
         <Chip label="By the hour" selected={kind === 'hourly'} onPress={() => setKind('hourly')} />
         {rates.fullDayPackage !== null ? <Chip label="Full-day package" selected={kind === 'fullDay'} onPress={() => setKind('fullDay')} /> : null}
-      </View>
+      </Box>
       {kind === 'hourly' ? (
-        <View className="gap-2">
-          <View className="flex-row flex-wrap gap-2">{[2, 3, 4, 5, 6, 8].map((h) => <Chip key={h} label={`${h} h`} selected={hours === h} onPress={() => setHours(h)} />)}</View>
+        <Box className="gap-2">
+          <Box className="flex-row flex-wrap gap-2">{[2, 3, 4, 5, 6, 8].map((h) => <Chip key={h} label={`${h} h`} selected={hours === h} onPress={() => setHours(h)} />)}</Box>
           {rates.photoAddOn !== null ? <Chip label={`Photographer add-on (${pesoExact(rates.photoAddOn)})`} selected={photoAddOn} onPress={() => setPhotoAddOn(!photoAddOn)} /> : null}
-        </View>
+        </Box>
       ) : null}
       <Input placeholder="Note for the guide (optional)" value={note} onChangeText={setNote} maxLength={300} multiline accessibilityLabel="Note for the guide" />
       {preview ? (
-        <View className="gap-1 rounded-xl bg-cream p-3">
+        <Box className="gap-1 rounded-xl bg-cream p-3">
           {preview.lines.map((l) => (
-            <View key={l.label} className="flex-row justify-between"><Text className="text-sm text-muted">{l.label}</Text><Text weight="semibold" className="text-sm">{pesoExact(l.amount)}</Text></View>
+            <Box key={l.label} className="flex-row justify-between"><Text className="text-sm text-muted">{l.label}</Text><Text weight="semibold" className="text-sm">{pesoExact(l.amount)}</Text></Box>
           ))}
-          <View className="flex-row justify-between border-t border-line pt-1"><Text weight="bold" className="text-sm">Total · cash to the guide</Text><Text weight="bold" className="text-sm text-primary">{pesoExact(preview.total)}</Text></View>
-        </View>
+          <Box className="flex-row justify-between border-t border-line pt-1"><Text weight="bold" className="text-sm">Total · cash to the guide</Text><Text weight="bold" className="text-sm text-primary">{pesoExact(preview.total)}</Text></Box>
+        </Box>
       ) : null}
       <ErrorText>{error}</ErrorText>
       <Button title="Send request" loading={busy} disabled={!ready} onPress={() => {

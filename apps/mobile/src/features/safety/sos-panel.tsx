@@ -1,7 +1,8 @@
 import { colors } from '@kadao/ui';
 import { MessageSquare, Phone, Share2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, Card, ErrorText, Text } from '@/components/ui';
 import type { Contact } from '@/features/offline/kit';
@@ -35,7 +36,7 @@ export function SosPanel({ owner, trip, contact, numbers }: { owner: string | nu
 
   return (
     <>
-      <View className="mt-6 gap-3 px-6">
+      <Box className="mt-6 gap-3 px-6">
         <Button title={t('SOS · share my location')} variant="danger" icon={<Share2 size={18} color={colors.white} />} loading={busy === 'share'} onPress={() => void go('share', () => shareSos(owner, trip))} />
         {contact ? (
           <Button title={t('SOS · text {name}', { name: contact.name })} variant="outline" icon={<MessageSquare size={18} color={colors.ink} />} loading={busy === 'text'} onPress={() => void go('text', () => textSos(owner, trip, contact.phone))} />
@@ -46,17 +47,17 @@ export function SosPanel({ owner, trip, contact, numbers }: { owner: string | nu
           <Text accessibilityRole="alert" className="rounded-2xl bg-success-soft p-3 text-sm">{t('Kadao was told and will call you.')}</Text>
         ) : null}
         <ErrorText>{error}</ErrorText>
-      </View>
-      <View className="mt-6 gap-3 px-6">
+      </Box>
+      <Box className="mt-6 gap-3 px-6">
         {numbers.map((n) => (
           <Card key={n.label} className="flex-row items-center gap-4">
-            <View className="flex-1">
+            <Box className="flex-1">
               <Text weight="bold">{n.label}</Text>
-              <View className="mt-1 flex-row items-center gap-2">
+              <Box className="mt-1 flex-row items-center gap-2">
                 <Text className="text-sm text-muted">{n.number}</Text>
                 {!n.verified ? <Badge label={t('To verify')} tone="warning" /> : null}
-              </View>
-            </View>
+              </Box>
+            </Box>
             {n.verified ? (
               <Pressable
                 accessibilityLabel={`Call ${n.label}`}
@@ -67,7 +68,7 @@ export function SosPanel({ owner, trip, contact, numbers }: { owner: string | nu
             ) : null}
           </Card>
         ))}
-      </View>
+      </Box>
     </>
   );
 }

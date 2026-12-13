@@ -10,14 +10,16 @@ import { useProfile } from '@/lib/session';
  * account or a profile that is not linked yet → the entry gate, which knows what to show.
  * The server still checks every call; this only keeps people out of screens that cannot work.
  */
-export function RoleGate({ role, children }: { role: 'tourist' | 'driver' | 'guide' | 'resort' | 'restaurant'; children: ReactNode }) {
+export function RoleGate({ role, children }: { role: 'tourist' | 'driver' | 'guide' | 'resort' | 'restaurant' | 'admin'; children: ReactNode }) {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const profile = useProfile();
   if (!isLoading && !isAuthenticated) return <Redirect href="/sign-in" />;
   if (isLoading || profile === undefined) {
     return <StartScreen />;
   }
-  if (profile === null || profile.suspended || profile.activeRole !== role) return <Redirect href="/" />;
+  if (profile === null || profile.suspended) return <Redirect href="/" />;
+  const allowed = profile.activeRole === role || (role === 'admin' && profile.activeRole === 'super_admin');
+  if (!allowed) return <Redirect href="/" />;
   if (profile.onboardingPending) return <Redirect href="/account-setup" />;
   return children;
 }

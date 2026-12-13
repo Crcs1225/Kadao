@@ -5,7 +5,8 @@ import { useAction, useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, Card, Chip, EmptyState, ErrorText, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -19,7 +20,7 @@ export function MyStaysScreen() {
   const { results, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
   return (
     <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(15) : undefined} header={<Header title="My stays" />}>
-      <View className="gap-4 px-6">
+      <Box className="gap-4 px-6">
         {status === 'LoadingFirstPage' ? <Loading /> : null}
         {status !== 'LoadingFirstPage' && results.length === 0 ? (
           <EmptyState title="No stays yet" body="Request a room at a resort, hotel or transient. The place confirms, then you pay the deposit here." />
@@ -27,7 +28,7 @@ export function MyStaysScreen() {
         {results.map((s) => <StayCard key={s._id} s={s} />)}
         {status === 'CanLoadMore' ? <Button title="Show older stays" variant="outline" onPress={() => loadMore(15)} /> : null}
         <Button title="Find a stay" variant="ghost" onPress={() => router.push('/tourist/resorts')} />
-      </View>
+      </Box>
     </Screen>
   );
 }
@@ -39,10 +40,10 @@ function StayCard({ s }: { s: Stay }) {
   const label = done ? 'Completed' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
   return (
     <Card className="gap-2">
-      <View className="flex-row items-center justify-between gap-2">
+      <Box className="flex-row items-center justify-between gap-2">
         <Text weight="bold" className="flex-1 text-base">{s.resortName}</Text>
         <Badge label={label} tone={s.status === 'confirmed' ? 'success' : s.status === 'requested' ? 'warning' : 'neutral'} />
-      </View>
+      </Box>
       <Text className="text-sm text-muted">
         {s.roomName ?? 'General inquiry'}
         {s.roomName ? ` · ${s.checkIn} to ${s.checkOut}` : ''}
@@ -97,11 +98,11 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<'resortBookings'>; 
     );
   }
   return (
-    <View className="gap-2">
+    <Box className="gap-2">
       {refund?.status === 'rejected' ? <Text className="rounded-xl bg-cream p-3 text-sm">Refund not approved: {refund.note ?? ''} The stay is still booked.</Text> : null}
       {canAsk && refund?.status !== 'rejected' ? (
         open ? (
-          <View className="gap-2">
+          <Box className="gap-2">
             <Input placeholder="Why do you need to cancel? (10+ characters)" value={reason} onChangeText={setReason} maxLength={500} multiline accessibilityLabel="Reason" />
             <Text className="text-xs text-muted">{"Kadao checks with the place first. If approved, the stay is cancelled and all or part of what you paid goes back to how you paid, depending on the place's policy."}</Text>
             <Button
@@ -118,12 +119,12 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<'resortBookings'>; 
             />
             <Button title="Back" variant="ghost" onPress={() => setOpen(false)} />
             <ErrorText>{error}</ErrorText>
-          </View>
+          </Box>
         ) : (
           <Button title="Cancel and ask for a refund" variant="outline" onPress={() => setOpen(true)} />
         )
       ) : null}
-    </View>
+    </Box>
   );
 }
 
@@ -134,11 +135,11 @@ function StayReview({ stayId }: { stayId: Id<'resortBookings'> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <View className="gap-2 border-t border-line pt-3">
+    <Box className="gap-2 border-t border-line pt-3">
       <Text weight="bold">Write a review</Text>
-      <View className="flex-row flex-wrap gap-2">
+      <Box className="flex-row flex-wrap gap-2">
         {[1, 2, 3, 4, 5].map((n) => <Chip key={n} label={`${n} ★`} selected={rating === n} onPress={() => setRating(n)} />)}
-      </View>
+      </Box>
       <Input placeholder="Your review" value={comment} onChangeText={setComment} maxLength={2000} multiline accessibilityLabel="Your review" />
       <Text className="text-xs text-muted">Reviews are checked before they are published. Photos can be added on the website.</Text>
       <Button
@@ -154,6 +155,6 @@ function StayReview({ stayId }: { stayId: Id<'resortBookings'> }) {
         }}
       />
       <ErrorText>{error}</ErrorText>
-    </View>
+    </Box>
   );
 }

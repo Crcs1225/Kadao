@@ -7,7 +7,8 @@ import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Lock, MapPin, Phone, Wallet, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, useWindowDimensions, View } from 'react-native';
+import { Linking, useWindowDimensions } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
@@ -93,7 +94,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
       header={<Header title={`Order ${o.code}`} />}
       footer={
         payButton ? (
-          <View className="gap-2">
+          <Box className="gap-2">
             {error ? <InfoNote tone="error">{error}</InfoNote> : null}
             {mode === 'unavailable' ? <InfoNote tone="error">Online payments are currently unavailable.</InfoNote> : null}
             <Button
@@ -103,10 +104,10 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
               disabled={mode === 'unavailable'}
               onPress={() => void payNow(() => pay({ orderId, method }), () => undefined)}
             />
-          </View>
+          </Box>
         ) : undefined
       }>
-      <View className="gap-5 px-6">
+      <Box className="gap-5 px-6">
         {justPaid ? (
           <SuccessHero
             title="Order placed!"
@@ -117,16 +118,16 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
         ) : (
           <MotionView entering={enterStep(0)}>
             <GlassCard className="rounded-card-lg">
-              <View className="gap-2 bg-pink/40 p-5">
-                <View className="flex-row items-center justify-between gap-2">
+              <Box className="gap-2 bg-pink/40 p-5">
+                <Box className="flex-row items-center justify-between gap-2">
                   <Text weight="extrabold" className="flex-1 text-xl">
                     {o.restaurant.name}
                   </Text>
                   <Badge label={STATUS[o.status] ?? o.status} tone={ended ? 'danger' : o.status === 'served' ? 'success' : 'primary'} />
-                </View>
+                </Box>
                 <Text className="text-sm text-muted">{`${METHOD_LABEL[o.fulfillment]} · ${o.date} at ${clockLabel(o.time)}${o.fulfillment === 'dine_in' ? ` · ${o.pax} pax` : ''}`}</Text>
                 {o.deliveryAddress ? <Text className="text-sm text-muted">{`Deliver to ${o.deliveryAddress}`}</Text> : null}
-              </View>
+              </Box>
             </GlassCard>
           </MotionView>
         )}
@@ -134,12 +135,12 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
 
         {phaseIndex >= 0 ? (
           <SectionCard title="Order progress" index={1}>
-            <View className="flex-row items-center gap-3">
-              <View className="min-w-0 flex-1">
+            <Box className="flex-row items-center gap-3">
+              <Box className="min-w-0 flex-1">
                 <Tracker steps={o.phases.map((p) => STATUS[p] ?? p)} current={phaseIndex} />
-              </View>
+              </Box>
               {width >= 360 && fontScale <= 1.25 ? <OrderProgressArt status={o.status} /> : null}
-            </View>
+            </Box>
             {o.rider && o.status === 'out_for_delivery' ? (
               <Text className="text-sm text-muted">{`Rider: ${o.rider.name} · ${o.rider.vehicle} ${o.rider.plate}`}</Text>
             ) : null}
@@ -155,7 +156,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
         ) : null}
 
         <SectionCard title="Your order" index={2}>
-          <View className="gap-1">
+          <Box className="gap-1">
             {o.items.map((i) => (
               <SummaryRow key={i.name} label={`${i.qty} × ${i.name}`} value={pesoExact(i.price * i.qty)} />
             ))}
@@ -163,7 +164,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
             <SummaryRow label="Kadao booking fee" value={pesoExact(o.quote.bookingFee)} />
             <Divider />
             <SummaryRow label="Total" value={pesoExact(o.quote.total)} strong alignBaseline />
-          </View>
+          </Box>
           {o.payment ? (
             <InfoNote tone="success">{`Paid by ${o.payment.method.toUpperCase()} · ${o.payment.reference}${o.payment.refunded ? ` · ${pesoExact(o.payment.refunded)} refunded` : ''}`}</InfoNote>
           ) : null}
@@ -202,7 +203,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
             onPress={() => void Linking.openURL(`tel:${o.restaurant.phone!.replace(/\s/g, '')}`)}
           />
         ) : null}
-      </View>
+      </Box>
 
       <ConfirmDialog
         open={confirmCancel}

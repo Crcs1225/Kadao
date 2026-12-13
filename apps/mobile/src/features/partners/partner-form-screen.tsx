@@ -7,7 +7,8 @@ import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
 import { Camera, CircleCheck, Clock3, ImagePlus } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Card, Chip, Confetti, DatePicker, ErrorText, Header, Input, Label, Loading, PickedPhoto, Screen, SelectRow, Stepper, Text, TextButton } from '@/components/ui';
 import { ProfilePhoto } from '@/features/account/profile-photo';
@@ -31,26 +32,26 @@ export function PartnerFormScreen({ kind }: { kind: PartnerKind }) {
   if (partner) {
     return (
       <Screen header={header} footer={<Button title={t('Go to my account')} onPress={() => router.replace('/')} />}>
-        <View className="items-center gap-2 px-8 pt-8">
+        <Box className="items-center gap-2 px-8 pt-8">
           <Confetti><CircleCheck size={56} color={colors.success} /></Confetti>
           <Text weight="extrabold" className="text-center text-2xl">{t('You are in!')}</Text>
           <Text className="text-center text-muted">{kind === 'driver' || kind === 'guide' ? t('Switch to your new role in Account.') : t('Manage your place on the Kadao website.')}</Text>
-        </View>
+        </Box>
       </Screen>
     );
   }
   if (application?.status === 'submitted') {
     return (
       <Screen header={header}>
-        <View className="items-center gap-2 px-8 pt-8">
-          <View className="h-24 w-24 items-center justify-center rounded-full bg-warning-soft"><Clock3 size={44} color={colors.warning} /></View>
+        <Box className="items-center gap-2 px-8 pt-8">
+          <Box className="h-24 w-24 items-center justify-center rounded-full bg-warning-soft"><Clock3 size={44} color={colors.warning} /></Box>
           <Text weight="extrabold" className="mt-3 text-center text-2xl">{t('We are checking your papers')}</Text>
           <Text className="text-center text-muted">{t('Kadao may call you. You get a notification with the answer.')}</Text>
           <TextButton title={t('Withdraw my application')} tone="danger" onPress={() => Alert.alert(t('Withdraw your application?'), t('Your papers are deleted. You can apply again later.'), [
             { text: t('Keep it'), style: 'cancel' },
             { text: t('Withdraw'), style: 'destructive', onPress: () => void withdraw({ applicationId: application._id }).catch((e: unknown) => Alert.alert(t('Could not withdraw'), errorMessage(e))) },
           ])} />
-        </View>
+        </Box>
       </Screen>
     );
   }
@@ -110,12 +111,12 @@ function Form({ kind, mine, declined }: { kind: PartnerKind; mine: Mine; decline
     <Screen
       header={<Header title={t(form.title)} />}
       footer={
-        <View className="gap-3">
+        <Box className="gap-3">
           <ErrorText>{error ?? (tried && !complete ? t('Some answers are missing. See the notes in red.') : null)}</ErrorText>
           <Button title={t('Send application')} loading={busy} onPress={() => void submit()} />
-        </View>
+        </Box>
       }>
-      <View className="gap-6 px-6">
+      <Box className="gap-6 px-6">
         {declined ? (
           <Card className="gap-1 border-danger/30 bg-danger-soft">
             <Text weight="bold" className="text-danger">{t('Your last application was not approved')}</Text>
@@ -129,71 +130,71 @@ function Form({ kind, mine, declined }: { kind: PartnerKind; mine: Mine; decline
           </Card>
         )}
 
-        <View className="gap-3">
+        <Box className="gap-3">
           <Text weight="bold" accessibilityRole="header" className="text-lg">{t('About you')}</Text>
           {form.needsPhoto ? (
             <Card className="flex-row items-center gap-4">
               <ProfilePhoto name={profile?.name ?? ''} />
-              <View className="flex-1">
+              <Box className="flex-1">
                 <Text weight="bold">{t('A clear photo of your face')}</Text>
                 <Text className="text-xs text-muted">{t('Visitors recognise you by it.')}</Text>
                 {tried && needPhoto ? <Text className="mt-1 text-xs text-danger">{t('Add your photo.')}</Text> : null}
-              </View>
+              </Box>
             </Card>
           ) : null}
           <Question label={t('Your mobile number')} problem={tried && !phone.trim() ? t('Kadao calls you on it.') : null}>
             <Input placeholder={t('09XX XXX XXXX')} accessibilityLabel={t('Your mobile number')} keyboardType="phone-pad" autoComplete="tel" maxLength={20} value={phone} onChangeText={setPhoneText} />
           </Question>
-        </View>
+        </Box>
 
-        <View className="gap-4">
+        <Box className="gap-4">
           <Text weight="bold" accessibilityRole="header" className="text-lg">{t('Details')}</Text>
           {form.fields.map((f) => (
             <Question key={f.key} label={`${t(f.label)}${f.optional ? ` (${t('optional')})` : ''}`} hide={f.type === 'date'} problem={tried ? check.problems[f.key] ?? null : null}>
               <Answer field={f} value={values[f.key] ?? ''} year={Number(today.slice(0, 4))} onChange={(x) => set(f.key, x)} />
             </Question>
           ))}
-        </View>
+        </Box>
 
-        <View className="gap-4">
-          <View>
+        <Box className="gap-4">
+          <Box>
             <Text weight="bold" accessibilityRole="header" className="text-lg">{t('Photos of your papers')}</Text>
             <Text className="text-xs text-muted">{t("Only Kadao's admins see them. If you are not approved, they are deleted after 30 days.")}</Text>
-          </View>
+          </Box>
           {form.files.map((f) => (
             <Question key={f.key} label={t(f.label)} problem={tried && !papers[f.key] ? t('Add a clear photo.') : null}>
               {papers[f.key] ? <PickedPhoto uri={papers[f.key]!.uri} size={140} label={t('Remove photo')} onRemove={() => setPapers(({ [f.key]: _gone, ...rest }) => rest)} /> : (
-                <View className="flex-row gap-2">
+                <Box className="flex-row gap-2">
                   <Button title={t('Take a photo')} variant="soft" className="flex-1" icon={<Camera size={16} color={colors.primary} />} onPress={() => void pick(f.key, 'camera')} />
                   <Button title={t('Gallery')} variant="outline" className="flex-1" icon={<ImagePlus size={16} color={colors.ink} />} onPress={() => void pick(f.key, 'library')} />
-                </View>
+                </Box>
               )}
             </Question>
           ))}
-        </View>
+        </Box>
 
         <Question label="" hide problem={tried && !agreed ? t('Read and agree to send it.') : null}>
           <SelectRow title={t('I agree')} detail={t(form.terms)} selected={agreed} onPress={() => setAgreed((a) => !a)} />
         </Question>
-      </View>
+      </Box>
     </Screen>
   );
 }
 
 function Question({ label, hide, problem, children }: { label: string; hide?: boolean; problem: string | null; children: React.ReactNode }) {
   return (
-    <View className="gap-2">
+    <Box className="gap-2">
       {hide ? null : <Label>{label}</Label>}
       {children}
       {problem ? <Text accessibilityRole="alert" className="text-xs text-danger">{problem}</Text> : null}
-    </View>
+    </Box>
   );
 }
 
 function Answer({ field: f, value, year, onChange }: { field: PartnerField; value: string; year: number; onChange: (value: string) => void }) {
   const t = useT();
   if (f.type === 'date') return <DatePicker label={t(f.label)} value={value} years={Array.from({ length: 11 }, (_, i) => year + i)} onChange={onChange} />;
-  if (f.type === 'choice') return <View className="flex-row flex-wrap gap-2">{f.choices!.map((c) => <Chip key={c.value} label={t(c.label)} selected={value === c.value} onPress={() => onChange(c.value)} />)}</View>;
+  if (f.type === 'choice') return <Box className="flex-row flex-wrap gap-2">{f.choices!.map((c) => <Chip key={c.value} label={t(c.label)} selected={value === c.value} onPress={() => onChange(c.value)} />)}</Box>;
   if (f.type === 'number') return <Stepper label={t(f.label)} value={Number(value) || f.min!} min={f.min} max={f.max!} onChange={(n) => onChange(String(n))} />;
   return (
     <Input

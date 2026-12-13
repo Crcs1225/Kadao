@@ -2,7 +2,7 @@ import type { OrderStatus } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { Bike, ChefHat, CircleCheck, CookingPot, PackageCheck, Smile, Sparkles, Utensils, type LucideIcon } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -51,30 +51,30 @@ export function OrderProgressArt({ status }: { status: OrderStatus }) {
   if (!stage) return null;
   const { Icon, accent, background } = stage;
   return (
-    <View
+    <Box
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       className="h-[118px] w-[118px] items-center justify-center self-center rounded-[36px]"
       style={{ backgroundColor: background }}>
-      <View className="absolute bottom-5 h-2 w-12 rounded-full bg-white/70" />
-      <View className="absolute right-3 top-4">
+      <Box className="absolute bottom-5 h-2 w-12 rounded-full bg-white/70" />
+      <Box className="absolute right-3 top-4">
         <Sparkles size={17} color={accent} strokeWidth={1.6} />
-      </View>
+      </Box>
       <Animated.View style={movement}>
-        <View className="h-[66px] w-[66px] items-center justify-center overflow-hidden rounded-full bg-white">
+        <Box className="h-[66px] w-[66px] items-center justify-center overflow-hidden rounded-full bg-white">
           {status === 'confirmed' ? (
             <>
-              <View className="absolute top-1 z-10 bg-white">
+              <Box className="absolute top-1 z-10 bg-white">
                 <ChefHat size={35} color={accent} strokeWidth={1.9} />
-              </View>
-              <View className="absolute bottom-2">
+              </Box>
+              <Box className="absolute bottom-2">
                 <Smile size={32} color={colors.ink} strokeWidth={1.8} />
-              </View>
+              </Box>
             </>
           ) : <Icon size={40} color={accent} strokeWidth={1.8} />}
-        </View>
+        </Box>
       </Animated.View>
-    </View>
+    </Box>
   );
 }

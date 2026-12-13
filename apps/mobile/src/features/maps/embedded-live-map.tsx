@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 import { WebView } from 'react-native-webview';
 import { colors } from '@kadao/ui';
 
@@ -98,7 +99,7 @@ export function EmbeddedLiveMap({ pins, height = 256 }: LiveMapProps) {
   }, [pins, status]);
 
   return (
-    <View style={{ height }} className="overflow-hidden rounded-2xl bg-cream" accessibilityLabel={t('Map showing {places}', { places: pins.map((pin) => pin.title).join(', ') || 'Bolinao' })}>
+    <Box style={{ height }} className="overflow-hidden rounded-2xl bg-cream" accessibilityLabel={t('Map showing {places}', { places: pins.map((pin) => pin.title).join(', ') || 'Bolinao' })}>
       <WebView<object>
         ref={webView}
         source={SOURCE}
@@ -120,10 +121,10 @@ export function EmbeddedLiveMap({ pins, height = 256 }: LiveMapProps) {
         }}
       />
       {status !== 'ready' ? (
-        <View className="absolute inset-0" pointerEvents="none">
+        <Box className="absolute inset-0" pointerEvents="none">
           <LiveMapStatus height={height} message={status === 'failed' ? t('Map background unavailable.') : t('Loading map…')} />
-        </View>
+        </Box>
       ) : null}
-    </View>
+    </Box>
   );
 }

@@ -92,3 +92,38 @@ export const summary = query({
     };
   },
 });
+
+
+/** A bounded summary for the phone, without fetching the web analytics drill-downs. */
+export const mobileOverview = query({
+  args: { onDate: v.string() },
+  handler: async (ctx, { onDate }) => {
+    const { tenantId } = await requirePermission(ctx, "verification:manage");
+    const today = Date.parse(`${onDate}T00:00:00+08:00`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(onDate) || !Number.isFinite(today) || localDate(today) !== onDate) {
+      throw new ConvexError({ code: "invalid_date" });
+    }
+    const start = today - 6 * DAY_MS;
+    const end = today + DAY_MS;
+    const queueLimit = 101;
+    const bookingLimit = 500;
+    const [bookings, drivers, reports, payments, requests, sos] = await Promise.all([
+      ctx.db.query("bookings").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)
+        .gte("_creationTime", start).lt("_creationTime", end)).order("desc").take(bookingLimit + 1),
+      ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "pending")).take(queueLimit),
+      ctx.db.query("reports").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "open")).take(queueLimit),
+      ctx.db.query("manualPayments").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "submitted")).take(queueLimit),
+      ctx.db.query("accountRequests").withIndex("by_tenantId_and_status_and_submittedAt", (q) => q.eq("tenantId", tenantId).eq("status", "open")).take(queueLimit),
+      ctx.db.query("sosEvents").withIndex("by_tenantId_and_acknowledgedAt", (q) => q.eq("tenantId", tenantId).eq("acknowledgedAt", undefined)).take(queueLimit),
+    ]);
+    const trend = Array.from({ length: 7 }, (_, index) => ({ date: localDate(start + index * DAY_MS), count: 0 }));
+    const byDate = new Map(trend.map((day) => [day.date, day]));
+    for (const booking of bookings.slice(0, bookingLimit)) {
+      const day = byDate.get(localDate(booking._creationTime));
+      if (day) day.count++;
+    }
+    return { trend, limited: bookings.length > bookingLimit, queue: {
+      drivers: drivers.length, reports: reports.length, payments: payments.length, requests: requests.length, sos: sos.length,
+    } };
+  },
+});

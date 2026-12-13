@@ -6,7 +6,8 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Clock3, MapPin, Phone, Plus, ShoppingBag, UtensilsCrossed } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Linking, ScrollView } from 'react-native';
+import { Pressable, Box } from '@/components/ui/gluestack';
 import { FadeInDown, LinearTransition, ZoomIn } from 'react-native-reanimated';
 
 import { FavoriteButton } from '@/components/favorite-button';
@@ -81,11 +82,11 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
           accessibilityLabel={t('View cart ({n}) · {amount}', { n: dishes, amount: pesoExact(total) })}
           onPress={() => router.push('/tourist/cart')}
           className="min-h-14 flex-row items-center gap-3 rounded-input bg-primary px-4 shadow-cta active:opacity-90">
-          <View className="h-9 min-w-9 items-center justify-center rounded-full bg-white/20 px-2">
+          <Box className="h-9 min-w-9 items-center justify-center rounded-full bg-white/20 px-2">
             <Text weight="extrabold" className="text-white">
               {dishes}
             </Text>
-          </View>
+          </Box>
           <Icon as={ShoppingBag} size="md" className="text-white" />
           <Text weight="bold" className="flex-1 text-base text-white">
             View cart
@@ -127,7 +128,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
       }}
       tabs={
         r.acceptsEvents && canOrder ? (
-          <View className="flex-row rounded-full border border-line bg-white p-1 shadow-soft" accessibilityRole="tablist">
+          <Box className="flex-row rounded-full border border-line bg-white p-1 shadow-soft" accessibilityRole="tablist">
             {(['order', 'event'] as const).map((id) => (
               <Pressable
                 key={id}
@@ -140,10 +141,10 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
                 </Text>
               </Pressable>
             ))}
-          </View>
+          </Box>
         ) : undefined
       }>
-      <View className="gap-4 px-6 pt-2">
+      <Box className="gap-4 px-6 pt-2">
         {r.description ? <Text className="text-sm text-muted">{r.description}</Text> : null}
         {r.phone ? (
           <Pressable
@@ -176,29 +177,29 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
                 <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
               ))}
             </ScrollView>
-            <View className="flex-row flex-wrap justify-between gap-y-4">
+            <Box className="flex-row flex-wrap justify-between gap-y-4">
               {shown.map((d, i) => {
                 const n = qty(r._id, d._id);
                 const dishPhoto = imageUri(d.photoUrl);
                 const orderable = d.orderable && canOrder;
                 return (
                   <MotionView key={d._id} entering={enterStep(Math.min(i, 6))} layout={LinearTransition.springify().damping(18)} className="w-[48%]">
-                    <View className="overflow-hidden rounded-card border border-line bg-white shadow-soft">
+                    <Box className="overflow-hidden rounded-card border border-line bg-white shadow-soft">
                       {dishPhoto ? (
                         <PhotoViewer images={[{ url: dishPhoto, alt: d.name }]}>
                           <Image source={{ uri: dishPhoto }} style={{ width: '100%', height: 120 }} contentFit="cover" />
                         </PhotoViewer>
                       ) : (
-                        <View className="h-[120px] items-center justify-center bg-pink/60">
+                        <Box className="h-[120px] items-center justify-center bg-pink/60">
                           <Icon as={UtensilsCrossed} size="xl" className="text-ink" />
-                        </View>
+                        </Box>
                       )}
-                      <View className="gap-1 p-3">
+                      <Box className="gap-1 p-3">
                         <Text weight="bold" numberOfLines={2} className="text-sm leading-5">
                           {d.name}
                         </Text>
                         {d.serves ? <Text className="text-[11px] text-muted">{t('good for {n}', { n: d.serves })}</Text> : null}
-                        <View className="mt-1 flex-row items-center justify-between">
+                        <Box className="mt-1 flex-row items-center justify-between">
                           <Text weight="extrabold" className="text-sm text-primary">
                             {pesoExact(d.price)}
                           </Text>
@@ -213,21 +214,21 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
                               <Icon as={Plus} size="sm" className="text-white" />
                             </Pressable>
                           ) : null}
-                        </View>
+                        </Box>
                         {orderable && n > 0 ? (
                           <MotionView entering={ZoomIn.springify().damping(14)} className="mt-1 items-center">
                             <Stepper value={n} onChange={(x) => change(d._id, x)} min={0} max={MAX_DISH_QTY} label={d.name} />
                           </MotionView>
                         ) : null}
-                      </View>
-                    </View>
+                      </Box>
+                    </Box>
                   </MotionView>
                 );
               })}
-            </View>
+            </Box>
           </>
         )}
-      </View>
+      </Box>
 
       <ConfirmDialog
         open={pending !== null}

@@ -4,9 +4,9 @@ import { useMutation, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Heart } from 'lucide-react-native';
-import { View } from 'react-native';
 
-import { Pressable as GPressable } from '@/components/ui/gluestack';
+
+import { Box, Pressable as GPressable } from '@/components/ui/gluestack';
 import { Avatar, Card, EmptyState, Header, Icon, ListSkeleton, PhotoViewer, RatingPill, Screen, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { mobileRoute } from '@/lib/routes';
@@ -27,12 +27,12 @@ export function FavoritesScreen() {
 
   return (
     <Screen header={<Header title="Favorites" />}>
-      <View className="gap-4 px-6">
+      <Box className="gap-4 px-6">
         {data.items.length === 0 && data.drivers.length === 0 ? (
           <EmptyState Icon={Heart} title="Nothing saved yet" body="Tap the heart on a stay, restaurant, dish, tour or guide on the web to save it here." />
         ) : null}
         {kinds.map((k) => (
-          <View key={k} className="gap-2">
+          <Box key={k} className="gap-2">
             <Text weight="bold" className="px-1 text-xs uppercase tracking-wider text-muted">
               {KIND[k]}
             </Text>
@@ -47,11 +47,11 @@ export function FavoritesScreen() {
                         <Image source={{ uri: i.image }} style={{ width: 60, height: 60, borderRadius: 16 }} contentFit="cover" />
                       </PhotoViewer>
                     ) : (
-                      <View className="h-[60px] w-[60px] items-center justify-center rounded-input bg-pink">
+                      <Box className="h-[60px] w-[60px] items-center justify-center rounded-input bg-pink">
                         <Icon as={Heart} size="lg" className="text-ink" />
-                      </View>
+                      </Box>
                     )}
-                    <View className="flex-1">
+                    <Box className="flex-1">
                       <Text weight="bold">{i.title}</Text>
                       <Text className="text-xs text-muted" numberOfLines={1}>
                         {i.subtitle}
@@ -61,7 +61,7 @@ export function FavoritesScreen() {
                           {pesoExact(i.price)}
                         </Text>
                       ) : null}
-                    </View>
+                    </Box>
                     <GPressable
                       accessibilityRole="button"
                       accessibilityLabel={`Remove ${i.title} from favorites`}
@@ -72,10 +72,10 @@ export function FavoritesScreen() {
                   </Card>
                 );
               })}
-          </View>
+          </Box>
         ))}
         {data.drivers.length ? (
-          <View className="gap-2">
+          <Box className="gap-2">
             <Text weight="bold" className="px-1 text-xs uppercase tracking-wider text-muted">
               Favorite drivers
             </Text>
@@ -86,16 +86,16 @@ export function FavoritesScreen() {
                 ) : (
                   <Avatar name={d.name} size={44} />
                 )}
-                <View className="flex-1">
+                <Box className="flex-1">
                   <Text weight="bold">{d.name}</Text>
                   <Text className="text-xs text-muted">{d.vehicle}</Text>
-                </View>
+                </Box>
                 <RatingPill value={d.rating} />
               </Card>
             ))}
-          </View>
+          </Box>
         ) : null}
-      </View>
+      </Box>
     </Screen>
   );
 }

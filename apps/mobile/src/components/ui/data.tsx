@@ -1,26 +1,26 @@
 import { colors } from '@kadao/ui';
 import { Image } from 'expo-image';
 import { Inbox, Star, type LucideIcon } from 'lucide-react-native';
-import { View } from 'react-native';
+
 
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 
 import { Button } from './controls';
-import { Avatar as GAvatar, AvatarFallbackText, Icon as GIcon } from './gluestack';
+import { Box, Avatar as GAvatar, AvatarFallbackText, Icon as GIcon } from './gluestack';
 import { enterStep, MotionView } from './motion';
 import { Text } from './text';
 
 export function RatingPill({ value, count, glass }: { value: number; count?: number; glass?: boolean }) {
   const t = useT();
   return (
-    <View className={cn('flex-row items-center gap-1 self-start rounded-full px-2 py-1', glass ? 'bg-white/90' : 'bg-cream')}>
+    <Box className={cn('flex-row items-center gap-1 self-start rounded-full px-2 py-1', glass ? 'bg-white/90' : 'bg-cream')}>
       <Star size={12} color={colors.star} fill={colors.star} />
       <Text weight="bold" className="text-[11px]">
         {value > 0 ? value.toFixed(1) : t('New')}
       </Text>
       {count !== undefined ? <Text className="text-[11px] text-muted">({count})</Text> : null}
-    </View>
+    </Box>
   );
 }
 
@@ -52,9 +52,9 @@ export function EmptyState({
   const button = typeof action === 'string' ? (onAction ? { title: action, onPress: onAction } : null) : action ?? null;
   return (
     <MotionView entering={enterStep(1)} className="items-center px-8 py-12">
-      <View className="h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-primary-soft shadow-soft">
+      <Box className="h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-primary-soft shadow-soft">
         <GIcon as={Icon} className="h-8 w-8 text-primary" />
-      </View>
+      </Box>
       <Text weight="bold" className="mt-4 text-center text-base">
         {title}
       </Text>

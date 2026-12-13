@@ -3,7 +3,8 @@ import { ChatButton } from '@/features/chat/chat-button';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { BedDouble, CalendarCheck, Car, CheckCircle2, Inbox, MessageCircle, Phone, Users, Wallet, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { Linking, ScrollView } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import {
   Badge,
@@ -40,16 +41,16 @@ export function ResortTodayScreen() {
   if (!biz || !d)
     return (
       <LargeTitleScreen title="Today">
-        <View className="px-6">
+        <Box className="px-6">
           <InfoNote tone="warning">No stay is linked to this account yet. Contact the Kadao administrator.</InfoNote>
-        </View>
+        </Box>
       </LargeTitleScreen>
     );
   const open = d.requests.filter((r) => r.status === 'requested' || (r.status === 'inquiry' && !r.reply));
 
   return (
     <LargeTitleScreen title="Today" subtitle={biz.resort.name}>
-      <View className="gap-5 px-6 pt-2">
+      <Box className="gap-5 px-6 pt-2">
         <StatHero
           Icon={Wallet}
           label="Paid out to you"
@@ -63,7 +64,7 @@ export function ResortTodayScreen() {
         <MotionView entering={enterStep(1)}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
             {biz.week.map((w, i) => (
-              <View key={w.date} className={cn('w-[72px] items-center gap-1 rounded-field border px-2 py-3', i === 0 ? 'border-primary bg-primary-soft' : 'border-line bg-white')}>
+              <Box key={w.date} className={cn('w-[72px] items-center gap-1 rounded-field border px-2 py-3', i === 0 ? 'border-primary bg-primary-soft' : 'border-line bg-white')}>
                 <Text weight="bold" className="text-xs text-muted">
                   {shortDay(w.date)}
                 </Text>
@@ -71,7 +72,7 @@ export function ResortTodayScreen() {
                   {w.booked}
                 </Text>
                 <Text className="text-[10px] text-muted">{w.pending ? `${w.pending} waiting` : 'booked'}</Text>
-              </View>
+              </Box>
             ))}
           </ScrollView>
         </MotionView>
@@ -86,16 +87,16 @@ export function ResortTodayScreen() {
         {biz.pickups.length ? (
           <SectionCard Icon={Car} title="Pick-ups under way" tone="accent" index={3}>
             {biz.pickups.map((p) => (
-              <View key={p.id} className="flex-row items-center justify-between gap-2 py-1">
+              <Box key={p.id} className="flex-row items-center justify-between gap-2 py-1">
                 <Text className="flex-1 text-sm">{`${p.pickup} · ${p.date}`}</Text>
                 <Badge label={PICKUP_STATUS[p.status] ?? p.status} />
-              </View>
+              </Box>
             ))}
           </SectionCard>
         ) : null}
 
         <ConfirmedStays today={today} />
-      </View>
+      </Box>
     </LargeTitleScreen>
   );
 }
@@ -117,18 +118,18 @@ function RequestCard({ r, today }: { r: Req; today: string }) {
       .finally(() => setBusy(null));
   };
   return (
-    <View className="gap-2 rounded-field bg-cream p-4">
-      <View className="flex-row items-center justify-between gap-2">
+    <Box className="gap-2 rounded-field bg-cream p-4">
+      <Box className="flex-row items-center justify-between gap-2">
         <Text weight="bold" className="flex-1">
           {r.guestName ?? r.guestFirstName}
         </Text>
         <Badge label={r.status === 'inquiry' ? 'Inquiry' : (r.roomName ?? 'Room')} tone={r.status === 'inquiry' ? 'neutral' : 'primary'} />
-      </View>
-      <View className="flex-row flex-wrap gap-2">
+      </Box>
+      <Box className="flex-row flex-wrap gap-2">
         <Chip Glyph={CalendarCheck} text={`${r.checkIn} → ${r.checkOut}${r.nights ? ` · ${r.nights} n` : ''}`} />
         {r.guests ? <Chip Glyph={Users} text={`${r.guests} guests`} /> : null}
         {r.stayPrice ? <Chip Glyph={Wallet} text={pesoExact(r.stayPrice.total)} /> : null}
-      </View>
+      </Box>
       {r.message && !/^DEMO-(OWNER|STAY)-/.test(r.message) ? <Text className="rounded-input bg-white p-3 text-sm">{`“${r.message}”`}</Text> : null}
       {r.guestPhone ? (
         <Button title={`Call ${r.guestPhone}`} variant="ghost" className="min-h-9 self-start px-0" textClassName="text-sm" icon={<Icon as={Phone} size="xs" className="text-primary" />} onPress={() => void Linking.openURL(`tel:${r.guestPhone!.replace(/[^+0-9]/g, '')}`)} />
@@ -136,7 +137,7 @@ function RequestCard({ r, today }: { r: Req; today: string }) {
       {error ? <InfoNote tone="error">{error}</InfoNote> : null}
       <ChatButton thread={{ kind: 'stay', id: r._id }} label="Message guest" />
       {r.status === 'requested' ? (
-        <View className="flex-row gap-2">
+        <Box className="flex-row gap-2">
           <Button title="Decline" variant="outline" className="flex-1" disabled={busy !== null} onPress={() => setDeclining(true)} />
           <Button
             title="Confirm"
@@ -145,9 +146,9 @@ function RequestCard({ r, today }: { r: Req; today: string }) {
             disabled={busy !== null || r.checkIn < today}
             onPress={() => run('yes', () => respond({ resortBookingId: r._id, confirm: true }), 'Stay confirmed')}
           />
-        </View>
+        </Box>
       ) : (
-        <View className="gap-2">
+        <Box className="gap-2">
           <Input placeholder="Reply to the guest" value={reply} onChangeText={setReply} maxLength={1000} accessibilityLabel={`Reply to ${r.guestFirstName}`} />
           <Button
             title="Send reply"
@@ -156,7 +157,7 @@ function RequestCard({ r, today }: { r: Req; today: string }) {
             disabled={!reply.trim() || busy !== null}
             onPress={() => run('reply', () => replyInquiry({ resortBookingId: r._id, reply }), 'Reply sent')}
           />
-        </View>
+        </Box>
       )}
       <ConfirmDialog
         open={declining}
@@ -171,18 +172,18 @@ function RequestCard({ r, today }: { r: Req; today: string }) {
         }}
         onClose={() => setDeclining(false)}
       />
-    </View>
+    </Box>
   );
 }
 
 function Chip({ Glyph, text }: { Glyph: typeof Users; text: string }) {
   return (
-    <View className="flex-row items-center gap-1 rounded-full bg-white px-2.5 py-1">
+    <Box className="flex-row items-center gap-1 rounded-full bg-white px-2.5 py-1">
       <Icon as={Glyph} size="2xs" className="text-muted" />
       <Text weight="semibold" className="text-[11px]">
         {text}
       </Text>
-    </View>
+    </Box>
   );
 }
 
@@ -209,15 +210,15 @@ function ConfirmedStays({ today }: { today: string }) {
       {rows.map((s) => {
         const ready = s.checkOut <= today;
         return (
-          <View key={s._id} className="gap-2 border-t border-line pt-3">
-            <View className="flex-row items-center justify-between gap-2">
+          <Box key={s._id} className="gap-2 border-t border-line pt-3">
+            <Box className="flex-row items-center justify-between gap-2">
               <Text weight="bold" className="flex-1">
                 {s.guestName ?? s.guestFirstName}
               </Text>
               <Badge label={ready ? 'Ready to complete' : 'Confirmed'} tone={ready ? 'warning' : 'primary'} />
-            </View>
+            </Box>
             <Text className="text-xs text-muted">{`${s.roomName ?? 'Room'} · ${s.checkIn} → ${s.checkOut}${s.depositPaid ? ' · deposit paid' : ''}`}</Text>
-            <View className="flex-row gap-2">
+            <Box className="flex-row gap-2">
               {ready ? (
                 <Button
                   title="Complete stay"
@@ -241,8 +242,8 @@ function ConfirmedStays({ today }: { today: string }) {
                   onPress={() => act(`p${s._id}`, () => requestPickup({ resortBookingId: s._id }), 'Pick-up requested')}
                 />
               ) : null}
-            </View>
-          </View>
+            </Box>
+          </Box>
         );
       })}
       {page.status === 'CanLoadMore' ? <Button title="Show older stays" variant="ghost" onPress={() => page.loadMore(15)} /> : null}

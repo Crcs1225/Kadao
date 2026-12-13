@@ -2,7 +2,7 @@ import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { AlertTriangle } from 'lucide-react-native';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Screen, Text } from '@/components/ui';
 import { useKit } from '@/features/offline/kit';
@@ -28,15 +28,15 @@ export function SosScreen({ withRides = true, trip }: { withRides?: boolean; tri
 
   return (
     <Screen>
-      <View className="items-center px-6 pt-10">
-        <View className="h-24 w-24 items-center justify-center rounded-full bg-danger-soft">
+      <Box className="items-center px-6 pt-10">
+        <Box className="h-24 w-24 items-center justify-center rounded-full bg-danger-soft">
           <AlertTriangle size={44} color={colors.danger} />
-        </View>
+        </Box>
         <Text weight="extrabold" className="mt-5 text-2xl tracking-tight">{t('Emergency help')}</Text>
         <Text className="mt-2 text-center text-sm text-muted">
           {active ? t('Share your location and trip details (driver, plate, trip code) with someone you trust.') : t('Share your location with someone you trust, or call for help.')}
         </Text>
-      </View>
+      </Box>
       <SosPanel
         owner={profile?._id ?? kit?.owner ?? null}
         contact={details ? details.emergencyContact : kit?.contact ?? null}

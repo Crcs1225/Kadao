@@ -2,7 +2,8 @@ import { api } from '@kadao/backend/api';
 import { useConvex, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Bell, Download, Heart, Trash2, Wallet } from 'lucide-react-native';
-import { Alert, Share, View } from 'react-native';
+import { Alert, Share } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Card, IconTile, Label, MenuRow, Text } from '@/components/ui';
 import { useSession } from '@/lib/auth';
@@ -34,11 +35,11 @@ export function TouristAccountScreen() {
     <AccountPage name={profile?.name ?? ''} detail={profile ? (profile.username.includes('@') ? profile.username : `@${profile.username}`) : null} onSignOut={() => forgetThisPhone().then(signOut)}>
       <Card onPress={() => router.push('/tourist/wallet')} className="flex-row items-center gap-4">
         <IconTile Icon={Wallet} tone="warning" size={52} />
-        <View className="flex-1">
+        <Box className="flex-1">
           <Label>{t('Kadao credit')}</Label>
           <Text weight="extrabold" className="text-2xl">{pesoExact(credit ?? 0)}</Text>
           <Text className="text-xs text-muted">{t('From cancelled bookings and promos. Pays for rides, and Kadao’s fee on tours, stays and orders.')}</Text>
-        </View>
+        </Box>
       </Card>
       <MenuGroup title={t('My Kadao')}>
         <MenuRow Icon={Wallet} tone="warning" label={t('Wallet and cash-out')} onPress={() => router.push('/tourist/wallet')} />

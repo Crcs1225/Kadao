@@ -2,11 +2,11 @@ import { api } from '@kadao/backend/api';
 import { useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { Car, Check, ChevronRight, ClipboardList, Compass, ShieldAlert, type LucideIcon } from 'lucide-react-native';
-import { View } from 'react-native';
+
 import { ZoomIn } from 'react-native-reanimated';
 
 import { Card, Icon, MotionView, ProgressRing, Text } from '@/components/ui';
-import { Pressable } from '@/components/ui/gluestack';
+import { Box, Pressable } from '@/components/ui/gluestack';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import { manilaToday } from '@/lib/time';
@@ -37,18 +37,18 @@ export function GettingStarted() {
 
   return (
     <Card className="gap-4">
-      <View className="flex-row items-center gap-4">
+      <Box className="flex-row items-center gap-4">
         <ProgressRing value={done / steps.length} size={64} stroke={7}>
           <Text weight="extrabold" className="text-base">{`${done}/${steps.length}`}</Text>
         </ProgressRing>
-        <View className="flex-1">
+        <Box className="flex-1">
           <Text weight="extrabold" className="text-lg">
             {t('Get set for your trip')}
           </Text>
           <Text className="text-xs text-muted">{t('A few quick steps so Kadao can help you best.')}</Text>
-        </View>
-      </View>
-      <View className="gap-1">
+        </Box>
+      </Box>
+      <Box className="gap-1">
         {steps.map((s) => (
           <Pressable
             key={s.id}
@@ -62,9 +62,9 @@ export function GettingStarted() {
                 <Icon as={Check} size="sm" className="text-white" />
               </MotionView>
             ) : (
-              <View className="h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
+              <Box className="h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
                 <Icon as={s.Glyph} size="sm" className="text-primary" />
-              </View>
+              </Box>
             )}
             <Text weight="semibold" className={cn('flex-1 text-sm', s.done && 'text-muted line-through')}>
               {t(s.title)}
@@ -72,7 +72,7 @@ export function GettingStarted() {
             {s.done ? null : <Icon as={ChevronRight} size="sm" className="text-faint" />}
           </Pressable>
         ))}
-      </View>
+      </Box>
     </Card>
   );
 }

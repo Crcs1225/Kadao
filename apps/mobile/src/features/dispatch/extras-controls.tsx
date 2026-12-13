@@ -5,7 +5,7 @@ import { colors } from '@kadao/ui';
 import { useMutation } from 'convex/react';
 import { Clock } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Button, Chip, ErrorText, Input, Label, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -30,19 +30,19 @@ export function ExtrasControls({ bookingId, tripType, extras, rates }: { booking
 
   if (extras?.status === 'confirmed') {
     return (
-      <View className="rounded-2xl bg-primary-soft p-3">
+      <Box className="rounded-2xl bg-primary-soft p-3">
         <Text weight="bold" className="text-primary">{t('Extras confirmed: {amount} cash', { amount: pesoExact(extras.amount) })}</Text>
-      </View>
+      </Box>
     );
   }
   if (!open) {
     return (
-      <View className="gap-2">
+      <Box className="gap-2">
         {extras?.status === 'proposed' ? (
-          <View className="gap-1 rounded-2xl bg-warning-soft p-3">
+          <Box className="gap-1 rounded-2xl bg-warning-soft p-3">
             <Text weight="bold" className="text-warning">{t('Waiting for the passenger to confirm {amount}', { amount: pesoExact(extras.amount) })}</Text>
             <Text className="text-xs text-muted">{t('Collect it only after they confirm in their app.')}</Text>
-          </View>
+          </Box>
         ) : null}
         {extras?.status === 'declined' ? <Text className="text-xs text-danger">{t('The passenger declined the extras. Collect nothing extra.')}</Text> : null}
         <Button
@@ -51,7 +51,7 @@ export function ExtrasControls({ bookingId, tripType, extras, rates }: { booking
           icon={<Clock size={16} color={colors.ink} />}
           onPress={() => setOpen(true)}
         />
-      </View>
+      </Box>
     );
   }
 
@@ -65,11 +65,11 @@ export function ExtrasControls({ bookingId, tripType, extras, rates }: { booking
   const choices = twoWay ? [60, 120, 180, 240] : [0, 60, 120, 180];
 
   return (
-    <View className="gap-3 rounded-2xl border border-line p-3">
+    <Box className="gap-3 rounded-2xl border border-line p-3">
       <Label>{twoWay ? t('Waiting past the free {minutes} min', { minutes: rates.waitingFreeMinutes ?? 0 }) : t('Time past the package')}</Label>
-      <View className="flex-row flex-wrap gap-2">
+      <Box className="flex-row flex-wrap gap-2">
         {choices.map((m) => <Chip key={m} label={m === 0 ? t('None') : t('{hours} h', { hours: m / 60 })} selected={m === minutes} onPress={() => setMinutes(m)} />)}
-      </View>
+      </Box>
       <Text className="text-xs text-muted">{t('{amount} per started hour', { amount: pesoExact((twoWay ? rates.waitingPerHour : rates.overtimePerHour) ?? 0) })}</Text>
       {twoWay ? null : (
         <>
@@ -79,7 +79,7 @@ export function ExtrasControls({ bookingId, tripType, extras, rates }: { booking
       )}
       {amount !== null ? <Text weight="bold">{t('The passenger is asked for {amount} in cash.', { amount: pesoExact(amount) })}</Text> : null}
       <ErrorText>{error}</ErrorText>
-      <View className="flex-row gap-2">
+      <Box className="flex-row gap-2">
         <Button title={t('Cancel')} variant="ghost" className="flex-1" disabled={pending} onPress={() => setOpen(false)} />
         <Button
           title={t('Send request')}
@@ -95,7 +95,7 @@ export function ExtrasControls({ bookingId, tripType, extras, rates }: { booking
               .finally(() => setPending(false));
           }}
         />
-      </View>
-    </View>
+      </Box>
+    </Box>
   );
 }

@@ -5,10 +5,11 @@ import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { Download, Share2 } from 'lucide-react-native';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform } from 'react-native';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 
 import { Button, Header, Icon, InfoNote, KadaoLogo, LoadingState, Screen, Text } from '@/components/ui';
+import { Box } from '@/components/ui/gluestack';
 import { pesoExact } from '@/lib/format';
 import { pickupTimeLabel } from '@/lib/time';
 
@@ -17,7 +18,7 @@ type Action = 'save' | 'share';
 
 export function BookingReceiptScreen({ source }: { source: ReceiptSource | null }) {
   const data = useQuery(api.receipts.get, source ?? 'skip');
-  const receipt = useRef<ComponentRef<typeof View>>(null);
+  const receipt = useRef<ComponentRef<typeof Box>>(null);
   const exporting = useRef(false);
   const [laidOut, setLaidOut] = useState(false);
   const [logoReady, setLogoReady] = useState(false);
@@ -72,45 +73,45 @@ export function BookingReceiptScreen({ source }: { source: ReceiptSource | null 
   return (
     <Screen header={<Header title="Receipt" />}>
       {source && data === undefined ? <LoadingState label="Loading receipt…" /> : !data ? (
-        <View className="px-6"><InfoNote>This transaction has no available receipt.</InfoNote></View>
+        <Box className="px-6"><InfoNote>This transaction has no available receipt.</InfoNote></Box>
       ) : (
-        <View className="gap-4 px-6 pb-5">
-          <View className="overflow-hidden rounded-card-lg border border-line bg-white">
-            <View ref={receipt} collapsable={false} onLayout={() => setLaidOut(true)} className="gap-4 bg-white p-5">
+        <Box className="gap-4 px-6 pb-5">
+          <Box className="overflow-hidden rounded-card-lg border border-line bg-white">
+            <Box ref={receipt} collapsable={false} onLayout={() => setLaidOut(true)} className="gap-4 bg-white p-5">
               <KadaoLogo size={36} onImageReady={() => setLogoReady(true)} />
-              <View className="gap-1">
+              <Box className="gap-1">
                 {data.reference.startsWith('DEMO-') ? (
                   <Text weight="bold" className="text-sm text-muted">Demo payment</Text>
                 ) : null}
                 <Text weight="extrabold" className="text-2xl">{data.title}</Text>
                 {data.recordedAt === null ? null : <Text className="text-sm text-muted">{pickupTimeLabel(data.recordedAt)}</Text>}
-              </View>
-              <View className="gap-1 rounded-xl bg-primary-soft p-4">
+              </Box>
+              <Box className="gap-1 rounded-xl bg-primary-soft p-4">
                 <Text weight="bold" className="text-sm">{data.amountLabel}</Text>
                 <Text weight="extrabold" className="text-3xl">{pesoExact(data.amount)}</Text>
-              </View>
-              <View className="gap-2">
-                <View className="gap-1 border-b border-line pb-3">
+              </Box>
+              <Box className="gap-2">
+                <Box className="gap-1 border-b border-line pb-3">
                   <Text className="text-sm text-muted">{data.referenceLabel ?? 'Payment reference number'}</Text>
                   <Text selectable weight="bold" className="text-sm">{data.reference}</Text>
-                </View>
+                </Box>
                 {data.lines.map(({ label, value }, index) => (
                   <ReceiptLine key={`${label}-${index}`} label={label} value={typeof value === 'number' ? pesoExact(value) : value} />
                 ))}
-              </View>
+              </Box>
               {data.note ? (
-                <View className="border-t border-line pt-3">
+                <Box className="border-t border-line pt-3">
                   <Text className="text-xs leading-5 text-muted">{data.note}</Text>
-                </View>
+                </Box>
               ) : null}
-            </View>
-          </View>
+            </Box>
+          </Box>
           {message ? <InfoNote tone={message.error ? 'error' : 'info'}>{message.text}</InfoNote> : null}
           <Button title={web ? 'Download PNG' : 'Save PNG'} icon={<Icon as={Download} size="md" className="text-white" />}
             disabled={!ready || action !== null} loading={action === 'save'} onPress={() => void exportPng('save')} />
           {!web ? <Button title="Share PNG" variant="outline" icon={<Icon as={Share2} size="md" className="text-primary" />}
             disabled={!ready || action !== null} loading={action === 'share'} onPress={() => void exportPng('share')} /> : null}
-        </View>
+        </Box>
       )}
     </Screen>
   );
@@ -118,9 +119,9 @@ export function BookingReceiptScreen({ source }: { source: ReceiptSource | null 
 
 function ReceiptLine({ label, value }: { label: string; value: string }) {
   return (
-    <View className="flex-row items-start justify-between gap-3">
+    <Box className="flex-row items-start justify-between gap-3">
       <Text className="flex-1 text-sm text-muted">{label}</Text>
       <Text weight="semibold" className="flex-1 text-right text-sm">{value}</Text>
-    </View>
+    </Box>
   );
 }

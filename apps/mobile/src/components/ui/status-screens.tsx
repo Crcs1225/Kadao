@@ -3,7 +3,8 @@ import { useConvexConnectionState } from 'convex/react';
 import { Image } from 'expo-image';
 import { CloudOff } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, Easing, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, Easing } from 'react-native';
+import { Box } from './gluestack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/lib/i18n';
@@ -61,11 +62,11 @@ export function LaunchScreen() {
   const t = useT();
   const slow = useAfter(true, SLOW_MS);
   return (
-    <View className="flex-1 items-center justify-center gap-6 px-8" style={{ backgroundColor: colors.primary }}>
+    <Box className="flex-1 items-center justify-center gap-6 px-8" style={{ backgroundColor: colors.primary }}>
       <Mark size={150} />
       <ActivityIndicator color={colors.white} accessibilityLabel={t('Loading…')} />
       <Text className="min-h-10 text-center text-sm text-white">{slow ? t('Still connecting. Check your mobile data or Wi-Fi.') : ''}</Text>
-    </View>
+    </Box>
   );
 }
 
@@ -74,10 +75,10 @@ export function Loading({ label }: { label?: string }) {
   const t = useT();
   const slow = useAfter(true, SLOW_MS);
   return (
-    <View accessibilityRole="progressbar" accessibilityLabel={t('Loading…')} className="mt-16 items-center gap-3 px-8">
+    <Box accessibilityRole="progressbar" accessibilityLabel={t('Loading…')} className="mt-16 items-center gap-3 px-8">
       <ActivityIndicator color={colors.primary} />
       {label || slow ? <Text className="text-center text-sm text-muted">{slow ? t('This is taking long. Check your mobile data or Wi-Fi.') : label}</Text> : null}
-    </View>
+    </Box>
   );
 }
 
@@ -85,14 +86,14 @@ export function Loading({ label }: { label?: string }) {
 export function MessageScreen({ title, children, actions }: { title: string; children?: ReactNode; actions: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <View className="flex-1 items-center justify-center gap-3 bg-cream px-8" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
-      <View className="mb-3 h-20 w-20 items-center justify-center rounded-3xl bg-primary">
+    <Box className="flex-1 items-center justify-center gap-3 bg-cream px-8" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <Box className="mb-3 h-20 w-20 items-center justify-center rounded-3xl bg-primary">
         <Image source={mark} style={{ width: 52, height: 52 }} contentFit="contain" accessibilityElementsHidden />
-      </View>
+      </Box>
       <Text weight="extrabold" accessibilityRole="header" className="text-center text-2xl">{title}</Text>
       {children ? <Text className="text-center text-muted">{children}</Text> : null}
-      <View className="mt-5 gap-3 self-stretch">{actions}</View>
-    </View>
+      <Box className="mt-5 gap-3 self-stretch">{actions}</Box>
+    </Box>
   );
 }
 
@@ -124,9 +125,9 @@ export function OfflineBanner() {
   }, [offline, text]);
   if (!offline) return null;
   return (
-    <View pointerEvents="none" className="absolute inset-x-0 top-0 flex-row items-center justify-center gap-2 bg-ink px-4 pb-2" style={{ paddingTop: insets.top + 6, zIndex: 50 }}>
+    <Box pointerEvents="none" className="absolute inset-x-0 top-0 flex-row items-center justify-center gap-2 bg-ink px-4 pb-2" style={{ paddingTop: insets.top + 6, zIndex: 50 }}>
       <CloudOff size={14} color={colors.white} />
       <Text className="text-xs text-white">{text}</Text>
-    </View>
+    </Box>
   );
 }

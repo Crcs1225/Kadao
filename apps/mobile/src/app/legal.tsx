@@ -1,7 +1,8 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Cookie, FileText, Mail, ShieldCheck, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking } from 'react-native';
+import { Box } from '@/components/ui/gluestack';
 
 import { Header, InfoNote, MenuGroup, MenuRow, Screen } from '@/components/ui';
 
@@ -17,7 +18,7 @@ export default function Route() {
   const site = (process.env.EXPO_PUBLIC_WEB_URL?.trim() || 'https://kadao.app').replace(/\/$/, '');
   return (
     <Screen header={<Header title="Legal" />}>
-      <View className="gap-4 px-6">
+      <Box className="gap-4 px-6">
         <MenuGroup title="Kadao policies">
           {policies.map(({ path, label, icon }) => (
             <MenuRow key={path} Icon={icon} label={label} onPress={() => {
@@ -34,7 +35,7 @@ export default function Route() {
         </MenuGroup>
         <InfoNote>Booking chats close 24 hours after the booking ends. Chat messages, photos and voice notes are deleted after 90 days.</InfoNote>
         {error ? <InfoNote tone="error">{error}</InfoNote> : null}
-      </View>
+      </Box>
     </Screen>
   );
 }
