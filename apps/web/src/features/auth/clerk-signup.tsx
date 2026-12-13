@@ -1,8 +1,7 @@
-﻿"use client";
+"use client";
 
 import { useSignUp } from "@clerk/nextjs";
 import { checkPassword } from "@kadao/core";
-import { BedDouble, Compass, MapPin, Truck } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AuthButton, AuthField } from "@/components/ui/auth-controls";
@@ -11,18 +10,12 @@ import { AuthError, PasswordFields, useAuthAction, VerificationForm } from "./au
 import { AuthHeading, AuthShell, AuthSteps } from "./auth-shell";
 import { Checkbox } from "@/components/ui/checkbox";
 
-const roles = [
-  { id: "tourist", label: "Tourist", description: "Book rides, tours and stays", Icon: Compass },
-  { id: "driver", label: "Driver", description: "Offer rides around Bolinao", Icon: Truck },
-  { id: "resort", label: "Resort", description: "Manage your property and stays", Icon: BedDouble },
-  { id: "guide", label: "Guide", description: "Offer local guided tours", Icon: MapPin },
-] as const;
 
 export function ClerkSignup({ query }: { query: string }) {
   const { signUp, fetchStatus } = useSignUp();
   const action = useAuthAction();
-  const [step, setStep] = useState(0);
-  const [role, setRole] = useState<(typeof roles)[number]["id"]>("tourist");
+  // Only travellers sign up here; drivers, guides and businesses apply on the Partners page (decided 2026-12-13).
+  const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,27 +57,9 @@ export function ClerkSignup({ query }: { query: string }) {
 
   return (
     <AuthShell layout="signup">
-      <AuthSteps current={step} steps={["Choose role", "Account details", "Verify email"]} />
-      {step === 0 && <>
-        <AuthHeading title="Join Kadao">Choose how you’ll use Kadao in Bolinao.</AuthHeading>
-        <fieldset className="grid grid-cols-2 gap-3">
-          <legend className="sr-only">Account type</legend>
-          {roles.map(({ id, label, description, Icon }) => (
-            <label key={id} className="relative flex min-w-0 cursor-pointer flex-col gap-2 rounded-card border border-line p-3 has-checked:border-primary has-checked:bg-primary-soft has-focus-visible:ring-2 has-focus-visible:ring-primary sm:p-5">
-              <input type="radio" name="role" value={id} checked={role === id} onChange={() => setRole(id)} className="sr-only" />
-              <Icon size={22} className="text-blue-800" aria-hidden="true" />
-              <span className="text-sm font-bold sm:text-base">{label}</span>
-              <span className="text-xs leading-relaxed text-muted">{description}</span>
-            </label>
-          ))}
-        </fieldset>
-        {role === "tourist" ? <AuthButton type="button" className="w-full" onClick={() => setStep(1)}>Continue</AuthButton> : (
-          <p role="status" className="rounded-input bg-primary-soft p-4 text-sm text-ink">Partner accounts are set up with Kadao: <Link href="/partners#request" className="font-bold text-blue-800 underline">send a request for access</Link> and we call you back. If you already have an account, <Link href="/sign-in?staff=1" className="font-bold text-blue-800 underline">sign in as staff</Link>.</p>
-        )}
-      </>}
+      <AuthSteps current={step - 1} steps={["Account details", "Verify email"]} />
       {step === 1 && <>
-        <button type="button" disabled={pending} onClick={() => { action.setError(""); setStep(0); }} className="text-sm font-semibold text-muted underline">Back to account type</button>
-        <AuthHeading title="Create your account">Enter your details to get started.</AuthHeading>
+        <AuthHeading title="Create your account">Book rides, tours, stays and food in Bolinao.</AuthHeading>
         <form onSubmit={submitDetails} className="space-y-4">
           <AuthField label="Full name" autoComplete="name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Juan Dela Cruz" />
           <AuthField label="Email address" type="email" autoComplete="email" autoCapitalize="none" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
@@ -119,7 +94,10 @@ export function ClerkSignup({ query }: { query: string }) {
       <div id="clerk-captcha" />
       <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-sm text-muted">
         <Link href={`/sign-in/clerk${query}`} className="font-bold text-blue-800 underline">Already have an account? Sign in</Link>
-        <a href={managed} className="underline">More sign-up options</a>
+      </p>
+      <p className="rounded-input bg-primary-soft p-4 text-center text-sm text-ink">
+        Driver, boat operator, guide, resort or restaurant? Accounts for partners are made by Kadao.{" "}
+        <Link href="/partners#request" className="font-bold text-blue-800 underline">Apply to partner with Kadao</Link>
       </p>
     </AuthShell>
   );

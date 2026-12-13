@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { HandleSSOCallback, useSignIn } from "@clerk/nextjs";
 import Link from "next/link";
@@ -108,12 +108,8 @@ export function ClerkLogin({ query }: { query: string }) {
           if (signIn.status === "needs_second_factor" || signIn.status === "needs_client_trust") await advance();
         }, "Google sign-in couldn't start. Try again or sign in with email.")}>Continue with Google</button>
         <p className="text-center text-sm text-muted">New to Kadao? <Link href={`/sign-up/clerk${query}`} className="font-bold text-blue-800 underline">Create an account</Link></p>
-        <p className="text-center text-sm text-muted">Driver, boat operator or business? <Link href="/partners#request" className="font-bold text-blue-800 underline">Request access</Link></p>
+        <p className="text-center text-sm text-muted">Driver, guide or business? <Link href="/partners#request" className="font-bold text-blue-800 underline">Apply to partner with Kadao</Link></p>
       </>}
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-line pt-4 text-xs font-semibold text-muted">
-        <a href={managed} className="underline">More sign-in options</a>
-        <Link href={`/sign-in${query ? `${query}&staff=1` : "?staff=1"}`} className="underline">Staff or existing Kadao account</Link>
-      </div>
     </AuthShell>
   );
 }
