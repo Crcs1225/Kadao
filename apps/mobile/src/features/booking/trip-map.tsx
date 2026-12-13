@@ -4,19 +4,21 @@ import type { Id } from '@kadao/backend/dataModel';
 import { useMutation, useQuery } from 'convex/react';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Location from 'expo-location';
-import { useFocusEffect, useIsFocused } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking } from 'react-native';
+import { AppState, Linking } from 'react-native';
 
 import { Button, Card, ErrorText, Text } from '@/components/ui';
 
 import { LiveMap } from '@/features/maps/live-map';
 import type { MapPin } from '@/features/maps/map-pin';
+import { useT } from '@/lib/i18n';
 
 type Point = { lat: number; lng: number };
 
 /** `autoSharing`: the driver's phone already shares in the background (driver-tracking.ts), so no share button. */
 export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: Id<'bookings'>; role: 'driver' | 'passenger'; autoSharing?: boolean }) {
+  const t = useT();
   const driver = role === 'driver';
   const focused = useIsFocused();
   const passengerMap = useQuery(api.bookings.tripMap, focused && !driver ? { bookingId } : 'skip');
@@ -50,7 +52,8 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
     return () => { void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined); };
   }, [state]);
 
-  useFocusEffect(useCallback(() => () => {
+  const trip = driver ? driverMap : passengerMap;
+  const stopOnExit = useCallback(() => {
     generation.current++;
     const sessionId = activeSession.current;
     activeSession.current = null;
@@ -61,9 +64,21 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
     setMessage('');
     if (sessionId) void Promise.resolve(inFlight.current).catch(() => undefined)
       .then(() => stopRemote({ bookingId, sessionId })).catch(() => undefined);
-  }, [bookingId, stopRemote]));
+  }, [bookingId, stopRemote]);
+
+  const canShare = focused && trip != null;
+  useEffect(() => {
+    if (canShare) return stopOnExit;
+  }, [canShare, stopOnExit]);
+  useEffect(() => {
+    const appState = AppState.addEventListener('change', (next) => {
+      if (next === 'background') stopOnExit();
+    });
+    return () => appState.remove();
+  }, [stopOnExit]);
 
   async function start() {
+    if (!canShare || activeSession.current || state !== 'off') return;
     const session = ++generation.current;
     setMessage('');
     setState('starting');
@@ -79,6 +94,10 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
       }
       const sessionId = newLocationSession();
       activeSession.current = sessionId;
+      // Only watcher updates are published. A recent fix can draw the local marker immediately.
+      const recent = await Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 100 }).catch(() => null);
+      if (session !== generation.current) return;
+      if (recent) setPosition({ lat: recent.coords.latitude, lng: recent.coords.longitude, at: recent.timestamp });
       const watch = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.High, timeInterval: RIDE_LOCATION_UPLOAD_MS / 2, distanceInterval: 0 },
         ({ coords, timestamp }) => {
@@ -110,7 +129,7 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
       setState('on');
     } catch {
       if (session !== generation.current) return;
-      setState('off');
+      stopOnExit();
       setMessage('Location is unavailable. Turn on location services and try again.');
     }
   }
@@ -134,26 +153,25 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
     }
   }
 
-  const trip = driver ? driverMap : passengerMap;
   if (trip === null) return null;
   const other = driver ? driverMap?.passenger : passengerMap?.driver;
   const updated = driver ? driverMap?.passenger?.at : passengerMap?.driver?.updatedAt;
   const pins: MapPin[] = [];
-  if (trip?.pickup && trip.status !== 'in_progress') pins.push({ ...trip.pickup, id: 'pickup', title: 'Pickup', color: '#6753c9' });
-  if (trip?.dropoff && (driver || trip.status === 'in_progress')) pins.push({ ...trip.dropoff, id: 'destination', title: 'Destination', color: '#3a86ff' });
+  if (trip?.pickup && trip.status !== 'in_progress') pins.push({ ...trip.pickup, id: 'pickup', symbol: 'pickup', title: 'Pickup', color: '#6753c9' });
+  if (trip?.dropoff && (driver || trip.status === 'in_progress')) pins.push({ ...trip.dropoff, id: 'destination', symbol: 'destination', title: 'Destination', color: '#3a86ff' });
   const freshOther = freshRidePoint(other, updated, now);
   if (freshOther) {
-    pins.push({ ...freshOther, id: 'other', title: driver ? 'Passenger' : 'Driver', color: '#16845b' });
+    pins.push({ ...freshOther, id: 'other', symbol: 'person', title: driver ? 'Passenger' : 'Driver', color: '#16845b' });
   }
   const currentPosition = freshRidePoint(position, position?.at, now);
-  if (currentPosition) pins.push({ ...currentPosition, id: 'me', title: 'You', color: '#2454bc' });
+  if (currentPosition) pins.push({ ...currentPosition, id: 'me', symbol: 'you', title: 'You', color: '#2454bc' });
 
   const leg = tripTrackingLeg(trip?.status, trip?.pickup, trip?.dropoff, freshOther, currentPosition);
   // Where the driver is heading now: the pickup, then the destination once the trip is under way.
   const navTarget = trip?.status === 'in_progress' ? trip?.dropoff : trip?.pickup;
   return <Card className="gap-3">
     <Text weight="bold" className="text-lg">{driver ? 'Live trip map' : leg.title}</Text>
-    <LiveMap key={leg.targetLabel} pins={pins} direction={driver ? undefined : leg.direction} follow={driver ? null : leg.position} />
+    <LiveMap key={leg.targetLabel} pins={pins.map((pin) => ({ ...pin, title: t(pin.title) }))} direction={driver ? undefined : leg.direction} follow={driver ? null : leg.position} />
     {!driver && leg.direction ? <Text className="text-xs text-muted">Dashed line shows the direction to {leg.targetLabel}.</Text> : null}
     <Text className="text-sm text-muted">
       {!driver && trip?.status === 'in_progress' && currentPosition ? 'Following your device location.' :
@@ -163,7 +181,8 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
     {other && updated !== undefined ? <Text className="text-xs text-muted">{`${driver ? 'Passenger' : "Driver's"} location updated ${agoLabel(now - updated)}.`}</Text> : null}
     {state === 'on' && !currentPosition ? <Text className="text-sm text-muted">Waiting for a GPS fix.</Text> : null}
     <ErrorText>{message}</ErrorText>
-    {autoSharing ? null : <Button title={state === 'on' || state === 'stopping' ? 'Stop sharing GPS' : 'Share my GPS'}
+    {!driver && state === 'off' ? <Text className="text-xs text-muted">{t('Share with your assigned driver for this trip only. This phone stops sending when you leave this screen or the trip ends. The last shared fix expires automatically.')}</Text> : null}
+    {autoSharing || !trip ? null : <Button title={t(state === 'on' || state === 'stopping' ? 'Stop sharing GPS' : 'Share my GPS')}
       variant="outline" loading={state === 'starting' || state === 'stopping'}
       onPress={() => void (state === 'on' ? stop() : start())} />}
     {driver && navTarget ? (

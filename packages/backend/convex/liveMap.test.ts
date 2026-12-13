@@ -30,7 +30,11 @@ describe("both sides live on the map", () => {
     await tourist.mutation(api.bookings.stopSharingMyLocation, { bookingId });
     expect((await driver.query(api.bookings.driverTripMap, { bookingId }))!.passenger).toBeNull();
 
+    // A trip can end while the passenger is still sharing.
+    await tourist.mutation(api.bookings.shareMyLocation, here);
+    expect((await driver.query(api.bookings.driverTripMap, { bookingId }))!.passenger).not.toBeNull();
     await t.run((ctx) => ctx.db.patch("bookings", bookingId, { status: "completed" }));
+    expect(await tourist.query(api.bookings.tripMap, { bookingId })).toBeNull();
     expect(await driver.query(api.bookings.driverTripMap, { bookingId })).toBeNull();
     await expect(tourist.mutation(api.bookings.shareMyLocation, here)).rejects.toThrow("trip_location_unavailable");
   });

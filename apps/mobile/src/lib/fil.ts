@@ -3,6 +3,22 @@
  * used in `t()`. Missing entries fall back to English (lib/i18n.tsx). R-12, 2026-12-10.
  */
 export const FIL: Record<string, string> = {
+  "Your position is marked You on the map.": "May marka na Ikaw sa lokasyon mo sa mapa.",
+  "Share with your assigned driver for this trip only. This phone stops sending when you leave this screen or the trip ends. The last shared fix expires automatically.": "Ibahagi sa nakatalagang driver para lang sa biyaheng ito. Hihinto ang pagpapadala kapag umalis ka sa screen o natapos ang biyahe. Kusang mawawala ang huling lokasyong ibinahagi.",
+  "Share my GPS": "Ibahagi ang GPS ko",
+  "Stop sharing GPS": "Itigil ang pagbabahagi ng GPS",
+  "Passenger": "Pasahero",
+  "Hide my location": "Itago ang lokasyon ko",
+  "Show my location": "Ipakita ang lokasyon ko",
+  "Finding your location...": "Hinahanap ang lokasyon mo...",
+  "Check your location permissions and try again.": "Suriin ang pahintulot sa lokasyon at subukan ulit.",
+  "Start driver demo": "Simulan ang demo ng driver",
+  "Replay driver demo": "Ulitin ang demo ng driver",
+  "Exit demo": "Lumabas sa demo",
+  "Demo at {speed} km/h": "Demo sa {speed} km/h",
+  "Demo driver at pickup": "Nasa pickup na ang demo driver",
+  "Bolinao town center pickup": "Sundo sa sentro ng Bolinao",
+  "Demo driver": "Demo driver",
   "{name}, unread": "{name}, hindi pa nababasa",
   "Loading messages?": "Nilo-load ang mga mensahe?",
   "No conversations yet": "Wala pang usapan",

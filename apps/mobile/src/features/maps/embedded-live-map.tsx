@@ -22,7 +22,17 @@ const SOURCE = { html: `<!doctype html>
       integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK">
     <style>
       html, body, #map { width: 100%; height: 100%; margin: 0; background: ${colors.cream}; }
+      .pin.customer { z-index: 1; }
       .pin { display: grid; justify-items: center; gap: 2px; }
+      .dot[data-symbol] { position: relative; width: 32px; height: 32px; }
+      .dot[data-symbol]::before, .dot[data-symbol]::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); }
+      .dot[data-symbol="person"]::before { top: 5px; width: 7px; height: 7px; border-radius: 50%; background: white; }
+      .dot[data-symbol="person"]::after { bottom: 5px; width: 15px; height: 8px; border-radius: 8px 8px 3px 3px; background: white; }
+      .dot[data-symbol="pickup"]::before { top: 5px; width: 11px; height: 11px; border: 2px solid white; border-radius: 50% 50% 50% 0; transform: translateX(-50%) rotate(-45deg); }
+      .dot[data-symbol="destination"]::before { top: 5px; left: 8px; width: 2px; height: 17px; background: white; }
+      .dot[data-symbol="destination"]::after { top: 5px; left: 15px; width: 12px; height: 9px; background: white; clip-path: polygon(0 0, 100% 0, 78% 50%, 100% 100%, 0 100%); }
+      .dot[data-symbol="you"]::before { top: 5px; width: 7px; height: 7px; border-radius: 50%; background: white; }
+      .dot[data-symbol="you"]::after { bottom: 5px; width: 15px; height: 8px; border-radius: 8px 8px 3px 3px; background: white; }
       .dot { width: 16px; height: 16px; border: 2px solid white; border-radius: 50%; box-sizing: border-box; }
       .label { background: white; color: ${colors.ink}; padding: 1px 6px; border-radius: 12px; font: 600 11px system-ui; }
     </style>
@@ -48,7 +58,7 @@ const SOURCE = { html: `<!doctype html>
             let pin = markers.get(point.id);
             if (!pin) {
               const element = document.createElement('div');
-              element.className = 'pin';
+              element.className = point.symbol === 'you' ? 'pin customer' : 'pin';
               const dot = document.createElement('span');
               dot.className = 'dot';
               const label = document.createElement('span');
@@ -59,6 +69,8 @@ const SOURCE = { html: `<!doctype html>
             } else {
               pin.marker.setLngLat([point.lng, point.lat]);
             }
+            if (point.symbol) pin.dot.dataset.symbol = point.symbol;
+            else delete pin.dot.dataset.symbol;
             pin.dot.style.backgroundColor = point.color;
             pin.label.textContent = point.title;
             next.set(point.id, pin);

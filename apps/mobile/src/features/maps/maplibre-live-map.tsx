@@ -1,4 +1,5 @@
 import { Camera, GeoJSONSource, Layer, Map as MapLibre, Marker, type CameraBoundsStop, type CameraCenterStop, type CameraRef, type CameraStop } from '@maplibre/maplibre-react-native';
+import { Flag, MapPin as PickupIcon, UserRound } from 'lucide-react-native';
 import { colors } from '@kadao/ui';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -72,14 +73,19 @@ export default function MapLibreLiveMap({ pins, direction, follow, fitAll = fals
               <Layer id="direction-line" type="line" paint={{ 'line-color': colors.primary, 'line-width': 4, 'line-dasharray': [2, 2] }} />
             </GeoJSONSource>
           ) : null}
-          {pins.map((pin) => (
+          {pins.map((pin) => {
+            const Symbol = pin.symbol && markerIcons[pin.symbol];
+            return (
             <Marker key={pin.id} id={pin.id} lngLat={[pin.lng, pin.lat]} anchor="bottom">
               <Box style={styles.pin} accessibilityLabel={pin.title}>
                 <Box style={styles.label}><Text weight="bold" className="text-[11px]" numberOfLines={1}>{pin.title}</Text></Box>
-                <Box style={[styles.dot, { backgroundColor: pin.color }]} />
+                <Box style={[styles.dot, Symbol && styles.symbol, { backgroundColor: pin.color }]}>
+                  {Symbol ? <Symbol size={16} color={colors.white} /> : null}
+                </Box>
               </Box>
             </Marker>
-          ))}
+            );
+          })}
         </MapLibre>
         {follow || fitAll ? (
           <Pressable accessibilityRole="button" accessibilityState={{ selected: following }} className="absolute right-3 top-3 min-h-10 justify-center rounded-full bg-white px-4" onPress={() => { framed.current = ''; setFollowing((value) => !value); }}>
@@ -93,8 +99,11 @@ export default function MapLibreLiveMap({ pins, direction, follow, fitAll = fals
   );
 }
 
+const markerIcons = { person: UserRound, pickup: PickupIcon, destination: Flag, you: UserRound };
+
 const styles = StyleSheet.create({
   pin: { alignItems: 'center' },
   label: { maxWidth: 140, borderRadius: 10, backgroundColor: colors.white, paddingHorizontal: 8, paddingVertical: 2, marginBottom: 2 },
+  symbol: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 3, borderColor: colors.white },
 });
