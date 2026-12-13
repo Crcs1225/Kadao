@@ -3,9 +3,11 @@
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { Check, Clock, ImageUp, QrCode, XCircle } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { errorText, UserFacingError } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
@@ -34,16 +36,10 @@ export function useQrAccounts() {
 export function QrPay({ subject, amount }: { subject: QrSubject; amount: number }) {
   const accounts = useQrAccounts();
   const latest = useQuery(api.manualPayments.forSubject, { subject });
-  const submit = useMutation(api.manualPayments.submit);
-  const uploadMedia = useConvexAction(api.media.upload);
   const [method, setMethod] = useState<"gcash" | "maya" | null>(null);
-  const [reference, setReference] = useState("");
-  const [proof, setProof] = useState<File | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [review, setReview] = useState<{ id: string; key: string }>();
 
-  if (!accounts || latest === undefined) return null;
+  if (!accounts?.length || latest === undefined) return null;
   if (latest?.status === "submitted") {
     return (
       <div role="status" className="rounded-3xl border border-warning/40 bg-warning/10 p-5 text-sm text-ink">
@@ -55,6 +51,33 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
   }
 
   const account = accounts.find((a) => a.method === method) ?? accounts[0]!;
+  const reviewKey = JSON.stringify([subject.kind, subject.id, amount, account.method, account.version]);
+  return <QrPaymentForm key={reviewKey} subject={subject} amount={amount} accounts={accounts} account={account}
+    latest={latest} detailsChanged={review?.id === subject.id && review.key !== reviewKey}
+    onReviewed={() => setReview({ id: subject.id, key: reviewKey })}
+    onMethodChange={(next) => { setReview(undefined); setMethod(next); }} />;
+}
+
+type QrAccount = FunctionReturnType<typeof api.manualPayments.options>[number];
+
+function QrPaymentForm({ subject, amount, accounts, account, latest, detailsChanged, onReviewed, onMethodChange }: {
+  subject: QrSubject;
+  amount: number;
+  accounts: QrAccount[];
+  account: QrAccount;
+  latest: FunctionReturnType<typeof api.manualPayments.forSubject>;
+  detailsChanged: boolean;
+  onReviewed: () => void;
+  onMethodChange: (method: QrAccount["method"]) => void;
+}) {
+  const submit = useMutation(api.manualPayments.submit);
+  const uploadMedia = useConvexAction(api.media.upload);
+  const [reviewed, setReviewed] = useState(false);
+  const [reference, setReference] = useState("");
+  const [proof, setProof] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const chosen = account.method;
 
   async function send() {
@@ -67,7 +90,10 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
         if (!proof.type.startsWith("image/") || proof.size > MAX_PROOF) throw new UserFacingError("Choose a screenshot (image) under 5 MB.");
         proofId = await uploadMedia({ purpose: "payment_proof", bytes: await proof.arrayBuffer(), mime: proof.type });
       }
-      await submit({ subject, method: chosen, reference, ...(proofId ? { proofId } : {}) });
+      await submit({
+        subject, method: chosen, reference, ...(proofId ? { proofId } : {}),
+        expected: { amount, accountVersion: account.version },
+      });
       setReference("");
       setProof(null);
     } catch (e) {
@@ -94,12 +120,12 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
         </div>
       ) : null}
       {accounts.length > 1 ? (
-        <fieldset className="min-w-0">
+        <fieldset className="min-w-0" disabled={sending}>
           <legend className="mb-3 text-xs font-bold uppercase tracking-widest text-muted">Pay with</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             {accounts.map((a) => (
               <label key={a.method} className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-3xl border bg-white px-4 focus-within:ring-2 focus-within:ring-primary ${chosen === a.method ? "border-primary ring-2 ring-primary/20" : "border-line"}`}>
-                <input type="radio" name="qr-method" value={a.method} checked={chosen === a.method} onChange={() => setMethod(a.method)} className="sr-only" />
+                <input type="radio" name="qr-method" value={a.method} checked={chosen === a.method} onChange={() => onMethodChange(a.method)} className="sr-only" />
                 <span className={`flex size-10 items-center justify-center rounded-xl font-extrabold text-white ${a.method === "gcash" ? "bg-primary" : "bg-success"}`}>{a.name[0]}</span>
                 <span className="flex-1 font-bold text-ink">{a.name}</span>
                 {chosen === a.method ? <span className="flex size-6 items-center justify-center rounded-full bg-primary text-white"><Check size={14} aria-hidden /></span> : null}
@@ -109,6 +135,14 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
         </fieldset>
       ) : null}
 
+      {detailsChanged ? <ErrorNote>Payment details changed. If you already paid, contact Kadao support before paying again.</ErrorNote> : null}
+      {!reviewed ? (
+        <QrConfirm title="Check the payment recipient"
+          message={`Send ${pesoExact(amount)} to ${account.accountName} (${account.accountNumber}) through ${account.name}.`}
+          confirmLabel="Show payment details" onConfirm={() => { setReviewed(true); onReviewed(); }}>
+          <Button type="button" size="lg" className="w-full">Review QR payment</Button>
+        </QrConfirm>
+      ) : <>
       <div className="grid items-center gap-5 rounded-3xl bg-cream p-5 sm:grid-cols-[auto_minmax(0,1fr)]">
         {account.qrUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- a Convex storage URL, not a static asset
@@ -136,9 +170,38 @@ export function QrPay({ subject, amount }: { subject: QrSubject; amount: number 
         {proof ? <button type="button" className="text-muted underline" onClick={() => setProof(null)}>Remove</button> : null}
       </div>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <Button type="button" disabled={sending || reference.trim().length < 6} onClick={() => void send()} size="lg" className="w-full">
-        {sending ? "Sending…" : `I paid ${pesoExact(amount)}: send for confirmation`}
-      </Button>
+      <QrConfirm title="Submit payment for review?"
+        message={`Confirm you sent ${pesoExact(amount)} to ${account.accountName} through ${account.name}. Kadao will check reference ${reference.trim()}.`}
+        confirmLabel="Send for review" onConfirm={() => void send()}>
+        <Button type="button" disabled={sending || reference.trim().length < 6} size="lg" className="w-full">
+          {sending ? "Sending…" : `I paid ${pesoExact(amount)}: send for confirmation`}
+        </Button>
+      </QrConfirm>
+      </>}
     </div>
+  );
+}
+
+function QrConfirm({ title, message, confirmLabel, onConfirm, children }: {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{message}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

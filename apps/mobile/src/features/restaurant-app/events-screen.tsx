@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { ChatButton } from '@/features/chat/chat-button';
 import { eventDepositValid } from '@kadao/core';
@@ -40,6 +41,7 @@ export function RestaurantEventsScreen() {
 }
 
 function EventCard({ event, today }: { event: Event; today: string }) {
+  const money = useMoneyConfirmation();
   const answer = useMutation(api.restaurantEvents.answer);
   const complete = useMutation(api.restaurantEvents.complete);
   const cancel = useMutation(api.restaurantEvents.cancelByPlace);
@@ -79,20 +81,29 @@ function EventCard({ event, today }: { event: Event; today: string }) {
       {event.status === 'accepted' && !event.completedAt ? (
         <>
           {event.date <= today ? (
-            <Button title="Mark event complete" loading={busy === 'complete'} disabled={busy !== null} onPress={() => void run('complete', () => complete({ eventId: event._id }))} />
+            <Button title="Mark event complete" loading={busy === 'complete'} disabled={busy !== null} onPress={() => money.confirm({
+              title: 'Complete this event?',
+              message: event.deposit > 0 ? `Kadao will release any paid deposit of ${pesoExact(event.deposit)} to the restaurant.` : 'This marks the event complete.',
+              confirmLabel: 'Complete event',
+            }, () => { void run('complete', () => complete({ eventId: event._id })); })} />
           ) : null}
           {cancelling ? (
             <>
               <InfoNote>Any paid deposit will be refunded.</InfoNote>
               <Input accessibilityLabel="Cancellation reason" placeholder="Cancellation reason" value={cancelReason} onChangeText={setCancelReason} maxLength={500} />
               <Button title="Confirm cancellation" loading={busy === 'cancel'} disabled={busy !== null || cancelReason.trim().length < 3}
-                onPress={() => void run('cancel', () => cancel({ eventId: event._id, reason: cancelReason }))} />
+                onPress={() => money.confirm({
+                  title: 'Cancel this event?',
+                  message: 'Kadao will return any paid deposit and fee to the customer through the original payment method and Kadao credit, as applicable.',
+                  confirmLabel: 'Cancel event',
+                }, () => { void run('cancel', () => cancel({ eventId: event._id, reason: cancelReason })); })} />
               <Button title="Keep event" variant="ghost" disabled={busy !== null} onPress={() => setCancelling(false)} />
             </>
           ) : <Button title="Cancel event" variant="outline" disabled={busy !== null} onPress={() => setCancelling(true)} />}
 
         </>
       ) : null}
+      {money.dialog}
     </SectionCard>
   );
 }

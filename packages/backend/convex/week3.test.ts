@@ -171,13 +171,19 @@ describe("D-08 resorts", () => {
 
     await expect(owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId })).rejects.toThrow(/pickup_needs_confirmed_booking/);
     await owner.mutation(api.resorts.respond, { resortBookingId: stayId, confirm: true });
-    const pickupId = await owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId });
+    const pickupArgs = { resortBookingId: stayId, today: today() };
+    await expect(tourist.query(api.resorts.guestPickupQuote, pickupArgs)).rejects.toThrow(/forbidden|no_resort/);
+    const expected = await owner.query(api.resorts.guestPickupQuote, pickupArgs);
+    await expect(owner.mutation(api.resorts.requestPickup, {
+      resortBookingId: stayId, expected: { ...expected, total: expected.total + 1 },
+    })).rejects.toThrow(/ride_quote_changed/);
+    const pickupId = await owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId, expected });
     await expect(owner.mutation(api.resorts.requestPickup, { resortBookingId: stayId })).rejects.toThrow(/pickup_already_requested/);
 
     expect((await home(driver)).offer).toMatchObject({ bookingId: pickupId, rotation: "ride", destinationName: "Patar Seaside Cottages" });
     const pickup = await tourist.query(api.bookings.get, { bookingId: pickupId });
     // Priced at Kadao's ride rates and paid in full by the resort: no cash for the driver to collect.
-    expect(pickup).toMatchObject({ status: "offering", requestedByResort: true, quote: { prepaid: true }, charter: { tripType: "one_way" }, payment: { method: "resort", amount: pickup.quote.total } });
+    expect(pickup).toMatchObject({ status: "offering", requestedByResort: true, quote: { prepaid: true }, charter: { tripType: "one_way" }, payment: { method: "resort", amount: expected.total } });
     // The resort pays, not the tourist: cancelling gives the tourist no credit, and the resort is not billed.
     await tourist.mutation(api.bookings.cancel, { bookingId: pickupId });
     expect(await tourist.query(api.bookings.creditBalance, {})).toBe(0);

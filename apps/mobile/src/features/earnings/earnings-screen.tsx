@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
@@ -79,6 +80,7 @@ export function EarningsScreen() {
 
 function PayoutAccountCard({ account, holdUntil }: { account: { method: Method; accountName: string; accountNumber: string } | null; holdUntil: number | null }) {
   const save = useMutation(api.driverSettlements.setMyPayoutAccount);
+  const money = useMoneyConfirmation();
   const [editing, setEditing] = useState(account === null);
   const [method, setMethod] = useState<Method>(account?.method ?? 'gcash');
   const [name, setName] = useState('');
@@ -120,13 +122,20 @@ function PayoutAccountCard({ account, holdUntil }: { account: { method: Method; 
           <Input placeholder={t('Account name')} value={name} onChangeText={setName} autoComplete="name" maxLength={80} />
           <Input placeholder={method === 'bank' ? t('Account number') : t('Mobile number')} value={number} onChangeText={setNumber} keyboardType="phone-pad" maxLength={40} />
           {account ? <Text className="text-xs text-muted">{t('For your safety, pay to a new account waits 48 hours after a change, and Kadao is told.')}</Text> : null}
-          <Button title={t('Save account')} loading={pending} disabled={name.trim().length < 2 || number.trim().length < 4} onPress={() => void submit()} />
+          <Button title={t('Save account')} loading={pending} disabled={name.trim().length < 2 || number.trim().length < 4} onPress={() => money.confirm({
+            title: t('Confirm payout account'),
+            message: t('Kadao will send future payouts to {name} ({account}) via {method}.', {
+              name: name.trim(), account: number.trim(), method: t(ACCOUNT_LABEL[method]),
+            }),
+            confirmLabel: t('Save account'),
+          }, () => { void submit(); })} />
           {account ? <Button title={t('Cancel')} variant="ghost" onPress={() => setEditing(false)} /> : null}
         </>
       )}
       {holdUntil ? <Text className="text-xs text-warning">{t('Your account was changed: pay to it waits until {when}.', { when: shortDateTime(holdUntil) })}</Text> : null}
       {!account ? <Text className="text-xs text-muted">{t('Until you add an account, Kadao pays you in cash.')}</Text> : null}
       <ErrorText>{error}</ErrorText>
+      {money.dialog}
     </Card>
   );
 }

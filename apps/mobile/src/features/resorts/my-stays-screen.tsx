@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { closedNote } from '@kadao/core';
@@ -13,6 +14,7 @@ import { Badge, Button, Card, ConfirmDialog, EmptyState, Header, Icon, InfoNote,
 import { ReceiptButton } from '@/features/booking/receipt-button';
 import { ChatButton } from '@/features/chat/chat-button';
 import { errorMessage, pesoExact } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { manilaToday, whenLabel } from '@/lib/time';
 
 type Stay = FunctionReturnType<typeof api.resorts.myStayPage>['page'][number];
@@ -42,9 +44,11 @@ export function MyStaysScreen() {
 }
 
 function StayCard({ s, index }: { s: Stay; index: number }) {
+  const t = useT();
   const cancel = useMutation(api.resorts.cancelStay);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const { pickupBookingId } = s;
   const done = s.completedAt !== null;
   const label = done ? 'Completed' : s.status.charAt(0).toUpperCase() + s.status.slice(1);
   return (
@@ -63,6 +67,11 @@ function StayCard({ s, index }: { s: Stay; index: number }) {
         {s.roomName ? ` · ${s.checkIn} to ${s.checkOut}` : ''}
         {s.guests ? ` · ${s.guests} guests` : ''}
       </Text>
+      {!s.roomName && s.message ? <Text className="text-sm text-muted">{s.message}</Text> : null}
+      {pickupBookingId ? (
+        <Button title={t('View resort pick-up')} variant="outline"
+          onPress={() => router.push({ pathname: '/tourist/booking/[bookingId]', params: { bookingId: pickupBookingId } })} />
+      ) : null}
       {s.stayPrice ? <SummaryRow label="Stay total" value={pesoExact(s.stayPrice.total)} /> : null}
       {s.closed ? (
         <InfoNote tone="warning">{`${closedNote(s.closed, s.resortName)}${s.closed.by === 'partner' && s.depositPaid ? ' You get back everything you paid.' : ''}`}</InfoNote>
@@ -112,6 +121,7 @@ function StayCard({ s, index }: { s: Stay; index: number }) {
 
 /** Q22: a paid deposit comes back only if the Kadao admin approves the guest's request. */
 function StayRefund({ stayId, refund, canAsk }: { stayId: Id<'resortBookings'>; refund: Stay['refund']; canAsk: boolean }) {
+  const confirmation = useMoneyConfirmation();
   const request = useMutation(api.stayRefunds.request);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -150,7 +160,11 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<'resortBookings'>; 
               title="Ask for a refund"
               loading={busy}
               disabled={reason.trim().length < 10}
-              onPress={() => {
+              onPress={() => confirmation.confirm({
+                title: 'Send refund request?',
+                message: "Kadao will review the request with the resort. If approved, the stay is cancelled and the refund returns to how you paid.",
+                confirmLabel: 'Request refund',
+              }, () => {
                 setBusy(true);
                 setError(null);
                 request({ resortBookingId: stayId, reason })
@@ -159,7 +173,7 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<'resortBookings'>; 
                     (e: unknown) => setError(errorMessage(e)),
                   )
                   .finally(() => setBusy(false));
-              }}
+              })}
             />
             <Button title="Back" variant="ghost" onPress={() => setOpen(false)} />
             {error ? <InfoNote tone="error">{error}</InfoNote> : null}
@@ -168,6 +182,7 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<'resortBookings'>; 
           <Button title="Cancel and ask for a refund" variant="outline" onPress={() => setOpen(true)} />
         )
       ) : null}
+      {confirmation.dialog}
     </View>
   );
 }

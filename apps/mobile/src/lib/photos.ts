@@ -10,6 +10,9 @@ const SPOT_PHOTO_KEYS = new Set(['patar', 'lighthouse', 'falls', 'st-james', 'po
 /** `width` is kept for callers; the files are already sized for cards. */
 export const spotPhoto = (key: string, _width?: number) => webUrl(`/tour-stops/${SPOT_PHOTO_KEYS.has(key) ? key : 'patar'}.webp`);
 
+/** Detail covers use a place's photo only when the catalog has a matching asset. */
+export const spotCover = (key: string) => SPOT_PHOTO_KEYS.has(key) ? spotPhoto(key) : null;
+
 /** Seeded demo stays use sample photos (they don't show the actual places; same as the web app). */
 const STAY_DEMO_SPOT: Record<string, string> = { 'patar-cottages': 'patar', 'lighthouse-inn': 'lighthouse', 'falls-garden': 'falls', 'cove-homestay': 'poblacion' };
 

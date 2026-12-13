@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { parsePesos } from '@kadao/core';
 import { diagonal, gradients } from '@kadao/ui';
@@ -45,6 +46,7 @@ export function WalletScreen() {
   const { pending: busy, error, setError, run } = useSubmit(errorMessage);
   const w = useQuery(api.refunds.mine, {});
   const history = usePaginatedQuery(api.refunds.historyPage, {}, { initialNumItems: 20 });
+  const confirmation = useMoneyConfirmation();
   const request = useKeyedMutation(api.refunds.request);
   const walletRefunds = useQuery(api.refundTransfers.mine, {});
   const [open, setOpen] = useState(false);
@@ -136,7 +138,16 @@ export function WalletScreen() {
               title="Send request"
               loading={busy}
               disabled={!amount || !accountName.trim() || !accountNumber.trim() || reason.trim().length < 3 || hasOpen}
-              onPress={() => void send()}
+              onPress={() => {
+                if (centavos === null || centavos > cashable) { void send(); return; }
+                confirmation.confirm({
+                  title: t('Confirm cash-out request'),
+                  message: t('Kadao will review your request to send {amount} to {name} ({account}) via {method}.', {
+                    amount: pesoExact(centavos), name: accountName.trim(), account: accountNumber.trim(), method: t(PAYOUT[method]),
+                  }),
+                  confirmLabel: t('Request cash-out'),
+                }, () => { void send(); });
+              }}
             />
             <Button title="Cancel" variant="ghost" disabled={busy} onPress={() => setOpen(false)} />
           </SectionCard>
@@ -209,6 +220,7 @@ export function WalletScreen() {
           ) : null}
         </SectionCard>
       </View>
+      {confirmation.dialog}
     </Screen>
   );
 }

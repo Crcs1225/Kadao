@@ -76,7 +76,7 @@ const CATEGORIES: { label: string; Icon: LucideIcon; href: Href; tone: string; s
   { label: 'Live map', Icon: Radar, href: '/tourist/live', tone: 'bg-white' },
 ];
 
-const bookRideTo = (slug: string) => router.push({ pathname: '/tourist/book-ride', params: { to: slug } });
+const openSpot = (slug: string) => router.push({ pathname: '/tourist/spots/[slug]', params: { slug } });
 
 /**
  * Tourist home: greeting, a search that answers in place, today's weather, the next booking, featured spots,
@@ -179,7 +179,7 @@ export function TouristHomeScreen() {
         </Animated.View>
 
         {q ? (
-          <SearchResults query={q} spots={spots ?? []} tours={tours ?? []} tenantSlug={tenantSlug} food={on('restaurants')} rides={rides} onPick={() => remember(q)} />
+          <SearchResults query={q} spots={spots ?? []} tours={tours ?? []} tenantSlug={tenantSlug} food={on('restaurants')} onPick={() => remember(q)} />
         ) : (
           <Box>
             <RecentSearches onPick={setQuery} />
@@ -209,28 +209,26 @@ export function TouristHomeScreen() {
             ) : featured.length ? (
               <MotionView entering={enterStep(3)} className="mt-7">
                 <SectionHeader title={t('Featured spots')} />
-                <SpotCarousel spots={featured} rides={rides} />
+                <SpotCarousel spots={featured} />
               </MotionView>
             ) : null}
 
             <MotionView entering={enterStep(4)} className="mt-6">
               <SectionHeader title={t('What do you need?')} />
-              <HStack className="flex-wrap px-4">
-                {CATEGORIES.filter((c) => !c.service || (c.service === 'rides' ? rides : on(c.service))).map(({ label, Icon, href, tone }) => (
-                  <Pressable
-                    key={label}
-                    accessibilityRole="button"
-                    accessibilityLabel={t(label)}
-                    onPress={() => router.push(href)}
-                    className="mb-4 w-1/4 items-center gap-2 data-[active=true]:scale-95">
-                    <Box className={`h-16 w-16 items-center justify-center rounded-full border-4 border-white shadow-soft ${tone}`}>
-                      <GIcon as={Icon} size="xl" className="text-ink" />
-                    </Box>
-                    <Text weight="bold" numberOfLines={1} className="text-xs">
-                      {t(label)}
-                    </Text>
-                  </Pressable>
-                ))}
+              <HStack className="gap-1 px-4">
+                {CATEGORIES.map(({ label, Icon, href, tone, service }) => {
+                  const disabled = service ? !(service === 'rides' ? rides : on(service)) : false;
+                  return (
+                    <Pressable key={label} accessibilityRole="button" accessibilityLabel={t(label)}
+                      accessibilityState={{ disabled }} disabled={disabled} onPress={() => router.push(href)}
+                      className="min-w-0 flex-1 items-center gap-1.5 pb-2 data-[active=true]:scale-95 data-[disabled=true]:opacity-50">
+                      <Box className={`h-11 w-11 items-center justify-center rounded-full border-2 border-white shadow-soft ${tone}`}>
+                        <GIcon as={Icon} size="md" className="text-ink" />
+                      </Box>
+                      <Text weight="bold" className="text-center text-xs">{t(label)}</Text>
+                    </Pressable>
+                  );
+                })}
               </HStack>
             </MotionView>
 
@@ -243,7 +241,7 @@ export function TouristHomeScreen() {
                 <SectionHeader title={t('Popular places')} />
                 <Box className="gap-3 px-6">
                   {popular.map((spot, i) => (
-                    <PlaceRow key={spot._id} spot={spot} index={i} rides={rides} />
+                    <PlaceRow key={spot._id} spot={spot} index={i} />
                   ))}
                 </Box>
               </Box>
@@ -333,15 +331,14 @@ function PlanCard() {
   );
 }
 
-function PlaceRow({ spot, index, rides }: { spot: Spot; index: number; rides: boolean }) {
+function PlaceRow({ spot, index }: { spot: Spot; index: number }) {
   const t = useT();
   return (
     <MotionView entering={enterStep(Math.min(index, 6))} layout={LinearTransition.springify().damping(18)}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={rides ? t('Book a ride to {place}', { place: spot.name }) : spot.name}
-        disabled={!rides}
-        onPress={() => bookRideTo(spot.slug)}
+        accessibilityLabel={t('View details for {place}', { place: spot.name })}
+        onPress={() => openSpot(spot.slug)}
         className="data-[active=true]:scale-[0.98]">
         <Card size="sm" className="flex-row items-center gap-3">
           <Image source={{ uri: spotPhoto(spot.photoKey, 200) }} style={{ width: 64, height: 64, borderRadius: 16 }} contentFit="cover" />
@@ -354,11 +351,9 @@ function PlaceRow({ spot, index, rides }: { spot: Spot; index: number; rides: bo
             </Text>
             <RatingPill value={spot.rating} count={spot.reviewCount} />
           </VStack>
-          {rides ? (
-            <Box className="h-9 w-9 items-center justify-center rounded-full bg-primary-soft">
-              <GIcon as={ArrowRight} size="sm" className="text-primary" />
-            </Box>
-          ) : null}
+          <Box className="h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft">
+            <GIcon as={ChevronRight} size="sm" className="text-primary" />
+          </Box>
         </Card>
       </Pressable>
     </MotionView>
@@ -366,7 +361,7 @@ function PlaceRow({ spot, index, rides }: { spot: Spot; index: number; rides: bo
 }
 
 /** Swipeable spot cards that snap, tilt and dip as they leave the centre (kitchen-sink showcase 1). */
-function SpotCarousel({ spots, rides }: { spots: Spot[]; rides: boolean }) {
+function SpotCarousel({ spots }: { spots: Spot[] }) {
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(Math.round(width * 0.72), 320);
   const gap = 16;
@@ -391,7 +386,7 @@ function SpotCarousel({ spots, rides }: { spots: Spot[]; rides: boolean }) {
           paddingVertical: 12,
         }}>
         {spots.map((spot, index) => (
-          <SpotCard key={spot._id} spot={spot} index={index} width={cardWidth} step={cardWidth + gap} scrollX={scrollX} rides={rides} />
+          <SpotCard key={spot._id} spot={spot} index={index} width={cardWidth} step={cardWidth + gap} scrollX={scrollX} />
         ))}
       </Animated.ScrollView>
       <HStack className="justify-center gap-1.5">
@@ -412,7 +407,7 @@ function PageDot({ index, step, scrollX }: { index: number; step: number; scroll
   return <Animated.View style={[{ height: 6, borderRadius: 3, backgroundColor: colors.primary }, style]} />;
 }
 
-function SpotCard({ spot, index, width, step, scrollX, rides }: { spot: Spot; index: number; width: number; step: number; scrollX: SharedValue<number>; rides: boolean }) {
+function SpotCard({ spot, index, width, step, scrollX }: { spot: Spot; index: number; width: number; step: number; scrollX: SharedValue<number> }) {
   const t = useT();
   const style = useAnimatedStyle(() => {
     const range = [(index - 1) * step, index * step, (index + 1) * step];
@@ -433,9 +428,8 @@ function SpotCard({ spot, index, width, step, scrollX, rides }: { spot: Spot; in
     <Animated.View style={[{ width }, style]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={rides ? t('Book a ride to {place}', { place: spot.name }) : spot.name}
-        disabled={!rides}
-        onPress={() => bookRideTo(spot.slug)}
+        accessibilityLabel={t('View details for {place}', { place: spot.name })}
+        onPress={() => openSpot(spot.slug)}
         className="h-[320px] overflow-hidden rounded-card-lg border-4 border-white bg-white shadow-soft data-[active=true]:opacity-90">
         <Image source={{ uri: spotPhoto(spot.photoKey) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={200} />
         <Box className="absolute right-3 top-3">
@@ -457,12 +451,10 @@ function SpotCard({ spot, index, width, step, scrollX, rides }: { spot: Spot; in
           <Text numberOfLines={2} className="mt-0.5 text-xs text-white/80">
             {spot.tagline}
           </Text>
-          {rides ? (
-            <Badge className="mt-3 bg-white">
-              <BadgeText>{t('Take me there')}</BadgeText>
-              <ArrowRight size={12} color={colors.primary} />
-            </Badge>
-          ) : null}
+          <Badge className="mt-3 bg-white">
+            <BadgeText>{t('View details')}</BadgeText>
+            <ArrowRight size={12} color={colors.primary} />
+          </Badge>
         </LinearGradient>
       </Pressable>
     </Animated.View>
@@ -527,8 +519,8 @@ function Highlight({ text, query, className }: { text: string; query: string; cl
 }
 
 /** One search across places, tours and restaurants, with type chips and rows that glide into place. */
-function SearchResults({ query, spots, tours, tenantSlug, food: foodOpen, rides, onPick }: {
-  query: string; spots: Spot[]; tours: Tour[]; tenantSlug: string; food: boolean; rides: boolean; onPick: () => void;
+function SearchResults({ query, spots, tours, tenantSlug, food: foodOpen, onPick }: {
+  query: string; spots: Spot[]; tours: Tour[]; tenantSlug: string; food: boolean; onPick: () => void;
 }) {
   const t = useT();
   const [kind, setKind] = useState<Kind>('all');
@@ -575,10 +567,10 @@ function SearchResults({ query, spots, tours, tenantSlug, food: foodOpen, rides,
               sub={spot.tagline}
               tag={t('Place')}
               query={query}
-              onPress={rides ? () => {
+              onPress={() => {
                 onPick();
-                bookRideTo(spot.slug);
-              } : undefined}
+                openSpot(spot.slug);
+              }}
             />
           ))
         : null}

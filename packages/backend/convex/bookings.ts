@@ -1,4 +1,4 @@
-import { TRIP_LABEL, charterCancellation, driverLateAt, formatPesoExact, inServiceArea, quoteRide, shouldStoreRidePoint, type VehicleType } from "@kadao/core";
+import { MAX_CHARTER_RETURN_HOURS, TRIP_LABEL, charterCancellation, driverLateAt, formatPesoExact, inServiceArea, quoteRide, shouldStoreRidePoint, type VehicleType } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -27,6 +27,7 @@ import { notifyActiveRoles } from "./lib/notify";
 import { driverToReport, REPORT_CATEGORIES } from "./safety";
 import { requireInTown } from "./lib/town";
 import { routeView } from "./lib/routes";
+import { bookingSpotPhoto } from "./lib/spotPhotos";
 
 async function ownBooking(ctx: QueryCtx, bookingId: Id<"bookings">): Promise<{ me: Doc<"profiles">; booking: Doc<"bookings"> }> {
   const me = await requireProfile(ctx);
@@ -197,7 +198,7 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
     let returnAt: number | undefined;
     if (args.tripType === "two_way") {
       returnAt = args.returnAt;
-      if (returnAt === undefined || !Number.isSafeInteger(returnAt) || returnAt < args.pickupAt + queue.returnGapMinutes * 60_000 || returnAt > args.pickupAt + 16 * 3_600_000) {
+      if (returnAt === undefined || !Number.isSafeInteger(returnAt) || returnAt < args.pickupAt + queue.returnGapMinutes * 60_000 || returnAt > args.pickupAt + MAX_CHARTER_RETURN_HOURS * 3_600_000) {
         throw new ConvexError({ code: "invalid_return_time" });
       }
     }
@@ -648,6 +649,7 @@ export const get = query({
       .withIndex("by_bookingId_and_status", (q) => q.eq("bookingId", booking._id).eq("status", "paid"))
       .first();
     return { ...(await present(ctx, booking)), payment: payment ? { method: payment.method, reference: payment.reference, recordedAt: payment._creationTime, amount: payment.amount, creditApplied: payment.creditApplied } : null, returnLeg: returnLeg ? await present(ctx, returnLeg) : null,
+      spotPhoto: await bookingSpotPhoto(ctx, booking),
       /** A driver served (or let down) this booking and the tourist has not reported it yet. */
       canReport: report === null && (await driverToReport(ctx, booking)) !== null,
       myReport: report ? { category: report.category, categoryLabel: REPORT_CATEGORIES[report.category as keyof typeof REPORT_CATEGORIES]?.label ?? report.category, status: report.status, reply: report.reply ?? null, at: report._creationTime } : null };
@@ -712,6 +714,7 @@ export const tripMap = query({
       status: booking.status,
       pickup: booking.pickupLocation ?? null,
       dropoff: booking.dropoffLocation ?? null,
+      assignedDriverId: booking.driverId,
       driver: current && current.driverId === booking.driverId
         ? { lat: current.lat, lng: current.lng, updatedAt: current.updatedAt } : null,
     };
@@ -725,11 +728,11 @@ const touristPointFor = (ctx: QueryCtx, bookingId: Id<"bookings">) =>
 
 /** The passenger shares their GPS while the driver is coming and during the trip, so the driver can find them. */
 export const shareMyLocation = mutation({
-  args: { ...liveLocationArgs, sessionId: v.optional(v.string()), lat: v.number(), lng: v.number() },
+  args: { ...liveLocationArgs, sessionId: v.optional(v.string()), assignedDriverId: v.optional(v.id("drivers")), lat: v.number(), lng: v.number() },
   returns: v.null(),
-  handler: async (ctx, { bookingId, lat, lng, sessionId }) => {
+  handler: async (ctx, { bookingId, lat, lng, sessionId, assignedDriverId }) => {
     const { me, booking } = await ownBooking(ctx, bookingId);
-    if (!trackable(booking.status)) throw new ConvexError({ code: "trip_location_unavailable" });
+    if (!trackable(booking.status) || !booking.driverId || (assignedDriverId && booking.driverId !== assignedDriverId)) throw new ConvexError({ code: "trip_location_unavailable" });
     assertCoordinates(lat, lng);
     if (sessionId !== undefined && !/^[a-z0-9-]{8,80}$/.test(sessionId)) throw new ConvexError({ code: "invalid_location_session" });
     const current = await touristPointFor(ctx, bookingId);

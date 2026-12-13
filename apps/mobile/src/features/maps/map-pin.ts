@@ -1,6 +1,6 @@
 import type { TripPoint } from '@kadao/core';
 
-export type MapPin = { /** Stable: the pin moves when its position changes. */ id: string; title: string; color: string; lat: number; lng: number };
+export type MapPin = { /** Stable: the pin moves when its position changes. */ id: string; title: string; color: string; symbol?: 'person' | 'pickup' | 'destination' | 'you'; lat: number; lng: number };
 
 export type LiveMapProps = {
   pins: MapPin[];

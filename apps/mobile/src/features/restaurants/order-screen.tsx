@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Linking, useWindowDimensions } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 import {
@@ -33,6 +34,7 @@ import {
 } from '@/components/ui';
 import { ReceiptButton } from '@/features/booking/receipt-button';
 import { ChatButton } from '@/features/chat/chat-button';
+import { useT } from '@/lib/i18n';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 import { clockLabel } from '@/lib/time';
 
@@ -57,12 +59,14 @@ const STATUS: Record<string, string> = {
 
 /** One pre-order: pay it, follow the kitchen phases, cancel while allowed, message or call the restaurant. */
 export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
+  const t = useT();
   const o = useQuery(api.restaurantOrders.get, { orderId });
   const pay = useKeyedMutation(api.restaurantOrders.pay);
   const credit = useQuery(api.bookings.creditBalance, {}) ?? 0;
   const cancel = useMutation(api.restaurantOrders.cancel);
   const [method, setMethod] = useState<PayMethod>('gcash');
   const payOptions = usePayOptions();
+  const confirmation = useMoneyConfirmation();
   const { pending: saving, error: saveError, run: submit } = useSubmit(errorMessage);
   // Paying shares the checkout's pay button (@kadao/ui/use-payment); cancelling is a plain save.
   const { paying, error: payError, pay: payNow } = usePayment(errorMessage);
@@ -102,7 +106,12 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
               icon={<Icon as={Lock} size="sm" className="text-white" />}
               loading={busy || mode === 'loading'}
               disabled={mode === 'unavailable'}
-              onPress={() => void payNow(() => pay({ orderId, method }), () => undefined)}
+              onPress={() => {
+                if (mode !== 'demo' && mode !== 'credit') return;
+                confirmation.checkout({ amount: dueNow, credit: creditApplied, demo: mode === 'demo',
+                  recipient: t('Kadao collects the booking fee and payment for {place}.', { place: o.restaurant.name }) },
+                () => { void payNow(() => pay({ orderId, method }), () => undefined); });
+              }}
             />
           </Box>
         ) : undefined
@@ -216,6 +225,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
         onConfirm={() => void submit('order', () => cancel({ orderId })).finally(() => setConfirmCancel(false))}
         onClose={() => setConfirmCancel(false)}
       />
+      {confirmation.dialog}
     </Screen>
   );
 }

@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 
 import { FareBreakdown } from './fare-breakdown';
@@ -33,6 +34,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   const [method, setMethod] = useState<Method>('gcash');
   const { paying, error, pay: runPay } = usePayment(errorMessage, t('Payment did not go through. You were not charged. Try again or use another method.'));
   const payOptions = usePayOptions();
+  const confirmation = useMoneyConfirmation();
 
   if (!booking || credit === undefined) {
     return (
@@ -56,7 +58,10 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
   /** creditOnly: credit covers everything. If the credit is gone meanwhile, nothing is charged and the methods show. */
   function submit(simulateFailure = false, creditOnly = false) {
     if (!booking) return;
-    void runPay(() => pay({ bookingId, method, simulateFailure, creditOnly }), () => router.replace({ pathname: '/tourist/booking/[bookingId]', params: { bookingId, paid: '1' } }));
+    if (mode !== 'demo' && mode !== 'credit') return;
+    confirmation.checkout({ amount: toPay, credit: creditApplied, recipient: prepaid ? t('Kadao collects the fare and pays your driver.') : t('Kadao collects the booking payment.'), demo: mode === 'demo' }, () => {
+      void runPay(() => pay({ bookingId, method, simulateFailure, creditOnly }), () => router.replace({ pathname: '/tourist/booking/[bookingId]', params: { bookingId, paid: '1' } }));
+    });
   }
 
   const feeName = prepaid ? 'ride' : booking.kind === 'tour' ? 'service fee' : 'booking fee';
@@ -135,6 +140,7 @@ export function CheckoutScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
           </Box>
         ) : null}
       </Box>
+      {confirmation.dialog}
     </Screen>
   );
 }

@@ -1,3 +1,4 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { useMutation, useQuery } from 'convex/react';
@@ -31,6 +32,7 @@ export function GuideHomeScreen() {
   const respond = useMutation(api.guides.respond);
   const complete = useMutation(api.guides.complete);
   const cancel = useMutation(api.guides.cancelByGuide);
+  const money = useMoneyConfirmation();
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const { busy, error, run } = useSubmit(errorMessage);
@@ -102,13 +104,21 @@ export function GuideHomeScreen() {
                     <Box className="gap-2">
                       <Input placeholder="Why you cancel (the tourist reads this)" accessibilityLabel="Why you cancel" value={reason} onChangeText={setReason} maxLength={300} multiline />
                       <Button title="Cancel this tour" variant="danger" disabled={reason.trim().length < 3} loading={busy === `cancel-${r._id}`}
-                        onPress={() => void run(`cancel-${r._id}`, () => cancel({ guideBookingId: r._id as Id<'guideBookings'>, reason }))} />
+                        onPress={() => money.confirm({
+                          title: 'Cancel this guided tour?',
+                          message: 'If a booking fee was paid, Kadao returns it to the guest through the original payment method or Kadao credit, as applicable.',
+                          confirmLabel: 'Cancel tour',
+                        }, () => { void run(`cancel-${r._id}`, () => cancel({ guideBookingId: r._id as Id<'guideBookings'>, reason })); })} />
                       <Text className="text-xs text-muted">The tourist is told at once and the day closes in your calendar.</Text>
                       <TextButton title="Keep the tour" tone="muted" onPress={() => setCancelling(null)} />
                     </Box>
                   ) : <TextButton title="I can't make this tour" tone="muted" onPress={() => { setReason(''); setCancelling(r._id); }} />) : null}
                   <Button title="Tour done, cash received" variant="outline" loading={busy === `done-${r._id}`}
-                    onPress={() => void run(`done-${r._id}`, () => complete({ guideBookingId: r._id as Id<'guideBookings'> }))} />
+                    onPress={() => money.confirm({
+                      title: 'Confirm cash received',
+                      message: `Confirm you received ${peso(r.quote.total)} in cash from the guest before completing this tour.`,
+                      confirmLabel: 'Complete tour',
+                    }, () => { void run(`done-${r._id}`, () => complete({ guideBookingId: r._id as Id<'guideBookings'> })); })} />
                 </Box>
               ))}
             </Card>
@@ -116,6 +126,7 @@ export function GuideHomeScreen() {
           </>
         )}
       </Box>
+      {money.dialog}
     </Screen>
   );
 }

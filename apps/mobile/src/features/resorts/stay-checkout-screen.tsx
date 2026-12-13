@@ -8,19 +8,23 @@ import { Lock, Receipt } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 import { Button, Card, enterStep, GlassCard, Header, Icon, InfoNote, LoadingState, MotionView, Screen, SectionCard, Text } from '@/components/ui';
+import { useT } from '@/lib/i18n';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
 
 /** Stay checkout: the place confirmed, the guest pays its deposit + Kadao's fee; the rest at check-in. */
 export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> }) {
+  const t = useT();
   const stay = useQuery(api.resorts.getStay, { resortBookingId: stayId });
   const credit = useQuery(api.bookings.creditBalance, {});
   const pay = useKeyedMutation(api.resorts.payStayDeposit);
   const [method, setMethod] = useState<PayMethod>('gcash');
   const { paying: busy, error, pay: runPay } = usePayment(errorMessage);
   const payOptions = usePayOptions();
+  const confirmation = useMoneyConfirmation();
 
   if (stay === undefined || credit === undefined) {
     return (
@@ -32,6 +36,7 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
   if (!stay.depositDue || !stay.stayQuote) return <Redirect href="/tourist/resorts/stays" />;
 
   const q = stay.stayQuote;
+  const { resortName } = stay;
   // Credit is used first, on Kadao's fee only (never on the place's deposit).
   const creditApplied = Math.min(credit, q.bookingFee);
   const dueNow = q.dueNow - creditApplied;
@@ -39,7 +44,10 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
   const usesCredit = creditNote(credit, creditApplied, "Kadao's booking fee (credit never pays the deposit)");
 
   function submit(simulateFailure = false) {
-    void runPay(() => pay({ resortBookingId: stayId, method, simulateFailure }), () => router.replace('/tourist/resorts/stays'));
+    if (mode !== 'demo' && mode !== 'credit') return;
+    confirmation.checkout({ amount: dueNow, credit: creditApplied, recipient: t('Kadao collects the booking fee and the deposit for {place}.', { place: resortName }), demo: mode === 'demo' }, () => {
+      void runPay(() => pay({ resortBookingId: stayId, method, simulateFailure }), () => router.replace('/tourist/resorts/stays'));
+    });
   }
 
   return (
@@ -103,6 +111,7 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
           {`${mode === 'demo' ? 'Demo checkout: no real money moves. ' : ''}Cancelling after paying follows the place's own terms; ask Kadao for a refund from My stays.`}
         </Text>
       </View>
+      {confirmation.dialog}
     </Screen>
   );
 }

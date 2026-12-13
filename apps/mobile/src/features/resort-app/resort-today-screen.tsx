@@ -1,6 +1,8 @@
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
+import type { Id } from '@kadao/backend/dataModel';
 import { ChatButton } from '@/features/chat/chat-button';
-import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
+import { useConvex, useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { BedDouble, CalendarCheck, Car, CheckCircle2, Inbox, MessageCircle, Phone, Users, Wallet, XCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, ScrollView } from 'react-native';
@@ -188,6 +190,8 @@ function Chip({ Glyph, text }: { Glyph: typeof Users; text: string }) {
 }
 
 function ConfirmedStays({ today }: { today: string }) {
+  const money = useMoneyConfirmation();
+  const convex = useConvex();
   const page = usePaginatedQuery(api.resorts.confirmedStayPage, {}, { initialNumItems: 15 });
   const completeStay = useMutation(api.resorts.completeStay);
   const requestPickup = useMutation(api.resorts.requestPickup);
@@ -202,6 +206,24 @@ function ConfirmedStays({ today }: { today: string }) {
       .catch((e: unknown) => setError(errorMessage(e)))
       .finally(() => setBusy(null));
   };
+
+  async function reviewPickup(resortBookingId: Id<'resortBookings'>) {
+    const action = `p${resortBookingId}`;
+    setBusy(action);
+    setError(null);
+    try {
+      const expected = await convex.query(api.resorts.guestPickupQuote, { resortBookingId, today });
+      money.confirm({
+        title: 'Book this guest’s pickup?',
+        message: `Kadao will bill your resort ${pesoExact(expected.total)} after the ride is completed and pay the driver. Your guest does not pay the driver.`,
+        confirmLabel: 'Book pickup',
+      }, () => act(action, () => requestPickup({ resortBookingId, expected }), 'Pick-up requested'));
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(null);
+    }
+  }
   const rows = page.results.filter((s) => s.completedAt === null);
   return (
     <SectionCard Icon={BedDouble} title="Confirmed stays" tone="success" index={4}>
@@ -226,20 +248,26 @@ function ConfirmedStays({ today }: { today: string }) {
                   className="min-h-10 flex-1"
                   textClassName="text-sm"
                   loading={busy === `c${s._id}`}
+                  disabled={busy !== null}
                   icon={<Icon as={CheckCircle2} size="sm" className="text-ink" />}
-                  onPress={() => act(`c${s._id}`, () => completeStay({ resortBookingId: s._id }), 'Stay completed')}
+                  onPress={() => money.confirm({
+                    title: 'Complete this stay?',
+                    message: 'Kadao will release any held deposit to your resort.',
+                    confirmLabel: 'Complete stay',
+                  }, () => act(`c${s._id}`, () => completeStay({ resortBookingId: s._id }), 'Stay completed'))}
                 />
               ) : s.pickupStatus ? (
                 <Badge label={PICKUP_STATUS[s.pickupStatus] ?? s.pickupStatus} />
-              ) : s.checkIn >= today ? (
+              ) : !s.isManual && s.checkIn === today ? (
                 <Button
                   title="Book a pick-up ride"
                   variant="outline"
                   className="min-h-10 flex-1"
                   textClassName="text-sm"
                   loading={busy === `p${s._id}`}
+                  disabled={busy !== null}
                   icon={<Icon as={Car} size="sm" className="text-ink" />}
-                  onPress={() => act(`p${s._id}`, () => requestPickup({ resortBookingId: s._id }), 'Pick-up requested')}
+                  onPress={() => void reviewPickup(s._id)}
                 />
               ) : null}
             </Box>
@@ -247,6 +275,7 @@ function ConfirmedStays({ today }: { today: string }) {
         );
       })}
       {page.status === 'CanLoadMore' ? <Button title="Show older stays" variant="ghost" onPress={() => page.loadMore(15)} /> : null}
+      {money.dialog}
     </SectionCard>
   );
 }

@@ -7,22 +7,26 @@ import { Lock } from 'lucide-react-native';
 import { useState } from 'react';
 import { Box } from '@/components/ui/gluestack';
 
+import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { PayMethodChips, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
 import { Button, Card, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { whenLabel } from '@/lib/time';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { usePayment } from '@kadao/ui/use-payment';
 
 /** Guided tour checkout: the guide accepted, the tourist pays Kadao's fee online; the guide is paid in cash on the day. */
 export function GuideCheckoutScreen({ guideBookingId }: { guideBookingId: Id<'guideBookings'> }) {
+  const t = useT();
   const tour = useQuery(api.guideFees.get, { guideBookingId });
   const credit = useQuery(api.bookings.creditBalance, {});
   const pay = useKeyedMutation(api.guideFees.pay);
   const [method, setMethod] = useState<PayMethod>('gcash');
   const { paying: busy, error, pay: runPay } = usePayment(errorMessage);
   const payOptions = usePayOptions();
+  const confirmation = useMoneyConfirmation();
 
   if (tour === undefined || credit === undefined) {
     return <Screen header={<Header title="Confirm your tour" />}><Loading /></Screen>;
@@ -35,7 +39,10 @@ export function GuideCheckoutScreen({ guideBookingId }: { guideBookingId: Id<'gu
   const usesCredit = creditNote(credit, creditApplied, "Kadao's booking fee");
 
   function submit(simulateFailure = false) {
-    void runPay(() => pay({ guideBookingId, method, simulateFailure }), () => router.replace('/tourist/guides/mine'));
+    if (mode !== 'demo' && mode !== 'credit') return;
+    confirmation.checkout({ amount: dueNow, credit: creditApplied, recipient: t('Kadao receives this booking fee. Pay your guide separately in cash.'), demo: mode === 'demo' }, () => {
+      void runPay(() => pay({ guideBookingId, method, simulateFailure }), () => router.replace('/tourist/guides/mine'));
+    });
   }
 
   return (
@@ -65,6 +72,7 @@ export function GuideCheckoutScreen({ guideBookingId }: { guideBookingId: Id<'gu
         {mode === 'qr' ? <QrPay subject={{ kind: 'guide', id: guideBookingId }} amount={dueNow} /> : null}
         <Text className="text-xs text-muted">{`${mode === 'demo' ? 'Demo checkout: no real money moves. ' : ''}${tour.payBy ? `Pay by ${whenLabel(tour.payBy)}, or the tour is cancelled. ` : ''}Cancel 24 hours or more before the tour and the fee comes back; later, Kadao keeps it.`}</Text>
       </Box>
+      {confirmation.dialog}
     </Screen>
   );
 }

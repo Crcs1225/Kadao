@@ -95,12 +95,17 @@ describe("private charter rides", () => {
     await expect(tourist.mutation(api.bookings.createCharter, { ...ride, pickupAt: Date.now() + 30 * 60_000, expected })).rejects.toThrow(/ride_too_soon/);
     await expect(tourist.mutation(api.bookings.createCharter, { ...ride, pickupAt: Date.now() + 30 * 24 * HOUR, expected })).rejects.toThrow(/advance_booking_unavailable/);
     await expect(tourist.mutation(api.bookings.createCharter, { ...ride, pickupAt: Date.now() + 3 * HOUR, expected: { ...expected, total: 1 } })).rejects.toThrow(/ride_quote_changed/);
-    const pickupAt = Date.now() + 3 * HOUR;
+    const pickupAt = Date.parse(today() + "T23:50:00+08:00") + 24 * HOUR;
     await expect(tourist.mutation(api.bookings.createCharter, { ...ride, tripType: "two_way", pickupAt, expected })).rejects.toThrow(/ride_quote_changed|invalid_return_time/);
 
-    const { bookingId } = await book(tourist, { ...ride, tripType: "two_way" }, pickupAt, pickupAt + 3 * HOUR);
+    const roundTrip = { ...ride, tripType: "two_way" as const };
+    const roundTripQuote = await quoteFor(tourist, roundTrip);
+    expect(roundTripQuote.returnGapMinutes).toBe(30);
+    const returnAt = pickupAt + roundTripQuote.returnGapMinutes * 60_000;
+    await expect(book(tourist, roundTrip, pickupAt, returnAt - 60_000)).rejects.toThrow(/invalid_return_time/);
+    const { bookingId } = await book(tourist, roundTrip, pickupAt, returnAt);
     const booking = await tourist.query(api.bookings.get, { bookingId });
-    expect(booking).toMatchObject({ status: "pending_payment", returnLeg: null, charter: { vehicle: "tricycle", tripType: "two_way", returnAt: pickupAt + 3 * HOUR }, quote: { prepaid: true } });
+    expect(booking).toMatchObject({ status: "pending_payment", returnLeg: null, charter: { vehicle: "tricycle", tripType: "two_way", returnAt }, quote: { prepaid: true } });
   });
 
   it("is paid in full online, matched to a driver at once, and its driver is owed the whole share (no cash)", async () => {
