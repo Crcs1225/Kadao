@@ -1431,6 +1431,30 @@ export default defineSchema({
     .index("by_tenantId_and_status_and_submittedAt", ["tenantId", "status", "submittedAt"]),
 
 
+  /**
+   * Requests for access from people who want to work with Kadao (decided 2026-12-13): only tourists sign up; drivers,
+   * boat operators, guides and businesses fill in this public form, and an admin calls them back, then invites them
+   * or makes their account. Closed requests are deleted after 90 days (partnerLeads.purgeClosed).
+   */
+  partnerLeads: defineTable({
+    tenantId: v.id("tenants"),
+    kind: v.union(v.literal("driver"), v.literal("boat"), v.literal("guide"), v.literal("resort"), v.literal("restaurant"), v.literal("other")),
+    name: v.string(),
+    phone: v.string(),
+    email: v.optional(v.string()),
+    businessName: v.optional(v.string()),
+    message: v.string(),
+    status: v.union(v.literal("new"), v.literal("contacted"), v.literal("invited"), v.literal("account_created"), v.literal("declined")),
+    /** The admin's notes: what was agreed on the phone, why it was declined. */
+    note: v.optional(v.string()),
+    handledBy: v.optional(v.id("profiles")),
+    handledAt: v.optional(v.number()),
+    submittedAt: v.number(),
+  })
+    .index("by_tenantId_and_status_and_submittedAt", ["tenantId", "status", "submittedAt"])
+    .index("by_tenantId_and_phone", ["tenantId", "phone"])
+    .index("by_tenantId_and_submittedAt", ["tenantId", "submittedAt"]),
+
   /** Append-only audit log. */
   auditLog: defineTable({
     tenantId: v.id("tenants"),

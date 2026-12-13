@@ -121,7 +121,7 @@ export default function Profile() {
               onPress={() => router.push('/my-details')}
             />
             <RoleSwitch />
-            <MenuRow Icon={Handshake} tone="success" label="Work with Kadao" hint="Drive, guide or list your place" onPress={() => router.push('/partner')} />
+            <MenuRow Icon={Handshake} tone="success" label="Work with Kadao" hint="Drive, guide or list your place" onPress={() => router.push('/request-access')} />
             <MenuRow Icon={Wallet} tone="success" label="Wallet and cash-out" onPress={() => router.push('/tourist/wallet')} />
             <MenuRow Icon={KeyRound} tone="warning" label="Change password" onPress={() => router.push('/change-password')} />
           </MenuGroup>
