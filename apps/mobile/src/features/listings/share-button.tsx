@@ -3,7 +3,7 @@ import { shareLink } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useConvexAuth, useMutation } from 'convex/react';
 import { Share2 } from 'lucide-react-native';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, Share } from 'react-native';
 
 import { useT } from '@/lib/i18n';
@@ -21,6 +21,9 @@ export function ShareButton({ kind, listingId, name }: { kind: Kind; listingId: 
   const { isAuthenticated } = useConvexAuth();
   const myCode = useMutation(api.shares.myCode);
   const code = useRef<string | null>(null);
+  useEffect(() => {
+    if (isAuthenticated && !code.current) void myCode({}).then((c) => { code.current = c; }, () => undefined);
+  }, [isAuthenticated, myCode]);
   return (
     <Pressable
       accessibilityRole="button"

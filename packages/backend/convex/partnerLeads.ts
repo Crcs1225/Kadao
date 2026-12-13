@@ -6,6 +6,7 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { notifyActiveRoles } from "./lib/notify";
 import { tenantBySlug } from "./lib/tenant";
+import { phMobile } from "./lib/dailyCounter";
 
 /**
  * Requests for access (decided 2026-12-13): only tourists sign up themselves. A driver, boat operator, guide or
@@ -44,7 +45,7 @@ export const submit = mutation({
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
     if (args.website) return { ok: true as const, already: false };
     const name = text(args.name);
-    const phone = args.phone.replace(/[\s()-]/g, "");
+    const phone = phMobile(args.phone);
     const email = text(args.email).toLowerCase();
     const businessName = text(args.businessName);
     const message = args.message.replace(/[\p{Cc}\p{Cf}]/gu, (c) => (c === "\n" ? c : " ")).trim();

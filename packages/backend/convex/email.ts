@@ -4,8 +4,7 @@ import { components } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { requireProfile, signedInProfile } from "./lib/auth";
-import { emailBody, sendCountedEmail } from "./lib/emailBudget";
-import { emailSettingsProblems } from "./lib/emailSettings";
+import { addressOf, emailBody, emailEnabled, RESERVED, sendCountedEmail } from "./lib/emailBudget";
 
 /**
  * Notices by email (2026-12-11), so an owner or admin hears about an order, a payment or an SOS with the website
@@ -20,12 +19,10 @@ const MAX_CODES_PER_DAY = 5;
 const DAY = 24 * 60 * MIN;
 const ADDRESS = /^[^\s@<>",;:\\]+@[^\s@<>",;:\\]+\.[^\s@<>",;:\\]{2,}$/;
 /** Addresses that never belong to anyone (RFC 2606): tests use them, and bounces hurt the sender's name. */
-const RESERVED = /[@.](example\.(com|net|org)|example|test|invalid|localhost)$/;
 
-export const emailEnabled = () => Boolean(env.RESEND_API_KEY) && emailSettingsProblems(env).length === 0;
+export { emailEnabled };
 
 /** Both kinds were checked: a sign-in email by the sign-up, an added one by its code. */
-const addressOf = (p: Doc<"profiles">) => p.alertEmail ?? (p.username.includes("@") ? p.username : null);
 
 
 const UPDATES: Partial<Record<Doc<"profiles">["activeRole"], string>> = {

@@ -316,6 +316,7 @@ const MESSAGES: Record<string, string> = {
   not_free_listing: "This place takes bookings on Kadao. Book or send your inquiry from its page.",
   listing_not_found: "This place is no longer listed on Kadao.",
   inquiry_limit: "You sent the most inquiries for today. Please try again tomorrow, or message the place directly.",
+  inquiry_town_limit: "Kadao got many inquiries today. Please try again tomorrow, or message the place directly.",
   inquiry_not_found: "That inquiry is no longer here.",
   boat_unavailable: "Boat trips are not offered here. Choose a spot or route marked for boats.",
   ride_route_unavailable: "Kadao can't price a ride between these places yet. Choose another pickup or drop-off.",

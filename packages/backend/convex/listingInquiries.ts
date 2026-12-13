@@ -10,6 +10,7 @@ import { emailBody, emailBudget, sendCountedEmail } from "./lib/emailBudget";
 import { notifyActiveRoles } from "./lib/notify";
 import { canBrowseService } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
+import { phMobile, purgeDailyCounters, takeDailySlot } from "./lib/dailyCounter";
 import { findListing, isPartner } from "./listingLeads";
 
 /**
@@ -93,7 +94,7 @@ export const submit = mutation({
     const now = Date.now();
     const today = localDate(now);
     const name = text(args.name, 80);
-    const mobile = args.mobile.replace(/[\s()-]/g, "");
+    const mobile = phMobile(args.mobile);
     const message = text(args.message, 600);
     const dateFrom = args.dateFrom?.trim() || null;
     const dateTo = listing.kind === "resort" ? args.dateTo?.trim() || null : null;
@@ -111,11 +112,9 @@ export const submit = mutation({
     const mine = await ctx.db.query("listingInquiries").withIndex("by_mobile_and_day", (q) => q.eq("mobile", mobile).eq("day", today)).take(MAX_PER_MOBILE_DAY + 1);
     if (mine.some((i) => i.listingId === listingId)) return { ok: true as const, already: true };
     if (mine.length >= MAX_PER_MOBILE_DAY) throw new ConvexError({ code: "inquiry_limit" });
-    const town = await ctx.db.query("listingInquiries").withIndex("by_tenantId_and_at", (q) => q.eq("tenantId", tenant._id).gt("at", now - DAY_MS)).take(MAX_PER_TOWN_DAY);
-    if (town.length >= MAX_PER_TOWN_DAY) throw new ConvexError({ code: "inquiry_limit" });
+    if (!(await takeDailySlot(ctx, tenant._id, "inquiries", today, MAX_PER_TOWN_DAY))) throw new ConvexError({ code: "inquiry_town_limit" });
     // A number an admin marked as spam goes straight to Spam, without emails or notices.
-    const before = await ctx.db.query("listingInquiries").withIndex("by_mobile_and_day", (q) => q.eq("mobile", mobile)).order("desc").take(10);
-    const spam = before.some((i) => i.status === "spam");
+    const spam = (await ctx.db.query("listingInquiries").withIndex("by_mobile_and_status", (q) => q.eq("mobile", mobile).eq("status", "spam")).first()) !== null;
 
     const from = args.source ? leadSource({ source: args.source, medium: args.medium, campaign: null }, null, null) : null;
     const row = {
@@ -141,8 +140,12 @@ export const submit = mutation({
         return { ok: true as const, already: false };
       }
     }
-    await notifyActiveRoles(ctx, tenant._id, ["admin", "super_admin"], `Inquiry to forward: ${listing.doc.name}`,
-      `${name} asked about a ${KIND_LABEL[listing.kind]} at ${listing.doc.name}. Pass it on from Listing inquiries.`);
+    // One notice while inquiries wait, not one per inquiry: a flood of fake ones must not use up the email budget.
+    const waiting = await ctx.db.query("listingInquiries").withIndex("by_tenantId_and_status_and_at", (q) => q.eq("tenantId", tenant._id).eq("status", "new").gt("at", now - DAY_MS)).take(2);
+    if (waiting.length <= 1) {
+      await notifyActiveRoles(ctx, tenant._id, ["admin", "super_admin"], `Inquiry to forward: ${listing.doc.name}`,
+        `${name} asked about a ${KIND_LABEL[listing.kind]} at ${listing.doc.name}. Pass it on from Listing inquiries.`);
+    }
     return { ok: true as const, already: false };
   },
 });
@@ -241,6 +244,7 @@ export const purgeOld = internalMutation({
     for (const tenant of await ctx.db.query("tenants").take(50)) {
       const old = await ctx.db.query("listingInquiries").withIndex("by_tenantId_and_at", (q) => q.eq("tenantId", tenant._id).lt("at", before)).take(500);
       for (const row of old) await ctx.db.delete("listingInquiries", row._id);
+      await purgeDailyCounters(ctx, tenant._id, "inquiries", localDate(Date.now() - DAY_MS));
     }
     return null;
   },

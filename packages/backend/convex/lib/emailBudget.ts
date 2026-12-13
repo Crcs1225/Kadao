@@ -5,7 +5,8 @@ import { makeFunctionReference } from "convex/server";
 import { components } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
-import { notifyActiveRoles } from "./notify";
+import { emailSettingsProblems } from "./emailSettings";
+import { addNotification } from "./notifications";
 import { localDate } from "./time";
 
 /**
@@ -14,6 +15,13 @@ import { localDate } from "./time";
  * warned at 80 % and 100 %. Invites and sign-in codes always go; notices, inquiries and reports wait when a
  * limit is reached (notices stay in Updates, inquiries on the admin page).
  */
+
+/** Email works only with a key and good settings on a cloud deployment (links and sender). */
+export const emailEnabled = () => Boolean(env.RESEND_API_KEY) && emailSettingsProblems(env).length === 0;
+/** Addresses that never belong to anyone (RFC 2606): tests use them, and bounces hurt the sender's name. */
+export const RESERVED = /[@.](example\.(com|net|org)|example|test|invalid|localhost)$/;
+/** Where an account gets email: an added address, else a sign-in email. */
+export const addressOf = (p: Doc<"profiles">) => p.alertEmail ?? (p.username.includes("@") ? p.username : null);
 
 export type EmailKind = Doc<"emailLog">["kind"];
 export const PRIORITY_KINDS: readonly EmailKind[] = ["invite", "code"];
@@ -74,8 +82,18 @@ async function bump(ctx: MutationCtx, key: string, kind: EmailKind, limit: numbe
   const body = `Kadao has sent ${total} of ${limit} emails ${label === "today" ? "today" : "this month"}. ${top >= 100
     ? "Notice and inquiry emails now wait; invites and sign-in codes still go."
     : "Check Platform Health, or raise the limit there if you upgraded Resend."}`;
+  // In the app, and by email even past the limit: this is the email that says the limit was reached.
   for (const tenant of await ctx.db.query("tenants").take(20)) {
-    await notifyActiveRoles(ctx, tenant._id, ["super_admin"], title, body);
+    const admins = await ctx.db.query("profiles").withIndex("by_tenantId_and_activeRole", (q) => q.eq("tenantId", tenant._id).eq("activeRole", "super_admin")).take(20);
+    for (const p of admins) {
+      if (p.suspended || p.deletedAt) continue;
+      await addNotification(ctx, { tenantId: tenant._id, profileId: p._id, title, body, email: false });
+      const to = addressOf(p);
+      if (to && !RESERVED.test(to)) {
+        const mail = emailBody(title, [body]);
+        await sendCountedEmail(ctx, { kind: "notice", to, subject: title, ...mail, priority: true });
+      }
+    }
   }
 }
 
@@ -94,8 +112,8 @@ ${link ? `<p><a href="${escapeHtml(link.url)}" style="display:inline-block;backg
  * Send one email inside the budget. Returns false (nothing sent) when the limit is reached for this kind.
  * Callers keep their own fallback (the notice in Updates, the inquiry on the admin page).
  */
-export async function sendCountedEmail(ctx: MutationCtx, args: { kind: EmailKind; to: string; subject: string; text: string; html: string }) {
-  if (!(await emailAllowed(ctx, args.kind))) return false;
+export async function sendCountedEmail(ctx: MutationCtx, args: { kind: EmailKind; to: string; subject: string; text: string; html: string; priority?: boolean }) {
+  if (!emailEnabled() || (!args.priority && !(await emailAllowed(ctx, args.kind)))) return false;
   const subject = args.subject.replace(/\s+/g, " ").slice(0, 150);
   const emailId = await resend.sendEmail(ctx, {
     from: env.AUTH_EMAIL_FROM ?? "Kadao <onboarding@resend.dev>", to: args.to, subject, html: args.html, text: args.text,
