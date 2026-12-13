@@ -112,6 +112,32 @@ describe("free-listing inquiries", () => {
     expect(await admin.query(api.listingInquiries.newCount, {})).toBe(0);
   });
 
+  it("treats +639 and 09 as the same number, and tells the admins once while inquiries wait", async () => {
+    const t = await seededBackend();
+    const id = await resort(t);
+    await t.mutation(api.listingInquiries.submit, ask(id, "09171234567"));
+    expect(await t.mutation(api.listingInquiries.submit, ask(id, "+639171234567"))).toEqual({ ok: true, already: true });
+    await t.mutation(api.listingInquiries.submit, ask(await resort(t), "+63 917 123 4567"));
+    await t.mutation(api.listingInquiries.submit, ask(await resort(t), "0917-123-4567"));
+    await expect(t.mutation(api.listingInquiries.submit, ask(await resort(t), "+639171234567"))).rejects.toThrow(/inquiry_limit/);
+    const notes = await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).filter((n) => n.title.startsWith("Inquiry to forward")));
+    const admins = new Set(notes.map((n) => n.profileId));
+    expect(notes).toHaveLength(admins.size);
+  });
+
+  it("keeps a spam number in Spam however many inquiries came since", async () => {
+    const t = await seededBackend();
+    const admin = await signInAs(t, "admin");
+    await t.mutation(api.listingInquiries.submit, ask(await resort(t), "09170000009"));
+    const [first] = await rows(t);
+    await admin.mutation(api.listingInquiries.update, { inquiryId: first!._id, status: "spam" });
+    await t.run(async (ctx) => {
+      for (let n = 0; n < 12; n += 1) await ctx.db.insert("listingInquiries", { ...first!, _id: undefined, _creationTime: undefined, status: "no_booking", day: "2026-01-01" } as never);
+    });
+    await t.mutation(api.listingInquiries.submit, ask(await resort(t), "09170000009"));
+    expect((await rows(t)).filter((i) => i.day === today && i.status === "spam")).toHaveLength(2);
+  });
+
   it("deletes inquiries after 180 days", async () => {
     const t = await seededBackend();
     await t.mutation(api.listingInquiries.submit, ask(await resort(t)));

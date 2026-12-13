@@ -141,7 +141,7 @@ function Shares({ shares }: { shares: ShareSummary }) {
             <h3 className="text-sm font-bold text-ink">Top sharers</h3>
             {shares.sharers.length === 0 ? <p className="mt-2 text-sm text-muted">No signed-in customer shared yet.</p> : (
               <ul className="mt-2 divide-y divide-line text-sm">
-                {shares.sharers.map((s) => <li key={s.code} className="flex items-center justify-between gap-3 py-2"><span className="text-ink"><b>{s.firstName}</b> <span className="font-mono text-muted">{s.code}</span></span><span className="text-muted">{s.visits} visits</span></li>)}
+                {shares.sharers.map((s, i) => <li key={`${i}-${s.code}`} className="flex items-center justify-between gap-3 py-2"><span className="text-ink"><b>{s.firstName}</b> <span className="font-mono text-muted">{s.code}</span></span><span className="text-muted">{s.visits} visits</span></li>)}
               </ul>
             )}
           </div>

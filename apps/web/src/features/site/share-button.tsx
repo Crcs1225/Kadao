@@ -4,7 +4,7 @@ import { api } from "@kadao/backend/api";
 import { shareLink, type ShareMedium } from "@kadao/core";
 import { useConvexAuth, useMutation } from "convex/react";
 import { Check, Share2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useShareVisit } from "@/lib/lead-tracking";
@@ -23,9 +23,12 @@ export function ShareButton({ kind, listingId, name, className = "" }: { kind: K
   const myCode = useMutation(api.shares.myCode);
   const code = useRef<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Fetched before the tap: Safari only opens the share sheet or copies when nothing is awaited first.
+  useEffect(() => {
+    if (isAuthenticated && !code.current) void myCode({}).then((c) => { code.current = c; }, () => undefined);
+  }, [isAuthenticated, myCode]);
 
   async function share() {
-    if (isAuthenticated && !code.current) code.current = await myCode({}).catch(() => null);
     const sheet = typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches;
     const link = (medium: ShareMedium) => shareLink(window.location.origin, `${PATH[kind]}/${listingId}`, medium, code.current);
     if (sheet) {

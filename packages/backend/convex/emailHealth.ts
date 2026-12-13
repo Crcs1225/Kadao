@@ -72,6 +72,8 @@ export const setBudget = mutation({
 });
 
 /** Resend's delivery report (webhook → component → here): keeps the log's status and bounce flag. */
+const STAGE: Record<string, number> = { queued: 0, sent: 1, delivery_delayed: 2, delivered: 3, bounced: 4, complained: 4, failed: 4 };
+
 export const onEmailEvent = internalMutation({
   args: { id: vEmailId, event: vEmailEvent },
   returns: v.null(),
@@ -80,6 +82,8 @@ export const onEmailEvent = internalMutation({
     if (!row) return null;
     const status = event.type.replace(/^email\./, "");
     if (status === "opened" || status === "clicked") return null;
+    // Resend's reports can arrive out of order: a late "sent" or "delayed" never replaces a final one.
+    if ((STAGE[status] ?? 1) < (STAGE[row.status] ?? 1)) return null;
     await ctx.db.patch("emailLog", row._id, { status, ...(status === "bounced" || status === "complained" ? { bounced: true } : {}) });
     return null;
   },

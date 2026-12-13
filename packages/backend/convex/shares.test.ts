@@ -35,6 +35,8 @@ describe("shared links", () => {
     await t.mutation(api.shares.visit, { ...base, ref: "nope!!", visitor: "zzzzzzzzzzzzzzzzzzzz" });
     await t.mutation(api.shares.visit, { ...base, ref: "abcdefgh", visitor: "yyyyyyyyyyyyyyyyyyyy" });
     await t.mutation(api.shares.visit, { ...base, listingId: "not-an-id", visitor: "xxxxxxxxxxxxxxxxxxxx" });
+    // Share visits have their own daily cap: they never use up the listing-lead one.
+    expect(await t.run((ctx) => ctx.db.query("listingLeadDays").collect())).toHaveLength(0);
     const rows = await t.run((ctx) => ctx.db.query("shareVisits").collect());
     expect(rows).toHaveLength(3);
     const profile = await tourist.query(api.me.profile, {});

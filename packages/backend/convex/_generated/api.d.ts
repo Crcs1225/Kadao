@@ -45,6 +45,7 @@ import type * as lib_deadlines from "../lib/deadlines.js";
 import type * as lib_dispatch from "../lib/dispatch.js";
 import type * as lib_driverDetails from "../lib/driverDetails.js";
 import type * as lib_driverPhoto from "../lib/driverPhoto.js";
+import type * as lib_dailyCounter from "../lib/dailyCounter.js";
 import type * as lib_emailBudget from "../lib/emailBudget.js";
 import type * as lib_emailSettings from "../lib/emailSettings.js";
 import type * as lib_gateway from "../lib/gateway.js";
@@ -156,6 +157,7 @@ declare const fullApi: ApiFromModules<{
   "lib/dispatch": typeof lib_dispatch;
   "lib/driverDetails": typeof lib_driverDetails;
   "lib/driverPhoto": typeof lib_driverPhoto;
+  "lib/dailyCounter": typeof lib_dailyCounter;
   "lib/emailBudget": typeof lib_emailBudget;
   "lib/emailSettings": typeof lib_emailSettings;
   "lib/gateway": typeof lib_gateway;
