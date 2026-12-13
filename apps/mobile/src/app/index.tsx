@@ -74,6 +74,9 @@ export default function Index() {
       return <Redirect href={'/resort' as Href} />;
     case 'restaurant':
       return <Redirect href={'/restaurant' as Href} />;
+    case 'admin':
+    case 'super_admin':
+      return <Redirect href="/admin" />;
     default:
       return <WorkScreen />;
   }

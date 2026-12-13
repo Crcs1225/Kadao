@@ -75,3 +75,19 @@ it("keeps filtering across cursor pages after an empty page", async () => {
   expect(rest.page.map((row) => row.username)).toEqual(["driver16"]);
   expect(rest.isDone).toBe(true);
 });
+
+it("restricts mobile monitoring to admin roles and validates the chart window", async () => {
+  const t = await seededBackend();
+  const admin = await signInAs(t, "admin");
+  const superAdmin = await signInAs(t, "superadmin");
+  const tourist = await signInAs(t, "tourist");
+  const onDate = localDate(Date.now());
+
+  await expect(tourist.query(api.adminAnalytics.mobileOverview, { onDate })).rejects.toThrow(/forbidden/);
+  await expect(admin.query(api.adminAnalytics.mobileOverview, { onDate: "2026-02-30" })).rejects.toThrow(/invalid_date/);
+  const overview = await admin.query(api.adminAnalytics.mobileOverview, { onDate });
+  expect(overview.trend).toHaveLength(7);
+  expect(overview.trend.at(-1)?.date).toBe(onDate);
+  expect(overview.queue.drivers).toBe(1);
+  expect(await superAdmin.query(api.adminAnalytics.mobileOverview, { onDate })).toEqual(overview);
+});

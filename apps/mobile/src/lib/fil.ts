@@ -3,6 +3,11 @@
  * used in `t()`. Missing entries fall back to English (lib/i18n.tsx). R-12, 2026-12-10.
  */
 export const FIL: Record<string, string> = {
+  "Overview": "Pangkalahatang tanaw",
+  "Reviews": "Mga pagsusuri",
+  "Operations": "Operasyon",
+  "Switch to admin": "Lumipat sa admin",
+  "Switch to super admin": "Lumipat sa super admin",
   "#{n} of {total}": "#{n} sa {total}",
   "+ Fee share": "+ Parte sa fee",
   "09XX XXX XXXX": "09XX XXX XXXX",
