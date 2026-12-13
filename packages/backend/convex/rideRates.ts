@@ -1,11 +1,11 @@
-import { DEFAULT_RATE_CARD, oneWayFare, quoteCharter, RateCardError, rateCardProblems, roadKm, type RateCard, type TripType, type VehicleType } from "@kadao/core";
+import { boatOffer, DEFAULT_RATE_CARD, oneWayFare, quoteBoat, quoteCharter, RateCardError, rateCardProblems, roadKm, routeTrip, type LandVehicle, type RateCard, type TripType, type VehicleType } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
-import { ridePlaces, terminalPlace } from "./lib/rideRoutes";
+import { destinationCoordinates, ridePlaces, terminalPlace } from "./lib/rideRoutes";
 import { canBrowseService, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
@@ -27,11 +27,15 @@ type Place = { id: string; name: string; location?: { lat: number; lng: number }
 /**
  * Price a charter now: the rate card in force and Kadao's fees today. `from`/`to` are ride place ids;
  * half and whole day need only the pickup. Throws ConvexError codes the apps explain.
+ *
+ * A boat (decided 2026-12-13) goes only to a spot labelled for boats (`to`, there and back) or on a route labelled for
+ * boats (`route`, a half or whole day), from its landing, at its fixed price; `from` is not used.
  */
-export async function priceCharter(ctx: QueryCtx, tenantId: Id<"tenants">, input: { vehicle: VehicleType; tripType: TripType; from: string; to?: string }) {
+export async function priceCharter(ctx: QueryCtx, tenantId: Id<"tenants">, input: { vehicle: VehicleType; tripType: TripType; from: string; to?: string; route?: Id<"tours"> }) {
   const tenant = await ctx.db.get("tenants", tenantId);
   if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
   const { version, card } = await rateCardFor(ctx, tenantId);
+  if (input.vehicle === "boat") return await priceBoat(ctx, tenant, { ...input, vehicle: "boat" }, version, card);
   if (version === 0 && !demoPaymentsEnabled()) throw new ConvexError({ code: "ride_rates_not_published" });
   const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, localDate(Date.now()));
   const places: Place[] = await ridePlaces(ctx, tenantId);
@@ -45,14 +49,35 @@ export async function priceCharter(ctx: QueryCtx, tenantId: Id<"tenants">, input
     km = roadKm(origin.location, destination!.location, card.roadFactor);
   }
   try {
-    const quote = quoteCharter(card, input.vehicle, input.tripType, km, config.fees);
+    const quote = quoteCharter(card, input.vehicle as LandVehicle, input.tripType, km, config.fees);
     return { quote, rateVersion: version, settingsVersion, returnGapMinutes: config.queue.returnGapMinutes, card, origin, destination: destination ?? null };
   } catch (error) {
     if (error instanceof RateCardError) {
-      throw new ConvexError({ code: card.vehicles[input.vehicle].enabled ? "ride_route_unavailable" : "vehicle_coming_soon" });
+      throw new ConvexError({ code: card.vehicles[input.vehicle as LandVehicle].enabled ? "ride_route_unavailable" : "vehicle_coming_soon" });
     }
     throw error;
   }
+}
+
+async function priceBoat(ctx: QueryCtx, tenant: Doc<"tenants">, input: { vehicle: "boat"; tripType: TripType; to?: string; route?: Id<"tours"> }, version: number, card: RateCard) {
+  const { version: settingsVersion, config } = await settingsInForce(ctx, tenant, localDate(Date.now()));
+  const priced = (quote: ReturnType<typeof quoteBoat>, origin: Place, destination: Place | null) =>
+    ({ quote, rateVersion: version, settingsVersion, returnGapMinutes: config.queue.returnGapMinutes, card, origin, destination });
+  if (input.route !== undefined) {
+    const route = await ctx.db.get("tours", input.route);
+    const offer = route && route.tenantId === tenant._id ? boatOffer(route) : null;
+    if (!route || !offer || input.to !== undefined) throw new ConvexError({ code: "boat_unavailable" });
+    if (input.tripType !== routeTrip(route.durationHours)) throw new ConvexError({ code: "route_needs_day_ride" });
+    const origin = { id: `boat:route:${route._id}`, name: offer.landing, location: { lat: offer.landingLat, lng: offer.landingLng } };
+    return priced(quoteBoat(offer, { kind: "route", hours: route.durationHours }, config.fees), origin, null);
+  }
+  const spot = input.to === undefined ? null
+    : await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id).eq("slug", input.to!)).unique();
+  const offer = spot ? boatOffer(spot) : null;
+  if (!spot || !offer || input.tripType !== "two_way") throw new ConvexError({ code: "boat_unavailable" });
+  const origin = { id: `boat:${spot.slug}`, name: offer.landing, location: { lat: offer.landingLat, lng: offer.landingLng } };
+  const destination = { id: spot.slug, name: spot.name, location: destinationCoordinates(tenant.slug, spot) };
+  return priced(quoteBoat(offer, { kind: "spot" }, config.fees), origin, destination);
 }
 
 /** The `quote` and `charter` fields of a booking priced by `priceCharter` (paid in full online). */
@@ -79,10 +104,10 @@ export function charterBookingFields(priced: Awaited<ReturnType<typeof priceChar
 }
 
 /** The first vehicle tourists can book now (tricycles first; others "coming soon"). */
-export const firstBookableVehicle = (card: RateCard): VehicleType | undefined =>
+export const firstBookableVehicle = (card: RateCard): LandVehicle | undefined =>
   (["tricycle", "motorcycle", "car"] as const).find((type) => card.vehicles[type].enabled);
 
-const charterInput = { vehicle: vehicleType, tripType, from: v.string(), to: v.optional(v.string()) };
+const charterInput = { vehicle: vehicleType, tripType, from: v.string(), to: v.optional(v.string()), route: v.optional(v.id("tours")) };
 
 /** The rate card and booking rules tourists see (public, like the catalog). */
 export const current = query({

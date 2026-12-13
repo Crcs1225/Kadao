@@ -26,6 +26,8 @@ export function CreateDriverForm() {
 function DriverAccountDialog({ onClose }: { onClose: () => void }) {
   const create = useMutation(api.adminDrivers.createDriverAccount);
   const { error, pending, run } = useAction();
+  const [vehicle, setVehicle] = useState<"tricycle" | "boat">("tricycle");
+  const boat = vehicle === "boat";
   const [created, setCreated] = useState<string | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -41,7 +43,7 @@ function DriverAccountDialog({ onClose }: { onClose: () => void }) {
       licenseNo: String(values.get("licenseNo")),
       registrationNo: String(values.get("registrationNo")),
       plate: String(values.get("plate")),
-      vehicle: "tricycle",
+      vehicle,
       seats: Number(values.get("seats") ?? 4),
       hasSmartphone: values.has("hasSmartphone"),
     }))) {
@@ -65,21 +67,22 @@ function DriverAccountDialog({ onClose }: { onClose: () => void }) {
             <span className="text-xs font-normal text-muted">3–32 letters, numbers, or underscores.</span>
           </label>
           <label className="grid gap-1 text-sm font-semibold">
-            Driver&apos;s license number
+            {boat ? "Boat operator's license or permit number" : <>Driver&apos;s license number</>}
             <Input name="licenseNo" maxLength={20} required />
           </label>
           <label className="grid gap-1 text-sm font-semibold">
-            OR/CR number
+            {boat ? "Boat registration number" : "OR/CR number"}
             <Input name="registrationNo" maxLength={30} required />
           </label>
           <label className="grid gap-1 text-sm font-semibold">
-            Plate number
+            {boat ? "Boat name or number" : "Plate number"}
             <Input name="plate" maxLength={20} required />
           </label>
           <label className="grid gap-1 text-sm font-semibold">
             Vehicle
-            <NativeSelect name="vehicle" >
+            <NativeSelect name="vehicle" value={vehicle} onChange={(e) => setVehicle(e.target.value === "boat" ? "boat" : "tricycle")}>
               <option value="tricycle">Tricycle</option>
+              <option value="boat">Boat (spots and routes marked for boats)</option>
               <option value="motorbike" disabled>Motorcycle (coming soon)</option>
               <option value="car" disabled>Car (coming soon)</option>
             </NativeSelect>

@@ -15,13 +15,20 @@ import { pesos } from "./money";
  * to the driver, only once the tourist confirms them in the app.
  */
 
-export type VehicleType = "tricycle" | "motorcycle" | "car";
+/** Road vehicles, priced by the rate card. */
+export type LandVehicle = "tricycle" | "motorcycle" | "car";
+/**
+ * A boat (decided 2026-12-13) is booked only to a spot or on a suggested route labelled for boats, from that place's
+ * boat landing, at the fixed price set on the spot or route (not the rate card).
+ */
+export type VehicleType = LandVehicle | "boat";
 export type TripType = "one_way" | "two_way" | "half_day" | "whole_day";
 
-export const VEHICLE_TYPES: readonly VehicleType[] = ["tricycle", "motorcycle", "car"];
+/** The road vehicles tourists choose from (boats are booked from a boat spot or route). */
+export const VEHICLE_TYPES: readonly LandVehicle[] = ["tricycle", "motorcycle", "car"];
 export const TRIP_TYPES: readonly TripType[] = ["one_way", "two_way", "half_day", "whole_day"];
 export const MAX_CHARTER_RETURN_HOURS = 16;
-export const VEHICLE_LABEL: Record<VehicleType, string> = { tricycle: "Tricycle", motorcycle: "Motorcycle", car: "Car" };
+export const VEHICLE_LABEL: Record<VehicleType, string> = { tricycle: "Tricycle", motorcycle: "Motorcycle", car: "Car", boat: "Boat" };
 export const TRIP_LABEL: Record<TripType, string> = { one_way: "One-way", two_way: "Two-way", half_day: "Half-day tour", whole_day: "Whole-day tour" };
 
 export interface TimePackage {
@@ -60,7 +67,7 @@ export interface RateCard {
   minLeadMinutes: number;
   /** Rides can be booked up to this many days ahead. */
   bookAheadDays: number;
-  vehicles: Record<VehicleType, VehicleRates>;
+  vehicles: Record<LandVehicle, VehicleRates>;
 }
 
 /**
@@ -160,7 +167,7 @@ export interface CharterTerms {
 }
 
 /** The driver's fare for a charter, and the terms the tourist sees (what the price covers). */
-export function charterFare(card: RateCard, vehicle: VehicleType, trip: TripType, km: number): { fare: Centavos; terms: CharterTerms } {
+export function charterFare(card: RateCard, vehicle: LandVehicle, trip: TripType, km: number): { fare: Centavos; terms: CharterTerms } {
   const r = card.vehicles[vehicle];
   if (!r.enabled) throw new RateCardError(`${VEHICLE_LABEL[vehicle]} rides are not available yet`);
   if ((trip === "one_way" || trip === "two_way") && !(km > 0 && km <= 500)) throw new RateCardError("Pick two different places");
@@ -195,14 +202,44 @@ export const rideCommission = (fare: Centavos, bps: number): Centavos => Math.ce
  * plus the booking fee; Kadao keeps its part of the fee and its commission on the fare, and pays the
  * driver the rest.
  */
-export function quoteCharter(card: RateCard, vehicle: VehicleType, trip: TripType, km: number, fees: { bookingFee: Centavos; driverShareOfBookingFee: Centavos; rideCommissionBps?: number }): CharterQuote {
-  const { fare, terms } = charterFare(card, vehicle, trip, km);
+export type CharterFees = { bookingFee: Centavos; driverShareOfBookingFee: Centavos; rideCommissionBps?: number };
+
+/** Splits a fare and Kadao's booking fee between the driver and Kadao. */
+export function quoteFare(fare: Centavos, terms: CharterTerms, fees: CharterFees): CharterQuote {
   const driverShareOfFee = Math.min(fees.driverShareOfBookingFee, fees.bookingFee);
   const commission = rideCommission(fare, fees.rideCommissionBps ?? 0);
   return {
     fare, bookingFee: fees.bookingFee, total: fare + fees.bookingFee,
     driverShare: fare - commission + driverShareOfFee, platformShare: fees.bookingFee - driverShareOfFee + commission, terms,
   };
+}
+
+export function quoteCharter(card: RateCard, vehicle: LandVehicle, trip: TripType, km: number, fees: CharterFees): CharterQuote {
+  const { fare, terms } = charterFare(card, vehicle, trip, km);
+  return quoteFare(fare, terms, fees);
+}
+
+/** A spot or suggested route labelled for boats: its fixed boat price and where the boat leaves from. */
+export interface BoatOffer {
+  fare: Centavos;
+  landing: string;
+  landingLat: number;
+  landingLng: number;
+}
+
+/** The boat offer of a spot or route, or null when it is not labelled for boats (every part must be set). */
+export function boatOffer(place: { boatFare?: number | null; boatLanding?: string; boatLandingLat?: number; boatLandingLng?: number }): BoatOffer | null {
+  const { boatFare, boatLanding, boatLandingLat, boatLandingLng } = place;
+  if (typeof boatFare !== "number" || !(boatFare > 0) || !boatLanding?.trim() || typeof boatLandingLat !== "number" || typeof boatLandingLng !== "number") return null;
+  return { fare: boatFare, landing: boatLanding.trim(), landingLat: boatLandingLat, landingLng: boatLandingLng };
+}
+
+/**
+ * A boat trip at the fixed price: to a spot and back (two-way, the boat waits while you visit), or a suggested route
+ * for its hours. No waiting, overtime or km extras: anything else is agreed with the operator.
+ */
+export function quoteBoat(offer: BoatOffer, trip: { kind: "spot" } | { kind: "route"; hours: number }, fees: CharterFees): CharterQuote {
+  return quoteFare(offer.fare, trip.kind === "route" ? { km: 0, hours: trip.hours } : { km: 0 }, fees);
 }
 
 /** What the driver asks for on the spot, beyond what was booked. */

@@ -2,9 +2,9 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type TripType, type VehicleType } from "@kadao/core";
+import { TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type LandVehicle, type TripType, type VehicleType } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowLeftRight, ArrowRight, Bike, CarFront, CircleDot, Map as MapIcon, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Bike, CarFront, CircleDot, Map as MapIcon, MapPin, ShieldCheck, Ship } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
@@ -40,13 +40,17 @@ const at = (date: string, time: string) => (/^\d{4}-\d{2}-\d{2}$/.test(date) && 
 /**
  * Book a private charter (decided 2026-12-07): a tricycle for you only, at Kadao's set price per km
  * (or by the half or whole day), paid online before the ride, booked ahead.
+ * `?vehicle=boat`: a boat trip (decided 2026-12-13) to the spot `to` and back, or on the boat route `route`, from its
+ * landing at its fixed price; vehicle, trip and places are fixed then.
  */
 export function BookRidePage() {
   const tenantSlug = useCatalogTenant();
   const router = useRouter();
   const params = useSearchParams();
-  const [vehicle, setVehicle] = useState<VehicleType>("tricycle");
-  const [trip, setTrip] = useState<TripType>((TRIPS.find((t) => t.value === params.get("trip"))?.value) ?? "one_way");
+  const boat = params.get("vehicle") === "boat";
+  const [landVehicle, setVehicle] = useState<LandVehicle>("tricycle");
+  const vehicle: VehicleType = boat ? "boat" : landVehicle;
+  const [tripChoice, setTrip] = useState<TripType>((TRIPS.find((t) => t.value === params.get("trip"))?.value) ?? "one_way");
   const [fromId, setFrom] = useState(params.get("from") ?? "terminal");
   const [toId, setTo] = useState(params.get("to") ?? "");
   // A suggested route (a former tour package) rides along on a half-day or whole-day ride.
@@ -68,16 +72,26 @@ export function BookRidePage() {
 
   const rates = useQuery(api.rideRates.current, { tenantSlug });
   const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
-  const from = places?.find((place) => place.id === fromId);
-  const to = places?.find((place) => place.id === toId);
+  const routes = useQuery(api.catalog.tours, routeParam ? { tenantSlug } : "skip");
+  const boatSpot = useQuery(api.catalog.spot, boat && !routeParam && toId ? { tenantSlug, slug: toId } : "skip");
+  const boatRoute = boat && routeParam ? routes?.find((r) => r._id === routeParam) ?? null : null;
+  // A boat goes from the landing to the spot and back, or for the route's hours.
+  const trip: TripType = boat ? (boatRoute ? boatRoute.trip : "two_way") : tripChoice;
+  const boatOffer = boat ? (boatRoute ? boatRoute.boat : boatSpot?.boat) ?? null : null;
+  const landFrom = places?.find((place) => place.id === fromId);
+  const landTo = places?.find((place) => place.id === toId);
+  const from = boat ? (boatOffer ? { id: "boat", name: boatOffer.landing } : undefined) : landFrom;
+  const to = boat ? (boatSpot && !boatRoute ? { id: boatSpot.slug, name: boatSpot.name } : undefined) : landTo;
   const needsDropoff = trip === "one_way" || trip === "two_way";
   const validRoute = !!from && (!needsDropoff || (!!to && from.id !== to.id));
-  const quote = useQuery(api.rideRates.quote, validRoute ? { tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}) } : "skip");
+  const route = (trip === "half_day" || trip === "whole_day") ? routes?.find((r) => r._id === routeParam) ?? null : null;
+  const quote = useQuery(api.rideRates.quote, validRoute ? {
+    tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}),
+    ...(boat && route ? { route: route._id as Id<"tours"> } : {}),
+  } : "skip");
   const priced = quote && !("unavailable" in quote) ? quote : null;
   // Drivers the tourist rode with before: they may ask for one, who is asked first (decided 2026-12-08).
   const pastDrivers = useQuery(api.bookings.pastDrivers, { vehicle });
-  const routes = useQuery(api.catalog.tours, routeParam ? { tenantSlug } : "skip");
-  const route = (trip === "half_day" || trip === "whole_day") ? routes?.find((r) => r._id === routeParam) ?? null : null;
   const requested = pastDrivers?.find((d) => d.driverId === askFor);
 
   const card_ = rates?.card;
@@ -120,23 +134,26 @@ export function BookRidePage() {
   }
 
   const terms = priced?.terms;
+  // A link to a spot or route that is not (or no longer) marked for boats.
+  const noBoat = boat && !boatOffer && (boatSpot !== undefined || routes !== undefined);
   return (
     <div className="min-w-0">
-      <PageTitle title="Book a private ride">
-        A driver and vehicle for you only, at Kadao&apos;s set price. Pay online before the ride; your driver takes no other passengers on the way.
+      <PageTitle title={boat ? "Book a boat trip" : "Book a private ride"}>
+        {boat ? "A boat for your group only, at a fixed price. Pay online before the trip." : <>A driver and vehicle for you only, at Kadao&apos;s set price. Pay online before the ride; your driver takes no other passengers on the way.</>}
       </PageTitle>
+      {noBoat ? <div className="mb-5"><ErrorNote>Boat trips are not offered here. Choose a spot or route marked for boats.</ErrorNote></div> : null}
       {route ? (
         <section aria-label="Suggested route" className="mb-5 rounded-card bg-primary-soft p-4 text-sm text-ink">
           <p className="flex items-center gap-2 font-bold"><MapIcon size={16} className="text-primary" aria-hidden /> Suggested route: {route.name}</p>
           <p className="mt-1">{route.stopNames.join(" → ")}</p>
-          <p className="mt-1 text-muted">Your driver gets these stops. You can change them with the driver on the day, within your {TRIP_LABEL[trip].toLowerCase()} hours.</p>
+          <p className="mt-1 text-muted">{boat ? "Your boat operator gets these stops." : `Your driver gets these stops. You can change them with the driver on the day, within your ${TRIP_LABEL[trip].toLowerCase()} hours.`}</p>
         </section>
       ) : null}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <section className={`${card} space-y-5`} aria-labelledby="trip-heading">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="trip-heading" className="text-xl font-extrabold text-ink">Your ride</h2>
-            {needsDropoff ? (
+            <h2 id="trip-heading" className="text-xl font-extrabold text-ink">{boat ? "Your boat trip" : "Your ride"}</h2>
+            {needsDropoff && !boat ? (
               <Button type="button" variant="outline" size="lg" aria-expanded={showMap} aria-controls="ride-map-panel" onClick={() => setShowMap((visible) => !visible)}>
                 <MapPin size={16} aria-hidden /> {showMap ? "Hide map" : "Browse map"}
               </Button>
@@ -145,6 +162,13 @@ export function BookRidePage() {
           {places && rates !== undefined ? (
             <fieldset disabled={submitting} className="space-y-5">
               <legend className="sr-only">Vehicle, trip, places and time</legend>
+              {boat ? (
+                <div className="space-y-2 rounded-3xl bg-cream p-4 text-sm text-ink">
+                  <p className="flex items-center gap-2"><CircleDot size={16} className="shrink-0 text-primary" aria-hidden /> <span><span className="block text-xs font-semibold text-muted">Boat leaves from</span><span className="font-bold">{from?.name ?? "…"}</span></span></p>
+                  {to ? <p className="flex items-center gap-2"><MapPin size={16} className="shrink-0 text-primary" aria-hidden /> <span><span className="block text-xs font-semibold text-muted">To and back</span><span className="font-bold">{to.name}</span></span></p> : null}
+                  <p className="text-xs text-muted">Get to the landing on your own, or book a ride to it. The boat is for your group only.</p>
+                </div>
+              ) : <>
               <div>
                 <p className="mb-2 text-sm font-bold text-ink">Vehicle</p>
                 <div role="radiogroup" aria-label="Vehicle" className="grid grid-cols-3 gap-2">
@@ -185,15 +209,16 @@ export function BookRidePage() {
                 </div>
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 rounded-3xl bg-cream p-3 sm:p-4">
                   <CircleDot size={17} className="mt-2 text-primary" aria-hidden />
-                  <RidePlacePicker label="Pickup" active={!showMap && activePicker === "pickup"} places={places} selected={from} onSelect={selectPickup} onSearch={() => { setActivePicker("pickup"); setShowMap(false); }} />
+                  <RidePlacePicker label="Pickup" active={!showMap && activePicker === "pickup"} places={places} selected={landFrom} onSelect={selectPickup} onSearch={() => { setActivePicker("pickup"); setShowMap(false); }} />
                   {needsDropoff ? (
                     <>
                       <MapPin size={17} className="mt-2 text-primary" aria-hidden />
-                      <RidePlacePicker label="Drop-off" active={!showMap && activePicker === "dropoff"} places={places} selected={to} onSelect={selectDropoff} onSearch={() => { setActivePicker("dropoff"); setShowMap(false); }} />
+                      <RidePlacePicker label="Drop-off" active={!showMap && activePicker === "dropoff"} places={places} selected={landTo} onSelect={selectDropoff} onSearch={() => { setActivePicker("dropoff"); setShowMap(false); }} />
                     </>
                   ) : null}
                 </div>
               </div>
+              </>}
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
                   Date
@@ -236,10 +261,10 @@ export function BookRidePage() {
 
         <section className={`${card} space-y-4 xl:sticky xl:top-8`} aria-labelledby="fare-heading">
           <div className="flex items-center gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><CarFront size={21} aria-hidden /></span>
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary">{boat ? <Ship size={21} aria-hidden /> : <CarFront size={21} aria-hidden />}</span>
             <div>
               <h2 id="fare-heading" className="text-xl font-extrabold text-ink">Price</h2>
-              <p className="text-xs font-semibold text-muted">{VEHICLE_LABEL[vehicle]} · {TRIP_LABEL[trip]} · private</p>
+              <p className="text-xs font-semibold text-muted">{boat ? "Boat · fixed price · private" : `${VEHICLE_LABEL[vehicle]} · ${TRIP_LABEL[trip]} · private`}</p>
             </div>
           </div>
           <div aria-live="polite" className="space-y-4">
@@ -252,7 +277,8 @@ export function BookRidePage() {
             {priced && terms ? (
               <>
                 <FareBreakdown fare={priced.fare} bookingFee={priced.bookingFee} total={priced.total} prepaid />
-                <ul className="space-y-1 text-xs text-muted">
+                {boat ? <p className="text-xs text-muted">Fixed boat price. The boat waits while you visit.</p> : null}
+                <ul hidden={boat} className="space-y-1 text-xs text-muted">
                   {terms.km > 0 ? <li>About {terms.km.toFixed(1)} km by road{trip === "two_way" ? " each way" : ""}.</li> : null}
                   {terms.waitingFreeMinutes !== undefined ? <li>Your driver waits up to {terms.waitingFreeMinutes / 60} hours for free; after that {pesoExact(terms.waitingPerHour ?? 0)} per started hour, in cash, only if you agree in the app.</li> : null}
                   {terms.hours !== undefined ? <li>{terms.hours} hours and up to {terms.includedKm} km. Extra time {pesoExact(terms.overtimePerHour ?? 0)} per started hour and {pesoExact(terms.extraKm ?? 0)} per extra km, in cash, only if you agree in the app.</li> : null}

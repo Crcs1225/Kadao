@@ -3,7 +3,7 @@ import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { CarFront, Clock3, Images, Info, MapPin, Navigation, Ticket } from 'lucide-react-native';
+import { CarFront, Clock3, Images, Info, MapPin, Navigation, Ship, Ticket } from 'lucide-react-native';
 import { Linking } from 'react-native';
 
 import { api } from '@kadao/backend/api';
@@ -44,8 +44,13 @@ export function SpotDetailScreen({ slug }: { slug: string }) {
       subtitle: spot.tagline,
       chips: spot.reviewCount > 0 ? <RatingPill value={spot.rating} count={spot.reviewCount} /> : undefined,
     }} footer={canBook ? (
-      <VStack className="w-full max-w-[592px] self-center">
-        <Button title={t('Book a private ride')} icon={<Icon as={CarFront} size="md" className="text-white" />}
+      <VStack className="w-full max-w-[592px] self-center gap-2">
+        {spot.boat ? (
+          <Button title={t('Book a boat trip · {amount}', { amount: pesoExact(spot.boat.fare) })} icon={<Icon as={Ship} size="md" className="text-white" />}
+            onPress={() => router.push({ pathname: '/tourist/book-ride', params: { to: spot.slug, vehicle: 'boat' } })} />
+        ) : null}
+        <Button title={t('Book a private ride')} variant={spot.boat ? 'outline' : 'primary'}
+          icon={<Icon as={CarFront} size="md" className={spot.boat ? 'text-ink' : 'text-white'} />}
           onPress={() => router.push({ pathname: '/tourist/book-ride', params: { to: spot.slug } })} />
       </VStack>
     ) : undefined}>

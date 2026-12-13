@@ -102,7 +102,8 @@ export function BookingReceipt() {
   if (!payment || booking.status === "cancelled") return <Link href={back}>Receipt unavailable. Return to booking.</Link>;
 
   const tour = booking.kind === "tour";
-  const rebook = tour ? "/dashboard/tours" : booking.pickupPlace && booking.destinationSlug
+  const rebook = tour ? "/dashboard/tours" : booking.pickupPlace?.startsWith("boat:") ? (booking.destinationSlug ? `/dashboard/book?vehicle=boat&to=${booking.destinationSlug}` : "/dashboard/tours")
+    : booking.pickupPlace && booking.destinationSlug
     ? `/dashboard/book?${new URLSearchParams({ from: booking.pickupPlace, to: booking.destinationSlug })}`
     : "/dashboard/book";
   // Demo-gateway payments carry a DEMO- reference; QR payments an admin confirmed are real.
