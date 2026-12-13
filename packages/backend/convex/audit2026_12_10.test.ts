@@ -1,4 +1,4 @@
-import { pesos } from "@kadao/core";
+import { DEFAULT_RATE_CARD, pesos } from "@kadao/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
@@ -31,6 +31,7 @@ const titlesOf = (t: TestBackend, username: string) => t.run(async (ctx) => {
 async function qrTown(...extra: string[]) {
   const t = await seededBackend();
   const superAdmin = await signInAs(t, "superadmin");
+  await superAdmin.mutation(api.rideRates.publish, { card: DEFAULT_RATE_CARD, expectedVersion: 0 });
   const qrId = await superAdmin.action(api.media.upload, { purpose: "payment_qr", mime: "image/png", bytes: PNG });
   await superAdmin.mutation(api.manualPayments.setAccount, { method: "gcash", qrId, accountName: "Kadao Travel", accountNumber: "0917 123 4567" });
   const tourist = await signInAs(t, "tourist");
