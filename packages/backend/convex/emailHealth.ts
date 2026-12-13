@@ -85,6 +85,12 @@ export const onEmailEvent = internalMutation({
     // Resend's reports can arrive out of order: a late "sent" or "delayed" never replaces a final one.
     if ((STAGE[status] ?? 1) < (STAGE[row.status] ?? 1)) return null;
     await ctx.db.patch("emailLog", row._id, { status, ...(status === "bounced" || status === "complained" ? { bounced: true } : {}) });
+    // A bounced invite flags the access request it answers, so an admin checks the address (G-03, G-05).
+    if (status === "bounced" && row.inviteId) {
+      const invite = await ctx.db.get("accountInvites", row.inviteId);
+      const lead = invite?.leadId ? await ctx.db.get("partnerLeads", invite.leadId) : null;
+      if (lead && lead.status === "invited") await ctx.db.patch("partnerLeads", lead._id, { inviteBounced: true });
+    }
     return null;
   },
 });

@@ -15,6 +15,7 @@ import { dialogActions } from "@/components/ui/dialog-styles";
 
 import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
+import { InviteBusinessField, inviteBusinessArgs, NO_BUSINESS, type InviteBusiness } from "./invite-business-field";
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
 import { roleLabel } from "@/lib/role-labels";
@@ -108,6 +109,7 @@ function UserInvitations({ initialRole }: { initialRole?: Role }) {
   const [open, setOpen] = useState(Boolean(initialRole));
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>(initialRole ?? "tourist");
+  const [business, setBusiness] = useState<InviteBusiness>(NO_BUSINESS);
   const [now, setNow] = useState(0);
   const send = useConvexAction(api.adminUsers.sendInvite);
   const revoke = useMutation(api.adminUsers.revokeInvite);
@@ -177,9 +179,10 @@ function UserInvitations({ initialRole }: { initialRole?: Role }) {
       {open && <AdminDialog title="Invite user" pending={delivery.pending} onClose={() => setOpen(false)}>
         <form className="space-y-4" onSubmit={async (event) => {
           event.preventDefault();
-          if (await delivery.run(() => send({ email, role }))) {
+          if (await delivery.run(() => send({ email, role, ...inviteBusinessArgs(role, business) }))) {
             setEmail("");
             setRole("tourist");
+            setBusiness(NO_BUSINESS);
             setOpen(false);
           }
         }}>
@@ -187,12 +190,13 @@ function UserInvitations({ initialRole }: { initialRole?: Role }) {
             <Input type="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
           </label>
           <label className="block text-sm font-semibold">Role
-            <NativeSelect value={role} onChange={(event) => setRole(event.target.value as Role)}>
+            <NativeSelect value={role} onChange={(event) => { setRole(event.target.value as Role); setBusiness(NO_BUSINESS); }}>
               {Object.entries(roleLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </NativeSelect>
           </label>
           {role !== "tourist" && <p className="text-sm text-muted">This person will be able to use the selected role in production.</p>}
-          {(role === "driver" || role === "guide" || role === "resort" || role === "restaurant") && <p className="text-sm text-muted">After acceptance, link the account to its {role === "driver" || role === "guide" ? `${role} profile` : `${role} listing`} before it can operate.</p>}
+          <InviteBusinessField role={role} value={business} onChange={setBusiness} />
+          {(role === "driver" || role === "guide") && <p className="text-sm text-muted">After acceptance, they send their papers from their {role} dashboard before they can take jobs.</p>}
           {delivery.error && <p role="alert" className="text-sm text-danger">{delivery.error}</p>}
           <div className={dialogActions}>
             <Button type="button" variant="outline" disabled={delivery.pending} onClick={() => setOpen(false)}>Cancel</Button>

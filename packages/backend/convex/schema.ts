@@ -1371,10 +1371,15 @@ export default defineSchema({
     acceptedBy: v.optional(v.id("profiles")),
     /** The access request this invite answers: its status follows the invite (sent, accepted, expired). */
     leadId: v.optional(v.id("partnerLeads")),
+    /** G-05: a free listing the invited owner takes over on accepting (it must still have no owner then). */
+    claim: v.optional(v.object({ kind: v.union(v.literal("resort"), v.literal("restaurant")), id: v.string(), name: v.string() })),
+    /** G-05: a business not on Kadao yet; the owner sets up its listing after accepting (hidden until approved). */
+    businessName: v.optional(v.string()),
   })
     .index("by_tenantId", ["tenantId"])
     .index("by_acceptedBy_and_role_and_status", ["acceptedBy", "role", "status"])
-    .index("by_tenantId_and_email_and_status", ["tenantId", "email", "status"]),
+    .index("by_tenantId_and_email_and_status", ["tenantId", "email", "status"])
+    .index("by_tenantId_and_claimId_and_status", ["tenantId", "claim.id", "status"]),
 
   /**
    * Manual payments (decided 2026-12-07, until a payment gateway is connected): the customer pays
@@ -1567,6 +1572,8 @@ export default defineSchema({
   /** The emails Kadao sent in the last week, with Resend's delivery status. Deleted after 7 days (privacy). */
   emailLog: defineTable({
     at: v.number(),
+    /** An invite email: a bounce flags the access request it answers. */
+    inviteId: v.optional(v.id("accountInvites")),
     kind: v.union(v.literal("invite"), v.literal("code"), v.literal("notice"), v.literal("inquiry"), v.literal("report")),
     to: v.string(),
     subject: v.string(),
