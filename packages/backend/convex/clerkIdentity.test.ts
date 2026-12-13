@@ -36,6 +36,7 @@ describe("external identity profile links", () => {
     expect(await t.query(api.catalog.launchStatus, { tenantSlug: "bolinao" })).toMatchObject({
       tenantReady: true, settingsReady: false, faresReady: false,
     });
+    expect(await t.query(api.catalog.tours, { tenantSlug: "bolinao" })).toEqual([]);
     const id = await t.mutation(internal.me.bootstrapBolinao, bootstrap);
     expect(await t.mutation(internal.me.bootstrapBolinao, bootstrap)).toEqual(id);
     await t.run(async (ctx) => {

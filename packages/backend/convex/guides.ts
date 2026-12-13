@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
-import { canBrowseService, configToday, settingsInForce, tenantBySlug, requireOpenService } from "./lib/tenant";
+import { canBrowseService, configToday, operationsVersionInForce, settingsInForce, tenantBySlug, requireOpenService } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 import { notifyActiveRoles } from "./lib/notify";
 import { audit } from "./lib/audit";
@@ -134,19 +134,26 @@ export const get = query({
   args: { guideId: v.id("guides"), onDate: v.string() },
   handler: async (ctx, args) => {
     const g = await ctx.db.get("guides", args.guideId);
-    if (!g || !(await canBrowseService(ctx, await ctx.db.get("tenants", g.tenantId), "guides"))) return null;
+    if (!g) return null;
+    const tenant = await ctx.db.get("tenants", g.tenantId);
+    if (!tenant || !(await canBrowseService(ctx, tenant, "guides"))) return null;
     const today = await calendarDate(ctx);
-    if (!g || !g.visible || !guideListable(g, today) || !isCalendarDate(args.onDate)) return null;
+    if (!g.visible || !guideListable(g, today) || !isCalendarDate(args.onDate)) return null;
     const guide = await card(ctx, g);
     if (!guide) return null;
-    const { guides: rules } = await configToday(ctx, g.tenantId);
-    const end = addDays(today, rules.bookAheadDays);
-    const days = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) => q.eq("guideId", g._id).gte("date", today).lte("date", end)).take(rules.bookAheadDays + 1);
+    const settingsDate = localDate(Date.now());
+    const version = await operationsVersionInForce(ctx, g.tenantId, settingsDate);
+    const rules = version ? (await settingsInForce(ctx, tenant, settingsDate, version)).config.guides : null;
+    const days = rules
+      ? await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) =>
+        q.eq("guideId", g._id).gte("date", today).lte("date", addDays(today, rules.bookAheadDays))).take(rules.bookAheadDays + 1)
+      : [];
     const bookedDates = await bookingDates(ctx, g._id, days.map((d) => d.date));
     const reviews = await ctx.db.query("guideReviews").withIndex("by_guideId", (q) => q.eq("guideId", g._id)).order("desc").take(5);
     return {
       ...guide,
       // Free days stop at the certificate's expiry: a guide cannot be booked past it.
+      bookingOpen: rules !== null,
       freeDates: days.map((d) => d.date).filter((d) => !bookedDates.has(d) && certificateValid(g.certificate, d)),
       reviews: reviews.map((r) => ({ _id: r._id, at: r._creationTime, rating: r.rating, comment: r.comment, reply: r.reply ?? null })),
     };

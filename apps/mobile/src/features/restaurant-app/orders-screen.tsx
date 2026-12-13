@@ -41,6 +41,7 @@ export function RestaurantOrdersScreen() {
       </View>
     }>
       <View className="gap-4 px-6">
+        {rules === null ? <InfoNote>Cooking and completion controls will be available after Kadao completes booking setup.</InfoNote> : null}
         {page.status === 'LoadingFirstPage' ? <LoadingState /> : null}
         {page.status === 'Exhausted' && page.results.length === 0 ? <InfoNote>No orders in this group.</InfoNote> : null}
         {page.results.map((order) => <OrderCard key={order._id} order={order} riders={listing?.riders ?? []} rules={rules} now={now} />)}
@@ -107,7 +108,7 @@ function OrderCard({ order, riders, rules, now }: {
         </>
       ) : null}
       {nextLabel ? (
-        <Button title={nextLabel} loading={busy === 'advance'} disabled={busy !== null || (order.next === 'cooking' && !canCook) || (dispatch && !activeRiders.some((rider) => rider._id === riderId))}
+        <Button title={nextLabel} loading={busy === 'advance'} disabled={!rules || busy !== null || (order.next === 'cooking' && !canCook) || (dispatch && !activeRiders.some((rider) => rider._id === riderId))}
           onPress={() => void run('advance', () => advance({ orderId: order._id, ...(dispatch ? { riderId } : {}) }))} />
       ) : null}
       {order.next === 'cooking' && rules && !canCook ? <Text className="text-xs text-muted">Cooking can start {rules.cookWindowMinutes} minutes before the scheduled time.</Text> : null}
@@ -115,7 +116,7 @@ function OrderCard({ order, riders, rules, now }: {
         <Button title="Share rider link" variant="outline" onPress={() => void run('share', () => Share.share({ message: site.replace(/\/$/, '') + '/rider/' + order.riderToken }))} />
       ) : null}
       {canCloseOrder(order.status, 'served', order.fulfillment) ? (
-        <Button title={order.fulfillment === 'delivery' ? 'Mark delivered' : order.fulfillment === 'pickup' ? 'Mark collected' : 'Mark served'} loading={busy === 'served'} disabled={busy !== null}
+        <Button title={order.fulfillment === 'delivery' ? 'Mark delivered' : order.fulfillment === 'pickup' ? 'Mark collected' : 'Mark served'} loading={busy === 'served'} disabled={!rules || busy !== null}
           onPress={() => void run('served', () => complete({ orderId: order._id, outcome: 'served' }))} />
       ) : null}
       {canCloseOrder(order.status, 'no_show', order.fulfillment) ? (
