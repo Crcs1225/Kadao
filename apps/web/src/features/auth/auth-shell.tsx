@@ -52,7 +52,7 @@ export function AuthHeading({ title, children }: { title: string; children: Reac
 
 export function AuthSteps({ current, steps }: { current: number; steps: string[] }) {
   return (
-    <ol aria-label="Progress" className="grid grid-cols-3 gap-2">
+    <ol aria-label="Progress" className={`grid gap-2 ${steps.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
       {steps.map((step, index) => (
         <li key={step} aria-current={index === current ? "step" : undefined} className="space-y-2 text-xs font-semibold text-muted">
           <span aria-hidden="true" className={`block h-1.5 rounded-full ${index <= current ? "bg-primary" : "bg-line"}`} />
