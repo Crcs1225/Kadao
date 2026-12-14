@@ -65,7 +65,9 @@ export type Permission =
   | "fees:edit"
   /** Super Admin: publish Kadao fees and ride rates. */
   | "fees:approve"
-  | "fares:approve";
+  | "fares:approve"
+  /** Write and publish posts on the public blog. */
+  | "content:edit";
 
 const ADMIN_PERMISSIONS: readonly Permission[] = [
   "queue:view",
@@ -82,6 +84,7 @@ const ADMIN_PERMISSIONS: readonly Permission[] = [
   "audit:view",
   "sales:view",
   "refund:process",
+  "content:edit",
 ];
 
 const PERMISSIONS: Record<Role, readonly Permission[]> = {

@@ -10,14 +10,14 @@ const EMAIL_LINK_PAGES = new Set(["/validate-email", "/reset-password", "/accept
 /** Legacy landing URL and fallback for accounts without an active profile. */
 const CONSOLE_HOME = "/console";
 /** Public site pages (plus each guide's profile, /guides/<id>). "/resorts" and "/restaurants" are public lists (plus /restaurants/<id>); the owner consoles are "/resort" and "/restaurant". */
-const PUBLIC_PAGES = new Set(["/", "/discover", "/resorts", "/restaurants", "/guides", "/partners", "/rentals", "/entertainment", "/contact", "/notify/confirm", "/notify/remove", "/about", "/terms", "/privacy", "/refunds", "/cookies", "/robots.txt", "/sitemap.xml", "/healthz"]);
+const PUBLIC_PAGES = new Set(["/", "/discover", "/resorts", "/restaurants", "/guides", "/partners", "/blog", "/rentals", "/entertainment", "/contact", "/notify/confirm", "/notify/remove", "/about", "/terms", "/privacy", "/refunds", "/cookies", "/robots.txt", "/sitemap.xml", "/healthz"]);
 
 async function authorize(request: NextRequest, { getToken, isAuthenticated }: { getToken: () => Promise<string | null | undefined>; isAuthenticated: () => Promise<boolean> }) {
   const pathname = request.nextUrl.pathname;
   // Landing pages of emailed links: opened from a tourist's inbox, before any sign-in.
   if (EMAIL_LINK_PAGES.has(pathname)) return;
   // The public site (landing, Discover, Resorts, Guides, About).
-  if (PUBLIC_PAGES.has(pathname) || /^\/(?:guides|resorts|restaurants|rider)\/[^/]+$/.test(pathname)) return;
+  if (PUBLIC_PAGES.has(pathname) || /^\/(?:guides|resorts|restaurants|rider|blog)\/[^/]+$/.test(pathname)) return;
   const authenticated = await isAuthenticated();
   const isSignIn = pathname === "/sign-in";
   if (isSignIn && !authenticated) return;
