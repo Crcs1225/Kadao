@@ -3,8 +3,11 @@ export type Centavos = number;
 
 export const pesos = (amount: number): Centavos => Math.round(amount * 100);
 
-export const formatPeso = (value: Centavos): string =>
-  `₱${(value / 100).toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+/** Whole pesos without decimals (₱1,500); anything else with both (₱12,251.50, never ₱12,251.5). */
+export const formatPeso = (value: Centavos): string => {
+  const digits = value % 100 === 0 ? 0 : 2;
+  return `₱${(value / 100).toLocaleString("en-PH", { minimumFractionDigits: digits, maximumFractionDigits: 2 })}`;
+};
 
 /**
  * Pesos typed by a person to integer centavos, or null when it is not a valid amount
