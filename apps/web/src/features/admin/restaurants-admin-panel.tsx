@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Choice, Choices } from "@/components/ui/choices";
 import { RestaurantPaperCell, RestaurantPermitQueue } from "./restaurant-permit-admin";
 import { StrikeNote } from "./strike-note";
+import { AddListingButton, ListingActions, OwnerPill, OwnershipFilter, type Ownership } from "./listing-admin";
 
 const FILTERS = ["all", "pending", "approved", "suspended"] as const;
 const TONE = { pending: "warning", approved: "success", suspended: "danger" } as const;
@@ -29,11 +30,13 @@ export function RestaurantsAdminPanel() {
   const setStatus = useMutation(api.restaurants.setStatus);
   const { error, pending, run } = useAction();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  const [ownership, setOwnership] = useState<Ownership>("all");
   const [search, setSearch] = useState("");
   const needle = search.trim();
   const { results: shown, status: pageStatus, loadMore } = usePaginatedQuery(api.restaurants.adminPage, {
     status: filter === "all" ? undefined : filter,
     search: needle || undefined,
+    ...(ownership === "all" ? {} : { ownership }),
   }, { initialNumItems: 10 });
 
   return (
@@ -41,8 +44,12 @@ export function RestaurantsAdminPanel() {
     <RestaurantPermitQueue />
     <Card as="section" className="overflow-hidden rounded-[2.5rem]" aria-label="Restaurants">
       <div className="space-y-5 border-b border-line px-5 py-6 sm:px-8">
-        <DashboardHeading title="Restaurants" icon={<UtensilsCrossed className="text-primary" aria-hidden="true" />} />
-        <p className="text-sm text-muted">Approve a restaurant after checking its business permit. Only listed restaurants are shown to tourists. Online orders need a business permit or barangay business clearance on file (Verified). Every change is logged.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <DashboardHeading title="Restaurants" icon={<UtensilsCrossed className="text-primary" aria-hidden="true" />} />
+          <AddListingButton kind="restaurant" />
+        </div>
+        <p className="text-sm text-muted">Approve a restaurant after checking its business permit. Only listed restaurants are shown to tourists. Online orders need a business permit or barangay business clearance on file (Verified). A free listing has no owner account: tourists reach the place through its own contacts. Every change is logged.</p>
+        <OwnershipFilter value={ownership} onChange={setOwnership} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Choices value={String(filter)} aria-label="Restaurant status" className="flex flex-wrap gap-2">
             {FILTERS.map((f) => (
@@ -77,7 +84,14 @@ export function RestaurantsAdminPanel() {
                 <p className="font-bold text-ink">{r.name}</p>
                 <p className="text-xs text-muted">{r.cuisine} · {r.address}{r.phone ? ` · ${r.phone}` : ""}</p>
               </TableCell>
-              <TableCell className="px-4 py-4">{r.owner ? <><p className="text-ink">{r.owner.name}</p><p className="text-xs text-muted">@{r.owner.username}</p></> : <span className="text-muted">No owner account</span>}</TableCell>
+              <TableCell className="px-4 py-4">
+                <OwnerPill owner={r.owner} />
+                {r.owner ? <><p className="mt-1 text-ink">{r.owner.name}</p><p className="text-xs text-muted">@{r.owner.username}</p></> : null}
+                <div className="mt-2">
+                  <ListingActions kind="restaurant" id={r._id} name={r.name} owner={r.owner}
+                    fields={{ name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, ...r.details }} />
+                </div>
+              </TableCell>
               <TableCell className="px-4 py-4">
                 <p>{r.dishes} dishes</p>
                 <p className="text-xs text-muted">{r.acceptsPreorders ? "Takes pre-orders" : "No pre-orders"}</p>
@@ -101,7 +115,7 @@ export function RestaurantsAdminPanel() {
           ) : null}
         </TableBody>
       </AdminTable>
-      <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" searching={Boolean(needle)} automatic={false} />
+      <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" searching={Boolean(needle) || ownership !== "all"} automatic={false} />
     </Card>
     </div>
   );

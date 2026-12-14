@@ -35,6 +35,7 @@ Decisions (2026-12-14):
 | G-09 | Partner traffic card and monthly email | C | Done |
 | G-10 | "Did you stay?" follow-up to tourists | C | Done |
 | G-11 | Public blog: stories about Bolinao, tags, featured and newest, admin editor | D | Done |
+| G-12 | Staff manage listings by hand: add, edit, delete free listings; link, invite or remove an owner | D | Done |
 
 ## G-01 Share button with UTM and customer `ref` code
 
@@ -210,3 +211,15 @@ Stories (trivia, history, places, food, stays, tips) that bring search and socia
 - Backend: drafts hidden, featured kept out of Newest, tag filter, related posts; tourists and bad input refused;
   slug taken; import skips existing slugs.
 - Web: the text renders without raw HTML and external links open in a new tab.
+
+## G-12 Listings managed by staff (decided 2026-12-15)
+
+On the admin Resorts and Restaurants pages (`listingAdmin.ts`, `features/admin/listing-admin.tsx`):
+
+- The super admin adds a stay or restaurant as a free listing (no owner), and edits any listing's name, type, description, address, map pin and contacts. Names are unique per kind in the town; contacts pass the same checks as the free-listing import.
+- A filter shows All, Free listings or Has owner; each row has a Free listing or Has owner badge.
+- Admins who verify partners link an owner's existing account (email or username): it gets the owner role. One resort and one restaurant per owner.
+- With no account yet, the super admin follows "Invite them by email" to the Users page with the listing already chosen (G-05).
+- The super admin removes an owner: the listing is a free listing again, the owner's payout account and papers are removed, and they lose the owner role if it was their only listing of the kind. Refused while there are open stay requests, unfinished confirmed stays, guest pick-ups not finished, stay refund requests or restaurant refund claims not decided, orders under way, event inquiries or upcoming accepted events, held or unpaid payments, or refunds owed to Kadao. Changing the owner takes the old one off the same way.
+- The super admin deletes a free listing that nothing uses (rooms, bookings, pick-ups, menu, orders, events, riders, claims, payments, payouts, charges, strikes).
+- While an invite for a listing is open, nobody else is linked to it and it is not deleted (the invitee's sign-up would fail): revoke the invite first.

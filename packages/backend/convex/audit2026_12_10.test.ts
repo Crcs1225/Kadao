@@ -267,7 +267,7 @@ describe("business payouts", () => {
     const admin = await signInAs(t, "admin");
     const { resortId } = await resortRoom(t);
     await owner.mutation(api.resorts.setPayoutAccount, { method: "gcash", accountName: "Old Owner", accountNumber: "09171234567" });
-    await admin.mutation(api.adminPartners.assignResortOwner, { resortId, account: "new-owner@example.com" });
+    await admin.mutation(api.listingAdmin.assignOwner, { kind: "resort", id: resortId, account: "new-owner@example.com" });
     expect((await t.run((ctx) => ctx.db.get("resorts", resortId)))!.payoutAccount).toBeUndefined();
   });
 });
