@@ -8,6 +8,7 @@ import { Building2, Car, Map as MapIcon, Route, Utensils } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { CatalogErrorBoundary } from "@/features/site/public-catalog-gate";
 import { TENANT } from "@/features/site/site-parts";
+import { COMING_SOON } from "@/features/coming-soon/services";
 
 const services = [
   { id: "rides", label: "Rides", href: "/dashboard/book", icon: Car, tone: "bg-primary/20" },
@@ -26,7 +27,7 @@ function ServiceLinks() {
   const item = "flex h-full flex-col items-center gap-2 rounded-input text-center text-[11px] font-bold leading-tight sm:text-xs";
   return (
     <nav aria-label="Explore Kadao services" className="mt-6">
-      <ul className="grid max-w-[27rem] grid-cols-5 gap-2 sm:gap-3">
+      <ul className="grid max-w-[27rem] grid-cols-4 gap-2 sm:max-w-none sm:grid-cols-7 sm:gap-3">
         {services.map(({ id, label, href, icon: Icon, tone }) => {
           const contents = <><span className={`grid size-11 place-items-center rounded-input sm:size-13 ${tone}`}><Icon size={22} aria-hidden /></span>{label}</>;
           return <li key={id}>
@@ -35,6 +36,15 @@ function ServiceLinks() {
               : <Link href={href} className={`${item} hover:brightness-95`}>{contents}</Link>}
           </li>;
         })}
+        {/* Coming soon (decided 2026-12-14): always open their page, where tourists ask to be told and businesses ask to join. */}
+        {Object.values(COMING_SOON).map(({ label, path, icon: Icon }) => (
+          <li key={path}>
+            <Link href={path} className={`${item} text-muted hover:brightness-95`}>
+              <span className="grid size-11 place-items-center rounded-input border border-dashed border-line bg-white sm:size-13"><Icon size={22} aria-hidden /></span>
+              {label}<span className="text-[10px]">Coming soon</span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
   );

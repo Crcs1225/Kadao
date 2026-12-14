@@ -22,9 +22,9 @@ const KEEP_SPAM_DAYS = 30;
 const PH_MOBILE = /^(\+639|09)\d{9}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export const leadKind = v.union(v.literal("driver"), v.literal("boat"), v.literal("guide"), v.literal("resort"), v.literal("restaurant"), v.literal("other"));
+export const leadKind = v.union(v.literal("driver"), v.literal("boat"), v.literal("guide"), v.literal("resort"), v.literal("restaurant"), v.literal("rental"), v.literal("entertainment"), v.literal("other"));
 const leadStatus = v.union(v.literal("new"), v.literal("contacted"), v.literal("invited"), v.literal("account_created"), v.literal("declined"), v.literal("spam"));
-export const LEAD_LABEL = { driver: "Driver", boat: "Boat operator", guide: "Tour guide", resort: "Resort or stay", restaurant: "Restaurant", other: "Other business" } as const;
+export const LEAD_LABEL = { driver: "Driver", boat: "Boat operator", guide: "Tour guide", resort: "Resort or stay", restaurant: "Restaurant", rental: "Vehicle rental", entertainment: "Band or entertainer", other: "Other business" } as const;
 
 const text = (s: string | undefined) => s?.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().replace(/\s+/g, " ") ?? "";
 
