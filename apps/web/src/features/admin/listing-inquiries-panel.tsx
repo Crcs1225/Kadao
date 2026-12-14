@@ -67,6 +67,7 @@ function InquiryCard({ inquiry: i, onSet }: { inquiry: Inquiry; onSet: (next: St
           <p className="text-sm font-semibold text-ink">{i.name} · {i.guests} {i.guests === 1 ? "guest" : "guests"} · {when(i)}</p>
           <p className="text-sm text-muted">Sent {manilaDateTime(i.at)}{i.source ? ` · from ${i.source}${i.medium ? ` / ${i.medium}` : ""}` : ""}{i.inSummary ? " · waiting for the end-of-day email" : ""}</p>
           {i.sentBy ? <p className="text-sm text-muted">{SENT_BY[i.sentBy]}</p> : null}
+          {i.touristSaid ? <p className={`text-sm font-semibold ${i.touristSaid === "stayed" ? "text-success" : "text-muted"}`}>Tourist said: {i.touristSaid === "stayed" ? "they went" : "they did not go"}{i.status === "booked" && !i.handledBy ? " · not confirmed yet: set the status to confirm" : ""}</p> : null}
           {i.status === "booked" && (i.nights || i.amount) ? (
             <p className="mt-1 text-sm font-semibold text-success">{i.nights ? `${i.nights} ${i.nights === 1 ? "night" : "nights"}` : ""}{i.nights && i.amount ? " · " : ""}{i.amount ? formatPeso(i.amount) : ""}</p>
           ) : null}

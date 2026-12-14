@@ -1,4 +1,4 @@
-import { canBookOnline, customerMayCancel, partnerMayCancel, quoteStayTotal, serviceFee, verificationTier } from "@kadao/core";
+import { canBookOnline, customerMayCancel, isTrusted, partnerMayCancel, quoteStayTotal, serviceFee, verificationTier } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -50,6 +50,7 @@ export const get = query({
       rating: resort.rating,
       ratingCount: resort.ratingCount,
       tier,
+      trusted: tier === "verified" && isTrusted(true, resort.trustedUntil, localDate(Date.now())),
       // Listings without an owner account on Kadao have nobody to confirm a request or read an inquiry.
       canBookOnline: canBookOnline(tier) && owner !== null,
       canInquire: owner !== null,

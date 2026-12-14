@@ -11,6 +11,7 @@ import {
   Star,
   Users,
 } from "lucide-react";
+import { RecommendedByKadao } from "@/features/site/recommended";
 import Image from "next/image";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,7 @@ export function LandingPage() {
           <FareCheck />
         </div>
       </section>
+      <RecommendedByKadao tint="bg-cream" />
       <Services />
       <Safety />
       <HowItWorks />

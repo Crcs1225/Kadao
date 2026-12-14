@@ -64,6 +64,7 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
               tone="success"
               icon={<Icon as={BadgeCheck} size="2xs" className="text-success" />}
             />
+            {g.trusted ? <Badge label="Kadao Trusted" tone="warning" /> : null}
             {g.ratingCount > 0 ? (
               <GlassPill>
                 <Icon as={Star} size="xs" className="text-star" />

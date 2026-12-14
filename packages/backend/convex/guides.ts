@@ -1,4 +1,4 @@
-import { answerBy, certificateValid, customerMayCancel, formatPesoExact, guideListable, GuideOptionUnavailableError, manilaInstant, partnerMayCancel, quoteGuide, serviceFee, validRates } from "@kadao/core";
+import { answerBy, certificateValid, isTrusted, customerMayCancel, formatPesoExact, guideListable, GuideOptionUnavailableError, manilaInstant, partnerMayCancel, quoteGuide, serviceFee, validRates } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -93,6 +93,8 @@ async function card(ctx: QueryCtx, g: Doc<"guides">) {
     toursServed: g.toursServed,
     rates: g.rates,
     certificate: g.certificate,
+    // Kadao Trusted (G-08): listed guides are Verified, so the extra papers decide.
+    trusted: isTrusted(true, g.trustedUntil, localDate(Date.now())),
   };
 }
 
@@ -112,7 +114,8 @@ export const directory = query({
       .filter((q) => q.and(q.eq(q.field("visible"), true), q.gte(q.field("certificate.expiresOn"), today)))
       .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems) });
     const cards = await Promise.all(result.page.filter((guide) => guideListable(guide, today)).map((guide) => card(ctx, guide)));
-    return { ...result, page: cards.filter((guide) => guide !== null) };
+    // Kadao Trusted first on each page (G-08).
+    return { ...result, page: cards.filter((guide) => guide !== null).sort((a, b) => Number(b.trusted) - Number(a.trusted)) };
   },
 });
 
@@ -125,7 +128,7 @@ export const list = query({
     const approved = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(100);
     const shown = approved.filter((g) => g.visible && guideListable(g, today));
     const cards = await Promise.all(shown.map((g) => card(ctx, g)));
-    return cards.filter((guide) => guide !== null).sort((a, b) => b.rating - a.rating);
+    return cards.filter((guide) => guide !== null).sort((a, b) => Number(b.trusted) - Number(a.trusted) || b.rating - a.rating);
   },
 });
 

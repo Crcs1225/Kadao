@@ -83,6 +83,7 @@ function ResortCard({ resort }: { resort: Resort }) {
       <HStack className="flex-wrap items-center gap-2">
         <Badge label={t(tier.label)} tone={tier.tone}
           icon={resort.tier === 'verified' ? <ShieldCheck size={12} color={colors.success} /> : undefined} />
+        {resort.trusted ? <Badge label={t('Kadao Trusted')} tone="warning" /> : null}
         <Badge label={t(bookingLabel)} tone="neutral" />
         <RatingPill value={resort.rating} />
       </HStack>

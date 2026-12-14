@@ -1,5 +1,7 @@
 "use client";
 
+import { PartnerTrafficCard } from "@/features/business/partner-traffic-card";
+import { TrustPapersCard } from "@/features/business/trust-papers-card";
 import { ConsoleSetupGate } from "@/features/auth/console-readiness";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
@@ -183,6 +185,8 @@ function DriverHome() {
         </div>
 
         <aside className="min-w-0 space-y-6">
+          <PartnerTrafficCard />
+          <TrustPapersCard />
           <div id="driver-location" className="scroll-mt-24">
             {trip ? <DriverTripLocation key={trip.bookingId} bookingId={trip.bookingId}
               place={trip.status === "in_progress" ? trip.destinationName : trip.pickup} /> :

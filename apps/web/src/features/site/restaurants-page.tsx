@@ -14,6 +14,7 @@ import { pesoExact } from "@/lib/format";
 
 import { Band, PageHero, TENANT } from "./site-parts";
 import { PageLoading } from "@/components/ui/loading";
+import { TrustedBadge } from "@/components/ui/trusted-badge";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { ListingContacts } from "./listing-contacts";
 import { ListingInquiryForm } from "./listing-inquiry-form";
@@ -64,7 +65,7 @@ export function RestaurantMenuPage() {
       <header className="flex flex-col gap-6 rounded-[2rem] border border-line bg-white p-5 shadow-soft sm:flex-row sm:items-center sm:p-8">
         <RestaurantPhoto url={r.photoUrl} name={r.name} className="h-40 w-full shrink-0 rounded-2xl sm:size-32" />
         <div className="min-w-0">
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{r.name}{r.verified ? <VerifiedBadge className="ml-2" /> : null}</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{r.name}{r.trusted ? <TrustedBadge className="ml-2" /> : r.verified ? <VerifiedBadge className="ml-2" /> : null}</h1>
           <p className="font-semibold text-primary">{r.cuisine}</p>
           <ShareButton kind="restaurant" listingId={r._id} name={r.name} className="mt-2 w-fit" />
           {r.description ? <p className="mt-2 text-muted">{r.description}</p> : null}

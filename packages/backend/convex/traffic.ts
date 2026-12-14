@@ -1,9 +1,14 @@
+import { formatPesoExact } from "@kadao/core";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { requirePermission } from "./lib/auth";
+import { env, internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { requirePermission, requireProfile } from "./lib/auth";
+import { takeDailySlot } from "./lib/dailyCounter";
+import { addressOf, emailBody, RESERVED, sendCountedEmail } from "./lib/emailBudget";
+import { addNotification } from "./lib/notifications";
+import { myPartner, partnerDoc, partnerName, partnerOwner } from "./lib/trust";
 import { DAY_MS, localDate } from "./lib/time";
 import { setBookings, type TrafficKind } from "./lib/traffic";
 
@@ -157,5 +162,101 @@ export const purgeOld = internalMutation({
       for (const row of old) await ctx.db.delete("trafficDays", row._id);
     }
     return null;
+  },
+});
+
+// ───────────────────────── partners' own numbers (G-09) ─────────────────────────
+
+const sum = (rows: Doc<"trafficDays">[]) => {
+  const t = zero();
+  for (const r of rows) for (const k of KEYS) t[k] += r[k];
+  return t;
+};
+
+/** The signed-in partner's own traffic: the last 30 days against the 30 before, and where visitors came from. */
+export const mine = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireProfile(ctx);
+    const partner = await myPartner(ctx, me);
+    if (!partner) return null;
+    const to = localDate(Date.now());
+    const from = addDays(to, -29);
+    const listingId = partner.doc._id as string;
+    const [rows, before] = await Promise.all([
+      rowsBetween(ctx, partner.doc.tenantId, from, to, listingId),
+      rowsBetween(ctx, partner.doc.tenantId, addDays(from, -30), addDays(from, -1), listingId),
+    ]);
+    const sources: Record<string, number> = {};
+    for (const r of rows) for (const [s, n] of Object.entries(r.sources)) sources[s] = (sources[s] ?? 0) + n;
+    return {
+      kind: partner.kind, from, to, ...sum(rows), previous: sum(before),
+      sources: Object.entries(sources).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, views]) => ({ name, views })),
+    };
+  },
+});
+
+/** "2026-11" for the month before the given day. */
+const previousMonth = (day: string) => {
+  const [y, m] = day.split("-").map(Number) as [number, number];
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+};
+
+/** On the 1st: one short report per partner with an account, each in its own run (bounded reads, budget checked each). */
+export const monthlyReports = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const month = previousMonth(localDate(Date.now()));
+    let queued = 0;
+    for (const tenant of await ctx.db.query("tenants").take(50)) {
+      const partners: { kind: TrafficKind; listingId: string }[] = [
+        ...(await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(300)).filter((r) => r.ownerId).map((r) => ({ kind: "resort" as const, listingId: r._id as string })),
+        ...(await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(300)).filter((r) => r.ownerId).map((r) => ({ kind: "restaurant" as const, listingId: r._id as string })),
+        ...(await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(300)).map((g) => ({ kind: "guide" as const, listingId: g._id as string })),
+        ...(await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(300)).map((d) => ({ kind: "driver" as const, listingId: d._id as string })),
+      ];
+      for (const p of partners) await ctx.scheduler.runAfter(queued++ * 250, internal.traffic.sendMonthly, { ...p, month });
+    }
+    return queued;
+  },
+});
+
+const MONTH = /^\d{4}-\d{2}$/;
+
+/** One partner's report for a month: a notice in Updates and, inside the email budget, a short email. Once only. */
+export const sendMonthly = internalMutation({
+  args: { kind: v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide"), v.literal("driver")), listingId: v.string(), month: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { kind, listingId, month }) => {
+    if (!MONTH.test(month)) return false;
+    const doc = await partnerDoc(ctx, kind, listingId);
+    const ownerId = doc ? partnerOwner(kind, doc) : null;
+    const owner = ownerId ? await ctx.db.get("profiles", ownerId) : null;
+    if (!doc || !owner || owner.suspended || owner.tenantId !== doc.tenantId) return false;
+    const rows = await ctx.db.query("trafficDays").withIndex("by_listingId_and_day", (q) =>
+      q.eq("listingId", listingId).gte("day", `${month}-01`).lte("day", `${month}-31`)).take(40);
+    const t = sum(rows.filter((r) => r.tenantId === doc.tenantId));
+    const bookings = t.bookings + t.booked;
+    // Nothing to tell: no notice, no email.
+    if (t.views + t.contacts + t.inquiries + t.shares + bookings === 0) return false;
+    if (!(await takeDailySlot(ctx, doc.tenantId, `monthly_traffic:${listingId}`, month, 1))) return false;
+    const name = await partnerName(ctx, kind, doc);
+    const label = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+    const lines = [
+      kind === "driver"
+        ? `In ${label}, Kadao brought you ${bookings} ${bookings === 1 ? "ride" : "rides"}${t.bookingValue ? ` worth ${formatPesoExact(t.bookingValue)}` : ""}.`
+        : `In ${label}, ${t.visitors} ${t.visitors === 1 ? "person" : "people"} looked at ${name} on Kadao (${t.views} page views), ${t.inquiries} sent an inquiry and ${bookings} booked.`,
+      t.shares ? `Guests shared your page ${t.shares} ${t.shares === 1 ? "time" : "times"}.` : "",
+    ].filter(Boolean);
+    const title = `Your Kadao numbers for ${label}`;
+    await addNotification(ctx, { tenantId: doc.tenantId, profileId: owner._id, type: "system", title, body: lines.join(" ") });
+    const to = addressOf(owner);
+    if (to && !RESERVED.test(to)) {
+      const site = (env.SITE_URL ?? "").replace(/\/$/, "");
+      const mail = emailBody(title, [...lines, "See the details any time on your dashboard."], site.startsWith("https://") ? { label: "Open your dashboard", url: `${site}/console` } : undefined);
+      await sendCountedEmail(ctx, { kind: "report", to, subject: title, ...mail });
+    }
+    return true;
   },
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { RecommendedByKadao } from "./recommended";
 import { api } from "@kadao/backend/api";
 import { formatPeso, TRIP_LABEL } from "@kadao/core";
 import Link from "next/link";
@@ -33,6 +34,8 @@ export function DiscoverPage() {
       <PageHero eyebrow="Discover Bolinao" title="Beaches, falls and caves," accent="one ride away.">
         Find places to visit around Bolinao and check the price of a private ride from the town center.
       </PageHero>
+
+      <RecommendedByKadao />
 
       <Band title="Places to go" intro="Prices are for a private one-way tricycle from the town center, at Kadao's set rate. Book two-way, half-day or whole-day in the app.">
         {spots === undefined ? (

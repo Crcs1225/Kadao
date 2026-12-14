@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Pill } from "@/components/ui/console-ui";
 import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
+import { TrustedBadge } from "@/components/ui/trusted-badge";
 import { button, LoadOlder, PageTitle } from "@/features/tourist/tourist-ui";
 import { manilaToday } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
@@ -58,7 +59,7 @@ export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) 
                   {cover ? <div className="relative aspect-video"><Image src={cover} alt="" fill unoptimized={Boolean(stay.cover)} className="object-cover" sizes="(max-width: 640px) 100vw, 420px" /></div> :
                     <div className="grid h-28 place-items-center bg-primary-soft text-primary"><Building2 size={28} aria-hidden /></div>}
                   <div className="space-y-3 p-5">
-                    <div className="flex flex-wrap gap-2"><Pill>{stayTypes[stay.stayType]}</Pill><Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill></div>
+                    <div className="flex flex-wrap gap-2"><Pill>{stayTypes[stay.stayType]}</Pill><Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>{stay.trusted ? <TrustedBadge /> : null}</div>
                     <h2 className="break-words text-xl font-extrabold">{stay.name}</h2>
                     <p className="line-clamp-3 text-sm text-muted">{stay.description}</p>
                     <Link href={publicPage ? `/resorts/${stay._id}` : `/dashboard/stays/${stay._id}`} className={button.primary}>View rooms &amp; dates</Link>
