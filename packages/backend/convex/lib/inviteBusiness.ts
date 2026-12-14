@@ -48,6 +48,11 @@ export async function inviteBusiness(
 export async function attachClaim(ctx: MutationCtx, invite: Doc<"accountInvites">, profileId: Id<"profiles">) {
   if (!invite.claim) return;
   const doc = await claimableListing(ctx, invite.tenantId, invite.claim.kind, invite.claim.id);
+  // The dashboards show one resort and one restaurant per owner: a second would be left unmanaged.
+  const owned = invite.claim.kind === "resort"
+    ? await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", invite.tenantId).eq("ownerId", profileId)).first()
+    : await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", profileId)).first();
+  if (owned) throw new ConvexError({ code: "already_owns_listing" });
   if (invite.claim.kind === "resort") await ctx.db.patch("resorts", doc._id as Id<"resorts">, { ownerId: profileId });
   else await ctx.db.patch("restaurants", doc._id as Id<"restaurants">, { ownerId: profileId });
 }

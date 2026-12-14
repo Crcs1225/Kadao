@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
 import { DAY_MS, localDate } from "./lib/time";
 import { setBookings, type TrafficKind } from "./lib/traffic";
@@ -23,55 +24,78 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const manilaStart = (day: string) => Date.parse(`${day}T00:00:00+08:00`);
 const addDays = (day: string, n: number) => localDate(manilaStart(day) + n * DAY_MS + 12 * 3_600_000);
 
-/** Nightly: bookings on Kadao of one day (yesterday by default), per stay, guide, restaurant and driver. */
+/** Days the nightly count redoes: a tour or order marked done a day or two late is still counted on its day. */
+const RECOUNT_DAYS = 3;
+
+/** Nightly: bookings on Kadao of the last few days (or one given day), per stay, guide, restaurant and driver. */
 export const countBookings = internalMutation({
   args: { day: v.optional(v.string()) },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const day = args.day && DATE.test(args.day) ? args.day : addDays(localDate(Date.now()), -1);
-    const start = manilaStart(day);
-    const end = start + DAY_MS;
+    const today = localDate(Date.now());
+    const days = args.day && DATE.test(args.day) ? [args.day] : Array.from({ length: RECOUNT_DAYS }, (_, i) => addDays(today, -(i + 1)));
+    // One run per town and day, each in its own transaction, so a busy day never hits the read limits.
     for (const tenant of await ctx.db.query("tenants").take(50)) {
-      const tally = new Map<string, { kind: TrafficKind; bookings: number; value: number }>();
-      const add = (kind: TrafficKind, id: string, value: number) => {
-        const t = tally.get(id) ?? { kind, bookings: 0, value: 0 };
-        t.bookings += 1;
-        t.value += value;
-        tally.set(id, t);
-      };
-      // Rides finished that day (booked at most a few days before).
-      const rides = await ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) =>
-        q.eq("tenantId", tenant._id).eq("status", "completed").gte("_creationTime", start - 7 * DAY_MS)).take(NIGHT_LIMIT);
-      for (const b of rides) {
-        if (b.driverId && b.finishedAt !== undefined && b.finishedAt >= start && b.finishedAt < end) add("driver", b.driverId, b.quote.fare + b.quote.driverShare);
-      }
-      // Stays confirmed that day.
-      const stays = await ctx.db.query("resortBookings").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id).gte("_creationTime", start - 60 * DAY_MS)).take(NIGHT_LIMIT);
-      for (const s of stays) {
-        if (s.status === "confirmed" && s.confirmedAt !== undefined && s.confirmedAt >= start && s.confirmedAt < end) add("resort", s.resortId, s.stayPrice?.total ?? 0);
-      }
-      // Guide tours done that day.
-      const tours = await ctx.db.query("guideBookings").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id).gte("_creationTime", start - 120 * DAY_MS)).take(NIGHT_LIMIT);
-      for (const g of tours) if (g.status === "completed" && g.date === day) add("guide", g.guideId, g.quote.total);
-      // Restaurant orders served that day.
-      const orders = await ctx.db.query("restaurantOrders").withIndex("by_tenantId_and_status", (q) =>
-        q.eq("tenantId", tenant._id).eq("status", "served").gte("_creationTime", start - 60 * DAY_MS)).take(NIGHT_LIMIT);
-      for (const o of orders) if (o.date === day) add("restaurant", o.restaurantId, o.quote.itemsTotal);
-
-      // Set, not add: running it again for the same day gives the same numbers, and one that dropped goes to zero.
-      const existing = await ctx.db.query("trafficDays").withIndex("by_tenantId_and_day", (q) => q.eq("tenantId", tenant._id).eq("day", day)).take(NIGHT_LIMIT);
-      for (const row of existing) if (row.bookings > 0 && !tally.has(row.listingId)) await setBookings(ctx, row, 0, 0);
-      for (const [listingId, t] of tally) await setBookings(ctx, { tenantId: tenant._id, day, kind: t.kind, listingId }, t.bookings, t.value);
+      for (const day of days) await ctx.scheduler.runAfter(0, internal.traffic.countDay, { tenantId: tenant._id, day });
     }
     return null;
   },
 });
 
+export const countDay = internalMutation({
+  args: { tenantId: v.id("tenants"), day: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { tenantId, day }) => {
+    if (DATE.test(day)) await countTenantDay(ctx, tenantId, day);
+    return null;
+  },
+});
+
+async function countTenantDay(ctx: MutationCtx, tenantId: Id<"tenants">, day: string) {
+  const start = manilaStart(day);
+  const end = start + DAY_MS;
+  const tally = new Map<string, { kind: TrafficKind; bookings: number; value: number }>();
+  const add = (kind: TrafficKind, id: string, value: number) => {
+    const t = tally.get(id) ?? { kind, bookings: 0, value: 0 };
+    t.bookings += 1;
+    t.value += value;
+    tally.set(id, t);
+  };
+  // Rides finished that day (booked at most a few days before). Value: what the tourist paid for it.
+  const rides = await ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) =>
+    q.eq("tenantId", tenantId).eq("status", "completed").gte("_creationTime", start - 7 * DAY_MS)).take(NIGHT_LIMIT);
+  for (const b of rides) {
+    if (b.driverId && b.finishedAt !== undefined && b.finishedAt >= start && b.finishedAt < end) add("driver", b.driverId, b.quote.total);
+  }
+  // Stays confirmed that day.
+  const stays = await ctx.db.query("resortBookings").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", start - 60 * DAY_MS)).take(NIGHT_LIMIT);
+  for (const s of stays) {
+    if (s.status === "confirmed" && s.confirmedAt !== undefined && s.confirmedAt >= start && s.confirmedAt < end) add("resort", s.resortId, s.stayPrice?.total ?? 0);
+  }
+  // Guide tours done that day.
+  const tours = await ctx.db.query("guideBookings").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId).gte("_creationTime", start - 120 * DAY_MS)).take(NIGHT_LIMIT);
+  for (const g of tours) if (g.status === "completed" && g.date === day) add("guide", g.guideId, g.quote.total);
+  // Restaurant orders served that day.
+  const orders = await ctx.db.query("restaurantOrders").withIndex("by_tenantId_and_status", (q) =>
+    q.eq("tenantId", tenantId).eq("status", "served").gte("_creationTime", start - 60 * DAY_MS)).take(NIGHT_LIMIT);
+  for (const o of orders) if (o.date === day) add("restaurant", o.restaurantId, o.quote.itemsTotal);
+
+  // Set, not add: running it again for the same day gives the same numbers, and one that dropped goes to zero.
+  const existing = await ctx.db.query("trafficDays").withIndex("by_tenantId_and_day", (q) => q.eq("tenantId", tenantId).eq("day", day)).take(NIGHT_LIMIT);
+  for (const row of existing) if (row.bookings > 0 && !tally.has(row.listingId)) await setBookings(ctx, row, 0, 0);
+  for (const [listingId, t] of tally) await setBookings(ctx, { tenantId, day, kind: t.kind, listingId }, t.bookings, t.value);
+}
+
 type Totals = { views: number; visitors: number; contacts: number; inquiries: number; booked: number; bookedValue: number; shares: number; bookings: number; bookingValue: number };
 const zero = (): Totals => ({ views: 0, visitors: 0, contacts: 0, inquiries: 0, booked: 0, bookedValue: 0, shares: 0, bookings: 0, bookingValue: 0 });
 const KEYS = Object.keys(zero()) as (keyof Totals)[];
 
-async function rowsBetween(ctx: QueryCtx, tenantId: Id<"tenants">, from: string, to: string) {
+async function rowsBetween(ctx: QueryCtx, tenantId: Id<"tenants">, from: string, to: string, listingId?: string) {
+  // One business's report reads its own rows, so a busy town never cuts it short.
+  if (listingId) {
+    const rows = await ctx.db.query("trafficDays").withIndex("by_listingId_and_day", (q) => q.eq("listingId", listingId).gte("day", from).lte("day", to)).take(READ_LIMIT + 1);
+    return rows.filter((r) => r.tenantId === tenantId);
+  }
   return await ctx.db.query("trafficDays").withIndex("by_tenantId_and_day", (q) => q.eq("tenantId", tenantId).gte("day", from).lte("day", to)).take(READ_LIMIT + 1);
 }
 
@@ -94,7 +118,7 @@ export const table = query({
     if (span > MAX_DAYS) return null;
     const prevTo = addDays(args.from, -1);
     const prevFrom = addDays(args.from, -span);
-    const [rows, before] = await Promise.all([rowsBetween(ctx, me.tenantId, args.from, args.to), rowsBetween(ctx, me.tenantId, prevFrom, prevTo)]);
+    const [rows, before] = await Promise.all([rowsBetween(ctx, me.tenantId, args.from, args.to, args.listingId), rowsBetween(ctx, me.tenantId, prevFrom, prevTo, args.listingId)]);
     const pick = (list: Doc<"trafficDays">[]) => list.slice(0, READ_LIMIT).filter((r) => !args.listingId || r.listingId === args.listingId);
     const current = new Map<string, { kind: TrafficKind; totals: Totals; sources: Record<string, number> }>();
     for (const r of pick(rows)) {

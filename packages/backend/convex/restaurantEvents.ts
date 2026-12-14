@@ -4,7 +4,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { customerMayCancel, eventDepositValid, formatPesoExact, partnerMayCancel, serviceFee, unansweredAfter } from "@kadao/core";
+import { customerMayCancel, eventDepositValid, restaurantPaperValid, formatPesoExact, partnerMayCancel, serviceFee, unansweredAfter } from "@kadao/core";
 import { requirePermission } from "./lib/auth";
 import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness, type GatewayMethod, type ManualCharge, refundSentence } from "./lib/gateway";
 import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
@@ -197,6 +197,8 @@ export const answer = mutation({
     if (reply.length < 3 || reply.length > 1000) throw new ConvexError({ code: "invalid_reason" });
     const deposit = args.accept ? args.deposit ?? 0 : 0;
     if (!eventDepositValid(deposit)) throw new ConvexError({ code: "invalid_event_deposit" });
+    // G-06: an online deposit is a booking on Kadao, so it needs Verified; without one the reply still goes.
+    if (deposit > 0 && !restaurantPaperValid(r.permit, localDate(Date.now()))) throw new ConvexError({ code: "restaurant_not_verified" });
     const tenant = (await ctx.db.get("tenants", r.tenantId))!;
     const bookingFee = serviceFee("event", (await settingsInForce(ctx, tenant, e.date)).config.fees, deposit);
     await ctx.db.patch("restaurantEvents", e._id, { status: args.accept ? "accepted" : "declined", reply, ...(deposit > 0 ? { deposit, bookingFee } : {}) });
@@ -227,6 +229,8 @@ export async function eventPayable(ctx: QueryCtx, e: Doc<"restaurantEvents">, op
   const owner = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
   // The place must still be on Kadao to take the customer's money.
   if (!r || r.status !== "approved" || !owner || owner.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+  // G-06: no new online payments once its paper lapsed (a QR payment already sent in time still goes through).
+  if (!opts.submittedInTime && !restaurantPaperValid(r.permit, localDate(Date.now()))) throw new ConvexError({ code: "restaurant_not_verified" });
   return { r, businessShare: e.deposit, kadaoFee: e.bookingFee ?? 0 };
 }
 

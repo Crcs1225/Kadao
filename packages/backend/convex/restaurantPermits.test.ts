@@ -99,4 +99,45 @@ describe("G-06 restaurant Verified badge", () => {
     });
     await expect(owner.mutation(api.restaurantPermits.submit, { fileId: foreign, kind: "business_permit", expiresOn: localDate(Date.now() + 30 * DAY) })).rejects.toThrow(/upload_not_owned/);
   });
+  it("refuses an upload that expired before the admin checked it, and an expiry years ahead", async () => {
+    const t = await seededBackend();
+    const owner = await signInAs(t, "restaurant");
+    const admin = await signInAs(t, "admin");
+    const { r } = await kubo(t);
+    const file = await upload(t, r.ownerId!);
+    await expect(owner.mutation(api.restaurantPermits.submit, { fileId: file, kind: "business_permit", expiresOn: localDate(Date.now() + 5 * 365 * DAY) })).rejects.toThrow(/invalid_permit_expiry/);
+    await owner.mutation(api.restaurantPermits.submit, { fileId: file, kind: "business_permit", expiresOn: localDate(Date.now() + 2 * DAY) });
+    // Weeks pass before the admin opens it.
+    await t.run(async (ctx) => {
+      const doc = (await ctx.db.get("restaurants", r._id))!;
+      await ctx.db.patch("restaurants", r._id, { permitUpload: { ...doc.permitUpload!, expiresOn: localDate(Date.now() - DAY) } });
+    });
+    await expect(admin.mutation(api.restaurantPermits.decide, { restaurantId: r._id, accept: true })).rejects.toThrow(/permit_upload_expired/);
+  });
+
+  it("recording a paper seen in person drops the file of the earlier one", async () => {
+    const t = await seededBackend();
+    const owner = await signInAs(t, "restaurant");
+    const admin = await signInAs(t, "admin");
+    const { r } = await kubo(t);
+    const file = await upload(t, r.ownerId!);
+    await owner.mutation(api.restaurantPermits.submit, { fileId: file, kind: "business_permit", expiresOn: localDate(Date.now() + 30 * DAY) });
+    await admin.mutation(api.restaurantPermits.decide, { restaurantId: r._id, accept: true });
+    expect((await owner.query(api.restaurantPermits.mine, {})).fileUrl).not.toBeNull();
+    await admin.mutation(api.restaurantPermits.record, { restaurantId: r._id, kind: "barangay_clearance", expiresOn: localDate(Date.now() + 200 * DAY) });
+    expect(await owner.query(api.restaurantPermits.mine, {})).toMatchObject({ permit: { kind: "barangay_clearance" }, fileUrl: null });
+    expect(await t.run((ctx) => ctx.db.system.get("_storage", file))).toBeNull();
+  });
+
+  it("an event deposit needs Verified too; a plain reply does not", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const venue = await signInAs(t, "venue");
+    const pavilion = await t.run(async (ctx) => (await ctx.db.query("restaurants").filter((q) => q.eq(q.field("name"), "Bolinao Bay Pavilion")).first())!);
+    await t.run((ctx) => ctx.db.patch("restaurants", pavilion._id, { permit: undefined }));
+    const request = (guests: number) => tourist.mutation(api.restaurantEvents.request, { restaurantId: pavilion._id, ...visit(72), occasion: "Debut", message: "", guests });
+    const first = await request(80);
+    await expect(venue.mutation(api.restaurantEvents.answer, { eventId: first, accept: true, reply: "Available.", deposit: 500_000 })).rejects.toThrow(/restaurant_not_verified/);
+    await venue.mutation(api.restaurantEvents.answer, { eventId: first, accept: true, reply: "Available, pay at the venue." });
+  });
 });
