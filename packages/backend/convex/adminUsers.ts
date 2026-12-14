@@ -481,7 +481,8 @@ export const freeListings = query({
     const actor = await requirePermission(ctx, "data:browse");
     const rows = kind === "resort"
       ? await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", actor.tenantId).eq("ownerId", null)).take(300)
-      : (await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", null)).take(300)).filter((r) => r.tenantId === actor.tenantId);
+      : (await Promise.all((["pending", "approved", "suspended"] as const).map((status) => ctx.db.query("restaurants")
+        .withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", actor.tenantId).eq("status", status)).take(300)))).flat().filter((r) => r.ownerId === null);
     return rows.map((r) => ({ id: r._id as string, name: r.name })).sort((a, b) => a.name.localeCompare(b.name));
   },
 });

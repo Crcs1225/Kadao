@@ -32,7 +32,9 @@ async function deleteFile(ctx: MutationCtx, id: Id<"_storage"> | undefined) {
   if (id && (await ctx.db.system.get("_storage", id))) await ctx.storage.delete(id);
 }
 
-const validExpiry = (day: string) => DATE.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) && day >= localDate(Date.now());
+/** Today or later, and at most 3 years ahead (permits and clearances are yearly; a typo like 2207 is refused). */
+const validExpiry = (day: string) => DATE.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) &&
+  day >= localDate(Date.now()) && day <= localDate(Date.now() + 3 * 366 * 24 * 60 * 60 * 1000);
 
 // ───────────────────────── owner ─────────────────────────
 
@@ -92,6 +94,7 @@ export const decide = mutation({
     const upload = r?.permitUpload;
     if (!r || r.tenantId !== me.tenantId || !upload || upload.status !== "submitted") throw new ConvexError({ code: "permit_not_waiting" });
     if (args.accept) {
+      if (upload.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "permit_upload_expired" });
       if (r.permitFileId !== upload.fileId) await deleteFile(ctx, r.permitFileId);
       await ctx.db.patch("restaurants", r._id, { permit: { kind: upload.kind, expiresOn: upload.expiresOn }, permitFileId: upload.fileId, permitUpload: undefined, permitNotice: undefined });
       await notifyBooking(ctx, r.tenantId, r.ownerId, `${RESTAURANT_PAPER_LABEL[upload.kind]} accepted`, `It is on file until ${upload.expiresOn}. ${r.name} is Verified on Kadao.`);
@@ -115,12 +118,12 @@ export const record = mutation({
     const me = await requirePermission(ctx, "verification:manage");
     const r = await ctx.db.get("restaurants", args.restaurantId);
     if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "restaurant_not_found" });
-    if (args.kind === null) {
-      await ctx.db.patch("restaurants", r._id, { permit: undefined, permitNotice: undefined });
-    } else {
-      if (!args.expiresOn || !validExpiry(args.expiresOn)) throw new ConvexError({ code: "invalid_permit_expiry" });
-      await ctx.db.patch("restaurants", r._id, { permit: { kind: args.kind, expiresOn: args.expiresOn }, permitNotice: undefined });
-    }
+    if (args.kind !== null && (!args.expiresOn || !validExpiry(args.expiresOn))) throw new ConvexError({ code: "invalid_permit_expiry" });
+    // The file of an earlier paper no longer matches what is on file: delete it.
+    await deleteFile(ctx, r.permitFileId);
+    await ctx.db.patch("restaurants", r._id, {
+      permit: args.kind === null ? undefined : { kind: args.kind, expiresOn: args.expiresOn! }, permitFileId: undefined, permitNotice: undefined,
+    });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "restaurant.permit_recorded", entity: "restaurants", entityId: r._id, detail: args.kind ? `${args.kind} until ${args.expiresOn}` : "cleared" });
     return null;
   },
