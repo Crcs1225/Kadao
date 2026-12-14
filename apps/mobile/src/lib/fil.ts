@@ -3,6 +3,11 @@
  * used in `t()`. Missing entries fall back to English (lib/i18n.tsx). R-12, 2026-12-10.
  */
 export const FIL: Record<string, string> = {
+  "Vehicle rental (self-drive)": "Paupahang sasakyan (ikaw ang magmamaneho)",
+  "Band or entertainer / events": "Banda o entertainer / mga event",
+  "Rentals": "Paupahan",
+  "Entertainment": "Libangan",
+  "Coming soon": "Malapit na",
   "Send to the restaurant": "Ipadala sa restawran",
   "Send refund claim?": "Ipapadala ang claim para sa refund?",
   "You are asking the restaurant to return {amount}. If approved in Kadao, the refund goes back to how you paid.": "Hinihiling mong ibalik ng restawran ang {amount}. Kapag naaprubahan sa Kadao, ibabalik ang refund sa paraan ng pagbabayad mo.",

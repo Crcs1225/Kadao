@@ -323,6 +323,8 @@ const MESSAGES: Record<string, string> = {
   listing_invite_pending: "An invite for this listing is already waiting. Revoke it on the Users page first.",
   invite_business_mismatch: "Choose a listing of the same kind as the role.",
   consent_required: "Tick the box so Kadao may pass your details to the business.",
+  waitlist_consent: "Tick the box so Kadao may email you once when this opens.",
+  waitlist_busy: "Kadao got many sign-ups today. Please try again tomorrow.",
   not_free_listing: "This place takes bookings on Kadao. Book or send your inquiry from its page.",
   listing_not_found: "This place is no longer listed on Kadao.",
   inquiry_limit: "You sent the most inquiries for today. Please try again tomorrow, or message the place directly.",
