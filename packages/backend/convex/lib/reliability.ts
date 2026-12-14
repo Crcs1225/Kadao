@@ -1,18 +1,23 @@
-import { driverCancelsNeedReview, partnerNeedsReview, type PartnerStrikeType } from "@kadao/core";
+import { driverCancelsNeedReview, OPS_DEFAULTS, partnerNeedsReview, type PartnerStrikeType } from "@kadao/core";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { notifyActiveRoles } from "./notify";
 import { notifyBooking } from "./notifications";
 import { audit } from "./audit";
-import { configToday } from "./tenant";
+import { configToday, operationsVersionInForce } from "./tenant";
+import { localDate } from "./time";
 
 type Partner = Doc<"partnerStrikes">["partner"];
 const DAY = 86_400_000;
 const PAGE = { resort: "Resorts", restaurant: "Restaurants", guide: "Guides" } as const;
 
-/** The town's partner thresholds (settings group `partners`). */
+/**
+ * The town's partner thresholds (settings group `partners`). Before the town's first settings are published, the
+ * defaults: the admin lists of resorts, restaurants and guides must still open (they broke on production without them).
+ */
 export async function partnerThresholds(ctx: QueryCtx, tenantId: Id<"tenants">) {
+  if (!(await operationsVersionInForce(ctx, tenantId, localDate(Date.now())))) return OPS_DEFAULTS.partners;
   return (await configToday(ctx, tenantId)).partners;
 }
 
