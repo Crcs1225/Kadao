@@ -390,6 +390,11 @@ async function adminRestaurantRow(ctx: QueryCtx, r: Doc<"restaurants">) {
   return {
     _id: r._id, name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, status: r.status, ...restaurantServices(r),
     permit: r.permit ?? null,
+    /** What the super admin edits (listingAdmin.save). */
+    details: {
+      description: r.description, openingHours: r.openingHours, facebookUrl: r.facebookUrl ?? "", instagramUrl: r.instagramUrl ?? "",
+      websiteUrl: r.websiteUrl ?? "", businessEmail: r.businessEmail ?? "",
+    },
     owner: ownerProfile?.tenantId === r.tenantId ? { name: ownerProfile.name, username: ownerProfile.username } : null,
     dishes: (await itemsOf(ctx, r._id)).length,
     ...(await strikeSummary(ctx, r.tenantId, r._id)),
@@ -415,8 +420,10 @@ export const adminPage = query({
     paginationOpts: paginationOptsValidator,
     status: v.optional(v.union(v.literal("pending"), v.literal("approved"), v.literal("suspended"))),
     search: v.optional(v.string()),
+    /** Free listings (no owner) or listings with an owner. */
+    ownership: v.optional(v.union(v.literal("free"), v.literal("owned"))),
   },
-  handler: async (ctx, { paginationOpts, status, search }) => {
+  handler: async (ctx, { paginationOpts, status, search, ownership }) => {
     const me = await requirePermission(ctx, "verification:manage");
     const result = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => {
       const tenant = q.eq("tenantId", me.tenantId);
@@ -424,8 +431,8 @@ export const adminPage = query({
     }).paginate({ ...paginationOpts, numItems: Math.max(1, Math.min(20, Math.floor(paginationOpts.numItems) || 10)), maximumRowsRead: 40, maximumBytesRead: 1024 * 1024 });
     const rows = await Promise.all(result.page.map((r) => adminRestaurantRow(ctx, r)));
     const needle = search?.trim().toLowerCase().slice(0, 160);
-    return { ...result, page: needle ? rows.filter((r) =>
-      [r.name, r.cuisine, r.address, r.owner?.name, r.owner?.username].some((value) => value?.toLowerCase().includes(needle))) : rows };
+    return { ...result, page: rows.filter((r) => (!ownership || (ownership === "free") === (r.owner === null))
+      && (!needle || [r.name, r.cuisine, r.address, r.owner?.name, r.owner?.username].some((value) => value?.toLowerCase().includes(needle)))) };
   },
 });
 
