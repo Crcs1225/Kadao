@@ -11,6 +11,7 @@ import { addNotification } from "./lib/notifications";
 import { requireInTown } from "./lib/town";
 import { strikeSummary } from "./lib/reliability";
 import { assertDate, pageOptions } from "./lib/adminPages";
+import { deletePapersOf, refreshTrusted } from "./lib/trust";
 
 /** Admin: resorts (owners, permits, tiers) and guides (certificates, status), with their strikes (split from admin.ts, 2026-12-11). */
 const resortRow = (r: Doc<"resorts">, onDate: string) => ({ _id: r._id, name: r.name, stayType: r.stayType ?? "resort", promos: r.promos ?? [], permit: r.permit, tier: verificationTier(r.permit, onDate) });
@@ -59,6 +60,9 @@ export const assignResortOwner = mutation({
     if (!owner.roles.includes("resort")) await ctx.db.patch("profiles", owner._id, { roles: [...owner.roles, "resort"] });
     // The old owner's payout account goes with them: the new owner sets their own.
     await ctx.db.patch("resorts", resort._id, { ownerId: owner._id, ...(resort.ownerId ? { payoutAccount: undefined, payoutAccountChangedAt: undefined } : {}) });
+    // Kadao Trusted papers belong to the old owner's business: the new owner sends their own.
+    if (resort.ownerId) await deletePapersOf(ctx, resort._id);
+    await refreshTrusted(ctx, "resort", resort._id);
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.assign_owner", entity: "resorts", entityId: resort._id, detail: `${owner.username}${resort.ownerId ? ` (replaced ${resort.ownerId})` : ""}` });
     await addNotification(ctx, {
       tenantId: me.tenantId, profileId: owner._id, title: "Your resort listing is ready",

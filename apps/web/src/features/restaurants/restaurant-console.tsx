@@ -133,9 +133,15 @@ const emptyProfile: ProfileForm = { name: "", description: "", cuisine: "", addr
 const toArgs = (f: ProfileForm) => ({ ...f, phone: f.phone.trim() || null });
 
 function CreateListing() {
+  const invited = useQuery(api.me.invitedBusiness, {});
+  // Wait for the invite's business name, so the form starts with it (G-05).
+  return invited === undefined ? null : <CreateListingForm invited={invited} />;
+}
+
+function CreateListingForm({ invited }: { invited: string | null }) {
   const create = useMutation(api.restaurants.create);
   const { error, pending, run } = useAction();
-  const [form, setForm] = useState(emptyProfile);
+  const [form, setForm] = useState({ ...emptyProfile, name: invited ?? "" });
   return (
     <Section title="Create your restaurant">
       <p className="mb-4 text-sm text-muted">Fill in your restaurant. It stays hidden until the Kadao admin approves it; meanwhile you can add your menu.</p>

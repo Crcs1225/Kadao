@@ -64,6 +64,8 @@ export const submit = mutation({
     const sameEmail = email ? await ctx.db.query("partnerLeads").withIndex("by_tenantId_and_email", (q) => q.eq("tenantId", tenant._id).eq("email", email)).order("desc").take(5) : [];
     const spam = [...earlier, ...sameEmail].some((l) => l.status === "spam");
     const now = Date.now();
+    // Spam already on file: answer as usual but keep nothing, so a bot cannot fill the day's cap for real people.
+    if (spam) return { ok: true as const, already: false };
     const today = await ctx.db.query("partnerLeads").withIndex("by_tenantId_and_submittedAt", (q) => q.eq("tenantId", tenant._id).gt("submittedAt", now - DAY_MS)).take(MAX_NEW_PER_DAY);
     if (today.length >= MAX_NEW_PER_DAY) throw new ConvexError({ code: "lead_limit" });
 

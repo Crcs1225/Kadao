@@ -1575,7 +1575,7 @@ export default defineSchema({
     .index("by_tenantId_and_status_and_at", ["tenantId", "status", "at"])
     .index("by_tenantId_and_at", ["tenantId", "at"])
     .index("by_mobile_and_day", ["mobile", "day"])
-    .index("by_mobile_and_status", ["mobile", "status"])
+    .index("by_tenantId_and_mobile_and_status", ["tenantId", "mobile", "status"])
     .index("by_listingId_and_day", ["listingId", "day"])
     .index("by_inSummary_and_day", ["inSummary", "day"]),
 
@@ -1692,6 +1692,8 @@ export default defineSchema({
     status: v.union(v.literal("new"), v.literal("contacted"), v.literal("invited"), v.literal("account_created"), v.literal("declined"), v.literal("spam")),
     /** Set when the invite email to this person bounced (Resend's report). */
     inviteBounced: v.optional(v.boolean()),
+    /** The newest invite sent for this request: only its expiry moves the request back. */
+    lastInviteId: v.optional(v.id("accountInvites")),
     /** The admin's notes: what was agreed on the phone, why it was declined. */
     note: v.optional(v.string()),
     handledBy: v.optional(v.id("profiles")),

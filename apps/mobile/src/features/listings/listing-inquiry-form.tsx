@@ -41,7 +41,7 @@ export function ListingInquiryForm({ kind, listingId, name }: { kind: LeadListin
           <Icon as={CheckCircle2} className="h-8 w-8 text-success" />
         </View>
         <Text weight="bold" className="text-center text-lg">{t('Sent. Expect {name} to message or call you.', { name })}</Text>
-        <Text className="text-center text-sm text-muted">{t('Kadao passed your details to them. Keep your phone near you.')}</Text>
+        <Text className="text-center text-sm text-muted">{t('Kadao will pass your details to them. Keep your phone near you.')}</Text>
       </Card>
     );
   }
