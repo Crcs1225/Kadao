@@ -16,7 +16,7 @@ import { Loading } from "@/components/ui/loading";
 import { Textarea } from "@/components/ui/textarea";
 import { manilaDateTime } from "@/lib/format";
 
-import { BlogTextEditor } from "./blog-text-editor";
+import { BlogRichEditor } from "./blog-rich-editor";
 import { useAction } from "./use-action";
 
 const label = "grid gap-1 text-sm font-semibold text-ink";
@@ -138,7 +138,7 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
         Short summary <span className="font-normal text-muted">(shown in lists and search results; blank = the first paragraph)</span>
         <Textarea value={excerpt} onChange={(e) => setExcerpt(e.target.value)} maxLength={BLOG_LIMITS.excerpt} className="h-20 py-2" />
       </label>
-      <BlogTextEditor body={body} onChange={setBody} savedImages={post?.images ?? []} />
+      <BlogRichEditor body={body} onChange={setBody} savedImages={post?.images ?? []} />
       <fieldset className="grid gap-2">
         <legend className="text-sm font-semibold text-ink">Tags <span className="font-normal text-muted">(up to {BLOG_LIMITS.tags})</span></legend>
         <div className="flex flex-wrap gap-2">
