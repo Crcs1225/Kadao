@@ -5,13 +5,14 @@ import type { Id } from "@kadao/backend/dataModel";
 import { BLOG_LIMITS, BLOG_TAGS, blogSlug } from "@kadao/core";
 import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
 import { ExternalLink, Plus, Star, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { Input } from "@/components/ui/input";
+import { Loading } from "@/components/ui/loading";
 import { Textarea } from "@/components/ui/textarea";
 import { BlogBody } from "@/features/blog/blog-body";
 import { manilaDateTime } from "@/lib/format";
@@ -27,14 +28,16 @@ const label = "grid gap-1 text-sm font-semibold text-ink";
 export function BlogPanel() {
   const posts = useQuery(api.blog.adminList, {});
   const [editing, setEditing] = useState<Id<"blogPosts"> | "new" | null>(null);
-  if (editing) return <BlogEditor postId={editing === "new" ? null : editing} onDone={() => setEditing(null)} />;
+  // Tags admins added before are offered again, so one tag is not spelled two ways.
+  const knownTags = [...new Set((posts ?? []).flatMap((p) => p.tags))];
+  if (editing) return <BlogEditor postId={editing === "new" ? null : editing} knownTags={knownTags} onDone={() => setEditing(null)} />;
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-sm text-muted">Stories on the public <a href="/blog" target="_blank" className="font-semibold text-primary underline">blog</a> bring visitors to Kadao. Drafts are only seen here. Check every fact, and list your sources.</p>
+        <p className="max-w-2xl text-sm text-muted">Stories on the public <a href="/blog" target="_blank" className="font-semibold text-primary underline">blog</a> bring visitors to Kadao. Drafts are only seen here. Check every fact, and list your sources. Changes show on the public blog within about 5 minutes.</p>
         <Button type="button" onClick={() => setEditing("new")}><Plus size={16} aria-hidden /> New post</Button>
       </div>
-      {posts === undefined ? <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">Loading posts…</p>
+      {posts === undefined ? <Loading label="Loading posts…" className="rounded-[2rem] bg-white p-8" />
         : !posts.length ? <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">No posts yet. Write the first one.</p> : (
           <ul className="space-y-3">
             {posts.map((p) => (
@@ -55,14 +58,21 @@ export function BlogPanel() {
 
 type Source = { label: string; url: string };
 
-function BlogEditor({ postId, onDone }: { postId: Id<"blogPosts"> | null; onDone: () => void }) {
+function BlogEditor({ postId, knownTags, onDone }: { postId: Id<"blogPosts"> | null; knownTags: string[]; onDone: () => void }) {
   const post = useQuery(api.blog.adminGet, postId ? { postId } : "skip");
-  if (postId && post === undefined) return <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">Loading the post…</p>;
-  if (postId && post === null) return <Alert>This post was deleted.</Alert>;
-  return <EditorForm key={postId ?? "new"} post={post ?? null} onDone={onDone} />;
+  if (postId && post === undefined) return <Loading label="Loading the post…" className="rounded-[2rem] bg-white p-8" />;
+  if (postId && post === null) {
+    return (
+      <div className="grid justify-items-start gap-3">
+        <Alert>This post was deleted.</Alert>
+        <Button type="button" variant="outline" onClick={onDone}>Back to posts</Button>
+      </div>
+    );
+  }
+  return <EditorForm key={postId ?? "new"} post={post ?? null} knownTags={knownTags} onDone={onDone} />;
 }
 
-function EditorForm({ post, onDone }: { post: NonNullable<ReturnType<typeof useQuery<typeof api.blog.adminGet>>> | null; onDone: () => void }) {
+function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<typeof useQuery<typeof api.blog.adminGet>>> | null; knownTags: string[]; onDone: () => void }) {
   const save = useMutation(api.blog.save);
   const setStatus = useMutation(api.blog.setStatus);
   const remove = useMutation(api.blog.remove);
@@ -78,16 +88,24 @@ function EditorForm({ post, onDone }: { post: NonNullable<ReturnType<typeof useQ
   const [featured, setFeatured] = useState(post?.featured ?? false);
   const [coverAlt, setCoverAlt] = useState(post?.coverAlt ?? "");
   const [cover, setCover] = useState<File | null>(null);
+  // The uploaded cover, kept so a retry after a refused save does not upload the same photo again.
+  const uploaded = useRef<{ file: File; id: Id<"_storage"> } | null>(null);
   const [removeCover, setRemoveCover] = useState(false);
   const [sources, setSources] = useState<Source[]>(post?.sources ?? []);
   const [preview, setPreview] = useState(false);
   const published = post?.status === "published";
-  const tagChoices = [...new Set([...BLOG_TAGS, ...tags])];
+  const tagChoices = [...new Set([...BLOG_TAGS, ...knownTags, ...tags])];
 
   const toggleTag = (t: string) => setTags((now) => (now.includes(t) ? now.filter((x) => x !== t) : now.length >= BLOG_LIMITS.tags ? now : [...now, t]));
 
   async function persist() {
-    const coverId = cover ? await upload({ purpose: "blog_cover", bytes: await cover.arrayBuffer(), mime: cover.type }) : undefined;
+    let coverId: Id<"_storage"> | undefined;
+    if (cover) {
+      if (uploaded.current?.file !== cover) {
+        uploaded.current = { file: cover, id: await upload({ purpose: "blog_cover", bytes: await cover.arrayBuffer(), mime: cover.type }) };
+      }
+      coverId = uploaded.current.id;
+    }
     const id = await save({
       ...(post ? { postId: post._id } : {}), title, slug: slug || blogSlug(title), excerpt, body, tags, featured,
       coverAlt, sources: sources.filter((s) => s.label.trim() || s.url.trim()),
@@ -138,7 +156,12 @@ function EditorForm({ post, onDone }: { post: NonNullable<ReturnType<typeof useQ
         </div>
         <div className="flex max-w-sm gap-2">
           <Input aria-label="New tag" value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="Add a tag" maxLength={BLOG_LIMITS.tag} />
-          <Button type="button" variant="outline" onClick={() => { const t = newTag.trim(); if (t) toggleTag(t.charAt(0).toUpperCase() + t.slice(1)); setNewTag(""); }}>Add</Button>
+          <Button type="button" variant="outline" onClick={() => {
+            const typed = newTag.trim().replace(/\s+/g, " ");
+            const t = typed && (tagChoices.find((c) => c.toLowerCase() === typed.toLowerCase()) ?? typed.charAt(0).toUpperCase() + typed.slice(1));
+            if (t && !tags.includes(t)) toggleTag(t);
+            setNewTag("");
+          }}>Add</Button>
         </div>
       </fieldset>
       <label className="flex items-center gap-3 text-sm font-semibold text-ink">

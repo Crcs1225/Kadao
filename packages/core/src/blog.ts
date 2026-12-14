@@ -33,7 +33,7 @@ export function cleanBlogTag(raw: string): string | null {
 /** A link a post may carry: a page on this site ("/resorts/…") or an https address. Anything else is dropped. */
 export function safeBlogHref(href: string): string | null {
   const h = href.trim();
-  if (/^\/(?!\/)[^\s]*$/.test(h)) return h;
+  if (/^\/(?![/\\])[^\s\\]*$/.test(h)) return h; // a site path; "//x" and "/\x" would leave the site
   try {
     const url = new URL(h);
     return url.protocol === "https:" && !url.username && !url.password ? url.toString() : null;
@@ -102,3 +102,12 @@ export function parseBlogBody(body: string): BlogBlock[] {
 
 /** About how long a post takes to read (200 words a minute), at least one minute. */
 export const blogReadMinutes = (body: string) => Math.max(1, Math.round(body.split(/\s+/).filter(Boolean).length / 200));
+
+/** No summary given: the first paragraph (not a heading or list), as plain text, cut near 200 characters. */
+export function blogExcerpt(body: string): string {
+  const first = parseBlogBody(body).find((b) => b.type === "p");
+  const plain = first && "content" in first ? first.content.map((part) => part.text).join("").replace(/\s+/g, " ").trim() : "";
+  if (plain.length <= 200) return plain;
+  const cut = plain.lastIndexOf(" ", 199);
+  return `${plain.slice(0, cut > 0 ? cut : 199)}…`;
+}

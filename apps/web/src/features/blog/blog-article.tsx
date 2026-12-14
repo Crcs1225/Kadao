@@ -68,7 +68,7 @@ export async function BlogArticle({ slug }: { slug: string }) {
 export async function blogMetadata(slug: string) {
   const post = await blogPost(slug);
   if (post === "missing") return { title: "Story not found · Kadao", robots: { index: false } };
-  if (post === "down") return { title: "Bolinao stories · Kadao" };
+  if (post === "down") return { title: "Bolinao stories · Kadao", robots: { index: false } };
   const images = post.coverUrl ? [{ url: post.coverUrl, alt: post.coverAlt }] : undefined;
   return {
     title: `${post.title} · Kadao`, description: post.excerpt,

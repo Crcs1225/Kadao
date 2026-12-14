@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blogReadMinutes, blogSlug, cleanBlogTag, isBlogSlug, parseBlogBody, safeBlogHref } from "./blog";
+import { blogExcerpt, blogReadMinutes, blogSlug, cleanBlogTag, isBlogSlug, parseBlogBody, safeBlogHref } from "./blog";
 
 describe("blog rules", () => {
   it("makes slugs from titles", () => {
@@ -21,6 +21,7 @@ describe("blog rules", () => {
     expect(safeBlogHref("https://example.com/a")).toBe("https://example.com/a");
     expect(safeBlogHref("javascript:alert(1)")).toBeNull();
     expect(safeBlogHref("//evil.com")).toBeNull();
+    expect(safeBlogHref("/\\evil.com")).toBeNull();
     expect(safeBlogHref("http://plain.com")).toBeNull();
   });
 
@@ -33,6 +34,13 @@ describe("blog rules", () => {
       { type: "ol", items: [[{ text: "first" }], [{ text: "second" }]] },
       { type: "p", content: [{ text: "<b>raw</b>" }] },
     ]);
+  });
+
+  it("makes a plain summary from the first paragraph", () => {
+    expect(blogExcerpt("## Title\n\n- a list\n\nSee **the** [tower](/x) today.")).toBe("See the tower today.");
+    const long = blogExcerpt(`## T\n\n${"word ".repeat(80)}`);
+    expect(long.length).toBeLessThanOrEqual(201);
+    expect(long.endsWith("…")).toBe(true);
   });
 
   it("estimates reading time", () => {

@@ -13,12 +13,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const site = publicSiteUrl();
   if (!site) return [];
   const [listings, posts] = await Promise.all([sitemapListings(), blogSitemap()]);
-  const paths = [
+  const paths: (string | { path: string; lastModified: Date })[] = [
     ...PAGES,
     ...(listings?.resorts ?? []).map((id) => listingPath("resort", id)),
     ...(listings?.restaurants ?? []).map((id) => listingPath("restaurant", id)),
     ...(listings?.guides ?? []).map((id) => listingPath("guide", id)),
-    ...(posts ?? []).map((p) => `/blog/${p.slug}`),
+    ...(posts ?? []).map((p) => ({ path: `/blog/${p.slug}`, lastModified: new Date(p.updatedAt) })),
   ];
-  return paths.map((path) => ({ url: new URL(path, site).toString() }));
+  return paths.map((entry) => (typeof entry === "string"
+    ? { url: new URL(entry, site).toString() }
+    : { url: new URL(entry.path, site).toString(), lastModified: entry.lastModified }));
 }

@@ -1,4 +1,4 @@
-import { BLOG_LIMITS, blogReadMinutes, blogSlug, cleanBlogTag, isBlogSlug, safeBlogHref } from "@kadao/core";
+import { BLOG_LIMITS, blogExcerpt, blogReadMinutes, blogSlug, cleanBlogTag, isBlogSlug, safeBlogHref } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -49,7 +49,8 @@ export const list = query({
     const posts = await published(ctx, tenant._id);
     const counts = new Map<string, number>();
     for (const p of posts) for (const t of p.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
-    const chosen = tag ? posts.filter((p) => p.tags.includes(tag)) : posts;
+    const wanted = tag?.toLowerCase();
+    const chosen = wanted ? posts.filter((p) => p.tags.some((t) => t.toLowerCase() === wanted)) : posts;
     const featured = tag ? [] : posts.filter((p) => p.featured).slice(0, FEATURED);
     return {
       featured: await Promise.all(featured.map((p) => card(ctx, p))),
@@ -136,17 +137,10 @@ function checked(input: PostInput) {
   if (problems.length) throw new ConvexError({ code: "invalid_details", fields: problems });
   return {
     title, slug, body, featured: input.featured, readMinutes: blogReadMinutes(body),
-    excerpt: excerpt || autoExcerpt(body),
+    excerpt: excerpt || clean(blogExcerpt(body), BLOG_LIMITS.excerpt),
     tags: tags as string[], sources: sources as { label: string; url: string }[],
     ...(input.coverAlt?.trim() ? { coverAlt: clean(input.coverAlt, BLOG_LIMITS.coverAlt) } : {}),
   };
-}
-
-/** No excerpt given: the first paragraph (not a heading or list), as plain text, cut near 200 characters. */
-function autoExcerpt(body: string) {
-  const first = body.split(/\n\s*\n/).find((b) => !/^\s*(#|[-*]\s|\d+[.)]\s)/.test(b)) ?? "";
-  const plain = clean(first.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1"), 1000);
-  return plain.length <= 200 ? plain : `${plain.slice(0, plain.lastIndexOf(" ", 199))}…`;
 }
 
 async function slugFree(ctx: QueryCtx, tenantId: Id<"tenants">, slug: string, self: Id<"blogPosts"> | null) {

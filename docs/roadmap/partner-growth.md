@@ -34,6 +34,7 @@ Decisions (2026-12-14):
 | G-08 | Kadao Trusted level, extra papers, "Recommended by Kadao" | C | Done |
 | G-09 | Partner traffic card and monthly email | C | Done |
 | G-10 | "Did you stay?" follow-up to tourists | C | Done |
+| G-11 | Public blog: stories about Bolinao, tags, featured and newest, admin editor | D | Done |
 
 ## G-01 Share button with UTM and customer `ref` code
 
@@ -183,3 +184,25 @@ Decisions (2026-12-14):
 **AC**
 - A day after an inquiry's dates, the tourist gets an Updates notice "Did you stay at <business>?". Yes marks
   the inquiry Booked (unconfirmed by admin until reviewed); No marks Didn't book.
+
+## G-11 Public blog (decided 2026-12-14)
+
+Stories (trivia, history, places, food, stays, tips) that bring search and social traffic to kadao.app.
+
+**AC**
+- `/blog` lists published posts: up to 3 Featured on top, then Newest; tag chips filter the list (`/blog?tag=`,
+  any letter case) and show how many posts each tag has. `/blog/<slug>` shows the post, its sources and 3 related
+  posts. Both are server-rendered, in the sitemap, with share previews and BlogPosting data.
+- Starting tags: Trivia, History, Places, Food, Stays, Tips. Admins may add more; tags added before are offered again.
+- Admins with `content:edit` write posts on `/admin/blog`: title, web address, summary, text in a small format
+  (headings, lists, bold, links), tags, Featured, cover photo with a description, sources. A post is a draft until
+  published; drafts never show in public. Links in posts go only to Kadao pages or https sites.
+- Public pages update within about 5 minutes of a change (cached).
+- First posts are written from checkable facts with sources and loaded as drafts (`blog:importDrafts`); an admin
+  checks and publishes them.
+
+**TC**
+- Core: slugs, tags, safe links (no `javascript:`, `//`, `/\`), text format, summary, reading time.
+- Backend: drafts hidden, featured kept out of Newest, tag filter, related posts; tourists and bad input refused;
+  slug taken; import skips existing slugs.
+- Web: the text renders without raw HTML and external links open in a new tab.

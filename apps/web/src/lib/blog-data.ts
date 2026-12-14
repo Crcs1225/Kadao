@@ -1,12 +1,16 @@
 import "server-only";
 
 import { api } from "@kadao/backend/api";
+import { isBlogSlug } from "@kadao/core";
 import { fetchQuery } from "convex/nextjs";
 import { cacheLife } from "next/cache";
 
 import { TENANT } from "@/lib/tenant";
 
-/** Blog data for the server-rendered pages (so search engines read the posts), cached for a few minutes. */
+/**
+ * Blog data for the server-rendered pages (so search engines read the posts), cached for a few minutes: an admin's
+ * change (publish, unpublish, edit) shows on the public pages within about 5 minutes, and in the sitemap within hours.
+ */
 
 async function cachedList(tag: string | null) {
   "use cache";
@@ -44,7 +48,7 @@ export type BlogPost = NonNullable<Awaited<ReturnType<typeof cachedPost>>>;
 export const blogList = (tag: string | null) => safely(() => cachedList(tag), "blog list");
 /** "missing": no such published post; "down": the backend could not answer. */
 export async function blogPost(slug: string): Promise<BlogPost | "missing" | "down"> {
-  if (!/^[a-z0-9-]{1,80}$/.test(slug)) return "missing";
+  if (!isBlogSlug(slug)) return "missing";
   const result = await safely(async () => ({ post: await cachedPost(slug) }), "blog post");
   if (!result) return "down";
   return result.post ?? "missing";

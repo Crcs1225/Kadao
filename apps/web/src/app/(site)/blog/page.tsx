@@ -1,3 +1,4 @@
+import { cleanBlogTag } from "@kadao/core";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 
 async function Posts({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { tag } = await searchParams;
-  return <BlogIndex tag={typeof tag === "string" && tag.length <= 24 ? tag : null} />;
+  return <BlogIndex tag={typeof tag === "string" ? cleanBlogTag(tag) : null} />;
 }
 
 export default function Page({ searchParams }: PageProps<"/blog">) {
