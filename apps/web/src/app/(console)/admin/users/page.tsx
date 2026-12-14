@@ -12,8 +12,10 @@ export default function Page({ searchParams }: PageProps<"/admin/users">) {
 }
 
 async function UsersWithInvitation({ searchParams }: Pick<PageProps<"/admin/users">, "searchParams">) {
-  const { inviteRole } = await searchParams;
+  const { inviteRole, claim } = await searchParams;
   const requested = inviteRole === "driver" || inviteRole === "guide" || inviteRole === "resort" || inviteRole === "restaurant"
     ? inviteRole : undefined;
-  return <UsersPanel key={requested ?? "directory"} inviteRole={requested} />;
+  // A free listing to hand over (from the Resorts or Restaurants page): the invite form starts with it chosen.
+  const claimId = (requested === "resort" || requested === "restaurant") && typeof claim === "string" && /^[\w;-]{1,64}$/.test(claim) ? claim : undefined;
+  return <UsersPanel key={`${requested ?? "directory"}:${claimId ?? ""}`} inviteRole={requested} inviteClaim={claimId} />;
 }

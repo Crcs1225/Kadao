@@ -75,6 +75,7 @@ import type * as lib_trust from "../lib/trust.js";
 import type * as lib_time from "../lib/time.js";
 import type * as lib_town from "../lib/town.js";
 import type * as lib_usernameAccount from "../lib/usernameAccount.js";
+import type * as listingAdmin from "../listingAdmin.js";
 import type * as listingInquiries from "../listingInquiries.js";
 import type * as listingLeads from "../listingLeads.js";
 import type * as live from "../live.js";
@@ -197,6 +198,7 @@ declare const fullApi: ApiFromModules<{
   "lib/time": typeof lib_time;
   "lib/town": typeof lib_town;
   "lib/usernameAccount": typeof lib_usernameAccount;
+  listingAdmin: typeof listingAdmin;
   listingInquiries: typeof listingInquiries;
   listingLeads: typeof listingLeads;
   live: typeof live;

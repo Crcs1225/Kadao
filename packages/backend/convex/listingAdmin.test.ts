@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+
+import { seededBackend, signInAs, signUpTourist } from "../test/helpers";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+
+/** Staff manage stays and restaurants by hand (decided 2026-12-15). */
+
+const stay = { name: "Casa Libre", description: "Nipa huts by the cove.", stayType: "hotel" as const, location: { lat: 16.38, lng: 119.89 }, facebookUrl: "https://facebook.com/casalibre" };
+const eatery = { name: "Kusina Libre", description: "Home cooking.", cuisine: "Filipino", address: "Poblacion, Bolinao", openingHours: "7 AM to 9 PM", phone: "0917 123 4567" };
+type T = Awaited<ReturnType<typeof seededBackend>>;
+const profile = (t: T, username: string) => t.run(async (ctx) => (await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", username)).unique())!);
+
+describe("listings managed by staff", () => {
+  it("the super admin adds and edits free listings; others cannot; names and links are checked", async () => {
+    const t = await seededBackend();
+    const root = await signInAs(t, "superadmin");
+    const admin = await signInAs(t, "admin");
+    await expect(admin.mutation(api.listingAdmin.save, { kind: "resort", details: stay })).rejects.toThrow(/forbidden/);
+
+    const resortId = await root.mutation(api.listingAdmin.save, { kind: "resort", details: stay }) as Id<"resorts">;
+    expect(await t.run((ctx) => ctx.db.get("resorts", resortId))).toMatchObject({ ownerId: null, name: "Casa Libre", stayType: "hotel", location: stay.location, facebookUrl: "https://facebook.com/casalibre" });
+    await expect(root.mutation(api.listingAdmin.save, { kind: "resort", details: { ...stay, name: " casa  LIBRE " } })).rejects.toThrow(/listing_name_taken/);
+    await expect(root.mutation(api.listingAdmin.save, { kind: "resort", details: { ...stay, name: "Other", facebookUrl: "https://evil.example/x" } })).rejects.toThrow(/Facebook page/);
+
+    await root.mutation(api.listingAdmin.save, { kind: "resort", id: resortId, details: { ...stay, description: "Now with a pool.", location: null, facebookUrl: "" } });
+    const edited = (await t.run((ctx) => ctx.db.get("resorts", resortId)))!;
+    expect(edited).toMatchObject({ description: "Now with a pool.", name: "Casa Libre" });
+    expect(edited.location).toBeUndefined();
+    expect(edited.facebookUrl).toBeUndefined();
+
+    const restaurantId = await root.mutation(api.listingAdmin.save, { kind: "restaurant", details: eatery }) as Id<"restaurants">;
+    expect(await t.run((ctx) => ctx.db.get("restaurants", restaurantId))).toMatchObject({ ownerId: null, status: "approved", acceptsPreorders: false, phone: "09171234567" });
+    await expect(root.mutation(api.listingAdmin.save, { kind: "restaurant", details: { ...eatery, name: "No Address", address: " " } })).rejects.toThrow(/Address/);
+    const free = await admin.query(api.restaurants.adminPage, { paginationOpts: { numItems: 20, cursor: null }, ownership: "free" });
+    expect(free.page.map((r) => r._id)).toContain(restaurantId);
+    expect(free.page.every((r) => r.owner === null)).toBe(true);
+  });
+
+  it("an admin links a restaurant to an owner's account; one restaurant per owner", async () => {
+    const t = await seededBackend();
+    await signUpTourist(t, "cook@example.com");
+    const root = await signInAs(t, "superadmin");
+    const admin = await signInAs(t, "admin");
+    const first = await root.mutation(api.listingAdmin.save, { kind: "restaurant", details: eatery });
+    const second = await root.mutation(api.listingAdmin.save, { kind: "restaurant", details: { ...eatery, name: "Kusina Dos" } });
+    await expect(admin.mutation(api.listingAdmin.assignOwner, { kind: "restaurant", id: first, account: "nobody@example.com" })).rejects.toThrow(/owner_account_not_found/);
+    await admin.mutation(api.listingAdmin.assignOwner, { kind: "restaurant", id: first, account: " Cook@Example.com " });
+    const cook = await profile(t, "cook@example.com");
+    expect(cook.roles).toContain("restaurant");
+    expect((await t.run((ctx) => ctx.db.get("restaurants", first as Id<"restaurants">)))!.ownerId).toBe(cook._id);
+    await expect(admin.mutation(api.listingAdmin.assignOwner, { kind: "restaurant", id: second, account: "cook@example.com" })).rejects.toThrow(/owner_has_restaurant/);
+    const tourist = await signInAs(t, "tourist");
+    await expect(tourist.mutation(api.listingAdmin.assignOwner, { kind: "restaurant", id: second, account: "cook@example.com" })).rejects.toThrow(/forbidden/);
+  });
+
+  it("taking the owner off makes a free listing again, but not while money or orders are under way", async () => {
+    const t = await seededBackend();
+    const root = await signInAs(t, "superadmin");
+    const admin = await signInAs(t, "admin");
+    // The seeded restaurant has an order cooking now.
+    const busy = await t.run(async (ctx) => (await ctx.db.query("restaurants").collect()).find((r) => r.ownerId !== null)!);
+    await expect(root.mutation(api.listingAdmin.removeOwner, { kind: "restaurant", id: busy._id })).rejects.toThrow(/listing_owner_busy/);
+
+    await signUpTourist(t, "host@example.com");
+    const resortId = await root.mutation(api.listingAdmin.save, { kind: "resort", details: stay }) as Id<"resorts">;
+    await admin.mutation(api.listingAdmin.assignOwner, { kind: "resort", id: resortId, account: "host@example.com" });
+    const host = await profile(t, "host@example.com");
+    await t.run((ctx) => ctx.db.patch("resorts", resortId, { payoutAccount: { method: "gcash", accountName: "Host", accountNumber: "09171234567" } }));
+    const deduction = await t.run((ctx) => ctx.db.insert("businessDeductions", { tenantId: host.tenantId, business: { kind: "resort", id: resortId }, amount: 5000, reason: "Pick-up", status: "pending" }));
+    await expect(admin.mutation(api.listingAdmin.removeOwner, { kind: "resort", id: resortId })).rejects.toThrow(/forbidden/);
+    await expect(root.mutation(api.listingAdmin.removeOwner, { kind: "resort", id: resortId })).rejects.toThrow(/listing_owner_busy/);
+    await t.run((ctx) => ctx.db.patch("businessDeductions", deduction, { status: "paid_direct" }));
+
+    await root.mutation(api.listingAdmin.removeOwner, { kind: "resort", id: resortId });
+    const resort = (await t.run((ctx) => ctx.db.get("resorts", resortId)))!;
+    expect(resort.ownerId).toBeNull();
+    expect(resort.payoutAccount).toBeUndefined();
+    const after = await profile(t, "host@example.com");
+    expect(after.roles).not.toContain("resort");
+    expect(after.activeRole).not.toBe("resort");
+    const notes = await t.run((ctx) => ctx.db.query("notifications").filter((q) => q.eq(q.field("profileId"), host._id)).collect());
+    expect(notes.some((n) => n.title === "You no longer manage Casa Libre")).toBe(true);
+  });
+
+  it("only a free listing nothing uses is deleted", async () => {
+    const t = await seededBackend();
+    await signUpTourist(t, "host@example.com");
+    const root = await signInAs(t, "superadmin");
+    const resortId = await root.mutation(api.listingAdmin.save, { kind: "resort", details: stay });
+    await root.mutation(api.listingAdmin.assignOwner, { kind: "resort", id: resortId, account: "host@example.com" });
+    await expect(root.mutation(api.listingAdmin.remove, { kind: "resort", id: resortId })).rejects.toThrow(/record_in_use/);
+    await root.mutation(api.listingAdmin.removeOwner, { kind: "resort", id: resortId });
+    await root.mutation(api.listingAdmin.remove, { kind: "resort", id: resortId });
+    expect(await t.run((ctx) => ctx.db.get("resorts", resortId as Id<"resorts">))).toBeNull();
+    await expect(root.mutation(api.listingAdmin.remove, { kind: "resort", id: resortId })).rejects.toThrow(/listing_not_found/);
+  });
+});

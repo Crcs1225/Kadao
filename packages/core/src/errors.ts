@@ -44,6 +44,7 @@ const DETAILED: Record<string, (d: Details) => string | undefined> = {
   credit_insufficient: (d) => (typeof d.balance === "number" ? `The amount is more than the credit available (${formatPesoExact(d.balance)}).` : undefined),
   cash_amount_changed: (d) => (typeof d.amount === "number" ? `The amount to collect is now ${formatPesoExact(d.amount)} (the passenger confirmed extras). Check it and end the trip again.` : undefined),
   invalid_event_guests: (d) => `Enter the number of guests (2 to ${d.max ?? 2}).`,
+  listing_owner_busy: (d) => (typeof d.reason === "string" ? `The owner still has ${d.reason}. Wait until they are finished, then try again.` : undefined),
   record_in_use: (d) => (d.usedBy ? `This record is still used by ${d.usedBy}, so it cannot be deleted.` : undefined),
   invalid_setting: (d) => (d.setting ? `“${d.setting}”: ${d.problem ?? `out of range${d.min !== undefined ? ` (${d.min}–${d.max})` : ""}`}` : undefined),
 };
@@ -283,6 +284,9 @@ const MESSAGES: Record<string, string> = {
   own_payment: "You cannot confirm or record a payment for your own account. Ask another admin.",
   owner_account_not_found: "No active Kadao account in this town has that email or username. The owner signs up first (or accepts an invitation).",
   owner_has_resort: "That account already manages another resort.",
+  owner_has_restaurant: "That account already manages another restaurant.",
+  listing_name_taken: "Another listing of this kind already has this name.",
+  listing_owner_busy: "This listing has bookings, orders or money still under way. Wait until they are finished.",
   papers_expired: "Your driver's license or OR/CR has expired. Show the renewed papers to Kadao to get offers again.",
   password_not_resettable: "This person signs in with their email. They can choose a new password with \"Forgot password?\".",
   payment_already_reviewed: "This payment was already confirmed or rejected.",
