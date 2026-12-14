@@ -65,7 +65,7 @@ export function TrustPapersCard() {
               <span className="min-w-0 flex-1"><b>{r.label}</b><span className="block text-xs text-muted">{r.expiresOn < today ? `Expired on ${r.expiresOn}` : `Valid until ${r.expiresOn}`}{r.recorded ? " · seen by Kadao" : ""}</span>{r.note ? <span className="block text-xs text-danger">Admin: {r.note}</span> : null}</span>
               <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill>
               {r.fileUrl ? <a href={r.fileUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-primary underline">View</a> : null}
-              <button type="button" className="text-xs font-semibold text-muted underline" disabled={pending} onClick={() => void run(() => remove({ paperId: r._id }))}>Remove</button>
+              <button type="button" className="text-xs font-semibold text-muted underline" disabled={pending} onClick={() => { if (window.confirm(`Remove ${r.label}?${r.status === "approved" ? " It stops counting toward Kadao Trusted." : ""}`)) void run(() => remove({ paperId: r._id })); }}>Remove</button>
             </li>
           ))}
         </ul>

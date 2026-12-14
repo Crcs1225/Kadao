@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requirePermission, requireProfile } from "./lib/auth";
-import { takeDailySlot } from "./lib/dailyCounter";
+import { purgeDailyCounters, takeDailySlot } from "./lib/dailyCounter";
 import { addressOf, emailBody, RESERVED, sendCountedEmail } from "./lib/emailBudget";
 import { addNotification } from "./lib/notifications";
 import { myPartner, partnerDoc, partnerName, partnerOwner } from "./lib/trust";
@@ -160,6 +160,8 @@ export const purgeOld = internalMutation({
     for (const tenant of await ctx.db.query("tenants").take(50)) {
       const old = await ctx.db.query("trafficDays").withIndex("by_tenantId_and_day", (q) => q.eq("tenantId", tenant._id).lt("day", before)).take(500);
       for (const row of old) await ctx.db.delete("trafficDays", row._id);
+      // "Sent once" marks of monthly reports older than a year.
+      await purgeDailyCounters(ctx, tenant._id, MONTHLY_KEY, localDate(Date.now() - 400 * DAY_MS).slice(0, 7));
     }
     return null;
   },
@@ -202,7 +204,7 @@ const previousMonth = (day: string) => {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 };
 
-/** On the 1st: one short report per partner with an account, each in its own run (bounded reads, budget checked each). */
+/** On the 1st: one short report per partner with an account. Fans out per town and kind, then one run per partner. */
 export const monthlyReports = internalMutation({
   args: {},
   returns: v.number(),
@@ -210,19 +212,35 @@ export const monthlyReports = internalMutation({
     const month = previousMonth(localDate(Date.now()));
     let queued = 0;
     for (const tenant of await ctx.db.query("tenants").take(50)) {
-      const partners: { kind: TrafficKind; listingId: string }[] = [
-        ...(await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(300)).filter((r) => r.ownerId).map((r) => ({ kind: "resort" as const, listingId: r._id as string })),
-        ...(await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(300)).filter((r) => r.ownerId).map((r) => ({ kind: "restaurant" as const, listingId: r._id as string })),
-        ...(await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(300)).map((g) => ({ kind: "guide" as const, listingId: g._id as string })),
-        ...(await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(300)).map((d) => ({ kind: "driver" as const, listingId: d._id as string })),
-      ];
-      for (const p of partners) await ctx.scheduler.runAfter(queued++ * 250, internal.traffic.sendMonthly, { ...p, month });
+      for (const kind of ["resort", "restaurant", "guide", "driver"] as const) {
+        await ctx.scheduler.runAfter(0, internal.traffic.monthlyReportsFor, { tenantId: tenant._id, kind, month });
+        queued++;
+      }
     }
     return queued;
   },
 });
 
-const MONTH = /^\d{4}-\d{2}$/;
+/** One town's partners of one kind: a report run each, spread out (at most 300, well under the scheduling limit). */
+export const monthlyReportsFor = internalMutation({
+  args: { tenantId: v.id("tenants"), kind: v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide"), v.literal("driver")), month: v.string() },
+  returns: v.number(),
+  handler: async (ctx, { tenantId, kind, month }) => {
+    const ids: string[] = kind === "resort"
+      ? (await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(300)).filter((r) => r.ownerId).map((r) => r._id)
+      : kind === "restaurant"
+        ? (await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(300)).filter((r) => r.ownerId).map((r) => r._id)
+        : kind === "guide"
+          ? (await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(300)).map((g) => g._id)
+          : (await ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(300)).map((d) => d._id);
+    for (const [i, listingId] of ids.entries()) await ctx.scheduler.runAfter(i * 250, internal.traffic.sendMonthly, { kind, listingId, month });
+    return ids.length;
+  },
+});
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTHLY_KEY = "monthly_traffic";
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** One partner's report for a month: a notice in Updates and, inside the email budget, a short email. Once only. */
 export const sendMonthly = internalMutation({
@@ -240,9 +258,10 @@ export const sendMonthly = internalMutation({
     const bookings = t.bookings + t.booked;
     // Nothing to tell: no notice, no email.
     if (t.views + t.contacts + t.inquiries + t.shares + bookings === 0) return false;
-    if (!(await takeDailySlot(ctx, doc.tenantId, `monthly_traffic:${listingId}`, month, 1))) return false;
+    // Once per partner and month. The day field starts with the month, so old marks are purged by date (purgeOld).
+    if (!(await takeDailySlot(ctx, doc.tenantId, MONTHLY_KEY, `${month}:${listingId}`, 1))) return false;
     const name = await partnerName(ctx, kind, doc);
-    const label = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+    const label = `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
     const lines = [
       kind === "driver"
         ? `In ${label}, Kadao brought you ${bookings} ${bookings === 1 ? "ride" : "rides"}${t.bookingValue ? ` worth ${formatPesoExact(t.bookingValue)}` : ""}.`
