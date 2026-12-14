@@ -13,8 +13,8 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { ToursTabs } from "./tours-tabs";
 import { button, card, ErrorNote, LoadOlder, PageTitle } from "./tourist-ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loading } from "@/components/ui/loading";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -44,10 +44,10 @@ export function GuideBookingsPage() {
       <h2 className="mb-3 text-lg font-bold text-ink">Your guide tours</h2>
       <label className="mb-5 block w-fit">
         <span className="sr-only">Filter guide tours by status</span>
-        <NativeSelect className="min-h-11 rounded-2xl px-4" value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
-          <option value="all">All statuses</option>
-          {Object.entries(STATUS).map(([value, info]) => <option key={value} value={value}>{info.label}</option>)}
-        </NativeSelect>
+        <Select value={filter} onValueChange={(v) => setFilter(v as typeof filter)}><SelectTrigger className="min-h-11 rounded-2xl px-4"><SelectValue /></SelectTrigger><SelectContent>
+          <SelectItem value="all">All statuses</SelectItem>
+          {Object.entries(STATUS).map(([value, info]) => <SelectItem key={value} value={value}>{info.label}</SelectItem>)}
+        </SelectContent></Select>
       </label>
       {status === "LoadingFirstPage" ? (
         <Loading />

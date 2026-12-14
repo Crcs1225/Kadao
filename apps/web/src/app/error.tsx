@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 
+import { Button } from "@/components/ui/button";
 import { ErrorScreen } from "@/components/ui/error-screen";
 import { errorText } from "@/lib/errors";
 
@@ -13,7 +14,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
   return (
     <ErrorScreen
       title="This page could not load"
-      action={<button type="button" onClick={reset} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-bold text-white">Try again</button>}
+      action={<Button type="button" onClick={reset} className="min-h-11 rounded-full px-5 text-sm">Try again</Button>}
     >
       {errorText(error)}
     </ErrorScreen>

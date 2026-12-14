@@ -6,6 +6,7 @@ import { Search, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
@@ -52,7 +53,7 @@ export function RestaurantsAdminPanel() {
           </Choices>
           <label className="relative w-full sm:w-72">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input type="search" aria-label="Search restaurants" placeholder="Search restaurants…" maxLength={160} value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
+            <Input type="search" aria-label="Search restaurants" placeholder="Search restaurants…" maxLength={160} value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
           </label>
         </div>
         {error ? <Alert>{error}</Alert> : null}

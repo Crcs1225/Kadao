@@ -53,19 +53,19 @@ export function TouristDriversCard() {
             </div>
             <span aria-label={`${driver.rating.toFixed(1)} out of 5 stars`} className="flex shrink-0 items-center gap-1 text-xs font-bold text-ink"><Star size={13} className="fill-star text-star" aria-hidden="true" />{driver.rating.toFixed(1)}</span>
             {saved.has(driver.id) ? (
-              <button type="button" disabled={pending} onClick={() => void change(driver.id, false)}
-                className="grid size-9 shrink-0 place-items-center rounded-xl text-danger hover:bg-danger-soft disabled:opacity-50" aria-label={`Remove ${driver.name} from favorites`}>
+              <Button type="button" disabled={pending} onClick={() => void change(driver.id, false)}
+                variant="ghost" size="icon-sm" className="shrink-0 text-danger hover:bg-danger-soft hover:text-danger" aria-label={`Remove ${driver.name} from favorites`}>
                 <Heart size={17} className="fill-current" aria-hidden="true" />
-              </button>
+              </Button>
             ) : null}
           </li>
         ))}
         {data?.unavailable.map((id) => (
           <li key={id} className="flex items-center justify-between gap-2 text-sm text-muted">
             Saved driver unavailable
-            <button type="button" disabled={pending} onClick={() => void change(id, false)} aria-label="Remove unavailable favorite" className="grid size-9 shrink-0 place-items-center rounded-xl hover:bg-danger-soft">
+            <Button type="button" disabled={pending} onClick={() => void change(id, false)} aria-label="Remove unavailable favorite" variant="ghost" size="icon-sm" className="shrink-0 hover:bg-danger-soft">
               <X size={16} aria-hidden="true" />
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

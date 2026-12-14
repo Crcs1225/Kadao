@@ -7,6 +7,7 @@ import { Bike, LocateFixed, MapPin, Package } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Loading } from "@/components/ui/loading";
 import { pinMapsUrl } from "@/lib/maps";
@@ -101,12 +102,12 @@ export function RiderPage() {
               {share === "on" ? (
                 <>
                   <p className="flex items-center gap-2 font-bold text-success"><LocateFixed size={18} aria-hidden /> Sharing your location{lastSent ? ` · last sent ${new Date(lastSent).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", second: "2-digit" })}` : ""}</p>
-                  <button type="button" className="min-h-12 w-full rounded-full border border-line font-bold text-ink" onClick={stop}>Stop sharing</button>
+                  <Button type="button" variant="outline" className="min-h-12 w-full rounded-full font-bold" onClick={stop}>Stop sharing</Button>
                 </>
               ) : (
-                <button type="button" className="min-h-12 w-full rounded-full bg-primary font-bold text-white disabled:opacity-60" disabled={share === "starting"} onClick={start}>
+                <Button type="button" className="min-h-12 w-full rounded-full" disabled={share === "starting"} onClick={start}>
                   {share === "starting" ? "Getting your location…" : "Start sharing my location"}
-                </button>
+                </Button>
               )}
               {share === "denied" ? <p role="alert" className="text-sm text-danger">Location is blocked. Allow location for this site in your browser settings, then try again.</p> : null}
               {share === "error" ? <p role="alert" className="text-sm text-danger">Your location could not be sent. Check GPS and mobile data, then try again.</p> : null}

@@ -7,6 +7,7 @@ import { LngLatBounds, Marker, type GeoJSONSource, type Map as LibreMap } from "
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createBaseMap } from "./base-map";
+import { Button } from "@/components/ui/button";
 
 export type MapPin = {
   /** Stable id: the map keeps one marker per id and moves it when the position changes. */
@@ -143,11 +144,11 @@ export function LiveMap({ pins, label = "Live map", className = "h-72 sm:h-96", 
           {pins.map((p) => <li key={p.id} className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ backgroundColor: p.color }} />{p.label}</li>)}
         </ul>
         <span className="ml-auto flex flex-wrap gap-2">
-          {follow && <button type="button" aria-pressed={following} className="min-h-9 rounded-full border border-line bg-white px-3 text-xs font-bold text-ink"
-            onClick={() => setFollowing((value) => !value)}>{following ? "Following trip" : "Follow trip"}</button>}
+          {follow && <Button type="button" aria-pressed={following} variant="outline" size="sm" className="min-h-9 rounded-full text-xs font-bold"
+            onClick={() => setFollowing((value) => !value)}>{following ? "Following trip" : "Follow trip"}</Button>}
           {pins.filter((p) => p.live).map((p) => (
-            <button key={p.id} type="button" className="min-h-9 rounded-full border border-line bg-white px-3 text-xs font-bold text-ink hover:border-primary"
-              onClick={() => map.current?.flyTo({ center: [p.lng, p.lat], zoom: 16 })}>Center on {p.label.toLowerCase()}</button>
+            <Button key={p.id} type="button" variant="outline" size="sm" className="min-h-9 rounded-full text-xs font-bold hover:border-primary"
+              onClick={() => map.current?.flyTo({ center: [p.lng, p.lat], zoom: 16 })}>Center on {p.label.toLowerCase()}</Button>
           ))}
         </span>
       </div>

@@ -5,6 +5,7 @@ import { useMutation } from "convex/react";
 import { useState, type FormEvent, type ReactNode } from "react";
 
 import { errorText } from "@/lib/errors";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -76,9 +77,9 @@ export function DriverRegistration() {
           <span>I agree to Kadao&apos;s driver terms: every ride is private, so I take no other passengers on a booked ride, I charge only the price in the app, and extras only when the passenger agrees in the app. Breaking these terms can end my contract.</span>
         </label>
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-        <button type="submit" disabled={pending || !accepted || !licenseNo.trim() || !registrationNo.trim() || !plate.trim()} className="min-h-11 w-full rounded-full bg-primary px-6 font-bold text-white disabled:opacity-50">
+        <Button type="submit" disabled={pending || !accepted || !licenseNo.trim() || !registrationNo.trim() || !plate.trim()} className="min-h-11 w-full rounded-full px-6">
           {pending ? "Sending…" : "Send for verification"}
-        </button>
+        </Button>
       </form>
     </Panel>
   );
@@ -101,9 +102,9 @@ export function GuideRegistration() {
         <label className={label}>Specialties (comma-separated, up to 5)<Input value={specialties} onChange={(e) => setSpecialties(e.target.value)} placeholder="e.g. Caves, Island hopping" /></label>
         <label className={label}>Hourly rate (₱)<Input type="number" min="1" step="1" value={hourly} onChange={(e) => setHourly(e.target.value)} required /></label>
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-        <button type="submit" disabled={pending || bio.trim().length < 10 || !(rate > 0)} className="min-h-11 w-full rounded-full bg-primary px-6 font-bold text-white disabled:opacity-50">
+        <Button type="submit" disabled={pending || bio.trim().length < 10 || !(rate > 0)} className="min-h-11 w-full rounded-full px-6">
           {pending ? "Saving…" : "Save and continue"}
-        </button>
+        </Button>
       </form>
     </Panel>
   );

@@ -4,13 +4,13 @@ import { api } from "@kadao/backend/api";
 import { useMutation } from "convex/react";
 import { useState, type FormEvent } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert } from "@/components/ui/console-ui";
 
 import { AdminDialog } from "./admin-dialog";
 import { useAction } from "./use-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export function CreateDriverForm() {
@@ -80,12 +80,12 @@ function DriverAccountDialog({ onClose }: { onClose: () => void }) {
           </label>
           <label className="grid gap-1 text-sm font-semibold">
             Vehicle
-            <NativeSelect name="vehicle" value={vehicle} onChange={(e) => setVehicle(e.target.value === "boat" ? "boat" : "tricycle")}>
-              <option value="tricycle">Tricycle</option>
-              <option value="boat">Boat (spots and routes marked for boats)</option>
-              <option value="motorbike" disabled>Motorcycle (coming soon)</option>
-              <option value="car" disabled>Car (coming soon)</option>
-            </NativeSelect>
+            <Select name="vehicle" value={vehicle} onValueChange={(v) => setVehicle(v === "boat" ? "boat" : "tricycle")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
+              <SelectItem value="tricycle">Tricycle</SelectItem>
+              <SelectItem value="boat">Boat (spots and routes marked for boats)</SelectItem>
+              <SelectItem value="motorbike" disabled>Motorcycle (coming soon)</SelectItem>
+              <SelectItem value="car" disabled>Car (coming soon)</SelectItem>
+            </SelectContent></Select>
           </label>
           <label className="grid gap-1 text-sm font-semibold">
             Passenger seats

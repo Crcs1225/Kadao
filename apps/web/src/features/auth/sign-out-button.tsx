@@ -59,14 +59,51 @@ function LegacyWithSignOut({ children }: WithSignOutProps) {
   return <>{children(signOut)}</>;
 }
 
-function SignOutDialog({ children, className, label, beforeSignOut, goesOffDuty, returnTo, signOut }: SignOutProps & { signOut: () => Promise<unknown> }) {
-  const dialog = useRef<ModalHandle>(null);
+function SignOutDialog({ children, className, label, signOut, ...rest }: SignOutProps & { signOut: () => Promise<unknown> }) {
   const opener = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button ref={opener} type="button" className={className} aria-label={label} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {children}
+      </button>
+      <SignOutModal {...rest} open={open} signOut={signOut} onOpenChange={(next) => {
+        setOpen(next);
+        if (next) return;
+        const button = opener.current;
+        const menu = button?.closest("details");
+        if (menu && !menu.open) menu.querySelector("summary")?.focus();
+        else button?.focus();
+      }} />
+    </>
+  );
+}
+
+type SignOutConfirmProps = Omit<SignOutProps, "children" | "className" | "label"> & { open: boolean; onOpenChange: (open: boolean) => void };
+
+/**
+ * The sign-out question on its own, opened by the caller: for a menu item (shadcn/ui DropdownMenu) whose menu closes,
+ * and unmounts, before the question is answered. Render it outside the menu.
+ */
+export function SignOutConfirm(props: SignOutConfirmProps) {
+  return useContext(ClerkSessionContext) ? <ClerkSignOutConfirm {...props} /> : <LegacySignOutConfirm {...props} />;
+}
+
+function ClerkSignOutConfirm(props: SignOutConfirmProps) {
+  return <SignOutModal {...props} signOut={useClerkSignOut(props.returnTo)} />;
+}
+
+function LegacySignOutConfirm(props: SignOutConfirmProps) {
+  const { signOut } = useAuthActions();
+  return <SignOutModal {...props} signOut={signOut} />;
+}
+
+function SignOutModal({ open, onOpenChange, beforeSignOut, goesOffDuty, returnTo, signOut }: SignOutConfirmProps & { signOut: () => Promise<unknown> }) {
+  const dialog = useRef<ModalHandle>(null);
   const titleId = useId();
   const descriptionId = useId();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState(false);
   const action = goesOffDuty ? "Go off duty and sign out" : "Sign out";
 
   useEffect(() => {
@@ -86,33 +123,18 @@ function SignOutDialog({ children, className, label, beforeSignOut, goesOffDuty,
     }
   }
 
-  return (
-    <>
-      <button ref={opener} type="button" className={className} aria-label={label} aria-haspopup="dialog" onClick={() => {
-        setFailed(false);
-        setOpen(true);
-      }}>
-        {children}
-      </button>
-      {open && createPortal(<Modal title="" ref={dialog} labelledBy={titleId} className="max-w-sm" onClose={() => {
-          setOpen(false);
-          const button = opener.current;
-          const menu = button?.closest("details");
-          if (menu && !menu.open) menu.querySelector("summary")?.focus();
-          else button?.focus();
-        }} onCancel={(event) => { if (pending) event.preventDefault(); }}>
-        <h2 id={titleId} className="text-lg font-bold">{action}?</h2>
-        <p id={descriptionId} className="mt-2 text-sm text-muted">
-          {goesOffDuty ? "You’ll go offline and stop receiving offers." : "You’ll need to sign in again to access your account."}
-        </p>
-        {failed ? <div className="mt-4"><Alert>Couldn’t sign out. Please try again.</Alert></div> : null}
-        <div className={`mt-5 ${dialogActions}`}>
-          <Button type="button" variant="outline" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</Button>
-          <Button type="button" variant="destructive" disabled={pending} onClick={() => void confirm()}>
-            {pending ? "Signing out…" : action}
-          </Button>
-        </div>
-      </Modal>, document.body)}
-    </>
-  );
+  return open ? createPortal(<Modal title="" ref={dialog} labelledBy={titleId} className="max-w-sm" onClose={() => { setFailed(false); onOpenChange(false); }}
+    onCancel={(event) => { if (pending) event.preventDefault(); }}>
+    <h2 id={titleId} className="text-lg font-bold">{action}?</h2>
+    <p id={descriptionId} className="mt-2 text-sm text-muted">
+      {goesOffDuty ? "You’ll go offline and stop receiving offers." : "You’ll need to sign in again to access your account."}
+    </p>
+    {failed ? <div className="mt-4"><Alert>Couldn’t sign out. Please try again.</Alert></div> : null}
+    <div className={`mt-5 ${dialogActions}`}>
+      <Button type="button" variant="outline" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</Button>
+      <Button type="button" variant="destructive" disabled={pending} onClick={() => void confirm()}>
+        {pending ? "Signing out…" : action}
+      </Button>
+    </div>
+  </Modal>, document.body) : null;
 }

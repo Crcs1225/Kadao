@@ -15,6 +15,7 @@ import { HeartButton } from "@/features/favorites/heart-button";
 import { TourItinerary } from "./tour-itinerary";
 import { ToursTabs } from "./tours-tabs";
 import { button, card, PageTitle } from "./tourist-ui";
+import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
 
 /**
@@ -50,9 +51,9 @@ export function ToursPage() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   {r.boat ? <Link href={`/dashboard/book?vehicle=boat&trip=${r.trip}&route=${r._id}`} className={button.primary}>Book by boat · {pesoExact(r.boat.fare)}</Link> : null}
                   <Link href={`/dashboard/book?trip=${r.trip}&route=${r._id}`} className={r.boat ? button.outline : button.primary}>Book a {TRIP_LABEL[r.trip].toLowerCase()} ride</Link>
-                  <button type="button" className={button.outline} aria-pressed={selected?._id === r._id} onClick={() => setRouteId(selected?._id === r._id ? null : r._id)}>
+                  <Button type="button" variant="outline" size="lg" aria-pressed={selected?._id === r._id} onClick={() => setRouteId(selected?._id === r._id ? null : r._id)}>
                     {selected?._id === r._id ? "Hide the stops" : "See the stops"}
-                  </button>
+                  </Button>
                 </div>
               </article>
             ))}

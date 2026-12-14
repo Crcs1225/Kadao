@@ -7,6 +7,7 @@ import { ArrowRight, MapPin, Navigation } from "lucide-react";
 import { useState } from "react";
 
 import { PublicCatalogGate } from "@/features/site/public-catalog-gate";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { btn } from "@/components/ui/button-styles";
 import { cn } from "@/lib/cn";
 import { TENANT } from "@/lib/tenant";
@@ -48,19 +49,14 @@ function FareQuoteForm() {
           <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-faint">Destination</span>
           <span className="flex items-center gap-2">
             <Navigation size={16} className="shrink-0 text-accent" aria-hidden />
-            <select
-              value={selected?.id ?? ""}
-              onChange={(e) => setId(e.target.value)}
-              disabled={!list}
-              className="-my-2 min-h-10 w-full bg-transparent text-sm font-medium text-ink focus:outline-none"
-            >
-              {list ? null : <option>Loading destinations…</option>}
-              {places.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
+            <Select value={selected?.id ?? ""} onValueChange={setId} disabled={!list}>
+              <SelectTrigger aria-label="Destination" className="-my-2 min-h-10 border-0 bg-transparent px-0 font-medium shadow-none focus-visible:ring-0 md:min-h-10">
+                <SelectValue placeholder="Loading destinations…" />
+              </SelectTrigger>
+              <SelectContent>
+                {places.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </span>
         </label>
         <a

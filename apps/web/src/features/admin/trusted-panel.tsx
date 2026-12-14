@@ -6,10 +6,12 @@ import { addDays, EXTRA_PAPER_LABEL, EXTRA_PAPERS, type ExtraPaper, type Trusted
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, btn, Pill, Section } from "@/components/ui/console-ui";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { TrustedBadge } from "@/components/ui/trusted-badge";
 import { manilaDateTime, manilaToday } from "@/lib/format";
 
@@ -87,18 +89,16 @@ function RecordPaper() {
       {error ? <Alert>{error}</Alert> : null}
       {saved ? <p role="status" className="mb-2 text-sm text-success">{saved}</p> : null}
       <div className="flex flex-wrap items-end gap-2">
-        <NativeSelect aria-label="Partner type" value={kind} onChange={(e) => { setKind(e.target.value as TrustedKind); setListingId(""); setPaper(""); }}>
-          {(Object.keys(KIND_LABEL) as TrustedKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-        </NativeSelect>
-        <NativeSelect aria-label="Partner" value={listingId} onChange={(e) => setListingId(e.target.value)}>
-          <option value="">{partners === undefined ? "Loading…" : partners.length ? "Choose a partner" : "No partners yet"}</option>
-          {(partners ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </NativeSelect>
-        <NativeSelect aria-label="Paper" value={paper} onChange={(e) => setPaper(e.target.value as ExtraPaper | "")}>
-          <option value="">Choose a paper</option>
-          {EXTRA_PAPERS[kind].map((p) => <option key={p} value={p}>{EXTRA_PAPER_LABEL[p]}</option>)}
-        </NativeSelect>
-        <Input type="date" aria-label="Expires on" min={today} max={addDays(today, 5 * 365)} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} className="w-auto" />
+        <Select value={kind} onValueChange={(v) => { setKind(v as TrustedKind); setListingId(""); setPaper(""); }}><SelectTrigger aria-label="Partner type"><SelectValue /></SelectTrigger><SelectContent>
+          {(Object.keys(KIND_LABEL) as TrustedKind[]).map((k) => <SelectItem key={k} value={k}>{KIND_LABEL[k]}</SelectItem>)}
+        </SelectContent></Select>
+        <Select value={listingId} onValueChange={(v) => setListingId(v)}><SelectTrigger aria-label="Partner"><SelectValue placeholder={partners === undefined ? "Loading…" : partners.length ? "Choose a partner" : "No partners yet"} /></SelectTrigger><SelectContent>
+          {(partners ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+        </SelectContent></Select>
+        <Select value={paper} onValueChange={(v) => setPaper(v as ExtraPaper | "")}><SelectTrigger aria-label="Paper"><SelectValue placeholder="Choose a paper" /></SelectTrigger><SelectContent>
+          {EXTRA_PAPERS[kind].map((p) => <SelectItem key={p} value={p}>{EXTRA_PAPER_LABEL[p]}</SelectItem>)}
+        </SelectContent></Select>
+        <DatePicker aria-label="Expires on" min={today} max={addDays(today, 5 * 365)} value={expiresOn} onChange={(day) => setExpiresOn(day)} wrapperClassName="w-auto" />
         <Button type="button" disabled={pending || !listingId || !paper || !expiresOn} onClick={() => void run(async () => {
           await record({ kind, listingId, paper: paper as ExtraPaper, expiresOn });
           setSaved(`${EXTRA_PAPER_LABEL[paper as ExtraPaper]} recorded.`);
@@ -113,6 +113,7 @@ function RecordPaper() {
 function TrustedList() {
   const rows = useQuery(api.trust.approved, {});
   const remove = useMutation(api.trust.adminRemove);
+  const confirm = useConfirm();
   const { error, pending, run } = useAction();
   const today = manilaToday();
   return (
@@ -130,7 +131,9 @@ function TrustedList() {
                 {r.papers.map((p) => (
                   <li key={p._id} className="flex flex-wrap items-center gap-2 text-xs text-muted">
                     <span className={p.expiresOn < today ? "text-danger" : ""}>{p.label} · {p.expiresOn < today ? "expired" : "until"} {p.expiresOn}{p.recorded ? " · seen in person" : ""}</span>
-                    <button type="button" className="font-semibold text-primary underline" disabled={pending} onClick={() => { if (window.confirm(`Remove ${p.label} of ${r.name}? It stops counting toward Kadao Trusted.`)) void run(() => remove({ paperId: p._id })); }}>Remove</button>
+                    <Button type="button" variant="link" size="sm" className="min-h-0 px-0 text-xs underline" disabled={pending} onClick={() => void (async () => {
+                      if (await confirm({ title: `Remove ${p.label} of ${r.name}?`, body: "It stops counting toward Kadao Trusted.", confirmLabel: "Remove", danger: true })) await run(() => remove({ paperId: p._id }));
+                    })()}>Remove</Button>
                   </li>
                 ))}
               </ul>

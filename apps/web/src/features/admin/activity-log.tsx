@@ -5,6 +5,9 @@ import { useConvex, usePaginatedQuery, useQuery } from "convex/react";
 import { Download, History, Search } from "lucide-react";
 import { useState } from "react";
 
+import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
@@ -126,26 +129,29 @@ export function ActivityLog() {
           </Choices>
           <label className="relative w-full sm:w-72">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input type="search" aria-label="Search activity" placeholder="Search activity…" value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
+            <Input type="search" aria-label="Search activity" placeholder="Search activity…" value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
           </label>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Who" className={`${adminControl} w-full sm:w-auto`} value={actor} onChange={(e) => setActor(e.target.value)}>
-            <option value="">Everyone</option>
-            <option value="system">System (automatic)</option>
-            {options?.actors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
+          <Select value={actor || "everyone"} onValueChange={(v) => setActor(v === "everyone" ? "" : v)}>
+            <SelectTrigger aria-label="Who" className="h-10 min-h-10 w-full rounded-full px-4 sm:w-auto"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="everyone">Everyone</SelectItem>
+              <SelectItem value="system">System (automatic)</SelectItem>
+              {options?.actors.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <label className="flex flex-1 items-center gap-2 text-sm text-muted sm:flex-none">
-            From <input type="date" aria-label="From date" className={`${adminControl} min-w-0 flex-1`} value={fromDay} onChange={(e) => setFromDay(e.target.value)} />
+            From <DatePicker aria-label="From date" className={`${adminControl} min-w-0 flex-1`} value={fromDay} onChange={(day) => setFromDay(day)} />
           </label>
           <label className="flex flex-1 items-center gap-2 text-sm text-muted sm:flex-none">
-            To <input type="date" aria-label="To date" className={`${adminControl} min-w-0 flex-1`} value={toDay} onChange={(e) => setToDay(e.target.value)} />
+            To <DatePicker aria-label="To date" className={`${adminControl} min-w-0 flex-1`} value={toDay} onChange={(day) => setToDay(day)} />
           </label>
           {narrowed ? (
-            <button type="button" className="min-h-10 px-2 text-sm font-semibold text-primary underline" onClick={() => { setActor(""); setFromDay(""); setToDay(""); }}>
+            <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline min-h-10 px-2 text-sm text-primary" onClick={() => { setActor(""); setFromDay(""); setToDay(""); }}>
               Clear
-            </button>
+            </Button>
           ) : null}
         </div>
         {rangeInvalid ? <Alert>The start date must be before the end date.</Alert> : null}

@@ -6,15 +6,17 @@ import { useMutation, useQuery } from "convex/react";
 import { Bell, ChevronDown, KeyRound, LayoutDashboard, LogOut } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 import { AppIcon } from "@/components/ui/app-icon";
 import { manilaToday } from "@/lib/format";
 import { MobileDrawer } from "@/components/ui/mobile-drawer";
 import { Logo } from "@/features/site/site-nav";
-import { SignOutButton } from "@/features/auth/sign-out-button";
+import { SignOutButton, SignOutConfirm } from "@/features/auth/sign-out-button";
 import { PageLoading } from "@/components/ui/loading";
 import { DriverRegistration } from "@/features/auth/role-registration";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 /** Driver area on the web: a top bar (works on a phone browser too). Only driver accounts use it. */
 export function DriverShell({ children }: { children: React.ReactNode }) {
@@ -27,6 +29,12 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
   const home = useQuery(api.dispatch.driverHome, canUseQueue ? { onDate: manilaToday() } : "skip");
   const unread = useQuery(api.notifications.unreadCount, isDriver ? {} : "skip");
   const pathname = usePathname();
+  const [signingOut, setSigningOut] = useState(false);
+  const menuLinks = [
+    { href: "/driver", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/driver/updates", label: "Updates", icon: Bell },
+    { href: "/driver/account", label: "Account", icon: KeyRound },
+  ];
   const link = (href: string) =>
     `inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-sm font-semibold ${pathname === href ? "bg-primary-soft text-primary" : "text-muted hover:bg-primary-soft hover:text-primary"}`;
 
@@ -74,16 +82,24 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
               <Bell size={20} aria-hidden />
               {Boolean(unread) && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full border border-white bg-danger" />}
             </Link>
-            {account && <details className="relative border-l border-line pl-4">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+            {account && <DropdownMenu>
+              <DropdownMenuTrigger className="flex min-h-11 items-center gap-3 border-l border-line pl-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30">
                 <div className="text-right"><p className="text-sm font-bold text-ink">{account.name}</p><p className="text-[10px] font-bold uppercase tracking-wider text-muted">{account.plate}</p></div>
                 <Avatar aria-hidden className="size-9"><AvatarFallback className="bg-primary-soft font-extrabold text-primary">{account.name.trim()[0]}</AvatarFallback></Avatar>
                 <ChevronDown size={14} className="text-muted" aria-hidden />
-              </summary>
-              <div className="absolute right-0 top-full mt-2 flex w-48 flex-col rounded-2xl border border-line bg-white p-2 shadow-lg">
-                {items}
-              </div>
-            </details>}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={8} className="w-48 rounded-2xl p-2 shadow-lg">
+                {menuLinks.map(({ href, label, icon: Icon }) => (
+                  <DropdownMenuItem key={href} asChild className={`min-h-11 rounded-2xl px-4 font-semibold ${pathname === href ? "bg-primary-soft text-primary" : "text-muted"} focus:bg-primary-soft focus:text-primary`}>
+                    <Link href={href} aria-current={pathname === href ? "page" : undefined}><Icon size={16} aria-hidden /> {label}</Link>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuItem variant="destructive" className="min-h-11 rounded-2xl px-4 font-semibold" onSelect={() => setSigningOut(true)}><LogOut size={16} aria-hidden /> Sign out</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>}
+            <SignOutConfirm open={signingOut} onOpenChange={setSigningOut} goesOffDuty={Boolean(canUseQueue)} beforeSignOut={async () => {
+              if (canUseQueue) await checkOut({ releaseOffer: true });
+            }} />
           </nav>
         </div>
       </header>

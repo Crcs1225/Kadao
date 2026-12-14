@@ -5,16 +5,18 @@ import { useQuery } from "convex/react";
 import { Bell, BedDouble, Building2, CalendarDays, Car, ChartNoAxesColumn, ClipboardList, KeyRound, LayoutDashboard, LogOut, MessageSquare, Settings } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 import { MobileDrawer, NavDrawer } from "@/components/ui/mobile-drawer";
 import { allowedConsoles } from "@/lib/consoles";
-import { SignOutButton } from "@/features/auth/sign-out-button";
+import { SignOutButton, SignOutConfirm } from "@/features/auth/sign-out-button";
 import { SidebarGroup } from "@/components/ui/sidebar-group";
 import { manilaToday } from "@/lib/format";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { AppIcon } from "@/components/ui/app-icon";
 import { DeskAlerts } from "@/features/updates/desk-alerts";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 /**
  * Console layout. Desktop: a fixed left sidebar. Phone and small tablet: a top bar whose menu
@@ -33,6 +35,7 @@ function ConsoleLayout({ children, pathname, isResortRoute }: { children: React.
   const items = profile && !profile.suspended ? allowedConsoles(profile.activeRole) : [];
   const hasUpdates = items.some((c) => c.sections?.some((s) => s.href.endsWith("/updates")));
   const unread = useQuery(api.notifications.unreadCount, hasUpdates ? {} : "skip");
+  const [signingOut, setSigningOut] = useState(false);
   const link = (active: boolean) =>
     `flex min-h-11 items-center gap-2 rounded-input px-3 text-sm font-semibold md:min-h-9 ${active ? "bg-primary-soft text-primary" : "text-muted hover:bg-cream"}`;
 
@@ -113,16 +116,17 @@ function ConsoleLayout({ children, pathname, isResortRoute }: { children: React.
         <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-line bg-white px-3 sm:px-6 lg:min-h-20 lg:gap-3 lg:px-8">
           <NavDrawer brand={resortBrand} label="Resort sections" hideAt="lg">{resortLinks}</NavDrawer>
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3"><span className="truncate text-sm font-bold text-ink sm:text-lg">{resort?.resort.name ?? "Resort dashboard"}</span>{resort?.resort.tier && <span className={`hidden shrink-0 rounded-full px-3 py-1 text-xs font-bold sm:inline-flex ${resort.resort.tier === "verified" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{TIER_PILL[resort.resort.tier].label}</span>}</div>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-4"><Link href="/resort/updates" aria-label={unread ? `Updates, ${unread} unread` : "Updates"} className="relative grid size-10 place-items-center rounded-full bg-slate-50 text-muted"><Bell size={19} />{Boolean(unread) && <span className="absolute right-1 top-1 rounded-full bg-danger px-1 text-[10px] text-white">{unread}</span>}</Link><details className="relative border-l border-line pl-1 sm:pl-4">
-            <summary aria-label="Open account menu" className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl [&::-webkit-details-marker]:hidden">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-4"><Link href="/resort/updates" aria-label={unread ? `Updates, ${unread} unread` : "Updates"} className="relative grid size-10 place-items-center rounded-full bg-slate-50 text-muted"><Bell size={19} />{Boolean(unread) && <span className="absolute right-1 top-1 rounded-full bg-danger px-1 text-[10px] text-white">{unread}</span>}</Link><DropdownMenu>
+            <DropdownMenuTrigger aria-label="Open account menu" className="ml-1 flex min-h-11 items-center gap-3 rounded-xl border-l border-line pl-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 sm:ml-0 sm:pl-4">
               <span className="hidden text-right text-sm font-bold sm:block">{profile?.name}<span className="block text-xs font-normal text-muted">Owner</span></span>
               <Avatar className="size-10"><AvatarFallback className="bg-primary-soft font-bold text-primary">{profile?.name?.charAt(0)}</AvatarFallback></Avatar>
-            </summary>
-            <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl border border-line bg-white p-2 shadow-lg">
-              <Link href="/resort/settings" className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-ink hover:bg-primary-soft"><Settings size={16} aria-hidden /> Settings</Link>
-              <SignOutButton className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-danger hover:bg-danger-soft"><LogOut size={16} aria-hidden /> Sign out</SignOutButton>
-            </div>
-          </details></div>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={8} className="w-48 rounded-2xl p-2 shadow-lg">
+              <DropdownMenuItem asChild className="min-h-11 rounded-xl px-3 font-semibold text-ink focus:bg-primary-soft"><Link href="/resort/settings"><Settings size={16} aria-hidden /> Settings</Link></DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" className="min-h-11 rounded-xl px-3 font-semibold" onSelect={() => setSigningOut(true)}><LogOut size={16} aria-hidden /> Sign out</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <SignOutConfirm open={signingOut} onOpenChange={setSigningOut} /></div>
         </header>
         <main className="min-w-0 flex-1 bg-cream p-4 sm:p-8">{children}</main>
       </div>

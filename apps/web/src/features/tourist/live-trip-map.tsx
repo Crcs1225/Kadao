@@ -6,6 +6,7 @@ import { GeolocateControl, LngLatBounds, Marker, type Map as LibreMap } from "ma
 import { useEffect, useRef, useState } from "react";
 
 import { createBaseMap } from "@/features/maps/base-map";
+import { Button } from "@/components/ui/button";
 
 type Point = { lat: number; lng: number };
 type MapPoints = { pickup: Point | null; dropoff: Point | null; driver: Point | null };
@@ -90,8 +91,8 @@ export function LiveTripMap({ pickup, dropoff, driver, driverLabel = "Driver" }:
             </li>
           ))}
         </ul>
-        {driver && <button type="button" className="min-h-10 text-sm font-bold text-ink underline"
-          onClick={() => map.current?.jumpTo({ center: [driver.lng, driver.lat], zoom: 15 })}>Center on {driverLabel.toLowerCase()}</button>}
+        {driver && <Button type="button" variant="link" className="min-h-10 px-0 font-bold text-ink underline"
+          onClick={() => map.current?.jumpTo({ center: [driver.lng, driver.lat], zoom: 15 })}>Center on {driverLabel.toLowerCase()}</Button>}
       </div>
     </div>
   );

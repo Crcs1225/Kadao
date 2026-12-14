@@ -6,13 +6,13 @@ import type { Id } from "@kadao/backend/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, Pill, Section, TableScroll } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { useAction } from "@/features/admin/use-action";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -104,9 +104,9 @@ function PayoutAccount({ current }: { current: Statement["account"] }) {
         }}>
           <label className="grid gap-1 text-sm font-semibold">
             Send to
-            <NativeSelect value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
-              <option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank account</option>
-            </NativeSelect>
+            <Select value={method} onValueChange={(v) => setMethod(v as typeof method)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
+              <SelectItem value="gcash">GCash</SelectItem><SelectItem value="maya">Maya</SelectItem><SelectItem value="bank">Bank account</SelectItem>
+            </SelectContent></Select>
           </label>
           <label className="grid gap-1 text-sm font-semibold">
             Account name

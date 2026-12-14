@@ -5,6 +5,8 @@ import { formatOpeningHours, openingHoursValid, WEEKDAYS, type OpeningHours } fr
 import { useMutation } from "convex/react";
 import { useState } from "react";
 
+import { toast } from "sonner";
+
 import { Alert, Section } from "@/components/ui/console-ui";
 import { useAction } from "@/features/admin/use-action";
 import { Input } from "@/components/ui/input";
@@ -17,8 +19,7 @@ export function HoursSection({ hours }: { hours: OpeningHours | null }) {
   const save = useMutation(api.restaurants.updateHours);
   const { error, pending, run } = useAction();
   const [form, setForm] = useState<OpeningHours>(hours ?? DEFAULT_HOURS);
-  const [saved, setSaved] = useState(false);
-  const set = (h: OpeningHours) => { setForm(h); setSaved(false); };
+  const set = (h: OpeningHours) => setForm(h);
   const valid = openingHoursValid(form);
   const toggle = (d: number) => set({ ...form, closedDays: form.closedDays.includes(d) ? form.closedDays.filter((x) => x !== d) : [...form.closedDays, d] });
   return (
@@ -44,10 +45,9 @@ export function HoursSection({ hours }: { hours: OpeningHours | null }) {
       </fieldset>
       <p className="mt-3 text-sm text-muted">{valid ? <>Shown to customers as <span className="font-semibold text-ink">{formatOpeningHours(form)}</span>.</> : <span className="text-danger">Closing time must be after opening time, and you must be open at least one day.</span>}</p>
       <div className="mt-4 flex items-center gap-3">
-        <Button type="button" disabled={pending || !valid} onClick={() => void run(async () => { await save({ hours: form }); setSaved(true); })}>
+        <Button type="button" disabled={pending || !valid} onClick={() => void run(async () => { await save({ hours: form }); toast.success("Opening hours saved"); })}>
           {pending ? "Saving…" : "Save hours"}
         </Button>
-        {saved ? <span role="status" className="text-sm text-success">Saved.</span> : null}
       </div>
     </Section>
   );
