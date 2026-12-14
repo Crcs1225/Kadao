@@ -39,6 +39,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chip, EmptyState, enterStep, GlassCard, MotionView, ProgressRing, RatingPill, RoundButton, SectionHeader, Text } from '@/components/ui';
 import { BookingRow } from '@/features/account/booking-row';
 import { GettingStarted } from '@/features/home/getting-started';
+import { RecommendedByKadao } from '@/features/trust/recommended';
 import { WeatherCard } from '@/features/home/weather-card';
 import { CartButton } from '@/features/restaurants/cart-button';
 import {
@@ -235,6 +236,8 @@ export function TouristHomeScreen() {
             <MotionView entering={enterStep(5)} className="mt-4 px-6">
               <PlanCard />
             </MotionView>
+
+            <RecommendedByKadao />
 
             {popular.length ? (
               <Box className="mt-8">

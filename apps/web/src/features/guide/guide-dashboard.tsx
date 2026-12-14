@@ -11,6 +11,8 @@ import { CancelWithReason } from "@/components/ui/cancel-with-reason";
 import { DashboardColumns } from "@/components/ui/dashboard";
 import { ShareListingCard } from "@/features/business/share-listing-card";
 import { VerificationChecklist } from "@/features/business/verification-checklist";
+import { PartnerTrafficCard } from "@/features/business/partner-traffic-card";
+import { TrustPapersCard } from "@/features/business/trust-papers-card";
 
 import { button, card, ErrorNote } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
@@ -76,6 +78,7 @@ export function GuideDashboard() {
       </header>
 
       <VerificationChecklist links={{ certificate: "#profile", rates: "#profile" }} />
+      <div className="grid gap-5 lg:grid-cols-2"><TrustPapersCard /><PartnerTrafficCard /></div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <section className={`${card} space-y-2`}>

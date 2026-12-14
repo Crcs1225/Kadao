@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { RESTAURANT_PAPER_LABEL, type RestaurantPaperKind } from "@kadao/core";
+import { addDays, RESTAURANT_PAPER_LABEL, type RestaurantPaperKind } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
@@ -74,7 +74,7 @@ export function RestaurantPaperCell({ restaurantId, permit }: { restaurantId: Id
           <NativeSelect aria-label="Paper" value={kind} onChange={(e) => setKind(e.target.value as RestaurantPaperKind)}>
             {KINDS.map((k) => <option key={k} value={k}>{RESTAURANT_PAPER_LABEL[k]}</option>)}
           </NativeSelect>
-          <Input type="date" aria-label="Expires on" min={today} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
+          <Input type="date" aria-label="Expires on" min={today} max={addDays(today, 3 * 365)} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
           {error ? <Alert>{error}</Alert> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" disabled={pending || !expiresOn} onClick={() => void run(async () => { await record({ restaurantId, kind, expiresOn }); setOpen(false); setExpiresOn(""); })}>Save</Button>

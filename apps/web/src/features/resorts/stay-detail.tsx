@@ -22,6 +22,7 @@ import { StayPhotoViewer } from "./stay-photo-viewer";
 import { stayTypes } from "./stay-directory";
 import { StayPromotionVoucher } from "./stay-promotion-voucher";
 import { TIER_PILL } from "./tier-pill";
+import { TrustedBadge } from "@/components/ui/trusted-badge";
 import { PageLoading } from "@/components/ui/loading";
 import type { ModalHandle } from "@/components/ui/modal";
 import { ListingContacts } from "@/features/site/listing-contacts";
@@ -77,7 +78,7 @@ export function StayDetail() {
             {stay.profilePhoto ? <Image src={stay.profilePhoto} alt="" fill unoptimized className="object-cover" sizes="80px" /> : demo?.icon ? <Image src={demo.icon} alt="" fill className="object-cover" sizes="80px" /> : <span aria-hidden="true">{initials}</span>}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Pill>{stayTypes[stay.stayType]}</Pill><Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>
+            <Pill>{stayTypes[stay.stayType]}</Pill><Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>{stay.trusted ? <TrustedBadge /> : null}
             {demo && <Pill tone="warning">Demo listing</Pill>}
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{stay.name}</h1>

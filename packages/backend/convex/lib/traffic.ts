@@ -22,6 +22,8 @@ export async function bumpTraffic(
 ) {
   const row = await dayRow(ctx, at);
   const next: Partial<Doc<"trafficDays">> = {};
+  // Record keys must be plain field names: no leading "$" or "_" (sources come from links people share).
+  source = source?.replace(/^[^a-z0-9]+/, "").slice(0, 120) || undefined;
   for (const [key, n] of Object.entries(delta) as [keyof TrafficCounts, number][]) next[key] = Math.max(0, row[key] + n);
   if (source && (source in row.sources || Object.keys(row.sources).length < MAX_SOURCES)) {
     next.sources = { ...row.sources, [source]: (row.sources[source] ?? 0) + 1 };

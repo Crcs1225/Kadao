@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
+import { TrustedBadge } from "@/components/ui/trusted-badge";
 import type { Id } from "@kadao/backend/dataModel";
 import { quoteGuide, type GuideRequest } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
@@ -57,7 +58,7 @@ function GuideProfileContent() {
             <div className="flex items-center gap-4">
               <span className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent text-2xl font-extrabold text-white">{g.name.slice(0, 1)}</span>
               <div>
-                <h1 className="text-3xl font-extrabold tracking-tight text-ink">{g.name}</h1>
+                <h1 className="text-3xl font-extrabold tracking-tight text-ink">{g.name}{g.trusted ? <TrustedBadge className="ml-2" /> : null}</h1>
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
                   <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-bold text-success">
                     <BadgeCheck size={12} aria-hidden /> LGU-certified · until {g.certificate?.expiresOn}

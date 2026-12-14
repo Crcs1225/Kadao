@@ -1,6 +1,6 @@
 import type { Doc } from "./_generated/dataModel";
 import { paginationOptsValidator } from "convex/server";
-import { boatOffer, rankResorts, verificationTier, routeTrip } from "@kadao/core";
+import { boatOffer, isTrusted, rankResorts, verificationTier, routeTrip } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
@@ -133,7 +133,8 @@ export const resortDirectory = query({
     const result = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
       .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems), maximumRowsRead: 60, maximumBytesRead: 512 * 1024 });
     const bookingsOpen = enabledServices(tenant).stays && (await operationsVersionInForce(ctx, tenant._id, onDate)) !== null;
-    const page = await Promise.all(result.page.map(async (resort) => ({ ...await presentResort(ctx, resort, onDate), bookingsOpen })));
+    // Kadao Trusted first on each page (G-08).
+    const page = rankResorts(await Promise.all(result.page.map(async (resort) => ({ ...await presentResort(ctx, resort, onDate), bookingsOpen }))));
     return { ...result, page };
   },
 });
@@ -143,6 +144,7 @@ async function presentResort(ctx: QueryCtx, resort: Doc<"resorts">, onDate: stri
   const owner = resort.ownerId ? await ctx.db.get("profiles", resort.ownerId) : null;
   return {
     _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier,
+    trusted: tier === "verified" && isTrusted(true, resort.trustedUntil, onDate),
     canBookOnline: tier === "verified" && owner !== null && owner.tenantId === resort.tenantId && !owner.suspended && owner.roles.includes("resort"),
     stayType: resort.stayType ?? "resort", demoMedia: resort.demoMedia ?? null,
     cover: resort.gallery?.[0] ? await ctx.storage.getUrl(resort.gallery[0]) : null,

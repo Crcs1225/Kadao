@@ -100,4 +100,21 @@ describe("invites tied to a business", () => {
     const [mail] = await t.run((ctx) => ctx.db.query("emailLog").collect());
     expect(mail).toMatchObject({ kind: "invite", to: "owner@casa.ph", subject: "Casa Free is on Kadao. You're invited as its owner.", inviteId: expect.any(String) });
   });
+  it("refuses a claim for an account that already manages a listing of that kind", async () => {
+    const t = await seededBackend();
+    const root = await signInAs(t, "superadmin");
+    const free = await freeResort(t);
+    const inviteId = await root.mutation(internal.adminUsers.reserveInvite, { email: "owner@casa.ph", role: "resort", claim: { kind: "resort", id: free } });
+    await root.mutation(internal.adminUsers.finishInvite, { inviteId, clerkInvitationId: "inv_casa2" });
+    const owner = guest(t, "owner@casa.ph");
+    // The invited person already owns another resort.
+    const identity = await owner.run(async (c) => (await c.auth.getUserIdentity())!.tokenIdentifier);
+    await t.run(async (ctx) => {
+      const tenant = (await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", TENANT)).unique())!;
+      const profileId = await ctx.db.insert("profiles", { tenantId: tenant._id, clerkTokenIdentifier: identity, userId: null, username: "owner@casa.ph", name: "Owner", phone: "09175550101", roles: ["tourist", "resort"], activeRole: "resort", suspended: false });
+      await ctx.db.insert("resorts", { tenantId: tenant._id, ownerId: profileId, name: "Casa Mine", description: "Huts", rating: 0, ratingCount: 0, permit: null });
+    });
+    await expect(owner.mutation(api.me.acceptInvite, { inviteId })).rejects.toThrow(/already_owns_listing/);
+    expect((await t.run((ctx) => ctx.db.get("resorts", free)))?.ownerId).toBeNull();
+  });
 });

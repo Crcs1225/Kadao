@@ -63,6 +63,7 @@ function GuideCard({ guide }: { guide: Guide }) {
             <Text weight="extrabold" className="text-lg">{name}</Text>
             <HStack className="flex-wrap items-center gap-2">
               <Badge label={t('Certified')} tone="success" />
+              {guide.trusted ? <Badge label={t('Kadao Trusted')} tone="warning" /> : null}
               {ratingCount > 0 ? <RatingPill value={rating} count={ratingCount} /> : null}
             </HStack>
           </VStack>

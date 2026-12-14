@@ -10,6 +10,8 @@ import { Pill } from "@/components/ui/console-ui";
 import { ListCard, MetricLink, SetupChecklist, TakingsCard } from "@/features/business/overview-ui";
 import { ShareListingCard } from "@/features/business/share-listing-card";
 import { VerificationChecklist } from "@/features/business/verification-checklist";
+import { PartnerTrafficCard } from "@/features/business/partner-traffic-card";
+import { TrustPapersCard } from "@/features/business/trust-papers-card";
 import { manilaToday, peso } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 
@@ -68,6 +70,8 @@ export function RestaurantOverview() {
         <div className="min-w-0 space-y-5">
           <VerificationChecklist links={{ permit: "/restaurant/settings#permit", payout: "/restaurant/payouts", menu: "/restaurant/menu" }} />
           <SetupChecklist items={d.setup} links={SETUP_LINKS} />
+          <TrustPapersCard />
+          <PartnerTrafficCard />
           <ShareListingCard path={`/restaurants/${d.restaurant._id}`} name={d.restaurant.name} listed={d.restaurant.status === "approved"} />
           <ListCard title="Today's kitchen" href="/restaurant/orders" linkLabel="Open orders" empty={d.upNext.length ? null : "Nothing scheduled for today yet."}>
             {d.upNext.map((o) => (

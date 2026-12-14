@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { seededBackend as seeded, signInAs } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import { localDate } from "./lib/time";
+import { bumpTraffic } from "./lib/traffic";
 
 /** "Traffic we send" (G-07, decided 2026-12-14). */
 
@@ -50,7 +51,7 @@ describe("traffic we send", () => {
     const t = await seededBackend();
     const yesterday = localDate(Date.now() - 86_400_000);
     const noon = Date.parse(`${yesterday}T12:00:00+08:00`);
-    const { driverId } = await t.run(async (ctx) => {
+    const { driverId, tenantId } = await t.run(async (ctx) => {
       const tenant = (await ctx.db.query("tenants").first())!;
       const terminal = (await ctx.db.query("terminals").first())!;
       const driver = (await ctx.db.query("drivers").first())!;
@@ -60,13 +61,26 @@ describe("traffic we send", () => {
         quote: { fare: 5000, bookingFee: 1000, deposit: 0, total: 6000, driverShare: 500, platformShare: 500, fareTableVersion: 1, settingsVersion: 1 },
         status: "completed", tripCode: "traffic-ride", finishedAt: noon,
       });
-      return { driverId: driver._id };
+      return { driverId: driver._id, tenantId: tenant._id };
     });
-    await t.mutation(internal.traffic.countBookings, { day: yesterday });
-    await t.mutation(internal.traffic.countBookings, { day: yesterday });
+    await t.mutation(internal.traffic.countDay, { tenantId, day: yesterday });
+    await t.mutation(internal.traffic.countDay, { tenantId, day: yesterday });
     const rows = await t.run((ctx) => ctx.db.query("trafficDays").collect());
     const mine = rows.filter((r) => r.listingId === driverId && r.day === yesterday);
     expect(mine).toHaveLength(1);
-    expect(mine[0]).toMatchObject({ kind: "driver", bookings: 1, bookingValue: 5500 });
+    // Value: what the tourist paid (fare and booking fee), not the fare plus the driver's share again.
+    expect(mine[0]).toMatchObject({ kind: "driver", bookings: 1, bookingValue: 6000 });
+  });
+  it("keeps odd link sources as plain keys", async () => {
+    const t = await seededBackend();
+    const row = await t.run(async (ctx) => {
+      const tenant = (await ctx.db.query("tenants").first())!;
+      const at = { tenantId: tenant._id, day: "2026-12-01", kind: "resort" as const, listingId: "x1" };
+      await bumpTraffic(ctx, at, { views: 1 }, "__proto__/link");
+      await bumpTraffic(ctx, at, { views: 1 }, "$set/link");
+      return (await ctx.db.query("trafficDays").withIndex("by_listingId_and_day", (q) => q.eq("listingId", "x1").eq("day", "2026-12-01")).unique())!;
+    });
+    expect(row.views).toBe(2);
+    expect(row.sources).toEqual({ "proto__/link": 1, "set/link": 1 });
   });
 });

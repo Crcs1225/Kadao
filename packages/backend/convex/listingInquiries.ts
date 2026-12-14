@@ -1,12 +1,13 @@
-import { leadSource } from "@kadao/core";
+import { addDays, leadSource } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
-import { requirePermission } from "./lib/auth";
+import { requirePermission, requireProfile, signedInProfile } from "./lib/auth";
 import { emailBody, emailBudget, sendCountedEmail } from "./lib/emailBudget";
+import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { canBrowseService } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
@@ -118,11 +119,16 @@ export const submit = mutation({
     const spam = (await ctx.db.query("listingInquiries").withIndex("by_mobile_and_status", (q) => q.eq("mobile", mobile).eq("status", "spam")).first()) !== null;
 
     const from = args.source ? leadSource({ source: args.source, medium: args.medium, campaign: null }, null, null) : null;
+    // G-10: a signed-in tourist is asked "Did you stay?" the day after the dates (guests have no Updates to ask in).
+    const me = await signedInProfile(ctx);
+    const asker = me && me.tenantId === tenant._id && !me.suspended ? me._id : null;
+    const lastDay = dateTo ?? dateFrom;
     const row = {
       tenantId: tenant._id, kind: listing.kind, listingId, listingName: listing.doc.name, name, mobile, dateFrom, dateTo, time,
       guests: args.guests, message, status: spam ? "spam" as const : "new" as const, sentBy: null, inSummary: false,
       nights: null, amount: null, note: null, source: from?.source ?? null, medium: from?.medium ?? null,
       handledBy: null, handledAt: null, day: today, at: now,
+      ...(asker ? { profileId: asker, ...(lastDay && !spam ? { followUpOn: addDays(lastDay, 1) } : {}) } : {}),
     };
     const id = await ctx.db.insert("listingInquiries", row);
     if (spam) return { ok: true as const, already: false };
@@ -253,6 +259,70 @@ export const purgeOld = internalMutation({
       for (const row of old) await ctx.db.delete("listingInquiries", row._id);
       await purgeDailyCounters(ctx, tenant._id, "inquiries", localDate(Date.now() - DAY_MS));
     }
+    return null;
+  },
+});
+
+// ───────────────────────── "Did you stay?" (G-10) ─────────────────────────
+
+const OPEN = new Set(["new", "sent"]);
+
+/** Daily: a day after an inquiry's dates, ask the tourist who sent it whether they stayed (or ate) there. */
+export const askDidYouStay = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const today = localDate(Date.now());
+    const due = await ctx.db.query("listingInquiries").withIndex("by_followUpOn", (q) => q.gte("followUpOn", "0").lte("followUpOn", today)).take(200);
+    let asked = 0;
+    for (const i of due) {
+      await ctx.db.patch("listingInquiries", i._id, { followUpOn: undefined });
+      // Already decided by an admin, or nobody to ask: nothing to ask.
+      if (!i.profileId || !OPEN.has(i.status)) continue;
+      const profile = await ctx.db.get("profiles", i.profileId);
+      if (!profile || profile.suspended) continue;
+      const stay = i.kind === "resort";
+      await addNotification(ctx, {
+        tenantId: i.tenantId, profileId: i.profileId, type: "booking", stayCheck: i._id,
+        title: stay ? `Did you stay at ${i.listingName}?` : `Did you eat at ${i.listingName}?`,
+        body: "Tell us in one tap. It helps Kadao know which places guests like.",
+      });
+      asked++;
+    }
+    return asked;
+  },
+});
+
+/** The question on a notice: the place and the tourist's answer so far. Null when it is not theirs. */
+export const stayQuestion = query({
+  args: { inquiryId: v.id("listingInquiries") },
+  handler: async (ctx, { inquiryId }) => {
+    const me = await requireProfile(ctx);
+    const i = await ctx.db.get("listingInquiries", inquiryId);
+    if (!i || i.profileId !== me._id) return null;
+    return { kind: i.kind, listingName: i.listingName, answer: i.touristSaid ?? null };
+  },
+});
+
+/**
+ * The tourist answers. Yes marks the inquiry Booked (unconfirmed until an admin reviews it), No marks Didn't book.
+ * Once an admin decided, the answer is only kept as a note to them.
+ */
+export const answerStay = mutation({
+  args: { inquiryId: v.id("listingInquiries"), stayed: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { inquiryId, stayed }) => {
+    const me = await requireProfile(ctx);
+    const i = await ctx.db.get("listingInquiries", inquiryId);
+    if (!i || i.profileId !== me._id) throw new ConvexError({ code: "inquiry_not_found" });
+    if (i.touristSaid) throw new ConvexError({ code: "already_answered" });
+    const touristSaid = stayed ? "stayed" as const : "did_not_stay" as const;
+    if (!OPEN.has(i.status)) {
+      await ctx.db.patch("listingInquiries", i._id, { touristSaid });
+      return null;
+    }
+    await ctx.db.patch("listingInquiries", i._id, { touristSaid, status: stayed ? "booked" : "no_booking", followUpOn: undefined });
+    if (stayed) await bumpTraffic(ctx, { tenantId: i.tenantId, day: i.day, kind: i.kind, listingId: i.listingId }, { booked: 1 });
     return null;
   },
 });

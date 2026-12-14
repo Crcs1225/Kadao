@@ -117,6 +117,7 @@ function ResortDetail({ r }: { r: Resort }) {
         chips: (
           <>
             <Badge label={TIER_BADGE[r.tier].label} tone={TIER_BADGE[r.tier].tone} />
+            {r.trusted ? <Badge label="Kadao Trusted" tone="warning" /> : null}
             <RatingPill value={r.rating} count={r.ratingCount} />
           </>
         ),

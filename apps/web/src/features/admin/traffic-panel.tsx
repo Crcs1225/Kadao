@@ -88,9 +88,9 @@ export function TrafficPanel() {
 
 const csvCell = (value: string | number) => {
   const text = String(value);
-  // A leading = + - @ would run as a formula in a spreadsheet.
-  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
-  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  // A leading = + - @ (or a tab or carriage return before one) would run as a formula in a spreadsheet.
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
 function downloadCsv(report: TrafficReport) {
@@ -105,7 +105,8 @@ function downloadCsv(report: TrafficReport) {
   a.href = url;
   a.download = `kadao-traffic-${report.from}-to-${report.to}.csv`;
   a.click();
-  URL.revokeObjectURL(url);
+  // Revoking at once can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** One business's page for a period, made to print on one sheet (G-07). */
