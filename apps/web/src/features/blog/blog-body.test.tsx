@@ -20,3 +20,14 @@ describe("BlogBody", () => {
     expect(screen.queryByRole("link", { name: "bad" })).toBeNull();
   });
 });
+
+describe("BlogBody photos", () => {
+  it("shows uploaded photos with their caption and leaves out photos without a file", () => {
+    render(<BlogBody body={"Intro.\n\n![The old light](image:abc123def4)\n\n![Gone](image:missing123)"} images={[{ id: "abc123def4", url: "https://files.example/a.png" }]} />);
+    const img = screen.getByRole("img", { name: "The old light" });
+    expect(img.getAttribute("src")).toBe("https://files.example/a.png");
+    expect(img.getAttribute("loading")).toBe("lazy");
+    expect(screen.getByText("The old light", { selector: "figcaption" })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Gone" })).toBeNull();
+  });
+});

@@ -197,6 +197,10 @@ Stories (trivia, history, places, food, stays, tips) that bring search and socia
 - Admins with `content:edit` write posts on `/admin/blog`: title, web address, summary, text in a small format
   (headings, lists, bold, links), tags, Featured, cover photo with a description, sources. A post is a draft until
   published; drafts never show in public. Links in posts go only to Kadao pages or https sites.
+- Photos inside the text (decided 2026-12-14): "Add photo" uploads up to 12 photos per post (JPG, PNG, WebP, 5 MB) and
+  places each at the cursor with a caption; only the editor's own uploads are accepted, never outside image links. A
+  photo taken out of the text, or the whole post deleted, deletes its file. The editor has a toolbar (heading, bold,
+  lists, link, photo), clear messages naming the field to fix, a cover preview, and asks before leaving unsaved changes.
 - Public pages update within about 5 minutes of a change (cached).
 - First posts are written from checkable facts with sources and loaded as drafts (`blog:importDrafts`); an admin
   checks and publishes them.
