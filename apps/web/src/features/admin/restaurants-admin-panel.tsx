@@ -115,7 +115,7 @@ export function RestaurantsAdminPanel() {
           ) : null}
         </TableBody>
       </AdminTable>
-      <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" searching={Boolean(needle)} automatic={false} />
+      <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" searching={Boolean(needle) || ownership !== "all"} automatic={false} />
     </Card>
     </div>
   );

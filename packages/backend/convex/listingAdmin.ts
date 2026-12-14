@@ -117,6 +117,18 @@ async function assertNameFree(ctx: QueryCtx, tenantId: Id<"tenants">, k: Kind, n
   }
 }
 
+/**
+ * An open invite (G-05) hands this listing to its invitee when they accept. Linking someone else or deleting the
+ * listing first would make their sign-up fail: revoke the invite on the Users page first.
+ */
+async function assertNoOpenInvite(ctx: QueryCtx, l: Listing) {
+  for (const status of ["sending", "pending", "delivery_unknown"] as const) {
+    const open = await ctx.db.query("accountInvites").withIndex("by_tenantId_and_claimId_and_status", (q) =>
+      q.eq("tenantId", l.doc.tenantId).eq("claim.id", l.doc._id).eq("status", status)).first();
+    if (open && open.expiresAt > Date.now()) throw new ConvexError({ code: "listing_invite_pending" });
+  }
+}
+
 /** Add a free listing (no `id`) or change a listing's details. Super admin. */
 export const save = mutation({
   args: { kind, id: v.optional(v.string()), details },
@@ -156,6 +168,15 @@ async function ownerChangeBlocker(ctx: QueryCtx, l: Listing): Promise<string | n
     const stay = await ctx.db.query("resortBookings").withIndex("by_resortId_and_status", (q) => q.eq("resortId", id).eq("status", "confirmed"))
       .filter((q) => q.and(q.eq(q.field("completedAt"), undefined), q.gte(q.field("checkOut"), today))).first();
     if (stay) return "confirmed stays not finished yet";
+    // A guest pick-up is billed to the resort once it is done (lib/resortPickup.ts): it must not reach the next owner.
+    for (const status of ["pending_payment", "offering", "accepted", "in_progress"] as const) {
+      const ride = await ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", l.doc.tenantId).eq("status", status))
+        .filter((q) => q.eq(q.field("requestedByResortId"), id)).first();
+      if (ride) return "guest pick-ups not finished yet";
+    }
+    const refund = await ctx.db.query("stayRefundRequests").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", l.doc.tenantId).eq("status", "requested"))
+      .filter((q) => q.eq(q.field("resortId"), id)).first();
+    if (refund) return "stay refund requests waiting for a decision";
   } else {
     const id = l.doc._id;
     for (const status of ["pending_payment", "requested", "confirmed", "preparing", "cooking", "ready", "out_for_delivery"] as const) {
@@ -165,6 +186,10 @@ async function ownerChangeBlocker(ctx: QueryCtx, l: Listing): Promise<string | n
     const event = await ctx.db.query("restaurantEvents").withIndex("by_restaurantId_and_status", (q) => q.eq("restaurantId", id).eq("status", "accepted"))
       .filter((q) => q.gte(q.field("date"), today)).first();
     if (event) return "accepted events still to come";
+    // A claim refund is taken from the business's payouts (businessDeductions).
+    const claim = await ctx.db.query("restaurantClaims").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id))
+      .filter((q) => q.or(q.eq(q.field("status"), "open"), q.eq(q.field("status"), "in_person"), q.eq(q.field("status"), "escalated"))).first();
+    if (claim) return "refund claims not decided yet";
   }
   const businessId = l.doc._id;
   if (await ctx.db.query("gatewayCharges").withIndex("by_businessId_and_status_and_payoutId", (q) => q.eq("business.id", businessId).eq("status", "held")).first()) return "payments still held";
@@ -235,6 +260,7 @@ export const assignOwner = mutation({
     const owner = handle ? await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", handle)).unique() : null;
     if (!owner || owner.tenantId !== me.tenantId || owner.suspended || owner.deletedAt) throw new ConvexError({ code: "owner_account_not_found" });
     if (owner._id === l.doc.ownerId) return null;
+    await assertNoOpenInvite(ctx, l);
     // The consoles show one resort and one restaurant per owner: a second would be left unmanaged.
     const other = args.kind === "resort"
       ? await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", me.tenantId).eq("ownerId", owner._id)).first()
@@ -275,7 +301,17 @@ async function usedBy(ctx: QueryCtx, l: Listing): Promise<string | null> {
     if (await ctx.db.query("restaurantRiders").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) return "riders";
     if (await ctx.db.query("restaurantClaims").withIndex("by_restaurantId", (q) => q.eq("restaurantId", id)).first()) return "refund claims";
   }
+  // A listing that had an owner before keeps its money history and records.
   if (await ctx.db.query("gatewayCharges").withIndex("by_businessId", (q) => q.eq("business.id", l.doc._id)).first()) return "payments";
+  if (await ctx.db.query("businessPayouts").withIndex("by_businessId", (q) => q.eq("business.id", l.doc._id)).first()) return "payouts";
+  if (await ctx.db.query("businessDeductions").withIndex("by_businessId_and_status", (q) => q.eq("business.id", l.doc._id)).first()) return "charges to the business";
+  if (await ctx.db.query("partnerStrikes").withIndex("by_partnerId_and_occurredAt", (q) => q.eq("partner.id", l.doc._id)).first()) return "strikes";
+  if (l.kind === "resort") {
+    const id = l.doc._id;
+    const pickup = await ctx.db.query("bookings").withIndex("by_tenantId", (q) => q.eq("tenantId", l.doc.tenantId))
+      .filter((q) => q.eq(q.field("requestedByResortId"), id)).first();
+    if (pickup) return "pick-up bookings";
+  }
   return null;
 }
 
@@ -286,6 +322,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const me = await requirePermission(ctx, "data:edit");
     const l = await loadListing(ctx, me, args.kind, args.id);
+    await assertNoOpenInvite(ctx, l);
     const user = await usedBy(ctx, l);
     if (user) throw new ConvexError({ code: "record_in_use", usedBy: user });
     await deletePapersOf(ctx, l.doc._id);

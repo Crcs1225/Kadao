@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { seededBackend, signInAs, signUpTourist } from "../test/helpers";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
 /** Staff manage stays and restaurants by hand (decided 2026-12-15). */
@@ -94,5 +94,30 @@ describe("listings managed by staff", () => {
     await root.mutation(api.listingAdmin.remove, { kind: "resort", id: resortId });
     expect(await t.run((ctx) => ctx.db.get("resorts", resortId as Id<"resorts">))).toBeNull();
     await expect(root.mutation(api.listingAdmin.remove, { kind: "resort", id: resortId })).rejects.toThrow(/listing_not_found/);
+  });
+
+  it("an open invite for a listing keeps others from taking or deleting it", async () => {
+    const t = await seededBackend();
+    await signUpTourist(t, "host@example.com");
+    const root = await signInAs(t, "superadmin");
+    const resortId = await root.mutation(api.listingAdmin.save, { kind: "resort", details: stay });
+    const inviteId = await root.mutation(internal.adminUsers.reserveInvite, { email: "owner@casa.ph", role: "resort", claim: { kind: "resort", id: resortId } });
+    await expect(root.mutation(api.listingAdmin.assignOwner, { kind: "resort", id: resortId, account: "host@example.com" })).rejects.toThrow(/listing_invite_pending/);
+    await expect(root.mutation(api.listingAdmin.remove, { kind: "resort", id: resortId })).rejects.toThrow(/listing_invite_pending/);
+    await root.mutation(internal.adminUsers.finishInvite, { inviteId, clerkInvitationId: "inv_casa" });
+    await root.mutation(api.adminUsers.revokeInvite, { inviteId });
+    await root.mutation(api.listingAdmin.assignOwner, { kind: "resort", id: resortId, account: "host@example.com" });
+  });
+
+  it("a listing that had an owner keeps its records: an open refund claim blocks taking the owner off, its history blocks deleting", async () => {
+    const t = await seededBackend();
+    const root = await signInAs(t, "superadmin");
+    const restaurantId = await root.mutation(api.listingAdmin.save, { kind: "restaurant", details: eatery }) as Id<"restaurants">;
+    await signUpTourist(t, "cook@example.com");
+    await root.mutation(api.listingAdmin.assignOwner, { kind: "restaurant", id: restaurantId, account: "cook@example.com" });
+    const cook = await profile(t, "cook@example.com");
+    await t.run((ctx) => ctx.db.insert("businessDeductions", { tenantId: cook.tenantId, business: { kind: "restaurant", id: restaurantId }, amount: 5000, reason: "Refund", status: "paid_direct" }));
+    await root.mutation(api.listingAdmin.removeOwner, { kind: "restaurant", id: restaurantId });
+    await expect(root.mutation(api.listingAdmin.remove, { kind: "restaurant", id: restaurantId })).rejects.toThrow(/record_in_use/);
   });
 });
