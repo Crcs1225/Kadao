@@ -8,13 +8,13 @@ import Link from "next/link";
 import { dashboardCard } from "@/components/ui/dashboard";
 
 /**
- * G-06 "Get verified": what the partner still needs for the blue Verified badge. Until every item is done the listing
- * shows, guests can send inquiries, and there are no online bookings or orders. `links` maps an item id to its page.
+ * G-06 "Get verified": the papers for the blue Verified badge (until then the listing shows and takes inquiries, but no
+ * online bookings or orders), then the rest of the setup. `links` maps an item id to its page.
  */
 export function VerificationChecklist({ links }: { links: Record<string, string> }) {
   const c = useQuery(api.verification.mine, {});
   if (!c) return null;
-  if (c.verified) {
+  if (c.verified && c.items.every((i) => i.done)) {
     return (
       <section aria-label="Verified" className={`${dashboardCard} flex items-center gap-3 p-5 sm:p-6`}>
         <BadgeCheck size={28} className="shrink-0 text-primary" aria-hidden />
@@ -29,10 +29,12 @@ export function VerificationChecklist({ links }: { links: Record<string, string>
   return (
     <section aria-labelledby="verify-title" className={`${dashboardCard} p-5 sm:p-6`}>
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="verify-title" className="text-lg font-bold text-ink">Get verified</h2>
+        <h2 id="verify-title" className="text-lg font-bold text-ink">{c.verified ? "Verified: finish your setup" : "Get verified"}</h2>
         <span className="text-sm font-semibold text-primary">{done} of {c.items.length}</span>
       </div>
-      <p className="mt-1 text-sm text-muted">Pending: guests can find you and send inquiries, but online booking starts once all of these are done.</p>
+      <p className="mt-1 text-sm text-muted">{c.verified
+        ? "Guests see the blue badge. Finish these so guests can book everything and you get paid."
+        : "Pending: guests can find you and send inquiries. The blue Verified badge and online booking start once your papers are on file and current."}</p>
       <ul className="mt-3 space-y-1">
         {c.items.map((i) => {
           const body = (

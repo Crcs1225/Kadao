@@ -62,7 +62,7 @@ export function ListingInquiryForm({ kind, listingId, name, className = "" }: {
         <CheckCircle2 size={22} className="shrink-0 text-success" aria-hidden />
         <div>
           <p className="font-bold">Sent. Expect {name} to message or call you.</p>
-          <p className="mt-1 text-sm">Kadao passed your details to them. Keep your phone near you.</p>
+          <p className="mt-1 text-sm">Kadao will pass your details to them. Keep your phone near you.</p>
         </div>
       </div>
     );

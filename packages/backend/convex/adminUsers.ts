@@ -17,6 +17,7 @@ import { requireInTown } from "./lib/town";
 import { emailBody, emailEnabled, sendCountedEmail } from "./lib/emailBudget";
 import { inviteBusiness, inviteEmail } from "./lib/inviteBusiness";
 import { leadFollowsInvite } from "./lib/leadInvites";
+import { refreshTrustedOf } from "./lib/trust";
 
 const access = v.union(v.literal("active"), v.literal("suspended"), v.literal("unlinked"));
 const account = v.object({
@@ -168,6 +169,7 @@ export const update = mutation({
         }
       }
       await ctx.db.patch("profiles", target._id, { suspended: args.suspended });
+      await refreshTrustedOf(ctx, { ...target, suspended: args.suspended });
       await audit(ctx, {
         tenantId: actor.tenantId, actorId: actor._id, action: args.suspended ? "user.suspend" : "user.reactivate",
         entity: "profiles", entityId: target._id,
@@ -267,7 +269,7 @@ export const finishInvite = internalMutation({
       const mail = emailBody(subject, paragraphs, { label: "Accept the invite", url: inviteUrl });
       await sendCountedEmail(ctx, { kind: "invite", to: invite.email, subject, ...mail, inviteId });
     }
-    await leadFollowsInvite(ctx, invite.leadId, "sent");
+    await leadFollowsInvite(ctx, invite.leadId, "sent", inviteId);
     await audit(ctx, { tenantId: invite.tenantId, actorId: invite.actorId, action: "user.invite_sent", entity: "accountInvites", entityId: inviteId, detail: invite.role });
     return true;
   },
@@ -289,7 +291,7 @@ export const redactExpiredInvite = internalMutation({
         }
       }
       await ctx.db.patch("accountInvites", inviteId, { email: undefined });
-      if (invite.status === "pending" || invite.status === "delivery_unknown") await leadFollowsInvite(ctx, invite.leadId, "expired");
+      if (invite.status === "pending" || invite.status === "delivery_unknown") await leadFollowsInvite(ctx, invite.leadId, "expired", inviteId);
     }
     return null;
   },
