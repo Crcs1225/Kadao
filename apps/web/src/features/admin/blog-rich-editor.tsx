@@ -80,7 +80,7 @@ export function BlogRichEditor({ body, onChange, savedImages }: { body: string; 
   }
 
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <span className="text-sm font-semibold text-ink">Text</span>
       <div className="overflow-hidden rounded-input border border-line bg-white focus-within:border-primary">
         {editor ? <Toolbar editor={editor} onPhoto={() => picker.current?.click()} uploading={uploading} photosFull={photoCount >= BLOG_LIMITS.images} /> : null}

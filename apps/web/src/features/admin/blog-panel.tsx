@@ -123,7 +123,7 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-5 rounded-[2rem] bg-white p-5 shadow-soft sm:p-8">
+    <form onSubmit={onSubmit} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 rounded-[2rem] bg-white p-5 shadow-soft sm:p-8">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="flex-1 text-xl font-extrabold text-ink">{post ? "Edit post" : "New post"}</h2>
         {post ? <Pill tone={published ? "success" : "neutral"}>{published ? "Published" : "Draft"}</Pill> : null}
@@ -139,7 +139,7 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
         <Textarea value={excerpt} onChange={(e) => setExcerpt(e.target.value)} maxLength={BLOG_LIMITS.excerpt} className="h-20 py-2" />
       </label>
       <BlogRichEditor body={body} onChange={setBody} savedImages={post?.images ?? []} />
-      <fieldset className="grid gap-2">
+      <fieldset className="grid min-w-0 gap-2">
         <legend className="text-sm font-semibold text-ink">Tags <span className="font-normal text-muted">(up to {BLOG_LIMITS.tags})</span></legend>
         <div className="flex flex-wrap gap-2">
           {tagChoices.map((t) => (
@@ -147,8 +147,8 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
               className={`min-h-9 rounded-full border px-3 text-sm font-bold ${tags.includes(t) ? "border-primary bg-primary text-white" : "border-line bg-white text-ink"}`}>{t}</button>
           ))}
         </div>
-        <div className="flex max-w-sm gap-2">
-          <Input aria-label="New tag" value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="Add a tag" maxLength={BLOG_LIMITS.tag} />
+        <div className="flex w-full max-w-sm gap-2">
+          <Input aria-label="New tag" className="min-w-0 flex-1" value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="Add a tag" maxLength={BLOG_LIMITS.tag} />
           <Button type="button" variant="outline" onClick={() => {
             const typed = newTag.trim().replace(/\s+/g, " ");
             const t = typed && (tagChoices.find((c) => c.toLowerCase() === typed.toLowerCase()) ?? typed.charAt(0).toUpperCase() + typed.slice(1));
@@ -160,22 +160,22 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
       <label className="flex items-center gap-3 text-sm font-semibold text-ink">
         <Checkbox checked={featured} onCheckedChange={(v) => setFeatured(v === true)} /> Featured (shown first on the blog; the newest 3 featured posts appear)
       </label>
-      <div className="grid gap-2">
+      <div className="grid min-w-0 gap-2">
         <span className="text-sm font-semibold text-ink">Cover photo <span className="font-normal text-muted">(JPG, PNG or WebP, up to 5 MB; use your own photo or one you may use)</span></span>
         {coverPreview || (post?.coverUrl && !removeCover)
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={coverPreview ?? post!.coverUrl!} alt={coverAlt} className="aspect-[16/9] w-full max-w-md rounded-2xl object-cover" /> : null}
-        <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Cover photo" onChange={(e) => { setCover(e.target.files?.[0] ?? null); setRemoveCover(false); }} className="text-sm" />
+        <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Cover photo" className="w-full min-w-0 max-w-full text-sm" onChange={(e) => { setCover(e.target.files?.[0] ?? null); setRemoveCover(false); }}/>
         {post?.coverUrl && !cover ? <label className="flex items-center gap-2 text-sm"><Checkbox checked={removeCover} onCheckedChange={(v) => setRemoveCover(v === true)} /> Remove the cover photo</label> : null}
         <label className={label}>Describe the photo <span className="font-normal text-muted">(for screen readers)</span><Input value={coverAlt} onChange={(e) => setCoverAlt(e.target.value)} maxLength={BLOG_LIMITS.coverAlt} /></label>
       </div>
-      <fieldset className="grid gap-2">
+      <fieldset className="grid min-w-0 gap-2">
         <legend className="text-sm font-semibold text-ink">Sources <span className="font-normal text-muted">(where the facts come from; https links)</span></legend>
         {sources.map((s, i) => (
           <div key={i} className="flex flex-wrap gap-2">
-            <Input aria-label={`Source ${i + 1} name`} value={s.label} placeholder="Wikipedia: Cape Bolinao Lighthouse" className="min-w-48 flex-1"
+            <Input aria-label={`Source ${i + 1} name`} value={s.label} placeholder="Wikipedia: Cape Bolinao Lighthouse" className="min-w-0 flex-1 basis-48"
               onChange={(e) => setSources((all) => all.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-            <Input aria-label={`Source ${i + 1} link`} value={s.url} placeholder="https://…" className="min-w-48 flex-1"
+            <Input aria-label={`Source ${i + 1} link`} value={s.url} placeholder="https://…" className="min-w-0 flex-1 basis-48"
               onChange={(e) => setSources((all) => all.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
             <Button type="button" variant="outline" aria-label={`Remove source ${i + 1}`} onClick={() => setSources((all) => all.filter((_, j) => j !== i))}><Trash2 size={16} aria-hidden /></Button>
           </div>
