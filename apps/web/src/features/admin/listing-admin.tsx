@@ -2,11 +2,13 @@
 
 import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
-import { Plus } from "lucide-react";
-import { useState } from "react";
+import { MoreHorizontal, Plus } from "lucide-react";
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Choice, Choices } from "@/components/ui/choices";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { Input } from "@/components/ui/input";
@@ -178,11 +180,57 @@ function ListingDialog({ kind, id, initial, onClose }: { kind: ListingKind; id?:
   );
 }
 
+/** One extra action in a listing's menu: a link, or something the page opens. */
+export type ListingMenuItem = { label: string; href?: string; onSelect?: () => void };
+
+/** One listing in an admin list: name and badges, one line of details, a few labelled facts, actions on the right. */
+export function ListingCard({ title, badges, meta, facts, footer, actions }: {
+  title: string;
+  badges?: ReactNode;
+  meta?: ReactNode;
+  facts: { label: string; value: ReactNode }[];
+  footer?: ReactNode;
+  actions: ReactNode;
+}) {
+  return (
+    <li className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:px-8">
+      <div className="min-w-0 space-y-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="min-w-0 break-words font-bold text-ink">{title}</h3>
+            {badges}
+          </div>
+          {meta ? <p className="break-words text-xs text-muted">{meta}</p> : null}
+        </div>
+        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
+          {facts.map((f) => (
+            <div key={f.label} className="min-w-0">
+              <dt className="text-xs font-semibold tracking-wide text-muted uppercase">{f.label}</dt>
+              <dd className="mt-0.5 min-w-0 break-words text-ink">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {footer}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div>
+    </li>
+  );
+}
+
+/** Who owns the listing, for the Owner fact. */
+export function OwnerFact({ owner }: { owner: ListingOwner }) {
+  return owner
+    ? <><span className="block font-semibold">{owner.name}</span><span className="block text-xs text-muted">{owner.username}</span></>
+    : <span className="text-muted">None yet</span>;
+}
+
 /**
- * A listing's owner and staff actions: link or change the owner's account (admins), and for the super admin edit,
- * invite an owner, take the owner off (free listing again) or delete a free listing.
+ * A listing's staff actions: the owner (link, change, invite, remove) as a button, and a menu with the page's own
+ * items, then Edit and Delete for the super admin.
  */
-export function ListingActions({ kind, id, name, owner, fields }: { kind: ListingKind; id: string; name: string; owner: ListingOwner; fields: ListingFields }) {
+export function ListingActions({ kind, id, name, owner, fields, items = [] }: {
+  kind: ListingKind; id: string; name: string; owner: ListingOwner; fields: ListingFields; items?: ListingMenuItem[];
+}) {
   const superAdmin = useIsSuperAdmin();
   const remove = useMutation(api.listingAdmin.remove);
   const confirm = useConfirm();
@@ -193,18 +241,29 @@ export function ListingActions({ kind, id, name, owner, fields }: { kind: Listin
     const ok = await confirm({ title: `Delete ${name}?`, body: "It disappears from Kadao. Its visits and inquiries stay in the reports as a removed listing.", confirmLabel: "Delete", danger: true });
     if (ok) await run(() => remove({ kind, id }));
   };
+  const hasMenu = items.length > 0 || superAdmin;
 
   return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="outline" onClick={() => setDialog("owner")}>{owner ? "Owner" : "Add owner"}</Button>
-        {superAdmin ? <Button type="button" size="sm" variant="outline" onClick={() => setDialog("edit")}>Edit</Button> : null}
-        {superAdmin && !owner ? <Button type="button" size="sm" variant="outline" className="text-danger" disabled={pending} onClick={() => void deleteListing()}>Delete</Button> : null}
-      </div>
-      {error ? <p role="alert" className="text-xs text-danger">{error}</p> : null}
+    <>
+      <Button type="button" size="sm" variant={owner ? "outline" : "soft"} onClick={() => setDialog("owner")}>{owner ? "Owner" : "Add owner"}</Button>
+      {hasMenu ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-label={`More actions for ${name}`} className="grid size-9 place-items-center rounded-input border border-line text-muted hover:bg-slate-50">
+            <MoreHorizontal size={18} aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            {items.map((item) => item.href
+              ? <DropdownMenuItem key={item.label} asChild><Link href={item.href}>{item.label}</Link></DropdownMenuItem>
+              : <DropdownMenuItem key={item.label} onSelect={item.onSelect}>{item.label}</DropdownMenuItem>)}
+            {superAdmin ? <DropdownMenuItem onSelect={() => setDialog("edit")}>Edit details</DropdownMenuItem> : null}
+            {superAdmin && !owner ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" disabled={pending} onSelect={() => void deleteListing()}>Delete listing</DropdownMenuItem></> : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      {error ? <p role="alert" className="w-full text-xs text-danger sm:text-right">{error}</p> : null}
       {dialog === "edit" ? <ListingDialog kind={kind} id={id} initial={fields} onClose={() => setDialog(null)} /> : null}
       {dialog === "owner" ? <OwnerDialog kind={kind} id={id} name={name} owner={owner} superAdmin={superAdmin} onClose={() => setDialog(null)} /> : null}
-    </div>
+    </>
   );
 }
 
