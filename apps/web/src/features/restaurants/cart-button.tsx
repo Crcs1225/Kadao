@@ -6,6 +6,7 @@ import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 import { TENANT } from "@/features/site/site-parts";
@@ -37,7 +38,7 @@ export function CartButton({ hideWhenEmpty = false, checkoutBase = "/dashboard/r
         <div className="flex h-full flex-col">
           <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
             <SheetTitle id="cart-title" className="inline-flex items-center gap-2 text-xl font-extrabold text-ink"><ShoppingBag size={20} className="text-primary" aria-hidden /> Your cart</SheetTitle>
-            <button type="button" aria-label="Close cart" className="grid size-11 place-items-center rounded-full hover:bg-cream" onClick={() => setOpen(false)}><X size={20} aria-hidden /></button>
+            <Button type="button" aria-label="Close cart" variant="ghost" size="icon" className="rounded-full" onClick={() => setOpen(false)}><X size={20} aria-hidden /></Button>
           </header>
           {cart && count ? <CartBody restaurantId={cart.restaurantId} restaurantName={cart.restaurantName} checkoutBase={checkoutBase} onNavigate={() => setOpen(false)} /> : (
             <div className="grid flex-1 place-items-center p-8 text-center">
@@ -71,7 +72,7 @@ function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { 
     return (
       <div className="space-y-3 p-5">
         <p className="text-sm text-ink">{restaurantName} is no longer taking orders.</p>
-        <button type="button" className="min-h-11 rounded-full border border-line px-4 font-bold text-ink" onClick={clear}>Clear cart</button>
+        <Button type="button" variant="outline" className="rounded-full font-bold" onClick={clear}>Clear cart</Button>
       </div>
     );
   }
@@ -105,7 +106,7 @@ function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { 
             </li>
           ))}
         </ul>
-        <button type="button" className="mt-3 text-sm font-semibold text-danger underline" onClick={async () => { if (await confirm({ title: "Remove every dish from your cart?", confirmLabel: "Clear cart", danger: true })) clear(); }}>Clear cart</button>
+        <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 mt-3 text-sm text-danger" onClick={async () => { if (await confirm({ title: "Remove every dish from your cart?", confirmLabel: "Clear cart", danger: true })) clear(); }}>Clear cart</Button>
       </div>
       <footer className="shrink-0 space-y-3 border-t border-line px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <p className="flex justify-between text-base font-bold text-ink"><span>Subtotal</span><span className="tabular-nums">{pesoExact(subtotal)}</span></p>

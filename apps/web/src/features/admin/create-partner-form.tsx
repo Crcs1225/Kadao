@@ -5,6 +5,8 @@ import { checkPartnerForm, PARTNER_FORMS, PARTNER_KINDS, type PartnerKind } from
 import { useMutation } from "convex/react";
 import { useState } from "react";
 
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, field } from "@/components/ui/console-ui";
 import { PartnerFields, startValues } from "@/features/partners/partner-fields";
 import { manilaToday } from "@/lib/format";
@@ -12,7 +14,6 @@ import { manilaToday } from "@/lib/format";
 import { AdminDialog } from "./admin-dialog";
 import { useAction } from "./use-action";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
 
 /** For someone who came in person: their account, role and details in one step. */
@@ -62,13 +63,13 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       }}>
         <p className="text-sm text-muted">Use this when the person is with you. They are approved at once. Give them the sign-in details privately and ask them to change the password.</p>
         <label className="block text-sm font-semibold">Kind of partner
-          <NativeSelect wrapperClassName="mt-1" value={kind} onChange={(e) => choose(e.target.value as PartnerKind)}>{PARTNER_KINDS.map((k) => <option key={k} value={k}>{PARTNER_FORMS[k].title}</option>)}</NativeSelect>
+          <Select value={kind} onValueChange={(v) => choose(v as PartnerKind)}><SelectTrigger className="mt-1 "><SelectValue /></SelectTrigger><SelectContent>{PARTNER_KINDS.map((k) => <SelectItem key={k} value={k}>{PARTNER_FORMS[k].title}</SelectItem>)}</SelectContent></Select>
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm font-semibold">Full name<input {...text("name")} maxLength={80} /></label>
-          <label className="grid gap-1 text-sm font-semibold">Mobile number<input {...text("phone")} type="tel" maxLength={20} placeholder="0917 123 4567" /></label>
-          <label className="grid gap-1 text-sm font-semibold">Username<input {...text("username")} pattern="[A-Za-z0-9_]{3,32}" /><span className="text-xs font-normal text-muted">3–32 letters, numbers or underscores.</span></label>
-          <label className="grid gap-1 text-sm font-semibold">Starter password<input {...text("password")} type="password" autoComplete="new-password" minLength={12} maxLength={72} /><span className="text-xs font-normal text-muted">12–72 characters.</span></label>
+          <label className="grid gap-1 text-sm font-semibold">Full name<Input {...text("name")} maxLength={80} /></label>
+          <label className="grid gap-1 text-sm font-semibold">Mobile number<Input {...text("phone")} type="tel" maxLength={20} placeholder="0917 123 4567" /></label>
+          <label className="grid gap-1 text-sm font-semibold">Username<Input {...text("username")} pattern="[A-Za-z0-9_]{3,32}" /><span className="text-xs font-normal text-muted">3–32 letters, numbers or underscores.</span></label>
+          <label className="grid gap-1 text-sm font-semibold">Starter password<Input {...text("password")} type="password" autoComplete="new-password" minLength={12} maxLength={72} /><span className="text-xs font-normal text-muted">12–72 characters.</span></label>
         </div>
         <PartnerFields kind={kind} values={values} problems={tried ? check.problems : {}} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
         <label className="flex items-start gap-2 text-sm">

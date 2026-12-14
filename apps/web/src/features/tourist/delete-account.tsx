@@ -6,6 +6,7 @@ import { Download, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { WithSignOut } from "@/features/auth/sign-out-button";
 import { errorText, messageForCode } from "@/lib/errors";
@@ -63,14 +64,14 @@ function DeleteAccountCard({ signOut }: { signOut: () => Promise<unknown> }) {
           </label>
           {error ? <ErrorNote>{error}</ErrorNote> : null}
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={busy || typed.trim() !== "DELETE"} className="min-h-11 rounded-input bg-danger px-4 text-sm font-bold text-white disabled:opacity-50">
+            <Button type="submit" disabled={busy || typed.trim() !== "DELETE"} variant="destructive">
               {busy ? "Deleting…" : "Delete my account"}
-            </button>
-            <button type="button" disabled={busy} className="min-h-11 px-4 text-sm font-semibold text-muted underline" onClick={() => { setOpen(false); setTyped(""); setError(null); }}>Keep my account</button>
+            </Button>
+            <Button type="button" disabled={busy} variant="link" className="h-auto min-h-0 px-0 py-0 min-h-11 px-4 text-sm text-muted" onClick={() => { setOpen(false); setTyped(""); setError(null); }}>Keep my account</Button>
           </div>
         </form>
       ) : (
-        <button type="button" className="min-h-11 rounded-input border border-danger/40 px-4 text-sm font-bold text-danger" onClick={() => setOpen(true)}>Delete account…</button>
+        <Button type="button" variant="outline" className="border-danger/40 font-bold text-danger hover:bg-danger-soft" onClick={() => setOpen(true)}>Delete account…</Button>
       )}
     </Card>
   );
@@ -105,9 +106,9 @@ export function DownloadMyData() {
       <h2 id="my-data-title" className="flex items-center gap-2 font-bold text-ink"><Download size={18} className="text-primary" aria-hidden /> Your data</h2>
       <p className="text-sm text-muted">Download your details, bookings, orders, credit and other records as a file (JSON).</p>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <button type="button" disabled={busy} onClick={() => void download()} className="min-h-11 rounded-input border border-line px-4 text-sm font-bold text-ink disabled:opacity-50">
+      <Button type="button" disabled={busy} onClick={() => void download()} variant="outline" className="font-bold">
         {busy ? "Preparing…" : "Download my data"}
-      </button>
+      </Button>
     </Card>
   );
 }

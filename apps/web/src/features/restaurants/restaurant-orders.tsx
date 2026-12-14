@@ -7,6 +7,7 @@ import type { Id } from "@kadao/backend/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CancelWithReason } from "@/components/ui/cancel-with-reason";
 import { Alert, btn, Pill, Section } from "@/components/ui/console-ui";
 import { fareCentavos } from "@/features/admin/money-input";
@@ -21,7 +22,6 @@ import { RestaurantClaims } from "./restaurant-claims";
 import { ChatToggle } from "@/features/chat/chat-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Choice, Choices } from "@/components/ui/choices";
 
@@ -127,10 +127,9 @@ function OrderCard({ o }: { o: Order }) {
         ) : null}
         {o.next === "out_for_delivery" ? (
           <span className="flex w-full flex-wrap items-center gap-2">
-            <NativeSelect wrapperClassName="w-auto min-w-48" value={riderId} onChange={(e) => setRiderId(e.target.value)} aria-label="Rider for this delivery">
-              <option value="">Choose a rider…</option>
-              {riders.filter((r) => r.active).map((r) => <option key={r._id} value={r._id}>{r.name} · {r.plate}</option>)}
-            </NativeSelect>
+            <Select value={riderId} onValueChange={(v) => setRiderId(v)}><SelectTrigger aria-label="Rider for this delivery" className="w-auto min-w-48 "><SelectValue placeholder="Choose a rider…" /></SelectTrigger><SelectContent>
+              {riders.filter((r) => r.active).map((r) => <SelectItem key={r._id} value={r._id}>{r.name} · {r.plate}</SelectItem>)}
+            </SelectContent></Select>
             <Button type="button" disabled={pending || !riderId} onClick={() => void run(() => advance({ orderId: o._id, riderId: riderId as Id<"restaurantRiders"> }))}>Send out for delivery</Button>
           </span>
         ) : o.next === "cooking" && !canStartCooking(visit, now, cookWindowMs) ? (

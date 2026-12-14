@@ -4,11 +4,11 @@ import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Pill, Section, TableScroll } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { downloadText, toCsv } from "@/lib/csv";
 import { manilaToday, pesoExact } from "@/lib/format";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -49,9 +49,9 @@ export function WeeklyReport() {
       <Section variant="admin" title="Weekly pilot report">
         <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
           <label className="text-sm font-semibold">Week (Monday to Sunday)
-            <NativeSelect wrapperClassName="mt-1" className="h-10" value={weekStart} onChange={(e) => setWeekStart(e.target.value)}>
-              {weeks.map((w) => <option key={w} value={w}>{fmt(w)}</option>)}
-            </NativeSelect>
+            <Select value={weekStart} onValueChange={(v) => setWeekStart(v)}><SelectTrigger className="mt-1 h-10"><SelectValue /></SelectTrigger><SelectContent>
+              {weeks.map((w) => <SelectItem key={w} value={w}>{fmt(w)}</SelectItem>)}
+            </SelectContent></Select>
           </label>
           <span className="flex gap-2">
             <Button type="button" variant="outline" disabled={!r} onClick={exportCsv}>Download CSV</Button>

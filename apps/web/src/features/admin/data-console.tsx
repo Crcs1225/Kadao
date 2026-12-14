@@ -7,6 +7,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Download, Eye, Lock, Plus, Search, Tab
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Alert, Pill } from "@/components/ui/console-ui";
@@ -140,12 +141,12 @@ function TableBrowser({ tables, table, onTable }: { tables: TableInfo[]; table: 
                 {columns.filter((c) => !masked.has(c)).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
               </SelectContent>
             </Select>
-            <input aria-label="Filter value" className={`${adminControl} min-w-0 flex-1 sm:w-40 sm:flex-none`} placeholder={filterField ? "contains…" : "Choose a field"} disabled={!filterField}
+            <Input aria-label="Filter value" className={`${adminControl} min-w-0 flex-1 sm:w-40 sm:flex-none`} placeholder={filterField ? "contains…" : "Choose a field"} disabled={!filterField}
               value={filterValue} onChange={(e) => { setFilterValue(e.target.value); restart(); }} />
           </div>
           <label className="relative w-full sm:w-64">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input type="search" aria-label={`Search ${table.label}`} placeholder={`Search ${table.label.toLowerCase()}…`} value={search}
+            <Input type="search" aria-label={`Search ${table.label}`} placeholder={`Search ${table.label.toLowerCase()}…`} value={search}
               onChange={(e) => { setSearch(e.target.value); restart(); }} className={adminSearchInput} />
           </label>
         </div>

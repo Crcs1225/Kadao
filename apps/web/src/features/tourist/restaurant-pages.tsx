@@ -24,12 +24,12 @@ import { useNow } from "@/lib/use-now";
 import { TypeBadge } from "./checkout-parts";
 import { OrderClaim } from "./order-claim";
 import { button, card, ErrorNote, PageTitle } from "./tourist-ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { PageLoading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -276,7 +276,7 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date
-          <NativeSelect className="min-h-11 rounded-2xl px-4" value={date} onChange={(e) => setDate(e.target.value)}>{days.map((d) => <option key={d} value={d}>{d}{r.hours?.closedDays.includes(weekdayOf(d)) ? " (closed)" : ""}</option>)}</NativeSelect>
+          <Select value={date} onValueChange={(v) => setDate(v)}><SelectTrigger className="min-h-11 rounded-2xl px-4"><SelectValue /></SelectTrigger><SelectContent>{days.map((d) => <SelectItem key={d} value={d}>{d}{r.hours?.closedDays.includes(weekdayOf(d)) ? " (closed)" : ""}</SelectItem>)}</SelectContent></Select>
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">{timeLabel}<Input type="time" className="min-h-11 rounded-2xl px-4" value={time} onChange={(e) => setTime(e.target.value)} /></label>
         {method === "dine_in" ? <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">People (pax)<Input type="number" min={1} max={30} className="min-h-11 rounded-2xl px-4" value={pax} onChange={(e) => setPax(Number(e.target.value))} /></label> : null}

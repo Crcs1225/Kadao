@@ -7,6 +7,7 @@ import type { FunctionReturnType } from "convex/server";
 import { ImagePlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { useRef, useState } from "react";
 
@@ -24,7 +25,6 @@ import { RestaurantPermitSection } from "./restaurant-permit";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 
@@ -275,9 +275,9 @@ function ItemForm({ item, categories, onDone }: { item: Item | null; categories:
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">Name<Input className="mt-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
         <label className="block text-sm font-semibold">Category
-          <NativeSelect wrapperClassName="mt-1" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-          </NativeSelect>
+          <Select value={category} onValueChange={(v) => setCategory(v)}><SelectTrigger className="mt-1 "><SelectValue /></SelectTrigger><SelectContent>
+            {categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+          </SelectContent></Select>
         </label>
         <label className="block text-sm font-semibold">Price (₱)<Input inputMode="decimal" className="mt-1" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
         <label className="block text-sm font-semibold">Good for (people, optional)<Input inputMode="numeric" className="mt-1" value={serves} onChange={(e) => setServes(e.target.value)} /></label>

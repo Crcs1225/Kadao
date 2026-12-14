@@ -6,12 +6,12 @@ import { useAction as useConvexAction, useMutation, useQuery } from "convex/reac
 import { Award, FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { dashboardCard } from "@/components/ui/dashboard";
-import { NativeSelect } from "@/components/ui/native-select";
 import { useAction } from "@/features/admin/use-action";
 import { UserFacingError } from "@/lib/errors";
 import { manilaToday } from "@/lib/format";
@@ -78,10 +78,9 @@ export function TrustPapersCard() {
         <>
           {error ? <Alert>{error}</Alert> : null}
           <div className="flex flex-wrap items-end gap-2">
-            <NativeSelect aria-label="Paper" value={paper} onChange={(e) => setPaper(e.target.value as ExtraPaper | "")}>
-              <option value="">Choose a paper</option>
-              {data.papers.map((p) => <option key={p.paper} value={p.paper}>{p.label}</option>)}
-            </NativeSelect>
+            <Select value={paper} onValueChange={(v) => setPaper(v as ExtraPaper | "")}><SelectTrigger aria-label="Paper"><SelectValue placeholder="Choose a paper" /></SelectTrigger><SelectContent>
+              {data.papers.map((p) => <SelectItem key={p.paper} value={p.paper}>{p.label}</SelectItem>)}
+            </SelectContent></Select>
             <input ref={input} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
             <Button type="button" variant="outline" className="inline-flex items-center gap-2" onClick={() => input.current?.click()}><FileUp size={16} aria-hidden />{file ? file.name.slice(0, 24) : "Choose file"}</Button>
             <DatePicker aria-label="Expires on" min={today} max={addDays(today, 5 * 365)} value={expiresOn} onChange={(day) => setExpiresOn(day)} className="w-auto" />

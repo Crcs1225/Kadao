@@ -16,11 +16,11 @@ import { manilaToday, pesoExact } from "@/lib/format";
 
 import { RidePlacePicker } from "./ride-place-picker";
 import { card, ErrorNote, FareBreakdown, PageTitle } from "./tourist-ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Loading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 
 const RidePlaceMap = dynamic(() => import("./ride-place-map").then((module) => module.RidePlaceMap), {
   ssr: false,
@@ -239,12 +239,11 @@ export function BookRidePage() {
               {pastDrivers && pastDrivers.length > 0 ? (
                 <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
                   Driver
-                  <NativeSelect className="min-h-11 rounded-2xl px-4" value={requested ? askFor : ""} onChange={(e) => setAskFor(e.target.value)}>
-                    <option value="">Any available driver</option>
+                  <Select value={(requested ? askFor : "") || "none"} onValueChange={(v) => setAskFor(v === "none" ? "" : v)}><SelectTrigger className="min-h-11 rounded-2xl px-4"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Any available driver</SelectItem>
                     {pastDrivers.map((d) => (
-                      <option key={d.driverId} value={d.driverId}>{d.name}, your driver on {new Date(d.lastRideAt).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric" })}</option>
+                      <SelectItem key={d.driverId} value={d.driverId}>{d.name}, your driver on {new Date(d.lastRideAt).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric" })}</SelectItem>
                     ))}
-                  </NativeSelect>
+                  </SelectContent></Select>
                   <span className="text-xs font-semibold text-muted">{requested ? `${requested.name} is asked first. If they can't make it, the next available driver takes your ride.` : "You can ask for a driver you rode with before."}</span>
                 </label>
               ) : null}

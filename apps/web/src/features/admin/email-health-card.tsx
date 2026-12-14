@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -83,7 +84,7 @@ function BudgetForm({ budget, onDone }: { budget: { dailyLimit: number; monthlyL
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map(([key, label]) => (
           <label key={key} className="text-sm font-semibold text-ink">{label}
-            <input className={`${field} mt-1`} inputMode="numeric" value={values[key]} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value.replace(/\D/g, "") }))} />
+            <Input className={`${field} mt-1`} inputMode="numeric" value={values[key]} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value.replace(/\D/g, "") }))} />
           </label>
         ))}
       </div>

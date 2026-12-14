@@ -6,7 +6,8 @@ import { useState, type FormEvent } from "react";
 
 import { errorText } from "@/lib/errors";
 import { manilaDate, manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
@@ -76,16 +77,16 @@ function PayoutAccountForm({ account, holdUntil }: { account: { method: "gcash" 
       {account && !editing ? (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
           <span>{ACCOUNT_LABEL[account.method]} {account.accountNumber} · {account.accountName}</span>
-          <button type="button" className="font-semibold text-primary underline" onClick={() => setEditing(true)}>Change</button>
+          <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 text-primary" onClick={() => setEditing(true)}>Change</Button>
         </div>
       ) : (
         <form onSubmit={(e) => void submit(e)} className="mt-2 grid gap-3 sm:grid-cols-3">
-          <label className="text-xs font-semibold">Method<NativeSelect name="method" className="min-h-11 rounded-2xl px-4" defaultValue={account?.method ?? "gcash"}><option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank account</option></NativeSelect></label>
+          <label className="text-xs font-semibold">Method<Select name="method" defaultValue={account?.method ?? "gcash"}><SelectTrigger className="min-h-11 rounded-2xl px-4"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="gcash">GCash</SelectItem><SelectItem value="maya">Maya</SelectItem><SelectItem value="bank">Bank account</SelectItem></SelectContent></Select></label>
           <label className="text-xs font-semibold">Account name<Input name="accountName" className="min-h-11 rounded-2xl px-4" maxLength={80} autoComplete="name" required /></label>
           <label className="text-xs font-semibold">Account number<Input name="accountNumber" className="min-h-11 rounded-2xl px-4" maxLength={40} inputMode="numeric" autoComplete="off" required /></label>
           <div className="flex gap-2 sm:col-span-3">
-            <button className="rounded-full bg-primary px-5 py-2 text-sm font-bold text-white disabled:opacity-60" disabled={pending}>{pending ? "Saving…" : "Save account"}</button>
-            {account ? <button type="button" className="rounded-full border border-line px-5 py-2 text-sm font-semibold" onClick={() => setEditing(false)}>Cancel</button> : null}
+            <Button className="rounded-full px-5 py-2 text-sm" disabled={pending}>{pending ? "Saving…" : "Save account"}</Button>
+            {account ? <Button type="button" variant="outline" className="rounded-full px-5" onClick={() => setEditing(false)}>Cancel</Button> : null}
           </div>
           {account ? <p className="text-xs text-muted sm:col-span-3">For your safety, pay to a new account waits 48 hours after a change, and Kadao is told.</p> : null}
         </form>

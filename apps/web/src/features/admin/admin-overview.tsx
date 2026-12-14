@@ -73,7 +73,7 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
         <div className="min-w-0 space-y-8 lg:col-span-2">
           <section className={`${dashboardCard} overflow-hidden`}>
             <div className="border-b border-slate-100 px-5 py-5 sm:px-8">
-              <DashboardHeading title="Driver Verification Queue" icon={<UserCheck className="text-primary" />} action={<button type="button" className={action} onClick={() => openSection("Driver Queue")}>View All Queue</button>} />
+              <DashboardHeading title="Driver Verification Queue" icon={<UserCheck className="text-primary" />} action={<Button type="button" variant="ghost" className={action} onClick={() => openSection("Driver Queue")}>View All Queue</Button>} />
             </div>
             <AdminTable label="Driver verification queue" className="min-w-[29rem]">
                 <TableHeader className={adminTableHeader}><TableRow><TableHead scope="col" className="px-5 py-4 sm:px-8">Driver Info</TableHead><TableHead scope="col" className="px-4 py-4">Document Status</TableHead><TableHead scope="col" className="px-4 py-4">License</TableHead><TableHead scope="col" className="w-40 px-4 py-4 text-center">Action</TableHead></TableRow></TableHeader>
@@ -131,15 +131,15 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
                     <h3 className="mt-1 text-sm font-bold">{dispute ? "Fare Overcharge Claim" : report.categoryLabel}</h3>
                     {summary ? <p className="mt-1 break-words text-xs text-muted">{summary}</p> : null}
                     {report.serious ? (
-                      <button type="button" aria-haspopup="dialog" onClick={() => setOpenedReportId(report._id)}
-                        className="mt-3 flex min-h-10 w-full items-center justify-center rounded-xl bg-ink px-4 py-2 text-xs font-bold text-white hover:bg-ink/85">
+                      <Button type="button" aria-haspopup="dialog" onClick={() => setOpenedReportId(report._id)}
+                        className="mt-3 min-h-10 w-full rounded-xl bg-ink text-xs hover:bg-ink/85">
                         Take Action
-                      </button>
+                      </Button>
                     ) : (
-                      <button type="button" aria-haspopup="dialog" onClick={() => setOpenedReportId(report._id)}
-                        className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">
+                      <Button type="button" aria-haspopup="dialog" onClick={() => setOpenedReportId(report._id)}
+                        variant="link" className="mt-3 h-auto min-h-0 gap-1 p-0 text-xs font-bold">
                         View Details <ArrowRight size={14} aria-hidden="true" />
-                      </button>
+                      </Button>
                     )}
                   </article>
                 );
@@ -147,7 +147,7 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
               {!incidents.length ? <p className="text-sm text-muted">{reportPageStatus === "LoadingFirstPage" ? "Loading incident reports…" : reportPageStatus === "Exhausted" ? "No matching open reports." : "No matches in the records checked so far."}</p> : null}
             </div>
             {query && incidents.length < 3 ? <AdminLoadMore status={reportPageStatus} loadMore={loadReports} label="reports" searching /> : null}
-            <button type="button" className="mt-6 w-full rounded-2xl bg-slate-50 py-3 text-sm font-bold text-ink hover:bg-primary-soft" onClick={() => openSection("Incidents")}>View All Incidents</button>
+            <Button type="button" variant="secondary" className="mt-6 w-full rounded-2xl bg-slate-50 font-bold hover:bg-primary-soft" onClick={() => openSection("Incidents")}>View All Incidents</Button>
             {openedReportId ? <ReportDetailDialog reportId={openedReportId} onClose={() => setOpenedReportId(null)} /> : null}
           </section>
 

@@ -8,6 +8,7 @@ import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 
 import { useCart } from "./cart";
+import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export type RestaurantDetail = NonNullable<FunctionReturnType<typeof api.restaurants.get>>;
@@ -35,9 +36,9 @@ function Stepper({ r, dish }: { r: RestaurantDetail; dish: Dish }) {
   };
   if (n === 0) {
     return (
-      <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-bold text-white" onClick={() => change(1)}>
+      <Button type="button" className="min-h-10 gap-1.5 rounded-full px-4 text-sm" onClick={() => change(1)}>
         <Plus size={15} aria-hidden /> Add to cart<span className="sr-only">: {dish.name}</span>
-      </button>
+      </Button>
     );
   }
   return (

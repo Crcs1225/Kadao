@@ -4,9 +4,10 @@ import { api } from "@kadao/backend/api";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 
-import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
+import { card, ErrorNote, input } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaToday } from "@/lib/format";
+import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 
 const BIRTHDAY_PROBLEMS: Record<string, string> = {
@@ -59,9 +60,9 @@ export function OnboardingGate({ birthdaySaved }: { birthdaySaved: boolean }) {
         </label>
       )}
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <button type="submit" className={button.primary} disabled={pending || (!birthdaySaved && !birthday)}>
+      <Button type="submit" size="lg" disabled={pending || (!birthdaySaved && !birthday)}>
         {pending ? "Saving…" : "Continue"}
-      </button>
+      </Button>
     </form>
   );
 }

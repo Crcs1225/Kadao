@@ -6,11 +6,11 @@ import { addDays, RESTAURANT_PAPER_LABEL, type RestaurantPaperKind } from "@kada
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Alert, btn, Pill, Section } from "@/components/ui/console-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { manilaDateTime, manilaToday } from "@/lib/format";
 
 import { useAction } from "./use-action";
@@ -72,9 +72,9 @@ export function RestaurantPaperCell({ restaurantId, permit }: { restaurantId: Id
       <p className="text-xs text-muted">{permit ? `${RESTAURANT_PAPER_LABEL[permit.kind]} · ${valid ? "until" : "expired"} ${permit.expiresOn}` : "No paper on file"}</p>
       {open ? (
         <div className="space-y-2 pt-1">
-          <NativeSelect aria-label="Paper" value={kind} onChange={(e) => setKind(e.target.value as RestaurantPaperKind)}>
-            {KINDS.map((k) => <option key={k} value={k}>{RESTAURANT_PAPER_LABEL[k]}</option>)}
-          </NativeSelect>
+          <Select value={kind} onValueChange={(v) => setKind(v as RestaurantPaperKind)}><SelectTrigger aria-label="Paper"><SelectValue /></SelectTrigger><SelectContent>
+            {KINDS.map((k) => <SelectItem key={k} value={k}>{RESTAURANT_PAPER_LABEL[k]}</SelectItem>)}
+          </SelectContent></Select>
           <DatePicker aria-label="Expires on" min={today} max={addDays(today, 3 * 365)} value={expiresOn} onChange={(day) => setExpiresOn(day)} />
           {error ? <Alert>{error}</Alert> : null}
           <div className="flex flex-wrap gap-2">
@@ -84,7 +84,7 @@ export function RestaurantPaperCell({ restaurantId, permit }: { restaurantId: Id
           </div>
         </div>
       ) : (
-        <button type="button" className="text-xs font-semibold text-primary underline" onClick={() => setOpen(true)}>Record paper seen in person</button>
+        <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 text-xs text-primary" onClick={() => setOpen(true)}>Record paper seen in person</Button>
       )}
     </div>
   );

@@ -61,7 +61,7 @@ function ReportContent({ report, titleId }: { report: AdminReport; titleId: stri
             </div>
           </div>
           <DialogClose asChild>
-            <button type="button" aria-label="Close report" className="grid size-10 place-items-center rounded-full text-muted hover:bg-primary-soft"><X size={19} aria-hidden="true" /></button>
+            <Button type="button" aria-label="Close report" variant="ghost" size="icon" className="rounded-full text-muted"><X size={19} aria-hidden="true" /></Button>
             </DialogClose>
         </header>
 

@@ -6,12 +6,12 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -27,7 +27,7 @@ export function ReportedChats() {
   const reports = usePaginatedQuery(api.chat.reportsPage, { status }, { initialNumItems: 10 });
   return (
     <Section variant="admin" title="Reported chats" count={status === "open" ? reports.results.length : undefined}
-      action={<NativeSelect aria-label="Show" wrapperClassName="w-auto" value={status} onChange={(e) => setStatus(e.target.value as "open" | "closed")}><option value="open">Open</option><option value="closed">Closed</option></NativeSelect>}>
+      action={<Select value={status} onValueChange={(v) => setStatus(v as "open" | "closed")}><SelectTrigger aria-label="Show" className="w-auto "><SelectValue /></SelectTrigger><SelectContent><SelectItem value="open">Open</SelectItem><SelectItem value="closed">Closed</SelectItem></SelectContent></Select>}>
       {reports.status === "LoadingFirstPage" ? <p className="text-sm text-muted">Loading…</p> : reports.results.length === 0 ? <p className="text-sm text-muted">No reported chats.</p> : (
         <ul className="space-y-4">{reports.results.map((r) => <ReportRow key={r._id} r={r} />)}</ul>
       )}

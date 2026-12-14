@@ -6,6 +6,7 @@ import { useMutation } from "convex/react";
 import { CheckCircle2, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -112,7 +113,7 @@ export function ListingInquiryForm({ kind, listingId, name, className = "" }: {
         <Textarea name="message" className="h-24 py-2" maxLength={600} placeholder={kind === "resort" ? "Room type, budget, questions." : "Occasion, food you want, questions."} />
       </label>
       <label className="flex items-start gap-2 text-sm text-ink sm:col-span-2">
-        <input type="checkbox" name="consent" required className="mt-1 size-4 accent-primary" />
+        <Checkbox name="consent" value="on" required className="mt-0.5" />
         <span>Kadao may share these details with {name}.</span>
       </label>
       {/* Left empty by people; a bot that fills in every field is dropped. */}

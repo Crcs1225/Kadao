@@ -3,6 +3,7 @@
 import { checkPassword } from "@kadao/core";
 import { Check, Circle } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
 import { AuthButton, AuthCodeInput, AuthField } from "@/components/ui/auth-controls";
 
 export function useAuthAction() {
@@ -78,15 +79,15 @@ export function VerificationForm({ pending, error, verify, resend, back }: {
       {resent && <p role="status" className="text-sm text-muted">A new code was requested.</p>}
       <AuthButton type="submit" className="w-full" disabled={pending || code.length !== 6}>{pending ? "Please wait…" : "Verify code"}</AuthButton>
       <div className="flex flex-wrap justify-between gap-3 text-sm font-semibold">
-        <button type="button" disabled={pending} className="text-muted underline" onClick={back}>Start over</button>
-        {resend && <button type="button" className="text-blue-800 underline disabled:text-muted" disabled={pending || cooldown} onClick={async () => {
+        <Button type="button" disabled={pending} variant="link" className="h-auto min-h-0 px-0 py-0 text-muted" onClick={back}>Start over</Button>
+        {resend && <Button type="button" variant="link" className="h-auto min-h-0 p-0 font-normal text-blue-800 underline disabled:text-muted" disabled={pending || cooldown} onClick={async () => {
           setResent(false);
           if (await resend()) {
             setCode("");
             setCooldown(true);
             setResent(true);
           }
-        }}>{cooldown ? "Resend available in 30 seconds" : "Resend code"}</button>}
+        }}>{cooldown ? "Resend available in 30 seconds" : "Resend code"}</Button>}
       </div>
     </form>
   );

@@ -11,6 +11,7 @@ import { ErrorNote } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { pesoExact } from "@/lib/format";
+import { Button } from "@/components/ui/button";
 
 type Method = "gcash" | "maya" | "card";
 const METHODS: { id: Method; label: string }[] = [{ id: "gcash", label: "GCash" }, { id: "maya", label: "Maya" }, { id: "card", label: "Card" }];
@@ -58,13 +59,13 @@ export function EventDeposit({ eventId, deposit, bookingFee, depositDue, payment
         ))}
       </div>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <button type="button" disabled={busy} className="min-h-11 rounded-full bg-primary px-5 text-sm font-bold text-white disabled:opacity-60" onClick={() => {
-        setBusy(true);
-        setError(null);
-        pay({ eventId, method })
-          .then((r) => { if (r.status === "failed") setError("The payment did not go through. Try again or use another method."); }, (e: unknown) => setError(errorText(e)))
-          .finally(() => setBusy(false));
-      }}>{busy ? "Paying…" : `Pay ${pesoExact(toPay)}`}</button>
+      <Button type="button" disabled={busy} className="min-h-11 rounded-full px-5 text-sm" onClick={() => {
+ setBusy(true);
+ setError(null);
+ pay({ eventId, method })
+ .then((r) => { if (r.status === "failed") setError("The payment did not go through. Try again or use another method."); }, (e: unknown) => setError(errorText(e)))
+ .finally(() => setBusy(false));
+ }}>{busy ? "Paying…" : `Pay ${pesoExact(toPay)}`}</Button>
       </>}
     </div>
   );

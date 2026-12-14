@@ -7,6 +7,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Check, Clock, ImageUp, QrCode, XCircle } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
+import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { errorText, UserFacingError } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
@@ -159,15 +160,15 @@ function QrPaymentForm({ subject, amount, accounts, account, latest, detailsChan
 
       <label className="block text-sm font-semibold text-ink">
         {account.name} reference number
-        <input value={reference} onChange={(e) => setReference(e.target.value)} inputMode="text" autoComplete="off" maxLength={40} placeholder="e.g. 5012 345 678901"
+        <Input value={reference} onChange={(e) => setReference(e.target.value)} inputMode="text" autoComplete="off" maxLength={40} placeholder="e.g. 5012 345 678901"
           className="mt-1 h-12 w-full rounded-2xl border border-line bg-white px-4 text-base outline-none focus:ring-2 focus:ring-primary/20" />
       </label>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => { setProof(e.target.files?.[0] ?? null); e.target.value = ""; }} />
-        <button type="button" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-white px-4 font-semibold text-ink" onClick={() => fileInput.current?.click()}>
+        <Button type="button" variant="outline" className="min-h-10 gap-2 rounded-full px-4" onClick={() => fileInput.current?.click()}>
           <ImageUp size={16} aria-hidden /> {proof ? proof.name.slice(0, 28) : "Add a screenshot (optional)"}
-        </button>
-        {proof ? <button type="button" className="text-muted underline" onClick={() => setProof(null)}>Remove</button> : null}
+        </Button>
+        {proof ? <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 text-muted" onClick={() => setProof(null)}>Remove</Button> : null}
       </div>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       <QrConfirm title="Submit payment for review?"

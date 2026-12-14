@@ -153,9 +153,9 @@ export function CheckoutPage() {
               <Lock size={16} aria-hidden /> {paymentUnavailable ? "Payment unavailable" : paying ? "Paying…" : toPay === 0 ? "Confirm with credit" : `Pay ${pesoExact(toPay)} ${feeName} ${feeWord}`}
             </Button>}
             {toPay > 0 && demoPaymentsAvailable && !qrMode ? (
-              <button type="button" disabled={paying} onClick={() => void submit(true)} className="min-h-9 text-xs text-faint hover:text-muted">
+              <Button type="button" disabled={paying} onClick={() => void submit(true)} variant="link" className="min-h-9 px-0 text-xs font-normal text-faint hover:text-muted">
                 Demo: simulate a failed payment
-              </button>
+              </Button>
             ) : null}
             <Link href={`/dashboard/bookings/${bookingId}`} className="py-2 text-sm font-bold text-danger">Back to booking</Link>
           </div>

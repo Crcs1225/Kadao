@@ -335,9 +335,9 @@ function ReviewRow({ r }: { r: Dashboard["reviews"][number] }) {
           </Button>
         </div>
       ) : (
-        <button type="button" onClick={() => setOpen(true)} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary">
+        <Button type="button" onClick={() => setOpen(true)} variant="link" className="mt-2 min-h-11 gap-1 px-0">
           <MessageSquareReply size={14} aria-hidden /> Reply to review
-        </button>
+        </Button>
       )}
     </li>
   );

@@ -5,6 +5,7 @@ import { useConvex, usePaginatedQuery, useQuery } from "convex/react";
 import { Download, History, Search } from "lucide-react";
 import { useState } from "react";
 
+import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
@@ -128,7 +129,7 @@ export function ActivityLog() {
           </Choices>
           <label className="relative w-full sm:w-72">
             <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input type="search" aria-label="Search activity" placeholder="Search activity…" value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
+            <Input type="search" aria-label="Search activity" placeholder="Search activity…" value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
           </label>
         </div>
 
@@ -148,9 +149,9 @@ export function ActivityLog() {
             To <DatePicker aria-label="To date" className={`${adminControl} min-w-0 flex-1`} value={toDay} onChange={(day) => setToDay(day)} />
           </label>
           {narrowed ? (
-            <button type="button" className="min-h-10 px-2 text-sm font-semibold text-primary underline" onClick={() => { setActor(""); setFromDay(""); setToDay(""); }}>
+            <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 min-h-10 px-2 text-sm text-primary" onClick={() => { setActor(""); setFromDay(""); setToDay(""); }}>
               Clear
-            </button>
+            </Button>
           ) : null}
         </div>
         {rangeInvalid ? <Alert>The start date must be before the end date.</Alert> : null}

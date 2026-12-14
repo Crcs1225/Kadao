@@ -3,6 +3,8 @@
 import { api } from "@kadao/backend/api";
 import { usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { TrustedBadge } from "@/components/ui/trusted-badge";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
 import { Bike, Clock3, MapPin, PartyPopper, Search, ShoppingBag, UtensilsCrossed, Utensils } from "lucide-react";
@@ -62,7 +64,7 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
         <label className="relative block">
           <span className="sr-only">Search restaurants</span>
           <Search size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, cuisine or dish (e.g. seafood, desserts)"
+          <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, cuisine or dish (e.g. seafood, desserts)"
             className="h-12 w-full rounded-full border border-line bg-cream pr-4 pl-11 text-base text-ink outline-none focus:border-primary" />
         </label>
         <Choices value={String(service)} className="flex flex-wrap items-center gap-2" aria-label="Service">
@@ -90,7 +92,7 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
           {shown.length === 0 && status === "Exhausted" ? (
             <div className="rounded-[2rem] border border-dashed border-line bg-white p-8 text-center">
               <p className="font-bold text-ink">No restaurant matches.</p>
-              <button type="button" className="mt-3 text-sm font-semibold text-primary underline" onClick={() => { setQ(""); setService("all"); setMethod("any"); }}>Clear search and filters</button>
+              <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 mt-3 text-sm text-primary" onClick={() => { setQ(""); setService("all"); setMethod("any"); }}>Clear search and filters</Button>
             </div>
           ) : (
             <ul className="grid gap-5 md:grid-cols-2">

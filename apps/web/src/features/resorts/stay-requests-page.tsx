@@ -12,12 +12,12 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { selectedPhotos } from "./stay-photos";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 export function StayRequestsPage() {
@@ -134,10 +134,9 @@ function StayReviewForm({ stayId }: { stayId: Id<"resortBookings"> }) {
       <CollapsibleTrigger className="block w-full text-left cursor-pointer font-bold">Write a review</CollapsibleTrigger>
       <CollapsibleContent><form className="mt-3 space-y-3" onSubmit={(event) => void submit(event)}>
         <p className="text-sm text-muted">Reviews go through moderation before publication. Critical feedback is welcome.</p>
-        <label className="block text-sm font-bold">Rating<NativeSelect name="rating" className="min-h-11 rounded-2xl px-4" required defaultValue="">
-          <option value="" disabled>Choose a rating</option>
-          {[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} out of 5</option>)}
-        </NativeSelect></label>
+        <label className="block text-sm font-bold">Rating<Select name="rating" required defaultValue=""><SelectTrigger className="min-h-11 rounded-2xl px-4"><SelectValue placeholder="Choose a rating" /></SelectTrigger><SelectContent>
+          {[5, 4, 3, 2, 1].map((rating) => <SelectItem key={rating} value={String(rating)}>{rating} out of 5</SelectItem>)}
+        </SelectContent></Select></label>
         <label className="block text-sm font-bold">Your review<Textarea name="comment" className={`min-h-11 rounded-2xl px-4 py-2`} rows={4} required maxLength={2_000} /></label>
         <label className="block text-sm font-bold">Photos (optional, up to 3, max 900 KB each)
           <input name="photos" className="block w-full text-sm" type="file" accept="image/jpeg,image/png,image/webp" multiple />

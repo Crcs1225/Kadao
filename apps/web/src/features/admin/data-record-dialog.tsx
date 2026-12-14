@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert } from "@/components/ui/console-ui";
 import { DialogClose } from "@/components/ui/dialog";
 import { Modal as KadaoModal } from "@/components/ui/modal";
@@ -16,7 +17,6 @@ import { manilaDateTime, peso } from "@/lib/format";
 import { fareCentavos } from "./money-input";
 import { useAction } from "./use-action";
 import { Loading } from "@/components/ui/loading";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -88,12 +88,11 @@ function fromForm(f: FieldInfo, raw: string | boolean): unknown {
 function RefSelect({ f, value, onChange }: { f: FieldInfo; value: string; onChange: (v: string) => void }) {
   const options = useQuery(api.data.browse, { table: f.ref!, page: 0, pageSize: 500, sort: { field: "name", dir: "asc" } });
   return (
-    <NativeSelect value={value} onChange={(e) => onChange(e.target.value)} required>
-      <option value="">{options ? `Choose ${f.label.toLowerCase()}…` : "Loading…"}</option>
+    <Select value={value} onValueChange={(v) => onChange(v)} required><SelectTrigger><SelectValue placeholder={options ? `Choose ${f.label.toLowerCase()}…` : "Loading…"} /></SelectTrigger><SelectContent>
       {options?.rows.map((r) => (
-        <option key={r._id} value={r._id}>{String(r.name)}{typeof r.username === "string" ? ` (${r.username})` : ""}</option>
+        <SelectItem key={r._id} value={r._id}>{String(r.name)}{typeof r.username === "string" ? ` (${r.username})` : ""}</SelectItem>
       ))}
-    </NativeSelect>
+    </SelectContent></Select>
   );
 }
 
@@ -108,10 +107,9 @@ function FieldInput({ f, value, onChange }: { f: FieldInfo; value: string | bool
       return <Textarea className="h-28 py-2" value={s} onChange={(e) => onChange(e.target.value)} placeholder="One per line" />;
     case "enum":
       return (
-        <NativeSelect value={s} onChange={(e) => onChange(e.target.value)}>
-          <option value="">Choose…</option>
-          {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
-        </NativeSelect>
+        <Select value={s} onValueChange={(v) => onChange(v)}><SelectTrigger><SelectValue placeholder="Choose…" /></SelectTrigger><SelectContent>
+          {f.options?.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+        </SelectContent></Select>
       );
     case "time":
       return <Input type="time" value={s} onChange={(e) => onChange(e.target.value)} />;

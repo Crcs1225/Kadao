@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- Convex storage links and local file previews, which next/image cannot optimize (same as the menu photos). */
 import { toast } from "sonner";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { dialogActions } from "@/components/ui/dialog-styles";
 
@@ -23,7 +24,6 @@ import { stayTypes } from "./stay-directory";
 import { selectedPhotos } from "./stay-photos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Modal, type ModalHandle } from "@/components/ui/modal";
@@ -101,10 +101,10 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
             <div className="rounded-2xl bg-slate-50 p-4"><p className="text-xs font-bold uppercase tracking-wider text-muted">About the property</p><p className="mt-2 whitespace-pre-wrap text-sm text-ink">{resort.description || "Add a description to introduce your property to guests."}</p></div>
           </div>
           <Modal title="" ref={listingDialog} labelledBy="listing-dialog-title" className="max-w-xl">
-            <div className="mb-6 flex items-center justify-between"><h2 id="listing-dialog-title" className="text-xl font-bold">Edit property profile</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => listingDialog.current?.close()}><X size={20} aria-hidden /></button></div>
+            <div className="mb-6 flex items-center justify-between"><h2 id="listing-dialog-title" className="text-xl font-bold">Edit property profile</h2><Button type="button" aria-label="Close" variant="ghost" size="icon" onClick={() => listingDialog.current?.close()}><X size={20} aria-hidden /></Button></div>
             <OwnerForm label="Save listing" onSuccess={() => listingDialog.current?.close()} onCancel={() => listingDialog.current?.close()} save={(data) => saveListing({ stayType: value(data, "type") as keyof typeof stayTypes, name: value(data, "name"), description: value(data, "description") })}>
               <label className="block text-sm font-bold">Name<Input name="name" defaultValue={resort.name} className="mt-1" maxLength={120} required /></label>
-              <label className="block text-sm font-bold">Property type<NativeSelect name="type" defaultValue={resort.stayType} wrapperClassName="mt-1">{Object.entries(stayTypes).map(([type, title]) => <option key={type} value={type}>{title}</option>)}</NativeSelect></label>
+              <label className="block text-sm font-bold">Property type<Select name="type" defaultValue={resort.stayType}><SelectTrigger className="mt-1 "><SelectValue /></SelectTrigger><SelectContent>{Object.entries(stayTypes).map(([type, title]) => <SelectItem key={type} value={type}>{title}</SelectItem>)}</SelectContent></Select></label>
               <label className="block text-sm font-bold">Description<Textarea name="description" defaultValue={resort.description} className="mt-1 min-h-28 py-2" maxLength={2000} /></label>
             </OwnerForm>
           </Modal>
@@ -114,13 +114,13 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
           <p className="mt-4 text-sm text-muted">Add property photos and choose a profile image guests will see.</p>
           {resort.gallery?.length > 0 && <div className="mt-4 flex gap-2 overflow-x-auto">{resort.gallery.slice(0, 4).map((photo) => <img loading="lazy" decoding="async" key={photo.id} src={photo.url} alt="Property" className="size-20 shrink-0 rounded-xl object-cover" />)}</div>}
           <Modal title="" ref={galleryDialog} labelledBy="gallery-dialog-title" onClose={() => { setPendingPhotos([]); setProfileError(""); }} className="max-w-2xl">
-            <div className="mb-6 flex items-center justify-between"><h2 id="gallery-dialog-title" className="text-xl font-bold">Manage property photos</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => galleryDialog.current?.close()}><X size={20} aria-hidden /></button></div>
+            <div className="mb-6 flex items-center justify-between"><h2 id="gallery-dialog-title" className="text-xl font-bold">Manage property photos</h2><Button type="button" aria-label="Close" variant="ghost" size="icon" onClick={() => galleryDialog.current?.close()}><X size={20} aria-hidden /></Button></div>
             <p className="text-sm text-muted">Select a saved photo as your business profile image. The first gallery photo is your cover.</p>
             {profileError && <Alert>{profileError}</Alert>}
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {(resort.gallery ?? []).map((photo) => <div key={photo.id} className="overflow-hidden rounded-2xl border border-line bg-slate-50">
                 <img loading="lazy" decoding="async" src={photo.url} alt="Property gallery" className="aspect-square w-full object-cover" />
-                <div className="p-2">{resort.profilePhotoId === photo.id ? <Badge className="bg-success-soft text-success">Profile photo</Badge> : <button type="button" disabled={profilePending} className="min-h-10 text-xs font-bold text-primary disabled:opacity-50" onClick={() => { setProfileError(""); setProfilePending(true); void setProfilePhoto({ photoId: photo.id }).catch((failure) => setProfileError(errorText(failure))).finally(() => setProfilePending(false)); }}>Use as profile photo</button>}</div>
+                <div className="p-2">{resort.profilePhotoId === photo.id ? <Badge className="bg-success-soft text-success">Profile photo</Badge> : <Button type="button" disabled={profilePending} variant="link" className="min-h-10 px-0 text-xs font-bold" onClick={() => { setProfileError(""); setProfilePending(true); void setProfilePhoto({ photoId: photo.id }).catch((failure) => setProfileError(errorText(failure))).finally(() => setProfilePending(false)); }}>Use as profile photo</Button>}</div>
               </div>)}
             </div>
             <div className="mt-6 border-t border-line pt-5">
@@ -151,7 +151,7 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
         <Modal title="" ref={roomDialog} onClose={() => setEditingRoom(null)} labelledBy="room-dialog-title" className="max-w-2xl">
           <div className="mb-6 flex items-center justify-between gap-4">
             <h2 id="room-dialog-title" className="text-xl font-bold">{editingRoom ? "Edit room type" : "Add room type"}</h2>
-            <button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => roomDialog.current?.close()}><X size={20} aria-hidden /></button>
+            <Button type="button" aria-label="Close" variant="ghost" size="icon" onClick={() => roomDialog.current?.close()}><X size={20} aria-hidden /></Button>
           </div>
           <RoomEditor key={editingRoom?._id ?? "new"} room={editingRoom ?? undefined} onDone={() => roomDialog.current?.close()} />
         </Modal>
@@ -175,18 +175,18 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
           </Table>
         </TableScroll> : <p className="rounded-2xl bg-slate-50 p-5 text-sm text-muted">No promotions yet.</p>}
         <Modal title="" ref={promotionDialog} labelledBy="promotion-dialog-title" className="max-w-xl">
-          <div className="mb-6 flex items-center justify-between gap-4"><h2 id="promotion-dialog-title" className="text-xl font-bold">New promotion</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => promotionDialog.current?.close()}><X size={20} aria-hidden /></button></div>
+          <div className="mb-6 flex items-center justify-between gap-4"><h2 id="promotion-dialog-title" className="text-xl font-bold">New promotion</h2><Button type="button" aria-label="Close" variant="ghost" size="icon" onClick={() => promotionDialog.current?.close()}><X size={20} aria-hidden /></Button></div>
         <OwnerForm key={promotionFormKey} label="Add promotion" reset onSuccess={() => promotionDialog.current?.close()} onCancel={() => promotionDialog.current?.close()} save={(data) => addPromo({
           name: value(data, "name"),
           percent: discountType === "percent" ? Number(data.get("discount")) : 0,
           ...(discountType === "fixed" ? { flatAmount: parsePesos(value(data, "discount")) ?? -1 } : {}),
-          ...(value(data, "roomId") ? { roomId: value(data, "roomId") as Id<"rooms"> } : {}),
+          ...(value(data, "roomId") && value(data, "roomId") !== "all" ? { roomId: value(data, "roomId") as Id<"rooms"> } : {}),
           from: value(data, "from"), through: value(data, "through"),
         })}>
           <label className="block text-sm font-bold">Promotion name<Input name="name" maxLength={100} required /></label>
-          <label className="block text-sm font-bold">Discount type<NativeSelect value={discountType} onChange={(event) => setDiscountType(event.target.value as "percent" | "fixed")} ><option value="percent">Percentage</option><option value="fixed">Fixed amount per stay</option></NativeSelect></label>
+          <label className="block text-sm font-bold">Discount type<Select value={discountType} onValueChange={(v) => setDiscountType(v as "percent" | "fixed")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="percent">Percentage</SelectItem><SelectItem value="fixed">Fixed amount per stay</SelectItem></SelectContent></Select></label>
           <label className="block text-sm font-bold">{discountType === "percent" ? "Percent off" : "Amount off (PHP)"}<Input name="discount" type="number" min={discountType === "percent" ? "1" : "0.01"} max={discountType === "percent" ? "100" : "500000"} step={discountType === "percent" ? "1" : "0.01"} required /></label>
-          <label className="block text-sm font-bold">Applies to<NativeSelect name="roomId" ><option value="">All room types</option>{rooms.map((room) => <option key={room._id} value={room._id}>{room.name}</option>)}</NativeSelect></label>
+          <label className="block text-sm font-bold">Applies to<Select name="roomId" defaultValue="all"><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All room types</SelectItem>{rooms.map((room) => <SelectItem key={room._id} value={room._id}>{room.name}</SelectItem>)}</SelectContent></Select></label>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="block text-sm font-bold">First night<DatePicker name="from" min={manilaToday()} required /></label>
             <label className="block text-sm font-bold">Last night<DatePicker name="through" min={manilaToday()} required /></label>

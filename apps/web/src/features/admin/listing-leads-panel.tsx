@@ -7,6 +7,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Check, Copy, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Choice, Choices } from "@/components/ui/choices";
@@ -181,9 +182,9 @@ function LinkBuilder({ rows }: { rows: Row[] }) {
             </SelectContent>
           </Select>
         </label>
-        <label className="text-sm font-semibold text-ink">Source<input className={`${field} mt-1`} value={source} onChange={(e) => setSource(e.target.value)} placeholder="facebook, tiktok, reddit" /></label>
-        <label className="text-sm font-semibold text-ink">Medium<input className={`${field} mt-1`} value={medium} onChange={(e) => setMedium(e.target.value)} placeholder="social, vlog, ad" /></label>
-        <label className="text-sm font-semibold text-ink">Campaign (optional)<input className={`${field} mt-1`} value={campaign} onChange={(e) => setCampaign(e.target.value)} placeholder="dec_launch" /></label>
+        <label className="text-sm font-semibold text-ink">Source<Input className={`${field} mt-1`} value={source} onChange={(e) => setSource(e.target.value)} placeholder="facebook, tiktok, reddit" /></label>
+        <label className="text-sm font-semibold text-ink">Medium<Input className={`${field} mt-1`} value={medium} onChange={(e) => setMedium(e.target.value)} placeholder="social, vlog, ad" /></label>
+        <label className="text-sm font-semibold text-ink">Campaign (optional)<Input className={`${field} mt-1`} value={campaign} onChange={(e) => setCampaign(e.target.value)} placeholder="dec_launch" /></label>
       </div>
       <p className="mt-3 break-all rounded-xl bg-slate-50 p-3 text-sm text-ink">{link}</p>
       <Button type="button" variant="outline" className="mt-2" disabled={!link} onClick={() => {

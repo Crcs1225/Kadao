@@ -4,6 +4,7 @@ import { useSignIn } from "@clerk/nextjs";
 import { checkPassword } from "@kadao/core";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
 import { AuthButton, AuthField } from "@/components/ui/auth-controls";
 import { leaveTo } from "@/lib/leave-to";
 import { AuthError, PasswordFields, useAuthAction, VerificationForm } from "./auth-flow-controls";
@@ -88,7 +89,7 @@ export function ClerkRecovery({ query }: { query: string }) {
           <PasswordFields password={password} confirm={confirm} setPassword={setPassword} setConfirm={setConfirm} check={check} />
           <AuthError>{action.error}</AuthError>
           <AuthButton type="submit" className="w-full" disabled={pending || !check.acceptable || confirm !== password}>{pending ? "Please wait…" : "Update password"}</AuthButton>
-          <button type="button" className="text-sm font-semibold text-muted underline" disabled={pending} onClick={startOver}>Start over</button>
+          <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 text-sm text-muted" disabled={pending} onClick={startOver}>Start over</Button>
         </form>
       </>}
       <Link href={`/sign-in/clerk${query}`} className="block text-center text-sm font-bold text-blue-800 underline">Back to sign in</Link>

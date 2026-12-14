@@ -1,5 +1,6 @@
 "use client";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { dialogActions } from "@/components/ui/dialog-styles";
 
@@ -29,7 +30,6 @@ import { useGuestPickup } from "./use-guest-pickup";
 import { ChatToggle } from "@/features/chat/chat-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal, type ModalHandle } from "@/components/ui/modal";
@@ -84,7 +84,7 @@ function ListingPage({ d }: { d: Dashboard }) {
       <Section variant="admin" title="Verification" action={<Button type="button" variant="outline" onClick={() => permitDialog.current?.showModal()}>Manage permit</Button>}>
         <div className="flex flex-wrap items-center gap-3"><Pill tone={tier.tone}>{tier.label}</Pill><p className="text-sm text-muted">{d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "not specified"}.` : d.resort.permit ? "Business permit in process." : "Add a business permit to enable online bookings."}</p></div>
         <Modal title="" ref={permitDialog} labelledBy="permit-dialog-title" className="max-w-2xl">
-          <div className="flex items-center justify-between"><h2 id="permit-dialog-title" className="text-xl font-bold">Business permit</h2><button type="button" aria-label="Close" className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => permitDialog.current?.close()}><X size={20} aria-hidden /></button></div>
+          <div className="flex items-center justify-between"><h2 id="permit-dialog-title" className="text-xl font-bold">Business permit</h2><Button type="button" aria-label="Close" variant="ghost" size="icon" onClick={() => permitDialog.current?.close()}><X size={20} aria-hidden /></Button></div>
           <PermitUpload />
         </Modal>
       </Section>
@@ -193,10 +193,10 @@ function BookingsPage({ d }: { d: Dashboard }) {
 
           <Section variant="admin" title="Confirmed stays">
             <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <label className="text-xs font-semibold text-muted">Status<NativeSelect wrapperClassName="mt-1" value={stayStatus} onChange={(event) => setStayStatus(event.target.value)}><option value="all">All stays</option><option value="upcoming">Upcoming or current</option><option value="ready">Ready to complete</option><option value="completed">Completed</option></NativeSelect></label>
+              <label className="text-xs font-semibold text-muted">Status<Select value={stayStatus} onValueChange={(v) => setStayStatus(v)}><SelectTrigger className="mt-1 "><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All stays</SelectItem><SelectItem value="upcoming">Upcoming or current</SelectItem><SelectItem value="ready">Ready to complete</SelectItem><SelectItem value="completed">Completed</SelectItem></SelectContent></Select></label>
               <label className="text-xs font-semibold text-muted">Check-in from<DatePicker className="mt-1" value={stayFrom} max={stayUntil || undefined} onChange={(day) => setStayFrom(day)} /></label>
               <label className="text-xs font-semibold text-muted">Check-in through<DatePicker className="mt-1" value={stayUntil} min={stayFrom || undefined} onChange={(day) => setStayUntil(day)} /></label>
-              <label className="text-xs font-semibold text-muted">Sort loaded stays<NativeSelect wrapperClassName="mt-1" value={staySort} onChange={(event) => setStaySort(event.target.value)}><option value="newest">Latest check-in</option><option value="oldest">Earliest check-in</option></NativeSelect></label>
+              <label className="text-xs font-semibold text-muted">Sort loaded stays<Select value={staySort} onValueChange={(v) => setStaySort(v)}><SelectTrigger className="mt-1 "><SelectValue /></SelectTrigger><SelectContent><SelectItem value="newest">Latest check-in</SelectItem><SelectItem value="oldest">Earliest check-in</SelectItem></SelectContent></Select></label>
             </div>
             <p className="mb-3 text-xs text-muted">Filters and sorting apply to the stays loaded below. Load older stays to include them.</p>
             {confirmedPage.status === "LoadingFirstPage" ? <Loading label="Loading confirmed stays..." /> : visibleStays.length === 0 ? <p className="py-3 text-sm text-muted">No loaded stays match these filters.</p> : (
@@ -283,13 +283,13 @@ function ManualRequest({ rooms }: { rooms: Dashboard["rooms"] }) {
   return <>
     <Button type="button" id="manual-request" disabled={!rooms.length} onClick={() => { setError(""); dialog.current?.showModal(); }}><Plus size={16} className="inline" aria-hidden /> Add booking request</Button>
     <Modal title="" ref={dialog} labelledBy="manual-request-title" onCancel={(event) => { if (pending) event.preventDefault(); }} className="max-w-xl">
-      <div className="mb-5 flex items-center justify-between"><h2 id="manual-request-title" className="text-xl font-bold">Add booking request</h2><button type="button" aria-label="Close" disabled={pending} className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button></div>
+      <div className="mb-5 flex items-center justify-between"><h2 id="manual-request-title" className="text-xl font-bold">Add booking request</h2><Button type="button" aria-label="Close" disabled={pending} variant="ghost" size="icon" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></Button></div>
       <p className="mb-4 text-sm text-muted">Record a walk-in or a request received outside Kadao. Confirm it to reserve the room. Payment is arranged with the guest.</p>
       <form className="space-y-4" onSubmit={(event) => void submit(event)}><fieldset disabled={pending} className="space-y-4">
         <label className="block text-sm font-bold">Guest name<Input name="name" className="mt-1" maxLength={120} required /></label>
         <label className="block text-sm font-bold">Phone number (optional)<Input name="phone" type="tel" className="mt-1" maxLength={40} /></label>
         <label className="block text-sm font-bold">Facebook or Messenger link (optional)<Input name="facebook" type="url" placeholder="https://facebook.com/..." className="mt-1" maxLength={500} /></label>
-        <label className="block text-sm font-bold">Room type<NativeSelect name="room" wrapperClassName="mt-1" required>{rooms.map((room) => <option key={room._id} value={room._id}>{room.name} - up to {room.capacity} guests</option>)}</NativeSelect></label>
+        <label className="block text-sm font-bold">Room type<Select name="room" required><SelectTrigger className="mt-1 "><SelectValue /></SelectTrigger><SelectContent>{rooms.map((room) => <SelectItem key={room._id} value={room._id}>{room.name} - up to {room.capacity} guests</SelectItem>)}</SelectContent></Select></label>
         <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">Check-in<DatePicker name="checkIn" className="mt-1" min={manilaToday()} value={checkIn} onChange={(day) => setCheckIn(day)} required /></label><label className="block text-sm font-bold">Check-out<DatePicker name="checkOut" className="mt-1" min={checkIn} required /></label></div>
         <label className="block text-sm font-bold">Guests<Input name="guests" type="number" className="mt-1" min={1} max={50} defaultValue={1} required /></label>
         <label className="block text-sm font-bold">Notes<Textarea name="note" className="mt-1 min-h-20 py-2" maxLength={500} /></label>
@@ -310,11 +310,11 @@ function DepositForm({ current }: { current: number | null }) {
       <label className="block font-semibold text-ink" htmlFor="deposit-percent">Deposit for online bookings (%)</label>
       <p className="mb-2 text-xs text-muted">Guests pay this share of the stay online after you confirm, plus Kadao&apos;s booking fee; the rest at check-in. {current === null ? "Not set: the town default applies." : ""}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <input id="deposit-percent" inputMode="numeric" className="h-10 w-24 rounded-input border border-line px-3" value={value} onChange={(e) => { setValue(e.target.value); setState("idle"); }} />
-        <button type="button" className="min-h-10 rounded-input bg-primary px-3 font-bold text-white disabled:opacity-50" disabled={!valid || state === "saving"}
-          onClick={() => { setState("saving"); save({ depositPercent: n }).then(() => setState("saved"), () => setState("error")); }}>
+        <Input id="deposit-percent" inputMode="numeric" className="h-10 w-24 rounded-input border border-line px-3" value={value} onChange={(e) => { setValue(e.target.value); setState("idle"); }} />
+        <Button type="button" className="min-h-10 rounded-input px-3" disabled={!valid || state === "saving"}
+ onClick={() => { setState("saving"); save({ depositPercent: n }).then(() => setState("saved"), () => setState("error")); }}>
           {state === "saving" ? "Saving…" : "Save"}
-        </button>
+        </Button>
         {state === "saved" ? <span role="status" className="text-success">Saved. Applies to new requests.</span> : null}
         {state === "error" ? <span role="alert" className="text-danger">Could not save. Use a whole number from 0 to 100.</span> : null}
       </div>

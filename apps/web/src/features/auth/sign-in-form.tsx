@@ -15,9 +15,9 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { AuthHeading, AuthShell } from "./auth-shell";
-import { Alert, btn } from "@/components/ui/console-ui";
+import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/console-ui";
 import { AuthButton, AuthField } from "@/components/ui/auth-controls";
-import { cn } from "@/lib/cn";
 import { touristReturnPath } from "@/lib/consoles";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
@@ -124,15 +124,16 @@ export function SignInForm({ clerkHref, initialLogin = "" }: { clerkHref?: strin
           <CollapsibleTrigger className="block w-full text-left cursor-pointer text-center text-sm font-semibold text-muted">Demo accounts</CollapsibleTrigger>
           <CollapsibleContent><div className="mt-3 grid grid-cols-2 gap-2">
             {DEMO.map((d) => (
-              <button
+              <Button
                 key={d.username}
                 type="button"
+                variant="outline"
                 disabled={pending}
                 onClick={() => void submit({ username: d.username, password: DEMO_PASSWORD })}
-                className={cn(btn.outline, "md:min-h-11 hover:bg-primary-soft")}
+                className="md:min-h-11 hover:bg-primary-soft"
               >
                 {d.label}
-              </button>
+              </Button>
             ))}
           </div></CollapsibleContent>
         </Collapsible>
