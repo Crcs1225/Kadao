@@ -96,7 +96,7 @@ function StatusBanner({ mine }: { mine: Mine }) {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-white p-4">
       <Pill tone={status.tone}>{status.label}</Pill>
-      <p className="min-w-0 flex-1 text-sm text-muted">{status.body}</p>
+      <p className="min-w-0 flex-1 basis-52 text-sm text-muted">{status.body}</p>
       {r.status === "approved" ? <Link href={`/restaurants/${r._id}`} className="text-sm font-semibold text-primary underline">View public page</Link> : null}
     </div>
   );
@@ -372,7 +372,7 @@ function RidersSection({ mine }: { mine: Mine }) {
       <p className="mb-3 text-sm text-muted">Delivery uses your own riders. When an order goes out, you pick the rider and send them a link: their phone shares its location with the customer until you mark the order delivered. Customers see the rider&apos;s name, photo, vehicle and plate.{active === 0 ? " Add an active rider before turning on delivery." : ""}</p>
       {editing ? <RiderForm rider={editing === "new" ? null : editing} onDone={() => setEditing(null)} /> : null}
       {mine.riders.length === 0 ? <p className="text-sm text-muted">No riders yet.</p> : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
           {mine.riders.map((r) => (
             <li key={r._id} className="flex items-center gap-3 rounded-card border border-line bg-white p-3">
               <RiderAvatar url={r.photoUrl} name={r.name} />

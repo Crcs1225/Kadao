@@ -45,7 +45,7 @@ export function ManualPaymentsPanel() {
         Open Kadao&apos;s wallet app and find each payment by its reference number. Confirm only when the amount matches. Confirming pays the booking (the driver is dispatched, the place is told); <b>Reject</b> when the money is not there; <b>Send back</b> when it is there but the booking cannot be paid (it then waits under Refunds until you send it).
       </p>
       <Tabs value={status} onValueChange={(next) => setStatus(next as typeof status)} className="mb-4">
-        <TabsList aria-label="Payment status" className="h-auto flex-wrap rounded-full bg-cream p-1">
+        <TabsList aria-label="Payment status" className="h-auto flex-wrap rounded-2xl bg-cream p-1">
           {TABS.map((tab) => (
             <TabsTrigger key={tab.status} value={tab.status} className="h-auto min-h-9 rounded-full px-4 font-bold data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:shadow-sm">{tab.label}</TabsTrigger>
           ))}
