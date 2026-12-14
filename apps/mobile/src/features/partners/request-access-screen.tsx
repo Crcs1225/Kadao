@@ -16,6 +16,8 @@ const KINDS = [
   { value: 'guide', label: 'Tour guide' },
   { value: 'resort', label: 'Resort or stay' },
   { value: 'restaurant', label: 'Restaurant' },
+  { value: 'rental', label: 'Vehicle rental (self-drive)' },
+  { value: 'entertainment', label: 'Band or entertainer / events' },
   { value: 'other', label: 'Other business' },
 ] as const;
 type Kind = (typeof KINDS)[number]['value'];

@@ -1683,7 +1683,7 @@ export default defineSchema({
    */
   partnerLeads: defineTable({
     tenantId: v.id("tenants"),
-    kind: v.union(v.literal("driver"), v.literal("boat"), v.literal("guide"), v.literal("resort"), v.literal("restaurant"), v.literal("other")),
+    kind: v.union(v.literal("driver"), v.literal("boat"), v.literal("guide"), v.literal("resort"), v.literal("restaurant"), v.literal("rental"), v.literal("entertainment"), v.literal("other")),
     name: v.string(),
     phone: v.string(),
     email: v.optional(v.string()),
@@ -1704,6 +1704,35 @@ export default defineSchema({
     .index("by_tenantId_and_phone", ["tenantId", "phone"])
     .index("by_tenantId_and_email", ["tenantId", "email"])
     .index("by_tenantId_and_submittedAt", ["tenantId", "submittedAt"]),
+
+  /**
+   * "Notify me" for services that are coming soon (decided 2026-12-14): an email and consent, confirmed by a link
+   * (unconfirmed rows go after 7 days). Each confirmed address gets one email when the service opens, then is
+   * deleted; any row is deleted after 12 months (serviceWaitlist.purge). Admins only ever see counts.
+   */
+  serviceWaitlist: defineTable({
+    tenantId: v.id("tenants"),
+    service: v.union(v.literal("rentals"), v.literal("entertainment")),
+    email: v.string(),
+    /** Secret in the confirm and remove links. */
+    token: v.string(),
+    confirmedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_token", ["token"])
+    .index("by_tenantId_and_service_and_email", ["tenantId", "service", "email"])
+    .index("by_tenantId_and_service_and_confirmedAt", ["tenantId", "service", "confirmedAt"])
+    .index("by_createdAt", ["createdAt"]),
+
+  /** A super admin pressed "Send launch email": the hourly job emails the confirmed list in batches. */
+  waitlistLaunches: defineTable({
+    tenantId: v.id("tenants"),
+    service: v.union(v.literal("rentals"), v.literal("entertainment")),
+    startedAt: v.number(),
+    startedBy: v.id("profiles"),
+    sent: v.number(),
+    doneAt: v.optional(v.number()),
+  }).index("by_tenantId_and_service", ["tenantId", "service"]).index("by_doneAt", ["doneAt"]),
 
   /** Append-only audit log. */
   auditLog: defineTable({

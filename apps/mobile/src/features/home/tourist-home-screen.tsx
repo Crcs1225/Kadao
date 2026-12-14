@@ -4,14 +4,17 @@ import { usePaginatedQuery, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import {
   ArrowRight,
   Bell,
+  Bike,
   ChevronRight,
   ClipboardList,
   History,
   Hotel,
   MapPin,
+  Music,
   Radar,
   Route,
   Search,
@@ -76,6 +79,13 @@ const CATEGORIES: { label: string; Icon: LucideIcon; href: Href; tone: string; s
   { label: 'Guides', Icon: UserCheck, href: '/tourist/guides', tone: 'bg-success-soft', service: 'guides' },
   { label: 'Live map', Icon: Radar, href: '/tourist/live', tone: 'bg-white' },
 ];
+
+/** Coming soon (decided 2026-12-14): open the website page, where tourists ask to be told and businesses ask to join. */
+const COMING_SOON: { label: string; Icon: LucideIcon; path: string }[] = [
+  { label: 'Rentals', Icon: Bike, path: '/rentals' },
+  { label: 'Entertainment', Icon: Music, path: '/entertainment' },
+];
+const WEB = (process.env.EXPO_PUBLIC_WEB_URL?.trim() || 'https://kadao.app').replace(/\/$/, '');
 
 const openSpot = (slug: string) => router.push({ pathname: '/tourist/spots/[slug]', params: { slug } });
 
@@ -230,6 +240,21 @@ export function TouristHomeScreen() {
                     </Pressable>
                   );
                 })}
+              </HStack>
+              <HStack className="mt-1 gap-1 px-4">
+                {COMING_SOON.map(({ label, Icon, path }) => (
+                  <Pressable key={label} accessibilityRole="link" accessibilityLabel={`${t(label)}, ${t('Coming soon')}`}
+                    onPress={() => void WebBrowser.openBrowserAsync(WEB + path).catch(() => undefined)}
+                    className="min-w-0 flex-1 items-center gap-1.5 pb-2 data-[active=true]:scale-95">
+                    <Box className="h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-line bg-white">
+                      <GIcon as={Icon} size="md" className="text-muted" />
+                    </Box>
+                    <Text weight="bold" className="text-center text-xs text-muted">{t(label)}</Text>
+                    <Text className="-mt-1 text-center text-[10px] text-muted">{t('Coming soon')}</Text>
+                  </Pressable>
+                ))}
+                {/* Keeps the two tiles the same width as the ones above. */}
+                <Box className="flex-1" /><Box className="flex-1" /><Box className="flex-1" />
               </HStack>
             </MotionView>
 

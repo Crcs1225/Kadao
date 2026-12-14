@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Band, PageHero } from "@/features/site/site-parts";
 
 import { KIND_LOOK } from "./partner-kinds";
+import type { LeadKind } from "./lead-kinds";
 import { RequestAccessForm } from "./request-access-form";
 
 const STEPS = [
@@ -13,7 +14,7 @@ const STEPS = [
 ];
 
 /** Public page: who can work with Kadao and how to start. */
-export function PartnersSitePage() {
+export function PartnersSitePage({ kind }: { kind?: LeadKind }) {
   return (
     <>
       <PageHero eyebrow="Become a partner" title="Earn with visitors." accent="Work with Kadao.">
@@ -37,10 +38,10 @@ export function PartnersSitePage() {
             );
           })}
         </ul>
-        <p className="mt-6 text-sm text-muted">Boat operators are welcome too. More ways to work with Kadao are coming soon.</p>
+        <p className="mt-6 text-sm text-muted">Boat operators are welcome too. Coming soon: <Link href="/rentals" className="font-semibold text-primary hover:underline">vehicle rentals</Link> and <Link href="/entertainment" className="font-semibold text-primary hover:underline">bands and entertainment</Link>. You can already send your request.</p>
       </Band>
       <Band id="request" title="Request access" intro="Drivers, boat operators, guides and businesses don't sign up themselves: send this form and Kadao sets up your account with you.">
-        <RequestAccessForm />
+        <RequestAccessForm initialKind={kind} />
       </Band>
       <Band title="How it works" tint="bg-transparent">
         <ol className="grid gap-5 sm:grid-cols-3">

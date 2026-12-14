@@ -26,11 +26,11 @@ const TABS: { id: Status; label: string }[] = [
   { id: "new", label: "New" }, { id: "contacted", label: "Called back" }, { id: "invited", label: "Invited" },
   { id: "account_created", label: "Account made" }, { id: "declined", label: "Declined" }, { id: "spam", label: "Spam" },
 ];
-const KIND_LABEL: Record<Lead["kind"], string> = { driver: "Driver", boat: "Boat operator", guide: "Tour guide", resort: "Resort or stay", restaurant: "Restaurant", other: "Other business" };
+const KIND_LABEL: Record<Lead["kind"], string> = { driver: "Driver", boat: "Boat operator", guide: "Tour guide", resort: "Resort or stay", restaurant: "Restaurant", rental: "Vehicle rental", entertainment: "Band or entertainer", other: "Other business" };
 /** The role an email invite gives, per kind (boat operators are drivers with a boat). */
-const INVITE_ROLE = { driver: "driver", boat: "driver", guide: "guide", resort: "resort", restaurant: "restaurant", other: null } as const;
+const INVITE_ROLE = { driver: "driver", boat: "driver", guide: "guide", resort: "resort", restaurant: "restaurant", rental: null, entertainment: null, other: null } as const;
 /** Where an admin makes the account by hand. */
-const CREATE_AT = { driver: "/admin/drivers", boat: "/admin/drivers", guide: "/admin/applications", resort: "/admin/applications", restaurant: "/admin/applications", other: "/admin/users" } as const;
+const CREATE_AT = { driver: "/admin/drivers", boat: "/admin/drivers", guide: "/admin/applications", resort: "/admin/applications", restaurant: "/admin/applications", rental: "/admin/users", entertainment: "/admin/users", other: "/admin/users" } as const;
 
 /**
  * Access requests (decided 2026-12-13): people who want to work with Kadao send the public form; admins call them
@@ -45,6 +45,7 @@ export function LeadsPanel() {
   return (
     <div className="space-y-5">
       <p className="max-w-3xl text-sm text-muted">Only tourists sign up themselves. Drivers, boat operators, guides and businesses send the request form on the Partners page or in the app. Call or text them, then invite them by email or make their account.</p>
+      <WaitingCounts />
       <Choices value={tab} aria-label="Show requests" className="flex flex-wrap gap-2">
         {TABS.map((t) => <Choice key={t.id} value={t.id} onClick={() => setTab(t.id)}>{t.label}</Choice>)}
       </Choices>
@@ -132,5 +133,44 @@ function UpdateDialog({ lead, next, superAdmin, onClose }: { lead: Lead; next: S
         </div>
       </div>
     </AdminDialog>
+  );
+}
+
+/**
+ * "Notify me" for coming-soon services (decided 2026-12-14): admins see only how many people wait, never their
+ * emails. A super admin sends the one launch email when the service opens.
+ */
+function WaitingCounts() {
+  const data = useQuery(api.serviceWaitlist.counts, {});
+  const start = useMutation(api.serviceWaitlist.startLaunch);
+  const { error, pending, run } = useAction();
+  const [confirm, setConfirm] = useState<null | { service: "rentals" | "entertainment"; name: string; waiting: number }>(null);
+  if (!data) return null;
+  return (
+    <section aria-label="Waiting for coming-soon services" className="rounded-[2rem] bg-white p-5 shadow-soft">
+      <h2 className="font-bold text-ink">Waiting for coming-soon services</h2>
+      <p className="mt-1 text-sm text-muted">Tourists who confirmed &quot;Notify me&quot;. Each gets one email when the service opens, then their address is deleted.</p>
+      <ul className="mt-3 flex flex-wrap gap-3">
+        {data.services.map((s) => (
+          <li key={s.service} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line px-4 py-3">
+            <span className="text-sm text-ink"><b>{s.name}</b>: {s.waiting} waiting</span>
+            {s.launch && !s.launch.done ? <Pill tone="primary">Launch email going out · {s.launch.sent} sent</Pill>
+              : s.launch?.done ? <Pill tone="success">Launch email sent to {s.launch.sent}</Pill> : null}
+            {data.superAdmin && s.waiting > 0 && !(s.launch && !s.launch.done)
+              ? <Button type="button" variant="outline" size="sm" onClick={() => setConfirm(s)}>Send launch email</Button> : null}
+          </li>
+        ))}
+      </ul>
+      {confirm ? (
+        <AdminDialog title={`Send the ${confirm.name} launch email?`} pending={pending} onClose={() => setConfirm(null)}>
+          <p className="text-sm text-ink">Only do this when {confirm.name} is open on Kadao. {confirm.waiting} people get one email each, within the daily email limit (over several days if needed), and then their addresses are deleted. This cannot be undone.</p>
+          {error ? <Alert>{error}</Alert> : null}
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button type="button" disabled={pending} onClick={() => run(async () => { await start({ service: confirm.service }); setConfirm(null); })}>{pending ? "Starting…" : "Send launch email"}</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirm(null)}>Cancel</Button>
+          </div>
+        </AdminDialog>
+      ) : null}
+    </section>
   );
 }

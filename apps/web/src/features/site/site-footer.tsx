@@ -14,7 +14,7 @@ export function SiteFooter() {
               <Logo />
             </div>
             <p className="max-w-xs text-muted">The all-in-one local travel platform: rides, stays, food and guides. A brand of KBITSolutions, started in Bolinao, Pangasinan.</p>
-            <p className="mt-4 text-sm text-muted">Help: <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary hover:underline">{SUPPORT_EMAIL}</a></p>
+            <p className="mt-4 text-sm text-muted"><Link href="/contact" className="font-semibold text-primary hover:underline">Contact us</Link> · <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary hover:underline">{SUPPORT_EMAIL}</a></p>
           </div>
           <nav aria-label="Explore">
             <h2 className="mb-5 font-bold">Explore</h2>
@@ -32,6 +32,7 @@ export function SiteFooter() {
             <h2 className="mb-5 font-bold">For partners</h2>
             <ul className="space-y-3">
               <li><Link href="/partners" className="font-semibold text-primary">Become a partner</Link></li>
+              <li><Link href="/contact" className="text-muted transition-colors hover:text-primary">Contact us</Link></li>
               <li><Link href="/sign-in" className="text-muted transition-colors hover:text-primary">Dispatcher</Link></li>
               <li><Link href="/sign-in" className="text-muted transition-colors hover:text-primary">Resort dashboard</Link></li>
               <li><Link href="/sign-in" className="text-muted transition-colors hover:text-primary">LGU and admin</Link></li>

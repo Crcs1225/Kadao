@@ -12,15 +12,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { errorText } from "@/lib/errors";
 import { TENANT } from "@/lib/tenant";
 
-export const LEAD_KINDS = [
-  { value: "driver", label: "Driver (tricycle)" },
-  { value: "boat", label: "Boat operator" },
-  { value: "guide", label: "Tour guide" },
-  { value: "resort", label: "Resort or stay" },
-  { value: "restaurant", label: "Restaurant" },
-  { value: "other", label: "Other business" },
-] as const;
-type LeadKind = (typeof LEAD_KINDS)[number]["value"];
+import { LEAD_KINDS, type LeadKind } from "./lead-kinds";
+
+/** What to tell Kadao in the message box, by kind. */
+const HINT: Partial<Record<LeadKind, string>> = {
+  rental: "Your vehicles (scooters, motorbikes, cars), how many, and where they are kept.",
+  entertainment: "Your band or act, the music you play, and your usual fee.",
+};
 
 const label = "grid gap-1 text-sm font-semibold text-ink";
 
@@ -28,9 +26,9 @@ const label = "grid gap-1 text-sm font-semibold text-ink";
  * Request access (decided 2026-12-13): drivers, boat operators, guides and businesses do not sign up themselves. They
  * send this form; Kadao calls them back and invites them or sets up their account.
  */
-export function RequestAccessForm({ defaults }: { defaults?: { name?: string; phone?: string; email?: string } }) {
+export function RequestAccessForm({ defaults, initialKind = "driver" }: { defaults?: { name?: string; phone?: string; email?: string }; initialKind?: LeadKind }) {
   const submit = useMutation(api.partnerLeads.submit);
-  const [kind, setKind] = useState<LeadKind>("driver");
+  const [kind, setKind] = useState<LeadKind>(initialKind);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<null | { already: boolean }>(null);
@@ -89,12 +87,12 @@ export function RequestAccessForm({ defaults }: { defaults?: { name?: string; ph
         <Input name="email" type="email" autoComplete="email" maxLength={254} defaultValue={defaults?.email} />
       </label>
       <label className={label}>
-        {kind === "boat" ? "Boat name" : "Business name"} <span className="font-normal text-muted">(optional)</span>
+        {kind === "boat" ? "Boat name" : kind === "entertainment" ? "Band or act name" : "Business name"} <span className="font-normal text-muted">(optional)</span>
         <Input name="businessName" maxLength={120} />
       </label>
       <label className={`${label} sm:col-span-2`}>
         Tell us a little <span className="font-normal text-muted">(optional)</span>
-        <Textarea name="message" className="h-28 py-2" maxLength={1500} placeholder="Where you operate, your vehicle or place, the best time to call." />
+        <Textarea name="message" className="h-28 py-2" maxLength={1500} placeholder={HINT[kind] ?? "Where you operate, your vehicle or place, the best time to call."} />
       </label>
       {/* Left empty by people; a bot that fills in every field is dropped. */}
       <label aria-hidden className="absolute left-[-9999px] h-0 w-0 overflow-hidden">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
