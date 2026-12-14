@@ -23,6 +23,8 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Accreditations run up to 3 years; 5 leaves room and still catches a typo like 2207. */
 const MAX_YEARS = 5;
+/** Trusted partners of one kind the recommendations look at. */
+const MAX_SCAN = 60;
 const kindArg = v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide"), v.literal("driver"));
 const paperArg = v.union(
   v.literal("dot_accreditation"), v.literal("dti_sec"), v.literal("bir_2303"), v.literal("fire_safety"), v.literal("sanitary_permit"),
@@ -45,10 +47,12 @@ async function deletePaper(ctx: MutationCtx, row: Doc<"partnerPapers">) {
   await ctx.db.delete("partnerPapers", row._id);
 }
 
-/** After an approval: older approved copies of the same paper are dropped (the newest one counts). */
+/** After an approval: one approved copy per paper stays, the one that runs longest (an older upload never cuts it short). */
 async function keepNewest(ctx: MutationCtx, row: Doc<"partnerPapers">) {
-  const same = await ctx.db.query("partnerPapers").withIndex("by_listingId_and_status", (q) => q.eq("listingId", row.listingId).eq("status", "approved")).take(50);
-  for (const old of same) if (old._id !== row._id && old.paper === row.paper) await deletePaper(ctx, old);
+  const same = (await ctx.db.query("partnerPapers").withIndex("by_listingId_and_status", (q) => q.eq("listingId", row.listingId).eq("status", "approved")).take(50))
+    .filter((p) => p.paper === row.paper);
+  const keep = same.reduce((best, p) => (p.expiresOn > best.expiresOn || (p.expiresOn === best.expiresOn && p._id === row._id) ? p : best), row);
+  for (const old of same) if (old._id !== keep._id) await deletePaper(ctx, old);
 }
 
 const present = async (ctx: QueryCtx, row: Doc<"partnerPapers">) => ({
@@ -121,6 +125,7 @@ export const remove = mutation({
     if (!partner || !row || row.listingId !== partner.doc._id) throw new ConvexError({ code: "paper_not_found" });
     await deletePaper(ctx, row);
     await refreshTrusted(ctx, row.kind, row.listingId);
+    await audit(ctx, { tenantId: row.tenantId, actorId: me._id, action: "trust.paper_removed", entity: "partnerPapers", entityId: row._id, detail: `${row.paper} (by the partner)` });
     return null;
   },
 });
@@ -250,28 +255,35 @@ export const adminRemove = mutation({
 
 // ───────────────────────── public ─────────────────────────
 
-/** "Recommended by Kadao" (home and Discover): Trusted stays, restaurants and guides, up to 6. */
+/**
+ * "Recommended by Kadao" (home and Discover): Trusted stays, restaurants and guides, up to 6. Reads only partners whose
+ * papers still cover today (by index), so a busy town costs a handful of reads, not every listing.
+ */
 export const recommended = query({
   args: { tenantSlug: v.string() },
   handler: async (ctx, { tenantSlug }) => {
     const tenant = await tenantBySlug(ctx, tenantSlug);
     const today = localDate(Date.now());
     const out: { kind: "resort" | "restaurant" | "guide"; id: string; name: string; detail: string }[] = [];
+    const ownerActive = async (id: Id<"profiles"> | null) => {
+      const p = id ? await ctx.db.get("profiles", id) : null;
+      return p !== null && !p.suspended && p.tenantId === tenant._id;
+    };
     if (await canBrowseService(ctx, tenant, "stays")) {
-      for (const r of await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(200)) {
-        if (r.ownerId && trustedNow("resort", r, today)) out.push({ kind: "resort", id: r._id, name: r.name, detail: r.stayType === "hotel" ? "Hotel" : r.stayType === "transient" ? "Transient house" : "Resort" });
+      for (const r of await ctx.db.query("resorts").withIndex("by_tenantId_and_trustedUntil", (q) => q.eq("tenantId", tenant._id).gte("trustedUntil", today)).take(MAX_SCAN)) {
+        if (trustedNow("resort", r, today) && await ownerActive(r.ownerId)) out.push({ kind: "resort", id: r._id, name: r.name, detail: r.stayType === "hotel" ? "Hotel" : r.stayType === "transient" ? "Transient house" : "Resort" });
       }
     }
     if (await canBrowseService(ctx, tenant, "restaurants")) {
-      for (const r of await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(200)) {
-        if (r.ownerId && trustedNow("restaurant", r, today)) out.push({ kind: "restaurant", id: r._id, name: r.name, detail: r.cuisine });
+      for (const r of await ctx.db.query("restaurants").withIndex("by_tenantId_and_trustedUntil", (q) => q.eq("tenantId", tenant._id).gte("trustedUntil", today)).take(MAX_SCAN)) {
+        if (r.status === "approved" && trustedNow("restaurant", r, today) && await ownerActive(r.ownerId)) out.push({ kind: "restaurant", id: r._id, name: r.name, detail: r.cuisine });
       }
     }
     if (await canBrowseService(ctx, tenant, "guides")) {
-      for (const g of await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(100)) {
-        if (!g.visible || !trustedNow("guide", g, today)) continue;
-        const p = await ctx.db.get("profiles", g.profileId);
-        if (p && !p.suspended) out.push({ kind: "guide", id: g._id, name: p.name, detail: g.specialties[0] ?? "Local guide" });
+      for (const g of await ctx.db.query("guides").withIndex("by_tenantId_and_trustedUntil", (q) => q.eq("tenantId", tenant._id).gte("trustedUntil", today)).take(MAX_SCAN)) {
+        if (!g.visible || !trustedNow("guide", g, today) || !(await ownerActive(g.profileId))) continue;
+        const p = (await ctx.db.get("profiles", g.profileId))!;
+        out.push({ kind: "guide", id: g._id, name: p.name, detail: g.specialties[0] ?? "Local guide" });
       }
     }
     // A different mix each day, the same all day (no flicker between visits).

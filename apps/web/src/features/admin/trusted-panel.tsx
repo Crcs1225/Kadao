@@ -130,7 +130,7 @@ function TrustedList() {
                 {r.papers.map((p) => (
                   <li key={p._id} className="flex flex-wrap items-center gap-2 text-xs text-muted">
                     <span className={p.expiresOn < today ? "text-danger" : ""}>{p.label} · {p.expiresOn < today ? "expired" : "until"} {p.expiresOn}{p.recorded ? " · seen in person" : ""}</span>
-                    <button type="button" className="font-semibold text-primary underline" disabled={pending} onClick={() => void run(() => remove({ paperId: p._id }))}>Remove</button>
+                    <button type="button" className="font-semibold text-primary underline" disabled={pending} onClick={() => { if (window.confirm(`Remove ${p.label} of ${r.name}? It stops counting toward Kadao Trusted.`)) void run(() => remove({ paperId: p._id })); }}>Remove</button>
                   </li>
                 ))}
               </ul>

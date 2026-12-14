@@ -664,7 +664,7 @@ export default defineSchema({
     })),
     /** The last permit notice sent ("<expiresOn>:<30|7|1|expired>"), so each is sent once. */
     permitNotice: v.optional(v.string()),
-  }).index("by_tenantId", ["tenantId"]).index("by_tenantId_and_ownerId", ["tenantId", "ownerId"]),
+  }).index("by_tenantId", ["tenantId"]).index("by_tenantId_and_ownerId", ["tenantId", "ownerId"]).index("by_tenantId_and_trustedUntil", ["tenantId", "trustedUntil"]),
 
   /** Nights the owner closed some units of a room (maintenance, private use): not bookable. */
   roomClosures: defineTable({
@@ -837,7 +837,8 @@ export default defineSchema({
   })
     .index("by_profileId", ["profileId"])
     .index("by_status", ["status"])
-    .index("by_tenantId_and_status", ["tenantId", "status"]),
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_tenantId_and_trustedUntil", ["tenantId", "trustedUntil"]),
 
   /** P2-12: a restaurant tourists can browse (and, from P2-13, pre-order from). Listed only when approved. */
   restaurants: defineTable({
@@ -898,7 +899,8 @@ export default defineSchema({
     permitNotice: v.optional(v.string()),
   })
     .index("by_tenantId_and_status", ["tenantId", "status"])
-    .index("by_ownerId", ["ownerId"]),
+    .index("by_ownerId", ["ownerId"])
+    .index("by_tenantId_and_trustedUntil", ["tenantId", "trustedUntil"]),
 
   /** P2-12: a dish or drink on a restaurant's menu. Prices are copied into each order when it is placed. */
   menuItems: defineTable({
