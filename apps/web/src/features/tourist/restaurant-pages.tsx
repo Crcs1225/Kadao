@@ -24,6 +24,7 @@ import { useNow } from "@/lib/use-now";
 import { TypeBadge } from "./checkout-parts";
 import { OrderClaim } from "./order-claim";
 import { button, card, ErrorNote, PageTitle } from "./tourist-ui";
+import { DatePicker } from "@/components/ui/date-picker";
 import { PageLoading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
@@ -333,7 +334,7 @@ function EventInquiry({ r }: { r: RestaurantDetail }) {
       <h2 id="event-heading" className="inline-flex items-center gap-2 text-xl font-extrabold text-ink"><PartyPopper size={20} className="text-primary" aria-hidden /> Event place inquiry</h2>
       <p className="text-sm text-muted">{r.eventDetails || `Up to ${r.eventCapacity} guests.`} Nothing is paid now: the place replies with its terms.</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date<Input type="date" className="min-h-11 rounded-2xl px-4" value={date} min={manilaDate(openedAt + 24 * 60 * 60 * 1000)} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date<DatePicker className="min-h-11 rounded-2xl px-4" value={date} min={manilaDate(openedAt + 24 * 60 * 60 * 1000)} onChange={(day) => setDate(day)} /></label>
         <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Start time<Input type="time" className="min-h-11 rounded-2xl px-4" value={time} onChange={(e) => setTime(e.target.value)} /></label>
         <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Guests<Input type="number" min={2} max={r.eventCapacity} className="min-h-11 rounded-2xl px-4" value={guests} onChange={(e) => setGuests(Number(e.target.value))} /></label>
       </div>

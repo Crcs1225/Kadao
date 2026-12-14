@@ -5,6 +5,8 @@ import { useConvex, usePaginatedQuery, useQuery } from "convex/react";
 import { Download, History, Search } from "lucide-react";
 import { useState } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
@@ -131,16 +133,19 @@ export function ActivityLog() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Who" className={`${adminControl} w-full sm:w-auto`} value={actor} onChange={(e) => setActor(e.target.value)}>
-            <option value="">Everyone</option>
-            <option value="system">System (automatic)</option>
-            {options?.actors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
+          <Select value={actor || "everyone"} onValueChange={(v) => setActor(v === "everyone" ? "" : v)}>
+            <SelectTrigger aria-label="Who" className="h-10 min-h-10 w-full rounded-full px-4 sm:w-auto"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="everyone">Everyone</SelectItem>
+              <SelectItem value="system">System (automatic)</SelectItem>
+              {options?.actors.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <label className="flex flex-1 items-center gap-2 text-sm text-muted sm:flex-none">
-            From <input type="date" aria-label="From date" className={`${adminControl} min-w-0 flex-1`} value={fromDay} onChange={(e) => setFromDay(e.target.value)} />
+            From <DatePicker aria-label="From date" className={`${adminControl} min-w-0 flex-1`} value={fromDay} onChange={(day) => setFromDay(day)} />
           </label>
           <label className="flex flex-1 items-center gap-2 text-sm text-muted sm:flex-none">
-            To <input type="date" aria-label="To date" className={`${adminControl} min-w-0 flex-1`} value={toDay} onChange={(e) => setToDay(e.target.value)} />
+            To <DatePicker aria-label="To date" className={`${adminControl} min-w-0 flex-1`} value={toDay} onChange={(day) => setToDay(day)} />
           </label>
           {narrowed ? (
             <button type="button" className="min-h-10 px-2 text-sm font-semibold text-primary underline" onClick={() => { setActor(""); setFromDay(""); setToDay(""); }}>

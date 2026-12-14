@@ -7,6 +7,7 @@ import { useState } from "react";
 import { button, card, ErrorNote, input } from "@/features/tourist/tourist-ui";
 import { errorText } from "@/lib/errors";
 import { manilaToday } from "@/lib/format";
+import { DatePicker } from "@/components/ui/date-picker";
 
 const BIRTHDAY_PROBLEMS: Record<string, string> = {
   invalid_birthday: "Enter a real birthday.",
@@ -53,8 +54,7 @@ export function OnboardingGate({ birthdaySaved }: { birthdaySaved: boolean }) {
       ) : (
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-ink">Birthday</span>
-          <input type="date" required className={input} value={birthday} max={manilaToday()}
-            onChange={(event) => setBirthday(event.target.value)} />
+          <DatePicker required yearPicker aria-label="Birthday" className={input} value={birthday} max={manilaToday()} onChange={(day) => setBirthday(day)} />
           <span className="block text-xs text-muted">Used only to confirm you are 13 or older.</span>
         </label>
       )}

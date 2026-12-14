@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { dialogActions } from "@/components/ui/dialog-styles";
 
 import { api } from "@kadao/backend/api";
@@ -193,8 +194,8 @@ function BookingsPage({ d }: { d: Dashboard }) {
           <Section variant="admin" title="Confirmed stays">
             <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <label className="text-xs font-semibold text-muted">Status<NativeSelect wrapperClassName="mt-1" value={stayStatus} onChange={(event) => setStayStatus(event.target.value)}><option value="all">All stays</option><option value="upcoming">Upcoming or current</option><option value="ready">Ready to complete</option><option value="completed">Completed</option></NativeSelect></label>
-              <label className="text-xs font-semibold text-muted">Check-in from<Input type="date" className="mt-1" value={stayFrom} max={stayUntil || undefined} onChange={(event) => setStayFrom(event.target.value)} /></label>
-              <label className="text-xs font-semibold text-muted">Check-in through<Input type="date" className="mt-1" value={stayUntil} min={stayFrom || undefined} onChange={(event) => setStayUntil(event.target.value)} /></label>
+              <label className="text-xs font-semibold text-muted">Check-in from<DatePicker className="mt-1" value={stayFrom} max={stayUntil || undefined} onChange={(day) => setStayFrom(day)} /></label>
+              <label className="text-xs font-semibold text-muted">Check-in through<DatePicker className="mt-1" value={stayUntil} min={stayFrom || undefined} onChange={(day) => setStayUntil(day)} /></label>
               <label className="text-xs font-semibold text-muted">Sort loaded stays<NativeSelect wrapperClassName="mt-1" value={staySort} onChange={(event) => setStaySort(event.target.value)}><option value="newest">Latest check-in</option><option value="oldest">Earliest check-in</option></NativeSelect></label>
             </div>
             <p className="mb-3 text-xs text-muted">Filters and sorting apply to the stays loaded below. Load older stays to include them.</p>
@@ -289,7 +290,7 @@ function ManualRequest({ rooms }: { rooms: Dashboard["rooms"] }) {
         <label className="block text-sm font-bold">Phone number (optional)<Input name="phone" type="tel" className="mt-1" maxLength={40} /></label>
         <label className="block text-sm font-bold">Facebook or Messenger link (optional)<Input name="facebook" type="url" placeholder="https://facebook.com/..." className="mt-1" maxLength={500} /></label>
         <label className="block text-sm font-bold">Room type<NativeSelect name="room" wrapperClassName="mt-1" required>{rooms.map((room) => <option key={room._id} value={room._id}>{room.name} - up to {room.capacity} guests</option>)}</NativeSelect></label>
-        <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">Check-in<Input name="checkIn" type="date" className="mt-1" min={manilaToday()} value={checkIn} onChange={(event) => setCheckIn(event.target.value)} required /></label><label className="block text-sm font-bold">Check-out<Input name="checkOut" type="date" className="mt-1" min={checkIn} required /></label></div>
+        <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">Check-in<DatePicker name="checkIn" className="mt-1" min={manilaToday()} value={checkIn} onChange={(day) => setCheckIn(day)} required /></label><label className="block text-sm font-bold">Check-out<DatePicker name="checkOut" className="mt-1" min={checkIn} required /></label></div>
         <label className="block text-sm font-bold">Guests<Input name="guests" type="number" className="mt-1" min={1} max={50} defaultValue={1} required /></label>
         <label className="block text-sm font-bold">Notes<Textarea name="note" className="mt-1 min-h-20 py-2" maxLength={500} /></label>
       </fieldset>{error && <Alert>{error}</Alert>}<div className={dialogActions}><Button type="button" variant="outline" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</Button><Button type="submit" disabled={pending}>{pending ? "Saving..." : "Save request"}</Button></div></form>

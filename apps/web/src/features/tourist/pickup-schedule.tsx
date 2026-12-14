@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { manilaAt, manilaDate, manilaToday } from "@/lib/format";
 
 import { ErrorNote } from "./tourist-ui";
+import { DatePicker } from "@/components/ui/date-picker";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 
@@ -43,8 +44,7 @@ export function PickupSchedule({ schedule, onChange }: { schedule: ReturnType<ty
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
               Pickup date
-              <Input type="date" className="min-h-11 rounded-2xl px-4" value={date} min={today} max={tomorrow} required
-                aria-describedby={helpId} onChange={(event) => { setDate(event.target.value); onChange(); }} />
+              <DatePicker className="min-h-11 rounded-2xl px-4" value={date} min={today} max={tomorrow} required aria-describedby={helpId} onChange={(day) => { setDate(day); onChange(); }} />
             </label>
             <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
               Pickup time

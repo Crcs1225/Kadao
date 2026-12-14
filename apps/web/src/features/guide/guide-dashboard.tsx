@@ -7,6 +7,7 @@ import { useMutation, useQuery } from "convex/react";
 import { BadgeCheck, CalendarDays, Clock3, MessageSquareReply, Star, Users } from "lucide-react";
 import { useState } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { CancelWithReason } from "@/components/ui/cancel-with-reason";
 import { DashboardColumns } from "@/components/ui/dashboard";
 import { ShareListingCard } from "@/features/business/share-listing-card";
@@ -388,7 +389,7 @@ function Certificate({ certificate, valid, status }: { certificate: Dashboard["c
  >
         <p className="text-xs font-bold uppercase tracking-widest text-muted">{certificate ? "Renewed certificate" : "Add your certificate"}</p>
         <Input className="min-h-11 rounded-2xl px-4" placeholder="Certificate number" value={number} maxLength={40} onChange={(e) => setNumber(e.target.value)} aria-label="Certificate number" />
-        <Input className="min-h-11 rounded-2xl px-4" type="date" value={expiresOn} min={manilaToday()} onChange={(e) => setExpiresOn(e.target.value)} aria-label="Expiry date" />
+        <DatePicker className="min-h-11 rounded-2xl px-4" value={expiresOn} min={manilaToday()} onChange={(day) => setExpiresOn(day)} aria-label="Expiry date" />
         {error ? <ErrorNote>{error}</ErrorNote> : null}
         <Button type="submit" disabled={pending || number.trim().length < 3 || !expiresOn} variant="outline" size="lg" className="w-full">
           {pending ? "Sending…" : "Send to the admin"}

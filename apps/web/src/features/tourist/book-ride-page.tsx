@@ -16,6 +16,7 @@ import { manilaToday, pesoExact } from "@/lib/format";
 
 import { RidePlacePicker } from "./ride-place-picker";
 import { card, ErrorNote, FareBreakdown, PageTitle } from "./tourist-ui";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Loading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -222,7 +223,7 @@ export function BookRidePage() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
                   Date
-                  <Input type="date" className="min-h-11 rounded-2xl px-4" value={date} min={manilaToday()} max={lastDay} onChange={(e) => { setDate(e.target.value); setError(null); }} />
+                  <DatePicker className="min-h-11 rounded-2xl px-4" value={date} min={manilaToday()} max={lastDay} onChange={(day) => { setDate(day); setError(null); }} />
                 </label>
                 <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
                   Pickup time

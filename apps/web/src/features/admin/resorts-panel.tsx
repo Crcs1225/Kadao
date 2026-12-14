@@ -4,6 +4,7 @@ import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import { useState } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { manilaToday } from "@/lib/format";
@@ -55,7 +56,7 @@ export function ResortsPanel() {
                   {r.owner ? "Change owner" : "Link owner"}
                 </Button>
               </span>
-              <Input aria-label={`Permit expiry for ${r.name}`} className="h-8 w-40" type="date" value={date} onChange={(e) => setExpiry({ ...expiry, [r._id]: e.target.value })} />
+              <DatePicker aria-label={`Permit expiry for ${r.name}`} className="h-8 w-40" value={date} onChange={(day) => setExpiry({ ...expiry, [r._id]: day })} />
               <Button disabled={pending || !date} variant="soft" onClick={() => void run(() => setPermit({ resortId: r._id, permit: { status: "on_file", expiresOn: date } }))}>
                 Permit on file
               </Button>

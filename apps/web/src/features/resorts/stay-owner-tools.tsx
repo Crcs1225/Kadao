@@ -1,6 +1,9 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- Convex storage links and local file previews, which next/image cannot optimize (same as the menu photos). */
+import { toast } from "sonner";
+
+import { DatePicker } from "@/components/ui/date-picker";
 import { dialogActions } from "@/components/ui/dialog-styles";
 
 import { api } from "@kadao/backend/api";
@@ -33,17 +36,16 @@ function OwnerForm({ children, label, save, reset = false, onSuccess, onCancel }
   save: (data: FormData, form: HTMLFormElement) => Promise<unknown>;
 }) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const form = event.currentTarget;
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError("");
     try {
       await save(new FormData(form), form);
       if (reset) form.reset();
-      setMessage("Saved.");
+      toast.success("Saved");
       onSuccess?.();
     } catch (failure) {
       setError(errorText(failure));
@@ -55,7 +57,6 @@ function OwnerForm({ children, label, save, reset = false, onSuccess, onCancel }
     <form className="space-y-3" onSubmit={(event) => void submit(event)}>
       <fieldset disabled={busy} className="min-w-0 space-y-3">{children}</fieldset>
       <div className={dialogActions}>{onCancel && <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button>}<Button type="submit" disabled={busy}>{busy ? "Saving..." : label}</Button></div>
-      {message && <p className="text-sm text-success" role="status">{message}</p>}
       {error && <Alert>{error}</Alert>}
     </form>
   );
@@ -187,8 +188,8 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
           <label className="block text-sm font-bold">{discountType === "percent" ? "Percent off" : "Amount off (PHP)"}<Input name="discount" type="number" min={discountType === "percent" ? "1" : "0.01"} max={discountType === "percent" ? "100" : "500000"} step={discountType === "percent" ? "1" : "0.01"} required /></label>
           <label className="block text-sm font-bold">Applies to<NativeSelect name="roomId" ><option value="">All room types</option>{rooms.map((room) => <option key={room._id} value={room._id}>{room.name}</option>)}</NativeSelect></label>
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="block text-sm font-bold">First night<Input name="from" type="date" min={manilaToday()} required /></label>
-            <label className="block text-sm font-bold">Last night<Input name="through" type="date" min={manilaToday()} required /></label>
+            <label className="block text-sm font-bold">First night<DatePicker name="from" min={manilaToday()} required /></label>
+            <label className="block text-sm font-bold">Last night<DatePicker name="through" min={manilaToday()} required /></label>
           </div>
         </OwnerForm>
         </Modal>

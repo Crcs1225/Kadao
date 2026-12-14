@@ -6,6 +6,7 @@ import { useMutation } from "convex/react";
 import { CheckCircle2, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -89,12 +90,12 @@ export function ListingInquiryForm({ kind, listingId, name, className = "" }: {
       </label>
       <label className={label}>
         {kind === "resort" ? "Check-in" : "Date"} <span className="font-normal text-muted">(optional)</span>
-        <Input name="dateFrom" type="date" min={today} />
+        <DatePicker name="dateFrom" min={today} />
       </label>
       {kind === "resort" ? (
         <label className={label}>
           Check-out <span className="font-normal text-muted">(optional)</span>
-          <Input name="dateTo" type="date" min={today} />
+          <DatePicker name="dateTo" min={today} />
         </label>
       ) : (
         <label className={label}>

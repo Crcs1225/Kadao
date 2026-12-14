@@ -9,6 +9,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { manilaToday } from "@/lib/format";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Card } from "@/components/ui/card";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { dialogActions } from "@/components/ui/dialog-styles";
@@ -347,7 +349,7 @@ function EditProfileDetails({ profileId, details: user, onClose }: { profileId: 
           <div className="grid gap-3 sm:grid-cols-2">
             <ProfileInput label="Display name" name="name" defaultValue={user.name} required minLength={2} maxLength={80} />
             <ProfileInput label="Mobile number" name="phone" type="tel" defaultValue={user.phone ?? ""} maxLength={24} />
-            <ProfileInput label="Birthday" name="birthday" type="date" defaultValue={user.birthday ?? ""} />
+            <label className="grid min-w-0 gap-1 text-sm font-semibold">Birthday<DatePicker name="birthday" yearPicker max={manilaToday()} defaultValue={user.birthday ?? ""} /></label>
           </div>
           <fieldset className="grid gap-3 sm:grid-cols-2">
             <legend className="mb-2 font-semibold">Address</legend>

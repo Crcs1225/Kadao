@@ -6,6 +6,7 @@ import { addDays, RESTAURANT_PAPER_LABEL, type RestaurantPaperKind } from "@kada
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Alert, btn, Pill, Section } from "@/components/ui/console-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -74,7 +75,7 @@ export function RestaurantPaperCell({ restaurantId, permit }: { restaurantId: Id
           <NativeSelect aria-label="Paper" value={kind} onChange={(e) => setKind(e.target.value as RestaurantPaperKind)}>
             {KINDS.map((k) => <option key={k} value={k}>{RESTAURANT_PAPER_LABEL[k]}</option>)}
           </NativeSelect>
-          <Input type="date" aria-label="Expires on" min={today} max={addDays(today, 3 * 365)} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
+          <DatePicker aria-label="Expires on" min={today} max={addDays(today, 3 * 365)} value={expiresOn} onChange={(day) => setExpiresOn(day)} />
           {error ? <Alert>{error}</Alert> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" disabled={pending || !expiresOn} onClick={() => void run(async () => { await record({ restaurantId, kind, expiresOn }); setOpen(false); setExpiresOn(""); })}>Save</Button>

@@ -5,6 +5,8 @@ import { useConvex, usePaginatedQuery } from "convex/react";
 import { Download, ReceiptText, Search } from "lucide-react";
 import { useState } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Alert, Pill, type Tone } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
@@ -125,16 +127,19 @@ function Transactions() {
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Payment status" className={`${adminControl} w-full sm:w-auto`} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
-            <option value="">Paid and failed</option>
-            <option value="paid">Paid</option>
-            <option value="failed">Failed</option>
-          </select>
+          <Select value={status || "both"} onValueChange={(v) => setStatus((v === "both" ? "" : v) as typeof status)}>
+            <SelectTrigger aria-label="Payment status" className="h-10 min-h-10 w-full rounded-full px-4 sm:w-auto"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="both">Paid and failed</SelectItem>
+              <SelectItem value="paid">Paid</SelectItem>
+              <SelectItem value="failed">Failed</SelectItem>
+            </SelectContent>
+          </Select>
           <label className="flex flex-1 items-center gap-2 text-sm text-muted sm:flex-none">
-            From <input type="date" aria-label="From date" className={`${adminControl} min-w-0 flex-1`} value={fromDay} onChange={(e) => setFromDay(e.target.value)} />
+            From <DatePicker aria-label="From date" className={`${adminControl} min-w-0 flex-1`} value={fromDay} onChange={(day) => setFromDay(day)} />
           </label>
           <label className="flex flex-1 items-center gap-2 text-sm text-muted sm:flex-none">
-            To <input type="date" aria-label="To date" className={`${adminControl} min-w-0 flex-1`} value={toDay} onChange={(e) => setToDay(e.target.value)} />
+            To <DatePicker aria-label="To date" className={`${adminControl} min-w-0 flex-1`} value={toDay} onChange={(day) => setToDay(day)} />
           </label>
           {narrowed ? (
             <button type="button" className="min-h-10 px-2 text-sm font-semibold text-primary underline" onClick={() => { setStatus(""); setFromDay(""); setToDay(""); }}>Clear</button>

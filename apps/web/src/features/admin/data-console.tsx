@@ -7,6 +7,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Download, Eye, Lock, Plus, Search, Tab
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
@@ -126,13 +127,19 @@ function TableBrowser({ tables, table, onTable }: { tables: TableInfo[]; table: 
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <select aria-label="Table" className={`${adminControl} w-full font-semibold sm:w-48`} value={table.name} onChange={(e) => onTable(e.target.value)}>
-              {tables.filter((t) => t.group === table.group).map((t) => <option key={t.name} value={t.name}>{t.label}{t.fields ? " (editable)" : ""}</option>)}
-            </select>
-            <select aria-label="Filter field" className={`${adminControl} min-w-0 flex-1 sm:w-40 sm:flex-none`} value={filterField} onChange={(e) => { setFilterField(e.target.value); restart(); }}>
-              <option value="">Filter by field…</option>
-              {columns.filter((c) => !masked.has(c)).map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <Select value={table.name} onValueChange={onTable}>
+              <SelectTrigger aria-label="Table" className="h-10 min-h-10 w-full rounded-full px-4 font-semibold sm:w-48"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {tables.filter((t) => t.group === table.group).map((t) => <SelectItem key={t.name} value={t.name}>{t.label}{t.fields ? " (editable)" : ""}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={filterField || "none"} onValueChange={(v) => { setFilterField(v === "none" ? "" : v); restart(); }}>
+              <SelectTrigger aria-label="Filter field" className="h-10 min-h-10 min-w-0 flex-1 rounded-full px-4 sm:w-40 sm:flex-none"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Filter by field…</SelectItem>
+                {columns.filter((c) => !masked.has(c)).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              </SelectContent>
+            </Select>
             <input aria-label="Filter value" className={`${adminControl} min-w-0 flex-1 sm:w-40 sm:flex-none`} placeholder={filterField ? "contains…" : "Choose a field"} disabled={!filterField}
               value={filterValue} onChange={(e) => { setFilterValue(e.target.value); restart(); }} />
           </div>

@@ -6,6 +6,7 @@ import { ArrowRight, BedDouble, MoreVertical, ShieldCheck, Star } from "lucide-r
 import Link from "next/link";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageLoading } from "@/components/ui/loading";
 import { DashboardColumns, DashboardHeading, DashboardMetric, dashboardCard } from "@/components/ui/dashboard";
 import { btn, Pill, TableScroll } from "@/components/ui/console-ui";
@@ -115,15 +116,15 @@ export function ResortOverview() {
           <section className={`${dashboardCard} p-5 sm:p-6`} aria-labelledby="recent-bookings">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <h2 id="recent-bookings" className="text-lg font-bold text-ink">Recent Bookings</h2>
-              <div className="flex flex-wrap items-center gap-2"><label className="text-sm text-muted">
-                <span className="sr-only">Filter recent bookings by status</span>
-                <select value={bookingStatus} onChange={(event) => setBookingStatus(event.target.value)} className="min-h-10 rounded-xl border border-line bg-slate-50 px-3 text-sm font-semibold text-ink">
-                  <option value="all">All statuses</option>
-                  <option value="Requested">Requested</option>
-                  <option value="Confirmed">Confirmed</option>
-                  <option value="Completed">Completed</option>
-                </select>
-              </label><Button type="button" onClick={downloadRecentBookings} variant="outline">Download report</Button></div>
+              <div className="flex flex-wrap items-center gap-2"><Select value={bookingStatus} onValueChange={setBookingStatus}>
+                <SelectTrigger aria-label="Filter recent bookings by status" className="min-h-10 w-auto rounded-xl bg-slate-50 font-semibold"><SelectValue /></SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="Requested">Requested</SelectItem>
+                  <SelectItem value="Confirmed">Confirmed</SelectItem>
+                  <SelectItem value="Completed">Completed</SelectItem>
+                </SelectContent>
+              </Select><Button type="button" onClick={downloadRecentBookings} variant="outline">Download report</Button></div>
             </div>
             <TableScroll label="Recent bookings">
               <Table className="w-full min-w-[640px] text-left text-sm">

@@ -5,6 +5,8 @@ import type { Id } from "@kadao/backend/dataModel";
 import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ImagePlus, Pencil, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { useRef, useState } from "react";
 
@@ -153,7 +155,6 @@ function ProfileSection({ mine }: { mine: Mine }) {
   const setPhoto = useMutation(api.restaurants.setPhoto);
   const { error, pending, run } = useAction();
   const [form, setForm] = useState<ProfileForm>({ name: r.name, description: r.description, cuisine: r.cuisine, address: r.address, openingHours: r.openingHours, phone: r.phone ?? "" });
-  const [saved, setSaved] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   return (
@@ -175,12 +176,11 @@ function ProfileSection({ mine }: { mine: Mine }) {
         </Button>
         {r.photoUrl ? <Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => setPhoto({ photoId: null }))}>Remove photo</Button> : null}
       </div>
-      <ProfileFields form={form} hoursSet={!!r.hours} set={(f) => { setForm(f); setSaved(false); }} />
+      <ProfileFields form={form} hoursSet={!!r.hours} set={setForm} />
       <div className="mt-4 flex items-center gap-3">
-        <Button type="button" disabled={pending} onClick={() => void run(async () => { await update(toArgs(form)); setSaved(true); })}>
+        <Button type="button" disabled={pending} onClick={() => void run(async () => { await update(toArgs(form)); toast.success("Restaurant details saved"); })}>
           {pending ? "Saving…" : "Save profile"}
         </Button>
-        {saved ? <span role="status" className="text-sm text-success">Saved.</span> : null}
       </div>
     </Section>
   );
@@ -304,11 +304,9 @@ function ServicesSection({ mine }: { mine: Mine }) {
   const [events, setEvents] = useState(r.acceptsEvents);
   const [capacity, setCapacity] = useState(r.eventCapacity ? String(r.eventCapacity) : "");
   const [details, setDetails] = useState(r.eventDetails);
-  const [saved, setSaved] = useState(false);
-  const touch = () => setSaved(false);
   const box = (checked: boolean, onChange: (v: boolean) => void, label: string, hint?: string) => (
     <label className="flex items-start gap-3 text-sm text-ink">
-      <Checkbox className="mt-0.5 shrink-0" checked={checked} onCheckedChange={(checked) => { onChange(checked === true); touch(); }} />
+      <Checkbox className="mt-0.5 shrink-0" checked={checked} onCheckedChange={(checked) => { onChange(checked === true) }} />
       <span><span className="font-semibold">{label}</span>{hint ? <span className="block text-xs text-muted">{hint}</span> : null}</span>
     </label>
   );
@@ -327,8 +325,8 @@ function ServicesSection({ mine }: { mine: Mine }) {
               {box(ways.delivery, (v) => setWays({ ...ways, delivery: v }), "Delivery", "You deliver with your own rider and set your own fee.")}
               {ways.delivery ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-sm font-semibold text-ink">Delivery fee (₱)<Input className="mt-1" inputMode="decimal" value={fee} placeholder="0" onChange={(e) => { setFee(e.target.value); touch(); }} /></label>
-                  <label className="block text-sm font-semibold text-ink sm:col-span-2">Where you deliver<Input className="mt-1" value={area} maxLength={200} placeholder="e.g. Patar and the Poblacion" onChange={(e) => { setArea(e.target.value); touch(); }} /></label>
+                  <label className="block text-sm font-semibold text-ink">Delivery fee (₱)<Input className="mt-1" inputMode="decimal" value={fee} placeholder="0" onChange={(e) => { setFee(e.target.value) }} /></label>
+                  <label className="block text-sm font-semibold text-ink sm:col-span-2">Where you deliver<Input className="mt-1" value={area} maxLength={200} placeholder="e.g. Patar and the Poblacion" onChange={(e) => { setArea(e.target.value) }} /></label>
                 </div>
               ) : null}
             </div>
@@ -339,8 +337,8 @@ function ServicesSection({ mine }: { mine: Mine }) {
           {box(events, setEvents, "Take event inquiries", "Groups ask for a date; you answer with your package and deposit terms. Nothing is paid in Kadao yet.")}
           {events ? (
             <div className="ml-8 grid gap-3">
-              <label className="block text-sm font-semibold text-ink">Most guests<Input className="mt-1 max-w-32" inputMode="numeric" value={capacity} onChange={(e) => { setCapacity(e.target.value); touch(); }} /></label>
-              <label className="block text-sm font-semibold text-ink">About the space<Textarea className="mt-1 h-24 py-2" value={details} maxLength={600} placeholder="Air-conditioned hall, sound system…" onChange={(e) => { setDetails(e.target.value); touch(); }} /></label>
+              <label className="block text-sm font-semibold text-ink">Most guests<Input className="mt-1 max-w-32" inputMode="numeric" value={capacity} onChange={(e) => { setCapacity(e.target.value) }} /></label>
+              <label className="block text-sm font-semibold text-ink">About the space<Textarea className="mt-1 h-24 py-2" value={details} maxLength={600} placeholder="Air-conditioned hall, sound system…" onChange={(e) => { setDetails(e.target.value) }} /></label>
             </div>
           ) : null}
         </fieldset>
@@ -348,10 +346,9 @@ function ServicesSection({ mine }: { mine: Mine }) {
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button type="button" disabled={pending || feeCentavos === null} onClick={() => void run(async () => {
           await save({ acceptsPreorders: preorders, fulfillment: ways, deliveryFee: feeCentavos ?? 0, deliveryArea: area, acceptsEvents: events, eventCapacity: Number(capacity) || 0, eventDetails: details });
-          setSaved(true);
+          toast.success("Services saved");
         })}>{pending ? "Saving…" : "Save services"}</Button>
         {feeCentavos === null ? <span className="text-sm text-danger">Enter the delivery fee in pesos, e.g. 50.</span> : null}
-        {saved ? <span role="status" className="text-sm text-success">Saved.</span> : null}
       </div>
     </Section>
   );

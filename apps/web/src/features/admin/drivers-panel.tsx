@@ -6,6 +6,7 @@ import { useMutation, usePaginatedQuery } from "convex/react";
 import { Search, UserCheck } from "lucide-react";
 import { useState } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Alert, Pill } from "@/components/ui/console-ui";
 
 import { Card } from "@/components/ui/card";
@@ -17,7 +18,6 @@ import { CreateDriverForm } from "./create-driver-form";
 import { useAction } from "./use-action";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Choice, Choices } from "@/components/ui/choices";
 
 const PAPERS = {
@@ -133,8 +133,8 @@ function PapersCell({ driverId, papers, state }: { driverId: Id<"drivers">; pape
       e.preventDefault();
       void run(async () => { await save({ driverId, licenseExpiresOn: license, registrationExpiresOn: registration }); setOpen(false); });
     }}>
-      <label className="text-xs font-semibold">License expires<Input type="date" required className="h-9" value={license} onChange={(e) => setLicense(e.target.value)} /></label>
-      <label className="text-xs font-semibold">OR/CR expires<Input type="date" required className="h-9" value={registration} onChange={(e) => setRegistration(e.target.value)} /></label>
+      <label className="text-xs font-semibold">License expires<DatePicker required className="h-9" value={license} onChange={(day) => setLicense(day)} /></label>
+      <label className="text-xs font-semibold">OR/CR expires<DatePicker required className="h-9" value={registration} onChange={(day) => setRegistration(day)} /></label>
       {error ? <Alert>{error}</Alert> : null}
       <span className="flex gap-2">
         <Button type="submit" disabled={pending}>Save</Button>

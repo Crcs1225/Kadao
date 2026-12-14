@@ -2,10 +2,12 @@
 
 import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Alert, field, Pill } from "@/components/ui/console-ui";
 import { manilaDateTime } from "@/lib/format";
 
@@ -49,17 +51,19 @@ export function EmailHealthCard({ canEdit }: { canEdit: boolean }) {
       </div>
       <p className="text-sm text-muted">Last 7 days: {s.week.sent} sent · <span className={s.week.bounced ? "font-semibold text-danger" : ""}>{s.week.bounced} bounced or marked spam</span> · {s.week.failed} failed.</p>
       {s.recent.length ? (
-        <details>
-          <summary className="cursor-pointer text-sm font-semibold text-primary">Latest {s.recent.length} emails</summary>
-          <ul className="mt-2 divide-y divide-line text-sm">
+        <Collapsible>
+          <CollapsibleTrigger className="group flex min-h-11 items-center gap-1 text-sm font-semibold text-primary md:min-h-9">
+            Latest {s.recent.length} emails <ChevronDown size={14} aria-hidden="true" className="transition-transform group-data-[state=open]:rotate-180" />
+          </CollapsibleTrigger>
+          <CollapsibleContent><ul className="mt-2 divide-y divide-line text-sm">
             {s.recent.map((e) => (
               <li key={e._id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
                 <span className="min-w-0"><span className="font-semibold text-ink">{e.subject}</span> <span className="text-muted">· {KIND[e.kind]} · {e.to}</span></span>
                 <span className={e.bounced ? "font-semibold text-danger" : "text-muted"}>{e.status.replace("_", " ")} · {manilaDateTime(e.at)}</span>
               </li>
             ))}
-          </ul>
-        </details>
+          </ul></CollapsibleContent>
+        </Collapsible>
       ) : <p className="text-sm text-muted">No emails sent in the last week.</p>}
       {canEdit ? (editing ? <BudgetForm budget={s.budget} onDone={() => setEditing(false)} /> : <Button type="button" variant="outline" onClick={() => setEditing(true)}>Change limits</Button>) : null}
     </Card>

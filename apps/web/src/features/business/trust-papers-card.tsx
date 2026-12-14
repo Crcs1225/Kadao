@@ -6,10 +6,11 @@ import { useAction as useConvexAction, useMutation, useQuery } from "convex/reac
 import { Award, FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { dashboardCard } from "@/components/ui/dashboard";
-import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useAction } from "@/features/admin/use-action";
 import { UserFacingError } from "@/lib/errors";
@@ -27,6 +28,7 @@ export function TrustPapersCard() {
   const uploadMedia = useConvexAction(api.media.upload);
   const submit = useMutation(api.trust.submit);
   const remove = useMutation(api.trust.remove);
+  const confirm = useConfirm();
   const { error, pending, run } = useAction();
   const [paper, setPaper] = useState<ExtraPaper | "">("");
   const [expiresOn, setExpiresOn] = useState("");
@@ -65,7 +67,9 @@ export function TrustPapersCard() {
               <span className="min-w-0 flex-1"><b>{r.label}</b><span className="block text-xs text-muted">{r.expiresOn < today ? `Expired on ${r.expiresOn}` : `Valid until ${r.expiresOn}`}{r.recorded ? " · seen by Kadao" : ""}</span>{r.note ? <span className="block text-xs text-danger">Admin: {r.note}</span> : null}</span>
               <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill>
               {r.fileUrl ? <a href={r.fileUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-primary underline">View</a> : null}
-              <button type="button" className="text-xs font-semibold text-muted underline" disabled={pending} onClick={() => { if (window.confirm(`Remove ${r.label}?${r.status === "approved" ? " It stops counting toward Kadao Trusted." : ""}`)) void run(() => remove({ paperId: r._id })); }}>Remove</button>
+              <Button type="button" variant="link" size="sm" className="min-h-0 px-0 text-xs text-muted" disabled={pending} onClick={() => void (async () => {
+                if (await confirm({ title: `Remove ${r.label}?`, body: r.status === "approved" ? "It stops counting toward Kadao Trusted." : undefined, confirmLabel: "Remove", danger: true })) await run(() => remove({ paperId: r._id }));
+              })()}>Remove</Button>
             </li>
           ))}
         </ul>
@@ -80,7 +84,7 @@ export function TrustPapersCard() {
             </NativeSelect>
             <input ref={input} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
             <Button type="button" variant="outline" className="inline-flex items-center gap-2" onClick={() => input.current?.click()}><FileUp size={16} aria-hidden />{file ? file.name.slice(0, 24) : "Choose file"}</Button>
-            <Input type="date" aria-label="Expires on" min={today} max={addDays(today, 5 * 365)} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} className="w-auto" />
+            <DatePicker aria-label="Expires on" min={today} max={addDays(today, 5 * 365)} value={expiresOn} onChange={(day) => setExpiresOn(day)} className="w-auto" />
             <Button type="button" disabled={pending || !file || !paper || !expiresOn} onClick={() => void run(send)}>{pending ? "Sending…" : "Send"}</Button>
           </div>
         </>

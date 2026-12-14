@@ -6,6 +6,7 @@ import { FEE_SETTINGS, SHOWN_FEES, feeProblems, formatFee, type FeeSetting, type
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useState } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Alert, btn, Pill, Section } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { manilaToday } from "@/lib/format";
@@ -143,7 +144,7 @@ function DraftForm({ current }: { current: FeeValues | null }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold text-ink">
             Effective from
-            <Input type="date" min={manilaToday()} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
+            <DatePicker min={manilaToday()} value={effectiveFrom} onChange={(day) => setEffectiveFrom(day)} />
             <span className="text-xs font-normal text-muted">If published later, it applies from the day of publication.</span>
           </label>
           <label className="grid gap-1 text-sm font-semibold text-ink">

@@ -6,7 +6,9 @@ import { addDays, EXTRA_PAPER_LABEL, EXTRA_PAPERS, type ExtraPaper, type Trusted
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Alert, btn, Pill, Section } from "@/components/ui/console-ui";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -98,7 +100,7 @@ function RecordPaper() {
           <option value="">Choose a paper</option>
           {EXTRA_PAPERS[kind].map((p) => <option key={p} value={p}>{EXTRA_PAPER_LABEL[p]}</option>)}
         </NativeSelect>
-        <Input type="date" aria-label="Expires on" min={today} max={addDays(today, 5 * 365)} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} className="w-auto" />
+        <DatePicker aria-label="Expires on" min={today} max={addDays(today, 5 * 365)} value={expiresOn} onChange={(day) => setExpiresOn(day)} className="w-auto" />
         <Button type="button" disabled={pending || !listingId || !paper || !expiresOn} onClick={() => void run(async () => {
           await record({ kind, listingId, paper: paper as ExtraPaper, expiresOn });
           setSaved(`${EXTRA_PAPER_LABEL[paper as ExtraPaper]} recorded.`);
@@ -113,6 +115,7 @@ function RecordPaper() {
 function TrustedList() {
   const rows = useQuery(api.trust.approved, {});
   const remove = useMutation(api.trust.adminRemove);
+  const confirm = useConfirm();
   const { error, pending, run } = useAction();
   const today = manilaToday();
   return (
@@ -130,7 +133,9 @@ function TrustedList() {
                 {r.papers.map((p) => (
                   <li key={p._id} className="flex flex-wrap items-center gap-2 text-xs text-muted">
                     <span className={p.expiresOn < today ? "text-danger" : ""}>{p.label} · {p.expiresOn < today ? "expired" : "until"} {p.expiresOn}{p.recorded ? " · seen in person" : ""}</span>
-                    <button type="button" className="font-semibold text-primary underline" disabled={pending} onClick={() => { if (window.confirm(`Remove ${p.label} of ${r.name}? It stops counting toward Kadao Trusted.`)) void run(() => remove({ paperId: p._id })); }}>Remove</button>
+                    <Button type="button" variant="link" size="sm" className="min-h-0 px-0 text-xs" disabled={pending} onClick={() => void (async () => {
+                      if (await confirm({ title: `Remove ${p.label} of ${r.name}?`, body: "It stops counting toward Kadao Trusted.", confirmLabel: "Remove", danger: true })) await run(() => remove({ paperId: p._id }));
+                    })()}>Remove</Button>
                   </li>
                 ))}
               </ul>

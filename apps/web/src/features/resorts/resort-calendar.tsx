@@ -9,6 +9,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Alert, btn, Section, TableScroll } from "@/components/ui/console-ui";
 import { Loading } from "@/components/ui/loading";
 import { useAction } from "@/features/admin/use-action";
@@ -139,8 +140,8 @@ function CloseNights({ rooms, today }: { rooms: Room[]; today: string }) {
             {rooms.map((r) => <option key={r._id} value={r._id}>{r.name}</option>)}
           </NativeSelect>
         </label>
-        <label className="block text-sm font-semibold text-ink">First night<Input type="date" className="mt-1" min={today} value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value > last) setLast(e.target.value); }} /></label>
-        <label className="block text-sm font-semibold text-ink">Last night<Input type="date" className="mt-1" min={from} value={last} onChange={(e) => setLast(e.target.value)} /></label>
+        <label className="block text-sm font-semibold text-ink">First night<DatePicker className="mt-1" min={today} value={from} onChange={(day) => { setFrom(day); if (day > last) setLast(day); }} /></label>
+        <label className="block text-sm font-semibold text-ink">Last night<DatePicker className="mt-1" min={from} value={last} onChange={(day) => setLast(day)} /></label>
         <label className="block text-sm font-semibold text-ink">Units<Input type="number" className="mt-1" min={1} max={room.units} value={units} onChange={(e) => setUnits(Number(e.target.value))} /></label>
       </div>
       <label className="mt-4 block text-sm font-semibold text-ink">Note (only you see it)
