@@ -14,7 +14,7 @@ export const mine = query({
   args: {},
   returns: v.union(v.null(), v.object({
     kind: v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide"), v.literal("driver"), v.literal("boat")),
-    items: v.array(v.object({ id: v.string(), label: v.string(), done: v.boolean(), detail: v.optional(v.string()) })),
+    items: v.array(v.object({ id: v.string(), label: v.string(), done: v.boolean(), detail: v.optional(v.string()), paper: v.optional(v.boolean()) })),
     verified: v.boolean(),
   })),
   handler: async (ctx) => {
