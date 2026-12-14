@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blogExcerpt, blogReadMinutes, blogSlug, cleanBlogTag, isBlogSlug, parseBlogBody, safeBlogHref } from "./blog";
+import { blogExcerpt, blogImageIds, blogImageLine, blogReadMinutes, blogSlug, cleanBlogTag, isBlogSlug, parseBlogBody, safeBlogHref } from "./blog";
 
 describe("blog rules", () => {
   it("makes slugs from titles", () => {
@@ -34,6 +34,17 @@ describe("blog rules", () => {
       { type: "ol", items: [[{ text: "first" }], [{ text: "second" }]] },
       { type: "p", content: [{ text: "<b>raw</b>" }] },
     ]);
+  });
+
+  it("reads photo lines: only uploaded photos on their own line", () => {
+    const id = "kg2abc123def456ghi789";
+    const body = `Intro.\n\n${blogImageLine(id, "The [lighthouse]")}\n\n![x](https://evil.com/a.png)\n\nText ![y](image:${id}) inline.\n\n${blogImageLine(id)}`;
+    expect(blogImageLine(id, "The [lighthouse]")).toBe(`![The lighthouse](image:${id})`);
+    expect(blogImageIds(body)).toEqual([id]);
+    const blocks = parseBlogBody(body);
+    expect(blocks.filter((b) => b.type === "img")).toEqual([{ type: "img", id, alt: "The lighthouse" }, { type: "img", id, alt: "" }]);
+    // An outside image link and an inline one stay plain text.
+    expect(blocks.filter((b) => b.type === "p")).toHaveLength(3);
   });
 
   it("makes a plain summary from the first paragraph", () => {

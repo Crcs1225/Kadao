@@ -20,7 +20,7 @@ export const chatAttachment = v.object({
 export const mediaPurpose = v.union(
   v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"),
   v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper"),
-  v.literal("restaurant_permit"), v.literal("trust_paper"), v.literal("blog_cover"),
+  v.literal("restaurant_permit"), v.literal("trust_paper"), v.literal("blog_cover"), v.literal("blog_image"),
 );
 export const travelInterest = v.union(
   spotCategory,
@@ -1748,6 +1748,8 @@ export default defineSchema({
     status: v.union(v.literal("draft"), v.literal("published")),
     coverId: v.optional(v.id("_storage")),
     coverAlt: v.optional(v.string()),
+    /** Photos used inside the text (`![caption](image:<id>)`), deleted with the post or when taken out. */
+    imageIds: v.optional(v.array(v.id("_storage"))),
     /** Where the facts come from, shown under the post. */
     sources: v.array(v.object({ label: v.string(), url: v.string() })),
     readMinutes: v.number(),

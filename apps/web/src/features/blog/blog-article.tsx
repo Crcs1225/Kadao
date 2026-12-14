@@ -16,7 +16,7 @@ export async function BlogArticle({ slug }: { slug: string }) {
   const jsonLd = {
     "@context": "https://schema.org", "@type": "BlogPosting", headline: post.title, description: post.excerpt,
     datePublished: new Date(post.publishedAt).toISOString(), dateModified: new Date(post.updatedAt).toISOString(),
-    ...(post.coverUrl ? { image: post.coverUrl } : {}), keywords: post.tags.join(", "),
+    ...(post.coverUrl || post.images.length ? { image: [post.coverUrl, ...post.images.map((i) => i.url)].filter(Boolean) } : {}), keywords: post.tags.join(", "),
     publisher: { "@type": "Organization", name: "Kadao" },
     ...(site ? { mainEntityOfPage: new URL(`/blog/${post.slug}`, site).toString() } : {}),
   };
@@ -34,7 +34,7 @@ export async function BlogArticle({ slug }: { slug: string }) {
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={post.coverUrl} alt={post.coverAlt} className="mt-8 aspect-[16/9] w-full rounded-[2rem] object-cover" />
           : null}
-        <div className="mt-10"><BlogBody body={post.body} /></div>
+        <div className="mt-10"><BlogBody body={post.body} images={post.images} /></div>
         {post.sources.length ? (
           <section aria-labelledby="sources-title" className="mt-12 border-t border-line pt-6">
             <h2 id="sources-title" className="font-bold text-ink">Sources</h2>
@@ -69,7 +69,9 @@ export async function blogMetadata(slug: string) {
   const post = await blogPost(slug);
   if (post === "missing") return { title: "Story not found · Kadao", robots: { index: false } };
   if (post === "down") return { title: "Bolinao stories · Kadao", robots: { index: false } };
-  const images = post.coverUrl ? [{ url: post.coverUrl, alt: post.coverAlt }] : undefined;
+  // Share previews use the cover, else the first photo in the text.
+  const shareImage = post.coverUrl ? { url: post.coverUrl, alt: post.coverAlt } : post.images[0] ? { url: post.images[0].url, alt: post.title } : null;
+  const images = shareImage ? [shareImage] : undefined;
   return {
     title: `${post.title} · Kadao`, description: post.excerpt,
     alternates: { canonical: `/blog/${post.slug}` },

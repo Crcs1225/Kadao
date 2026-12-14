@@ -24,6 +24,15 @@ const PERSONAL_DETAILS: Record<string, string> = {
   time: "Choose a time.",
   nights: "Enter the nights (1 to 365), or leave it empty.",
   amount: "Enter the amount in pesos, or leave it empty.",
+  // Blog posts (admin editor).
+  title: "Enter a title (3 to 120 characters).",
+  slug: "Use only lower-case letters, numbers and dashes in the web address.",
+  excerpt: "Keep the short summary under 300 characters.",
+  body: "Write the text (up to 20,000 characters).",
+  tags: "Use up to 5 tags of letters, numbers and spaces (24 characters each).",
+  sources: "Give each source a name and an https link (up to 10).",
+  coverAlt: "Keep the photo description under 200 characters.",
+  photos: "Use up to 12 photos in the text, each uploaded with Add photo.",
 };
 
 /** Codes whose details make a better sentence. Undefined: fall back to the plain one. */
