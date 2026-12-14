@@ -14,6 +14,8 @@ crons.daily("notify expired guide certificates", { hourUTC: 16, minuteUTC: 0 }, 
 crons.daily("remind expiring resort permits", { hourUTC: 0, minuteUTC: 0 }, internal.resortPermits.remindExpiring, {});
 // G-06: restaurant permits or barangay clearances, 30, 7 and 1 days before they expire, and when they lapse.
 crons.daily("remind expiring restaurant permits", { hourUTC: 0, minuteUTC: 5 }, internal.restaurantPermits.remindExpiring, {});
+crons.daily("remind expiring trusted papers", { hourUTC: 0, minuteUTC: 10 }, internal.trust.remindExpiring, {});
+crons.daily("ask did you stay", { hourUTC: 2, minuteUTC: 0 }, internal.listingInquiries.askDidYouStay, {});
 
 crons.interval("purge stale live trips", { minutes: 15 }, internal.bookings.purgeOldLiveLocations, {});
 
@@ -38,6 +40,7 @@ crons.daily("purge old share visits", { hourUTC: 19, minuteUTC: 58 }, internal.s
 // "Traffic we send" (G-07): bookings on Kadao of the day before (00:20 Manila), and old daily rows.
 crons.daily("count bookings for traffic", { hourUTC: 16, minuteUTC: 20 }, internal.traffic.countBookings, {});
 crons.daily("purge old traffic days", { hourUTC: 20, minuteUTC: 5 }, internal.traffic.purgeOld, {});
+crons.monthly("monthly partner traffic reports", { day: 1, hourUTC: 1, minuteUTC: 30 }, internal.traffic.monthlyReports, {});
 
 // 08:00 Manila: driver license and OR/CR reminders, and expired papers taken offline (R-07).
 crons.daily("remind driver papers", { hourUTC: 0, minuteUTC: 10 }, internal.driverPapers.remind, {});

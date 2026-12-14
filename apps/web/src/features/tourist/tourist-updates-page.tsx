@@ -1,5 +1,6 @@
 "use client";
 
+import { StayCheck } from "./stay-check";
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { Bell, Car, Tag } from "lucide-react";
@@ -77,6 +78,7 @@ export function TouristUpdatesPage({ bookingLinks = true, heading = true }: { bo
                         {!notice.read ? <Pill tone="primary">New</Pill> : null}
                       </div>
                       <p className="mt-1 text-sm text-muted">{notice.body}</p>
+                      {notice.stayCheck ? <StayCheck inquiryId={notice.stayCheck} /> : null}
                       <time className="mt-2 block text-xs text-muted" dateTime={new Date(notice._creationTime).toISOString()}>{manilaDateTime(notice._creationTime)}</time>
                       {bookingLinks && notice.bookingId ? <Link href={`/dashboard/bookings/${notice.bookingId}`} className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">View booking</Link> : null}
                     </div>

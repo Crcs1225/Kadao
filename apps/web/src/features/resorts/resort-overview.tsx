@@ -12,6 +12,8 @@ import { btn, Pill, TableScroll } from "@/components/ui/console-ui";
 import { ListCard, SetupChecklist, TakingsCard } from "@/features/business/overview-ui";
 import { ShareListingCard } from "@/features/business/share-listing-card";
 import { VerificationChecklist } from "@/features/business/verification-checklist";
+import { PartnerTrafficCard } from "@/features/business/partner-traffic-card";
+import { TrustPapersCard } from "@/features/business/trust-papers-card";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { manilaToday, pesoExact } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -187,6 +189,8 @@ export function ResortOverview() {
           </ListCard>
           <VerificationChecklist links={{ permit: "/resort/listing", payout: "/resort/payouts", room: "/resort/rooms" }} />
           <SetupChecklist items={d.setup} links={SETUP_LINKS} />
+          <TrustPapersCard />
+          <PartnerTrafficCard />
           <ShareListingCard path={`/resorts/${d.resort._id}`} name={d.resort.name} listed />
           <ListCard title="Next arrivals" href="/resort/bookings" linkLabel="All stays" empty={d.arrivals.length ? null : "No confirmed arrivals yet."}>
             {d.arrivals.map((a) => (

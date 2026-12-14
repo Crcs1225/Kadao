@@ -1,5 +1,5 @@
 import { attachOwnedUpload } from "./media";
-import { DEFAULT_FULFILLMENT, formatOpeningHours, MENU_CATEGORIES, openingHoursValid, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, restaurantPaperValid, serviceSettingsProblems } from "@kadao/core";
+import { DEFAULT_FULFILLMENT, formatOpeningHours, MENU_CATEGORIES, openingHoursValid, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, restaurantPaperValid, serviceSettingsProblems, isTrusted } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -88,6 +88,7 @@ export function restaurantServices(r: Doc<"restaurants">) {
   return {
     acceptsPreorders: r.acceptsPreorders,
     verified,
+    trusted: isTrusted(verified, r.trustedUntil, localDate(Date.now())),
     hours: r.hours ?? null,
     fulfillment,
     // Nobody can answer an order for a place without an owner account (restaurantOrders.create refuses it).
@@ -135,7 +136,8 @@ export const list = query({
       };
     }));
     // Filtered after paging, so a page can hold fewer rows than asked; the client keeps loading.
-    return { ...result, page: cards.filter((c) => c !== null) };
+    // Kadao Trusted first on each page (G-08).
+    return { ...result, page: cards.filter((c) => c !== null).sort((a, b) => Number(b.trusted) - Number(a.trusted)) };
   },
 });
 

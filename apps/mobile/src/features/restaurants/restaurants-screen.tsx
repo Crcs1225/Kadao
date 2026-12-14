@@ -83,6 +83,7 @@ function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
         <VStack className="min-w-0 flex-1 gap-0.5">
           <Text weight="extrabold" className="text-lg">{name}</Text>
           {cuisine ? <Text weight="semibold" className="text-sm text-primary">{cuisine}</Text> : null}
+          {restaurant.trusted ? <Badge label={t('Kadao Trusted')} tone="warning" /> : restaurant.verified ? <Badge label={t('Verified')} tone="primary" /> : null}
         </VStack>
         <Icon as={ChevronRight} size="md" className="text-primary" />
       </HStack>

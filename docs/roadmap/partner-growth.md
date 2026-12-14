@@ -24,16 +24,16 @@ Decisions (2026-12-14):
 
 | ID | Task | Batch | Status |
 | --- | --- | --- | --- |
-| G-01 | Share button with UTM and customer `ref` code | A | Planned |
-| G-02 | Free-listing inquiry form, business email, admin follow-up | A | Planned |
-| G-03 | Access request statuses: Spam, automatic moves | A | Planned |
-| G-04 | Email monitoring and daily/monthly budget on Platform Health | A | Planned |
-| G-05 | Invites tied to a business, Kadao's invite email, partner sign-up page | B | Planned |
-| G-06 | "Get verified" checklist, Verified badge, barangay clearance | B | Planned |
-| G-07 | "Traffic we send" table and one-page report per business | B | Planned |
-| G-08 | Kadao Trusted level, extra papers, "Recommended by Kadao" | C | Planned |
-| G-09 | Partner traffic card and monthly email | C | Planned |
-| G-10 | "Did you stay?" follow-up to tourists | C | Planned |
+| G-01 | Share button with UTM and customer `ref` code | A | Done |
+| G-02 | Free-listing inquiry form, business email, admin follow-up | A | Done |
+| G-03 | Access request statuses: Spam, automatic moves | A | Done |
+| G-04 | Email monitoring and daily/monthly budget on Platform Health | A | Done |
+| G-05 | Invites tied to a business, Kadao's invite email, partner sign-up page | B | Done |
+| G-06 | "Get verified" checklist, Verified badge, barangay clearance | B | Done |
+| G-07 | "Traffic we send" table and one-page report per business | B | Done |
+| G-08 | Kadao Trusted level, extra papers, "Recommended by Kadao" | C | Done |
+| G-09 | Partner traffic card and monthly email | C | Done |
+| G-10 | "Did you stay?" follow-up to tourists | C | Done |
 
 ## G-01 Share button with UTM and customer `ref` code
 

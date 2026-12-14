@@ -20,7 +20,7 @@ export const chatAttachment = v.object({
 export const mediaPurpose = v.union(
   v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"),
   v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper"),
-  v.literal("restaurant_permit"),
+  v.literal("restaurant_permit"), v.literal("trust_paper"),
 );
 export const travelInterest = v.union(
   spotCategory,
@@ -400,6 +400,8 @@ export default defineSchema({
 
   drivers: defineTable({
     tenantId: v.id("tenants"),
+    /** Kadao Trusted (G-08): the day its approved extra papers stop covering (lib/trust.ts). Missing = not Trusted. */
+    trustedUntil: v.optional(v.string()),
     profileId: v.id("profiles"),
     /** Legacy: TODA member number of drivers registered before 2026-12-07. No longer read or written. */
     todaMemberNo: v.optional(v.string()),
@@ -616,6 +618,8 @@ export default defineSchema({
 
   resorts: defineTable({
     tenantId: v.id("tenants"),
+    /** Kadao Trusted (G-08): the day its approved extra papers stop covering (lib/trust.ts). Missing = not Trusted. */
+    trustedUntil: v.optional(v.string()),
     ownerId: v.union(v.id("profiles"), v.null()),
     name: v.string(),
     description: v.string(),
@@ -810,6 +814,8 @@ export default defineSchema({
   /** P2-01: local tour guide certified by the LGU tourism office. Hidden until the admin verifies the certificate. */
   guides: defineTable({
     tenantId: v.id("tenants"),
+    /** Kadao Trusted (G-08): the day its approved extra papers stop covering (lib/trust.ts). Missing = not Trusted. */
+    trustedUntil: v.optional(v.string()),
     profileId: v.id("profiles"),
     bio: v.string(),
     specialties: v.array(v.string()),
@@ -836,6 +842,8 @@ export default defineSchema({
   /** P2-12: a restaurant tourists can browse (and, from P2-13, pre-order from). Listed only when approved. */
   restaurants: defineTable({
     tenantId: v.id("tenants"),
+    /** Kadao Trusted (G-08): the day its approved extra papers stop covering (lib/trust.ts). Missing = not Trusted. */
+    trustedUntil: v.optional(v.string()),
     /** P2-15: where payouts go (the owner's own GCash, Maya or bank account). */
     payoutAccount: v.optional(v.object({ method: v.union(v.literal("gcash"), v.literal("maya"), v.literal("bank")), accountName: v.string(), accountNumber: v.string() })),
     /** P2-15: payouts paused by the admin (for example during a dispute). */
@@ -1271,6 +1279,8 @@ export default defineSchema({
     /** A new chat message: the phone opens that chat when the alert is tapped. */
     chat: v.optional(chatThread),
     staffQueue: v.optional(v.union(v.literal("sos"), v.literal("reports"))),
+    /** "Did you stay?" (G-10): the inquiry the tourist answers Yes or No to from this notice. */
+    stayCheck: v.optional(v.id("listingInquiries")),
     read: v.boolean(),
   }).index("by_profileId", ["profileId"]).index("by_profileId_and_read", ["profileId", "read"]),
 
@@ -1496,6 +1506,34 @@ export default defineSchema({
    * business that is not a partner yet. Kadao emails the business when it can, or an admin forwards it by hand.
    * Kept 180 days (listingInquiries.purgeOld).
    */
+  /**
+   * Kadao Trusted (G-08): extra papers a partner sends (or an admin records after seeing them). Trusted with 2
+   * approved ones not expired, on top of Verified. Files are private; deleted with the row.
+   */
+  partnerPapers: defineTable({
+    tenantId: v.id("tenants"),
+    kind: v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide"), v.literal("driver")),
+    /** The resort, restaurant, guide or driver id. */
+    listingId: v.string(),
+    paper: v.union(
+      v.literal("dot_accreditation"), v.literal("dti_sec"), v.literal("bir_2303"), v.literal("fire_safety"), v.literal("sanitary_permit"),
+      v.literal("first_aid"), v.literal("nbi_clearance"), v.literal("nbi_police_clearance"), v.literal("marina_papers"),
+    ),
+    /** Missing when an admin recorded a paper seen in person. */
+    fileId: v.optional(v.id("_storage")),
+    expiresOn: v.string(),
+    status: v.union(v.literal("submitted"), v.literal("approved"), v.literal("rejected")),
+    note: v.optional(v.string()),
+    sentBy: v.id("profiles"),
+    sentAt: v.number(),
+    decidedBy: v.optional(v.id("profiles")),
+    /** The expiry reminder last sent ("<expiresOn>:<30|7|1|expired>"), so each goes once. */
+    notice: v.optional(v.string()),
+  })
+    .index("by_listingId_and_status", ["listingId", "status"])
+    .index("by_tenantId_and_status", ["tenantId", "status"])
+    .index("by_status_and_expiresOn", ["status", "expiresOn"]),
+
   listingInquiries: defineTable({
     tenantId: v.id("tenants"),
     kind: v.union(v.literal("resort"), v.literal("restaurant")),
@@ -1523,7 +1561,15 @@ export default defineSchema({
     handledAt: v.union(v.number(), v.null()),
     day: v.string(),
     at: v.number(),
+    /** The signed-in tourist who sent it: asked "Did you stay?" a day after the dates (G-10). */
+    profileId: v.optional(v.id("profiles")),
+    /** When to ask "Did you stay?"; removed once asked (or when there is nobody to ask). */
+    followUpOn: v.optional(v.string()),
+    /** The tourist's answer. A Yes marks it Booked, unconfirmed until an admin reviews it. */
+    touristSaid: v.optional(v.union(v.literal("stayed"), v.literal("did_not_stay"))),
   })
+    .index("by_followUpOn", ["followUpOn"])
+    .index("by_profileId", ["profileId"])
     .index("by_tenantId_and_status_and_at", ["tenantId", "status", "at"])
     .index("by_tenantId_and_at", ["tenantId", "at"])
     .index("by_mobile_and_day", ["mobile", "day"])

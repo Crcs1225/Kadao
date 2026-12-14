@@ -22,8 +22,9 @@ export const canBookOnline = (tier: VerificationTier): boolean => tier === "veri
 const TIER_RANK: Record<VerificationTier, number> = { verified: 0, pending: 1, unverified: 2 };
 
 /** Ranking: verification tier first, then guest rating. */
-export function rankResorts<T extends { tier: VerificationTier; rating: number }>(resorts: T[]): T[] {
-  return [...resorts].sort((a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier] || b.rating - a.rating);
+export function rankResorts<T extends { tier: VerificationTier; rating: number; trusted?: boolean }>(resorts: T[]): T[] {
+  // Kadao Trusted first (G-08), then by verification tier and rating.
+  return [...resorts].sort((a, b) => Number(!!b.trusted) - Number(!!a.trusted) || TIER_RANK[a.tier] - TIER_RANK[b.tier] || b.rating - a.rating);
 }
 
 // ───────────────────────── permit reminders (P1-13 AC6) ─────────────────────────

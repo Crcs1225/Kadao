@@ -9,6 +9,7 @@ import { Box } from '@/components/ui/gluestack';
 
 import { Card, Chip, EmptyState, Header, IconTile, Loading, Screen, TabHeader, Text, TextButton, type Tone } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { StayCheck } from '@/features/trust/stay-check';
 import { useT } from '@/lib/i18n';
 
 type Filter = 'all' | 'booking' | 'promotion' | 'system';
@@ -70,6 +71,7 @@ export function UpdatesScreen({ role, top }: { role: 'tourist' | 'driver' | 'gui
                   {!n.read ? <Box className="mt-1.5 h-2 w-2 rounded-full" style={{ backgroundColor: colors.primary }} /> : null}
                 </Box>
                 <Text className="mt-1 text-sm leading-5 text-muted">{n.body}</Text>
+                {n.stayCheck ? <StayCheck inquiryId={n.stayCheck} /> : null}
               </Box>
             </Card>
           ))}

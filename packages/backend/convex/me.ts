@@ -497,6 +497,10 @@ export const deleteAccount = mutation({
     for (const n of await ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(1000)) {
       await ctx.db.delete("notifications", n._id);
     }
+    // Inquiries they sent stay with the place (admins answer them), but no longer point at the account (G-10).
+    for (const i of await ctx.db.query("listingInquiries").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(500)) {
+      await ctx.db.patch("listingInquiries", i._id, { profileId: undefined, followUpOn: undefined });
+    }
     // Their share code stops working (links they shared still open, credited to no one).
     for (const c of await ctx.db.query("shareCodes").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(5)) await ctx.db.delete("shareCodes", c._id);
     // This phone gets no more alerts, and contact details copied onto bookings go too.

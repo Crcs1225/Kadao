@@ -116,6 +116,11 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
         right: <View className="flex-row gap-2"><ShareButton kind="restaurant" listingId={r._id} name={r.name} /><FavoriteButton kind="restaurant" targetId={r._id} label={r.name} /></View>,
         chips: (
           <>
+            {r.trusted || r.verified ? (
+              <GlassPill>
+                <Text weight="bold" className="text-xs">{r.trusted ? t('Kadao Trusted') : t('Verified')}</Text>
+              </GlassPill>
+            ) : null}
             <GlassPill>
               <Icon as={MapPin} size="xs" className="text-primary" />
               <Text weight="semibold" numberOfLines={1} className="max-w-[220px] text-xs">
