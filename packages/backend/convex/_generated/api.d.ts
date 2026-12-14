@@ -88,6 +88,7 @@ import type * as opsWatch from "../opsWatch.js";
 import type * as partnerLeads from "../partnerLeads.js";
 import type * as partners from "../partners.js";
 import type * as payouts from "../payouts.js";
+import type * as placeNames from "../placeNames.js";
 import type * as push from "../push.js";
 import type * as receipts from "../receipts.js";
 import type * as refundTransfers from "../refundTransfers.js";
@@ -209,6 +210,7 @@ declare const fullApi: ApiFromModules<{
   partnerLeads: typeof partnerLeads;
   partners: typeof partners;
   payouts: typeof payouts;
+  placeNames: typeof placeNames;
   push: typeof push;
   receipts: typeof receipts;
   refundTransfers: typeof refundTransfers;

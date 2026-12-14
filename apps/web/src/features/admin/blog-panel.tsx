@@ -5,7 +5,7 @@ import type { Id } from "@kadao/backend/dataModel";
 import { BLOG_LIMITS, BLOG_TAGS, blogSlug } from "@kadao/core";
 import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
 import { ExternalLink, Plus, Star, Trash2 } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -14,9 +14,9 @@ import { Alert, Pill } from "@/components/ui/console-ui";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/ui/loading";
 import { Textarea } from "@/components/ui/textarea";
-import { BlogBody } from "@/features/blog/blog-body";
 import { manilaDateTime } from "@/lib/format";
 
+import { BlogRichEditor } from "./blog-rich-editor";
 import { useAction } from "./use-action";
 
 const label = "grid gap-1 text-sm font-semibold text-ink";
@@ -92,8 +92,11 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
   const uploaded = useRef<{ file: File; id: Id<"_storage"> } | null>(null);
   const [removeCover, setRemoveCover] = useState(false);
   const [sources, setSources] = useState<Source[]>(post?.sources ?? []);
-  const [preview, setPreview] = useState(false);
+  const coverPreview = useObjectUrl(cover);
   const published = post?.status === "published";
+  const changed = title !== (post?.title ?? "") || slug !== (post?.slug ?? "") || excerpt !== (post?.excerpt ?? "") || body !== (post?.body ?? "")
+    || cover !== null || removeCover || featured !== (post?.featured ?? false) || coverAlt !== (post?.coverAlt ?? "")
+    || JSON.stringify(tags) !== JSON.stringify(post?.tags ?? []) || JSON.stringify(sources) !== JSON.stringify(post?.sources ?? []);
   const tagChoices = [...new Set([...BLOG_TAGS, ...knownTags, ...tags])];
 
   const toggleTag = (t: string) => setTags((now) => (now.includes(t) ? now.filter((x) => x !== t) : now.length >= BLOG_LIMITS.tags ? now : [...now, t]));
@@ -120,7 +123,7 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-5 rounded-[2rem] bg-white p-5 shadow-soft sm:p-8">
+    <form onSubmit={onSubmit} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 rounded-[2rem] bg-white p-5 shadow-soft sm:p-8">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="flex-1 text-xl font-extrabold text-ink">{post ? "Edit post" : "New post"}</h2>
         {post ? <Pill tone={published ? "success" : "neutral"}>{published ? "Published" : "Draft"}</Pill> : null}
@@ -135,18 +138,8 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
         Short summary <span className="font-normal text-muted">(shown in lists and search results; blank = the first paragraph)</span>
         <Textarea value={excerpt} onChange={(e) => setExcerpt(e.target.value)} maxLength={BLOG_LIMITS.excerpt} className="h-20 py-2" />
       </label>
-      <div className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold text-ink">Text</span>
-          <span className="text-xs text-muted">## Heading · - list · 1. numbered · **bold** · [link text](/resorts) · blank line = new paragraph</span>
-          <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setPreview((v) => !v)}>{preview ? "Write" : "Preview"}</Button>
-        </div>
-        {preview
-          ? <div className="min-h-64 rounded-input border border-line p-4"><BlogBody body={body} /></div>
-          : <Textarea aria-label="Text" value={body} onChange={(e) => setBody(e.target.value)} maxLength={BLOG_LIMITS.body} required className="min-h-80 py-2 font-mono text-sm" />}
-        <p className="text-xs text-muted">{body.length.toLocaleString()} / {BLOG_LIMITS.body.toLocaleString()} characters</p>
-      </div>
-      <fieldset className="grid gap-2">
+      <BlogRichEditor body={body} onChange={setBody} savedImages={post?.images ?? []} />
+      <fieldset className="grid min-w-0 gap-2">
         <legend className="text-sm font-semibold text-ink">Tags <span className="font-normal text-muted">(up to {BLOG_LIMITS.tags})</span></legend>
         <div className="flex flex-wrap gap-2">
           {tagChoices.map((t) => (
@@ -154,8 +147,8 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
               className={`min-h-9 rounded-full border px-3 text-sm font-bold ${tags.includes(t) ? "border-primary bg-primary text-white" : "border-line bg-white text-ink"}`}>{t}</button>
           ))}
         </div>
-        <div className="flex max-w-sm gap-2">
-          <Input aria-label="New tag" value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="Add a tag" maxLength={BLOG_LIMITS.tag} />
+        <div className="flex w-full max-w-sm gap-2">
+          <Input aria-label="New tag" className="min-w-0 flex-1" value={newTag} onChange={(e) => setNewTag(e.target.value)} placeholder="Add a tag" maxLength={BLOG_LIMITS.tag} />
           <Button type="button" variant="outline" onClick={() => {
             const typed = newTag.trim().replace(/\s+/g, " ");
             const t = typed && (tagChoices.find((c) => c.toLowerCase() === typed.toLowerCase()) ?? typed.charAt(0).toUpperCase() + typed.slice(1));
@@ -167,22 +160,22 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
       <label className="flex items-center gap-3 text-sm font-semibold text-ink">
         <Checkbox checked={featured} onCheckedChange={(v) => setFeatured(v === true)} /> Featured (shown first on the blog; the newest 3 featured posts appear)
       </label>
-      <div className="grid gap-2">
+      <div className="grid min-w-0 gap-2">
         <span className="text-sm font-semibold text-ink">Cover photo <span className="font-normal text-muted">(JPG, PNG or WebP, up to 5 MB; use your own photo or one you may use)</span></span>
-        {post?.coverUrl && !removeCover && !cover
+        {coverPreview || (post?.coverUrl && !removeCover)
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={post.coverUrl} alt={post.coverAlt ?? ""} className="aspect-[16/9] w-full max-w-md rounded-2xl object-cover" /> : null}
-        <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Cover photo" onChange={(e) => { setCover(e.target.files?.[0] ?? null); setRemoveCover(false); }} className="text-sm" />
+          ? <img src={coverPreview ?? post!.coverUrl!} alt={coverAlt} className="aspect-[16/9] w-full max-w-md rounded-2xl object-cover" /> : null}
+        <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Cover photo" className="w-full min-w-0 max-w-full text-sm" onChange={(e) => { setCover(e.target.files?.[0] ?? null); setRemoveCover(false); }}/>
         {post?.coverUrl && !cover ? <label className="flex items-center gap-2 text-sm"><Checkbox checked={removeCover} onCheckedChange={(v) => setRemoveCover(v === true)} /> Remove the cover photo</label> : null}
         <label className={label}>Describe the photo <span className="font-normal text-muted">(for screen readers)</span><Input value={coverAlt} onChange={(e) => setCoverAlt(e.target.value)} maxLength={BLOG_LIMITS.coverAlt} /></label>
       </div>
-      <fieldset className="grid gap-2">
+      <fieldset className="grid min-w-0 gap-2">
         <legend className="text-sm font-semibold text-ink">Sources <span className="font-normal text-muted">(where the facts come from; https links)</span></legend>
         {sources.map((s, i) => (
           <div key={i} className="flex flex-wrap gap-2">
-            <Input aria-label={`Source ${i + 1} name`} value={s.label} placeholder="Wikipedia: Cape Bolinao Lighthouse" className="min-w-48 flex-1"
+            <Input aria-label={`Source ${i + 1} name`} value={s.label} placeholder="Wikipedia: Cape Bolinao Lighthouse" className="min-w-0 flex-1 basis-48"
               onChange={(e) => setSources((all) => all.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-            <Input aria-label={`Source ${i + 1} link`} value={s.url} placeholder="https://…" className="min-w-48 flex-1"
+            <Input aria-label={`Source ${i + 1} link`} value={s.url} placeholder="https://…" className="min-w-0 flex-1 basis-48"
               onChange={(e) => setSources((all) => all.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
             <Button type="button" variant="outline" aria-label={`Remove source ${i + 1}`} onClick={() => setSources((all) => all.filter((_, j) => j !== i))}><Trash2 size={16} aria-hidden /></Button>
           </div>
@@ -192,14 +185,15 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
       {error ? <Alert>{error}</Alert> : null}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
-        {post ? (
-          <Button type="button" variant="outline" disabled={pending} onClick={() => void run(async () => {
-            await persist();
-            await setStatus({ postId: post._id, status: published ? "draft" : "published" });
-            onDone();
-          })}>{published ? "Save and unpublish" : "Save and publish"}</Button>
-        ) : null}
-        <Button type="button" variant="ghost" disabled={pending} onClick={onDone}>Cancel</Button>
+        <Button type="button" variant="outline" disabled={pending} onClick={() => void run(async () => {
+          const id = await persist();
+          await setStatus({ postId: id, status: published ? "draft" : "published" });
+          onDone();
+        })}>{published ? "Save and unpublish" : "Save and publish"}</Button>
+        <Button type="button" variant="ghost" disabled={pending} onClick={() => void (async () => {
+          if (changed && !(await confirm({ title: "Leave without saving?", body: "Your changes to this post are not saved.", confirmLabel: "Leave", danger: true }))) return;
+          onDone();
+        })()}>Cancel</Button>
         {post ? (
           <Button type="button" variant="ghost" className="ml-auto text-danger" disabled={pending} onClick={() => void run(async () => {
             if (!(await confirm({ title: "Delete this post?", body: "The post, its text and its cover photo are deleted for good.", confirmLabel: "Delete", danger: true }))) return;
@@ -210,4 +204,11 @@ function EditorForm({ post, knownTags, onDone }: { post: NonNullable<ReturnType<
       </div>
     </form>
   );
+}
+
+/** A link to show a chosen file before it is uploaded; freed when the file changes. */
+function useObjectUrl(file: File | null) {
+  const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  return url;
 }

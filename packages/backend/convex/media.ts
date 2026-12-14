@@ -16,7 +16,7 @@ async function uploader(ctx: QueryCtx, purpose: Purpose) {
   if (purpose === "restaurant_photo" || purpose === "restaurant_permit") return await requirePermission(ctx, "restaurant:manage_listing");
   if (purpose === "payment_proof") return await requirePermission(ctx, "booking:create");
   if (purpose === "payment_qr") return await requirePermission(ctx, "payment:configure");
-  if (purpose === "blog_cover") return await requirePermission(ctx, "content:edit");
+  if (purpose === "blog_cover" || purpose === "blog_image") return await requirePermission(ctx, "content:edit");
   if (purpose === "restaurant_claim") {
     return await requirePermission(ctx, "booking:create").catch(() => requirePermission(ctx, "restaurant:manage_listing"));
   }

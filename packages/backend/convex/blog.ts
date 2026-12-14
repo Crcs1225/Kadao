@@ -1,4 +1,4 @@
-import { BLOG_LIMITS, blogExcerpt, blogReadMinutes, blogSlug, cleanBlogTag, isBlogSlug, safeBlogHref } from "@kadao/core";
+import { BLOG_LIMITS, blogExcerpt, blogImageIds, blogReadMinutes, blogSlug, cleanBlogTag, isBlogSlug, safeBlogHref } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -23,6 +23,30 @@ const clean = (s: string, max: number) => s.replace(/[\p{Cc}\p{Cf}]/gu, " ").tri
 
 async function coverUrl(ctx: QueryCtx, post: Doc<"blogPosts">) {
   return post.coverId ? await ctx.storage.getUrl(post.coverId) : null;
+}
+
+/** Links to the photos used in a post's text, by id (a photo whose file is gone is left out). */
+async function imageUrls(ctx: QueryCtx, post: Doc<"blogPosts">) {
+  const urls = await Promise.all((post.imageIds ?? []).map(async (id) => ({ id: id as string, url: await ctx.storage.getUrl(id) })));
+  return urls.filter((i): i is { id: string; url: string } => i.url !== null);
+}
+
+/**
+ * The photos the new text uses. A photo new to the post must be the editor's own fresh upload for a post photo;
+ * photos taken out of the text are deleted. Throws `invalid_details` past the limit or for an unknown photo.
+ */
+async function syncImages(ctx: MutationCtx, body: string, before: Id<"_storage">[], editorId: Id<"profiles">) {
+  const wanted = blogImageIds(body);
+  if (wanted.length > BLOG_LIMITS.images) throw new ConvexError({ code: "invalid_details", fields: ["photos"] });
+  const ids: Id<"_storage">[] = [];
+  for (const raw of wanted) {
+    const id = ctx.db.system.normalizeId("_storage", raw);
+    if (!id) throw new ConvexError({ code: "invalid_details", fields: ["photos"] });
+    if (!before.includes(id)) await attachOwnedUpload(ctx, id, editorId, "blog_image");
+    ids.push(id);
+  }
+  for (const old of before) if (!ids.includes(old)) await ctx.storage.delete(old);
+  return ids;
 }
 
 /** What a list shows of a post (never the text). */
@@ -71,7 +95,10 @@ export const get = query({
     const body = await ctx.db.query("blogBodies").withIndex("by_postId", (q) => q.eq("postId", post._id)).unique();
     const others = (await published(ctx, tenant._id)).filter((p) => p._id !== post._id);
     const related = [...others.filter((p) => p.tags.some((t) => post.tags.includes(t))), ...others.filter((p) => !p.tags.some((t) => post.tags.includes(t)))].slice(0, RELATED);
-    return { ...(await card(ctx, post)), body: body?.body ?? "", sources: post.sources, updatedAt: post.updatedAt, related: await Promise.all(related.map((p) => card(ctx, p))) };
+    return {
+      ...(await card(ctx, post)), body: body?.body ?? "", images: await imageUrls(ctx, post), sources: post.sources, updatedAt: post.updatedAt,
+      related: await Promise.all(related.map((p) => card(ctx, p))),
+    };
   },
 });
 
@@ -102,7 +129,7 @@ export const adminGet = query({
     const post = await ctx.db.get("blogPosts", postId);
     if (!post || post.tenantId !== me.tenantId) return null;
     const body = await ctx.db.query("blogBodies").withIndex("by_postId", (q) => q.eq("postId", post._id)).unique();
-    return { ...post, body: body?.body ?? "", coverUrl: await coverUrl(ctx, post) };
+    return { ...post, body: body?.body ?? "", coverUrl: await coverUrl(ctx, post), images: await imageUrls(ctx, post) };
   },
 });
 
@@ -174,16 +201,17 @@ export const save = mutation({
       coverId = undefined;
     }
     const { body, ...meta } = fields;
+    const imageIds = await syncImages(ctx, body, post?.imageIds ?? [], me._id);
     const now = Date.now();
     let id: Id<"blogPosts">;
     if (post) {
       await ctx.db.replace("blogPosts", post._id, {
         tenantId: post.tenantId, status: post.status, authorId: post.authorId, ...(post.publishedAt ? { publishedAt: post.publishedAt } : {}),
-        ...meta, ...(coverId ? { coverId } : {}), updatedAt: now,
+        ...meta, ...(coverId ? { coverId } : {}), ...(imageIds.length ? { imageIds } : {}), updatedAt: now,
       });
       id = post._id;
     } else {
-      id = await ctx.db.insert("blogPosts", { tenantId: me.tenantId, status: "draft", authorId: me._id, ...meta, ...(coverId ? { coverId } : {}), updatedAt: now });
+      id = await ctx.db.insert("blogPosts", { tenantId: me.tenantId, status: "draft", authorId: me._id, ...meta, ...(coverId ? { coverId } : {}), ...(imageIds.length ? { imageIds } : {}), updatedAt: now });
     }
     await writeBody(ctx, id, body);
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: post ? "blog.edited" : "blog.created", entity: "blogPosts", entityId: id, detail: fields.slug });
@@ -206,7 +234,7 @@ export const setStatus = mutation({
   },
 });
 
-/** Delete a post, its text and its cover photo. */
+/** Delete a post, its text, its cover photo and the photos in its text. */
 export const remove = mutation({
   args: { postId: v.id("blogPosts") },
   returns: v.null(),
@@ -217,6 +245,7 @@ export const remove = mutation({
     const body = await ctx.db.query("blogBodies").withIndex("by_postId", (q) => q.eq("postId", postId)).unique();
     if (body) await ctx.db.delete("blogBodies", body._id);
     if (post.coverId) await ctx.storage.delete(post.coverId);
+    for (const id of post.imageIds ?? []) await ctx.storage.delete(id);
     await ctx.db.delete("blogPosts", postId);
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "blog.deleted", entity: "blogPosts", entityId: postId, detail: post.slug });
     return null;
@@ -238,6 +267,7 @@ export const importDrafts = internalMutation({
     const skipped: string[] = [];
     for (const input of posts) {
       const { body, ...meta } = checked(input);
+      if (blogImageIds(body).length) throw new Error(`${meta.slug}: add photos in the admin editor, not by import`);
       if (!(await slugFree(ctx, tenant._id, meta.slug, null))) {
         skipped.push(meta.slug);
         continue;

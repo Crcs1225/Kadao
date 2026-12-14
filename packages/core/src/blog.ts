@@ -6,7 +6,11 @@
 /** Tags the blog starts with; admins may add their own. */
 export const BLOG_TAGS = ["Trivia", "History", "Places", "Food", "Stays", "Tips"] as const;
 
-export const BLOG_LIMITS = { title: 120, excerpt: 300, body: 20_000, tags: 5, tag: 24, sources: 10, coverAlt: 200 } as const;
+export const BLOG_LIMITS = {
+  title: 120, excerpt: 300, body: 20_000, tags: 5, tag: 24, sources: 10, coverAlt: 200,
+  /** Photos inside one post's text (the cover is separate). */
+  images: 12,
+} as const;
 
 /** A post's address: lower-case words joined by dashes, from the title when none is given. */
 export function blogSlug(text: string): string {
@@ -43,7 +47,27 @@ export function safeBlogHref(href: string): string | null {
 }
 
 export type BlogInline = { text: string; bold?: boolean; href?: string };
-export type BlogBlock = { type: "h2" | "h3" | "p"; content: BlogInline[] } | { type: "ul" | "ol"; items: BlogInline[][] };
+export type BlogBlock =
+  | { type: "h2" | "h3" | "p"; content: BlogInline[] }
+  | { type: "ul" | "ol"; items: BlogInline[][] }
+  /** A photo uploaded for the post (`![caption](image:<id>)` on its own line); `id` is the stored file's id. */
+  | { type: "img"; id: string; alt: string };
+
+/** A photo line: `![caption](image:<id>)`. Only uploaded photos, never outside image links. */
+const IMAGE_LINE = /^!\[([^\]]*)\]\(image:([\w;-]{1,80})\)$/;
+
+/** The photo line to insert for an uploaded photo. */
+export const blogImageLine = (id: string, caption = "") => `![${caption.replace(/[[\]\s]+/g, " ").trim()}](image:${id})`;
+
+/** The ids of the photos a post's text uses, in order, without repeats. */
+export function blogImageIds(body: string): string[] {
+  const ids: string[] = [];
+  for (const raw of body.replace(/\r\n?/g, "\n").split("\n")) {
+    const m = IMAGE_LINE.exec(raw.trim());
+    if (m && !ids.includes(m[2]!)) ids.push(m[2]!);
+  }
+  return ids;
+}
 
 /** `**bold**` and `[text](link)`; everything else is plain text (never HTML). */
 export function parseBlogInline(text: string): BlogInline[] {
@@ -65,7 +89,7 @@ export function parseBlogInline(text: string): BlogInline[] {
 
 /**
  * A post body in a small Markdown subset: `## ` and `### ` headings, `- ` and `1. ` lists, blank lines between
- * paragraphs, plus bold and links inside a line.
+ * paragraphs, photo lines (`![caption](image:<id>)`), plus bold and links inside a line.
  */
 export function parseBlogBody(body: string): BlogBlock[] {
   const blocks: BlogBlock[] = [];
@@ -82,7 +106,12 @@ export function parseBlogBody(body: string): BlogBlock[] {
     const heading = /^(#{2,3})\s+(.+)$/.exec(line);
     const bullet = /^[-*]\s+(.+)$/.exec(line);
     const numbered = /^\d+[.)]\s+(.+)$/.exec(line);
+    const image = IMAGE_LINE.exec(line);
     if (!line) flush();
+    else if (image) {
+      flush();
+      blocks.push({ type: "img", id: image[2]!, alt: image[1]!.trim() });
+    }
     else if (heading) {
       flush();
       blocks.push({ type: heading[1] === "##" ? "h2" : "h3", content: parseBlogInline(heading[2]!) });

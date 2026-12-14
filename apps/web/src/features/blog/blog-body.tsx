@@ -13,11 +13,28 @@ function Inline({ parts }: { parts: BlogInline[] }) {
   });
 }
 
-/** A post's text (the small Markdown subset in @kadao/core), rendered as plain elements: never raw HTML. */
-export function BlogBody({ body }: { body: string }) {
+export type BlogImage = { id: string; url: string };
+
+/**
+ * A post's text (the small Markdown subset in @kadao/core), rendered as plain elements: never raw HTML. Photo lines
+ * show the post's uploaded photos (`images`); a photo without a link (deleted, or not uploaded) is left out.
+ */
+export function BlogBody({ body, images = [] }: { body: string; images?: BlogImage[] }) {
+  const urls = new Map(images.map((i) => [i.id, i.url]));
   return (
     <div className="space-y-5 text-lg leading-relaxed text-ink">
       {parseBlogBody(body).map((block, i) => {
+        if (block.type === "img") {
+          const url = urls.get(block.id);
+          if (!url) return null;
+          return (
+            <figure key={i} className="my-8">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt={block.alt} loading="lazy" decoding="async" className="h-auto max-h-[70vh] w-full rounded-2xl bg-cream object-contain" />
+              {block.alt ? <figcaption className="mt-2 text-center text-sm text-muted">{block.alt}</figcaption> : null}
+            </figure>
+          );
+        }
         if (!("items" in block)) {
           if (block.type === "h2") return <h2 key={i} className="pt-4 text-2xl font-extrabold tracking-tight"><Inline parts={block.content} /></h2>;
           if (block.type === "h3") return <h3 key={i} className="pt-2 text-xl font-bold"><Inline parts={block.content} /></h3>;
