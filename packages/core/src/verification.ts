@@ -13,12 +13,18 @@ export const RESTAURANT_PAPER_LABEL: Record<RestaurantPaperKind, string> = {
 export const restaurantPaperValid = (permit: { expiresOn: string } | null | undefined, today: string) =>
   !!permit && permit.expiresOn >= today;
 
-export type ChecklistItem = { id: string; label: string; done: boolean; detail?: string };
+/** `paper`: a paper Kadao checks. Verified (the badge, online bookings) needs every paper; the rest is setup. */
+export type ChecklistItem = { id: string; label: string; done: boolean; detail?: string; paper?: boolean };
 export type Checklist = { items: ChecklistItem[]; verified: boolean };
 
 export const MIN_MENU_ITEMS = 5;
 
-const list = (items: ChecklistItem[]): Checklist => ({ items, verified: items.every((i) => i.done) });
+const PAPERS = new Set(["permit", "certificate", "boat_paper", "id", "license", "orcr"]);
+/** Verified follows the papers only (decided 2026-12-14): the badge and online orders are about papers on file. */
+const list = (items: ChecklistItem[]): Checklist => {
+  const marked = items.map((i) => (PAPERS.has(i.id) ? { ...i, paper: true } : i));
+  return { items: marked, verified: marked.filter((i) => i.paper).every((i) => i.done) };
+};
 const until = (expiresOn: string | null | undefined, today: string) =>
   !expiresOn ? undefined : expiresOn >= today ? `Valid until ${expiresOn}` : `Expired on ${expiresOn}`;
 

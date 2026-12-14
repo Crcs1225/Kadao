@@ -116,7 +116,7 @@ export const submit = mutation({
     if (mine.length >= MAX_PER_MOBILE_DAY) throw new ConvexError({ code: "inquiry_limit" });
     if (!(await takeDailySlot(ctx, tenant._id, "inquiries", today, MAX_PER_TOWN_DAY))) throw new ConvexError({ code: "inquiry_town_limit" });
     // A number an admin marked as spam goes straight to Spam, without emails or notices.
-    const spam = (await ctx.db.query("listingInquiries").withIndex("by_mobile_and_status", (q) => q.eq("mobile", mobile).eq("status", "spam")).first()) !== null;
+    const spam = (await ctx.db.query("listingInquiries").withIndex("by_tenantId_and_mobile_and_status", (q) => q.eq("tenantId", tenant._id).eq("mobile", mobile).eq("status", "spam")).first()) !== null;
 
     const from = args.source ? leadSource({ source: args.source, medium: args.medium, campaign: null }, null, null) : null;
     // G-10: a signed-in tourist is asked "Did you stay?" the day after the dates (guests have no Updates to ask in).
@@ -149,7 +149,9 @@ export const submit = mutation({
       }
     }
     // One notice while inquiries wait, not one per inquiry: a flood of fake ones must not use up the email budget.
-    const waiting = await ctx.db.query("listingInquiries").withIndex("by_tenantId_and_status_and_at", (q) => q.eq("tenantId", tenant._id).eq("status", "new").gt("at", now - DAY_MS)).take(2);
+    // Inquiries held for a business's end-of-day email are not waiting on an admin, so they do not hold the notice back.
+    const waiting = (await ctx.db.query("listingInquiries").withIndex("by_tenantId_and_status_and_at", (q) => q.eq("tenantId", tenant._id).eq("status", "new").gt("at", now - DAY_MS)).take(50))
+      .filter((i) => !i.inSummary);
     if (waiting.length <= 1) {
       await notifyActiveRoles(ctx, tenant._id, ["admin", "super_admin"], `Inquiry to forward: ${listing.doc.name}`,
         `${name} asked about a ${KIND_LABEL[listing.kind]} at ${listing.doc.name}. Pass it on from Listing inquiries.`);

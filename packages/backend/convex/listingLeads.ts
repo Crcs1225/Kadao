@@ -4,7 +4,8 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
-import { requirePermission } from "./lib/auth";
+import { requirePermission, signedInProfile } from "./lib/auth";
+import { takeDailySlot } from "./lib/dailyCounter";
 import { canBrowseService } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { bumpTraffic } from "./lib/traffic";
@@ -26,6 +27,8 @@ const VISITOR = /^[a-z0-9]{16,40}$/;
 /** Leads one visitor id can add in a day, and a town in a day: a script cannot flood the table. */
 const MAX_PER_VISITOR_DAY = 40;
 const MAX_PER_TOWN_DAY = 5000;
+/** Leads that count for one listing a day: rotating visitor ids cannot pump one listing's report. */
+const MAX_PER_LISTING_DAY = 300;
 
 const kindArg = v.union(v.literal("resort"), v.literal("restaurant"));
 const channelArg = v.union(v.literal("facebook"), v.literal("instagram"), v.literal("website"), v.literal("phone"));
@@ -96,6 +99,10 @@ export const track = mutation({
     const today = await ctx.db.query("listingLeads").withIndex("by_visitor_and_day", (q) => q.eq("visitor", args.visitor).eq("day", day)).take(MAX_PER_VISITOR_DAY);
     if (today.length >= MAX_PER_VISITOR_DAY) return null;
     if (today.some((row) => row.listingId === listingId && row.event === args.event && row.channel === channel && row.source === from.source && row.medium === from.medium)) return null;
+    // The owner looking at their own page is not a guest Kadao sent.
+    const me = await signedInProfile(ctx);
+    if (me && me._id === listing.doc.ownerId) return null;
+    if (!(await takeDailySlot(ctx, tenant._id, "leads_listing", `${day}:${listingId}`, MAX_PER_LISTING_DAY))) return null;
     const counter = await ctx.db.query("listingLeadDays").withIndex("by_tenantId_and_day", (q) => q.eq("tenantId", tenant._id).eq("day", day)).unique();
     if ((counter?.count ?? 0) >= MAX_PER_TOWN_DAY) return null;
     if (counter) await ctx.db.patch("listingLeadDays", counter._id, { count: counter.count + 1 });

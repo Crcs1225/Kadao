@@ -9,6 +9,11 @@ describe("get verified (G-06)", () => {
     const c = restaurantChecklist({ permit: { kind: "barangay_clearance", expiresOn: "2027-06-30" }, payoutAccount: true, menuItems: 5 }, today);
     expect(c.verified).toBe(true);
   });
+  it("Verified follows the papers: a missing payout account or short menu is setup, not Pending", () => {
+    const c = restaurantChecklist({ permit: { kind: "business_permit", expiresOn: "2027-06-30" }, payoutAccount: false, menuItems: 1 }, today);
+    expect(c.verified).toBe(true);
+    expect(c.items.filter((i) => !i.done).map((i) => i.id)).toEqual(["payout", "menu"]);
+  });
   it("an expired paper makes the partner Pending again", () => {
     expect(restaurantPaperValid({ expiresOn: "2026-12-13" }, today)).toBe(false);
     const c = restaurantChecklist({ permit: { kind: "business_permit", expiresOn: "2026-12-13" }, payoutAccount: true, menuItems: 9 }, today);

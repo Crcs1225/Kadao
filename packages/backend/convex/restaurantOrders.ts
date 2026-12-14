@@ -185,12 +185,14 @@ export const pay = idempotentMutation("restaurantOrders.pay", {
 });
 
 /** Checks an order can be paid now; returns the restaurant and the split. */
-export async function orderPayable(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
+export async function orderPayable(ctx: QueryCtx, o: Doc<"restaurantOrders">, opts: { submittedInTime?: boolean } = {}) {
   if (o.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
   await requireOpenService(ctx, o.tenantId, "restaurants");
   const r = await ctx.db.get("restaurants", o.restaurantId);
   const ownerProfile = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
   if (!r || !r.acceptsPreorders || r.status !== "approved" || !ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
+  // G-06: no new online payments once its paper lapsed (a QR payment already sent in time still goes through).
+  if (!opts.submittedInTime && !restaurantPaperValid(r.permit, localDate(Date.now()))) throw new ConvexError({ code: "restaurant_not_verified" });
   const rules = (await configToday(ctx, o.tenantId)).restaurants;
   return { r, rules, businessShare: o.quote.itemsTotal + (o.quote.deliveryFee ?? 0), kadaoFee: o.quote.bookingFee };
 }
@@ -200,7 +202,7 @@ export async function payOrder(ctx: MutationCtx, me: Doc<"profiles">, o: Doc<"re
   method: GatewayMethod; simulateFailure?: boolean; manual?: ManualCharge;
 }) {
     // Checked again at payment: restaurants may have been switched off, or the restaurant hidden or its owner suspended, since the order was made.
-    const { r, rules, businessShare, kadaoFee } = await orderPayable(ctx, o);
+    const { r, rules, businessShare, kadaoFee } = await orderPayable(ctx, o, { submittedInTime: args.manual !== undefined });
     const now = Date.now();
     const at = visitAt(o.date, o.time);
     // A QR payment sent in time may be confirmed a little later.

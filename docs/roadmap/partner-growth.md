@@ -88,8 +88,8 @@ Decisions (2026-12-14):
 - Called back, Declined and Spam stay manual.
 
 **TC**
-- TC-G-03-01 [auto] Given a phone marked Spam, when it sends again, then the request is Spam and no admin is
-  notified.
+- TC-G-03-01 [auto] Given a phone marked Spam, when it sends again, then nothing new is kept (the earlier request stays
+  Spam, so resending cannot fill the day's cap) and no admin is notified.
 - TC-G-03-02 [auto] Given an invite linked to a request is accepted, then the request is Account made.
 - TC-G-03-03 [auto] Given the linked invite expires, then the request is Called back with "Invite expired".
 

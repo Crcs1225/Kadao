@@ -22,6 +22,8 @@ const VISITOR = /^[a-z0-9]{16,40}$/;
 const MEDIUMS = new Set(["share_sheet", "copy_link"]);
 const MAX_PER_VISITOR_DAY = 40;
 const MAX_PER_TOWN_DAY = 5000;
+/** Visits a day that count for one listing: a script rotating visitor ids cannot pump one listing's numbers. */
+const MAX_PER_LISTING_DAY = 150;
 const SUMMARY_READ_LIMIT = 4000;
 
 const kindArg = v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide"));
@@ -80,6 +82,7 @@ export const visit = mutation({
     const today = await ctx.db.query("shareVisits").withIndex("by_visitor_and_day", (q) => q.eq("visitor", args.visitor).eq("day", day)).take(MAX_PER_VISITOR_DAY);
     if (today.length >= MAX_PER_VISITOR_DAY || today.some((row) => row.listingId === args.listingId)) return null;
     // Its own daily cap: a flood of share visits never stops listing leads from being counted.
+    if (!(await takeDailySlot(ctx, tenant._id, "shares_listing", `${day}:${args.listingId}`, MAX_PER_LISTING_DAY))) return null;
     if (!(await takeDailySlot(ctx, tenant._id, "shares", day, MAX_PER_TOWN_DAY))) return null;
     const ref = args.ref?.trim().toLowerCase();
     const sharer = ref && CODE.test(ref) ? await ctx.db.query("shareCodes").withIndex("by_code", (q) => q.eq("code", ref)).first() : null;
@@ -139,6 +142,8 @@ export const purgeOld = internalMutation({
       const old = await ctx.db.query("shareVisits").withIndex("by_tenantId_and_at", (q) => q.eq("tenantId", tenant._id).lt("at", before)).take(500);
       for (const row of old) await ctx.db.delete("shareVisits", row._id);
       await purgeDailyCounters(ctx, tenant._id, "shares", localDate(Date.now() - DAY_MS));
+      await purgeDailyCounters(ctx, tenant._id, "shares_listing", localDate(Date.now() - DAY_MS));
+      await purgeDailyCounters(ctx, tenant._id, "leads_listing", localDate(Date.now() - DAY_MS));
     }
     return null;
   },

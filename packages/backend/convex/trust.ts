@@ -206,7 +206,10 @@ export const decide = mutation({
       await keepNewest(ctx, row);
       await refreshTrusted(ctx, row.kind, row.listingId);
       const trusted = doc ? trustedNow(row.kind, (await partnerDoc(ctx, row.kind, row.listingId))!, localDate(Date.now())) : false;
-      await notifyBooking(ctx, row.tenantId, owner, `${label} accepted`, trusted ? "You are Kadao Trusted: guests see the gold badge and Kadao recommends you." : `It counts toward Kadao Trusted until ${row.expiresOn}.`);
+      // keepNewest may have kept an older copy that runs longer than this one.
+      const kept = (await ctx.db.get("partnerPapers", row._id)) !== null;
+      await notifyBooking(ctx, row.tenantId, owner, `${label} accepted`, trusted ? "You are Kadao Trusted: guests see the gold badge and Kadao recommends you."
+        : kept ? `It counts toward Kadao Trusted until ${row.expiresOn}.` : "Kadao kept the copy you sent before: it is valid for longer.");
     } else {
       const note = (args.note ?? "").trim();
       if (note.length < 3 || note.length > 300) throw new ConvexError({ code: "invalid_reason" });
@@ -283,6 +286,7 @@ export const recommended = query({
       for (const g of await ctx.db.query("guides").withIndex("by_tenantId_and_trustedUntil", (q) => q.eq("tenantId", tenant._id).gte("trustedUntil", today)).take(MAX_SCAN)) {
         if (!g.visible || !trustedNow("guide", g, today) || !(await ownerActive(g.profileId))) continue;
         const p = (await ctx.db.get("profiles", g.profileId))!;
+        if (!p.roles.includes("guide")) continue;
         out.push({ kind: "guide", id: g._id, name: p.name, detail: g.specialties[0] ?? "Local guide" });
       }
     }
@@ -309,7 +313,9 @@ export const remindExpiring = internalMutation({
       if (due === null || row.notice === key) continue;
       const doc = await partnerDoc(ctx, row.kind, row.listingId);
       const label = EXTRA_PAPER_LABEL[row.paper];
-      if (doc) {
+      const ownerId = doc ? partnerOwner(row.kind, doc) : null;
+      const owner = ownerId ? await ctx.db.get("profiles", ownerId) : null;
+      if (doc && owner && !owner.suspended && !owner.deletedAt) {
         const [title, body] = due === "expired"
           ? [`${label} expired`, `It expired on ${row.expiresOn}. Send the renewed one to stay Kadao Trusted.`]
           : [`${label} expires in ${due} ${due === 1 ? "day" : "days"}`, `It counts toward Kadao Trusted until ${row.expiresOn}. Send the renewed one from your dashboard.`];
@@ -317,6 +323,14 @@ export const remindExpiring = internalMutation({
       }
       await ctx.db.patch("partnerPapers", row._id, { notice: key });
       sent++;
+    }
+    // Papers 60 days past their date count for nothing: delete them and their files (they hold personal data).
+    const stale = localDate(Date.now() - 60 * DAY_MS);
+    for (const status of ["approved", "submitted", "rejected"] as const) {
+      for (const row of await ctx.db.query("partnerPapers").withIndex("by_status_and_expiresOn", (q) => q.eq("status", status).lt("expiresOn", stale)).take(200)) {
+        if (row.fileId) await ctx.storage.delete(row.fileId);
+        await ctx.db.delete("partnerPapers", row._id);
+      }
     }
     return sent;
   },

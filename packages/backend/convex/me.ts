@@ -22,6 +22,7 @@ import { DEFAULT_TENANT } from "@kadao/core";
 import { phMobile } from "./lib/dailyCounter";
 import { attachClaim } from "./lib/inviteBusiness";
 import { leadFollowsInvite } from "./lib/leadInvites";
+import { deletePapersOf, partnerListingsOf, refreshTrusted } from "./lib/trust";
 
 
 /** A display name others may see: trimmed, single-spaced, no control characters, at most 40 characters. */
@@ -149,6 +150,19 @@ export const previewInvite = query({
 
 /** Roles that work with tourists: Kadao needs a mobile to reach them (G-05). */
 const PARTNER_ROLES = new Set<string>(["resort", "restaurant", "guide", "driver"]);
+
+/** G-05: the business name an admin wrote on this account's "new business" invite, to start the listing form with. */
+export const invitedBusiness = query({
+  args: {},
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx) => {
+    const me = await signedInProfile(ctx);
+    if (!me || me.suspended) return null;
+    const invite = await ctx.db.query("accountInvites").withIndex("by_acceptedBy_and_role_and_status", (q) =>
+      q.eq("acceptedBy", me._id).eq("role", me.activeRole).eq("status", "accepted")).order("desc").first();
+    return invite && !invite.claim && invite.businessName ? invite.businessName : null;
+  },
+});
 
 export const acceptInvite = mutation({
   args: { inviteId: v.id("accountInvites"), phone: v.optional(v.string()) },
@@ -513,6 +527,8 @@ export const deleteAccount = mutation({
     }
     await deleteApplicationsOf(ctx, me._id);
     await deleteSpotPhotosOf(ctx, me._id);
+    // Kadao Trusted papers (DTI, BIR, NBI clearance…) and their files go with the account.
+    const listings = await partnerListingsOf(ctx, me);
     for (const request of await ctx.db.query("accountRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(100)) {
       await ctx.db.delete("accountRequests", request._id);
     }
@@ -531,6 +547,10 @@ export const deleteAccount = mutation({
       suspended: true,
       deletedAt: Date.now(),
     });
+    for (const { kind, id } of listings) {
+      await deletePapersOf(ctx, id);
+      await refreshTrusted(ctx, kind, id);
+    }
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "account.deleted", entity: "profiles", entityId: me._id });
     return null;
   },

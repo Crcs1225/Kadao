@@ -34,7 +34,7 @@ export function RecommendedByKadao() {
               <Box className="h-11 w-11 items-center justify-center rounded-2xl" style={{ backgroundColor: `${colors.star}40` }}><Icon size={20} color={colors.ink} /></Box>
               <Box className="flex-1">
                 <Text weight="bold" numberOfLines={1}>{item.name}</Text>
-                <Text className="text-xs text-muted" numberOfLines={1}>{t(LABEL[item.kind])} · {item.detail}</Text>
+                <Text className="text-xs text-muted" numberOfLines={1}>{t(LABEL[item.kind])} · {item.detail === 'Local guide' ? t('Local guide') : item.detail}</Text>
               </Box>
               <Award size={18} color="#D97706" />
             </Card>

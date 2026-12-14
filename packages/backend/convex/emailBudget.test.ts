@@ -64,7 +64,7 @@ describe("email budget", () => {
 describe("access requests follow spam and invites (G-03)", () => {
   const form = { tenantSlug: "bolinao", kind: "boat" as const, name: "Rosel Cruz", phone: "0917 123 4567", email: "rosel@example.test", businessName: "Silaki boat", message: "Boat trips." };
 
-  it("a phone marked as spam goes straight to Spam next time, without telling the admins", async () => {
+  it("a phone marked as spam is answered as usual next time, but nothing is kept and no admin is told", async () => {
     const t = await seededBackend();
     await t.mutation(api.partnerLeads.submit, form);
     const admin = await signInAs(t, "admin");
@@ -74,7 +74,8 @@ describe("access requests follow spam and invites (G-03)", () => {
     await t.mutation(api.partnerLeads.submit, { ...form, message: "Again" });
     expect(await admin.query(api.partnerLeads.newCount, {})).toBe(0);
     const spam = (await admin.query(api.partnerLeads.list, { status: "spam", paginationOpts: { numItems: 10, cursor: null } })).page;
-    expect(spam).toHaveLength(2);
+    // Kept once: resending cannot fill the day's cap for real people.
+    expect(spam).toHaveLength(1);
     expect((await t.run((ctx) => ctx.db.query("notifications").collect())).length).toBe(notesBefore);
   });
 

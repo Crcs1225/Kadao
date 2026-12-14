@@ -59,15 +59,45 @@ export async function myPartner(ctx: QueryCtx, me: Doc<"profiles">): Promise<{ k
   return null;
 }
 
-/** Recompute the listing's Trusted end date from its approved papers. */
+/** Recompute the listing's Trusted end date from its approved papers. No active owner (none, suspended, deleted): not Trusted. */
 export async function refreshTrusted(ctx: MutationCtx, kind: TrustedKind, listingId: string) {
   const doc = await partnerDoc(ctx, kind, listingId);
   if (!doc) return;
-  const papers = await ctx.db.query("partnerPapers").withIndex("by_listingId_and_status", (q) => q.eq("listingId", listingId).eq("status", "approved")).take(50);
-  const until = trustedUntil(kind, papers, localDate(Date.now())) ?? undefined;
+  const ownerId = partnerOwner(kind, doc);
+  const owner = ownerId ? await ctx.db.get("profiles", ownerId) : null;
+  const active = owner !== null && owner.tenantId === doc.tenantId && !owner.suspended && !owner.deletedAt;
+  const papers = active ? await ctx.db.query("partnerPapers").withIndex("by_listingId_and_status", (q) => q.eq("listingId", listingId).eq("status", "approved")).take(50) : [];
+  const until = (active ? trustedUntil(kind, papers, localDate(Date.now())) : null) ?? undefined;
   if (doc.trustedUntil === until) return;
   if (kind === "resort") await ctx.db.patch("resorts", doc._id as Id<"resorts">, { trustedUntil: until });
   else if (kind === "restaurant") await ctx.db.patch("restaurants", doc._id as Id<"restaurants">, { trustedUntil: until });
   else if (kind === "guide") await ctx.db.patch("guides", doc._id as Id<"guides">, { trustedUntil: until });
   else await ctx.db.patch("drivers", doc._id as Id<"drivers">, { trustedUntil: until });
+}
+
+/** Every listing an account runs, as Trusted sees them. */
+export async function partnerListingsOf(ctx: QueryCtx, profile: Doc<"profiles">): Promise<{ kind: TrustedKind; id: string }[]> {
+  const out: { kind: TrustedKind; id: string }[] = [];
+  for (const r of await ctx.db.query("resorts").withIndex("by_tenantId_and_ownerId", (q) => q.eq("tenantId", profile.tenantId).eq("ownerId", profile._id)).take(5)) out.push({ kind: "resort", id: r._id });
+  for (const r of await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", profile._id)).take(5)) out.push({ kind: "restaurant", id: r._id });
+  const guide = await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", profile._id)).unique();
+  if (guide) out.push({ kind: "guide", id: guide._id });
+  const driver = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", profile._id)).unique();
+  if (driver) out.push({ kind: "driver", id: driver._id });
+  return out;
+}
+
+/** After an account is suspended, reactivated or deleted: its listings gain or lose the gold badge at once. */
+export async function refreshTrustedOf(ctx: MutationCtx, profile: Doc<"profiles">) {
+  for (const { kind, id } of await partnerListingsOf(ctx, profile)) await refreshTrusted(ctx, kind, id);
+}
+
+/** Delete a listing's papers and their files (a new owner, or the account is deleted). */
+export async function deletePapersOf(ctx: MutationCtx, listingId: string) {
+  for (const status of ["submitted", "approved", "rejected"] as const) {
+    for (const row of await ctx.db.query("partnerPapers").withIndex("by_listingId_and_status", (q) => q.eq("listingId", listingId).eq("status", status)).take(100)) {
+      if (row.fileId) await ctx.storage.delete(row.fileId);
+      await ctx.db.delete("partnerPapers", row._id);
+    }
+  }
 }
