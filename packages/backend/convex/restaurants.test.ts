@@ -115,3 +115,14 @@ it("pages and filters the admin restaurant directory within the tenant", async (
   expect(search.page.map((r) => r.name)).toEqual(["Lighthouse Grill"]);
   await expect(t.query(api.restaurants.adminPage, { paginationOpts: { numItems: 10, cursor: null } })).rejects.toThrow(/not_signed_in/);
 });
+
+it("opens the admin resort and restaurant lists before the town's first settings are published", async () => {
+  const t = await seededBackend();
+  const admin = await signInAs(t, "admin");
+  await t.run(async (ctx) => { for (const doc of await ctx.db.query("settingsVersions").collect()) await ctx.db.delete("settingsVersions", doc._id); });
+  const restaurants = await admin.query(api.restaurants.adminPage, { paginationOpts: { numItems: 5, cursor: null } });
+  expect(restaurants.page.length).toBeGreaterThan(0);
+  expect(restaurants.page[0]!.strikeDays).toBe(30);
+  const resorts = await admin.query(api.adminPartners.resortPage, { onDate: "2026-12-14", paginationOpts: { numItems: 5, cursor: null } });
+  expect(resorts.page.length).toBeGreaterThan(0);
+});
