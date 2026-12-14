@@ -93,9 +93,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
     links: items.filter((item) => !("superAdminOnly" in item) || isSuperAdmin).map(({ label, href, icon }) => ({ label, href, icon })),
   }));
 
-  const links = (
+  // The drawer copy of the links skips Ctrl+K, so one key press opens one search.
+  const links = (inDrawer: boolean) => (
     <div className="flex flex-col gap-4">
-      <AdminSearch sections={sections} />
+      <AdminSearch sections={sections} shortcut={!inDrawer} />
       {sections.map(({ title, links: items }) => (
         <SidebarGroup key={title} label={title}>
           {items.map(({ label, icon: Icon, href }) => (
@@ -130,13 +131,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen w-full bg-white text-ink">
       <div className="print:hidden">
         <MobileDrawer brand={brand} label="Admin sections" hideAt="lg" footer={account}>
-          {links}
+          {links(true)}
         </MobileDrawer>
       </div>
       <aside className="fixed inset-y-0 z-50 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex print:hidden">
         <div className="mb-4 p-6">{brand}</div>
         <nav aria-label="Admin sections" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-          {links}
+          {links(false)}
         </nav>
         <div className="border-t border-slate-100 p-4">{account}</div>
       </aside>

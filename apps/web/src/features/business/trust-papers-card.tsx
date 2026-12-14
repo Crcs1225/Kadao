@@ -67,7 +67,7 @@ export function TrustPapersCard() {
               <span className="min-w-0 flex-1"><b>{r.label}</b><span className="block text-xs text-muted">{r.expiresOn < today ? `Expired on ${r.expiresOn}` : `Valid until ${r.expiresOn}`}{r.recorded ? " · seen by Kadao" : ""}</span>{r.note ? <span className="block text-xs text-danger">Admin: {r.note}</span> : null}</span>
               <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill>
               {r.fileUrl ? <a href={r.fileUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-primary underline">View</a> : null}
-              <Button type="button" variant="link" size="sm" className="min-h-0 px-0 text-xs text-muted" disabled={pending} onClick={() => void (async () => {
+              <Button type="button" variant="link" size="sm" className="min-h-0 px-0 text-xs text-muted underline" disabled={pending} onClick={() => void (async () => {
                 if (await confirm({ title: `Remove ${r.label}?`, body: r.status === "approved" ? "It stops counting toward Kadao Trusted." : undefined, confirmLabel: "Remove", danger: true })) await run(() => remove({ paperId: r._id }));
               })()}>Remove</Button>
             </li>
@@ -83,7 +83,7 @@ export function TrustPapersCard() {
             </SelectContent></Select>
             <input ref={input} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
             <Button type="button" variant="outline" className="inline-flex items-center gap-2" onClick={() => input.current?.click()}><FileUp size={16} aria-hidden />{file ? file.name.slice(0, 24) : "Choose file"}</Button>
-            <DatePicker aria-label="Expires on" min={today} max={addDays(today, 5 * 365)} value={expiresOn} onChange={(day) => setExpiresOn(day)} className="w-auto" />
+            <DatePicker aria-label="Expires on" min={today} max={addDays(today, 5 * 365)} value={expiresOn} onChange={(day) => setExpiresOn(day)} wrapperClassName="w-auto" />
             <Button type="button" disabled={pending || !file || !paper || !expiresOn} onClick={() => void run(send)}>{pending ? "Sending…" : "Send"}</Button>
           </div>
         </>

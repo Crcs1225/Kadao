@@ -383,7 +383,7 @@ function CashoutDialog({ customer, balance, onClose }: { customer: Customer; bal
             {centavos !== null && centavos > balance ? <span className="mt-1 block text-xs text-danger">More than the credit available.</span> : null}
           </label>
           <label className="block text-sm font-semibold">Sent by
-            <Select value={method} onValueChange={(v) => setMethod(v as typeof method)}><SelectTrigger className="mt-1 "><SelectValue /></SelectTrigger><SelectContent>
+            <Select value={method} onValueChange={(v) => setMethod(v as typeof method)}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>
               <SelectItem value="gcash">GCash</SelectItem><SelectItem value="maya">Maya</SelectItem><SelectItem value="bank">Bank transfer</SelectItem>
             </SelectContent></Select>
           </label>

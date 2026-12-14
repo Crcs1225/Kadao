@@ -106,7 +106,7 @@ function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { 
             </li>
           ))}
         </ul>
-        <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 mt-3 text-sm text-danger" onClick={async () => { if (await confirm({ title: "Remove every dish from your cart?", confirmLabel: "Clear cart", danger: true })) clear(); }}>Clear cart</Button>
+        <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline mt-3 text-sm text-danger" onClick={async () => { if (await confirm({ title: "Remove every dish from your cart?", confirmLabel: "Clear cart", danger: true })) clear(); }}>Clear cart</Button>
       </div>
       <footer className="shrink-0 space-y-3 border-t border-line px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <p className="flex justify-between text-base font-bold text-ink"><span>Subtotal</span><span className="tabular-nums">{pesoExact(subtotal)}</span></p>

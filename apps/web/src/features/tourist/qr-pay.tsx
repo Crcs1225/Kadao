@@ -168,7 +168,7 @@ function QrPaymentForm({ subject, amount, accounts, account, latest, detailsChan
         <Button type="button" variant="outline" className="min-h-10 gap-2 rounded-full px-4" onClick={() => fileInput.current?.click()}>
           <ImageUp size={16} aria-hidden /> {proof ? proof.name.slice(0, 28) : "Add a screenshot (optional)"}
         </Button>
-        {proof ? <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 text-muted" onClick={() => setProof(null)}>Remove</Button> : null}
+        {proof ? <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline text-muted" onClick={() => setProof(null)}>Remove</Button> : null}
       </div>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       <QrConfirm title="Submit payment for review?"

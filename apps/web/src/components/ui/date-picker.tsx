@@ -31,6 +31,10 @@ type DatePickerProps = {
   placeholder?: string
   id?: string
   className?: string
+  /** Sizes and places the field (the button fills it). */
+  wrapperClassName?: string
+  /** Shows the field in the error colour, like aria-invalid on an input. */
+  invalid?: boolean
   /** Month and year menus, for days far back such as a birthday. */
   yearPicker?: boolean
   "aria-label"?: string
@@ -41,13 +45,18 @@ type DatePickerProps = {
  * Date field (shadcn/ui Popover + Calendar) that replaces <input type="date">: the same "YYYY-MM-DD" value, `min`,
  * `max`, `name` and `required`, but with Kadao's calendar on every phone and browser.
  */
-function DatePicker({ value, defaultValue = "", onChange, min, max, name, required, disabled, placeholder = "Pick a date", id, className, yearPicker = false, ...aria }: DatePickerProps) {
+function DatePicker({ value, defaultValue = "", onChange, min, max, name, required, disabled, placeholder = "Pick a date", id, className, wrapperClassName, invalid = false, yearPicker = false, ...aria }: DatePickerProps) {
   const [own, setOwn] = React.useState(defaultValue)
   const [open, setOpen] = React.useState(false)
   const day = value ?? own
   const valid = DAY.test(day)
   const [month, setMonth] = React.useState<Date | undefined>(undefined)
   const hidden = React.useRef<HTMLInputElement>(null)
+  // A native date input stops its form when its day is outside min or max (say check-out before a later check-in).
+  const outside = valid && ((min !== undefined && day < min) || (max !== undefined && day > max))
+  React.useEffect(() => {
+    hidden.current?.setCustomValidity(outside ? `Choose a day from ${min ? formatDay(min) : "the start"} to ${max ? formatDay(max) : "later"}.` : "")
+  }, [outside, min, max])
   // form.reset() clears a native date input: do the same for the day kept here.
   React.useEffect(() => {
     const form = hidden.current?.form
@@ -69,7 +78,7 @@ function DatePicker({ value, defaultValue = "", onChange, min, max, name, requir
 
   return (
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (next) setMonth(start()) }}>
-      <div className="relative w-full min-w-0">
+      <div className={cn("relative w-full min-w-0", wrapperClassName)}>
         <PopoverTrigger asChild>
           <button
             type="button"
@@ -77,10 +86,12 @@ function DatePicker({ value, defaultValue = "", onChange, min, max, name, requir
             disabled={disabled}
             aria-label={aria["aria-label"]}
             aria-describedby={aria["aria-describedby"]}
+            data-invalid={invalid || undefined}
             className={cn(
               "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-input border border-line bg-white px-3 py-1 text-left text-sm transition-[color,box-shadow] outline-none md:min-h-10",
               "focus-visible:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50",
               !valid && "text-muted-foreground",
+              invalid && "border-destructive ring-destructive/20",
               className
             )}
           >
@@ -88,7 +99,7 @@ function DatePicker({ value, defaultValue = "", onChange, min, max, name, requir
             <span className="min-w-0 flex-1 truncate">{valid ? formatDay(day) : placeholder}</span>
           </button>
         </PopoverTrigger>
-        {name || required ? (
+        {name || required || min || max ? (
           // Posts the value (with `name`) and lets the browser's own "required" check stop an empty form.
           <input
             ref={hidden}

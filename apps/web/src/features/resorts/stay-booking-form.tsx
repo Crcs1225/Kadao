@@ -76,7 +76,7 @@ export function StayBookingForm({ resortId, room, selection, onDatesChange, prom
       {promotion && !sent && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm">
           <span><span className="text-muted">Promotion</span> <strong>{promotion.name}</strong></span>
-          <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 min-h-11 text-primary" disabled={busy} onClick={() => {
+          <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline min-h-11 text-primary" disabled={busy} onClick={() => {
  onClearPromotion(promotion.id);
  setFeedback("");
  }}>Remove</Button>

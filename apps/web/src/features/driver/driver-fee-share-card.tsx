@@ -77,7 +77,7 @@ function PayoutAccountForm({ account, holdUntil }: { account: { method: "gcash" 
       {account && !editing ? (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
           <span>{ACCOUNT_LABEL[account.method]} {account.accountNumber} · {account.accountName}</span>
-          <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 text-primary" onClick={() => setEditing(true)}>Change</Button>
+          <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline text-primary" onClick={() => setEditing(true)}>Change</Button>
         </div>
       ) : (
         <form onSubmit={(e) => void submit(e)} className="mt-2 grid gap-3 sm:grid-cols-3">

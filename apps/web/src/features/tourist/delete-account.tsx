@@ -67,7 +67,7 @@ function DeleteAccountCard({ signOut }: { signOut: () => Promise<unknown> }) {
             <Button type="submit" disabled={busy || typed.trim() !== "DELETE"} variant="destructive">
               {busy ? "Deleting…" : "Delete my account"}
             </Button>
-            <Button type="button" disabled={busy} variant="link" className="h-auto min-h-0 px-0 py-0 min-h-11 px-4 text-sm text-muted" onClick={() => { setOpen(false); setTyped(""); setError(null); }}>Keep my account</Button>
+            <Button type="button" disabled={busy} variant="link" className="h-auto min-h-0 px-0 py-0 underline min-h-11 px-4 text-sm text-muted" onClick={() => { setOpen(false); setTyped(""); setError(null); }}>Keep my account</Button>
           </div>
         </form>
       ) : (

@@ -275,7 +275,7 @@ function ItemForm({ item, categories, onDone }: { item: Item | null; categories:
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">Name<Input className="mt-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>
         <label className="block text-sm font-semibold">Category
-          <Select value={category} onValueChange={(v) => setCategory(v)}><SelectTrigger className="mt-1 "><SelectValue /></SelectTrigger><SelectContent>
+          <Select value={category} onValueChange={(v) => setCategory(v)}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>
             {categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
           </SelectContent></Select>
         </label>

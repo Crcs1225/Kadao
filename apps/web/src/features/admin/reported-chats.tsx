@@ -27,7 +27,7 @@ export function ReportedChats() {
   const reports = usePaginatedQuery(api.chat.reportsPage, { status }, { initialNumItems: 10 });
   return (
     <Section variant="admin" title="Reported chats" count={status === "open" ? reports.results.length : undefined}
-      action={<Select value={status} onValueChange={(v) => setStatus(v as "open" | "closed")}><SelectTrigger aria-label="Show" className="w-auto "><SelectValue /></SelectTrigger><SelectContent><SelectItem value="open">Open</SelectItem><SelectItem value="closed">Closed</SelectItem></SelectContent></Select>}>
+      action={<Select value={status} onValueChange={(v) => setStatus(v as "open" | "closed")}><SelectTrigger aria-label="Show" className="w-auto"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="open">Open</SelectItem><SelectItem value="closed">Closed</SelectItem></SelectContent></Select>}>
       {reports.status === "LoadingFirstPage" ? <p className="text-sm text-muted">Loading…</p> : reports.results.length === 0 ? <p className="text-sm text-muted">No reported chats.</p> : (
         <ul className="space-y-4">{reports.results.map((r) => <ReportRow key={r._id} r={r} />)}</ul>
       )}

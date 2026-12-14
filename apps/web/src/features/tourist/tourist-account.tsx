@@ -162,7 +162,7 @@ function PhotoPicker({ photoUrl, name }: { photoUrl: string | null; name: string
         <span className="absolute inset-x-0 bottom-0 grid h-7 place-items-center bg-ink/60 text-white"><Camera size={14} aria-hidden /></span>
       </button>
       <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
-      {photoUrl ? <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 text-xs text-muted" disabled={busy} onClick={() => void setPhoto({ photoId: null })}>Remove</Button> : null}
+      {photoUrl ? <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline text-xs text-muted" disabled={busy} onClick={() => void setPhoto({ photoId: null })}>Remove</Button> : null}
       {error ? <p role="alert" className="max-w-40 text-center text-xs text-danger">{error}</p> : null}
     </div>
   );

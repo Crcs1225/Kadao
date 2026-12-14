@@ -29,7 +29,7 @@ export function PartnerFields({ kind, values, problems, onChange }: { kind: Part
                   <SelectContent>{f.choices!.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
                 </Select>
               ) : f.type === "date" ? (
-                <DatePicker id={common.id} aria-describedby={common["aria-describedby"]} className="min-h-11 rounded-2xl px-4" min={manilaToday()} value={common.value} onChange={(day) => onChange(f.key, day)} />
+                <DatePicker id={common.id} invalid={common["aria-invalid"]} aria-describedby={common["aria-describedby"]} className="min-h-11 rounded-2xl px-4" min={manilaToday()} value={common.value} onChange={(day) => onChange(f.key, day)} />
               ) : (
                 <Input {...common} className="min-h-11 rounded-2xl px-4" placeholder={f.hint} type={f.type === "number" ? "number" : "text"}
                   {...(f.type === "number" ? { min: f.min, max: f.max } : f.type === "pesos" ? { inputMode: "decimal" as const, maxLength: 10 } : { maxLength: f.max })} />

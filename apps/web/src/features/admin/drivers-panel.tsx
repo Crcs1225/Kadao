@@ -125,7 +125,7 @@ function PapersCell({ driverId, papers, state }: { driverId: Id<"drivers">; pape
       <div className="space-y-1">
         <Pill tone={PAPERS[state].tone}>{PAPERS[state].label}</Pill>
         {papers ? <p className="text-xs text-muted">License {papers.licenseExpiresOn} · OR/CR {papers.registrationExpiresOn}</p> : null}
-        <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 text-xs text-primary" onClick={() => setOpen(true)}>{papers ? "Update dates" : "Add dates"}</Button>
+        <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline text-xs text-primary" onClick={() => setOpen(true)}>{papers ? "Update dates" : "Add dates"}</Button>
       </div>
     );
   }

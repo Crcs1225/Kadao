@@ -46,7 +46,7 @@ export function RideCatalogForm() {
           <label className="grid gap-1 text-sm font-semibold">Place name<Input name="name" maxLength={120} required /></label>
           <label className="grid gap-1 text-sm font-semibold">
             Category
-            <Select name="category"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
+            <Select name="category" defaultValue="restaurant"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
               <SelectItem value="restaurant">Restaurant</SelectItem><SelectItem value="hotel">Hotel</SelectItem>
               <SelectItem value="resort">Resort</SelectItem><SelectItem value="transient">Transient stay</SelectItem><SelectItem value="landmark">Landmark</SelectItem>
             </SelectContent></Select>

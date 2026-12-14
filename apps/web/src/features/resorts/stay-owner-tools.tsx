@@ -104,7 +104,7 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
             <div className="mb-6 flex items-center justify-between"><h2 id="listing-dialog-title" className="text-xl font-bold">Edit property profile</h2><Button type="button" aria-label="Close" variant="ghost" size="icon" onClick={() => listingDialog.current?.close()}><X size={20} aria-hidden /></Button></div>
             <OwnerForm label="Save listing" onSuccess={() => listingDialog.current?.close()} onCancel={() => listingDialog.current?.close()} save={(data) => saveListing({ stayType: value(data, "type") as keyof typeof stayTypes, name: value(data, "name"), description: value(data, "description") })}>
               <label className="block text-sm font-bold">Name<Input name="name" defaultValue={resort.name} className="mt-1" maxLength={120} required /></label>
-              <label className="block text-sm font-bold">Property type<Select name="type" defaultValue={resort.stayType}><SelectTrigger className="mt-1 "><SelectValue /></SelectTrigger><SelectContent>{Object.entries(stayTypes).map(([type, title]) => <SelectItem key={type} value={type}>{title}</SelectItem>)}</SelectContent></Select></label>
+              <label className="block text-sm font-bold">Property type<Select name="type" defaultValue={resort.stayType}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(stayTypes).map(([type, title]) => <SelectItem key={type} value={type}>{title}</SelectItem>)}</SelectContent></Select></label>
               <label className="block text-sm font-bold">Description<Textarea name="description" defaultValue={resort.description} className="mt-1 min-h-28 py-2" maxLength={2000} /></label>
             </OwnerForm>
           </Modal>

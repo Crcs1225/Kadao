@@ -136,7 +136,7 @@ function CloseNights({ rooms, today }: { rooms: Room[]; today: string }) {
         {error ? <Alert>{error}</Alert> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold text-ink">Room
-          <Select value={roomId} onValueChange={(v) => { setRoomId(v as Id<"rooms">); setUnits(1); }}><SelectTrigger className="mt-1 "><SelectValue /></SelectTrigger><SelectContent>
+          <Select value={roomId} onValueChange={(v) => { setRoomId(v as Id<"rooms">); setUnits(1); }}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>
             {rooms.map((r) => <SelectItem key={r._id} value={r._id}>{r.name}</SelectItem>)}
           </SelectContent></Select>
         </label>

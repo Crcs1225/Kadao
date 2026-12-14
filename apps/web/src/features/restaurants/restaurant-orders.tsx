@@ -127,7 +127,7 @@ function OrderCard({ o }: { o: Order }) {
         ) : null}
         {o.next === "out_for_delivery" ? (
           <span className="flex w-full flex-wrap items-center gap-2">
-            <Select value={riderId} onValueChange={(v) => setRiderId(v)}><SelectTrigger aria-label="Rider for this delivery" className="w-auto min-w-48 "><SelectValue placeholder="Choose a rider…" /></SelectTrigger><SelectContent>
+            <Select value={riderId} onValueChange={(v) => setRiderId(v)}><SelectTrigger aria-label="Rider for this delivery" className="w-auto min-w-48"><SelectValue placeholder="Choose a rider…" /></SelectTrigger><SelectContent>
               {riders.filter((r) => r.active).map((r) => <SelectItem key={r._id} value={r._id}>{r.name} · {r.plate}</SelectItem>)}
             </SelectContent></Select>
             <Button type="button" disabled={pending || !riderId} onClick={() => void run(() => advance({ orderId: o._id, riderId: riderId as Id<"restaurantRiders"> }))}>Send out for delivery</Button>

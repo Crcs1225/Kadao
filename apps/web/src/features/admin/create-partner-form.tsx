@@ -63,7 +63,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       }}>
         <p className="text-sm text-muted">Use this when the person is with you. They are approved at once. Give them the sign-in details privately and ask them to change the password.</p>
         <label className="block text-sm font-semibold">Kind of partner
-          <Select value={kind} onValueChange={(v) => choose(v as PartnerKind)}><SelectTrigger className="mt-1 "><SelectValue /></SelectTrigger><SelectContent>{PARTNER_KINDS.map((k) => <SelectItem key={k} value={k}>{PARTNER_FORMS[k].title}</SelectItem>)}</SelectContent></Select>
+          <Select value={kind} onValueChange={(v) => choose(v as PartnerKind)}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>{PARTNER_KINDS.map((k) => <SelectItem key={k} value={k}>{PARTNER_FORMS[k].title}</SelectItem>)}</SelectContent></Select>
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold">Full name<Input {...text("name")} maxLength={80} /></label>

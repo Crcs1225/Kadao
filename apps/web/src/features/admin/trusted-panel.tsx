@@ -98,7 +98,7 @@ function RecordPaper() {
         <Select value={paper} onValueChange={(v) => setPaper(v as ExtraPaper | "")}><SelectTrigger aria-label="Paper"><SelectValue placeholder="Choose a paper" /></SelectTrigger><SelectContent>
           {EXTRA_PAPERS[kind].map((p) => <SelectItem key={p} value={p}>{EXTRA_PAPER_LABEL[p]}</SelectItem>)}
         </SelectContent></Select>
-        <DatePicker aria-label="Expires on" min={today} max={addDays(today, 5 * 365)} value={expiresOn} onChange={(day) => setExpiresOn(day)} className="w-auto" />
+        <DatePicker aria-label="Expires on" min={today} max={addDays(today, 5 * 365)} value={expiresOn} onChange={(day) => setExpiresOn(day)} wrapperClassName="w-auto" />
         <Button type="button" disabled={pending || !listingId || !paper || !expiresOn} onClick={() => void run(async () => {
           await record({ kind, listingId, paper: paper as ExtraPaper, expiresOn });
           setSaved(`${EXTRA_PAPER_LABEL[paper as ExtraPaper]} recorded.`);
@@ -131,7 +131,7 @@ function TrustedList() {
                 {r.papers.map((p) => (
                   <li key={p._id} className="flex flex-wrap items-center gap-2 text-xs text-muted">
                     <span className={p.expiresOn < today ? "text-danger" : ""}>{p.label} · {p.expiresOn < today ? "expired" : "until"} {p.expiresOn}{p.recorded ? " · seen in person" : ""}</span>
-                    <Button type="button" variant="link" size="sm" className="min-h-0 px-0 text-xs" disabled={pending} onClick={() => void (async () => {
+                    <Button type="button" variant="link" size="sm" className="min-h-0 px-0 text-xs underline" disabled={pending} onClick={() => void (async () => {
                       if (await confirm({ title: `Remove ${p.label} of ${r.name}?`, body: "It stops counting toward Kadao Trusted.", confirmLabel: "Remove", danger: true })) await run(() => remove({ paperId: p._id }));
                     })()}>Remove</Button>
                   </li>

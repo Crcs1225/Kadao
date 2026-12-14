@@ -92,7 +92,7 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
           {shown.length === 0 && status === "Exhausted" ? (
             <div className="rounded-[2rem] border border-dashed border-line bg-white p-8 text-center">
               <p className="font-bold text-ink">No restaurant matches.</p>
-              <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 mt-3 text-sm text-primary" onClick={() => { setQ(""); setService("all"); setMethod("any"); }}>Clear search and filters</Button>
+              <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline mt-3 text-sm text-primary" onClick={() => { setQ(""); setService("all"); setMethod("any"); }}>Clear search and filters</Button>
             </div>
           ) : (
             <ul className="grid gap-5 md:grid-cols-2">

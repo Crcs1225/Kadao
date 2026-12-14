@@ -10,11 +10,12 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 export type AdminSearchSection = { title: string; links: { label: string; href: string; icon: LucideIcon }[] };
 
 /** "Go to" search over the admin pages (shadcn/ui Command). Opens from the sidebar or with Ctrl+K / ⌘K. */
-export function AdminSearch({ sections }: { sections: AdminSearchSection[] }) {
+export function AdminSearch({ sections, shortcut = true }: { sections: AdminSearchSection[]; shortcut?: boolean }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
+    if (!shortcut) return;
     function onKey(event: KeyboardEvent) {
       if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
@@ -23,7 +24,7 @@ export function AdminSearch({ sections }: { sections: AdminSearchSection[] }) {
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [shortcut]);
 
   return (
     <>

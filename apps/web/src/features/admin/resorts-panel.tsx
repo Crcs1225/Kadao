@@ -56,7 +56,7 @@ export function ResortsPanel() {
                   {r.owner ? "Change owner" : "Link owner"}
                 </Button>
               </span>
-              <DatePicker aria-label={`Permit expiry for ${r.name}`} className="h-8 w-40" value={date} onChange={(day) => setExpiry({ ...expiry, [r._id]: day })} />
+              <DatePicker aria-label={`Permit expiry for ${r.name}`} wrapperClassName="w-40" className="h-8" value={date} onChange={(day) => setExpiry({ ...expiry, [r._id]: day })} />
               <Button disabled={pending || !date} variant="soft" onClick={() => void run(() => setPermit({ resortId: r._id, permit: { status: "on_file", expiresOn: date } }))}>
                 Permit on file
               </Button>

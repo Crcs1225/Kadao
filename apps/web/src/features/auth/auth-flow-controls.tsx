@@ -79,7 +79,7 @@ export function VerificationForm({ pending, error, verify, resend, back }: {
       {resent && <p role="status" className="text-sm text-muted">A new code was requested.</p>}
       <AuthButton type="submit" className="w-full" disabled={pending || code.length !== 6}>{pending ? "Please wait…" : "Verify code"}</AuthButton>
       <div className="flex flex-wrap justify-between gap-3 text-sm font-semibold">
-        <Button type="button" disabled={pending} variant="link" className="h-auto min-h-0 px-0 py-0 text-muted" onClick={back}>Start over</Button>
+        <Button type="button" disabled={pending} variant="link" className="h-auto min-h-0 px-0 py-0 underline text-muted" onClick={back}>Start over</Button>
         {resend && <Button type="button" variant="link" className="h-auto min-h-0 p-0 font-normal text-blue-800 underline disabled:text-muted" disabled={pending || cooldown} onClick={async () => {
           setResent(false);
           if (await resend()) {

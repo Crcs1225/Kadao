@@ -84,7 +84,7 @@ export function RestaurantPaperCell({ restaurantId, permit }: { restaurantId: Id
           </div>
         </div>
       ) : (
-        <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 text-xs text-primary" onClick={() => setOpen(true)}>Record paper seen in person</Button>
+        <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline text-xs text-primary" onClick={() => setOpen(true)}>Record paper seen in person</Button>
       )}
     </div>
   );

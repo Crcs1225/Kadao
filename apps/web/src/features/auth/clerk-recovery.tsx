@@ -89,7 +89,7 @@ export function ClerkRecovery({ query }: { query: string }) {
           <PasswordFields password={password} confirm={confirm} setPassword={setPassword} setConfirm={setConfirm} check={check} />
           <AuthError>{action.error}</AuthError>
           <AuthButton type="submit" className="w-full" disabled={pending || !check.acceptable || confirm !== password}>{pending ? "Please wait…" : "Update password"}</AuthButton>
-          <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 text-sm text-muted" disabled={pending} onClick={startOver}>Start over</Button>
+          <Button type="button" variant="link" className="h-auto min-h-0 px-0 py-0 underline text-sm text-muted" disabled={pending} onClick={startOver}>Start over</Button>
         </form>
       </>}
       <Link href={`/sign-in/clerk${query}`} className="block text-center text-sm font-bold text-blue-800 underline">Back to sign in</Link>
