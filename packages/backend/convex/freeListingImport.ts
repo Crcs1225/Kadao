@@ -1,5 +1,5 @@
 import { cleanContact } from "@kadao/core";
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { audit } from "./lib/audit";
 
@@ -36,9 +36,9 @@ const text = (value: string | undefined, max: number) => (value ?? "").trim().sl
 export const importFreeListings = internalMutation({
   args: { tenantSlug: v.string(), listings: v.array(listing) },
   handler: async (ctx, { tenantSlug, listings }) => {
-    if (listings.length > MAX_PER_RUN) throw new ConvexError({ code: "too_many", max: MAX_PER_RUN });
+    if (listings.length > MAX_PER_RUN) throw new Error(`At most ${MAX_PER_RUN} listings per run`);
     const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", tenantSlug)).unique();
-    if (!tenant) throw new ConvexError({ code: "unknown_tenant" });
+    if (!tenant) throw new Error(`No town with slug ${tenantSlug}`);
 
     const taken = new Set<string>();
     for await (const r of ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))) taken.add(`stay:${key(r.name)}`);
