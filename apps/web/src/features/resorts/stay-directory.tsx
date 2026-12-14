@@ -8,6 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Pill } from "@/components/ui/console-ui";
 import { useCatalogTenant } from "@/features/site/public-catalog-gate";
@@ -20,7 +21,6 @@ import { HeartButton } from "@/features/favorites/heart-button";
 import { stayDemoMedia } from "./stay-demo-media";
 import { Loading } from "@/components/ui/loading";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 
 export const stayTypes = { resort: "Resort", hotel: "Hotel", transient: "Transient stay" } as const;
 
@@ -42,10 +42,10 @@ export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) 
           <Input className="min-h-11 rounded-2xl px-4" type="search" placeholder="Search stays" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
         <label><span className="sr-only">Property type</span>
-          <NativeSelect className="min-h-11 rounded-2xl px-4" value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="all">All property types</option>
-            {Object.entries(stayTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </NativeSelect>
+          <Select value={kind} onValueChange={(v) => setKind(v)}><SelectTrigger className="min-h-11 rounded-2xl px-4"><SelectValue /></SelectTrigger><SelectContent>
+            <SelectItem value="all">All property types</SelectItem>
+            {Object.entries(stayTypes).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+          </SelectContent></Select>
         </label>
       </div>
       {status === "LoadingFirstPage" ? <Loading label="Loading stays…" /> : matching.length === 0 ? <p>{status === "Exhausted" ? "No stays match your search." : "No matches in the stays loaded so far."}</p> : (

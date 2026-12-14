@@ -6,6 +6,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Download, Flag, Mail, MessageSquareText, Phone, Search, Undo2 } from "lucide-react";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading, DashboardMetric } from "@/components/ui/dashboard";
@@ -24,7 +25,6 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Choice, Choices } from "@/components/ui/choices";
 
 type Tab = "sendBack" | "requests" | "stays" | "balances" | "cancelled" | "history";
@@ -279,7 +279,7 @@ function Balances({ onCashout }: { onCashout: (b: Balance) => void }) {
       <div className="flex justify-end px-5 pt-5 sm:px-8">
         <label className="relative w-full sm:w-72">
           <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-          <input type="search" aria-label="Search customers" placeholder="Search name, phone or email…" value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
+          <Input type="search" aria-label="Search customers" placeholder="Search name, phone or email…" value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
         </label>
       </div>
       <AdminTable label="Customers with credit" className="mt-4 min-w-[44rem]">
@@ -383,9 +383,9 @@ function CashoutDialog({ customer, balance, onClose }: { customer: Customer; bal
             {centavos !== null && centavos > balance ? <span className="mt-1 block text-xs text-danger">More than the credit available.</span> : null}
           </label>
           <label className="block text-sm font-semibold">Sent by
-            <NativeSelect wrapperClassName="mt-1" value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
-              <option value="gcash">GCash</option><option value="maya">Maya</option><option value="bank">Bank transfer</option>
-            </NativeSelect>
+            <Select value={method} onValueChange={(v) => setMethod(v as typeof method)}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>
+              <SelectItem value="gcash">GCash</SelectItem><SelectItem value="maya">Maya</SelectItem><SelectItem value="bank">Bank transfer</SelectItem>
+            </SelectContent></Select>
           </label>
           <label className="block text-sm font-semibold">Account name
             <Input className="mt-1" value={accountName} onChange={(e) => setAccountName(e.target.value)} />

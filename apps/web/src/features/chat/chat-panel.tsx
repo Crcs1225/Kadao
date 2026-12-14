@@ -8,6 +8,7 @@ import { Flag, MessageCircle, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { errorText } from "@/lib/errors";
+import { Button } from "@/components/ui/button";
 
 /** What a booking chat belongs to (same shape as the backend's chatThread). */
 export type ChatThread =
@@ -33,11 +34,11 @@ export function ChatToggle({ thread, label }: { thread: ChatThread; label: strin
   const unread = useQuery(api.chat.unread, { thread }) ?? 0;
   return (
     <div className="space-y-3">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-primary bg-white px-4 text-sm font-bold text-primary hover:bg-primary-soft">
+      <Button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        variant="outline" className="rounded-2xl border-primary font-bold text-primary hover:bg-primary-soft">
         <MessageCircle size={16} aria-hidden /> {open ? "Hide chat" : label}
         {unread > 0 && !open ? <span className="rounded-full bg-danger px-1.5 text-xs text-white" aria-label={`${unread} unread`}>{unread > 9 ? "9+" : unread}</span> : null}
-      </button>
+      </Button>
       {open ? <ChatPanel thread={thread} onClose={() => setOpen(false)} /> : null}
     </div>
   );
@@ -94,8 +95,8 @@ export function ChatPanel({ thread, onClose }: { thread: ChatThread; onClose?: (
           <p className="truncate text-xs text-muted">{chat.title}</p>
         </div>
         <div className="flex shrink-0 gap-1">
-          <button type="button" onClick={() => setReporting((r) => !r)} aria-label="Report this chat" className="grid size-9 place-items-center rounded-full text-muted hover:bg-cream"><Flag size={16} aria-hidden /></button>
-          {onClose ? <button type="button" onClick={onClose} aria-label="Close chat" className="grid size-9 place-items-center rounded-full text-muted hover:bg-cream"><X size={16} aria-hidden /></button> : null}
+          <Button type="button" onClick={() => setReporting((r) => !r)} aria-label="Report this chat" variant="ghost" size="icon-sm" className="rounded-full text-muted"><Flag size={16} aria-hidden /></Button>
+          {onClose ? <Button type="button" onClick={onClose} aria-label="Close chat" variant="ghost" size="icon-sm" className="rounded-full text-muted"><X size={16} aria-hidden /></Button> : null}
         </div>
       </header>
       {reporting ? (
@@ -103,8 +104,8 @@ export function ChatPanel({ thread, onClose }: { thread: ChatThread; onClose?: (
           {reported ? <p role="status" className="font-semibold">Report sent. Kadao will look into it.</p> : <>
             <p className="text-muted">Kadao staff can then read this chat to look into it. For danger, use SOS.</p>
             <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={2} aria-label="What happened?" placeholder="What happened?" className="w-full rounded-2xl border border-line p-3" />
-            <button type="button" disabled={reason.trim().length < 5} onClick={() => void report({ thread, reason }).then(() => setReported(true), (e: unknown) => setError(errorText(e)))}
-              className="min-h-10 rounded-2xl bg-danger px-4 font-bold text-white disabled:opacity-50">Send report</button>
+            <Button type="button" disabled={reason.trim().length < 5} onClick={() => void report({ thread, reason }).then(() => setReported(true), (e: unknown) => setError(errorText(e)))}
+              variant="destructive" className="min-h-10 rounded-2xl">Send report</Button>
           </>}
         </div>
       ) : null}
@@ -123,10 +124,10 @@ export function ChatPanel({ thread, onClose }: { thread: ChatThread; onClose?: (
         <form onSubmit={(e) => void submit(e)} className="space-y-2 border-t border-line p-3">
           <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Quick replies">
             {chatQuickReplies(thread.kind, chatWriterRole(thread.kind, chat.withRole)).map((reply) => (
-              <button key={reply} type="button" disabled={sending} onClick={() => void submit(null, reply)}
-                className="min-h-9 shrink-0 rounded-full border border-line bg-cream px-3 text-xs font-semibold text-ink hover:bg-primary/10 disabled:opacity-50">
+              <Button key={reply} type="button" disabled={sending} onClick={() => void submit(null, reply)}
+                variant="secondary" size="sm" className="min-h-9 shrink-0 rounded-full text-xs hover:bg-primary/10">
                 {reply}
-              </button>
+              </Button>
             ))}
           </div>
           {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}

@@ -3,8 +3,8 @@
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 
 export type InviteBusiness = { claimId: string; newName: string };
 export const NO_BUSINESS: InviteBusiness = { claimId: "", newName: "" };
@@ -27,10 +27,9 @@ export function InviteBusinessField({ role, value, onChange }: { role: string; v
   return (
     <div className="grid gap-3">
       <label className="grid gap-1 text-sm font-semibold">Business
-        <NativeSelect value={value.claimId} onChange={(e) => onChange({ ...value, claimId: e.target.value })}>
-          <option value="">New business (not on Kadao yet)</option>
-          {(listings ?? []).map((l) => <option key={l.id} value={l.id}>{l.name} (free listing)</option>)}
-        </NativeSelect>
+        <Select value={value.claimId || "none"} onValueChange={(v) => onChange({ ...value, claimId: (v === "none" ? "" : v) })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">New business (not on Kadao yet)</SelectItem>
+          {(listings ?? []).map((l) => <SelectItem key={l.id} value={l.id}>{l.name} (free listing)</SelectItem>)}
+        </SelectContent></Select>
       </label>
       {value.claimId
         ? <p className="text-sm text-muted">They become the owner of this listing when they accept. Its visits and inquiries stay with it.</p>

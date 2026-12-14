@@ -7,6 +7,7 @@ import { Bell, Car, Tag } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { manilaDateTime } from "@/lib/format";
@@ -16,7 +17,6 @@ import { AlertSettings } from "@/features/updates/alert-settings";
 import { LoadOlder, PageTitle } from "./tourist-ui";
 import { Loading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
 const icons = { booking: Car, promotion: Tag, system: Bell };
@@ -55,12 +55,12 @@ export function TouristUpdatesPage({ bookingLinks = true, heading = true }: { bo
       <AlertSettings browserAlerts={!bookingLinks} />
       <label className="block w-fit">
         <span className="sr-only">Filter updates by category</span>
-        <NativeSelect className="min-h-11 rounded-2xl px-4" value={type} onChange={(event) => setType(event.target.value as typeof type)}>
-          <option value="all">All updates</option>
-          <option value="booking">Bookings</option>
-          <option value="promotion">Promotions</option>
-          <option value="system">System and safety</option>
-        </NativeSelect>
+        <Select value={type} onValueChange={(v) => setType(v as typeof type)}><SelectTrigger className="min-h-11 rounded-2xl px-4"><SelectValue /></SelectTrigger><SelectContent>
+          <SelectItem value="all">All updates</SelectItem>
+          <SelectItem value="booking">Bookings</SelectItem>
+          <SelectItem value="promotion">Promotions</SelectItem>
+          <SelectItem value="system">System and safety</SelectItem>
+        </SelectContent></Select>
       </label>
       {failed ? <Alert>Couldn’t mark updates as read. Try again.</Alert> : null}
       {status === "LoadingFirstPage" ? <Loading label="Loading updates…" /> : (

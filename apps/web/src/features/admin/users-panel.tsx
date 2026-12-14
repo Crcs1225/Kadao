@@ -9,6 +9,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { manilaToday } from "@/lib/format";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Card } from "@/components/ui/card";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { dialogActions } from "@/components/ui/dialog-styles";
@@ -21,7 +24,6 @@ import { useAction } from "./use-action";
 import { roleLabel } from "@/lib/role-labels";
 import { Loading } from "@/components/ui/loading";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -65,18 +67,18 @@ export function UsersPanel({ inviteRole }: { inviteRole?: Role }) {
             <Input type="search" placeholder="Name or username" maxLength={160} value={search} onChange={(event) => setSearch(event.target.value)} />
           </label>
           <label className="text-sm font-semibold">Active role
-            <NativeSelect value={role} onChange={(event) => setRole(event.target.value as typeof role)}>
-              <option value="all">All roles</option>
-              {Object.entries(roleLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </NativeSelect>
+            <Select value={role} onValueChange={(v) => setRole(v as typeof role)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
+              <SelectItem value="all">All roles</SelectItem>
+              {Object.entries(roleLabel).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+            </SelectContent></Select>
           </label>
           <label className="text-sm font-semibold">Access
-            <NativeSelect value={access} onChange={(event) => setAccess(event.target.value as typeof access)}>
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="suspended">Suspended</option>
-              <option value="unlinked">Unlinked</option>
-            </NativeSelect>
+            <Select value={access} onValueChange={(v) => setAccess(v as typeof access)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="suspended">Suspended</SelectItem>
+              <SelectItem value="unlinked">Unlinked</SelectItem>
+            </SelectContent></Select>
           </label>
           {filtered && <Button type="button" variant="outline" onClick={() => { setSearch(""); setRole("all"); setAccess("all"); }}>Clear filters</Button>}
         </div>
@@ -190,9 +192,9 @@ function UserInvitations({ initialRole }: { initialRole?: Role }) {
             <Input type="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
           </label>
           <label className="block text-sm font-semibold">Role
-            <NativeSelect value={role} onChange={(event) => { setRole(event.target.value as Role); setBusiness(NO_BUSINESS); }}>
-              {Object.entries(roleLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </NativeSelect>
+            <Select value={role} onValueChange={(v) => { setRole(v as Role); setBusiness(NO_BUSINESS); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
+              {Object.entries(roleLabel).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+            </SelectContent></Select>
           </label>
           {role !== "tourist" && <p className="text-sm text-muted">This person will be able to use the selected role in production.</p>}
           <InviteBusinessField role={role} value={business} onChange={setBusiness} />
@@ -347,7 +349,7 @@ function EditProfileDetails({ profileId, details: user, onClose }: { profileId: 
           <div className="grid gap-3 sm:grid-cols-2">
             <ProfileInput label="Display name" name="name" defaultValue={user.name} required minLength={2} maxLength={80} />
             <ProfileInput label="Mobile number" name="phone" type="tel" defaultValue={user.phone ?? ""} maxLength={24} />
-            <ProfileInput label="Birthday" name="birthday" type="date" defaultValue={user.birthday ?? ""} />
+            <label className="grid min-w-0 gap-1 text-sm font-semibold">Birthday<DatePicker name="birthday" yearPicker max={manilaToday()} defaultValue={user.birthday ?? ""} /></label>
           </div>
           <fieldset className="grid gap-3 sm:grid-cols-2">
             <legend className="mb-2 font-semibold">Address</legend>

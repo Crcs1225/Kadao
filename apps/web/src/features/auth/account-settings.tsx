@@ -7,6 +7,7 @@ import { Check, CheckCircle2, Circle, Eye, EyeOff } from "lucide-react";
 import { useContext, useState } from "react";
 import { useClerk } from "@clerk/nextjs";
 import { ClerkSessionContext } from "./clerk-convex-provider";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 const MESSAGES: Record<string, string> = {
@@ -29,9 +30,9 @@ function ClerkSettings() {
   return (
     <div className="max-w-md space-y-4">
       <h1 className="text-2xl font-extrabold tracking-tight text-ink">Sign-in and security</h1>
-      <button type="button" className="rounded-input bg-primary px-4 py-2 font-semibold text-white" onClick={() => openUserProfile()}>
+      <Button type="button" className="rounded-input px-4 py-2" onClick={() => openUserProfile()}>
         Manage sign-in and security
-      </button>
+      </Button>
     </div>
   );
 }
@@ -105,9 +106,9 @@ function LegacyAccountSettings() {
               {error}
             </p>
           ) : null}
-          <button type="submit" disabled={pending || !ready} className="h-12 w-full rounded-input bg-primary font-bold text-white disabled:opacity-50">
+          <Button type="submit" disabled={pending || !ready} className="h-12 w-full rounded-input">
             {pending ? "Saving…" : "Change password"}
-          </button>
+          </Button>
         </form>
       )}
     </div>

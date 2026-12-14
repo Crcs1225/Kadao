@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TrustedBadge } from "@/components/ui/trusted-badge";
 import type { Id } from "@kadao/backend/dataModel";
 import { quoteGuide, type GuideRequest } from "@kadao/core";
@@ -16,7 +17,6 @@ import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { PageLoading } from "@/components/ui/loading";
 import { PublicCatalogGate } from "./public-catalog-gate";
 import { ShareButton } from "./share-button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -184,11 +184,11 @@ function RequestForm({ guideId, name, rates, freeDates }: { guideId: Id<"guides"
       <h2 className="text-lg font-bold text-ink">Request {name.split(" ")[0]}</h2>
       <label className="block">
         <span className="mb-1 block text-xs font-bold uppercase tracking-widest text-muted">Day (open days only)</span>
-        <NativeSelect className="min-h-11 rounded-2xl px-4" value={date} onChange={(e) => setDate(e.target.value)}>
+        <Select value={date} onValueChange={(v) => setDate(v)}><SelectTrigger className="min-h-11 rounded-2xl px-4"><SelectValue /></SelectTrigger><SelectContent>
           {freeDates.map((d) => (
-            <option key={d} value={d}>{dayLabel(d)}</option>
+            <SelectItem key={d} value={d}>{dayLabel(d)}</SelectItem>
           ))}
-        </NativeSelect>
+        </SelectContent></Select>
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="block">

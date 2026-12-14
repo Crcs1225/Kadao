@@ -9,12 +9,13 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Alert, btn, Section, TableScroll } from "@/components/ui/console-ui";
 import { Loading } from "@/components/ui/loading";
 import { useAction } from "@/features/admin/use-action";
 import { manilaToday } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -99,7 +100,7 @@ function RoomMonth({ room, first, today }: { room: Room; first: string; today: s
         {selected && <>
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0"><p className="text-sm font-semibold text-primary">{room.name}</p><h2 id={titleId} className="mt-1 text-xl font-bold">{new Date(`${selected.date}T00:00:00Z`).toLocaleDateString("en-PH", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}</h2></div>
-            <button type="button" aria-label="Close day details" onClick={() => dialog.current?.close()} className="grid size-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-slate-100"><X size={20} aria-hidden /></button>
+            <Button type="button" aria-label="Close day details" onClick={() => dialog.current?.close()} variant="ghost" size="icon" className="shrink-0 text-muted"><X size={20} aria-hidden /></Button>
           </div>
           <p className="mt-4 text-sm text-muted">Availability for this room on the selected night.</p>
           <dl className="mt-5 grid grid-cols-2 gap-3">
@@ -130,17 +131,17 @@ function CloseNights({ rooms, today }: { rooms: Room[]; today: string }) {
       <p className="mb-4 text-sm text-muted">Manage room units closed for repairs or private use.</p>
       {error ? <Alert>{error}</Alert> : null}
       <Modal title="" ref={dialog} labelledBy="close-nights-title" className="max-w-2xl">
-        <div className="mb-5 flex items-center justify-between gap-4"><h2 id="close-nights-title" className="text-xl font-bold">Close nights</h2><button type="button" aria-label="Close" disabled={pending} className="grid size-10 place-items-center rounded-xl hover:bg-slate-100" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button></div>
+        <div className="mb-5 flex items-center justify-between gap-4"><h2 id="close-nights-title" className="text-xl font-bold">Close nights</h2><Button type="button" aria-label="Close" disabled={pending} variant="ghost" size="icon" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></Button></div>
         <p className="mb-4 text-sm text-muted">Booked units cannot be closed. Guests cannot book closed nights.</p>
         {error ? <Alert>{error}</Alert> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold text-ink">Room
-          <NativeSelect wrapperClassName="mt-1" value={roomId} onChange={(e) => { setRoomId(e.target.value as Id<"rooms">); setUnits(1); }}>
-            {rooms.map((r) => <option key={r._id} value={r._id}>{r.name}</option>)}
-          </NativeSelect>
+          <Select value={roomId} onValueChange={(v) => { setRoomId(v as Id<"rooms">); setUnits(1); }}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>
+            {rooms.map((r) => <SelectItem key={r._id} value={r._id}>{r.name}</SelectItem>)}
+          </SelectContent></Select>
         </label>
-        <label className="block text-sm font-semibold text-ink">First night<Input type="date" className="mt-1" min={today} value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value > last) setLast(e.target.value); }} /></label>
-        <label className="block text-sm font-semibold text-ink">Last night<Input type="date" className="mt-1" min={from} value={last} onChange={(e) => setLast(e.target.value)} /></label>
+        <label className="block text-sm font-semibold text-ink">First night<DatePicker className="mt-1" min={today} value={from} onChange={(day) => { setFrom(day); if (day > last) setLast(day); }} /></label>
+        <label className="block text-sm font-semibold text-ink">Last night<DatePicker className="mt-1" min={from} value={last} onChange={(day) => setLast(day)} /></label>
         <label className="block text-sm font-semibold text-ink">Units<Input type="number" className="mt-1" min={1} max={room.units} value={units} onChange={(e) => setUnits(Number(e.target.value))} /></label>
       </div>
       <label className="mt-4 block text-sm font-semibold text-ink">Note (only you see it)

@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
+import { Toaster } from "@/components/ui/sonner";
 import { ModalGuard } from "@/components/ui/modal-guard";
 import { OfflineBanner } from "@/components/ui/offline-banner";
 import { PageLoading } from "@/components/ui/loading";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <TooltipProvider delayDuration={300}><ConfirmProvider>{children}</ConfirmProvider></TooltipProvider>
         </Suspense>
         <Suspense fallback={null}><ModalGuard /></Suspense>
+        <Toaster />
         <OfflineBanner />
         <SourceCapture />
       </body>

@@ -5,7 +5,9 @@ import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import { useId, useState } from "react";
 
-import { Alert, btn, field } from "@/components/ui/console-ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Alert, field } from "@/components/ui/console-ui";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
@@ -64,18 +66,18 @@ function ExcuseForm({ strikeId }: { strikeId: Id<"partnerStrikes"> }) {
   const [reason, setReason] = useState("");
   const { error, pending, run } = useAction();
   const id = useId();
-  if (!open) return <button type="button" className={`${btn.outline} mt-2`} onClick={() => setOpen(true)}>Excuse</button>;
+  if (!open) return <Button type="button" variant="outline" className="mt-2" onClick={() => setOpen(true)}>Excuse</Button>;
   return (
     <form className="mt-2 space-y-2" onSubmit={(event) => {
       event.preventDefault();
       if (!pending && reason.trim().length >= 3) void run(() => excuse({ strikeId, reason }));
     }}>
       <Label htmlFor={id} className="block text-sm font-semibold text-ink">Why it does not count</Label>
-      <input id={id} className={field} value={reason} maxLength={300} autoFocus onChange={(event) => setReason(event.target.value)} />
+      <Input id={id} className={field} value={reason} maxLength={300} autoFocus onChange={(event) => setReason(event.target.value)} />
       {error ? <Alert>{error}</Alert> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={btn.primary} disabled={pending || reason.trim().length < 3}>{pending ? <><Spinner />Saving…</> : "Excuse strike"}</button>
-        <button type="button" className={btn.outline} disabled={pending} onClick={() => setOpen(false)}>Back</button>
+        <Button type="submit" disabled={pending || reason.trim().length < 3}>{pending ? <><Spinner />Saving…</> : "Excuse strike"}</Button>
+        <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>Back</Button>
       </div>
     </form>
   );

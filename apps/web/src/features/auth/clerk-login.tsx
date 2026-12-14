@@ -3,6 +3,7 @@
 import { HandleSSOCallback, useSignIn } from "@clerk/nextjs";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
 import { AuthButton, AuthField } from "@/components/ui/auth-controls";
 import { AuthError, useAuthAction, VerificationForm } from "./auth-flow-controls";
 import { AuthHeading, AuthShell } from "./auth-shell";
@@ -104,15 +105,15 @@ export function ClerkLogin({ query }: { query: string }) {
           <AuthError>{action.error}</AuthError>
           <AuthButton type="submit" className="w-full" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</AuthButton>
         </form>
-        <button type="button" disabled={pending} className="min-h-12 w-full rounded-input border border-line bg-white px-4 text-sm font-bold text-ink hover:bg-cream disabled:opacity-50" onClick={() => void action.run(async () => {
-          const { error } = await signIn.sso({
-            strategy: "oauth_google",
-            redirectUrl: `/console${query}`,
-            redirectCallbackUrl: `/sign-in/clerk/google-callback${query}`,
-          });
-          if (error) throw error;
-          if (signIn.status === "needs_second_factor" || signIn.status === "needs_client_trust") await advance();
-        }, "Google sign-in couldn't start. Try again or sign in with email.")}>Continue with Google</button>
+        <Button type="button" disabled={pending} variant="outline" className="min-h-12 w-full rounded-input px-4 text-sm disabled:opacity-50" onClick={() => void action.run(async () => {
+ const { error } = await signIn.sso({
+ strategy: "oauth_google",
+ redirectUrl: `/console${query}`,
+ redirectCallbackUrl: `/sign-in/clerk/google-callback${query}`,
+ });
+ if (error) throw error;
+ if (signIn.status === "needs_second_factor" || signIn.status === "needs_client_trust") await advance();
+ }, "Google sign-in couldn't start. Try again or sign in with email.")}>Continue with Google</Button>
         <p className="text-center text-sm text-muted">New to Kadao? <Link href={`/sign-up/clerk${query}`} className="font-bold text-blue-800 underline">Create an account</Link></p>
         <p className="text-center text-sm text-muted">Driver, guide or business? <Link href="/partners#request" className="font-bold text-blue-800 underline">Apply to partner with Kadao</Link></p>
       </>}

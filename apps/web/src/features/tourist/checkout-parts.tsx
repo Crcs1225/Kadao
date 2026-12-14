@@ -177,7 +177,7 @@ export function PayPanel({ title = "Payment", methods, lines, dueNow, later, err
             <Button type="button" disabled={paymentUnavailable || paying || (accept !== undefined && !accept.checked)} onClick={onPay} size="lg" className="w-full">
               <Lock size={16} aria-hidden /> {paymentUnavailable ? "Payment unavailable" : paying ? "Paying…" : dueNow === 0 ? "Confirm with credit" : payLabel}
             </Button>
-            {onFail && dueNow > 0 && demoPaymentsAvailable ? <button type="button" disabled={paying || (accept !== undefined && !accept.checked)} onClick={onFail} className="min-h-9 text-xs text-faint hover:text-muted">Demo: simulate a failed payment</button> : null}
+            {onFail && dueNow > 0 && demoPaymentsAvailable ? <Button type="button" disabled={paying || (accept !== undefined && !accept.checked)} onClick={onFail} variant="link" className="min-h-9 px-0 text-xs font-normal text-faint hover:text-muted">Demo: simulate a failed payment</Button> : null}
           </div>
         </>
       )}

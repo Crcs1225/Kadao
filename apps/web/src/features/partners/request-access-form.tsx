@@ -5,9 +5,9 @@ import { useMutation } from "convex/react";
 import { CheckCircle2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { errorText } from "@/lib/errors";
 import { TENANT } from "@/lib/tenant";
@@ -72,9 +72,9 @@ export function RequestAccessForm({ defaults }: { defaults?: { name?: string; ph
     <form onSubmit={(e) => void onSubmit(e)} className="grid gap-4 rounded-[2rem] border border-line bg-white p-6 shadow-soft sm:grid-cols-2">
       <label className={`${label} sm:col-span-2`}>
         I want to join as
-        <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as LeadKind)}>
-          {LEAD_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-        </NativeSelect>
+        <Select value={kind} onValueChange={(v) => setKind(v as LeadKind)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
+          {LEAD_KINDS.map((k) => <SelectItem key={k.value} value={k.value}>{k.label}</SelectItem>)}
+        </SelectContent></Select>
       </label>
       <label className={label}>
         Your name

@@ -24,11 +24,12 @@ import { useNow } from "@/lib/use-now";
 import { TypeBadge } from "./checkout-parts";
 import { OrderClaim } from "./order-claim";
 import { button, card, ErrorNote, PageTitle } from "./tourist-ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
 import { PageLoading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -275,7 +276,7 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date
-          <NativeSelect className="min-h-11 rounded-2xl px-4" value={date} onChange={(e) => setDate(e.target.value)}>{days.map((d) => <option key={d} value={d}>{d}{r.hours?.closedDays.includes(weekdayOf(d)) ? " (closed)" : ""}</option>)}</NativeSelect>
+          <Select value={date} onValueChange={(v) => setDate(v)}><SelectTrigger className="min-h-11 rounded-2xl px-4"><SelectValue /></SelectTrigger><SelectContent>{days.map((d) => <SelectItem key={d} value={d}>{d}{r.hours?.closedDays.includes(weekdayOf(d)) ? " (closed)" : ""}</SelectItem>)}</SelectContent></Select>
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">{timeLabel}<Input type="time" className="min-h-11 rounded-2xl px-4" value={time} onChange={(e) => setTime(e.target.value)} /></label>
         {method === "dine_in" ? <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">People (pax)<Input type="number" min={1} max={30} className="min-h-11 rounded-2xl px-4" value={pax} onChange={(e) => setPax(Number(e.target.value))} /></label> : null}
@@ -333,7 +334,7 @@ function EventInquiry({ r }: { r: RestaurantDetail }) {
       <h2 id="event-heading" className="inline-flex items-center gap-2 text-xl font-extrabold text-ink"><PartyPopper size={20} className="text-primary" aria-hidden /> Event place inquiry</h2>
       <p className="text-sm text-muted">{r.eventDetails || `Up to ${r.eventCapacity} guests.`} Nothing is paid now: the place replies with its terms.</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date<Input type="date" className="min-h-11 rounded-2xl px-4" value={date} min={manilaDate(openedAt + 24 * 60 * 60 * 1000)} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Date<DatePicker className="min-h-11 rounded-2xl px-4" value={date} min={manilaDate(openedAt + 24 * 60 * 60 * 1000)} onChange={(day) => setDate(day)} /></label>
         <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Start time<Input type="time" className="min-h-11 rounded-2xl px-4" value={time} onChange={(e) => setTime(e.target.value)} /></label>
         <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">Guests<Input type="number" min={2} max={r.eventCapacity} className="min-h-11 rounded-2xl px-4" value={guests} onChange={(e) => setGuests(Number(e.target.value))} /></label>
       </div>

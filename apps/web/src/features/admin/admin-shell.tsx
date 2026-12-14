@@ -12,6 +12,7 @@ import { SidebarGroup } from "@/components/ui/sidebar-group";
 import { SignOutButton } from "@/features/auth/sign-out-button";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { AdminSearch } from "./admin-search";
 
 const navigation = [
   {
@@ -87,11 +88,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
     </Link>
   );
 
-  const links = (
+  const sections = navigation.map(({ title, links: items }) => ({
+    title,
+    links: items.filter((item) => !("superAdminOnly" in item) || isSuperAdmin).map(({ label, href, icon }) => ({ label, href, icon })),
+  }));
+
+  // The drawer copy of the links skips Ctrl+K, so one key press opens one search.
+  const links = (inDrawer: boolean) => (
     <div className="flex flex-col gap-4">
-      {navigation.map(({ title, links: items }) => (
+      <AdminSearch sections={sections} shortcut={!inDrawer} />
+      {sections.map(({ title, links: items }) => (
         <SidebarGroup key={title} label={title}>
-          {items.filter((item) => !("superAdminOnly" in item) || isSuperAdmin).map(({ label, icon: Icon, href }) => (
+          {items.map(({ label, icon: Icon, href }) => (
             <li key={href}>
               <Link href={href} aria-current={pathname === href ? "page" : undefined} className={`flex min-h-11 items-center gap-2.5 rounded-xl px-4 py-2 text-sm font-semibold transition lg:min-h-10 ${pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`)) ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}>
                 <Icon className="shrink-0" size={18} aria-hidden="true" />
@@ -123,13 +131,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen w-full bg-white text-ink">
       <div className="print:hidden">
         <MobileDrawer brand={brand} label="Admin sections" hideAt="lg" footer={account}>
-          {links}
+          {links(true)}
         </MobileDrawer>
       </div>
       <aside className="fixed inset-y-0 z-50 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex print:hidden">
         <div className="mb-4 p-6">{brand}</div>
         <nav aria-label="Admin sections" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-          {links}
+          {links(false)}
         </nav>
         <div className="border-t border-slate-100 p-4">{account}</div>
       </aside>

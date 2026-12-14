@@ -4,10 +4,10 @@ import { api } from "@kadao/backend/api";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
@@ -46,10 +46,10 @@ export function RideCatalogForm() {
           <label className="grid gap-1 text-sm font-semibold">Place name<Input name="name" maxLength={120} required /></label>
           <label className="grid gap-1 text-sm font-semibold">
             Category
-            <NativeSelect name="category" >
-              <option value="restaurant">Restaurant</option><option value="hotel">Hotel</option>
-              <option value="resort">Resort</option><option value="transient">Transient stay</option><option value="landmark">Landmark</option>
-            </NativeSelect>
+            <Select name="category" defaultValue="restaurant"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
+              <SelectItem value="restaurant">Restaurant</SelectItem><SelectItem value="hotel">Hotel</SelectItem>
+              <SelectItem value="resort">Resort</SelectItem><SelectItem value="transient">Transient stay</SelectItem><SelectItem value="landmark">Landmark</SelectItem>
+            </SelectContent></Select>
           </label>
           <label className="grid gap-1 text-sm font-semibold">Latitude (optional)<Input name="lat" type="number" step="any" min="-90" max="90" /></label>
           <label className="grid gap-1 text-sm font-semibold">Longitude (optional)<Input name="lng" type="number" step="any" min="-180" max="180" /></label>

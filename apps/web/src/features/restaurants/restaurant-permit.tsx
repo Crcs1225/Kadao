@@ -6,10 +6,10 @@ import { useAction as useConvexAction, useMutation, useQuery } from "convex/reac
 import { FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { useAction } from "@/features/admin/use-action";
 import { UserFacingError } from "@/lib/errors";
 import { manilaDateTime, manilaToday } from "@/lib/format";
@@ -63,15 +63,15 @@ export function RestaurantPermitSection() {
         {error ? <Alert>{error}</Alert> : null}
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <label className="block text-sm font-semibold text-ink">Paper
-            <NativeSelect className="mt-1" value={kind} onChange={(e) => setKind(e.target.value as RestaurantPaperKind)}>
-              {KINDS.map((k) => <option key={k} value={k}>{RESTAURANT_PAPER_LABEL[k]}</option>)}
-            </NativeSelect>
+            <Select value={kind} onValueChange={(v) => setKind(v as RestaurantPaperKind)}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>
+              {KINDS.map((k) => <SelectItem key={k} value={k}>{RESTAURANT_PAPER_LABEL[k]}</SelectItem>)}
+            </SelectContent></Select>
           </label>
           <input ref={input} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
           <Button type="button" variant="outline" className="inline-flex items-center gap-2" onClick={() => input.current?.click()}>
             <FileUp size={16} aria-hidden />{file ? file.name.slice(0, 30) : "Choose file"}
           </Button>
-          <label className="block text-sm font-semibold text-ink">Expires on<Input type="date" className="mt-1" min={today} max={addDays(today, 3 * 365)} value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} /></label>
+          <label className="block text-sm font-semibold text-ink">Expires on<DatePicker className="mt-1" min={today} max={addDays(today, 3 * 365)} value={expiresOn} onChange={(day) => setExpiresOn(day)} /></label>
           <Button type="button" disabled={pending || !file || !expiresOn} onClick={() => void run(send)}>{pending ? "Sending…" : "Send to Kadao"}</Button>
         </div>
       </Section>

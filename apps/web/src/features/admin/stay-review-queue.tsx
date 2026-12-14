@@ -5,12 +5,12 @@ import { useMutation, useQuery } from "convex/react";
 import Image from "next/image";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, Section } from "@/components/ui/console-ui";
 
 import { useAction } from "./use-action";
 import { Loading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 
 const reasons = { spam: "Spam", abuse: "Abusive content", privacy: "Private information", unrelated: "Unrelated" } as const;
 type Reason = keyof typeof reasons;
@@ -40,10 +40,9 @@ export function StayReviewQueue() {
                 <Button type="button" disabled={pending}
                   onClick={() => void run(() => moderate({ id: review.id, approve: true }))}>Approve</Button>
                 <label className="text-sm"><span className="sr-only">Reason to decline</span>
-                  <NativeSelect value={reason ?? ""} onChange={(event) => setChoices({ ...choices, [review.id]: event.target.value as Reason | "" })}>
-                    <option value="">Choose decline reason</option>
-                    {Object.entries(reasons).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-                  </NativeSelect>
+                  <Select value={reason ?? ""} onValueChange={(v) => setChoices({ ...choices, [review.id]: v as Reason | "" })}><SelectTrigger><SelectValue placeholder="Choose decline reason" /></SelectTrigger><SelectContent>
+                    {Object.entries(reasons).map(([key, label]) => <SelectItem value={key} key={key}>{label}</SelectItem>)}
+                  </SelectContent></Select>
                 </label>
                 <Button type="button" variant="outline" disabled={!reason || pending}
                   onClick={() => { if (reason) void run(() => moderate({ id: review.id, approve: false, reason })); }}>Decline</Button>

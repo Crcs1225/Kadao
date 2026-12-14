@@ -6,6 +6,7 @@ import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Alert, btn, Pill } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
@@ -231,7 +232,7 @@ function SettingsEditor({ config, initial, canEditDeposit, today, onSave }: {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-semibold text-ink">
               Effective from
-              <Input type="date" required disabled={pending} min={today} value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} />
+              <DatePicker required disabled={pending} min={today} value={effectiveFrom} onChange={(day) => setEffectiveFrom(day)} />
               <span className="text-xs font-normal text-muted">Today or later, Manila time.</span>
             </label>
             <label className="grid gap-1 text-sm font-semibold text-ink">

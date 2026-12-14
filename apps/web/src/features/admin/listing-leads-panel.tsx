@@ -7,6 +7,8 @@ import type { FunctionReturnType } from "convex/server";
 import { Check, Copy, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Choice, Choices } from "@/components/ui/choices";
 import { Alert, field, Pill, TableScroll } from "@/components/ui/console-ui";
@@ -172,14 +174,17 @@ function LinkBuilder({ rows }: { rows: Row[] }) {
       <p className="mt-1 text-sm text-muted">Make a link for a post or bio. Visits through it are listed under its source here.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm font-semibold text-ink">Page
-          <select className={`${field} mt-1`} value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="">Kadao home page</option>
-            {rows.map((r) => <option key={r.id} value={r.id}>{r.name} ({KIND[r.kind]})</option>)}
-          </select>
+          <Select value={target || "home"} onValueChange={(v) => setTarget(v === "home" ? "" : v)}>
+            <SelectTrigger className="mt-1 font-normal"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="home">Kadao home page</SelectItem>
+              {rows.map((r) => <SelectItem key={r.id} value={r.id}>{r.name} ({KIND[r.kind]})</SelectItem>)}
+            </SelectContent>
+          </Select>
         </label>
-        <label className="text-sm font-semibold text-ink">Source<input className={`${field} mt-1`} value={source} onChange={(e) => setSource(e.target.value)} placeholder="facebook, tiktok, reddit" /></label>
-        <label className="text-sm font-semibold text-ink">Medium<input className={`${field} mt-1`} value={medium} onChange={(e) => setMedium(e.target.value)} placeholder="social, vlog, ad" /></label>
-        <label className="text-sm font-semibold text-ink">Campaign (optional)<input className={`${field} mt-1`} value={campaign} onChange={(e) => setCampaign(e.target.value)} placeholder="dec_launch" /></label>
+        <label className="text-sm font-semibold text-ink">Source<Input className={`${field} mt-1`} value={source} onChange={(e) => setSource(e.target.value)} placeholder="facebook, tiktok, reddit" /></label>
+        <label className="text-sm font-semibold text-ink">Medium<Input className={`${field} mt-1`} value={medium} onChange={(e) => setMedium(e.target.value)} placeholder="social, vlog, ad" /></label>
+        <label className="text-sm font-semibold text-ink">Campaign (optional)<Input className={`${field} mt-1`} value={campaign} onChange={(e) => setCampaign(e.target.value)} placeholder="dec_launch" /></label>
       </div>
       <p className="mt-3 break-all rounded-xl bg-slate-50 p-3 text-sm text-ink">{link}</p>
       <Button type="button" variant="outline" className="mt-2" disabled={!link} onClick={() => {

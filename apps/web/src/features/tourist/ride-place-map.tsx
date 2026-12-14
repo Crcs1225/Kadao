@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { createBaseMap } from "@/features/maps/base-map";
 import { useCatalogTenant } from "@/features/site/public-catalog-gate";
+import { Input } from "@/components/ui/input";
 
 const landmarkNames: Record<string, string> = {
   terminal: "Bolinao Tricycle Station, Balgua Street",
@@ -121,7 +122,7 @@ export function RidePlaceMap({ pickup, dropoff, onPickup, onDropoff, disabled, i
     <>
       {!itinerary && <label className="grid max-w-md gap-1 text-sm font-bold text-ink">
         Search map places
-        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
+        <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
           placeholder="Search for a market, landmark, or resort"
           className="min-h-11 rounded-2xl border border-line bg-white px-4 font-normal" />
       </label>}

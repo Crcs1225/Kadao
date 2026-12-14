@@ -5,13 +5,13 @@ import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, Pill, Section, TableScroll } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { manilaDate, manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { useAction } from "./use-action";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
@@ -79,10 +79,10 @@ export function DriverFeeShares() {
                             setReference("");
                           });
                         }}>
-                          <NativeSelect aria-label="How it was paid" className="h-9" value={method} onChange={(e) => setMethod(e.target.value as Method)}>
-                            <option value="cash">Cash</option>
-                            {r.account && !onHold ? <option value={r.account.method}>{ACCOUNT_LABEL[r.account.method]} {r.account.accountNumber}</option> : null}
-                          </NativeSelect>
+                          <Select value={method} onValueChange={(v) => setMethod(v as Method)}><SelectTrigger aria-label="How it was paid" className="h-9"><SelectValue /></SelectTrigger><SelectContent>
+                            <SelectItem value="cash">Cash</SelectItem>
+                            {r.account && !onHold ? <SelectItem value={r.account.method}>{ACCOUNT_LABEL[r.account.method]} {r.account.accountNumber}</SelectItem> : null}
+                          </SelectContent></Select>
                           <Input aria-label="Reference" className="h-9" placeholder="Reference or receipt no." value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} />
                           <span className="flex gap-2">
                             <Button type="submit" disabled={pending || reference.trim().length < 3}>{pending ? "Saving…" : `Record ${pesoExact(r.due)}`}</Button>

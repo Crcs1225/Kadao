@@ -6,8 +6,10 @@ import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { Alert, btn, field } from "@/components/ui/console-ui";
+import { Alert, field } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 
 import { AdminLoadMore } from "./admin-pagination";
@@ -57,10 +59,10 @@ function RequestRow({ request }: { request: Request }) {
       <p className="whitespace-pre-wrap break-words text-sm text-muted">{request.details}</p>
       <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void send(); }}>
         <label className="block text-sm font-semibold">Reply to {request.name}
-          <textarea className={field} rows={2} maxLength={1000} required value={response} onChange={(event) => setResponse(event.target.value)} />
+          <Textarea className={field} rows={2} maxLength={1000} required value={response} onChange={(event) => setResponse(event.target.value)} />
         </label>
         {error ? <Alert>{error}</Alert> : null}
-        <button className={btn.primary} disabled={busy || !response.trim()}>{busy ? "Sending…" : "Send reply and resolve"}</button>
+        <Button disabled={busy || !response.trim()}>{busy ? "Sending…" : "Send reply and resolve"}</Button>
       </form>
     </article>
   );
