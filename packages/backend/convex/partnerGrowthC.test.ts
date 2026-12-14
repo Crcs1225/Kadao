@@ -149,3 +149,40 @@ describe("G-10 Did you stay?", () => {
     expect(await t2.mutation(internal.listingInquiries.askDidYouStay, {})).toBe(0);
   });
 });
+
+describe("Part C review fixes", () => {
+  it("an older copy of a paper never cuts a longer one short", async () => {
+    const t = await seededBackend();
+    const admin = await signInAs(t, "admin");
+    const r = await kubo(t);
+    const long = localDate(Date.now() + 300 * DAY);
+    await admin.mutation(api.trust.record, { kind: "restaurant", listingId: r._id, paper: "sanitary_permit", expiresOn: long });
+    await admin.mutation(api.trust.record, { kind: "restaurant", listingId: r._id, paper: "sanitary_permit", expiresOn: localDate(Date.now() + 20 * DAY) });
+    const kept = await t.run(async (ctx) => (await ctx.db.query("partnerPapers").collect()).filter((p) => p.listingId === r._id));
+    expect(kept.map((p) => p.expiresOn)).toEqual([long]);
+  });
+
+  it("does not recommend a partner whose account is suspended", async () => {
+    const t = await seededBackend();
+    const admin = await signInAs(t, "admin");
+    const r = await kubo(t);
+    const year = localDate(Date.now() + 365 * DAY);
+    await admin.mutation(api.trust.record, { kind: "restaurant", listingId: r._id, paper: "sanitary_permit", expiresOn: year });
+    await admin.mutation(api.trust.record, { kind: "restaurant", listingId: r._id, paper: "fire_safety", expiresOn: year });
+    expect(await t.query(api.trust.recommended, { tenantSlug: TENANT })).toHaveLength(1);
+    await t.run((ctx) => ctx.db.patch("profiles", r.ownerId!, { suspended: true }));
+    expect(await t.query(api.trust.recommended, { tenantSlug: TENANT })).toEqual([]);
+  });
+
+  it("names the month in the report and fans out per town and kind", async () => {
+    const t = await seededBackend();
+    const owner = await signInAs(t, "restaurant");
+    const r = await kubo(t);
+    await t.run(async (ctx) => ctx.db.insert("trafficDays", { tenantId: r.tenantId, day: "2026-11-05", kind: "restaurant", listingId: r._id, views: 4, visitors: 3, contacts: 0, sources: {}, inquiries: 1, booked: 0, bookedValue: 0, shares: 0, bookings: 2, bookingValue: 90_000 }));
+    expect(await t.mutation(internal.traffic.sendMonthly, { kind: "restaurant", listingId: r._id, month: "2026-11" })).toBe(true);
+    expect(await t.mutation(internal.traffic.sendMonthly, { kind: "restaurant", listingId: r._id, month: "2026-13" })).toBe(false);
+    const notice = (await owner.query(api.notifications.mine, {})).find((n) => n.title === "Your Kadao numbers for November 2026");
+    expect(notice?.body).toContain("3 people looked at Kubo sa Dagat");
+    expect(await t.mutation(internal.traffic.monthlyReportsFor, { tenantId: r.tenantId, kind: "restaurant", month: "2026-11" })).toBeGreaterThan(0);
+  });
+});
