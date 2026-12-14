@@ -20,7 +20,7 @@ export const chatAttachment = v.object({
 export const mediaPurpose = v.union(
   v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"),
   v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper"),
-  v.literal("restaurant_permit"), v.literal("trust_paper"),
+  v.literal("restaurant_permit"), v.literal("trust_paper"), v.literal("blog_cover"),
 );
 export const travelInterest = v.union(
   spotCategory,
@@ -1733,6 +1733,33 @@ export default defineSchema({
     sent: v.number(),
     doneAt: v.optional(v.number()),
   }).index("by_tenantId_and_service", ["tenantId", "service"]).index("by_doneAt", ["doneAt"]),
+
+  /**
+   * Public blog (decided 2026-12-14): posts admins write about Bolinao. The text lives in blogBodies so lists of
+   * posts read only these small rows.
+   */
+  blogPosts: defineTable({
+    tenantId: v.id("tenants"),
+    slug: v.string(),
+    title: v.string(),
+    excerpt: v.string(),
+    tags: v.array(v.string()),
+    featured: v.boolean(),
+    status: v.union(v.literal("draft"), v.literal("published")),
+    coverId: v.optional(v.id("_storage")),
+    coverAlt: v.optional(v.string()),
+    /** Where the facts come from, shown under the post. */
+    sources: v.array(v.object({ label: v.string(), url: v.string() })),
+    readMinutes: v.number(),
+    publishedAt: v.optional(v.number()),
+    updatedAt: v.number(),
+    authorId: v.union(v.id("profiles"), v.null()),
+  })
+    .index("by_tenantId_and_slug", ["tenantId", "slug"])
+    .index("by_tenantId_and_status_and_publishedAt", ["tenantId", "status", "publishedAt"])
+    .index("by_tenantId_and_updatedAt", ["tenantId", "updatedAt"]),
+
+  blogBodies: defineTable({ postId: v.id("blogPosts"), body: v.string() }).index("by_postId", ["postId"]),
 
   /** Append-only audit log. */
   auditLog: defineTable({

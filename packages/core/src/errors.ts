@@ -325,6 +325,7 @@ const MESSAGES: Record<string, string> = {
   consent_required: "Tick the box so Kadao may pass your details to the business.",
   waitlist_consent: "Tick the box so Kadao may email you once when this opens.",
   waitlist_busy: "Kadao got many sign-ups today. Please try again tomorrow.",
+  blog_slug_taken: "Another post already uses this web address. Change the slug.",
   not_free_listing: "This place takes bookings on Kadao. Book or send your inquiry from its page.",
   listing_not_found: "This place is no longer listed on Kadao.",
   inquiry_limit: "You sent the most inquiries for today. Please try again tomorrow, or message the place directly.",
