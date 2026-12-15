@@ -17,8 +17,7 @@
 
 [build.environment]
   NODE_VERSION = "22"
-  # The npm pinned in package.json ("packageManager") and used in CI. The one that comes with Node 22 crashed
-  # updating cached packages (2026-12-15). Change both together.
+  # The npm pinned in package.json ("packageManager") and used in CI. Change both together.
   NPM_VERSION = "11.6.1"
 # Clerk embeds its publishable key in the browser bundle.
 SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"

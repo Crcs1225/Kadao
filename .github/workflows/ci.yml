@@ -176,8 +176,9 @@ jobs:
             exit 1
           fi
           npm run deploy -w @kadao/backend -- --yes
+          # A clean install, as in this workflow: npm can crash when it updates the packages Netlify kept (2026-12-15).
           curl --fail --silent --show-error --max-time 30 --output /dev/null \
-            --data-binary "$GITHUB_SHA" "$NETLIFY_BUILD_HOOK?trigger_branch=main"
+            --data-binary "$GITHUB_SHA" "$NETLIFY_BUILD_HOOK?trigger_branch=main&clear_cache=true"
           echo "triggered=true" >> "$GITHUB_OUTPUT"
 
       - name: Every function the apps call is deployed

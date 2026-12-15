@@ -14,6 +14,8 @@ Create a Netlify build hook for `main` and save its URL in the GitHub repository
 
 The CI workflow checks each push to `main`, deploys production Convex, then sends the checked commit SHA to Netlify. Netlify skips automatic Git-triggered production builds and checks that the build hook's commit matches the checkout. If another commit lands before Netlify checks out the requested release, that build fails and the newer commit gets its own release after CI passes. Pull request previews still use the regular Webpack build.
 
+The release asks Netlify for a build without its cache, because npm can crash while updating the packages Netlify kept (`The "from" argument must be of type string`, 2026-12-15). Pull request previews still use the cache: if one fails with that message, open the deploy in Netlify and choose **Retry → Clear cache and retry**.
+
 To retry a production release, rerun the GitHub Actions workflow for the current commit on `main`. Check GitHub Actions for the Convex release, then check Netlify for web build and publish status.
 
 After deployment, CI waits for the expected commit in the live `/healthz` response and checks public routes and anonymous redirects. The **Production health** workflow repeats these read-only checks every six hours. Run the same checks locally with `node apps/web/scripts/production-smoke.mjs`. Set the GitHub Actions variable `KADAO_REQUIRE_PILOT_READY=true` once Bolinao's settings, fares, and terminal are live to make missing setup fail the checks.
