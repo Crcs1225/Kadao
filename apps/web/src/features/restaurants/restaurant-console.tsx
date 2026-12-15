@@ -17,6 +17,8 @@ import { useAction } from "@/features/admin/use-action";
 import { UserFacingError } from "@/lib/errors";
 import { pesoExact } from "@/lib/format";
 
+import { MapPinForm } from "@/features/maps/map-pin-form";
+
 import { HoursSection } from "./restaurant-hours";
 import { RestaurantEvents, RestaurantOrders } from "./restaurant-orders";
 import { PageLoading } from "@/components/ui/loading";
@@ -81,6 +83,7 @@ export function RestaurantConsole({ section }: { section: RestaurantSection }) {
         <>
           <StatusBanner mine={mine} />
           <ProfileSection mine={mine} />
+          <LocationSection mine={mine} />
           <RestaurantPermitSection />
           <HoursSection hours={mine.restaurant.hours} />
           <ServicesSection mine={mine} />
@@ -188,6 +191,16 @@ function ProfileSection({ mine }: { mine: Mine }) {
           {pending ? "Saving…" : "Save profile"}
         </Button>
       </div>
+    </Section>
+  );
+}
+
+function LocationSection({ mine }: { mine: Mine }) {
+  const setLocation = useMutation(api.restaurants.setLocation);
+  return (
+    <Section title="Map pin">
+      <MapPinForm location={mine.restaurant.location} save={(location) => setLocation({ location })} pinLabel={mine.restaurant.name}
+        help="Put the pin on your entrance. Tourists then see you on the map in the Kadao app and can book a ride to you." />
     </Section>
   );
 }

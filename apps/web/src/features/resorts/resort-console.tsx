@@ -23,7 +23,7 @@ import { manilaAt, manilaDate, manilaDateTime, manilaToday, peso } from "@/lib/f
 
 import { PermitUpload } from "./permit-upload";
 import { ResortCalendar } from "./resort-calendar";
-import { ResortLocationForm } from "./resort-location-form";
+import { MapPinForm } from "@/features/maps/map-pin-form";
 import { ResortReviews } from "./resort-reviews";
 import { StayOwnerTools } from "./stay-owner-tools";
 import { useGuestPickup } from "./use-guest-pickup";
@@ -71,6 +71,7 @@ export function ResortConsole({ section }: { section: ResortSection }) {
 type Dashboard = FunctionReturnType<typeof api.resorts.dashboard>;
 
 function ListingPage({ d }: { d: Dashboard }) {
+  const setLocation = useMutation(api.resorts.setLocation);
   const tier = TIER_PILL[d.resort.tier];
   const permitDialog = useRef<ModalHandle>(null);
   return (
@@ -93,7 +94,8 @@ function ListingPage({ d }: { d: Dashboard }) {
         <div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="text-xl font-bold text-ink">Online booking deposit</h2><p className="mt-1 max-w-2xl text-sm text-muted">Choose how much guests pay online after you confirm their stay. The remainder is due at check-in.</p></div><Pill tone="primary">{d.resort.depositPercent === null ? "Town default" : `${d.resort.depositPercent}% deposit`}</Pill></div>
         <DepositForm current={d.resort.depositPercent} />
       </div>
-      <Section variant="admin" title="Resort pickup location"><ResortLocationForm location={d.resort.location} /></Section>
+      <Section variant="admin" title="Resort pickup location"><MapPinForm location={d.resort.location} save={(location) => setLocation({ location })} title="Public pickup pin" pinLabel="Resort pickup"
+        help="Put the pin on the resort entrance where guests meet their driver. It also puts you on the map in the Kadao app." /></Section>
       <Link href={`/resorts/${d.resort._id}`} className="inline-flex min-h-11 items-center font-bold text-primary hover:underline">View public listing</Link>
     </>
   );

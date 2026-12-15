@@ -8,7 +8,7 @@ import { Text } from '@/components/ui';
 import { useT } from '@/lib/i18n';
 
 import { LiveMapStatus } from './live-map-status';
-import { BOLINAO, frameBounds, MAP_PADDING, MAP_STYLE, MAX_ZOOM } from './map-frame';
+import { BOLINAO, CARD_SPACE, frameBounds, MAP_PADDING, MAP_STYLE, MAX_ZOOM } from './map-frame';
 import type { LiveMapProps } from './map-pin';
 
 // Expo Go cannot register MapLibre Native. Keep the browser renderer pinned to the
@@ -34,6 +34,14 @@ const SOURCE = { html: `<!doctype html>
       .dot[data-symbol="destination"]::after { top: 5px; left: 15px; width: 12px; height: 9px; background: white; clip-path: polygon(0 0, 100% 0, 78% 50%, 100% 100%, 0 100%); }
       .dot[data-symbol="you"]::before { top: 5px; width: 7px; height: 7px; border-radius: 50%; background: white; }
       .dot[data-symbol="you"]::after { bottom: 5px; width: 15px; height: 8px; border-radius: 8px 8px 3px 3px; background: white; }
+      .choice { cursor: pointer; }
+      .choice .label { display: none; }
+      .choice.selected { z-index: 2; }
+      .choice.selected .label { display: block; }
+      .choice .dot { display: grid; place-items: center; width: 34px; height: 34px; box-shadow: 0 1px 4px rgb(0 0 0 / 30%); }
+      .choice .dot::before, .choice .dot::after { content: none !important; }
+      .choice.selected .dot { width: 44px; height: 44px; }
+      .choice svg { width: 18px; height: 18px; fill: none; stroke: white; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
       .dot { width: 16px; height: 16px; border: 2px solid white; border-radius: 50%; box-sizing: border-box; }
       .label { background: white; color: ${colors.ink}; padding: 1px 6px; border-radius: 12px; font: 600 11px system-ui; }
     </style>
@@ -50,9 +58,16 @@ const SOURCE = { html: `<!doctype html>
           center: ${JSON.stringify(BOLINAO)}, zoom: 12, maxZoom: ${MAX_ZOOM}, cooperativeGestures: true,
           attributionControl: { compact: true },
         });
+        // The same Lucide icons as the app (map pin, hotel, utensils).
+        const icons = {
+          place: '<path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+          stay: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M10 22v-6.6M14 22v-6.6M15 16a5 5 0 0 0-6 0M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01"/>',
+          food: '<path d="m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7M2.1 21.8l6.4-6.3M19 5l-7 7"/>',
+        };
         let markers = new Map();
         let frame = '';
         let center = '';
+        let chosen = null;
         const line = (coordinates) => ({
           type: 'FeatureCollection',
           features: coordinates.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } }] : [],
@@ -66,7 +81,8 @@ const SOURCE = { html: `<!doctype html>
         for (const event of ['dragstart', 'zoomstart']) {
           map.on(event, (change) => { if (change.originalEvent) send('manual'); });
         }
-        window.updateRideMap = ({ points, bounds, direction, follow, fitAll, following }) => {
+        window.updateRideMap = ({ points, bounds, direction, follow, fitAll, following, choosing, selectedId }) => {
+          if (choosing) map.cooperativeGestures.disable();
           const next = new Map();
           for (const point of points) {
             let pin = markers.get(point.id);
@@ -78,6 +94,12 @@ const SOURCE = { html: `<!doctype html>
               const label = document.createElement('span');
               label.className = 'label';
               element.append(dot, label);
+              if (choosing) {
+                element.setAttribute('role', 'button');
+                element.setAttribute('aria-label', point.title);
+                element.addEventListener('click', (event) => { event.stopPropagation(); send('pin:' + point.id); });
+                if (icons[point.symbol]) dot.innerHTML = '<svg viewBox="0 0 24 24">' + icons[point.symbol] + '</svg>';
+              }
               pin = { marker: new maplibregl.Marker({ element, anchor: 'top', offset: [0, -8] }), dot, label };
               pin.marker.setLngLat([point.lng, point.lat]).addTo(map);
             } else {
@@ -87,6 +109,9 @@ const SOURCE = { html: `<!doctype html>
             else delete pin.dot.dataset.symbol;
             pin.dot.style.backgroundColor = point.color;
             pin.label.textContent = point.title;
+            const classes = pin.marker.getElement().classList;
+            classes.toggle('choice', choosing);
+            classes.toggle('selected', point.id === selectedId);
             next.set(point.id, pin);
           }
           for (const [id, pin] of markers) if (!next.has(id)) pin.marker.remove();
@@ -106,6 +131,10 @@ const SOURCE = { html: `<!doctype html>
             map.easeTo({ center: follow, duration: 350 });
           }
           center = nextCenter;
+          // A chosen pin moves clear of its card.
+          const point = selectedId && selectedId !== chosen ? points.find((one) => one.id === selectedId) : null;
+          if (point) map.easeTo({ center: [point.lng, point.lat], offset: [0, -${CARD_SPACE / 2}], duration: 350 });
+          chosen = selectedId;
         };
       } catch {
         send('failed');
@@ -117,11 +146,12 @@ const SOURCE = { html: `<!doctype html>
 const ATTRIBUTION_HOSTS = new Set(['openfreemap.org', 'www.openstreetmap.org', 'www.openmaptiles.org', 'openmaptiles.org', 'maplibre.org']);
 
 /** Expo Go has no MapLibre Native, so render the same tracking data in a web view. */
-export function EmbeddedLiveMap({ pins, direction, follow, fitAll = false, height = 256 }: LiveMapProps) {
+export function EmbeddedLiveMap({ pins, direction, follow, fitAll = false, height = 256, fill, onPinPress, selectedId = null }: LiveMapProps) {
   const t = useT();
   const webView = useRef<WebView<object>>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [following, setFollowing] = useState(true);
+  const choosing = !!onPinPress;
 
   useEffect(() => {
     if (status !== 'loading') return;
@@ -134,13 +164,15 @@ export function EmbeddedLiveMap({ pins, direction, follow, fitAll = false, heigh
     const data = JSON.stringify({
       points: pins, bounds: frameBounds(pins) ?? [],
       direction: direction?.map(({ lng, lat }) => [lng, lat]) ?? [],
-      follow: follow ? [follow.lng, follow.lat] : null, fitAll, following,
+      follow: follow ? [follow.lng, follow.lat] : null, fitAll,
+      // Choosing from pins: frame again when the results change, wherever the person moved the map.
+      following: following || choosing, choosing, selectedId,
     });
     webView.current?.injectJavaScript(`window.updateRideMap(${data}); true;`);
-  }, [pins, direction, follow, fitAll, following, status]);
+  }, [pins, direction, follow, fitAll, following, choosing, selectedId, status]);
 
   return (
-    <Box style={{ height }} className="overflow-hidden rounded-2xl bg-cream" accessibilityLabel={t('Map showing {places}', { places: pins.map((pin) => pin.title).join(', ') || 'Bolinao' })}>
+    <Box style={{ height }} className={fill ? 'bg-cream' : 'overflow-hidden rounded-2xl bg-cream'} accessibilityLabel={t('Map showing {places}', { places: pins.map((pin) => pin.title).join(', ') || 'Bolinao' })}>
       <WebView<object>
         ref={webView}
         source={SOURCE}
@@ -154,6 +186,7 @@ export function EmbeddedLiveMap({ pins, direction, follow, fitAll = false, heigh
           if (nativeEvent.data === 'ready') setStatus('ready');
           if (nativeEvent.data === 'failed') setStatus('failed');
           if (nativeEvent.data === 'manual') setFollowing(false);
+          if (nativeEvent.data.startsWith('pin:')) onPinPress?.(nativeEvent.data.slice(4));
         }}
         onShouldStartLoadWithRequest={({ url }) => {
           if (url === 'about:blank') return true;

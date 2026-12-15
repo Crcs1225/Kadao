@@ -1,7 +1,5 @@
-﻿"use client";
+"use client";
 
-import { api } from "@kadao/backend/api";
-import { useMutation } from "convex/react";
 import dynamic from "next/dynamic";
 import { useState, type FormEvent } from "react";
 
@@ -14,8 +12,14 @@ const LiveMap = dynamic(() => import("@/features/maps/live-map").then((module) =
 
 type Location = { lat: number; lng: number };
 
-export function ResortLocationForm({ location }: { location: Location | null }) {
-  const save = useMutation(api.resorts.setLocation);
+/** Set, move or remove a business's map pin: tap the map or type the coordinates. For stays and restaurants. */
+export function MapPinForm({ location, save, title, help, pinLabel }: {
+  location: Location | null;
+  save: (location: Location | null) => Promise<unknown>;
+  title?: string;
+  help: string;
+  pinLabel: string;
+}) {
   const [latitude, setLatitude] = useState(location ? String(location.lat) : "");
   const [longitude, setLongitude] = useState(location ? String(location.lng) : "");
   const [pending, setPending] = useState(false);
@@ -36,7 +40,7 @@ export function ResortLocationForm({ location }: { location: Location | null }) 
     }
     setPending(true);
     try {
-      await save({ location: lat && lng ? { lat: Number(lat), lng: Number(lng) } : null });
+      await save(lat && lng ? { lat: Number(lat), lng: Number(lng) } : null);
       setMessage(lat ? "Map pin saved." : "Map pin removed.");
     } catch (failure) {
       setError(errorText(failure));
@@ -46,11 +50,11 @@ export function ResortLocationForm({ location }: { location: Location | null }) 
   }
 
   return (
-    <form className="mt-5 space-y-3 border-t border-line pt-4" onSubmit={(event) => void submit(event)}>
-      <h3 className="font-bold text-ink">Public pickup pin</h3>
-      <p className="text-sm text-muted">Enter the latitude and longitude of the resort entrance where guests meet their driver. Leave both blank to remove the pin.</p>
+    <form className="space-y-3" onSubmit={(event) => void submit(event)}>
+      {title ? <h3 className="font-bold text-ink">{title}</h3> : null}
+      <p className="text-sm text-muted">{help} Leave both numbers blank to remove the pin.</p>
       <p className="text-xs font-semibold text-muted">Select a point on the map or enter coordinates below.</p>
-      <LiveMap label="Choose the resort pickup location" className="h-72 rounded-2xl sm:h-96" pins={latitude && longitude && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude)) && Math.abs(Number(latitude)) <= 90 && Math.abs(Number(longitude)) <= 180 ? [{ id: "resort", label: "Resort pickup", color: "#3A86FF", lat: Number(latitude), lng: Number(longitude) }] : []} onSelect={({ lat, lng }) => { setLatitude(lat.toFixed(6)); setLongitude(lng.toFixed(6)); }} />
+      <LiveMap label={`Choose the place of the pin: ${pinLabel}`} className="h-72 rounded-2xl sm:h-96" pins={latitude && longitude && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude)) && Math.abs(Number(latitude)) <= 90 && Math.abs(Number(longitude)) <= 180 ? [{ id: "pin", label: pinLabel, color: "#3A86FF", lat: Number(latitude), lng: Number(longitude) }] : []} onSelect={({ lat, lng }) => { setLatitude(lat.toFixed(6)); setLongitude(lng.toFixed(6)); }} />
       <fieldset disabled={pending} className="grid min-w-0 gap-3 sm:grid-cols-2">
         <label className="grid min-w-0 gap-1 text-sm font-semibold">
           Latitude
