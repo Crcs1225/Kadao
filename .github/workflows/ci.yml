@@ -134,7 +134,9 @@ jobs:
       - name: Upload to the preview address
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-        run: netlify deploy --no-build --filter @kadao/web --alias release-preview
+        # `netlify build` ends by putting the styles, scripts and pictures back in .netlify/static, so that folder is
+        # uploaded: the publish folder in netlify.toml holds only the server's files by now.
+        run: netlify deploy --no-build --filter @kadao/web --dir "$GITHUB_WORKSPACE/apps/web/.netlify/static" --alias release-preview
 
       - name: The preview serves this release
         run: |
@@ -148,6 +150,7 @@ jobs:
             echo "::error::The preview serves '${release:-nothing}', not this release."
             exit 1
           fi
+          node apps/web/scripts/check-assets.mjs "$origin"
           for path in / /resorts /sign-in /privacy /delete-account; do
             status=$(curl --silent --max-time 30 --output /dev/null --write-out '%{http_code}' "$origin$path")
             echo "$path $status"
@@ -269,7 +272,8 @@ jobs:
         run: |
           netlify build --context production --filter @kadao/web
           node scripts/check-netlify-build.mjs
-          netlify deploy --prod --no-build --filter @kadao/web
+          # The same folder as the release preview above.
+          netlify deploy --prod --no-build --filter @kadao/web --dir "$GITHUB_WORKSPACE/apps/web/.netlify/static"
 
       - name: Verify published release
         if: steps.release.outputs.released == 'true'

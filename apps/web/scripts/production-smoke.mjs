@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { checkAssets } from "./check-assets.mjs";
+
 const origin = new URL(process.env.KADAO_SMOKE_ORIGIN ?? "https://kadao.app");
 const expectedRelease = process.env.KADAO_EXPECTED_RELEASE;
 
@@ -63,6 +65,8 @@ async function verifyProduction() {
       assert.equal(target.pathname, "/sign-in");
     }),
   ]);
+
+  await checkAssets(origin);
 
   console.log(`Production smoke passed for ${publicPages.length} public and ${protectedPages.length} protected routes.`);
 }
