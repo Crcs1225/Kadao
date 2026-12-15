@@ -997,7 +997,7 @@ const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "spotPhotos", "rideCatalogPlaces", "liveTripLocations", "liveRiderLocations", "reviews", "reports",
   "ledgerEntries", "pricingChangeRequests", "auditLog", "accountInvites", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites", "stayRefundRequests", "roomClosures",
-  "liveTouristLocations", "feeSchedules", "restaurantClaims", "businessDeductions", "driverSettlements", "businessPayouts", "chatMessages", "chatReads", "chatReports", "chatBlocks", "pushTokens", "refundRequests", "manualPayments", "refundTransfers", "opsAlerts", "rideRates", "partnerApplications", "accountRequests",
+  "liveTouristLocations", "feeSchedules", "restaurantClaims", "businessDeductions", "driverSettlements", "businessPayouts", "chatMessages", "chatReads", "chatReports", "chatBlocks", "pushTokens", "refundRequests", "manualPayments", "refundTransfers", "opsAlerts", "rideRates", "partnerApplications", "accountRequests", "botPasses",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {
@@ -1073,7 +1073,7 @@ export const demoAccounts = internalAction({
         created++;
       } else if (r.userError.error === "USERNAME_TAKEN") {
         // Only adopt an existing account if it really is the demo account (demo password works).
-        const check = await ctx.runMutation(api.auth.signInWithUsernamePassword, { username, password });
+        const check = await ctx.runMutation(internal.auth.checkUsernameSignIn, { username, password });
         if (check.status !== "complete") {
           if (check.userError.error === "RATE_LIMITED") rateLimited.push(`${username} (retry in ${Math.ceil(check.userError.retryAfterMs / 1000)} s)`);
           else conflicts.push(username);

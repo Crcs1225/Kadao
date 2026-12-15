@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { DateCalendarField } from '@/components/date-calendar';
+import { TimeField } from '@/components/time-field';
 import {
   Badge,
   Button,
@@ -25,7 +26,6 @@ import {
   Stepper,
   SummaryRow,
   Text,
-  TimePicker,
 } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
@@ -156,7 +156,7 @@ function RequestForm({
         isDateDisabled={(day) => !freeDates.includes(day)}
         onSelect={setDate}
       />
-      <TimePicker value={startTime} onChange={setStartTime} />
+      <TimeField label="Start time" value={startTime} onSelect={setStartTime} />
       <View className="flex-row items-center justify-between">
         <Text weight="semibold">People</Text>
         <Stepper label="people" value={size} min={1} max={20} onChange={setSize} />

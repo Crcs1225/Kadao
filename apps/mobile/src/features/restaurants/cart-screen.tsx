@@ -8,13 +8,15 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
-import { Button, Card, Chip, DayPicker, EmptyState, ErrorText, Header, Input, Label, Loading, Photo, Screen, Stepper, Text, TextButton, TimePicker } from '@/components/ui';
+import { DateCalendarField } from '@/components/date-calendar';
+import { TimeField } from '@/components/time-field';
+import { Button, Card, Chip, EmptyState, ErrorText, Header, Input, Label, Loading, Photo, Screen, Stepper, Text, TextButton } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
 import { imageUri } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
-import { clockLabel, manilaToday } from '@/lib/time';
+import { manilaToday } from '@/lib/time';
 import { colors } from '@kadao/ui';
 
 import { useCart } from './cart';
@@ -141,10 +143,9 @@ function FilledCart({ restaurantId, restaurantName }: { restaurantId: string; re
         </Box>
 
         <Box className="gap-3">
-          <Label>{t('Day')}</Label>
-          <DayPicker days={days} value={date} onChange={setDate} note={(d) => (closedOn(d) ? t('Closed') : null)} />
-          <Label>{t('Time')} · {clockLabel(time)}</Label>
-          <TimePicker value={time} onChange={setTime} isOff={(x) => r.hours !== null && !openAt(r.hours, date, x)} />
+          <DateCalendarField label={t('Day')} date={date} firstDate={days[0]!} lastDate={days[days.length - 1]!} isDateDisabled={closedOn} onSelect={setDate} />
+          <TimeField label={t('Time')} value={time} onSelect={setTime} />
+          {r.openingHours ? <Text className="text-xs text-muted">{t('Open {hours}', { hours: r.openingHours })}</Text> : null}
         </Box>
 
         <Input placeholder={t('Note for the restaurant (optional)')} value={note} onChangeText={setNote} maxLength={300} multiline accessibilityLabel={t('Note for the restaurant (optional)')} />

@@ -7,6 +7,7 @@ import { requirePermission } from "./lib/auth";
 import { notifyActiveRoles } from "./lib/notify";
 import { tenantBySlug } from "./lib/tenant";
 import { phMobile } from "./lib/dailyCounter";
+import { spendBotPass } from "./lib/botPass";
 
 /**
  * Requests for access (decided 2026-12-13): only tourists sign up themselves. A driver, boat operator, guide or
@@ -44,6 +45,7 @@ export const submit = mutation({
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
     if (args.website) return { ok: true as const, already: false };
+    await spendBotPass(ctx, "request_access", args.phone);
     const name = text(args.name);
     const phone = phMobile(args.phone);
     const email = text(args.email).toLowerCase();

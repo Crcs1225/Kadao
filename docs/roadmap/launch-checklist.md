@@ -38,7 +38,7 @@ Related: [phase-0 blockers B-01..B-07](phase-0-demo-mvp.md), [open questions Q1.
 
 - [x] **D-01** Bought: `kadao.app`. ~~Choose the TLD (`kadao.ph`, `kadao.com`, `kadao.app`, …) and buy it with 2FA on the registrar account.~~
 - [x] **D-02** Web: point the domain (e.g. `kadao.ph` or `app.kadao.ph`) at the web host. HTTPS is required.
-- [ ] **D-03** Resend: add the domain, then copy its SPF and DKIM records to DNS; add a DMARC record. Wait for "Verified".
+- [ ] **D-03** Resend: the DNS records (DKIM, SPF, DMARC) are in place (checked 2026-12-16). Check that Resend shows the domain as "Verified".
 - [ ] **D-04** Sender address, e.g. `Kadao <hello@kadao.ph>`. Set it as `AUTH_EMAIL_FROM` (§3).
 - [ ] **D-05** Mailboxes for `support@` and `hello@` (replies to sign-up emails land there).
 - [ ] **D-06** App links: host `/.well-known/assetlinks.json` (Android) and `apple-app-site-association` (iOS) so email links open the app directly over `https://` instead of the `kadao://` hand-off page (see SEC-08).
@@ -61,6 +61,7 @@ The backend refuses to deploy to any cloud deployment while the three email sett
 | Payment keys (`PAYMENT_*`) | Convex env | — | sandbox | live (C-08) |
 | `SEMAPHORE_API_KEY` | Convex env | — | — | set to turn on the SMS fallback for ride notices (R-03, C-09) |
 | `SEMAPHORE_SENDER_NAME` | Convex env | — | — | optional: the sender name Semaphore approved |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Convex env | — (or Cloudflare's test keys) | — (only Cloudflare's always-pass test keys: the staging tests send a dummy answer) | set both to turn on the bot check (SEC-01), after the app build that has it is out |
 
 Set Convex values with `npx convex env set NAME value --prod` (or the demo deployment). Never commit them; `.env.local` files are git-ignored.
 
@@ -84,7 +85,7 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 | L-01 | Business registration (DTI or SEC), BIR registration, official receipts | Needed by payment providers (C-08) | ☐ |
 | L-02 | ~~TODA agreement~~: not needed since the private-charter pivot (2026-12-07); drivers contract with Kadao | B-02, Q1, Q2, Q4 | n/a |
 | L-03 | LGU pilot memorandum. ~~TODA fare table~~: rides use Kadao's Ride Rates card (2026-12-07) | B-03, Q3, Q6, Q11 | ☐ |
-| L-04 | Privacy notice, tourist terms, driver terms reviewed by a lawyer | B-04, Q9, Q10 | ☐ |
+| L-04 | Privacy notice, tourist terms, driver terms reviewed by a lawyer. 2026-12-16: terms, privacy and cookies pages rewritten to match how Kadao works (free listings, QR payments, boats and weather, reviews, badges, complaints). Ask the lawyer about: use by people under 18 with a parent's permission, the liability section, data kept outside the Philippines | B-04, Q9, Q10 | ☐ |
 | L-05 | Data Privacy Act: NPC registration if required, Data Protection Officer, consent wording | Q10 | ☐ |
 | L-06 | E-money question: refunds as credit, credit expiry | Q9 | ☐ |
 | L-07 | Passenger accident insurance: check each driver's vehicle papers cover passengers, or buy a group policy | B-07, Q7 | ☐ |
@@ -97,7 +98,7 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 
 | # | Item | Why | When |
 | --- | --- | --- | --- |
-| SEC-01 | Bot protection on sign-up and forgot password (e.g. Cloudflare Turnstile) | The auth library's API responses reveal whether an email has an account (`EMAIL_TAKEN`, `USER_NOT_FOUND`, `EMAIL_NOT_FOUND`); the screens hide it and attempts are rate-limited, but a script can still probe. Cannot be changed in our code; revisit when Convex Auth adds an option. | Before public launch |
+| SEC-01 | Bot check (Cloudflare Turnstile) on public forms and sign-ins | ◐ 2026-12-16: built and off. It guards Request access, listing inquiries, "Notify me" and every sign-in, sign-up and password reset that Kadao runs itself (website and phone); Clerk has its own bot protection for email and Google accounts. **Owner:** make a Turnstile widget in Cloudflare (Managed, for kadao.app and kadao.vercel.app) and set both `TURNSTILE_` keys (§3), **only after people have an app build with the check**: in older builds (1.1.0, test APK 15) username sign-in and the forms stop working | Before public launch |
 | SEC-02 | Clean up unconfirmed sign-ups (empty `users` rows) | Harmless clutter. Convex Auth has no safe delete for the password component yet, so deleting rows ourselves could leave its data behind. | When the library supports it |
 | SEC-03 | Two-factor sign-in (TOTP) for admin, accountant and dispatcher | Required by [security](../security/security.md); Convex Auth has a TOTP component | Phase 1 |
 | SEC-04 | ✅ Admin: create staff accounts and reset passwords | 2026-12-11: Admin → Users → Reset password, for accounts with a username. The new password is shown once, every session ends, and it is logged | Done |

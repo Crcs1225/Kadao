@@ -22,6 +22,8 @@ crons.interval("purge stale live trips", { minutes: 15 }, internal.bookings.purg
 // Idempotency keys only need to outlive a client's retries.
 crons.hourly("purge old idempotency keys", { minuteUTC: 7 }, internal.maintenance.purgeIdempotencyKeys, {});
 
+crons.hourly("purge unused bot check passes", { minuteUTC: 23 }, internal.botCheck.purgeOld, {});
+
 crons.hourly("close unpaid bookings", { minuteUTC: 37 }, internal.maintenance.expireUnpaid, {});
 
 crons.hourly("purge unused media uploads", { minuteUTC: 13 }, internal.media.expireUploads, {});

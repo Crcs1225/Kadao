@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 const calls: unknown[] = [];
 let answer: unknown = { ok: true, already: false };
 vi.mock("convex/react", () => ({ useMutation: () => async (args: unknown) => { calls.push(args); return answer; } }));
+const checked: string[] = [];
+vi.mock("@/components/bot-check", () => ({ BotCheck: () => null, useBotCheck: () => ({ pass: async (who: string) => { checked.push(who); }, widget: {} }) }));
 
 import { NotifyForm } from "./notify-form";
 import { NotifyLink } from "./notify-link";
@@ -18,6 +20,7 @@ describe("Notify me (coming-soon services)", () => {
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Notify me" }));
     expect(await screen.findByText("Check your email.")).toBeTruthy();
+    expect(checked).toEqual(["ana@gmail.com"]);
     expect(calls.at(-1)).toMatchObject({ service: "rentals", email: "ana@gmail.com", consent: true });
   });
 
