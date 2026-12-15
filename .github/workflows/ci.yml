@@ -131,7 +131,7 @@ jobs:
       - name: Upload to the preview address
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-        run: netlify deploy --no-build --context deploy-preview --filter @kadao/web --alias release-preview
+        run: netlify deploy --no-build --filter @kadao/web --alias release-preview
 
       - name: The preview serves this release
         run: |
