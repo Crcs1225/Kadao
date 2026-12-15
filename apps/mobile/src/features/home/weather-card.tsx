@@ -1,90 +1,137 @@
-import { colors } from '@kadao/ui';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Cloud, CloudDrizzle, CloudLightning, CloudRain, CloudSun, Sun, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { Box } from '@/components/ui/gluestack';
+import { clockLabel } from '@kadao/core';
+import { ChevronDown, ChevronUp, Cloud, CloudDrizzle, CloudLightning, CloudMoon, CloudOff, CloudRain, CloudSun, Moon, RotateCw, Sun, type LucideIcon } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, ScrollView } from 'react-native';
 
-import { GlassCard, Icon, Text } from '@/components/ui';
+import { Icon, Text } from '@/components/ui';
+import { Box, Pressable } from '@/components/ui/gluestack';
+import { useOnline } from '@/features/offline/outbox';
 import { useT } from '@/lib/i18n';
+import { keep, readKept } from '@/lib/kept';
 
-type Weather = { temp: number; code: number; hours: { time: string; temp: number; code: number }[] };
+import { nextHours, OLD_MS, readWeather, skyLabel, stillUseful, weatherUrl, type Weather } from './weather';
 
-/** WMO weather codes (Open-Meteo) → a label, an icon and a sky from the Kadao palette. */
-function sky(code: number): { label: string; Glyph: LucideIcon; colors: [string, string]; light: boolean } {
-  if (code === 0) return { label: 'Clear and sunny', Glyph: Sun, colors: [colors.primary, colors.accent], light: true };
-  if (code <= 2) return { label: 'Partly cloudy', Glyph: CloudSun, colors: [colors.primary, colors.accent], light: true };
-  if (code === 3 || code === 45 || code === 48) return { label: 'Cloudy', Glyph: Cloud, colors: [colors.accent, colors.primarySoft], light: false };
-  if (code >= 51 && code <= 57) return { label: 'Light drizzle', Glyph: CloudDrizzle, colors: [colors.muted, colors.accent], light: true };
-  if (code >= 95) return { label: 'Thunderstorms', Glyph: CloudLightning, colors: [colors.ink, colors.muted], light: true };
-  return { label: 'Rain', Glyph: CloudRain, colors: [colors.ink, colors.primary], light: true };
+const WAIT_MS = 10_000;
+const FRESH_MS = 30 * 60_000;
+const RETRY_MS = [3_000, 10_000, 30_000, 60_000];
+
+const clock = (ms: number) => clockLabel(new Date(ms + 8 * 3_600_000).toISOString().slice(11, 16));
+
+function glyph(code: number, day: boolean): LucideIcon {
+  switch (skyLabel(code, day)) {
+    case 'Clear and sunny': return Sun;
+    case 'Clear night': return Moon;
+    case 'Partly cloudy': return day ? CloudSun : CloudMoon;
+    case 'Cloudy': return Cloud;
+    case 'Light drizzle': return CloudDrizzle;
+    case 'Thunderstorms': return CloudLightning;
+    default: return CloudRain;
+  }
 }
 
-/**
- * Today's weather for the town on a glass panel over a sky gradient. Data from Open-Meteo (free, no key, open data).
- * Hidden when offline or when the service does not answer.
- */
-export function WeatherCard({ lat, lng, town }: { lat: number; lng: number; town: string }) {
-  const t = useT();
-  const [w, setW] = useState<Weather | null>(null);
+/** The town's weather: the last one this phone saved at once, then a new one, tried again until it arrives. */
+function useWeather(town: string, lat: number, lng: number) {
+  const online = useOnline();
+  const [weather, setWeather] = useState<Weather | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  const latest = useRef(0);
+  const again = useCallback(() => { setFailed(false); setRound((n) => n + 1); }, []);
+
   useEffect(() => {
     let alive = true;
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&forecast_hours=8&timezone=Asia%2FManila`;
-    fetch(url)
-      .then((r) => (r.ok ? r.json() : null))
-      .then(
-        (
-          d: {
-            current?: { temperature_2m: number; weather_code: number };
-            hourly?: { time: string[]; temperature_2m: number[]; weather_code: number[] };
-          } | null,
-        ) => {
-          if (!alive || !d?.current || !d.hourly) return;
-          setW({
-            temp: Math.round(d.current.temperature_2m),
-            code: d.current.weather_code,
-            hours: d.hourly.time
-              .slice(1, 7)
-              .map((t, i) => ({ time: t.slice(11, 16), temp: Math.round(d.hourly!.temperature_2m[i + 1]!), code: d.hourly!.weather_code[i + 1]! })),
-          });
-        },
-      )
-      .catch(() => undefined);
-    return () => {
-      alive = false;
+    void readKept<Weather>(`weather.${town}`).then((w) => {
+      const kept = stillUseful(w, Date.now());
+      if (alive && kept) setWeather((now) => now ?? kept);
+    });
+    return () => { alive = false; };
+  }, [town]);
+
+  useEffect(() => {
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stop: AbortController | undefined;
+    const load = async (tries: number) => {
+      stop = new AbortController();
+      const limit = setTimeout(() => stop?.abort(), WAIT_MS);
+      const next = await fetch(weatherUrl(lat, lng), { signal: stop.signal })
+        .then(async (r) => (r.ok ? readWeather(await r.json(), Date.now()) : null))
+        .catch(() => null);
+      clearTimeout(limit);
+      if (!alive) return;
+      setFailed(!next);
+      if (next) {
+        latest.current = next.at;
+        setWeather(next);
+        void keep(`weather.${town}`, next).catch(() => undefined);
+      }
+      const wait = next ? FRESH_MS : RETRY_MS[tries];
+      if (wait) timer = setTimeout(() => void load(next ? 0 : tries + 1), wait);
     };
-  }, [lat, lng]);
-  if (!w) return null;
-  const s = sky(w.code);
-  const fg = s.light ? 'text-white' : 'text-ink';
+    if (Date.now() - latest.current >= FRESH_MS) void load(0);
+    else timer = setTimeout(() => void load(0), FRESH_MS - (Date.now() - latest.current));
+    return () => { alive = false; clearTimeout(timer); stop?.abort(); };
+  }, [town, lat, lng, online, round]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && Date.now() - latest.current >= FRESH_MS) again();
+    });
+    return () => sub.remove();
+  }, [again]);
+
+  return { weather, failed, again };
+}
+
+/** The town's weather in one line under the search; a tap opens the next hours. It never disappears without a word. */
+export function WeatherCard({ lat, lng, town }: { lat: number; lng: number; town: string }) {
+  const t = useT();
+  const { weather, failed, again } = useWeather(town, lat, lng);
+  const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (!weather) {
+    return (
+      <Pressable accessibilityRole="button" disabled={!failed} onPress={again}
+        className="min-h-12 flex-row items-center gap-3 rounded-field bg-primary-soft px-4 py-2 data-[active=true]:opacity-75">
+        <Icon as={failed ? CloudOff : CloudSun} className="h-6 w-6 text-primary" />
+        <Text className="min-w-0 flex-1 text-sm text-ink">{failed ? t('The weather did not load. Tap to try again.') : t('Getting the weather…')}</Text>
+        {failed ? <Icon as={RotateCw} size="sm" className="text-primary" /> : null}
+      </Pressable>
+    );
+  }
+
+  const label = t(skyLabel(weather.code, weather.day));
+  const old = now - weather.at >= OLD_MS;
+  const hours = nextHours(weather, now);
   return (
-    <LinearGradient colors={s.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, overflow: 'hidden' }}>
-      <Box className="flex-row items-center gap-4 p-5 pb-3">
-        <Icon as={s.Glyph} className={`h-12 w-12 ${fg}`} />
-        <Box className="flex-1">
-          <Text weight="semibold" className={`text-xs uppercase tracking-widest ${s.light ? 'text-white/80' : 'text-muted'}`}>{t('{town} now', { town })}</Text>
-          <Text weight="bold" className={`text-base ${fg}`}>
-            {t(s.label)}
-          </Text>
+    <Box className="rounded-field bg-primary-soft">
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)}
+        accessibilityLabel={`${town}, ${label}, ${weather.temp}°${old ? `, ${t('Weather at {time}', { time: clock(weather.at) })}` : ''}`}
+        className="min-h-12 flex-row items-center gap-3 px-4 py-2 data-[active=true]:opacity-75">
+        <Icon as={glyph(weather.code, weather.day)} className="h-6 w-6 text-primary" />
+        <Box className="min-w-0 flex-1">
+          <Text weight="bold" numberOfLines={1} className="text-sm">{label}</Text>
+          <Text numberOfLines={1} className="text-xs text-muted">{old ? t('Weather at {time}', { time: clock(weather.at) }) : t('{town} now', { town })}</Text>
         </Box>
-        <Text weight="extrabold" className={`text-5xl tracking-tighter ${fg}`}>{`${w.temp}°`}</Text>
-      </Box>
-      <Box className="px-3 pb-3">
-        <GlassCard tone="clear" intensity={25} className="rounded-field">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1 px-2 py-2">
-            {w.hours.map((h) => {
-              const hs = sky(h.code);
-              return (
-                <Box key={h.time} className="w-14 items-center gap-1 py-1">
-                  <Text className={`text-[11px] ${s.light ? 'text-white/80' : 'text-muted'}`}>{h.time}</Text>
-                  <Icon as={hs.Glyph} size="md" className={fg} />
-                  <Text weight="bold" className={`text-sm ${fg}`}>{`${h.temp}°`}</Text>
-                </Box>
-              );
-            })}
-          </ScrollView>
-        </GlassCard>
-      </Box>
-    </LinearGradient>
+        <Text weight="extrabold" className="text-2xl">{`${weather.temp}°`}</Text>
+        <Icon as={open ? ChevronUp : ChevronDown} size="sm" className="text-primary" />
+      </Pressable>
+      {open && hours.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 12 }}>
+          {hours.map((h) => (
+            <Box key={h.at} accessible accessibilityLabel={`${clock(h.at)}, ${t(skyLabel(h.code, h.day))}, ${h.temp}°`} className="w-[68px] items-center gap-1 py-1">
+              <Text className="text-[11px] text-muted">{clock(h.at)}</Text>
+              <Icon as={glyph(h.code, h.day)} size="md" className="text-primary" />
+              <Text weight="bold" className="text-sm">{`${h.temp}°`}</Text>
+            </Box>
+          ))}
+        </ScrollView>
+      ) : null}
+    </Box>
   );
 }
