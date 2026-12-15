@@ -1,21 +1,23 @@
 import { api } from '@kadao/backend/api';
 import { useConvexAuth, useQuery } from 'convex/react';
-import { Redirect } from 'expo-router';
-import { ChevronRight, MessageCircle } from 'lucide-react-native';
+import { Redirect, router } from 'expo-router';
+import { Bell, ChevronRight, MessageCircle } from 'lucide-react-native';
 
-import { Avatar, EmptyState, Header, LoadingState, Screen, Text } from '@/components/ui';
+import { Avatar, EmptyState, Header, LoadingState, RoundButton, Screen, Text } from '@/components/ui';
 import { Box, Card, Divider, HStack, Icon, Pressable, VStack } from '@/components/ui/gluestack';
 import { openConversation } from '@/features/chat/chat-link';
 import { useT } from '@/lib/i18n';
 import { shortDateTime } from '@/lib/format';
 
-export function MessagesScreen() {
+export function MessagesScreen({ inboxTab = false }: { inboxTab?: boolean } = {}) {
   const t = useT();
   const { isLoading, isAuthenticated } = useConvexAuth();
   const inbox = useQuery(api.chat.inbox, isAuthenticated ? {} : 'skip');
+  const unreadUpdates = useQuery(api.notifications.unreadCount, inboxTab && isAuthenticated ? {} : 'skip') ?? 0;
   if (!isLoading && !isAuthenticated) return <Redirect href="/sign-in" />;
   return (
-    <Screen header={<Header title="Messages" />}>
+    <Screen header={<Header back={!inboxTab} title={t(inboxTab ? 'Inbox' : 'Messages')}
+      right={inboxTab ? <RoundButton Icon={Bell} label={t('Updates')} count={unreadUpdates} onPress={() => router.push('/tourist/updates')} /> : undefined} />}>
       {!inbox ? <LoadingState label="Loading messages…" /> : !inbox.length ? (
         <EmptyState Icon={MessageCircle} title={t('No conversations yet')} body={t('Open a stay, food order, or event inquiry to start a conversation.')} />
       ) : (

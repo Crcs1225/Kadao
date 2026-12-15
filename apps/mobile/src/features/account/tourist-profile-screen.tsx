@@ -18,7 +18,7 @@ import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
 
 /** Draft 19 — Profile & Settings, adapted: "Wallet" is Credit (from cancellations/promos only, no top-up). */
-export default function Profile() {
+export function TouristProfileScreen() {
   const profile = useProfile();
   const details = useQuery(api.me.details, {});
   const credit = useQuery(api.bookings.creditBalance, {});
@@ -53,7 +53,7 @@ export default function Profile() {
   }
 
   return (
-    <LargeTitleScreen back title="Profile">
+    <LargeTitleScreen title="Profile">
       <MotionView entering={enterStep(0)} className="px-6 pt-2">
         <Pressable
           accessibilityRole="button"
@@ -108,7 +108,7 @@ export default function Profile() {
             <MenuRow Icon={Heart} tone="pink" label="Favorites" onPress={() => router.push('/tourist/favorites')} />
             <MenuRow Icon={Compass} tone="primary" label="Travel interests" onPress={() => router.push('/tourist/interests')} />
             <MenuRow Icon={Bell} tone="accent" label="Notifications" onPress={() => router.push('/tourist/updates')} />
-            <MenuRow Icon={MessageCircle} tone="primary" label="Messages" onPress={() => router.push('/messages')} />
+            <MenuRow Icon={MessageCircle} tone="primary" label="Messages" onPress={() => router.navigate('/tourist/inbox')} />
           </MenuGroup>
         </MotionView>
         <MotionView entering={enterStep(3)}>
