@@ -9,5 +9,12 @@
   NODE_VERSION = "22"
   # The npm pinned in package.json ("packageManager") and used in CI. Change both together.
   NPM_VERSION = "11.6.1"
-# Clerk embeds its publishable key in the browser bundle.
-SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
+  # Public values: each one is in the pages of kadao.app. They are here because Netlify masks variables marked secret
+  # when a build runs outside Netlify. Real secrets (CLERK_SECRET_KEY) stay in the Netlify project, never here.
+  KADAO_WEB_CLERK = "true"
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_live_Y2xlcmsua2FkYW8uYXBwJA"
+  NEXT_PUBLIC_CONVEX_URL = "https://warmhearted-peacock-20.convex.cloud"
+  NEXT_PUBLIC_SITE_URL = "https://kadao.app"
+  NEXT_PUBLIC_DEMO_LOGINS = "false"
+  # Clerk embeds its publishable key in the browser bundle.
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
