@@ -3,7 +3,7 @@
  * elsewhere a masked value (asterisks and the last characters) for every variable marked secret, and a site built with
  * those answers every page with an error.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const roots = ["apps/web/.next/static", "apps/web/.next/server", "apps/web/.netlify/functions-internal", "apps/web/.netlify/edge-functions"];
@@ -31,6 +31,10 @@ for (const root of roots) {
     if (masked.test(text)) problems.push(`${path} holds a masked value`);
     for (const [name, pattern] of wanted) if (pattern.test(text)) wanted.delete(name);
   }
+}
+// The folder that is uploaded (ci.yml): without it every page opens with no styles, scripts or pictures.
+for (const path of ["_next/static", "kadao-icon.png", "tour-stops/patar.webp"]) {
+  if (!existsSync(join("apps/web/.netlify/static", path))) problems.push(`apps/web/.netlify/static/${path} is missing`);
 }
 for (const name of wanted.keys()) problems.push(`${name} is not in the build`);
 if (problems.length) {
