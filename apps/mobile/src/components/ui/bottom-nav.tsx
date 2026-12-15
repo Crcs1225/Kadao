@@ -2,7 +2,7 @@ import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { AlertCircle, Banknote, Bell, Briefcase, CalendarCheck, CalendarDays, Compass, Home, User, type LucideIcon } from 'lucide-react-native';
+import { AlertCircle, Banknote, Bell, Briefcase, CalendarCheck, CalendarDays, Compass, Home, Inbox, User, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,14 +24,17 @@ const TOURIST_ITEMS: NavItems = {
   calendar: { label: 'Calendar', Icon: CalendarDays },
   updates: { label: 'Updates', Icon: Bell },
   sos: { label: 'SOS', Icon: AlertCircle, danger: true },
+  inbox: { label: 'Inbox', Icon: Inbox },
   profile: { label: 'Account', Icon: User },
 };
 
-/** Equal-width destinations with a fixed, rounded selection indicator. SOS is red; Updates shows a dot for unread notices. */
+/** Equal-width destinations with a fixed selection indicator and unread badges. */
 export function BottomNav({ state, navigateToTab, items = TOURIST_ITEMS }: BottomTabBarProps & { items?: NavItems }) {
   const t = useT();
   const insets = useSafeAreaInsets();
-  const unread = useQuery(api.notifications.unreadCount, state.routes.some((r) => r.name === 'updates') ? {} : 'skip') ?? 0;
+  const showsInbox = state.routes.some((route) => route.name === 'inbox');
+  const showsUpdates = state.routes.some((route) => route.name === 'updates');
+  const unread = useQuery(api.notifications.unreadCount, showsInbox || showsUpdates ? {} : 'skip') ?? 0;
   const [keyboardVisible, setKeyboardVisible] = useState(() => Keyboard.isVisible());
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
@@ -56,15 +59,16 @@ export function BottomNav({ state, navigateToTab, items = TOURIST_ITEMS }: Botto
         {state.routes.map((route, index) => {
           const item = items[route.name];
           if (!item) return null;
+          const label = showsInbox && route.name === 'profile' ? 'Profile' : item.label;
           const active = state.index === index;
-          const count = route.name === 'updates' ? unread : 0;
+          const count = route.name === 'inbox' || route.name === 'updates' ? unread : 0;
           const labelTone = active ? (compact ? 'text-white' : 'text-ink') : 'text-muted';
           const iconTone = compact && active ? 'text-white' : item.danger ? 'text-danger' : active ? 'text-primary' : 'text-muted';
           return (
             <Pressable
               key={route.key}
               accessibilityRole="tab"
-              accessibilityLabel={count ? `${t(item.label)}, ${count}` : t(item.label)}
+              accessibilityLabel={count ? `${t(label)}, ${count}` : t(label)}
               accessibilityState={{ selected: active }}
               onPress={() => {
                 if (!active) navigateToTab(route.key);
@@ -83,7 +87,7 @@ export function BottomNav({ state, navigateToTab, items = TOURIST_ITEMS }: Botto
               </Box>
               <Text weight={active ? 'bold' : 'semibold'}
                 className={cn('text-center', compact ? 'shrink text-sm' : 'text-[11px] leading-4', labelTone)}>
-                {t(item.label)}
+                {t(label)}
               </Text>
             </Pressable>
           );

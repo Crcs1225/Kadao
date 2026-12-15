@@ -7,7 +7,6 @@ import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import {
   ArrowRight,
-  Bell,
   Bike,
   ChevronRight,
   ClipboardList,
@@ -39,9 +38,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip, EmptyState, enterStep, GlassCard, MotionView, ProgressRing, RatingPill, RoundButton, SectionHeader, Text } from '@/components/ui';
+import { Chip, EmptyState, enterStep, GlassCard, MotionView, ProgressRing, RatingPill, SectionHeader, Text, TextButton } from '@/components/ui';
 import { BookingRow } from '@/features/account/booking-row';
 import { GettingStarted } from '@/features/home/getting-started';
+import { SafetyButton } from '@/features/safety/safety-button';
 import { RecommendedByKadao } from '@/features/trust/recommended';
 import { Stories } from '@/features/home/stories';
 import { WeatherCard } from '@/features/home/weather-card';
@@ -104,15 +104,15 @@ export function TouristHomeScreen() {
   const spots = useQuery(api.catalog.spots, { tenantSlug });
   const tours = useQuery(api.catalog.tours, rides ? { tenantSlug, onDate } : 'skip');
   const bookings = useQuery(api.myBookings.list, { type: 'all', today: onDate });
-  const unread = useQuery(api.notifications.unreadCount, {}) ?? 0;
-  const next = bookings?.rows.find((b) => b.phase === 'active') ?? bookings?.rows.find((b) => b.phase === 'upcoming');
+  const activeRide = bookings?.rows.find((row) => row.phase === 'active' && (row.type === 'ride' || row.type === 'tour'));
+  const next = activeRide ?? bookings?.rows.find((b) => b.phase === 'active') ?? bookings?.rows.find((b) => b.phase === 'upcoming');
   const [query, setQuery] = useState('');
   const insets = useSafeAreaInsets();
   const firstName = profile?.name.split(' ')[0] ?? '';
   // The town comes from the tenant, so Home reads right in every town Kadao opens in.
   const town = tenantSlug.charAt(0).toUpperCase() + tenantSlug.slice(1);
   const featured = useMemo(() => spots?.filter((s) => s.featured) ?? [], [spots]);
-  const popular = useMemo(() => [...(spots ?? [])].sort((a, b) => b.rating - a.rating).slice(0, 6), [spots]);
+  const popular = useMemo(() => (spots ?? []).filter((spot) => !spot.featured).sort((a, b) => b.rating - a.rating).slice(0, 6), [spots]);
   const center = useMemo(
     () => (spots?.length ? { lat: spots.reduce((t, s) => t + s.lat, 0) / spots.length, lng: spots.reduce((t, s) => t + s.lng, 0) / spots.length } : null),
     [spots],
@@ -154,11 +154,10 @@ export function TouristHomeScreen() {
               </Text>
             </VStack>
             <CartButton hideWhenEmpty />
-            <RoundButton Icon={Bell} label={t('Notifications')} count={unread} onPress={() => router.push('/tourist/updates')} />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('Profile')}
-              onPress={() => router.push('/tourist/profile')}
+              onPress={() => router.navigate('/tourist/profile')}
               className="ml-2 rounded-full data-[active=true]:opacity-75">
               <Avatar className="h-12 w-12 border-2 border-white shadow-soft">
                 <AvatarFallbackText>{profile?.name ?? 'K'}</AvatarFallbackText>
@@ -170,61 +169,48 @@ export function TouristHomeScreen() {
         <Animated.View
           className="bg-cream px-6 pb-3 pt-4"
           style={[{ shadowColor: colors.ink, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }, barStyle]}>
-          <Input>
-            <InputSlot>
-              <GIcon as={Search} size="lg" className="text-faint" />
-            </InputSlot>
-            <InputField
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t('Search places, tours, food…')}
-              returnKeyType="search"
-              aria-label={t('Search')}
-              onSubmitEditing={() => remember(q)}
-            />
-            {query ? (
-              <InputSlot accessibilityRole="button" accessibilityLabel={t('Clear search')} onPress={() => setQuery('')} hitSlop={8}>
-                <GIcon as={X} size="md" className="text-muted" />
+          <HStack className="items-center gap-2">
+            <Input className="flex-1">
+              <InputSlot>
+                <GIcon as={Search} size="lg" className="text-faint" />
               </InputSlot>
-            ) : null}
-          </Input>
+              <InputField
+                value={query}
+                onChangeText={setQuery}
+                placeholder={t('Search places, tours, food…')}
+                returnKeyType="search"
+                aria-label={t('Search')}
+                onSubmitEditing={() => remember(q)}
+              />
+              {query ? (
+                <InputSlot accessibilityRole="button" accessibilityLabel={t('Clear search')} onPress={() => setQuery('')} hitSlop={8}>
+                  <GIcon as={X} size="md" className="text-muted" />
+                </InputSlot>
+              ) : null}
+            </Input>
+            <SafetyButton />
+          </HStack>
+          {!q ? <RecentSearches onPick={setQuery} /> : null}
         </Animated.View>
 
         {q ? (
           <SearchResults query={q} spots={spots ?? []} tours={tours ?? []} tenantSlug={tenantSlug} food={on('restaurants')} onPick={() => remember(q)} />
         ) : (
           <Box>
-            <RecentSearches onPick={setQuery} />
-            {center ? (
-              <MotionView entering={enterStep(1)} className="mt-3 px-6">
-                <WeatherCard lat={center.lat} lng={center.lng} town={town} />
-              </MotionView>
-            ) : null}
-            {next ? (
+            {next?.phase === 'active' ? (
               <MotionView entering={enterStep(2)} className="mt-5 gap-3 px-6">
-                <Text weight="bold" accessibilityRole="header" className="text-lg">{next.phase === 'active' ? t('Happening now') : t('Coming up')}</Text>
+                <Text weight="bold" accessibilityRole="header" className="text-lg">{t('Happening now')}</Text>
                 <BookingRow row={next} />
+                {activeRide ? <TextButton title={t('Live map')} onPress={() => router.push({
+                  pathname: '/tourist/live', params: { activity: activeRide.key.slice(2) },
+                })} /> : null}
               </MotionView>
             ) : null}
-            <MotionView entering={enterStep(2)} className="mt-5 px-6">
-              <GettingStarted />
-            </MotionView>
-
-            {spots === undefined ? (
-              <Box className="mt-7">
-                <SectionHeader title={t('Featured spots')} />
-                <HStack className="justify-center gap-4 overflow-hidden">
-                  <Skeleton className="h-80 w-64 rounded-card-lg" />
-                  <Skeleton className="h-72 w-64 rounded-card-lg" />
-                </HStack>
-              </Box>
-            ) : featured.length ? (
-              <MotionView entering={enterStep(3)} className="mt-7">
-                <SectionHeader title={t('Featured spots')} />
-                <SpotCarousel spots={featured} />
+            {rides ? (
+              <MotionView entering={enterStep(2)} className="mt-4 px-6">
+                <RideCta />
               </MotionView>
             ) : null}
-
             <MotionView entering={enterStep(4)} className="mt-6">
               <SectionHeader title={t('What do you need?')} />
               <HStack className="gap-1 px-4">
@@ -242,30 +228,28 @@ export function TouristHomeScreen() {
                   );
                 })}
               </HStack>
-              <HStack className="mt-1 gap-1 px-4">
-                {COMING_SOON.map(({ label, Icon, path }) => (
-                  <Pressable key={label} accessibilityRole="link" accessibilityLabel={`${t(label)}, ${t('Coming soon')}`}
-                    onPress={() => void WebBrowser.openBrowserAsync(WEB + path).catch(() => undefined)}
-                    className="min-w-0 flex-1 items-center gap-1.5 pb-2 data-[active=true]:scale-95">
-                    <Box className="h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-line bg-white">
-                      <GIcon as={Icon} size="md" className="text-muted" />
-                    </Box>
-                    <Text weight="bold" className="text-center text-xs text-muted">{t(label)}</Text>
-                    <Text className="-mt-1 text-center text-[10px] text-muted">{t('Coming soon')}</Text>
-                  </Pressable>
-                ))}
-                {/* Keeps the two tiles the same width as the ones above. */}
-                <Box className="flex-1" /><Box className="flex-1" /><Box className="flex-1" />
-              </HStack>
             </MotionView>
 
-            <MotionView entering={enterStep(5)} className="mt-4 px-6">
-              <PlanCard />
-            </MotionView>
-
-            <RecommendedByKadao />
-
-            <Stories />
+            {next?.phase === 'upcoming' ? (
+              <MotionView entering={enterStep(2)} className="mt-5 gap-3 px-6">
+                <Text weight="bold" accessibilityRole="header" className="text-lg">{t('Coming up')}</Text>
+                <BookingRow row={next} />
+              </MotionView>
+            ) : null}
+            {spots === undefined ? (
+              <Box className="mt-7">
+                <SectionHeader title={t('Featured spots')} />
+                <HStack className="justify-center gap-4 overflow-hidden">
+                  <Skeleton className="h-80 w-64 rounded-card-lg" />
+                  <Skeleton className="h-72 w-64 rounded-card-lg" />
+                </HStack>
+              </Box>
+            ) : featured.length ? (
+              <MotionView entering={enterStep(3)} className="mt-7">
+                <SectionHeader title={t('Featured spots')} />
+                <SpotCarousel spots={featured} />
+              </MotionView>
+            ) : null}
 
             {popular.length ? (
               <Box className="mt-8">
@@ -278,11 +262,40 @@ export function TouristHomeScreen() {
               </Box>
             ) : null}
 
-            {rides ? (
-              <MotionView entering={enterStep(6)} className="mt-8 px-6">
-                <RideCta />
+            <MotionView entering={enterStep(5)} className="mt-4 px-6">
+              <PlanCard />
+            </MotionView>
+
+            {center ? (
+              <MotionView entering={enterStep(1)} className="mt-3 px-6">
+                <WeatherCard lat={center.lat} lng={center.lng} town={town} />
               </MotionView>
             ) : null}
+            <MotionView entering={enterStep(2)} className="mt-5 px-6">
+              <GettingStarted />
+            </MotionView>
+
+            <RecommendedByKadao />
+
+            <Stories />
+
+            <MotionView entering={enterStep(6)} className="mt-8">
+              <SectionHeader title={t('Coming soon')} />
+              <HStack className="gap-1 px-4">
+                {COMING_SOON.map(({ label, Icon, path }) => (
+                  <Pressable key={label} accessibilityRole="link" accessibilityLabel={`${t(label)}, ${t('Coming soon')}`}
+                    onPress={() => void WebBrowser.openBrowserAsync(WEB + path).catch(() => undefined)}
+                    className="min-w-0 flex-1 items-center gap-1.5 pb-2 data-[active=true]:scale-95">
+                    <Box className="h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-line bg-white">
+                      <GIcon as={Icon} size="md" className="text-muted" />
+                    </Box>
+                    <Text weight="bold" className="text-center text-xs text-muted">{t(label)}</Text>
+                  </Pressable>
+                ))}
+                {/* Keeps the two tiles the same width as the ones above. */}
+                <Box className="flex-1" /><Box className="flex-1" /><Box className="flex-1" />
+              </HStack>
+            </MotionView>
           </Box>
         )}
       </Animated.ScrollView>
@@ -492,41 +505,27 @@ function SpotCard({ spot, index, width, step, scrollX }: { spot: Spot; index: nu
   );
 }
 
-/** Big photo CTA with a solid offset shadow (kitchen-sink "View all" button). */
 function RideCta() {
   const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t('Book a ride')}
+      accessibilityLabel={t('Book a private ride')}
       onPress={() => router.push('/tourist/book-ride')}
-      className="data-[active=true]:translate-x-1 data-[active=true]:translate-y-1">
-      <Box className="absolute bottom-0 left-2 right-0 top-2 rounded-section bg-ink" />
-      <Box className="mb-2 mr-2 min-h-[200px] justify-end overflow-hidden rounded-section bg-ink">
-        <Image
-          source={require('../../../assets/images/bolinao-coast.webp')}
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-          }}
-          contentFit="cover"
-        />
-        <LinearGradient colors={['transparent', colors.ink]} locations={[0, 0.95]} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
-        <VStack className="items-start gap-2 p-5">
-          <Text weight="extrabold" className="text-[26px] leading-8 text-white">
-            {t('Plan less.')}{'\n'}{t('Travel more.')}
-          </Text>
-          <HStack className="mt-1 min-h-12 items-center gap-2 rounded-input bg-primary px-4 shadow-cta">
-            <Text weight="bold" className="text-sm text-white">
-              {t('Book a ride')}
-            </Text>
-            <ChevronRight size={16} color={colors.white} />
-          </HStack>
-        </VStack>
-      </Box>
+      className="min-h-[120px] flex-row items-center gap-2 overflow-hidden rounded-section border border-line bg-primary-soft px-4 py-3 data-[active=true]:opacity-80">
+      <VStack className="min-w-0 flex-1 items-start gap-2">
+        <Text weight="extrabold" className="text-xl leading-6 text-ink">{t('Book a private ride')}</Text>
+        <HStack className="items-center gap-1.5">
+          <Text weight="bold" className="text-sm text-ink">{t('Book a ride')}</Text>
+          <ChevronRight size={16} color={colors.ink} />
+        </HStack>
+      </VStack>
+      <Image
+        accessible={false}
+        source={require('../../../assets/images/ride-card-tricycle.webp')}
+        style={{ width: 112, height: 94 }}
+        contentFit="contain"
+      />
     </Pressable>
   );
 }

@@ -13,6 +13,7 @@ import { Box } from '@/components/ui/gluestack';
 import { Avatar, Badge, Button, Card, Chip, EmptyState, Header, Label, Loading, Screen, Text } from '@/components/ui';
 import { LiveMap } from '@/features/maps/live-map';
 import type { MapPin } from '@/features/maps/map-pin';
+import { SafetyButton } from '@/features/safety/safety-button';
 import { useT } from '@/lib/i18n';
 import { manilaToday } from '@/lib/time';
 
@@ -129,7 +130,7 @@ export function LiveScreen() {
   const mapHeight = Math.max(300, Math.min(560, Math.round(height * 0.5)));
 
   return (
-    <Screen header={<Header title={t('Live map')} />}>
+    <Screen header={<Header title={t('Live map')} right={<SafetyButton />} />}>
       <Box className="gap-4 px-4">
         {__DEV__ ? (
           <Box className="flex-row flex-wrap gap-2">

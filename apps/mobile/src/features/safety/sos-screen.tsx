@@ -4,7 +4,7 @@ import { useQuery } from 'convex/react';
 import { AlertTriangle } from 'lucide-react-native';
 import { Box } from '@/components/ui/gluestack';
 
-import { Screen, Text } from '@/components/ui';
+import { Header, Screen, Text } from '@/components/ui';
 import { useKit } from '@/features/offline/kit';
 import { useT } from '@/lib/i18n';
 import { useProfile } from '@/lib/session';
@@ -17,7 +17,7 @@ import { SosPanel } from './sos-panel';
  * SOS (D-09): share location and trip details with a contact, and call emergency numbers. Drivers and guides
  * use it without a tourist's rides (`withRides={false}`); a driver's ride under way is given as `trip`.
  */
-export function SosScreen({ withRides = true, trip }: { withRides?: boolean; trip?: SosTrip } = {}) {
+export function SosScreen({ withRides = true, trip, back = false }: { withRides?: boolean; trip?: SosTrip; back?: boolean } = {}) {
   const t = useT();
   const numbers = useEmergencyNumbers();
   const bookings = useQuery(api.bookings.mine, withRides ? {} : 'skip');
@@ -27,7 +27,7 @@ export function SosScreen({ withRides = true, trip }: { withRides?: boolean; tri
   const active = bookings?.find((b) => b.status === 'in_progress') ?? bookings?.find((b) => b.status === 'accepted') ?? null;
 
   return (
-    <Screen>
+    <Screen header={back ? <Header title={t('Safety')} /> : undefined}>
       <Box className="items-center px-6 pt-10">
         <Box className="h-24 w-24 items-center justify-center rounded-full bg-danger-soft">
           <AlertTriangle size={44} color={colors.danger} />
