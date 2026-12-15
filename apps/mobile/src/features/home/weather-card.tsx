@@ -1,21 +1,25 @@
 import { clockLabel } from '@kadao/core';
-import { ChevronDown, ChevronUp, Cloud, CloudDrizzle, CloudLightning, CloudMoon, CloudOff, CloudRain, CloudSun, Moon, RotateCw, Sun, type LucideIcon } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Cloud, CloudDrizzle, CloudLightning, CloudMoon, CloudOff, CloudRain, CloudSun, Droplet, Moon, RotateCw, Sun, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, ScrollView } from 'react-native';
+import { AppState } from 'react-native';
 
 import { Icon, Text } from '@/components/ui';
 import { Box, Pressable } from '@/components/ui/gluestack';
 import { useOnline } from '@/features/offline/outbox';
 import { useT } from '@/lib/i18n';
 import { keep, readKept } from '@/lib/kept';
+import { manilaToday } from '@/lib/time';
 
-import { nextHours, OLD_MS, readWeather, skyLabel, stillUseful, weatherUrl, type Weather } from './weather';
+import { daysFrom, OLD_MS, readWeather, skyLabel, stillUseful, weatherUrl, type Weather } from './weather';
 
 const WAIT_MS = 10_000;
 const FRESH_MS = 30 * 60_000;
 const RETRY_MS = [3_000, 10_000, 30_000, 60_000];
 
 const clock = (ms: number) => clockLabel(new Date(ms + 8 * 3_600_000).toISOString().slice(11, 16));
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const weekday = (date: string) => WEEKDAYS[new Date(date).getUTCDay()]!;
 
 function glyph(code: number, day: boolean): LucideIcon {
   switch (skyLabel(code, day)) {
@@ -83,7 +87,7 @@ function useWeather(town: string, lat: number, lng: number) {
   return { weather, failed, again };
 }
 
-/** The town's weather in one line under the search; a tap opens the next hours. It never disappears without a word. */
+/** The town's weather in one line under the search; a tap opens the week, day by day. It never disappears without a word. */
 export function WeatherCard({ lat, lng, town }: { lat: number; lng: number; town: string }) {
   const t = useT();
   const { weather, failed, again } = useWeather(town, lat, lng);
@@ -107,7 +111,8 @@ export function WeatherCard({ lat, lng, town }: { lat: number; lng: number; town
 
   const label = t(skyLabel(weather.code, weather.day));
   const old = now - weather.at >= OLD_MS;
-  const hours = nextHours(weather, now);
+  const today = manilaToday(now);
+  const days = daysFrom(weather, today);
   return (
     <Box className="rounded-field bg-primary-soft">
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)}
@@ -121,16 +126,26 @@ export function WeatherCard({ lat, lng, town }: { lat: number; lng: number; town
         <Text weight="extrabold" className="text-2xl">{`${weather.temp}°`}</Text>
         <Icon as={open ? ChevronUp : ChevronDown} size="sm" className="text-primary" />
       </Pressable>
-      {open && hours.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 12 }}>
-          {hours.map((h) => (
-            <Box key={h.at} accessible accessibilityLabel={`${clock(h.at)}, ${t(skyLabel(h.code, h.day))}, ${h.temp}°`} className="w-[68px] items-center gap-1 py-1">
-              <Text className="text-[11px] text-muted">{clock(h.at)}</Text>
-              <Icon as={glyph(h.code, h.day)} size="md" className="text-primary" />
-              <Text weight="bold" className="text-sm">{`${h.temp}°`}</Text>
-            </Box>
-          ))}
-        </ScrollView>
+      {open && days.length ? (
+        <Box className="flex-row px-2 pb-3">
+          {days.map((d) => {
+            // "Ngayong araw" is too wide for a seventh of the screen.
+            const name = d.date === today ? t('Today').replace('Ngayong araw', 'Ngayon') : t(weekday(d.date));
+            return (
+              <Box key={d.date} accessible className="min-w-0 flex-1 items-center gap-1 py-1"
+                accessibilityLabel={`${name}, ${t(skyLabel(d.code, true))}, ${t('high {high}°, low {low}°, {rain}% chance of rain', { high: d.high, low: d.low, rain: d.rain })}`}>
+                <Text weight={d.date === today ? 'bold' : 'regular'} numberOfLines={1} className="text-[11px] text-ink">{name}</Text>
+                <Icon as={glyph(d.code, true)} size="md" className="text-primary" />
+                <Text weight="bold" className="text-sm">{`${d.high}°`}</Text>
+                <Text className="text-xs text-muted">{`${d.low}°`}</Text>
+                <Box className="flex-row items-center">
+                  <Icon as={Droplet} size="2xs" className="text-primary" />
+                  <Text className="text-[11px] text-muted">{`${d.rain}%`}</Text>
+                </Box>
+              </Box>
+            );
+          })}
+        </Box>
       ) : null}
     </Box>
   );

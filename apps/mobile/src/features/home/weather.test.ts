@@ -2,20 +2,22 @@ import { describe, expect, it } from 'vitest';
 
 import { FIL } from '../../lib/fil';
 
-import { nextHours, readWeather, skyLabel, stillUseful } from './weather';
+import { daysFrom, readWeather, skyLabel, stillUseful } from './weather';
 
 const now = Date.parse('2026-12-15T23:45:00+08:00');
 const answer = {
   current: { temperature_2m: 26.3, weather_code: 0, is_day: 0 },
-  hourly: { time: ['2026-12-15T23:00', '2026-12-16T00:00', '2026-12-16T06:00'], temperature_2m: [26.3, 26.1, 25.6], weather_code: [1, 0, 61], is_day: [0, 0, 1] },
+  daily: { time: ['2026-12-15', '2026-12-16', '2026-12-17'], weather_code: [0, 61, 2], temperature_2m_max: [30.6, 28.2, 29], temperature_2m_min: [25.6, 24.4, 24], precipitation_probability_max: [5, 80, null] },
 };
 
 describe('weather on Home', () => {
-  it('reads the service answer and shows only the hours ahead', () => {
+  it('reads the service answer and shows today and the days after it', () => {
     const w = readWeather(answer, now)!;
     expect(w).toMatchObject({ temp: 26, code: 0, day: false });
-    expect(nextHours(w, now).map((h) => h.temp)).toEqual([26, 26]);
-    expect(nextHours(w, now + 3_600_000)).toHaveLength(1);
+    expect(w.days[0]).toEqual({ date: '2026-12-15', high: 31, low: 26, code: 0, rain: 5 });
+    expect(daysFrom(w, '2026-12-15')).toHaveLength(3);
+    // Saved before midnight, read after it: yesterday is gone.
+    expect(daysFrom(w, '2026-12-16').map((d) => d.rain)).toEqual([80, 0]);
   });
 
   it('refuses an answer without weather', () => {
