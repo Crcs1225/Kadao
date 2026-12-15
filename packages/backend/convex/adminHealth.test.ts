@@ -76,7 +76,10 @@ it("lets a Super Admin recover an empty production configuration without approvi
   await expect(superAdmin.mutation(api.admin.createSettingsVersion, args)).rejects.toThrow(/initial_fees_need_approval/);
   const schedule = await superAdmin.mutation(api.fees.propose, { effectiveFrom: onDate, fees: initialFees, reason: "Initial fees for the pilot" });
   expect((await lgu.query(api.lgu.approvals, {})).fees[0]).toMatchObject({ version: schedule.version, fees: initialFees });
+  expect((await superAdmin.query(api.fees.adminSummary, {})).published).toBeNull();
   await superAdmin.mutation(api.fees.approve, { version: schedule.version });
+  // Published, but nothing uses it until the settings are: the admin page has to be able to say so.
+  expect(await superAdmin.query(api.fees.adminSummary, {})).toMatchObject({ inForce: null, published: { version: schedule.version, effectiveFrom: onDate, fees: initialFees } });
   const tomorrow = localDate(Date.now() + DAY_MS);
   expect(await superAdmin.mutation(api.admin.createSettingsVersion, { ...args, effectiveFrom: tomorrow })).toEqual({ version: 1 });
   await expect(admin.mutation(api.admin.activateInitialSettings, { version: 1 })).rejects.toThrow(/forbidden/);
