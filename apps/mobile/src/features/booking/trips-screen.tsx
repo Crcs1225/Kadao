@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Box, HStack, Icon, Pressable, VStack } from '@/components/ui/gluestack';
 
 import { Badge, Button, Card, EmptyState, ListSkeleton, PageTitle, Screen, Text } from '@/components/ui';
+import { SafetyButton } from '@/features/safety/safety-button';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 import { pesoExact, shortDateTime } from '@/lib/format';
@@ -41,8 +42,9 @@ export function TripsScreen() {
 
   const empty = rows.length === 0 && status === 'Exhausted';
   return (
-    <Screen onEndReached={status === 'CanLoadMore' && rows.length ? () => loadMore(PAGE) : undefined}>
-      <PageTitle title={t('Your trips')} subtitle={t('Rides and tours, newest first.')} />
+    <Screen
+      header={<PageTitle title={t('Your trips')} subtitle={t('Rides and tours, newest first.')} right={<SafetyButton />} />}
+      onEndReached={status === 'CanLoadMore' && rows.length ? () => loadMore(PAGE) : undefined}>
       <VStack accessibilityRole="tablist" className="gap-2 px-6 py-4">
         {FILTER_ROWS.map((filters) => (
           <HStack key={filters[0].id} className="gap-2">

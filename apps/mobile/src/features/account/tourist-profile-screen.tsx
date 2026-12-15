@@ -11,6 +11,7 @@ import { Linking, Share } from 'react-native';
 import { Avatar, Button, Chip, ConfirmDialog, enterStep, LargeTitleScreen, MenuGroup, MenuRow, MotionView, Text, useNotify } from '@/components/ui';
 import { Box, Pressable } from '@/components/ui/gluestack';
 import { RoleSwitch } from '@/features/account/role-switch';
+import { SafetyButton } from '@/features/safety/safety-button';
 import { useSession } from '@/lib/auth';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useLanguage } from '@/lib/i18n';
@@ -53,7 +54,7 @@ export function TouristProfileScreen() {
   }
 
   return (
-    <LargeTitleScreen title="Profile">
+    <LargeTitleScreen title="Profile" barRight={<SafetyButton />}>
       <MotionView entering={enterStep(0)} className="px-6 pt-2">
         <Pressable
           accessibilityRole="button"

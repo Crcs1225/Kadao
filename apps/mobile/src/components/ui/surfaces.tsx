@@ -392,6 +392,7 @@ export function LargeTitleScreen({
   title,
   subtitle,
   right,
+  barRight,
   sticky,
   back,
   onEndReached,
@@ -400,6 +401,8 @@ export function LargeTitleScreen({
   title: string;
   subtitle?: string;
   right?: ReactNode;
+  /** Round button in the top bar; unlike `right`, it stays while the page scrolls. */
+  barRight?: ReactNode;
   sticky?: ReactNode;
   back?: boolean;
   onEndReached?: () => void;
@@ -457,7 +460,7 @@ export function LargeTitleScreen({
               {title}
             </Text>
           </Animated.View>
-          <Box className="w-11" />
+          {barRight ?? <Box className="w-11" />}
         </Box>
       </Box>
     </Box>

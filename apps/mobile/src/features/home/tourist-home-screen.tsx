@@ -7,7 +7,6 @@ import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import {
   ArrowRight,
-  ShieldAlert,
   Bike,
   ChevronRight,
   ClipboardList,
@@ -39,9 +38,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip, EmptyState, enterStep, GlassCard, MotionView, ProgressRing, RatingPill, RoundButton, SectionHeader, Text, TextButton } from '@/components/ui';
+import { Chip, EmptyState, enterStep, GlassCard, MotionView, ProgressRing, RatingPill, SectionHeader, Text, TextButton } from '@/components/ui';
 import { BookingRow } from '@/features/account/booking-row';
 import { GettingStarted } from '@/features/home/getting-started';
+import { SafetyButton } from '@/features/safety/safety-button';
 import { RecommendedByKadao } from '@/features/trust/recommended';
 import { Stories } from '@/features/home/stories';
 import { WeatherCard } from '@/features/home/weather-card';
@@ -188,7 +188,7 @@ export function TouristHomeScreen() {
                 </InputSlot>
               ) : null}
             </Input>
-            <RoundButton Icon={ShieldAlert} label={t('Safety')} onPress={() => router.push('/tourist/sos')} />
+            <SafetyButton />
           </HStack>
           {!q ? <RecentSearches onPick={setQuery} /> : null}
         </Animated.View>

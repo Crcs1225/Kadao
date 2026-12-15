@@ -9,6 +9,7 @@ import { Box } from '@/components/ui/gluestack';
 import { Badge, Chip, EmptyState, Loading, PlaceRow, Screen, SearchBar, Header, Text, TextButton } from '@/components/ui';
 import { CartButton } from '@/features/restaurants/cart-button';
 import { TIER_BADGE } from '@/features/resorts/tier-badge';
+import { SafetyButton } from '@/features/safety/safety-button';
 import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { imageUri, spotPhoto, stayCover } from '@/lib/photos';
@@ -78,7 +79,7 @@ export function ExploreScreen() {
   const shown = KINDS.filter((k): k is { id: Exclude<Kind, 'all'>; label: string } => k.id !== 'all' && (kind === 'all' || kind === k.id) && found[k.id].length > 0);
 
   return (
-    <Screen header={<Header back={false} title={t('Explore')} right={<CartButton hideWhenEmpty />} />} onEndReached={kind === 'food' && food.status === 'CanLoadMore' ? () => food.loadMore(12) : undefined}>
+    <Screen header={<Header back={false} title={t('Explore')} right={<Box className="flex-row gap-2"><CartButton hideWhenEmpty /><SafetyButton /></Box>} />} onEndReached={kind === 'food' && food.status === 'CanLoadMore' ? () => food.loadMore(12) : undefined}>
       <Box className="px-6"><SearchBar ref={input} placeholder={t('Search beaches, stays, food…')} value={q} onChangeText={setQ} /></Box>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-2 px-6 py-4">
         {KINDS.map((k) => <Chip key={k.id} label={t(k.label)} selected={kind === k.id} onPress={() => setKind(k.id)} />)}
