@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { FileText, Handshake, Info, KeyRound, LogOut, Mail, ReceiptText, ShieldCheck, UserRoundPen } from 'lucide-react-native';
+import { FileText, Handshake, Info, KeyRound, LogOut, Mail, ReceiptText, ShieldCheck, Trash2, UserRoundPen } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
@@ -23,7 +23,7 @@ export function MenuGroup({ title, children }: { title: string; children: ReactN
 }
 
 /** The Account page of every role: who is signed in, the role's own groups, then language, help and sign out. */
-export function AccountPage({ name, detail, children, onSignOut }: { name: string; detail?: string | null; children?: ReactNode; onSignOut: () => Promise<unknown> }) {
+export function AccountPage({ name, detail, children, onSignOut, deleteRow = true }: { name: string; detail?: string | null; children?: ReactNode; onSignOut: () => Promise<unknown>; deleteRow?: boolean }) {
   const t = useT();
   const { lang, setLang } = useLanguage();
   const [leaving, setLeaving] = useState(false);
@@ -73,6 +73,7 @@ export function AccountPage({ name, detail, children, onSignOut }: { name: strin
           <MenuRow Icon={ShieldCheck} tone="success" label={t('Privacy policy')} onPress={() => void openWebPage('/privacy')} />
           <MenuRow Icon={FileText} tone="warning" label={t('Terms of service')} onPress={() => void openWebPage('/terms')} />
           <MenuRow Icon={ReceiptText} tone="pink" label={t('Refund policy')} onPress={() => void openWebPage('/refunds')} />
+          {deleteRow ? <MenuRow Icon={Trash2} tone="danger" label={t('Delete account')} onPress={() => router.push('/delete-account')} /> : null}
         </MenuGroup>
         <ErrorText>{error}</ErrorText>
         {leaving ? <ActivityIndicator color={colors.danger} /> : <MenuRow Icon={LogOut} tone="danger" label={t('Sign out')} onPress={() => void leave()} />}

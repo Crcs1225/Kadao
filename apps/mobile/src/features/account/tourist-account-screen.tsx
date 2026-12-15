@@ -32,7 +32,7 @@ export function TouristAccountScreen() {
   }
 
   return (
-    <AccountPage name={profile?.name ?? ''} detail={profile ? (profile.username.includes('@') ? profile.username : `@${profile.username}`) : null} onSignOut={() => forgetThisPhone().then(signOut)}>
+    <AccountPage name={profile?.name ?? ''} detail={profile ? (profile.username.includes('@') ? profile.username : `@${profile.username}`) : null} onSignOut={() => forgetThisPhone().then(signOut)} deleteRow={false}>
       <Card onPress={() => router.push('/tourist/wallet')} className="flex-row items-center gap-4">
         <IconTile Icon={Wallet} tone="warning" size={52} />
         <Box className="flex-1">
@@ -48,7 +48,7 @@ export function TouristAccountScreen() {
       </MenuGroup>
       <MenuGroup title={t('My data')}>
         <MenuRow Icon={Download} tone="success" label={t('Download my data')} onPress={() => void shareMyData()} />
-        <MenuRow Icon={Trash2} tone="danger" label={t('Delete account')} onPress={() => router.push('/tourist/delete-account')} />
+        <MenuRow Icon={Trash2} tone="danger" label={t('Delete account')} onPress={() => router.push('/delete-account')} />
       </MenuGroup>
     </AccountPage>
   );

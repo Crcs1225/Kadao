@@ -6,7 +6,7 @@ import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { FileText, Globe, HelpCircle, KeyRound, LogOut, MessageCircle, Repeat, UserRound, type LucideIcon } from 'lucide-react-native';
+import { FileText, Globe, HelpCircle, KeyRound, LogOut, MessageCircle, Repeat, Trash2, UserRound, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Linking, StyleSheet } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
@@ -95,6 +95,7 @@ export function RoleAccountScreen({ extra, webPath, beforeSignOut, onDuty, signO
               <MenuRow Icon={MessageCircle} tone="primary" label="Messages" onPress={() => router.push('/messages')} />
             ) : null}
             <MenuRow Icon={KeyRound as LucideIcon} tone="warning" label="Change password" onPress={() => router.push('/change-password')} />
+            <MenuRow Icon={Trash2} danger label="Delete account" onPress={() => router.push('/delete-account')} />
             {webPath ? (
               <MenuRow Icon={Globe} tone="primary" label="Open the web console" hint="Photos, permits, payouts and full setup" onPress={() => void Linking.openURL(site.replace(/\/$/, '') + webPath).catch((cause: unknown) => setError(errorMessage(cause)))} />
             ) : null}

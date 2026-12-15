@@ -1259,6 +1259,12 @@ export default defineSchema({
     readAt: v.number(),
   }).index("by_threadKey_and_profileId", ["threadKey", "profileId"]).index("by_profileId_and_readAt", ["profileId", "readAt"]),
 
+  /** Someone who does not want chat messages from another person, in any booking. Their bookings go on as before. */
+  chatBlocks: defineTable({
+    blockerId: v.id("profiles"),
+    blockedId: v.id("profiles"),
+  }).index("by_blockerId_and_blockedId", ["blockerId", "blockedId"]).index("by_blockedId", ["blockedId"]),
+
   /** A chat someone reported: only then can staff read it (logged in the audit log). */
   chatReports: defineTable({
     tenantId: v.id("tenants"),

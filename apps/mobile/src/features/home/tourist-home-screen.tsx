@@ -43,6 +43,7 @@ import { Chip, EmptyState, enterStep, GlassCard, MotionView, ProgressRing, Ratin
 import { BookingRow } from '@/features/account/booking-row';
 import { GettingStarted } from '@/features/home/getting-started';
 import { RecommendedByKadao } from '@/features/trust/recommended';
+import { Stories } from '@/features/home/stories';
 import { WeatherCard } from '@/features/home/weather-card';
 import { CartButton } from '@/features/restaurants/cart-button';
 import {
@@ -263,6 +264,8 @@ export function TouristHomeScreen() {
             </MotionView>
 
             <RecommendedByKadao />
+
+            <Stories />
 
             {popular.length ? (
               <Box className="mt-8">

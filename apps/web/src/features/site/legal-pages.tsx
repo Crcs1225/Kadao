@@ -7,7 +7,7 @@ import { BOOKING_SERVICES, CANCELLATION } from "@kadao/core";
  * texts before the public launch.
  */
 
-export const LEGAL_UPDATED = "9 December 2026";
+export const LEGAL_UPDATED = "15 December 2026";
 
 /** Where people reach Kadao about these terms, their data, or a refund. */
 export const SUPPORT_EMAIL = "support@kadao.app";
@@ -17,6 +17,7 @@ export const LEGAL_LINKS = [
   { href: "/privacy", label: "Privacy policy" },
   { href: "/refunds", label: "Refunds and cancellations" },
   { href: "/cookies", label: "Cookies and storage" },
+  { href: "/delete-account", label: "Delete your account" },
 ] as const;
 
 type Section = { id: string; title: string; body: React.ReactNode };
@@ -106,10 +107,10 @@ export function PrivacyPage() {
           <li><strong>Account:</strong> name, sign-in email or username, mobile number, and optionally a photo, birthday, home town or address, and an emergency contact.</li>
           <li><strong>Bookings:</strong> pickup and drop-off, dates, stays, orders, delivery address, notes, ratings and reports.</li>
           <li><strong>Payments:</strong> amounts, method, the wallet or provider reference, and the receipt screenshot if you add one to a QR payment. Card and wallet log-ins stay with your wallet or the payment provider; Kadao never sees them.</li>
-          <li><strong>Location:</strong> only when you use it: your SOS position, a driver&apos;s position during a trip (on the driver&apos;s phone this continues with the screen off, shown by a &quot;sharing your location&quot; notice, until the trip ends), a rider&apos;s position during a delivery.</li>
+          <li><strong>Location:</strong> only when you use it: your SOS position, your position during a ride if you choose to share it, a driver&apos;s position during a trip (Kadao collects the driver&apos;s location to show the passenger where the driver is, even when the app is closed or not in use, shown by a &quot;sharing your location&quot; notice, until the trip ends), a rider&apos;s position during a delivery.</li>
           <li><strong>Applying to work with Kadao:</strong> your answers and photos of your papers (license, OR/CR, certificate or business permit). Only Kadao&apos;s admins see them. If you are not approved they are deleted after 30 days; if you withdraw, at once.</li>
           <li><strong>Drivers:</strong> license and vehicle paper numbers with their expiry dates, and the GCash, Maya or bank account your pay is sent to.</li>
-          <li><strong>Messages:</strong> what you write in a booking chat with your driver, resort or restaurant.</li>
+          <li><strong>Messages:</strong> what you write in a booking chat with your driver, resort or restaurant, and whom you block there.</li>
           <li><strong>&quot;Notify me&quot; for a service that is coming soon:</strong> your email. We send a link to confirm it, then one email when the service opens, and then delete it. Unconfirmed addresses are deleted after 7 days, and every address after 12 months. A link in each email removes it at once.</li>
           <li><strong>Phone alerts:</strong> if you allow notifications in the app, a push token for your phone, so we can send your booking updates. It is removed when you sign out.</li>
         </ul>
@@ -133,7 +134,7 @@ export function PrivacyPage() {
         </ul>
       </> },
       { id: "keep", title: "How long we keep it", body: <p>Precise SOS locations are deleted after 30 days. Live trip and delivery positions are deleted when the trip ends. Chat messages are deleted after 90 days. Booking and payment records, including payment screenshots, are kept as long as tax and accounting rules require. You can delete optional details from your account at any time.</p> },
-      { id: "rights", title: "Your rights", body: <p>You can ask to see, correct, download or delete your personal data, object to its use, and withdraw consent. You can also file a complaint with the National Privacy Commission. Many details can be changed directly on your <Link href="/dashboard/account" className="font-semibold text-primary underline">account page</Link>; for anything else, email <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary underline">{SUPPORT_EMAIL}</a>.</p> },
+      { id: "rights", title: "Your rights", body: <p>You can ask to see, correct, download or delete your personal data, object to its use, and withdraw consent. You can also file a complaint with the National Privacy Commission. Many details can be changed directly on your <Link href="/dashboard/account" className="font-semibold text-primary underline">account page</Link>; to delete your account, see <Link href="/delete-account" className="font-semibold text-primary underline">Delete your account</Link>; for anything else, email <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary underline">{SUPPORT_EMAIL}</a>.</p> },
       { id: "security", title: "Security", body: <p>Data is encrypted in transit, access is limited by role, sensitive fields are hidden in admin tools, and payments go only through the licensed provider. If a breach affects you, we tell you and the National Privacy Commission as the law requires.</p> },
     ]} />
   );
@@ -145,6 +146,25 @@ export function RefundsPage() {
     <LegalPage title="Refunds and cancellations" intro="What happens to your money when plans change. The exact rule for your booking is always shown before you pay." sections={[
       ...BOOKING_SERVICES.map((id) => ({ id, title: CANCELLATION[id].title, body: <ul>{CANCELLATION[id].rules.map((rule) => <li key={rule}>{rule}</li>)}</ul> })),
       { id: "credit", title: "Kadao credit and cash-out", body: <p>Refunds go back to the GCash or Maya you paid with, or to Kadao credit if you choose; any part paid with credit comes back as credit. Credit is used first when you pay: it can pay a whole ride, and Kadao&apos;s fee on tours, stays and orders. You can ask to cash it out from your <Link href="/dashboard/wallet" className="font-semibold text-primary underline">wallet</Link>: Kadao sends it to your own GCash, Maya or bank account and gives you the transfer reference. Promo credit that Kadao gives you pays for bookings only and cannot be cashed out; if you cancel a booking paid with it, it comes back as promo credit.</p> },
+    ]} />
+  );
+}
+
+/** Public page Google Play asks for: how to delete a Kadao account without the app. Keep it in step with me.deleteAccount. */
+export function DeleteAccountHelpPage() {
+  return (
+    <LegalPage title="Delete your account" intro="You can delete your Kadao account and personal data at any time, without the app if you no longer have it." sections={[
+      { id: "how", title: "How to delete it", body: <>
+        <ul>
+          <li><strong>In the Kadao app:</strong> open your profile, tap <strong>Delete account</strong>, type DELETE and confirm.</li>
+          <li><strong>On this website:</strong> sign in, open your <Link href="/dashboard/account" className="font-semibold text-primary underline">account page</Link> and choose <strong>Delete account</strong>.</li>
+          <li><strong>By email:</strong> write to <a href={`mailto:${SUPPORT_EMAIL}?subject=Delete%20my%20Kadao%20account`} className="font-semibold text-primary underline">{SUPPORT_EMAIL}</a> from the email of your account, with the subject &quot;Delete my Kadao account&quot;. We may ask a question to make sure it is you.</li>
+        </ul>
+        <p>Accounts of drivers, guides, resorts, restaurants and staff are closed by Kadao, so that bookings and pay are settled first. Ask in the app or by email.</p>
+      </> },
+      { id: "deleted", title: "What is deleted", body: <p>Your name, email, mobile number, photo, address, emergency contact, favorites, notifications, applications with their papers, and your sign-in. This cannot be undone.</p> },
+      { id: "kept", title: "What is kept", body: <p>Records of paid bookings and payments stay without your name and contact details, for as long as tax and accounting rules require. Chat messages are deleted after 90 days, and precise SOS locations after 30 days.</p> },
+      { id: "before", title: "Before you can delete it", body: <p>Finish or cancel bookings that are still open, wait for refunds or payments being checked, and cash out any Kadao credit. Promo credit is lost with the account.</p> },
     ]} />
   );
 }

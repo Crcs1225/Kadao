@@ -166,6 +166,10 @@ async function lastReadAt(ctx: QueryCtx, key: string, profileId: Id<"profiles">)
   return row?.readAt ?? 0;
 }
 
+async function blockOf(ctx: QueryCtx, blockerId: Id<"profiles">, blockedId: Id<"profiles">) {
+  return await ctx.db.query("chatBlocks").withIndex("by_blockerId_and_blockedId", (q) => q.eq("blockerId", blockerId).eq("blockedId", blockedId)).unique();
+}
+
 /** The chat with its latest messages (oldest first). `now` is passed by the client so the result stays cacheable. */
 export const thread = query({
   args: { thread: chatThreadArg, now: v.number() },
@@ -177,12 +181,16 @@ export const thread = query({
     const key = threadKey(thread);
     const recent = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).order("desc").take(SHOWN);
     const counterpart = side === "tourist" ? chat.other : chat.tourist;
+    const [byMe, byThem] = counterpart
+      ? await Promise.all([blockOf(ctx, me._id, counterpart.profileId), blockOf(ctx, counterpart.profileId, me._id)])
+      : [null, null];
     return {
       title: chat.title,
       withName: counterpart?.name ?? null,
       withRole: side === "tourist" ? chat.otherRole : ("tourist" as const),
-      open: chat.open,
-      closedReason: chat.closedReason,
+      open: chat.open && !byMe && !byThem,
+      closedReason: byMe ? "You blocked this person. Unblock them to send messages." : chat.open && byThem ? "You cannot send messages in this chat." : chat.closedReason,
+      blockedByMe: byMe !== null,
       messages: recent.reverse().map((m) => ({ _id: m._id, mine: m.senderId === me._id, body: m.body, at: m._creationTime })),
       theyReadAt: counterpart ? await lastReadAt(ctx, key, counterpart.profileId) : 0,
     };
@@ -245,6 +253,8 @@ export const send = mutation({
     const now = Date.now();
     const { me, chat, side, thread } = await myChat(ctx, args.thread, now);
     if (!chat.open) throw new ConvexError({ code: "chat_closed" });
+    const to = side === "tourist" ? chat.other : chat.tourist;
+    if (to && ((await blockOf(ctx, me._id, to.profileId)) || (await blockOf(ctx, to.profileId, me._id)))) throw new ConvexError({ code: "chat_blocked" });
     const body = args.body.trim();
     if (body.length === 0 || body.length > CHAT_MAX_LENGTH) throw new ConvexError({ code: "invalid_chat_message" });
     const key = threadKey(thread);
@@ -253,7 +263,6 @@ export const send = mutation({
     const previous = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).order("desc").first();
     const id = await ctx.db.insert("chatMessages", { tenantId: chat.tenantId, threadKey: key, senderId: me._id, body });
     await markRead(ctx, key, me._id, now);
-    const to = side === "tourist" ? chat.other : chat.tourist;
     // One alert per burst: skip it when my previous message here was moments ago.
     const burst = previous !== null && previous.senderId === me._id && now - previous._creationTime < ALERT_QUIET_MS;
     if (to && !burst) {
@@ -283,6 +292,26 @@ export const markThreadRead = mutation({
     const now = Date.now();
     const { me, thread } = await myChat(ctx, args.thread, now);
     await markRead(ctx, threadKey(thread), me._id, now);
+    return null;
+  },
+});
+
+/**
+ * Block or unblock the other person (app store rule for person-to-person messages): neither can send the other a chat
+ * message in any booking. The booking itself, SOS and Kadao's own notices are not affected.
+ */
+export const setBlocked = mutation({
+  args: { thread: chatThreadArg, blocked: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { me, chat, side, thread } = await myChat(ctx, args.thread, Date.now());
+    const them = side === "tourist" ? chat.other : chat.tourist;
+    if (!them) throw new ConvexError({ code: "chat_not_found" });
+    const existing = await blockOf(ctx, me._id, them.profileId);
+    if (args.blocked === (existing !== null)) return null;
+    if (existing) await ctx.db.delete("chatBlocks", existing._id);
+    else await ctx.db.insert("chatBlocks", { blockerId: me._id, blockedId: them.profileId });
+    await audit(ctx, { tenantId: chat.tenantId, actorId: me._id, action: args.blocked ? "chat.block" : "chat.unblock", entity: "profiles", entityId: them.profileId, detail: threadKey(thread) });
     return null;
   },
 });

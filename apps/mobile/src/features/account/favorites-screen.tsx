@@ -1,14 +1,16 @@
 import { api } from '@kadao/backend/api';
+import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Heart } from 'lucide-react-native';
 
 
 import { Box, Pressable as GPressable } from '@/components/ui/gluestack';
-import { Avatar, Card, EmptyState, Header, Icon, ListSkeleton, PhotoViewer, RatingPill, Screen, Text } from '@/components/ui';
-import { pesoExact } from '@/lib/format';
+import { Avatar, Card, EmptyState, Header, Icon, ListSkeleton, PhotoViewer, RatingPill, Screen, Text, useNotify } from '@/components/ui';
+import { errorMessage, pesoExact } from '@/lib/format';
 import { mobileRoute } from '@/lib/routes';
 
 const KIND = { stay: 'Stays', restaurant: 'Restaurants', dish: 'Dishes', tour: 'Tours', guide: 'Guides' } as const;
@@ -29,7 +31,7 @@ export function FavoritesScreen() {
     <Screen header={<Header title="Favorites" />}>
       <Box className="gap-4 px-6">
         {data.items.length === 0 && data.drivers.length === 0 ? (
-          <EmptyState Icon={Heart} title="Nothing saved yet" body="Tap the heart on a stay, restaurant, dish, tour or guide on the web to save it here." />
+          <EmptyState Icon={Heart} title="Nothing saved yet" body="Tap the heart on a stay, restaurant, dish, tour or guide to save it here." />
         ) : null}
         {kinds.map((k) => (
           <Box key={k} className="gap-2">
@@ -91,11 +93,56 @@ export function FavoritesScreen() {
                   <Text className="text-xs text-muted">{d.vehicle}</Text>
                 </Box>
                 <RatingPill value={d.rating} />
+                <DriverHeart id={d.driverId} name={d.name} saved />
               </Card>
             ))}
           </Box>
         ) : null}
+        <TopDrivers />
       </Box>
     </Screen>
+  );
+}
+
+function DriverHeart({ id, name, saved }: { id: Id<'drivers'>; name: string; saved: boolean }) {
+  const save = useMutation(api.touristDrivers.setFavorite);
+  const notify = useNotify();
+  const [busy, setBusy] = useState(false);
+  return (
+    <GPressable
+      accessibilityRole="button"
+      accessibilityLabel={saved ? `Remove ${name} from favorites` : `Save ${name} to favorites`}
+      disabled={busy}
+      onPress={() => {
+        setBusy(true);
+        save({ driverId: id, favorite: !saved }).catch((e: unknown) => notify.error(errorMessage(e))).finally(() => setBusy(false));
+      }}
+      className="h-11 w-11 items-center justify-center rounded-full bg-pink/60 data-[active=true]:scale-75">
+      <Heart size={20} color={colors.danger} fill={saved ? colors.danger : 'none'} />
+    </GPressable>
+  );
+}
+
+/** Top rated drivers not saved yet, as on the website's dashboard. */
+function TopDrivers() {
+  const data = useQuery(api.touristDrivers.dashboard, {});
+  const saved = new Set(data?.favorites.map((d) => d.id));
+  const others = data?.ranked.filter((d) => !saved.has(d.id)).slice(0, 5) ?? [];
+  if (!others.length) return null;
+  return (
+    <Box className="gap-2">
+      <Text weight="bold" className="px-1 text-xs uppercase tracking-wider text-muted">Top rated drivers</Text>
+      {others.map((d, i) => (
+        <Card key={d.id} index={i} className="flex-row items-center gap-3">
+          {d.photoUrl ? <Image source={{ uri: d.photoUrl }} style={{ width: 44, height: 44, borderRadius: 22 }} contentFit="cover" /> : <Avatar name={d.name} size={44} />}
+          <Box className="flex-1">
+            <Text weight="bold">{d.name}</Text>
+            <Text className="text-xs text-muted">{d.vehicleDescription}</Text>
+          </Box>
+          <RatingPill value={d.rating} />
+          <DriverHeart id={d.id} name={d.name} saved={false} />
+        </Card>
+      ))}
+    </Box>
   );
 }

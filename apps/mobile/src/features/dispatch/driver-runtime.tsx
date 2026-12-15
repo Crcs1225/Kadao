@@ -3,6 +3,7 @@ import type { Id } from '@kadao/backend/dataModel';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState, Platform } from 'react-native';
 
 import { afterSteps, currentTrip } from '@kadao/core';
 import { useWaiting } from '@/features/offline/outbox';
@@ -11,10 +12,12 @@ import { errorMessage } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 import { useTenant } from '@/lib/session';
 
-import { startDriverTracking, stopDriverTracking, type TrackingState } from './driver-tracking';
+import { canTrackInBackground, startDriverTracking, stopDriverTracking, type TrackingState } from './driver-tracking';
+import { LocationDisclosure } from './location-disclosure';
 import { OfferSheet } from './offer-sheet';
 
-const TrackingContext = createContext<TrackingState>('off');
+const TrackingContext = createContext<{ state: TrackingState; ask: () => void }>({ state: 'off', ask: () => undefined });
+/** Whether this phone shares its location for the ride, and `ask` to open the explanation and the phone's question again. */
 export const useDriverTracking = () => useContext(TrackingContext);
 
 /**
@@ -52,6 +55,9 @@ export function DriverRuntime({ children }: { children: ReactNode }) {
   const home = useDriverHome();
   const respond = useMutation(api.dispatch.respond);
   const [tracking, setTracking] = useState<TrackingState>('off');
+  // The explanation comes before the phone's own question (Google Play); `agreed` counts each "Continue".
+  const [explaining, setExplaining] = useState(false);
+  const [agreed, setAgreed] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ message: string; offerId: string } | null>(null);
   const pending = useRef(false);
@@ -62,10 +68,30 @@ export function DriverRuntime({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!loaded) return;
     let cancelled = false;
-    if (sharingFor) void startDriverTracking(sharingFor).then((s) => { if (!cancelled) setTracking(s); }).catch(() => { if (!cancelled) setTracking('unavailable'); });
-    else void stopDriverTracking().then(() => { if (!cancelled) setTracking('off'); });
+    const show = (s: TrackingState) => { if (!cancelled) setTracking(s); };
+    async function share(bookingId: Id<'bookings'>) {
+      if (Platform.OS !== 'web' && agreed === 0 && !(await canTrackInBackground())) {
+        show('not_asked');
+        if (!cancelled) setExplaining(true);
+        return;
+      }
+      if (!cancelled) show(await startDriverTracking(bookingId));
+    }
+    if (sharingFor) void share(sharingFor).catch(() => show('unavailable'));
+    else void stopDriverTracking().then(() => { show('off'); if (!cancelled) setExplaining(false); });
     return () => { cancelled = true; };
-  }, [loaded, sharingFor]);
+  }, [loaded, sharingFor, agreed]);
+
+  // Back from the phone's settings with location now allowed: start without another tap.
+  useEffect(() => {
+    if (Platform.OS === 'web' || !sharingFor || tracking === 'on' || tracking === 'off') return;
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void canTrackInBackground().then((ok) => { if (ok) setAgreed((n) => n + 1); });
+    });
+    return () => sub.remove();
+  }, [sharingFor, tracking]);
+
+  const shared = useMemo(() => ({ state: tracking, ask: () => setExplaining(true) }), [tracking]);
 
   async function answer(offerId: Id<'offers'>, accept: boolean) {
     if (pending.current) return;
@@ -85,11 +111,13 @@ export function DriverRuntime({ children }: { children: ReactNode }) {
   }
 
   return (
-    <TrackingContext value={tracking}>
+    <TrackingContext value={shared}>
       {children}
       {offer && home ? (
         <OfferSheet key={offer.offerId} offer={offer} skipsLeft={home.skipsLeft} busy={busy} error={error?.offerId === offer.offerId ? error.message : null} onRespond={(accept) => answer(offer.offerId, accept)} />
       ) : null}
+      <LocationDisclosure open={explaining && !offer && sharingFor !== null} onClose={() => setExplaining(false)}
+        onContinue={() => { setExplaining(false); setAgreed((n) => n + 1); }} />
     </TrackingContext>
   );
 }

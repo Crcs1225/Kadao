@@ -11,6 +11,7 @@ const policies = [
   { path: '/privacy', label: 'Privacy policy', icon: ShieldCheck },
   { path: '/refunds', label: 'Refunds and cancellations', icon: Wallet },
   { path: '/cookies', label: 'Cookies and storage', icon: Cookie },
+  { path: '/contact', label: 'Contact us', icon: Mail },
 ] as const;
 
 export default function Route() {

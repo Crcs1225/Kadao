@@ -86,6 +86,7 @@ const MESSAGES: Record<string, string> = {
   cash_confirmation_required: "Confirm that the driver received the cash fare.",
   certificate_missing_or_expired: "This guide needs a valid certificate before approval.",
   chat_already_reported: "You already reported this chat. Kadao is looking into it.",
+  chat_blocked: "You cannot send messages in this chat.",
   chat_closed: "This chat is closed because the booking has ended.",
   chat_not_found: "This chat is not available.",
   chat_too_fast: "You are sending messages too quickly. Wait a moment.",

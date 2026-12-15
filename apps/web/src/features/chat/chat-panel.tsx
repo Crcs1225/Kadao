@@ -4,7 +4,7 @@ import { chatQuickReplies, chatWriterRole } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
-import { Flag, MessageCircle, Send, X } from "lucide-react";
+import { Ban, Flag, MessageCircle, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { errorText } from "@/lib/errors";
@@ -51,6 +51,7 @@ export function ChatPanel({ thread, onClose }: { thread: ChatThread; onClose?: (
   const send = useMutation(api.chat.send);
   const markRead = useMutation(api.chat.markThreadRead);
   const report = useMutation(api.chat.report);
+  const setBlocked = useMutation(api.chat.setBlocked);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -87,6 +88,13 @@ export function ChatPanel({ thread, onClose }: { thread: ChatThread; onClose?: (
     }
   }
 
+  const blocked = chat.blockedByMe;
+  function toggleBlock() {
+    if (!blocked && !window.confirm("Block this person? Neither of you can send chat messages to the other. Your booking stays as it is.")) return;
+    setError(null);
+    void setBlocked({ thread, blocked: !blocked }).catch((e: unknown) => setError(errorText(e)));
+  }
+
   return (
     <section aria-label={`Chat with ${chat.withName ?? "the other side"}`} className="overflow-hidden rounded-3xl border border-line bg-white">
       <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
@@ -96,6 +104,7 @@ export function ChatPanel({ thread, onClose }: { thread: ChatThread; onClose?: (
         </div>
         <div className="flex shrink-0 gap-1">
           <Button type="button" onClick={() => setReporting((r) => !r)} aria-label="Report this chat" variant="ghost" size="icon-sm" className="rounded-full text-muted"><Flag size={16} aria-hidden /></Button>
+          {chat.withName ? <Button type="button" onClick={toggleBlock} aria-pressed={blocked} aria-label={blocked ? "Unblock this person" : "Block this person"} title={blocked ? "Unblock" : "Block"} variant="ghost" size="icon-sm" className={`rounded-full ${blocked ? "text-danger" : "text-muted"}`}><Ban size={16} aria-hidden /></Button> : null}
           {onClose ? <Button type="button" onClick={onClose} aria-label="Close chat" variant="ghost" size="icon-sm" className="rounded-full text-muted"><X size={16} aria-hidden /></Button> : null}
         </div>
       </header>
@@ -138,7 +147,13 @@ export function ChatPanel({ thread, onClose }: { thread: ChatThread; onClose?: (
             <button type="submit" disabled={!text.trim() || sending} aria-label="Send" className="grid size-11 place-items-center rounded-2xl bg-primary text-white disabled:opacity-50"><Send size={18} aria-hidden /></button>
           </div>
         </form>
-      ) : <p className="border-t border-line p-3 text-center text-sm text-muted">{chat.closedReason}</p>}
+      ) : (
+        <div className="space-y-2 border-t border-line p-3 text-center text-sm text-muted">
+          <p>{chat.closedReason}</p>
+          {error ? <p role="alert" className="text-danger">{error}</p> : null}
+          {blocked ? <Button type="button" onClick={toggleBlock} variant="outline" size="sm">Unblock</Button> : null}
+        </div>
+      )}
     </section>
   );
 }
