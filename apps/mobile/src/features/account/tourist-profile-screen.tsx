@@ -3,7 +3,7 @@ import { colors, diagonal, gradients } from '@kadao/ui';
 import { useConvex, useQuery } from 'convex/react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Bell, CalendarCheck, ClipboardList, Compass, Download, FileText, Handshake, Heart, HelpCircle, KeyRound, Languages, LogOut, Mail, MessageCircle, Trash2, UserRound, Wallet } from 'lucide-react-native';
+import { Bell, ClipboardList, Compass, Download, FileText, Handshake, Heart, HelpCircle, KeyRound, Languages, LogOut, Mail, MessageCircle, Trash2, UserRound, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import Constants from 'expo-constants';
 import { Linking, Share } from 'react-native';
@@ -98,13 +98,6 @@ export function TouristProfileScreen() {
       <Box className="mt-6 gap-6 px-6">
         <MotionView entering={enterStep(2)}>
           <MenuGroup title="Travel">
-            <MenuRow
-              Icon={CalendarCheck}
-              tone="primary"
-              label="My bookings"
-              hint="Rides, stays, tours and orders"
-              onPress={() => router.push('/tourist/bookings')}
-            />
             <MenuRow Icon={ClipboardList} tone="accent" label="My trip plan" hint="Places you want to see" onPress={() => router.push('/tourist/plan')} />
             <MenuRow Icon={Heart} tone="pink" label="Favorites" onPress={() => router.push('/tourist/favorites')} />
             <MenuRow Icon={Compass} tone="primary" label="Travel interests" onPress={() => router.push('/tourist/interests')} />

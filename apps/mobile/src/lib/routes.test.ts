@@ -18,4 +18,11 @@ describe('mobileRoute: web links from the backend open the matching app screen',
     expect(mobileRoute('/dashboard/restaurants/x1')).toEqual({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: 'x1' } });
     expect(mobileRoute('/somewhere/else')).toBeNull();
   });
+
+  it('opens the ride form for "Book again", with the place and boat kept', () => {
+    expect(mobileRoute('/dashboard/book')).toBe('/tourist/book-ride');
+    expect(mobileRoute('/dashboard/book?to=patar')).toEqual({ pathname: '/tourist/book-ride', params: { to: 'patar' } });
+    expect(mobileRoute('/dashboard/book?vehicle=boat&to=patar')).toEqual({ pathname: '/tourist/book-ride', params: { to: 'patar', vehicle: 'boat' } });
+    expect(mobileRoute('/dashboard/bookings/b1')).toEqual({ pathname: '/tourist/booking/[bookingId]', params: { bookingId: 'b1' } });
+  });
 });
