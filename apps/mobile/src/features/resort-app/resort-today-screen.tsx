@@ -73,7 +73,7 @@ export function ResortTodayScreen() {
                 <Text weight="extrabold" className="text-xl">
                   {w.booked}
                 </Text>
-                <Text className="text-[10px] text-muted">{w.pending ? `${w.pending} waiting` : 'booked'}</Text>
+                <Text className="text-[11px] text-muted">{w.pending ? `${w.pending} waiting` : 'booked'}</Text>
               </Box>
             ))}
           </ScrollView>

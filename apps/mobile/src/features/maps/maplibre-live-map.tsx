@@ -104,7 +104,7 @@ export default function MapLibreLiveMap({ pins, direction, follow, fitAll = fals
         ) : null}
       </Box>
       {state === 'failed' ? <Text className="text-xs text-muted">{t('The map could not be loaded. Positions still update.')}</Text> : null}
-      <Text className={fill ? 'absolute bottom-1 right-2 text-[10px] text-muted' : 'text-right text-[10px] text-muted'}>OpenFreeMap © OpenMapTiles · Data from OpenStreetMap</Text>
+      <Text className={fill ? 'absolute bottom-1 right-2 text-[11px] text-muted' : 'text-right text-[11px] text-muted'}>OpenFreeMap © OpenMapTiles · Data from OpenStreetMap</Text>
     </Box>
   );
 }
