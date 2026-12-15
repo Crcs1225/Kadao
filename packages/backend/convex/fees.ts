@@ -8,7 +8,7 @@ import { audit } from "./lib/audit";
 import { requirePermission, requireProfile } from "./lib/auth";
 import { notifyActiveRoles } from "./lib/notify";
 import { isStayDate } from "./lib/stayInventory";
-import { settingsInForce } from "./lib/tenant";
+import { feeScheduleInForce, settingsInForce } from "./lib/tenant";
 import { localDate } from "./lib/time";
 import { feeValues } from "./schema";
 import { addNotification } from "./lib/notifications";
@@ -57,7 +57,10 @@ async function feeSummary(ctx: QueryCtx, me: Doc<"profiles">) {
   const fees = inForce ? Object.fromEntries(FEE_SETTINGS.map((f) => [f.key, inForce.config.fees[f.key]])) as FeeValues : null;
   const pending = await ctx.db.query("feeSchedules").withIndex("by_tenantId_and_status", (q) =>
     q.eq("tenantId", me.tenantId).eq("status", "pending")).first();
+  // Published and its date has come. Bookings use it only once operations settings are in force too.
+  const published = await feeScheduleInForce(ctx, me.tenantId, today);
   return {
+    published: published ? { version: published.version, effectiveFrom: published.effectiveFrom, fees: complete(published.fees) } : null,
     inForce: inForce && fees ? { fees, version: inForce.feeVersion } : null,
     pendingVersion: pending?.version ?? null,
     pending: pending ? { fees: complete(pending.fees), effectiveFrom: pending.effectiveFrom } : null,

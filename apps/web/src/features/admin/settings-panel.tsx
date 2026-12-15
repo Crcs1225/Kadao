@@ -9,12 +9,14 @@ import { useState } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Alert, btn, Pill } from "@/components/ui/console-ui";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { PageLoading } from "@/components/ui/loading";
 import { manilaToday } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
 import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { toCentavos } from "./money-input";
+import { SetupSteps } from "./setup-steps";
 import { useAction } from "./use-action";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -54,6 +56,23 @@ function ActivateInitialSettings({ version }: { version: number }) {
   </div>;
 }
 
+/** Most towns start with the recommended rules: publish them without reading through every field. */
+function PublishRecommended({ today, onSave }: { today: string; onSave: (version: { version: number; effectiveFrom: string }) => void }) {
+  const create = useMutation(api.admin.createSettingsVersion);
+  const confirm = useConfirm();
+  const { error, pending, run } = useAction();
+  return <div className="mt-4 space-y-3">
+    <Button type="button" disabled={pending} onClick={async () => {
+      if (!await confirm({ title: "Publish the recommended settings?", body: "Starts today. Your published fees start applying to new bookings too.", confirmLabel: "Publish settings" })) return;
+      void run(async () => {
+        const result = await create({ effectiveFrom: today, approvalRef: "Initial launch, recommended settings", values: {}, initial: true });
+        onSave({ version: result.version, effectiveFrom: today });
+      });
+    }}>{pending ? "Publishing…" : "Publish recommended settings"}</Button>
+    {error && <Alert>{error}</Alert>}
+  </div>;
+}
+
 export function SettingsPanel() {
   const today = manilaToday();
   const data = useQuery(api.admin.settings, { onDate: today });
@@ -68,24 +87,30 @@ export function SettingsPanel() {
   const versionBadge = (version: (typeof rows)[number]) =>
     version.version === data.inForceVersion ? <Pill tone="success">In force</Pill> :
     version.effectiveFrom > today ? <Pill tone="primary">Scheduled</Pill> : null;
+  const services = data.canManageServices ? <ServiceLaunchControls services={data.services} /> : null;
   const emptyHistory = status === "LoadingFirstPage" ? "Loading settings versions…" : "No settings versions yet.";
 
   return (
     <div className="space-y-6">
-      {data.canManageServices && <ServiceLaunchControls services={data.services} />}
+      <SetupSteps here="settings" />
+      {/* Until the first version is published, that comes first. */}
+      {config && services}
       <Card as="section" aria-labelledby="settings-editor" className="p-5 sm:p-8">
         <CardHeader className="justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="settings-editor" className="text-lg font-bold text-ink">Operations settings</h2>
-            {data.inForceVersion !== null ? <Pill tone="success">v{data.inForceVersion} in force</Pill> : <Pill tone="warning">No active version</Pill>}
+            {data.inForceVersion !== null ? <Pill tone="success">v{data.inForceVersion} in force</Pill> : <Pill tone="warning">Not published yet</Pill>}
           </div>
-          {(config || data.initialSettings) && <Link href="/admin/fees" className={btn.outline}>{config ? "Kadao Fees" : "Set up initial fees"}</Link>}
+          {(config || data.initialSettings) && <Link href="/admin/fees" className={btn.outline}>{config || data.initialFeeSchedule !== null ? "Kadao Fees" : "Set up initial fees"}</Link>}
         </CardHeader>
         <p className="mt-3 text-sm text-muted">Existing bookings keep the rules they were created with.</p>
         {scheduled && <p className="mt-3 text-sm text-muted"><Pill tone="primary">Scheduled</Pill> v{scheduled.version} takes effect on {scheduled.effectiveFrom} (Manila date).</p>}
         {!config && scheduled && data.canManageServices && <ActivateInitialSettings key={scheduled.version} version={scheduled.version} />}
-        {!config && <p role="status" className="mt-4 rounded-input bg-warning-soft p-3 text-sm text-warning">{data.initialSettings ? (data.initialFeeSchedule === null ? "Start in Kadao Fees. A Super Admin must publish the initial fees before you can publish operations settings." : `Published fee schedule v${data.initialFeeSchedule} is ready. Review the starting rules and enter a reference to publish.`) : scheduled ? `Operations become available on ${scheduled.effectiveFrom} (Manila date).` : "A Super Admin must publish the initial operations version."}</p>}
+        {!config && <p role="status" className="mt-4 rounded-input bg-warning-soft p-3 text-sm text-warning">{data.initialSettings ? (data.initialFeeSchedule === null ? "Publish your Kadao fees first. Then come back here." : `Your fees (version ${data.initialFeeSchedule}) are published and waiting for this step. Publish the recommended rules now, or change them below first. You can change every rule later.`) : scheduled ? `Operations become available on ${scheduled.effectiveFrom} (Manila date).` : "A Super Admin must publish the initial operations version."}</p>}
+        {!config && data.initialSettings && data.initialFeeSchedule !== null && <PublishRecommended today={today} onSave={setSaved} />}
       </Card>
+
+      {!config && services}
 
       {saved && savedFrom && <Card className="p-5 text-sm sm:px-8">
         <p role="status"><Pill tone={savedFrom > today ? "primary" : "success"}>{savedFrom > today ? "Scheduled" : "Saved"}</Pill> Version v{saved.version} is effective from {savedFrom} (Manila date).</p>

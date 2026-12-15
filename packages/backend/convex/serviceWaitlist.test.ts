@@ -1,5 +1,5 @@
 import resendComponent from "@convex-dev/resend/test";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seededBackend as seeded, signInAs } from "../test/helpers";
 import { api, internal } from "./_generated/api";
@@ -19,6 +19,15 @@ const rows = (t: T) => t.run((ctx) => ctx.db.query("serviceWaitlist").collect())
 const mails = (t: T) => t.run((ctx) => ctx.db.query("emailLog").collect());
 
 describe("notify me", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("says sign-ups are not open, not that the day is full, when email is not set up", async () => {
+    const t = await seededBackend();
+    vi.stubEnv("RESEND_API_KEY", undefined);
+    await expect(t.mutation(api.serviceWaitlist.join, join("ana@gmail.com"))).rejects.toThrow(/waitlist_unavailable/);
+    expect(await rows(t)).toHaveLength(0);
+  });
+
   it("needs consent and a real email, sends one confirm email, and does not resend on a repeat", async () => {
     const t = await seededBackend();
     await expect(t.mutation(api.serviceWaitlist.join, join("ana@gmail.com", { consent: false }))).rejects.toThrow(/waitlist_consent/);

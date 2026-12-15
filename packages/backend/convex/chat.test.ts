@@ -46,6 +46,62 @@ async function acceptedRide(t: Backend, tourist: Client, driver: Client) {
 }
 
 describe("booking chat", () => {
+  it("starts empty for a replacement driver, who is alerted, while staff still see who wrote what", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    await soleDriver(t, "driver01");
+    await t.run(async (ctx) => {
+      const p = await ctx.db.query("profiles").withIndex("by_username", (q) => q.eq("username", "driver02")).unique();
+      const d = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", p!._id)).unique();
+      await ctx.db.patch("drivers", d!._id, { status: "approved", vehicle: "tricycle" });
+    });
+    const drivers = [await signInAs(t, "driver01"), await signInAs(t, "driver02")];
+    const accept = async () => {
+      for (const d of drivers) {
+        const offer = (await d.query(api.dispatch.driverHome, { onDate: today() })).offer;
+        if (!offer) continue;
+        await d.mutation(api.dispatch.respond, { offerId: offer.offerId, accept: true });
+        return d;
+      }
+      throw new Error("no offer");
+    };
+    const input = { vehicle: "tricycle" as const, tripType: "one_way" as const, from: "terminal", to: "patar" };
+    const q = await tourist.query(api.rideRates.quote, { tenantSlug: "bolinao", ...input });
+    if (!q || "unavailable" in q) throw new Error("no quote");
+    const bookingId = await tourist.mutation(api.bookings.createCharter, {
+      ...input, pickupAt: Date.now() + 3 * DAY, expected: { rateVersion: q.rateVersion, settingsVersion: q.settingsVersion, total: q.total },
+    });
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+    const thread = { kind: "ride" as const, id: bookingId };
+    const read = async (who: Client) => (await who.query(api.chat.thread, { thread, now: Date.now() }))?.messages.map((m) => [m.mine, m.body]);
+
+    const first = await accept();
+    await first.mutation(api.chat.send, { thread, body: "Pay me extra" });
+    await tourist.mutation(api.chat.send, { thread, body: "My gate code is 4321" });
+    await tourist.mutation(api.bookings.askOtherDriver, { bookingId });
+    await new Promise((done) => setTimeout(done, 5));
+    const second = await accept();
+    expect(second).not.toBe(first);
+
+    expect(await read(second)).toEqual([]);
+    expect(await second.query(api.chat.unread, { thread })).toBe(0);
+    expect(await read(tourist)).toEqual([]);
+    expect(await read(first)).toBeUndefined();
+    // The tourist wrote to the first driver moments ago: the new driver is still alerted.
+    const alerts = () => t.run(async (ctx) => (await ctx.db.query("notifications").collect()).filter((n) => n.chat?.id === bookingId).length);
+    const before = await alerts();
+    await tourist.mutation(api.chat.send, { thread, body: "Hello, new driver" });
+    expect(await alerts()).toBe(before + 1);
+    expect(await read(second)).toEqual([[false, "Hello, new driver"]]);
+
+    await second.mutation(api.chat.report, { thread, reason: "Please check this chat" });
+    const admin = await signInAs(t, "admin");
+    const { page } = await admin.query(api.chat.reportsPage, { status: "open", paginationOpts: { numItems: 5, cursor: null } });
+    const opened = await admin.mutation(api.chat.readReported, { reportId: page[0]!._id });
+    expect(opened.messages).toHaveLength(3);
+    expect(opened.messages[0]!.from).toMatch(/\(earlier driver\)$/);
+  });
+
   it("stops messages both ways after a block, says nothing about who blocked, and can be undone", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");

@@ -24,10 +24,10 @@ const MIN = 60_000;
 const LIMIT = 200;
 export const OPS_LIMITS = { noDriverMs: 15 * MIN, qrWaitMs: 30 * MIN, sosMs: 5 * MIN, seriousReportMs: 24 * 60 * MIN, notStartedMs: 120 * MIN, notEndedMs: 18 * 60 * MIN, refundMs: 24 * 60 * MIN } as const;
 
-async function once(ctx: MutationCtx, tenantId: Id<"tenants">, key: string, title: string, body: string) {
+async function once(ctx: MutationCtx, tenantId: Id<"tenants">, key: string, title: string, body: string, sms = false) {
   if (await ctx.db.query("opsAlerts").withIndex("by_key", (q) => q.eq("key", key)).first()) return false;
   await ctx.db.insert("opsAlerts", { tenantId, key });
-  await notifyActiveRoles(ctx, tenantId, ["admin", "super_admin"], title, body);
+  await notifyActiveRoles(ctx, tenantId, ["admin", "super_admin"], title, body, undefined, sms);
   return true;
 }
 
@@ -71,7 +71,7 @@ export const check = internalMutation({
       const sos = await ctx.db.query("sosEvents").withIndex("by_tenantId_and_acknowledgedAt", (q) => q.eq("tenantId", tenantId).eq("acknowledgedAt", undefined)).take(LIMIT);
       for (const e of sos) {
         if (now - e._creationTime < OPS_LIMITS.sosMs) continue;
-        if (await once(ctx, tenantId, `sos:${e._id}`, "SOS not acknowledged", "An SOS has not been acknowledged for 5 minutes. Open Incidents and call the person now.")) sent++;
+        if (await once(ctx, tenantId, `sos:${e._id}`, "SOS not acknowledged", "An SOS has not been acknowledged for 5 minutes. Open Incidents and call the person now.", true)) sent++;
       }
       const serious = await ctx.db.query("reports").withIndex("by_tenantId_and_status_and_serious", (q) => q.eq("tenantId", tenantId).eq("status", "open").eq("serious", true)).take(LIMIT);
       for (const r of serious) {

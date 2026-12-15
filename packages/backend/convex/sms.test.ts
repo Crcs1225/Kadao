@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seededBackend, signInAs } from "../test/helpers";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { addNotification } from "./lib/notifications";
 import { smsNumber, smsText, smsWorthy } from "./sms";
 
@@ -22,6 +22,35 @@ describe("SMS fallback (R-03)", () => {
     expect(smsWorthy({ type: "booking", bookingId: "b1", chat: { kind: "ride", id: "b1" } })).toBe(false);
     expect(smsWorthy({ type: "booking", bookingId: null })).toBe(false);
     expect(smsWorthy({ type: "system", bookingId: "b1" })).toBe(false);
+  });
+
+  it("texts every admin about an SOS, also those with the app, but not for each repeated press", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const t = await seededBackend();
+      const tourist = await signInAs(t, "tourist");
+      vi.stubEnv("SEMAPHORE_API_KEY", "test-key");
+      vi.stubEnv("DEMO_MODE", undefined);
+      vi.stubEnv("CONVEX_CLOUD_URL", "https://kadao-test.convex.cloud");
+      const staff = await t.run(async (ctx) => {
+        const admins = (await ctx.db.query("profiles").collect()).filter((p) => ["admin", "super_admin"].includes(p.activeRole) && !p.suspended);
+        for (const p of admins) await ctx.db.insert("pushTokens", { profileId: p._id, token: `ExponentPushToken[${p._id}]`, platform: "android", updatedAt: Date.now() });
+        return admins.length;
+      });
+      expect(staff).toBeGreaterThan(0);
+      const texts = async () => await t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.startsWith("sms")).length);
+      const press = () => tourist.mutation(api.safety.logSos, { bookingId: null, lat: null, lng: null });
+      await press();
+      expect(await texts()).toBe(staff);
+      vi.setSystemTime(Date.now() + 60_000);
+      await press();
+      expect(await texts()).toBe(staff);
+      vi.setSystemTime(Date.now() + 6 * 60_000);
+      await press();
+      expect(await texts()).toBe(2 * staff);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("schedules an SMS only with a key set and only for people without the app", async () => {

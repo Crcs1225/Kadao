@@ -5,7 +5,7 @@ import type { Doc } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
-import { emailAllowed, emailBody, RESERVED, sendCountedEmail } from "./lib/emailBudget";
+import { emailAllowed, emailBody, emailEnabled, RESERVED, sendCountedEmail } from "./lib/emailBudget";
 import { purgeDailyCounters, takeDailySlot } from "./lib/dailyCounter";
 import { tenantBySlug } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
@@ -73,6 +73,8 @@ export const join = mutation({
     // Confirmed already, or a confirm email went out in the last day: say so, send nothing new.
     if (existing && (existing.confirmedAt !== undefined || existing.createdAt > now - DAY_MS)) return { ok: true as const, already: true };
 
+    // No email set up on this deployment: say sign-ups are closed, not that the day is full.
+    if (!emailEnabled()) throw new ConvexError({ code: "waitlist_unavailable" });
     if (!(await takeDailySlot(ctx, tenant._id, COUNTER_KEY, localDate(now), CONFIRMS_PER_DAY))) throw new ConvexError({ code: "waitlist_busy" });
     const token = newToken();
     if (!(await sendConfirm(ctx, { email, token, service: args.service }))) throw new ConvexError({ code: "waitlist_busy" });
