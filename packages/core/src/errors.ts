@@ -341,6 +341,8 @@ const MESSAGES: Record<string, string> = {
   waitlist_consent: "Tick the box so Kadao may email you once when this opens.",
   waitlist_busy: "Kadao got many sign-ups today. Please try again tomorrow.",
   waitlist_unavailable: "Sign-ups for this are not open yet. Please check back soon.",
+  bot_check_required: "Kadao needs to check that you are a person. Wait for the check to finish, then try again.",
+  bot_check_failed: "The check that you are a person did not pass. Please try again.",
   blog_slug_taken: "Another post already uses this web address. Change the slug.",
   not_free_listing: "This place takes bookings on Kadao. Book or send your inquiry from its page.",
   listing_not_found: "This place is no longer listed on Kadao.",

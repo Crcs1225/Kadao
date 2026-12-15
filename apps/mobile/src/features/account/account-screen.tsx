@@ -5,7 +5,8 @@ import { Check, HeartHandshake, MapPin, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { useSubmit } from '@kadao/ui/use-submit';
 
-import { Button, DatePicker, EmptyState, Header, LabeledInput, Loading, Screen, SectionCard, Text, TextButton } from '@/components/ui';
+import { DateCalendarField } from '@/components/date-calendar';
+import { Button, EmptyState, Header, LabeledInput, Loading, Screen, SectionCard, Text, TextButton } from '@/components/ui';
 import { Alert, AlertText, Box, Card, HStack, Icon, VStack } from '@/components/ui/gluestack';
 import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -28,7 +29,7 @@ const FIELD_HELP: Record<string, string> = {
 };
 
 /** The youngest age allowed is 13. */
-const YEARS = Array.from({ length: 90 }, (_, i) => Number(manilaToday().slice(0, 4)) - 13 - i);
+const THIS_YEAR = Number(manilaToday().slice(0, 4));
 
 /** Photo, name, mobile, birthday, address and the emergency contact Kadao calls after an SOS. */
 export function AccountScreen() {
@@ -113,7 +114,7 @@ function AccountForm({ initial }: { initial: Form }) {
             <LabeledInput label={t('Full name')} value={form.name} onChangeText={set('name')} autoComplete="name" autoCapitalize="words" editable={!busy} error={issue('name')} />
             <LabeledInput label={t('Mobile number')} value={form.phone} onChangeText={set('phone')} keyboardType="phone-pad" autoComplete="tel" editable={!busy} error={issue('phone')} />
             <VStack className="gap-2" pointerEvents={busy ? 'none' : 'auto'}>
-              <DatePicker label={t('Birthday (optional)')} value={form.birthday} years={YEARS} onChange={set('birthday')} />
+              <DateCalendarField label={t('Birthday (optional)')} date={form.birthday} firstDate={`${THIS_YEAR - 110}-01-01`} lastDate={`${THIS_YEAR - 13}-12-31`} onSelect={set('birthday')} />
               {issue('birthday') ? <Text accessibilityLiveRegion="polite" className="text-sm text-danger">{issue('birthday')}</Text> : null}
               {form.birthday ? <Box className="self-start"><TextButton title={t('Remove birthday')} tone="muted" disabled={busy} onPress={() => set('birthday')('')} /></Box> : null}
             </VStack>

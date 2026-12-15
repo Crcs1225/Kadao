@@ -5,6 +5,7 @@ import { useMutation } from "convex/react";
 import { MailCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { BotCheck, useBotCheck } from "@/components/bot-check";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,7 @@ import { COMING_SOON, type ComingSoonService } from "./services";
 /** "Notify me": an email and consent; Kadao sends a confirm link, then one email when the service opens. */
 export function NotifyForm({ service }: { service: ComingSoonService }) {
   const join = useMutation(api.serviceWaitlist.join);
+  const bot = useBotCheck("notify");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<null | { already: boolean }>(null);
@@ -28,6 +30,7 @@ export function NotifyForm({ service }: { service: ComingSoonService }) {
     setPending(true);
     setError(null);
     try {
+      await bot.pass(String(f.get("email") ?? ""));
       const result = await join({
         tenantSlug: TENANT, service, email: String(f.get("email") ?? ""), consent: f.get("consent") === "on",
         website: String(f.get("website") ?? "") || undefined,
@@ -66,6 +69,7 @@ export function NotifyForm({ service }: { service: ComingSoonService }) {
       </label>
       {/* Left empty by people; a bot that fills in every field is dropped. */}
       <label aria-hidden className="absolute left-[-9999px] h-0 w-0 overflow-hidden">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
+      <BotCheck {...bot.widget} />
       {error ? <p role="alert" className="rounded-2xl bg-danger-soft p-3 text-sm font-semibold text-danger">{error}</p> : null}
       <Button type="submit" size="lg" disabled={pending} className="justify-self-start">{pending ? "Sending…" : "Notify me"}</Button>
     </form>

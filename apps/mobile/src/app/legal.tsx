@@ -34,7 +34,7 @@ export default function Route() {
             void Linking.openURL('mailto:support@kadao.app').catch(() => setError('No email app found. Write to support@kadao.app.'));
           }} />
         </MenuGroup>
-        <InfoNote>Booking chats close 24 hours after the booking ends. Chat messages, photos and voice notes are deleted after 90 days.</InfoNote>
+        <InfoNote>Booking chats close 24 hours after the booking ends. Chat messages are deleted after 90 days.</InfoNote>
         {error ? <InfoNote tone="error">{error}</InfoNote> : null}
       </Box>
     </Screen>

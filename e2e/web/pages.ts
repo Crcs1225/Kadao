@@ -1,11 +1,12 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 
-import { anonymous, api } from "../lib/convex";
+import { anonymous, api, passBotCheck } from "../lib/convex";
 import { passwordFor, STAFF_PASSWORD, STAFF_USERNAMES } from "../lib/env";
 
 /** Why this demo account cannot be used on this deployment, or null if it can. */
 export async function unavailable(username: string): Promise<string | null> {
   if (STAFF_USERNAMES.has(username) && !STAFF_PASSWORD) return "KADAO_E2E_STAFF_PASSWORD is not set";
+  await passBotCheck(anonymous(), username);
   const result = await anonymous().mutation(api.auth.signInWithUsernamePassword, { username, password: passwordFor(username) });
   if (result.status === "complete") return null;
   if (result.userError.error === "USER_NOT_FOUND") return `There is no ${username} demo login on this deployment (npx convex run seed:demoAccounts)`;

@@ -1,6 +1,6 @@
 # Privacy and data handling
 
-Owner: @Marc · Status: Proposed — **needs legal review (Q10)** · Last reviewed: 2026-12-10
+Owner: @Marc · Status: Proposed — **needs legal review (Q10)** · Last reviewed: 2026-12-16
 
 The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm with counsel: personal information controller registration, Data Protection Officer appointment, privacy notice wording, breach notification duties.
 
@@ -26,6 +26,10 @@ The Philippine Data Privacy Act of 2012 (RA 10173) and NPC rules apply. Confirm 
 | Refund claim photos | Customer, restaurant | Claims (P2-14) | Customer, that restaurant, admin | Deleted 1 year after the claim ended (daily job); never while open or escalated. The claim and money records stay |
 | Business permit files | Resorts | Verification | Admin | Replaced file deleted at once; current one while active + 3 years |
 | Payment references (and QR payment screenshots) | Tourists | Fees, refunds, confirming QR payments | Admin, accountant | 10 years (tax/accounting — confirm) |
+| Free-listing inquiry: name, mobile, dates, guests, message | Anyone who sends one, with consent | Pass it to that resort or restaurant | That business; admins | 180 days |
+| Access request: name, mobile, email, business, message | People who want to work with Kadao | Call them back | Admins | 90 days after it is closed; spam 30 days |
+| Visits from shared links (random id and source only) | Visitors | Show businesses how people found them | Totals only | 180 days |
+| Bot check: IP address and technical details of the browser or phone | Anyone who sends a guarded form or signs in with a Kadao password, once switched on | Keep bots out (SEC-01) | Cloudflare. Kadao keeps only a hash of the phone, email or username | Kadao: used at once, at most about an hour; per the provider on its side |
 | Reviews | Tourists | Trust | Public (first name + initial) | Until deleted by user/admin |
 
 ## Rules

@@ -4,21 +4,16 @@ import { useConvexAuth, useMutation } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { CalendarCheck, Car, ShieldCheck } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Keyboard } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
+import { DateCalendarField } from '@/components/date-calendar';
 import { Button, enterStep, Icon, MotionView, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { useProfile } from '@/lib/session';
+import { manilaToday } from '@/lib/time';
 
 import { AuthLayout, AuthNotice, FormError } from './auth-hero';
-import { FloatingField } from './floating-field';
 import { InterestPicker } from './interest-picker';
-
-function formatBirthday(value: string) {
-  const digits = value.replace(/\D/g, '').slice(0, 8);
-  return [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6)].filter(Boolean).join('-');
-}
 
 export function AccountSetupScreen() {
   const { isLoading, isAuthenticated } = useConvexAuth();
@@ -34,6 +29,7 @@ export function AccountSetupScreen() {
   const [editingBirthday, setEditingBirthday] = useState(false);
   const [editingInterests, setEditingInterests] = useState(false);
   const saving = useRef(false);
+  const today = manilaToday();
 
   if (isLoading || (isAuthenticated && profile === undefined)) {
     return <AuthLayout title="Finish setting up"><AuthNotice loading title="Opening your account" /></AuthLayout>;
@@ -64,13 +60,12 @@ export function AccountSetupScreen() {
   async function submit() {
     if (saving.current) return;
     setError(null);
-    if (birthday.length !== 10) {
-      setBirthdayError('Enter your full date of birth in YYYY-MM-DD format.');
+    if (!birthday) {
+      setBirthdayError('Choose your date of birth.');
       return;
     }
     saving.current = true;
     setBusy(true);
-    Keyboard.dismiss();
     try {
       const problem = await saveBirthday({ birthday });
       if (problem) {
@@ -111,21 +106,14 @@ export function AccountSetupScreen() {
   return (
     <AuthLayout signIn eyebrow="Step 1 of 3" title="Finish setting up" subtitle="Enter your date of birth to confirm you’re old enough to use Kadao.">
       <Box className="gap-5">
-        <FloatingField
-          placeholder="Date of birth"
-          accessibilityHint="Enter year, month, then day"
-          value={birthday}
-          onChangeText={(value) => {
-            setBirthday(formatBirthday(value));
-            setBirthdayError(null);
-          }}
-          keyboardType="number-pad"
-          autoComplete="birthdate-full"
-          editable={!busy}
-          error={birthdayError}
-          onSubmitEditing={() => void submit()}
-        />
-        <Text className="-mt-3 px-1 text-sm text-muted">YYYY-MM-DD</Text>
+        <Box className="gap-1" pointerEvents={busy ? 'none' : 'auto'}>
+          <DateCalendarField label="Date of birth" date={birthday} firstDate={`${Number(today.slice(0, 4)) - 110}-01-01`} lastDate={today}
+            onSelect={(value) => {
+              setBirthday(value);
+              setBirthdayError(null);
+            }} />
+          {birthdayError ? <Text accessibilityLiveRegion="polite" className="px-1 text-sm text-danger">{birthdayError}</Text> : null}
+        </Box>
         <Box className="gap-2 rounded-card-lg border border-line bg-white p-4">
           <Box className="flex-row items-center gap-2">
             <Icon as={ShieldCheck} size="md" className="text-primary" />

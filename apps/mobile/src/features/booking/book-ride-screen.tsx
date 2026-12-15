@@ -1,15 +1,14 @@
-import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { DEFAULT_RATE_CARD, MAX_CHARTER_RETURN_HOURS, OPS_DEFAULTS, TRIP_LABEL, VEHICLE_LABEL, VEHICLE_TYPES, type LandVehicle, type TripType, type VehicleType } from '@kadao/core';
 import { useMutation, useQuery } from 'convex/react';
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowLeftRight, ArrowRight, CalendarDays, Ship, CarFront, ChevronDown, ChevronRight, CircleDot, Clock3, Sun, Map as MapIcon, MapPin, ReceiptText, Route, UserRound, type LucideIcon } from 'lucide-react-native';
+import { ArrowLeftRight, ArrowRight, CalendarDays, Ship, CarFront, ChevronRight, CircleDot, Clock3, Sun, Map as MapIcon, MapPin, ReceiptText, Route, UserRound, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Platform } from 'react-native';
 import { HStack, Icon, Pressable, Spinner, VStack } from '@/components/ui/gluestack';
 
 import { DateCalendarField } from '@/components/date-calendar';
+import { TimeField } from '@/components/time-field';
 import { Button, Chip, EmptyState, ErrorText, Header, Label, LabeledInput, ListSkeleton, OptionRow, Screen, SearchBar, SectionCard, SelectRow, Text, TextButton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
@@ -34,7 +33,6 @@ const MANILA_CLOCK = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 const CLOCK_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const pad = (part: number) => String(part).padStart(2, '0');
 const rideTime = (day: string, time: string) => CLOCK_PATTERN.test(time) ? Date.parse(`${day}T${time}:00+08:00`) : NaN;
 
 /**
@@ -57,7 +55,6 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
   const [pickupTime, setPickupTime] = useState('');
   const [returnTime, setReturnTime] = useState('');
   const [returnNextDay, setReturnNextDay] = useState<boolean>();
-  const [activeTime, setActiveTime] = useState<'pickup' | 'return' | null>(null);
   const [placeQuery, setPlaceQuery] = useState('');
   const [placeLimit, setPlaceLimit] = useState(PLACE_PAGE);
   const submit = useSubmit(errorMessage);
@@ -110,8 +107,7 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
   const nextDay = canReturnNextDay && (returnMustBeNextDay || returnNextDay === true);
   const returnDay = nextDay ? manilaToday(rideTime(date, '00:00') + DAY) : date;
   const returnAt = rideTime(returnDay, returnTime);
-  const timeProblem = !pickupTime ? t('Choose a pickup time.')
-    : Number.isNaN(pickupAt) ? t('Enter a valid time in HH:MM format.')
+  const timeProblem = !pickupTime || Number.isNaN(pickupAt) ? t('Choose a pickup time.')
     : pickupAt < minPickupAt ? t('Book at least {minutes} minutes ahead.', { minutes: minLead })
     : pickupAt > maxPickupAt ? t('Pick a time within {days} days.', { days: bookAheadDays })
     : trip === 'two_way' && !Number.isFinite(returnAt) ? t('Choose a later time for the way back.')
@@ -274,14 +270,11 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
 
         <SectionCard Icon={CalendarDays} title={t('Schedule')} hint={t('Manila time')}>
           <VStack className="gap-3">
-            <Label>{t('Pickup day')}</Label>
-            <DateCalendarField date={date} firstDate={firstDate} lastDate={lastDate} label={t('Pickup day')}
-              onOpen={() => setActiveTime(null)} onSelect={setPickupDay} />
-            <RideTimeField label={t('Pickup time')} value={pickupTime} open={activeTime === 'pickup'}
+            <DateCalendarField date={date} firstDate={firstDate} lastDate={lastDate} label={t('Pickup day')} onSelect={setPickupDay} />
+            <TimeField label={t('Pickup time')} value={pickupTime}
               initialTime={date === firstDate
                 ? MANILA_CLOCK.format(Math.min(Math.ceil(minPickupAt / MINUTE) * MINUTE + MINUTE, rideTime(firstDate, '23:59')))
                 : '09:00'}
-              onToggle={() => setActiveTime(activeTime === 'pickup' ? null : 'pickup')} onClose={() => setActiveTime(null)}
               onSelect={(time) => { setPickupTime(time); setReturnNextDay(undefined); }} />
             {trip === 'two_way' ? (
               <>
@@ -291,11 +284,10 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
                     <Chip label={t('Return the next day')} selected={nextDay} onPress={() => setReturnNextDay(true)} />
                   </HStack>
                 ) : null}
-                <RideTimeField label={t('Way back')} value={returnTime} open={activeTime === 'return'}
+                <TimeField label={t('Way back')} value={returnTime}
                   initialTime={Number.isFinite(earliestReturn)
                     ? MANILA_CLOCK.format(Math.max(earliestReturn, rideTime(returnDay, '00:00')))
                     : '10:00'}
-                  onToggle={() => setActiveTime(activeTime === 'return' ? null : 'return')} onClose={() => setActiveTime(null)}
                   onSelect={setReturnTime} />
               </>
             ) : null}
@@ -356,58 +348,5 @@ function PlaceRow({ Glyph, title, value, active, onPress }: { Glyph: LucideIcon;
       </VStack>
       <Icon as={ChevronRight} size="sm" className="text-primary" />
     </Pressable>
-  );
-}
-
-function RideTimeField({ label, value, initialTime, open, onToggle, onClose, onSelect }: {
-  label: string;
-  value: string;
-  initialTime: string;
-  open: boolean;
-  onToggle: () => void;
-  onClose: () => void;
-  onSelect: (time: string) => void;
-}) {
-  const t = useT();
-  const [draft, setDraft] = useState<Date>();
-  const [hours, minutes] = (CLOCK_PATTERN.test(value) ? value : initialTime).split(':').map(Number);
-  const pickerValue = draft ?? new Date(2000, 0, 15, hours, minutes);
-
-  function confirm(selection: Date) {
-    onSelect(`${pad(selection.getHours())}:${pad(selection.getMinutes())}`);
-    onClose();
-  }
-
-  if (Platform.OS === 'web') {
-    return <LabeledInput label={label} value={value} placeholder="HH:MM" inputMode="numeric" maxLength={5}
-      onChangeText={(text) => {
-        const digits = text.replace(/\D/g, '').slice(0, 4);
-        onSelect(digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits);
-      }} />;
-  }
-
-  return (
-    <VStack className="gap-2">
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
-        onPress={() => { setDraft(undefined); onToggle(); }}
-        className="min-h-12 flex-row items-center gap-3 rounded-input border border-line px-3 py-2 data-[active=true]:bg-primary-soft">
-        <Icon as={Clock3} size="md" className="text-primary" />
-        <VStack className="min-w-0 flex-1">
-          <Text weight={value ? 'medium' : 'semibold'} className={value ? 'text-xs text-muted' : 'text-sm'}>{label}</Text>
-          {value ? <Text weight="bold" className="text-sm">{clockLabel(value)}</Text> : null}
-        </VStack>
-        <Icon as={ChevronDown} size="md" className="text-muted" />
-      </Pressable>
-      {open && Platform.OS === 'android' ? (
-        <DateTimePicker mode="time" presentation="dialog" is24Hour={false} value={pickerValue} onDismiss={onClose}
-          onValueChange={(_, selection) => confirm(selection)} />
-      ) : null}
-      {open && Platform.OS === 'ios' ? (
-        <VStack className="gap-2 rounded-input border border-line p-2">
-          <DateTimePicker mode="time" display="spinner" locale="en_US" value={pickerValue} onValueChange={(_, selection) => setDraft(selection)} />
-          <Button title={t('Use this time')} variant="outline" onPress={() => confirm(pickerValue)} />
-        </VStack>
-      ) : null}
-    </VStack>
   );
 }

@@ -2,7 +2,6 @@ export * from './bottom-nav';
 export * from './brand';
 export * from './controls';
 export * from './data';
-export * from './date-picker';
 export * from './forms';
 export * from './illustrations';
 export * from './feedback';

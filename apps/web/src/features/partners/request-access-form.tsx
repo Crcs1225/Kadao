@@ -6,6 +6,7 @@ import { CheckCircle2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BotCheck, useBotCheck } from "@/components/bot-check";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,6 +29,7 @@ const label = "grid gap-1 text-sm font-semibold text-ink";
  */
 export function RequestAccessForm({ defaults, initialKind = "driver" }: { defaults?: { name?: string; phone?: string; email?: string }; initialKind?: LeadKind }) {
   const submit = useMutation(api.partnerLeads.submit);
+  const bot = useBotCheck("request_access");
   const [kind, setKind] = useState<LeadKind>(initialKind);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +42,7 @@ export function RequestAccessForm({ defaults, initialKind = "driver" }: { defaul
     setPending(true);
     setError(null);
     try {
+      await bot.pass(String(f.get("phone") ?? ""));
       const result = await submit({
         tenantSlug: TENANT, kind,
         name: String(f.get("name") ?? ""), phone: String(f.get("phone") ?? ""),
@@ -96,6 +99,7 @@ export function RequestAccessForm({ defaults, initialKind = "driver" }: { defaul
       </label>
       {/* Left empty by people; a bot that fills in every field is dropped. */}
       <label aria-hidden className="absolute left-[-9999px] h-0 w-0 overflow-hidden">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
+      <BotCheck {...bot.widget} className="sm:col-span-2" />
       {error ? <p role="alert" className="rounded-2xl bg-danger-soft p-3 text-sm font-semibold text-danger sm:col-span-2">{error}</p> : null}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <Button type="submit" size="lg" disabled={pending}>{pending ? "Sending…" : "Request access"}</Button>

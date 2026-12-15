@@ -29,6 +29,7 @@ Owner: @Marc · Status: Proposed · Last reviewed: 2026-12-10
 - **Display names:** a tourist's name comes from the first name typed at sign-up (cleaned, at most 40 characters), or "Guest". It is never derived from the email, because drivers and dispatchers see it.
 - **One account per email:** emails are compared case-insensitively. If two sign-ups for the same email race, only the first confirmed link wins; the other gets `EMAIL_TAKEN`. Confirming needs the inbox, so nobody can take over someone else's email. Unconfirmed sign-ups leave an empty `users` row (cleanup job: later).
 - **Email links:** an intercepted `kadao://` link or web link is useless on another device, because completing it needs the secret kept by the phone that started the flow.
+- **Bot check (SEC-01, 2026-12-16):** with both `TURNSTILE_` keys set, each public form and each username or legacy email sign-in, sign-up and reset needs a fresh Cloudflare Turnstile answer. `botCheck.verify` checks it and leaves a pass for that purpose and person (hashed, five minutes, one try; `convex/lib/botPass.ts`). A wrong password uses the pass up. If Cloudflare is down or the secret key is wrong, people get through and it is logged; the rate limits still apply.
 - **Accepted risk (library behavior):** the sign-up, sign-in and recovery API responses reveal whether an email has an account (`EMAIL_TAKEN`, `USER_NOT_FOUND`, `EMAIL_NOT_FOUND`). The app's screens show neutral messages, and attempts are rate-limited per IP and per account.
 - **Deploy requirement:** set `SITE_URL` on every cloud deployment. Without it, emailed links point to `http://localhost:3000`.
 
@@ -99,7 +100,7 @@ Source of truth: `PERMISSIONS` in `packages/core/src/roles.ts`. Highlights:
 | Repudiation | Driver denies overtime | Overtime confirmed by both parties in app, stored as trip event |
 | Information disclosure | Tourist data leaked to other tourists | `convex-test` allow/deny tests per public function; pen test before launch |
 | Information disclosure | Driver documents exposed | Storage URLs only from admin-only queries |
-| Denial of service | OTP SMS pumping | Rate limits, CAPTCHA on web, country restriction (+63) |
+| Denial of service | OTP SMS pumping | Rate limits, Cloudflare Turnstile on web and phone (SEC-01), country restriction (+63) |
 | Elevation of privilege | User grants self admin | Role grants only via admin RPC with audit |
 | Fraud | Off-app cash deals | Fee paid online, reports with photos, suspension rules |
 | Fraud | Refund abuse | Refund only to original account, flagging, accountant review |

@@ -4,13 +4,16 @@ import { api } from '@kadao/backend/api';
 import { checkPassword } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useMutation } from 'convex/react';
+import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
 import { ArrowRight, Check, LockKeyhole, MailCheck, WifiOff } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, TextInput } from 'react-native';
 import { Pressable, Box } from '@/components/ui/gluestack';
 
+import { BotCheck, useBotCheck } from '@/components/bot-check';
 import { Appear, Button, CodeInput, Icon, Text, TextButton } from '@/components/ui';
+import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { openWebPage } from '@/lib/web';
 
@@ -59,6 +62,8 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
   const { startSSOFlow } = useSSO();
   const { signIn: signInUsername } = useSignInWithUsernamePassword(api.auth);
   const ensureProfile = useMutation(api.me.ensureProfile);
+  /** For usernames only: Clerk checks email sign-ins itself. */
+  const bot = useBotCheck('sign_in');
   const [step, setStep] = useState<Step>(initialStep);
   const [codeFor, setCodeFor] = useState<CodeFor | null>(null);
   const [login, setLogin] = useState('');
@@ -95,7 +100,7 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Shown ? e.message : clerkErrorText(e));
+      setError(e instanceof Shown ? e.message : e instanceof ConvexError ? errorMessage(e) : clerkErrorText(e));
       setFailures((n) => n + 1);
       setCode('');
     } finally {
@@ -155,6 +160,7 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
   const submit = () => run(async () => {
     if (!canSubmit) return;
     if (step === 'signIn' && !isEmail) {
+      await bot.pass(trimmed);
       const result = await signInUsername({ username: trimmed, password });
       if (result.status !== 'complete') throw new Shown(describeAuthError(result.userError));
       await linkProfile(ensureProfile);
@@ -310,6 +316,7 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
                     </Box>
                   </Box>
                 ) : null}
+                {step === 'signIn' && trimmed && !isEmail ? <BotCheck {...bot.widget} /> : null}
                 <FormError message={error ? t(error) : null} />
                 <Button title={t(step === 'forgot' ? 'Send code' : step === 'newPassword' ? 'Save password' : TITLES[step])}
                   icon={<ArrowRight size={17} color={colors.white} />} loading={busy} disabled={!canSubmit} onPress={() => void submit()} />

@@ -26,6 +26,9 @@ const app = defineApp({
     CLERK_SECRET_KEY: v.optional(v.string()),
     /** 32+ random characters: signs short-lived links to private files (claim and report photos, permits). */
     MEDIA_URL_SECRET: v.optional(v.string()),
+    /** Cloudflare Turnstile (bot check on public forms and sign-ins): set both keys to turn it on. */
+    TURNSTILE_SITE_KEY: v.optional(v.string()),
+    TURNSTILE_SECRET_KEY: v.optional(v.string()),
     /** Optional: Expo access token, only if "enhanced push security" is turned on for the Kadao app in Expo. */
     EXPO_ACCESS_TOKEN: v.optional(v.string()),
     /** R-03: Semaphore API key. When set, trip notices to people without the Kadao app also go by SMS. */

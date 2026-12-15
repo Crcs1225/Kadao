@@ -1638,6 +1638,8 @@ export default defineSchema({
     .index("by_listingId_and_day", ["listingId", "day"]),
 
   /** Public submissions counted per town, kind and day ("inquiries", "shares"): a script cannot flood a table. */
+  /** A passed bot check waiting for its form or sign-in (lib/botPass.ts). `key` is a hash, never the phone or email. */
+  botPasses: defineTable({ key: v.string(), expiresAt: v.number() }).index("by_key", ["key"]).index("by_expiresAt", ["expiresAt"]),
   dailyCounters: defineTable({ tenantId: v.id("tenants"), key: v.string(), day: v.string(), count: v.number() })
     .index("by_tenantId_and_key_and_day", ["tenantId", "key", "day"]),
 

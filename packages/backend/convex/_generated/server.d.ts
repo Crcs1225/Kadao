@@ -43,6 +43,8 @@ type Env = {
   readonly SEMAPHORE_API_KEY: string | undefined;
   readonly SEMAPHORE_SENDER_NAME: string | undefined;
   readonly SITE_URL: string | undefined;
+  readonly TURNSTILE_SECRET_KEY: string | undefined;
+  readonly TURNSTILE_SITE_KEY: string | undefined;
 };
 
 /**

@@ -7,6 +7,7 @@ import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { emailAllowed, emailBody, emailEnabled, RESERVED, sendCountedEmail } from "./lib/emailBudget";
 import { purgeDailyCounters, takeDailySlot } from "./lib/dailyCounter";
+import { spendBotPass } from "./lib/botPass";
 import { tenantBySlug } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 
@@ -63,6 +64,7 @@ export const join = mutation({
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
     if (args.website) return { ok: true as const, already: false };
+    await spendBotPass(ctx, "notify", args.email);
     const email = args.email.trim().toLowerCase();
     if (!args.consent) throw new ConvexError({ code: "waitlist_consent" });
     if (email.length > 254 || !EMAIL.test(email) || RESERVED.test(email)) throw new ConvexError({ code: "invalid_details", fields: ["email"] });
