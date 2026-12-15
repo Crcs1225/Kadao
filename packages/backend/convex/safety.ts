@@ -28,6 +28,8 @@ export const DISPUTE_CATEGORIES: readonly string[] = ["overcharging", "charge"];
 const category = v.union(...(Object.keys(REPORT_CATEGORIES) as Category[]).map((c) => v.literal(c)));
 
 const SOS_DEDUPE_MS = 30 * 1000;
+/** Staff are texted about the same person at most this often; every press still reaches the app and email. */
+const SOS_SMS_EVERY_MS = 5 * 60_000;
 
 /**
  * D-09: record an SOS press. The phone shares the location itself (share sheet / SMS); this
@@ -75,7 +77,8 @@ export const logSos = mutation({
     await ctx.db.insert("sosEvents", { tenantId: me.tenantId, profileId: me._id, bookingId, lat: located ? lat : null, lng: located ? lng : null, located, ...(late ? { pressedAt: args.at } : {}), ...(clientEventId ? { clientEventId } : {}) });
     // At once: the 5-minute check in opsWatch is only a reminder that nobody answered.
     const trip = bookingId ? await ctx.db.get("bookings", bookingId) : null;
-    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "SOS: call now", `${me.name}${me.phone ? ` (${me.phone})` : ""} pressed SOS${trip ? ` on trip ${trip.tripCode}` : ""}${late ? ` at ${manilaWhen(args.at!)}, where there was no signal` : ""}. Call them now and open Incidents for their location.`, "sos");
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "SOS: call now", `${me.name}${me.phone ? ` (${me.phone})` : ""} pressed SOS${trip ? ` on trip ${trip.tripCode}` : ""}${late ? ` at ${manilaWhen(args.at!)}, where there was no signal` : ""}. Call them now and open Incidents for their location.`, "sos",
+      !last || last.acknowledgedAt !== undefined || last._creationTime < Date.now() - SOS_SMS_EVERY_MS);
     return null;
   },
 });

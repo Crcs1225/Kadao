@@ -65,6 +65,8 @@ type Resolved = {
   open: boolean;
   closedReason: string | null;
   bookingId: Id<"bookings"> | null;
+  /** Messages before this belong to a driver who no longer has the ride: the new driver must not read them. */
+  since: number;
 };
 
 const firstName = (p: Doc<"profiles"> | null) => p?.name.split(" ")[0] || "Guest";
@@ -82,7 +84,7 @@ async function resolve(ctx: QueryCtx, t: ChatThread, now: number): Promise<Resol
       const recentlyDone = b.status === "completed" && now < rideDay + 36 * HOUR;
       const open = driverProfile !== null && (live || recentlyDone);
       return {
-        tenantId: b.tenantId, title: b.dropoffName ?? b.destinationSlug ?? "Your ride", bookingId: b._id,
+        tenantId: b.tenantId, title: b.dropoffName ?? b.destinationSlug ?? "Your ride", bookingId: b._id, since: driverProfile ? b.assignedAt ?? 0 : 0,
         tourist: { profileId: b.touristId, name: firstName(touristProfile) },
         other: driverProfile ? { profileId: driverProfile._id, name: firstName(driverProfile) } : null,
         otherRole: "driver", open,
@@ -99,7 +101,7 @@ async function resolve(ctx: QueryCtx, t: ChatThread, now: number): Promise<Resol
       const until = s.completedAt !== undefined ? s.completedAt + DAY : endOfManilaDay(s.checkOut) + DAY;
       const open = owner !== null && active && now < until;
       return {
-        tenantId: s.tenantId, title: resort?.name ?? "Your stay", bookingId: null,
+        tenantId: s.tenantId, title: resort?.name ?? "Your stay", bookingId: null, since: 0,
         tourist: { profileId: s.touristId, name: firstName(touristProfile) },
         other: owner && resort ? { profileId: owner._id, name: resort.name } : null,
         otherRole: "resort", open,
@@ -116,7 +118,7 @@ async function resolve(ctx: QueryCtx, t: ChatThread, now: number): Promise<Resol
       const active = !["pending_payment", "declined", "expired", "cancelled", "no_show"].includes(o.status);
       const open = owner !== null && active && now < endOfManilaDay(o.date) + DAY;
       return {
-        tenantId: o.tenantId, title: `${r?.name ?? "Restaurant"} · order ${o.code}`, bookingId: null,
+        tenantId: o.tenantId, title: `${r?.name ?? "Restaurant"} · order ${o.code}`, bookingId: null, since: 0,
         tourist: { profileId: o.touristId, name: firstName(touristProfile) },
         other: owner && r ? { profileId: owner._id, name: r.name } : null,
         otherRole: "restaurant", open,
@@ -132,7 +134,7 @@ async function resolve(ctx: QueryCtx, t: ChatThread, now: number): Promise<Resol
       const active = e.status === "requested" || e.status === "accepted";
       const open = owner !== null && active && now < endOfManilaDay(e.date) + DAY;
       return {
-        tenantId: e.tenantId, title: `${r?.name ?? "Restaurant"} · ${e.occasion}`, bookingId: null,
+        tenantId: e.tenantId, title: `${r?.name ?? "Restaurant"} · ${e.occasion}`, bookingId: null, since: 0,
         tourist: { profileId: e.touristId, name: firstName(touristProfile) },
         other: owner && r ? { profileId: owner._id, name: r.name } : null,
         otherRole: "restaurant", open,
@@ -161,6 +163,10 @@ async function myChat(ctx: QueryCtx, raw: ChatThreadArg, now: number) {
   return found;
 }
 
+/** The chat's messages between its two people now, newest first. */
+const messagesOf = (ctx: QueryCtx, key: string, since: number) =>
+  ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key).gte("_creationTime", since)).order("desc");
+
 async function lastReadAt(ctx: QueryCtx, key: string, profileId: Id<"profiles">) {
   const row = await ctx.db.query("chatReads").withIndex("by_threadKey_and_profileId", (q) => q.eq("threadKey", key).eq("profileId", profileId)).unique();
   return row?.readAt ?? 0;
@@ -179,7 +185,7 @@ export const thread = query({
     if (!found) return null;
     const { me, chat, side, thread } = found;
     const key = threadKey(thread);
-    const recent = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).order("desc").take(SHOWN);
+    const recent = await messagesOf(ctx, key, chat.since).take(SHOWN);
     const counterpart = side === "tourist" ? chat.other : chat.tourist;
     const [byMe, byThem] = counterpart
       ? await Promise.all([blockOf(ctx, me._id, counterpart.profileId), blockOf(ctx, counterpart.profileId, me._id)])
@@ -212,7 +218,7 @@ export const unread = query({
     // Only the chat's own people get a count (no error: the button just shows no badge).
     const chat = await resolve(ctx, thread, 0);
     if (!chat || (chat.tourist.profileId !== me._id && chat.other?.profileId !== me._id)) return 0;
-    return theirs.length;
+    return theirs.filter((m) => m._creationTime >= chat.since).length;
   },
 });
 
@@ -233,7 +239,7 @@ export const inbox = query({
       const found = await findMyChat(ctx, { kind, id }, 0);
       if (!found) return null;
       const { chat, side, thread } = found;
-      const latest = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).order("desc").first();
+      const latest = await messagesOf(ctx, key, chat.since).first();
       if (!latest) return null;
       const counterpart = side === "tourist" ? chat.other : chat.tourist;
       const readAt = await lastReadAt(ctx, key, me._id);
@@ -260,7 +266,7 @@ export const send = mutation({
     const key = threadKey(thread);
     const recent = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key).gt("_creationTime", now - 60_000)).take(50);
     if (recent.filter((m) => m.senderId === me._id).length >= MAX_PER_MINUTE) throw new ConvexError({ code: "chat_too_fast" });
-    const previous = await ctx.db.query("chatMessages").withIndex("by_threadKey", (q) => q.eq("threadKey", key)).order("desc").first();
+    const previous = await messagesOf(ctx, key, chat.since).first();
     const id = await ctx.db.insert("chatMessages", { tenantId: chat.tenantId, threadKey: key, senderId: me._id, body });
     await markRead(ctx, key, me._id, now);
     // One alert per burst: skip it when my previous message here was moments ago.
@@ -366,6 +372,10 @@ export const readReported = mutation({
     if (chat) {
       names.set(chat.tourist.profileId, `${chat.tourist.name} (tourist)`);
       if (chat.other) names.set(chat.other.profileId, `${chat.other.name} (${chat.otherRole})`);
+    }
+    // Staff see the whole chat, so messages of a driver who gave the ride back carry that driver's name.
+    for (const { senderId } of rows) {
+      if (!names.has(senderId)) names.set(senderId, `${firstName(await ctx.db.get("profiles", senderId))} (earlier ${chat?.otherRole ?? "person"})`);
     }
     return {
       title: chat?.title ?? report.threadKey,
