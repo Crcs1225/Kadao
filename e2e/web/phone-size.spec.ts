@@ -14,7 +14,7 @@ async function fits(page: Page, route: string) {
 }
 
 test("public pages fit a phone", async ({ page }) => {
-  for (const route of ["/", "/discover", "/resorts", "/restaurants", "/guides", "/about", "/terms", "/privacy", "/refunds", "/sign-in"]) await fits(page, route);
+  for (const route of ["/", "/discover", "/resorts", "/restaurants", "/guides", "/about", "/terms", "/privacy", "/refunds", "/contact", "/delete-account", "/sign-in"]) await fits(page, route);
 });
 
 for (const [username, routes] of [
@@ -56,4 +56,10 @@ test("the phone menu closes for a link on the same page", async ({ page }) => {
   await openMenu(page, menu);
   await menu.getByRole("link", { name: "Get the app" }).tap();
   await expect(page.locator("[role=dialog]:visible")).toHaveCount(0);
+});
+
+// Google Play opens this page signed out: it must never ask for a sign-in.
+test("the account deletion page is public", async ({ page }) => {
+  await page.goto("/delete-account");
+  await expect(page.getByRole("heading", { level: 1, name: "Delete your account" })).toBeVisible();
 });
