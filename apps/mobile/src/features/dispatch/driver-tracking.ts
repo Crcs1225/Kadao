@@ -39,9 +39,15 @@ if (Platform.OS !== 'web') {
   });
 }
 
-export type TrackingState = 'off' | 'on' | 'denied' | 'foreground_only' | 'unavailable';
+export type TrackingState = 'off' | 'on' | 'not_asked' | 'denied' | 'foreground_only' | 'unavailable';
 
-/** Start sharing for this ride (asks for location "all the time" the first time). */
+/** Whether the phone already lets Kadao use location with the app closed. */
+export async function canTrackInBackground() {
+  if (Platform.OS === 'web') return false;
+  return (await Location.getBackgroundPermissionsAsync().catch(() => null))?.granted ?? false;
+}
+
+/** Start sharing for this ride (asks for location "all the time" when not allowed yet: show LocationDisclosure first). */
 export async function startDriverTracking(bookingId: Id<'bookings'>): Promise<TrackingState> {
   if (Platform.OS === 'web') return 'unavailable';
   if (sharing?.bookingId === bookingId && await Location.hasStartedLocationUpdatesAsync(DRIVER_LOCATION_TASK).catch(() => false)) return 'on';

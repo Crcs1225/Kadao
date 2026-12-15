@@ -1,21 +1,20 @@
-# Netlify installs workspace dependencies and runs this command from the repository root.
-# In Netlify, leave the base directory empty and set the package directory to apps/web.
+# GitHub Actions (.github/workflows/ci.yml) builds the site with this file and uploads it: see
+# docs/demo/netlify-deploy.md. Netlify itself builds nothing, so pushes and pull requests use no build minutes.
 [build]
   command = "npm run build -w @kadao/web -- --webpack"
   publish = "apps/web/.next"
-
-[context.production]
-  # Build hooks bypass the ignore command. Git pushes wait for the release workflow.
   ignore = "exit 0"
-  command = """
-    if [ -z "$COMMIT_REF" ] || [ "$INCOMING_HOOK_BODY" != "$COMMIT_REF" ]; then
-      echo "Production requires a CI release hook for this exact commit."
-      exit 1
-    fi
-    NEXT_PUBLIC_KADAO_RELEASE_SHA="$COMMIT_REF" npm run build -w @kadao/web -- --webpack
-    """
 
 [build.environment]
   NODE_VERSION = "22"
-# Clerk embeds its publishable key in the browser bundle.
-SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
+  # The npm pinned in package.json ("packageManager") and used in CI. Change both together.
+  NPM_VERSION = "11.6.1"
+  # Public values: each one is in the pages of kadao.app. They are here because Netlify masks variables marked secret
+  # when a build runs outside Netlify. Real secrets (CLERK_SECRET_KEY) stay in the Netlify project, never here.
+  KADAO_WEB_CLERK = "true"
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_live_Y2xlcmsua2FkYW8uYXBwJA"
+  NEXT_PUBLIC_CONVEX_URL = "https://warmhearted-peacock-20.convex.cloud"
+  NEXT_PUBLIC_SITE_URL = "https://kadao.app"
+  NEXT_PUBLIC_DEMO_LOGINS = "false"
+  # Clerk embeds its publishable key in the browser bundle.
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"

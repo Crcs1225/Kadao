@@ -46,6 +46,31 @@ async function acceptedRide(t: Backend, tourist: Client, driver: Client) {
 }
 
 describe("booking chat", () => {
+  it("stops messages both ways after a block, says nothing about who blocked, and can be undone", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await soleDriver(t, "driver01");
+    const { thread } = await acceptedRide(t, tourist, driver);
+    await driver.mutation(api.chat.send, { thread, body: "Hello" });
+
+    await tourist.mutation(api.chat.setBlocked, { thread, blocked: true });
+    await tourist.mutation(api.chat.setBlocked, { thread, blocked: true });
+    expect(await tourist.query(api.chat.thread, { thread, now: Date.now() })).toMatchObject({ open: false, blockedByMe: true });
+    expect(await driver.query(api.chat.thread, { thread, now: Date.now() })).toMatchObject({ open: false, blockedByMe: false, closedReason: "You cannot send messages in this chat." });
+    await expect(driver.mutation(api.chat.send, { thread, body: "Why?" })).rejects.toThrow(/chat_blocked/);
+    await expect(tourist.mutation(api.chat.send, { thread, body: "Hi" })).rejects.toThrow(/chat_blocked/);
+    // The blocked side cannot lift it.
+    await driver.mutation(api.chat.setBlocked, { thread, blocked: false });
+    await expect(driver.mutation(api.chat.send, { thread, body: "Why?" })).rejects.toThrow(/chat_blocked/);
+    // A stranger cannot block anyone through someone else's booking.
+    const stranger = await signInAs(t, "driver02");
+    await expect(stranger.mutation(api.chat.setBlocked, { thread, blocked: true })).rejects.toThrow(/chat_not_found/);
+
+    await tourist.mutation(api.chat.setBlocked, { thread, blocked: false });
+    await driver.mutation(api.chat.send, { thread, body: "On my way" });
+    expect(await tourist.query(api.chat.thread, { thread, now: Date.now() })).toMatchObject({ open: true, blockedByMe: false });
+  });
+
   it("lets the tourist and the driver of a ride talk, alerts the other side once per burst, and keeps others out", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");

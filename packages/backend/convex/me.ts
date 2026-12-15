@@ -525,6 +525,8 @@ export const deleteAccount = mutation({
     for (const o of await ctx.db.query("restaurantOrders").withIndex("by_touristId", (q) => q.eq("touristId", me._id)).take(1000)) {
       if (o.deliveryAddress || o.deliveryPin) await ctx.db.patch("restaurantOrders", o._id, { deliveryAddress: undefined, deliveryPin: undefined });
     }
+    for (const b of await ctx.db.query("chatBlocks").withIndex("by_blockerId_and_blockedId", (q) => q.eq("blockerId", me._id)).take(500)) await ctx.db.delete("chatBlocks", b._id);
+    for (const b of await ctx.db.query("chatBlocks").withIndex("by_blockedId", (q) => q.eq("blockedId", me._id)).take(500)) await ctx.db.delete("chatBlocks", b._id);
     await deleteApplicationsOf(ctx, me._id);
     await deleteSpotPhotosOf(ctx, me._id);
     // Kadao Trusted papers (DTI, BIR, NBI clearance…) and their files go with the account.

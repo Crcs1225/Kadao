@@ -4,7 +4,7 @@ import { blogSitemap } from "@/lib/blog-data";
 import { listingPath, sitemapListings } from "@/lib/listing-seo";
 import { publicSiteUrl } from "@/lib/site-url";
 
-const PAGES = ["/", "/discover", "/resorts", "/restaurants", "/guides", "/blog", "/partners", "/rentals", "/entertainment", "/contact", "/about", "/terms", "/privacy", "/refunds", "/cookies"];
+const PAGES = ["/", "/discover", "/resorts", "/restaurants", "/guides", "/blog", "/partners", "/rentals", "/entertainment", "/contact", "/about", "/terms", "/privacy", "/refunds", "/cookies", "/delete-account"];
 
 /** The stable public pages plus every listed resort, restaurant and guide (refreshed hourly). */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

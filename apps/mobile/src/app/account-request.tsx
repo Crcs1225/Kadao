@@ -1,6 +1,6 @@
 import { api } from '@kadao/backend/api';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import { Redirect } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Box } from '@/components/ui/gluestack';
 
@@ -11,7 +11,8 @@ export default function Route() {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const request = useQuery(api.accountRequests.mine, isAuthenticated ? {} : 'skip');
   const submit = useMutation(api.accountRequests.submit);
-  const [topic, setTopic] = useState('');
+  const { topic: asked } = useLocalSearchParams<{ topic?: string }>();
+  const [topic, setTopic] = useState(asked?.slice(0, 80) ?? '');
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export default function Route() {
               <Text weight="extrabold" className="text-lg">Request an account change</Text>
               <Text className="text-sm text-muted">Tell Kadao which verified detail you need help changing. Keep passwords and document numbers out of your message.</Text>
               <Input value={topic} onChangeText={setTopic} placeholder="Subject" accessibilityLabel="Subject" maxLength={80} editable={!busy} />
-              <Input value={details} onChangeText={setDetails} placeholder="What would you like to change?" accessibilityLabel="Request details"
+              <Input value={details} onChangeText={setDetails} placeholder="What would you like Kadao to do?" accessibilityLabel="Request details"
                 multiline maxLength={1500} className="min-h-24" editable={!busy} />
               {error ? <InfoNote tone="error">{error}</InfoNote> : null}
               <Button title="Send to Kadao" loading={busy} disabled={topic.trim().length < 3 || details.trim().length < 10} onPress={() => void send()} />

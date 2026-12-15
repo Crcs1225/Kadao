@@ -141,7 +141,7 @@ export default function Profile() {
             <MenuRow Icon={HelpCircle} label="Help & Support" onPress={() => router.push('/account-request')} />
             <MenuRow Icon={Mail} label="Write to support" hint="support@kadao.app" onPress={() => void Linking.openURL('mailto:support@kadao.app').catch(() => notify.error('Write to support@kadao.app.'))} />
             <MenuRow Icon={Download} label="Download my data" onPress={() => void shareMyData()} />
-            <MenuRow Icon={Trash2} danger label="Delete account" onPress={() => router.push('/tourist/delete-account')} />
+            <MenuRow Icon={Trash2} danger label="Delete account" onPress={() => router.push('/delete-account')} />
           </MenuGroup>
         </MotionView>
 

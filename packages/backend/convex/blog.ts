@@ -84,6 +84,16 @@ export const list = query({
   },
 });
 
+/** The newest posts for the phone app's home. Small on purpose: it stays open while the app is. */
+export const latest = query({
+  args: { tenantSlug: v.string() },
+  handler: async (ctx, { tenantSlug }) => {
+    const tenant = await tenantBySlug(ctx, tenantSlug);
+    const posts = await ctx.db.query("blogPosts").withIndex("by_tenantId_and_status_and_publishedAt", (q) => q.eq("tenantId", tenant._id).eq("status", "published")).order("desc").take(3);
+    return await Promise.all(posts.map((p) => card(ctx, p)));
+  },
+});
+
 /** One published post with its text, sources and up to three related posts (sharing a tag). */
 export const get = query({
   args: { tenantSlug: v.string(), slug: v.string() },

@@ -3,12 +3,12 @@ import type { Id } from '@kadao/backend/dataModel';
 import { chatQuickReplies, chatWriterRole } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
-import { Flag, Send } from 'lucide-react-native';
+import { Ban, Flag, Send } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Pressable, Box } from '@/components/ui/gluestack';
 
-import { Button, Card, Chip, ErrorText, Header, Input, Loading, RoundButton, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, ConfirmDialog, ErrorText, Header, Input, Loading, RoundButton, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/format';
 
@@ -43,6 +43,9 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
+  const setBlocked = useMutation(api.chat.setBlocked);
+  const [askBlock, setAskBlock] = useState(false);
+  const [blocking, setBlocking] = useState(false);
   const lastSeen = useRef<string | null>(null);
 
   // Reading the chat marks it read, also when a new message arrives while it is open.
@@ -79,14 +82,31 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
     }
   }
 
+  async function changeBlock(blocked: boolean) {
+    if (blocking) return;
+    setBlocking(true);
+    setError(null);
+    try {
+      await setBlocked({ thread, blocked });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBlocking(false);
+      setAskBlock(false);
+    }
+  }
+
   const replies = chatQuickReplies(thread.kind, chatWriterRole(thread.kind, chat.withRole));
   const messages = [...chat.messages].reverse(); // newest first for the inverted list
-  const reportButton = (
-    <RoundButton Icon={Flag} label="Report this chat" onPress={() => setReporting((r) => !r)} />
+  const actions = (
+    <Box className="flex-row gap-2">
+      <RoundButton Icon={Flag} label="Report this chat" onPress={() => setReporting((r) => !r)} />
+      {chat.withName && !chat.blockedByMe ? <RoundButton Icon={Ban} label={`Block ${chat.withName}`} onPress={() => setAskBlock(true)} /> : null}
+    </Box>
   );
 
   return (
-    <Screen scroll={false} header={<Header title={chat.withName ?? 'Chat'} subtitle={chat.title} right={reportButton} />}>
+    <Screen scroll={false} header={<Header title={chat.withName ?? 'Chat'} subtitle={chat.title} right={actions} />}>
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
         {reporting ? <ReportBox thread={thread} onDone={() => setReporting(false)} /> : null}
         <FlatList
@@ -137,9 +157,14 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
         ) : (
           <Box className="border-t border-line bg-white px-6 pb-8 pt-4">
             <Text className="text-center text-sm text-muted">{chat.closedReason}</Text>
+            <ErrorText>{error}</ErrorText>
+            {chat.blockedByMe ? <Button title="Unblock" variant="outline" className="mt-3" loading={blocking} onPress={() => void changeBlock(false)} /> : null}
           </Box>
         )}
       </KeyboardAvoidingView>
+      <ConfirmDialog open={askBlock} tone="danger" icon={<Ban size={24} color={colors.danger} />} title={`Block ${chat.withName ?? 'this person'}?`}
+        message="Neither of you can send chat messages to the other. Your booking stays as it is. You can unblock them here."
+        confirmLabel="Block" loading={blocking} onConfirm={() => void changeBlock(true)} onClose={() => setAskBlock(false)} />
     </Screen>
   );
 }
