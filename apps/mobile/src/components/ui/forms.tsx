@@ -31,10 +31,10 @@ export function TextButton({ title, icon, tone = 'primary', disabled, onPress }:
   );
 }
 
-type SearchProps = { placeholder: string; value: string; onChangeText: (text: string) => void; ref?: Ref<ComponentRef<typeof TextInput>> };
+type SearchProps = { placeholder: string; value: string; onChangeText: (text: string) => void; onSubmit?: () => void; ref?: Ref<ComponentRef<typeof TextInput>> };
 
 /** The search box of every list: white on the page, with a button to clear it. */
-export function SearchBar({ placeholder, value, onChangeText, ref }: SearchProps) {
+export function SearchBar({ placeholder, value, onChangeText, onSubmit, ref }: SearchProps) {
   const t = useT();
   const [focused, setFocused] = useState(false);
   return (
@@ -49,6 +49,7 @@ export function SearchBar({ placeholder, value, onChangeText, ref }: SearchProps
         onChangeText={onChangeText}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
+        onSubmitEditing={onSubmit}
         autoCorrect={false}
         returnKeyType="search"
         maxLength={80}
