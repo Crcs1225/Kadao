@@ -18,3 +18,16 @@
   NEXT_PUBLIC_DEMO_LOGINS = "false"
   # Clerk embeds its publishable key in the browser bundle.
   SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
+
+# The Next.js plugin adds these same rules while it builds, but they are lost when the upload is a separate step
+# (ci.yml). Without them every resized picture is a 404 and browsers fetch the styles and scripts again on each visit.
+[[redirects]]
+  from = "/_next/image"
+  to = "/.netlify/images?url=:url&w=:width&q=:quality"
+  status = 200
+  query = { url = ":url", w = ":width", q = ":quality" }
+
+[[headers]]
+  for = "/_next/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

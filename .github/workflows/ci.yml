@@ -92,7 +92,8 @@ jobs:
   # build or serve is found here, before production Convex changes.
   release-preview:
     name: Release preview on Netlify
-    needs: [checks, promotion-source]
+    # Also for a hotfix, which does not come from sandbox: it has had no other test on Netlify.
+    needs: checks
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
