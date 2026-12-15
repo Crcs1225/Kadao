@@ -10,3 +10,6 @@ coverage/
 
 # Local alternate Next.js development build
 apps/web/.next-*/
+
+# Netlify CLI output
+.netlify/

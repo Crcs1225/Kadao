@@ -17,6 +17,11 @@ permissions:
   # The staging tests read Vercel's commit status (a skipped deploy).
   statuses: read
 
+env:
+  # The kadao.app project on Netlify (public) and the pinned tool that builds and uploads it.
+  NETLIFY_SITE_ID: 7265a87f-6db2-42e6-a817-5015a214e23d
+  NETLIFY_CLI: netlify-cli@27.29.0
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -29,7 +34,7 @@ jobs:
     env:
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
-      # Placeholder for the build only; Netlify supplies the production URL.
+      # Placeholder for the build only; the release jobs get the real URL from the Netlify project.
       NEXT_PUBLIC_CONVEX_URL: https://ci-placeholder.convex.cloud
       EXPO_PUBLIC_CONVEX_URL: https://ci-placeholder.convex.cloud
     steps:
@@ -82,6 +87,72 @@ jobs:
             echo "::error::Open this pull request into sandbox first, test it on staging, then promote sandbox to main."
             exit 1
           fi
+
+  # The same build and upload as a production release, to a preview address. A release that Netlify cannot
+  # build or serve is found here, before production Convex changes.
+  release-preview:
+    name: Release preview on Netlify
+    needs: [checks, promotion-source]
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_KADAO_RELEASE_SHA: ${{ github.event.pull_request.head.sha }}
+    # The Netlify token is given only to the steps that need it, never while packages install.
+    steps:
+      - name: The Netlify token is set
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          if [[ -z "$NETLIFY_AUTH_TOKEN" ]]; then
+            echo "::error::Add the repository secret NETLIFY_AUTH_TOKEN (docs/demo/netlify-deploy.md)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm install -g npm@11.6.1 "$NETLIFY_CLI"
+
+      - run: npm ci
+
+      - name: Build
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: netlify build --context deploy-preview --filter @kadao/web
+
+      - name: Upload to the preview address
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: netlify deploy --no-build --context deploy-preview --filter @kadao/web --alias release-preview
+
+      - name: The preview serves this release
+        run: |
+          origin=https://release-preview--kadaoapp.netlify.app
+          for attempt in $(seq 1 12); do
+            release=$(curl --silent --max-time 20 --dump-header - --output /dev/null "$origin/healthz" | tr -d '\r' | awk 'tolower($1)=="x-kadao-release:"{print $2}')
+            [[ "$release" == "$NEXT_PUBLIC_KADAO_RELEASE_SHA" ]] && break
+            sleep 10
+          done
+          if [[ "$release" != "$NEXT_PUBLIC_KADAO_RELEASE_SHA" ]]; then
+            echo "::error::The preview serves '${release:-nothing}', not this release."
+            exit 1
+          fi
+          for path in / /resorts /sign-in /privacy /delete-account; do
+            status=$(curl --silent --max-time 30 --output /dev/null --write-out '%{http_code}' "$origin$path")
+            echo "$path $status"
+            [[ "$status" == 200 ]] || exit 1
+          done
+          status=$(curl --silent --max-time 30 --output /dev/null --write-out '%{http_code}' "$origin/admin")
+          echo "/admin (signed out) $status"
+          [[ "$status" =~ ^30[2378]$ ]]
 
   staging:
     name: Deploy staging
@@ -146,7 +217,7 @@ jobs:
     needs: checks
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -155,39 +226,49 @@ jobs:
           node-version: 22
           cache: npm
 
-      - run: npm install -g npm@11.6.1
+      - run: npm install -g npm@11.6.1 "$NETLIFY_CLI"
 
       - run: npm ci
 
-      - name: Deploy Convex and trigger Netlify
+      - name: Deploy production Convex
         id: release
         shell: bash
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-          NETLIFY_BUILD_HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
         run: |
           main_sha=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
           if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
             echo "A newer commit is on main. Skipping this release."
             exit 0
           fi
-          if [[ -z "$CONVEX_DEPLOY_KEY" || ! "$NETLIFY_BUILD_HOOK" =~ ^https://api\.netlify\.com/build_hooks/[a-zA-Z0-9]+$ ]]; then
-            echo "::error::Configure CONVEX_DEPLOY_KEY and NETLIFY_BUILD_HOOK before releasing."
+          if [[ -z "$CONVEX_DEPLOY_KEY" || -z "$NETLIFY_AUTH_TOKEN" ]]; then
+            echo "::error::Configure CONVEX_DEPLOY_KEY and NETLIFY_AUTH_TOKEN before releasing."
             exit 1
           fi
           npm run deploy -w @kadao/backend -- --yes
-          curl --fail --silent --show-error --max-time 30 --output /dev/null \
-            --data-binary "$GITHUB_SHA" "$NETLIFY_BUILD_HOOK?trigger_branch=main"
-          echo "triggered=true" >> "$GITHUB_OUTPUT"
+          echo "released=true" >> "$GITHUB_OUTPUT"
 
       - name: Every function the apps call is deployed
-        if: steps.release.outputs.triggered == 'true'
+        if: steps.release.outputs.released == 'true'
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: node scripts/check-deployed-functions.mjs
 
+      # Built here, not on Netlify: its free build minutes ran out in December 2026, and a clean install avoids the
+      # npm crash on its cached packages.
+      - name: Build and publish the website
+        if: steps.release.outputs.released == 'true'
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NEXT_PUBLIC_KADAO_RELEASE_SHA: ${{ github.sha }}
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          netlify build --context production --filter @kadao/web
+          netlify deploy --prod --no-build --filter @kadao/web
+
       - name: Verify published release
-        if: steps.release.outputs.triggered == 'true'
+        if: steps.release.outputs.released == 'true'
         env:
           KADAO_EXPECTED_RELEASE: ${{ github.sha }}
           KADAO_REQUIRE_PILOT_READY: ${{ vars.KADAO_REQUIRE_PILOT_READY }}

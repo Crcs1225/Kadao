@@ -10,11 +10,17 @@ The web app is an npm workspace in this repository. Netlify's maintained Next.js
 
 ## Automatic production releases
 
-Create a Netlify build hook for `main` and save its URL in the GitHub repository's Actions secret `NETLIFY_BUILD_HOOK`. Save a deploy key scoped to the production Convex deployment in the Actions secret `CONVEX_DEPLOY_KEY`. Save the **dev** Convex deployment's deploy key (starts with `dev:`; Convex dashboard, dev deployment, Settings) in `CONVEX_DEV_DEPLOY_KEY`: pushes to `sandbox` deploy it (staging, see [git workflow](../guidelines/git-workflow.md)).
+GitHub Actions builds the site and uploads it to Netlify (decided 2026-12-15, when the free build minutes ran out). Netlify builds nothing itself: `ignore` in `apps/web/netlify.toml` skips every push and pull request.
 
-The CI workflow checks each push to `main`, deploys production Convex, then sends the checked commit SHA to Netlify. Netlify skips automatic Git-triggered production builds and checks that the build hook's commit matches the checkout. If another commit lands before Netlify checks out the requested release, that build fails and the newer commit gets its own release after CI passes. Pull request previews still use the regular Webpack build.
+Repository Actions secrets:
 
-To retry a production release, rerun the GitHub Actions workflow for the current commit on `main`. Check GitHub Actions for the Convex release, then check Netlify for web build and publish status.
+- `NETLIFY_AUTH_TOKEN`: a Netlify personal access token (User settings, Applications). It can change every site of that account: keep it only there, and replace it when it expires or someone leaves.
+- `CONVEX_DEPLOY_KEY`: a deploy key for the production Convex deployment.
+- `CONVEX_DEV_DEPLOY_KEY`: the **dev** deployment's key (starts with `dev:`). Pushes to `sandbox` deploy it (staging, see [git workflow](../guidelines/git-workflow.md)).
+
+A pull request from `sandbox` into `main` is first built and uploaded to `https://release-preview--kadaoapp.netlify.app`, and checked there. Do not merge it while **Release preview on Netlify** is red. After the merge, CI deploys production Convex, then builds and publishes the same commit. Both use the environment variables of the Netlify project.
+
+To retry a production release, rerun the workflow for the current commit on `main`.
 
 After deployment, CI waits for the expected commit in the live `/healthz` response and checks public routes and anonymous redirects. The **Production health** workflow repeats these read-only checks every six hours. Run the same checks locally with `node apps/web/scripts/production-smoke.mjs`. Set the GitHub Actions variable `KADAO_REQUIRE_PILOT_READY=true` once Bolinao's settings, fares, and terminal are live to make missing setup fail the checks.
 

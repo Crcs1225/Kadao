@@ -1,24 +1,13 @@
-# Netlify installs workspace dependencies and runs this command from the repository root.
-# In Netlify, leave the base directory empty and set the package directory to apps/web.
+# GitHub Actions (.github/workflows/ci.yml) builds the site with this file and uploads it: see
+# docs/demo/netlify-deploy.md. Netlify itself builds nothing, so pushes and pull requests use no build minutes.
 [build]
   command = "npm run build -w @kadao/web -- --webpack"
   publish = "apps/web/.next"
-
-[context.production]
-  # Build hooks bypass the ignore command. Git pushes wait for the release workflow.
   ignore = "exit 0"
-  command = """
-    if [ -z "$COMMIT_REF" ] || [ "$INCOMING_HOOK_BODY" != "$COMMIT_REF" ]; then
-      echo "Production requires a CI release hook for this exact commit."
-      exit 1
-    fi
-    NEXT_PUBLIC_KADAO_RELEASE_SHA="$COMMIT_REF" npm run build -w @kadao/web -- --webpack
-    """
 
 [build.environment]
   NODE_VERSION = "22"
-  # The npm pinned in package.json ("packageManager") and used in CI. The one that comes with Node 22 crashed
-  # updating cached packages (2026-12-15). Change both together.
+  # The npm pinned in package.json ("packageManager") and used in CI. Change both together.
   NPM_VERSION = "11.6.1"
 # Clerk embeds its publishable key in the browser bundle.
 SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
