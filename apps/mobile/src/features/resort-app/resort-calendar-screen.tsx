@@ -51,7 +51,7 @@ export function ResortCalendarScreen() {
                   content: (
                     <Box className={cn('my-0.5 min-h-12 w-9 items-center justify-center rounded-input border',
                       day.available > 0 ? 'border-success/40 bg-success-soft' : full ? 'border-primary bg-primary' : 'border-line bg-cream')}>
-                      <Text weight="semibold" className={cn('text-[10px]', full ? 'text-white' : 'text-muted')}>{Number(date.slice(8))}</Text>
+                      <Text weight="semibold" className={cn('text-[11px]', full ? 'text-white' : 'text-muted')}>{Number(date.slice(8))}</Text>
                       <Text weight="extrabold" className={cn('text-sm', day.available > 0 ? 'text-success' : full ? 'text-white' : 'text-muted')}>{day.available}</Text>
                       {day.requested ? <Box className="h-1.5 w-1.5 rounded-full bg-warning" /> : <Box className="h-1.5" />}
                     </Box>

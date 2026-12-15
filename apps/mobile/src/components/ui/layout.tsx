@@ -76,22 +76,23 @@ export function Screen({
 }
 
 /** Secondary screen header with room for a long title and an optional action. */
-export function Header({ title, subtitle, right, onBack }: {
+export function Header({ title, subtitle, right, onBack, back = true }: {
   title: string;
   subtitle?: string;
   right?: ReactNode;
   onBack?: () => void;
+  back?: boolean;
 }) {
   const t = useT();
   return (
     <HStack className="min-h-[76px] items-center gap-3 px-6 py-4">
-      <Pressable
+      {back ? <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('Back')}
         onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
         className="h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-white shadow-soft data-[active=true]:scale-95">
         <Icon as={ChevronLeft} size="xl" className="text-ink" />
-      </Pressable>
+      </Pressable> : null}
       <VStack className="min-w-0 flex-1 gap-0.5">
         <Text weight="extrabold" accessibilityRole="header" className="text-xl leading-6">{title}</Text>
         {subtitle ? <Text className="text-sm text-muted">{subtitle}</Text> : null}

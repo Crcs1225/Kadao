@@ -3,7 +3,7 @@ import { colors, diagonal, gradients } from '@kadao/ui';
 import { useConvex, useQuery } from 'convex/react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Bell, CalendarCheck, ClipboardList, Compass, Download, FileText, Handshake, Heart, HelpCircle, KeyRound, Languages, LogOut, Mail, MessageCircle, Trash2, UserRound, Wallet } from 'lucide-react-native';
+import { Bell, ClipboardList, Compass, Download, FileText, Handshake, Heart, HelpCircle, KeyRound, Languages, LogOut, Mail, MessageCircle, Trash2, UserRound, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import Constants from 'expo-constants';
 import { Linking, Share } from 'react-native';
@@ -11,6 +11,7 @@ import { Linking, Share } from 'react-native';
 import { Avatar, Button, Chip, ConfirmDialog, enterStep, LargeTitleScreen, MenuGroup, MenuRow, MotionView, Text, useNotify } from '@/components/ui';
 import { Box, Pressable } from '@/components/ui/gluestack';
 import { RoleSwitch } from '@/features/account/role-switch';
+import { SafetyButton } from '@/features/safety/safety-button';
 import { useSession } from '@/lib/auth';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useLanguage } from '@/lib/i18n';
@@ -18,7 +19,7 @@ import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
 
 /** Draft 19 — Profile & Settings, adapted: "Wallet" is Credit (from cancellations/promos only, no top-up). */
-export default function Profile() {
+export function TouristProfileScreen() {
   const profile = useProfile();
   const details = useQuery(api.me.details, {});
   const credit = useQuery(api.bookings.creditBalance, {});
@@ -53,7 +54,7 @@ export default function Profile() {
   }
 
   return (
-    <LargeTitleScreen back title="Profile">
+    <LargeTitleScreen title="Profile" barRight={<SafetyButton />}>
       <MotionView entering={enterStep(0)} className="px-6 pt-2">
         <Pressable
           accessibilityRole="button"
@@ -97,18 +98,11 @@ export default function Profile() {
       <Box className="mt-6 gap-6 px-6">
         <MotionView entering={enterStep(2)}>
           <MenuGroup title="Travel">
-            <MenuRow
-              Icon={CalendarCheck}
-              tone="primary"
-              label="My bookings"
-              hint="Rides, stays, tours and orders"
-              onPress={() => router.push('/tourist/bookings')}
-            />
             <MenuRow Icon={ClipboardList} tone="accent" label="My trip plan" hint="Places you want to see" onPress={() => router.push('/tourist/plan')} />
             <MenuRow Icon={Heart} tone="pink" label="Favorites" onPress={() => router.push('/tourist/favorites')} />
             <MenuRow Icon={Compass} tone="primary" label="Travel interests" onPress={() => router.push('/tourist/interests')} />
             <MenuRow Icon={Bell} tone="accent" label="Notifications" onPress={() => router.push('/tourist/updates')} />
-            <MenuRow Icon={MessageCircle} tone="primary" label="Messages" onPress={() => router.push('/messages')} />
+            <MenuRow Icon={MessageCircle} tone="primary" label="Messages" onPress={() => router.navigate('/tourist/inbox')} />
           </MenuGroup>
         </MotionView>
         <MotionView entering={enterStep(3)}>

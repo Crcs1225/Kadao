@@ -130,7 +130,7 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
                 {newDay ? <Text className="my-2 text-center text-[11px] text-faint">{dayOf.format(item.at)}</Text> : null}
                 <Box className={cn('max-w-[80%] rounded-3xl px-4 py-2', item.mine ? 'self-end rounded-br-md bg-primary' : 'self-start rounded-bl-md border border-line bg-white')}>
                   <Text className={item.mine ? 'text-white' : 'text-ink'}>{item.body}</Text>
-                  <Text className={cn('mt-1 text-[10px]', item.mine ? 'text-white/70' : 'text-faint')}>{timeOf.format(item.at)}{seen ? ' · Seen' : ''}</Text>
+                  <Text className={cn('mt-1 text-[11px]', item.mine ? 'text-white/70' : 'text-faint')}>{timeOf.format(item.at)}{seen ? ' · Seen' : ''}</Text>
                 </Box>
               </Box>
             );

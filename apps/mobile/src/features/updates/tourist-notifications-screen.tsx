@@ -9,6 +9,7 @@ import Animated, { FadeInDown, LinearTransition, useAnimatedStyle, useSharedValu
 
 import { EmptyState, Icon, LargeTitleScreen, ListSkeleton, MotionView, Text } from '@/components/ui';
 import { Box, Pressable } from '@/components/ui/gluestack';
+import { openConversation } from '@/features/chat/chat-link';
 import { cn } from '@/lib/cn';
 
 type Filter = 'all' | 'booking' | 'promotion' | 'system';
@@ -78,7 +79,7 @@ function Tabs({ value, onChange }: { value: Filter; onChange: (f: Filter) => voi
 }
 
 /** Draft 18 — Notification Center: grouped New / Today / Earlier under a collapsing title. */
-export default function Updates() {
+export function TouristNotificationsScreen() {
   const markAllRead = useMutation(api.notifications.markAllRead);
   const markRead = useMutation(api.notifications.markRead);
   const [filter, setFilter] = useState<Filter>('all');
@@ -102,6 +103,7 @@ export default function Updates() {
 
   return (
     <LargeTitleScreen
+      back
       title="Updates"
       subtitle={unread > 0 ? `${unread} new` : 'You are all caught up.'}
       onEndReached={status === 'CanLoadMore' ? () => loadMore(20) : undefined}
@@ -138,7 +140,8 @@ export default function Updates() {
                     accessibilityRole="button"
                     onPress={() => {
                       if (!n.read) void markRead({ notificationId: n._id });
-                      if (n.bookingId) router.push({ pathname: '/tourist/booking/[bookingId]', params: { bookingId: n.bookingId } });
+                      if (n.chat) openConversation(n.chat);
+                      else if (n.bookingId) router.push({ pathname: '/tourist/booking/[bookingId]', params: { bookingId: n.bookingId } });
                     }}
                     className={cn(
                       'flex-row gap-3 rounded-field border p-4 data-[active=true]:scale-[0.98]',

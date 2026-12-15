@@ -36,10 +36,11 @@ export function destinationCoordinates(tenantSlug: string | undefined, { slug, l
 
 /** Places a ride can start or end. The town center (dispatch area) is listed once it exists. */
 export async function ridePlaces(ctx: QueryCtx, tenantId: Id<"tenants">): Promise<RidePlace[]> {
-  const [terminal, destinations, resorts, tenant, businesses] = await Promise.all([
+  const [terminal, destinations, resorts, restaurants, tenant, businesses] = await Promise.all([
     ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).first(),
     ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenantId)).take(100),
     ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(200),
+    ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).take(200),
     ctx.db.get("tenants", tenantId),
     ctx.db.query("rideCatalogPlaces").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(200),
   ]);
@@ -51,6 +52,8 @@ export async function ridePlaces(ctx: QueryCtx, tenantId: Id<"tenants">): Promis
     ...(tenant?.slug === "bolinao" ? [{ id: "landmark:public-market", name: "Bolinao Public Market", kind: "landmark" as const, location: { lat: 16.38831, lng: 119.89423 } }] : []),
     ...destinations.map((place) => ({ id: place.slug, name: place.name, kind: "landmark" as const, location: destinationCoordinates(tenant?.slug, place) })),
     ...resorts.map((place) => ({ id: `resort:${place._id}`, name: place.name, kind: "resort" as const, location: place.location })),
+    // Only listed restaurants whose owner or an admin set a pin: a ride's price needs a real point.
+    ...restaurants.filter((place) => place.location).map((place) => ({ id: `restaurant:${place._id}`, name: place.name, kind: "restaurant" as const, location: place.location })),
     ...businesses.map((place) => ({
       id: `place:${place._id}`, name: place.name, kind: place.category, location: place.location,
     })),

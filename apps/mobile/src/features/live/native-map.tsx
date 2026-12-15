@@ -36,7 +36,7 @@ export default function NativeMap({ points, height = 260 }: LiveMapProps) {
             <Box className="items-center" accessibilityLabel={point.label}>
               <Box style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: point.color, borderColor: colors.white, borderWidth: 2 }} />
               <Box className="rounded-full bg-white px-2 py-0.5">
-                <Text weight="bold" className="text-[10px]">{point.label}</Text>
+                <Text weight="bold" className="text-[11px]">{point.label}</Text>
               </Box>
             </Box>
           </Marker>

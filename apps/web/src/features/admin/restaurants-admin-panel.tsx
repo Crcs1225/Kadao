@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
+import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import { Search, UtensilsCrossed } from "lucide-react";
 import { useState } from "react";
@@ -12,6 +13,9 @@ import { Alert, Pill } from "@/components/ui/console-ui";
 import { DashboardHeading } from "@/components/ui/dashboard";
 import { Input } from "@/components/ui/input";
 
+import { MapPinForm } from "@/features/maps/map-pin-form";
+
+import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
 import { adminSearchInput } from "./admin-table";
 import { AddListingButton, ListingActions, ListingCard, OwnerFact, OwnerPill, OwnershipFilter, type Ownership } from "./listing-admin";
@@ -26,6 +30,8 @@ const LABEL = { pending: "Waiting for approval", approved: "Listed", suspended: 
 /** P2-12: approve, hide or reinstate restaurants. Check the business permit before approving. */
 export function RestaurantsAdminPanel() {
   const setStatus = useMutation(api.restaurants.setStatus);
+  const setLocation = useMutation(api.restaurants.adminSetLocation);
+  const [pinning, setPinning] = useState<{ _id: Id<"restaurants">; name: string; location: { lat: number; lng: number } | null } | null>(null);
   const { error, pending, run } = useAction();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [ownership, setOwnership] = useState<Ownership>("all");
@@ -73,7 +79,7 @@ export function RestaurantsAdminPanel() {
               key={r._id}
               title={r.name}
               badges={<><Pill tone={TONE[r.status]}>{LABEL[r.status]}</Pill><OwnerPill owner={r.owner} /></>}
-              meta={[r.cuisine, r.address, r.phone].filter(Boolean).join(" · ")}
+              meta={[r.cuisine, r.address, r.phone, r.location ? "Map pin set" : "No map pin"].filter(Boolean).join(" · ")}
               facts={[
                 { label: "Owner", value: <OwnerFact owner={r.owner} /> },
                 { label: "Paper", value: <RestaurantPaperCell key={`${r._id}-${r.permit?.expiresOn ?? ""}`} restaurantId={r._id} permit={r.permit} /> },
@@ -90,6 +96,7 @@ export function RestaurantsAdminPanel() {
                   <ListingActions kind="restaurant" id={r._id} name={r.name} owner={r.owner}
                     fields={{ name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, ...r.details }}
                     items={[
+                      { label: r.location ? "Move map pin" : "Set map pin", onSelect: () => setPinning({ _id: r._id, name: r.name, location: r.location }) },
                       ...(r.status === "approved" ? [
                         { label: "Public page", href: `/restaurants/${r._id}` },
                         { label: "Hide from tourists", onSelect: () => void run(() => setStatus({ restaurantId: r._id, status: "suspended" })) },
@@ -107,6 +114,14 @@ export function RestaurantsAdminPanel() {
         </ul>
         <AdminLoadMore status={pageStatus} loadMore={loadMore} label="restaurants" searching={Boolean(needle) || ownership !== "all"} automatic={false} />
       </Card>
+      {pinning ? (
+        <AdminDialog title={`Map pin of ${pinning.name}`} pending={false} onClose={() => setPinning(null)}>
+          <MapPinForm location={pinning.location} pinLabel={pinning.name}
+            save={(location) => setLocation({ restaurantId: pinning._id, location })}
+            help="Put the pin on the entrance. Set it only when you know the exact place: tourists book rides to it." />
+          <div className="mt-4 flex justify-end"><Button type="button" variant="outline" onClick={() => setPinning(null)}>Close</Button></div>
+        </AdminDialog>
+      ) : null}
     </div>
   );
 }

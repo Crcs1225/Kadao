@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
+import { stayHasEnded } from "./lib/stays";
 import { localDate } from "./lib/time";
 import { unansweredAfter } from "@kadao/core";
 
@@ -34,6 +35,10 @@ type Row = {
   /** The next step for the tourist, if any (pay, pay the deposit…). */
   action: string | null;
   href: string;
+  /** Finished and not rated yet: the rating form is on `href`. */
+  canRate: boolean;
+  /** Finished: where to book the same thing again (a web path, like `href`). */
+  again: string | null;
 };
 
 const manilaAt = (date: string, time = "12:00") => Date.parse(`${date}T${time}:00+08:00`);
@@ -59,12 +64,17 @@ async function rides(ctx: QueryCtx, touristId: Id<"profiles">, today: string): P
     const later = b.status === "accepted" && b.pickupAt !== undefined && localDate(b.pickupAt) > today;
     const s = later ? { label: "Driver confirmed", phase: "upcoming" as const, tone: "success" as const } : RIDE[b.status] ?? RIDE.offering!;
     const scheduled = b.dispatchScheduled && b.status === "offering";
+    const done = b.status === "completed";
+    const boat = b.pickupPlace?.startsWith("boat:") ?? false;
     out.push({
       key: `b:${b._id}`, type: b.kind === "tour" ? "tour" : "ride", title,
       detail: `${b.returnOf ? "Way back · " : ""}From ${b.pickup}`,
       at: b.pickupAt ?? b._creationTime, phase: s.phase, status: scheduled ? "Scheduled" : s.label, tone: s.tone,
       amount: b.quote.total, action: b.status === "pending_payment" ? b.quote.prepaid ? "Pay for the ride" : "Pay the booking fee" : null,
       href: b.status === "pending_payment" ? `/dashboard/checkout/${b._id}` : `/dashboard/bookings/${b._id}`,
+      canRate: done && b.driverId !== null && (await ctx.db.query("reviews").withIndex("by_bookingId", (q) => q.eq("bookingId", b._id)).first()) === null,
+      again: !done ? null : b.tourId ? `/dashboard/tours/${b.tourId}`
+        : b.destinationSlug ? `/dashboard/book?${new URLSearchParams({ ...(boat ? { vehicle: "boat" } : {}), to: b.destinationSlug })}` : "/dashboard/book",
     });
   }
   return out;
@@ -101,6 +111,8 @@ async function stays(ctx: QueryCtx, touristId: Id<"profiles">, today: string): P
       at: manilaAt(b.checkIn, "14:00"), phase: s.phase, status: s.label, tone: s.tone,
       amount: b.stayPrice?.total ?? b.stayQuote?.stayTotal ?? null, action: depositDue ? "Pay the deposit" : null,
       href: depositDue ? `/dashboard/checkout/stay/${b._id}` : "/dashboard/stays/requests",
+      canRate: stayHasEnded(b, today) && (await ctx.db.query("stayReviews").withIndex("by_stayId", (q) => q.eq("stayId", b._id)).first()) === null,
+      again: b.status === "confirmed" && ended ? `/dashboard/stays/${b.resortId}` : null,
     });
   }
   return out;
@@ -138,6 +150,7 @@ async function orders(ctx: QueryCtx, touristId: Id<"profiles">): Promise<Row[]> 
       at: manilaAt(o.date, o.time), phase: s.phase, status: s.label, tone: s.tone,
       amount: o.quote.total, action: o.status === "pending_payment" ? "Pay the order" : null,
       href: o.status === "pending_payment" ? `/dashboard/checkout/restaurant/${o._id}` : `/dashboard/restaurants/orders/${o._id}`,
+      canRate: false, again: o.status === "served" ? `/dashboard/restaurants/${o.restaurantId}` : null,
     });
   }
   return out;
@@ -159,6 +172,7 @@ async function events(ctx: QueryCtx, touristId: Id<"profiles">, today: string): 
       key: `e:${e._id}`, type: "event", title: `${e.occasion} · ${r?.name ?? "Restaurant"}`, detail: `${e.guests} guests`,
       at: manilaAt(e.date, e.time), phase: s.phase, status: s.label, tone: s.tone,
       amount: deposit > 0 ? deposit + (e.bookingFee ?? 0) : null, action: depositDue ? "Pay the deposit" : null, href: `/dashboard/restaurants/events/${e._id}`,
+      canRate: false, again: e.status === "accepted" && past ? `/dashboard/restaurants/${e.restaurantId}` : null,
     });
   }
   return out;
@@ -179,6 +193,8 @@ async function guideTours(ctx: QueryCtx, touristId: Id<"profiles">, today: strin
       key: `g:${g._id}`, type: "guide", title: `Guide: ${profile?.name ?? "Local guide"}`,
       detail: `${g.groupSize} ${g.groupSize === 1 ? "person" : "people"} · ${g.request.kind === "fullDay" ? "Full day" : `${g.request.hours} h`} · cash to the guide`,
       at: manilaAt(g.date, g.startTime), phase: s.phase, status: s.label, tone: s.tone, amount: g.quote.total, action: null, href: "/dashboard/guides",
+      canRate: g.status === "completed" && (await ctx.db.query("guideReviews").withIndex("by_guideBookingId", (q) => q.eq("guideBookingId", g._id)).first()) === null,
+      again: s.phase === "past" ? `/guides/${g.guideId}` : null,
     });
   }
   return out;

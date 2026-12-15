@@ -31,10 +31,10 @@ export function TextButton({ title, icon, tone = 'primary', disabled, onPress }:
   );
 }
 
-type SearchProps = { placeholder: string; value: string; onChangeText: (text: string) => void; ref?: Ref<ComponentRef<typeof TextInput>> };
+type SearchProps = { placeholder: string; value: string; onChangeText: (text: string) => void; onSubmit?: () => void; ref?: Ref<ComponentRef<typeof TextInput>> };
 
 /** The search box of every list: white on the page, with a button to clear it. */
-export function SearchBar({ placeholder, value, onChangeText, ref }: SearchProps) {
+export function SearchBar({ placeholder, value, onChangeText, onSubmit, ref }: SearchProps) {
   const t = useT();
   const [focused, setFocused] = useState(false);
   return (
@@ -49,6 +49,7 @@ export function SearchBar({ placeholder, value, onChangeText, ref }: SearchProps
         onChangeText={onChangeText}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
+        onSubmitEditing={onSubmit}
         autoCorrect={false}
         returnKeyType="search"
         maxLength={80}
@@ -165,7 +166,7 @@ export function DayPicker({ days, value, onChange, note }: { days: string[]; val
             className={cn('min-h-20 w-16 items-center justify-center rounded-2xl border active:opacity-80', selected ? 'border-primary bg-primary' : 'border-line bg-white', off !== null && 'opacity-50')}>
             <Text weight="semibold" className={cn('text-xs', selected ? 'text-white' : 'text-muted')}>{WEEKDAY.format(date)}</Text>
             <Text weight="extrabold" className={cn('text-xl', selected && 'text-white')}>{date.getUTCDate()}</Text>
-            <Text className={cn('text-[10px]', selected ? 'text-white' : 'text-muted')}>{off ?? MONTH.format(date)}</Text>
+            <Text className={cn('text-[11px]', selected ? 'text-white' : 'text-muted')}>{off ?? MONTH.format(date)}</Text>
           </Pressable>
         );
       })}

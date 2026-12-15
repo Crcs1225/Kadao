@@ -19,6 +19,10 @@ export function mobileRoute(webHref: string): Href | null {
   if (webHref.startsWith('/dashboard/stays')) return '/tourist/resorts';
   if ((id = m(/^\/dashboard\/checkout\/([^/?#]+)$/))) return { pathname: '/tourist/checkout/[bookingId]', params: { bookingId: id } };
   if ((id = m(/^\/dashboard\/bookings\/([^/?#]+)$/))) return { pathname: '/tourist/booking/[bookingId]', params: { bookingId: id } };
+  if (/^\/dashboard\/book(?:\?|$)/.test(webHref)) {
+    const to = m(/[?&]to=([^&]+)/);
+    return to ? { pathname: '/tourist/book-ride', params: { to: decodeURIComponent(to), ...(/[?&]vehicle=boat(?:&|$)/.test(webHref) ? { vehicle: 'boat' } : {}) } } : '/tourist/book-ride';
+  }
   if ((id = m(/^\/dashboard\/tours\/([^/?#]+)$/))) return { pathname: '/tourist/tours/[tourId]', params: { tourId: id } };
   return null;
 }

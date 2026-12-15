@@ -29,6 +29,31 @@ describe("all my bookings in one list", () => {
     await expect(other.query(api.myBookings.list, { type: "all", today: localDate(Date.now()) })).rejects.toThrow();
   });
 
+  it("offers to rate a finished ride once, and to book it again; a cancelled one offers neither", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver01 = await signInAs(t, "driver01");
+    const me = (await tourist.query(api.me.profile, {}))!;
+    const driverProfile = (await driver01.query(api.me.profile, {}))!;
+    const { done, cancelled } = await t.run(async (ctx) => {
+      const driver = (await ctx.db.query("drivers").collect()).find((d) => d.profileId === driverProfile._id)!;
+      const terminal = (await ctx.db.query("terminals").first())!;
+      const base = {
+        tenantId: driver.tenantId, touristId: me._id, terminalId: terminal._id, kind: "ride" as const, pickup: "Terminal", destinationSlug: "patar", tourId: null, driverId: driver._id,
+        quote: { fare: 10000, bookingFee: 500, deposit: 0, total: 10500, driverShare: 10000, platformShare: 500, fareTableVersion: 1, settingsVersion: 1 },
+      };
+      return {
+        done: await ctx.db.insert("bookings", { ...base, status: "completed", tripCode: "DONE" }),
+        cancelled: await ctx.db.insert("bookings", { ...base, status: "cancelled", tripCode: "GONE" }),
+      };
+    });
+    const row = async (id: string) => (await tourist.query(api.myBookings.list, { type: "ride", today: localDate(Date.now()) })).rows.find((r) => r.key === `b:${id}`)!;
+    expect(await row(done)).toMatchObject({ phase: "past", canRate: true, again: "/dashboard/book?to=patar" });
+    expect(await row(cancelled)).toMatchObject({ phase: "closed", canRate: false, again: null });
+    await tourist.mutation(api.reviews.create, { bookingId: done, rating: 5, comment: "" });
+    expect(await row(done)).toMatchObject({ canRate: false, again: "/dashboard/book?to=patar" });
+  });
+
   it("the demo showcase gives the tourist one booking of each kind, wallet history, favorites and a full profile", async () => {
     const t = await seededBackend();
     await t.run((ctx) => seedTouristShowcase(ctx));

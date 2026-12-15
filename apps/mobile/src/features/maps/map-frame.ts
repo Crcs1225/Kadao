@@ -5,6 +5,8 @@ export const MAP_STYLE = process.env.EXPO_PUBLIC_MAP_STYLE_URL || MAP_STYLE_URL;
 export const BOLINAO: [number, number] = [119.848, 16.365];
 export const MAP_PADDING = { top: 56, right: 40, bottom: 36, left: 40 };
 export const MAX_ZOOM = 17;
+/** Room kept under a chosen pin, for the card that opens over the map. */
+export const CARD_SPACE = 200;
 
 /**
  * [west, south, east, north] around the points, with a margin: close points end at street level instead of

@@ -86,6 +86,8 @@ async function card(ctx: QueryCtx, g: Doc<"guides">) {
   return {
     _id: g._id,
     name: p?.name ?? "Guide",
+    /** The guide's own profile photo (Explore, 2026-12-15); null shows their initials. */
+    photoUrl: p.photoId ? await ctx.storage.getUrl(p.photoId) : null,
     bio: g.bio,
     specialties: g.specialties,
     rating: g.rating,

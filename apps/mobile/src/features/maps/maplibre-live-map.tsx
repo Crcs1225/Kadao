@@ -1,5 +1,5 @@
 import { Camera, GeoJSONSource, Layer, Map as MapLibre, Marker, type CameraBoundsStop, type CameraCenterStop, type CameraRef, type CameraStop } from '@maplibre/maplibre-react-native';
-import { Flag, MapPin as PickupIcon, UserRound } from 'lucide-react-native';
+import { Flag, Hotel, MapPin as PickupIcon, UserRound, UtensilsCrossed } from 'lucide-react-native';
 import { colors } from '@kadao/ui';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -8,7 +8,7 @@ import { Pressable, Box } from '@/components/ui/gluestack';
 import { Text } from '@/components/ui';
 import { useT } from '@/lib/i18n';
 
-import { BOLINAO, boundsKey, frameBounds, MAP_PADDING, MAP_STYLE, MAX_ZOOM } from './map-frame';
+import { BOLINAO, boundsKey, CARD_SPACE, frameBounds, MAP_PADDING, MAP_STYLE, MAX_ZOOM } from './map-frame';
 import type { LiveMapProps, MapPin } from './map-pin';
 
 /** The view that shows every pin: centered on one, or framing several. */
@@ -26,7 +26,7 @@ function frame(pins: MapPin[], fitAll: boolean): CameraCenterStop | CameraBounds
  * appears or goes (with `fitAll`, whenever one moves); then follows `follow` until the person moves the map.
  * Pins still show if the map itself cannot be loaded.
  */
-export default function MapLibreLiveMap({ pins, direction, follow, fitAll = false, height = 256 }: LiveMapProps) {
+export default function MapLibreLiveMap({ pins, direction, follow, fitAll = false, height = 256, fill, onPinPress, selectedId }: LiveMapProps) {
   const t = useT();
   const camera = useRef<CameraRef>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -53,9 +53,18 @@ export default function MapLibreLiveMap({ pins, direction, follow, fitAll = fals
     }
   }, [state, pins, frameKey, fitAll, following, lat, lng]);
 
+  // A chosen pin moves clear of its card.
+  const chosen = pins.find((pin) => pin.id === selectedId);
+  const chosenLat = chosen?.lat;
+  const chosenLng = chosen?.lng;
+  useEffect(() => {
+    if (chosenLat === undefined || chosenLng === undefined) return;
+    try { void camera.current?.setStop({ center: [chosenLng, chosenLat], padding: { top: 0, right: 0, bottom: CARD_SPACE, left: 0 }, duration: 350, easing: 'ease' }).catch(() => undefined); } catch { /* the map is closing */ }
+  }, [chosenLat, chosenLng]);
+
   return (
-    <Box className="gap-1">
-      <Box style={{ height }} className="overflow-hidden rounded-2xl bg-primary-soft" accessibilityLabel={t('Map showing {places}', { places: pins.map((p) => p.title).join(', ') || 'Bolinao' })}>
+    <Box className={fill ? undefined : 'gap-1'}>
+      <Box style={{ height }} className={fill ? 'bg-primary-soft' : 'overflow-hidden rounded-2xl bg-primary-soft'} accessibilityLabel={t('Map showing {places}', { places: pins.map((p) => p.title).join(', ') || 'Bolinao' })}>
         <MapLibre
           style={StyleSheet.absoluteFill}
           mapStyle={MAP_STYLE}
@@ -75,11 +84,12 @@ export default function MapLibreLiveMap({ pins, direction, follow, fitAll = fals
           ) : null}
           {pins.map((pin) => {
             const Symbol = pin.symbol && markerIcons[pin.symbol];
+            const selected = pin.id === selectedId;
             return (
-            <Marker key={pin.id} id={pin.id} lngLat={[pin.lng, pin.lat]} anchor="bottom">
-              <Box style={styles.pin} accessibilityLabel={pin.title}>
-                <Box style={styles.label}><Text weight="bold" className="text-[11px]" numberOfLines={1}>{pin.title}</Text></Box>
-                <Box style={[styles.dot, Symbol && styles.symbol, { backgroundColor: pin.color }]}>
+            <Marker key={pin.id} id={pin.id} lngLat={[pin.lng, pin.lat]} anchor="bottom" onPress={onPinPress ? () => onPinPress(pin.id) : undefined}>
+              <Box style={styles.pin} accessible={!!onPinPress} accessibilityRole={onPinPress ? 'button' : undefined} accessibilityState={onPinPress ? { selected } : undefined} accessibilityLabel={pin.title}>
+                {!onPinPress || selected ? <Box style={styles.label}><Text weight="bold" className="text-[11px]" numberOfLines={1}>{pin.title}</Text></Box> : null}
+                <Box style={[styles.dot, Symbol && styles.symbol, selected && styles.selected, { backgroundColor: pin.color }]}>
                   {Symbol ? <Symbol size={16} color={colors.white} /> : null}
                 </Box>
               </Box>
@@ -94,16 +104,17 @@ export default function MapLibreLiveMap({ pins, direction, follow, fitAll = fals
         ) : null}
       </Box>
       {state === 'failed' ? <Text className="text-xs text-muted">{t('The map could not be loaded. Positions still update.')}</Text> : null}
-      <Text className="text-right text-[10px] text-muted">OpenFreeMap © OpenMapTiles · Data from OpenStreetMap</Text>
+      <Text className={fill ? 'absolute bottom-1 right-2 text-[11px] text-muted' : 'text-right text-[11px] text-muted'}>OpenFreeMap © OpenMapTiles · Data from OpenStreetMap</Text>
     </Box>
   );
 }
 
-const markerIcons = { person: UserRound, pickup: PickupIcon, destination: Flag, you: UserRound };
+const markerIcons = { person: UserRound, pickup: PickupIcon, destination: Flag, you: UserRound, place: PickupIcon, stay: Hotel, food: UtensilsCrossed };
 
 const styles = StyleSheet.create({
   pin: { alignItems: 'center' },
   label: { maxWidth: 140, borderRadius: 10, backgroundColor: colors.white, paddingHorizontal: 8, paddingVertical: 2, marginBottom: 2 },
   symbol: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  selected: { width: 44, height: 44, borderRadius: 22 },
   dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 3, borderColor: colors.white },
 });
