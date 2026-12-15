@@ -129,12 +129,11 @@ export function WeatherCard({ lat, lng, town }: { lat: number; lng: number; town
       {open && days.length ? (
         <Box className="flex-row px-2 pb-3">
           {days.map((d) => {
-            // "Ngayong araw" is too wide for a seventh of the screen.
-            const name = d.date === today ? t('Today').replace('Ngayong araw', 'Ngayon') : t(weekday(d.date));
+            const name = d.date === today ? t('Today') : t(weekday(d.date));
             return (
               <Box key={d.date} accessible className="min-w-0 flex-1 items-center gap-1 py-1"
                 accessibilityLabel={`${name}, ${t(skyLabel(d.code, true))}, ${t('high {high}°, low {low}°, {rain}% chance of rain', { high: d.high, low: d.low, rain: d.rain })}`}>
-                <Text weight={d.date === today ? 'bold' : 'regular'} numberOfLines={1} className="text-[11px] text-ink">{name}</Text>
+                <Text weight={d.date === today ? 'bold' : 'regular'} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} className="text-[11px] text-ink">{name}</Text>
                 <Icon as={glyph(d.code, true)} size="md" className="text-primary" />
                 <Text weight="bold" className="text-sm">{`${d.high}°`}</Text>
                 <Text className="text-xs text-muted">{`${d.low}°`}</Text>
