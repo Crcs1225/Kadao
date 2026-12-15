@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
+import { SetupSteps } from "./setup-steps";
 import { useAction } from "./use-action";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ export function RideRatesPanel() {
   const canEdit = profile?.activeRole === "super_admin";
   return (
     <div className="space-y-6">
+      <SetupSteps here="rates" />
       {canEdit ? <RateEditor key={current.version} version={current.version} card={current.card} /> : <RateSummary version={current.version} card={current.card} />}
       {canEdit ? <RateVersions /> : null}
     </div>
@@ -34,7 +36,7 @@ export function RideRatesPanel() {
 
 function RateSummary({ version, card }: { version: number; card: RateCard }) {
   return (
-    <Section variant="admin" title={`Ride rates${version ? ` · version ${version}` : " · starting prices"}`}>
+    <Section variant="admin" title={version ? `Ride rates · version ${version}, in use` : "Ride rates · suggested prices, not published yet"}>
       <p className="mb-4 text-sm text-muted">Only the Super Admin changes these. Book at least {card.minLeadMinutes} minutes ahead, up to {card.bookAheadDays} days; road distance = straight line × {card.roadFactor}.</p>
       <div className="grid gap-4 lg:grid-cols-3">
         {VEHICLE_TYPES.map((type) => {
@@ -75,12 +77,15 @@ function RateEditor({ version, card: initial }: { version: number; card: RateCar
   const [done, setDone] = useState<string | null>(null);
   const problems = rateCardProblems(card);
   const changed = JSON.stringify(card) !== JSON.stringify(initial);
+  // The suggested prices can be published as they are: until a first version exists, no ride can be booked.
+  const ready = (changed || version === 0) && problems.length === 0;
   const setVehicle = (type: LandVehicle, patch: Partial<VehicleRates>) =>
     setCard((c) => ({ ...c, vehicles: { ...c.vehicles, [type]: { ...c.vehicles[type], ...patch } } }));
   const num = (value: string) => (value === "" ? Number.NaN : Number(value));
 
   return (
-    <Section variant="admin" title={`Ride rates${version ? ` · version ${version}` : " · starting prices"}`}>
+    <Section variant="admin" title={version ? `Ride rates · version ${version}, in use` : "Ride rates · suggested prices, not published yet"}>
+      {version ? null : <p role="status" className="mb-4 rounded-input bg-warning-soft p-3 text-sm text-ink"><strong>Tourists cannot book rides yet.</strong> Check the prices below, change what you need, then press “Publish these rates” at the bottom.</p>}
       <p className="mb-4 text-sm text-muted">Kadao&apos;s own prices for private rides. Publishing makes a new version: new bookings use it at once, booked rides keep their price. Every version is in the activity log.</p>
       <form className="space-y-6" onSubmit={(e) => {
         e.preventDefault();
@@ -126,7 +131,7 @@ function RateEditor({ version, card: initial }: { version: number; card: RateCar
         {error ? <Alert>{error}</Alert> : null}
         {done ? <p role="status" className="text-sm font-semibold text-success">{done}</p> : null}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={pending || !changed || problems.length > 0}>{pending ? "Publishing…" : "Publish new rates"}</Button>
+          <Button type="submit" disabled={pending || !ready}>{pending ? "Publishing…" : version ? "Publish new rates" : "Publish these rates"}</Button>
           <Button type="button" variant="outline" disabled={pending || !changed} onClick={() => setCard(initial)}>Undo changes</Button>
         </div>
       </form>
