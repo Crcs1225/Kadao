@@ -10,6 +10,11 @@
 
 @source '../../../packages/ui';
 
+/* Phones: without this, 1rem is 14px there and the whole app is drawn at 87.5% of its design size. */
+:root {
+  font-size: 16px;
+}
+
 /* Plus Jakarta Sans: on native each weight is its own font family. Use via <Text weight="…">. */
 @theme {
   --font-sans: 'PlusJakartaSans_400Regular';

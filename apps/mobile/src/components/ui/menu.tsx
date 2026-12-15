@@ -35,7 +35,7 @@ export function RoundButton({ Icon, label, count = 0, onPress }: { Icon: LucideI
       <Icon size={20} color={colors.ink} />
       {count > 0 ? (
         <Box className="absolute -right-1 -top-1 min-w-5 items-center rounded-full border-2 border-white bg-primary px-1">
-          <Text weight="bold" className="text-[10px] text-white">{count > 99 ? '99+' : count}</Text>
+          <Text weight="bold" className="text-[11px] text-white">{count > 99 ? '99+' : count}</Text>
         </Box>
       ) : null}
     </Pressable>

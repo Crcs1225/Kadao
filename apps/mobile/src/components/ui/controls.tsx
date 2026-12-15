@@ -141,7 +141,7 @@ export function Badge({ label, tone = 'primary', icon }: { label: string; tone?:
   return (
     <GBadge className={cn('px-2.5', t.box)}>
       {icon}
-      <GBadgeText className={cn('text-[10px] uppercase tracking-wider', t.text)}>{label}</GBadgeText>
+      <GBadgeText className={cn('text-[11px] uppercase tracking-wider', t.text)}>{label}</GBadgeText>
     </GBadge>
   );
 }

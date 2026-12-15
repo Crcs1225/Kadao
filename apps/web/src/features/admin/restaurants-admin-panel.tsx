@@ -119,6 +119,7 @@ export function RestaurantsAdminPanel() {
           <MapPinForm location={pinning.location} pinLabel={pinning.name}
             save={(location) => setLocation({ restaurantId: pinning._id, location })}
             help="Put the pin on the entrance. Set it only when you know the exact place: tourists book rides to it." />
+          <div className="mt-4 flex justify-end"><Button type="button" variant="outline" onClick={() => setPinning(null)}>Close</Button></div>
         </AdminDialog>
       ) : null}
     </div>

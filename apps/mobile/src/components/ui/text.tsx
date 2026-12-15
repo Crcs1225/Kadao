@@ -19,5 +19,5 @@ export function Text({ weight = 'regular', className, style, ...props }: TextPro
 
 /** Uppercase UI label (design system: 600–700, tracking-wider). */
 export function Label({ className, ...props }: TextProps & { className?: string }) {
-  return <Text weight="bold" {...props} className={cn('text-[10px] uppercase tracking-wider text-muted', className)} />;
+  return <Text weight="bold" {...props} className={cn('text-[11px] uppercase tracking-wider text-muted', className)} />;
 }

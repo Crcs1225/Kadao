@@ -48,7 +48,7 @@ export function ResortBusinessScreen() {
             {biz.takings.byDay.map((b: { date: string; amount: number }) => (
               <Box key={b.date} className="flex-1 items-center gap-1">
                 <Box className="w-full rounded-t-md bg-primary" style={{ height: Math.max(4, (b.amount / max) * 88), opacity: b.amount ? 1 : 0.25 }} />
-                <Text className="text-[9px] text-faint">{b.date.slice(8)}</Text>
+                <Text className="text-[11px] text-faint">{b.date.slice(8)}</Text>
               </Box>
             ))}
           </Box>
