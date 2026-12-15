@@ -18,7 +18,7 @@ Repository Actions secrets:
 - `CONVEX_DEPLOY_KEY`: a deploy key for the production Convex deployment.
 - `CONVEX_DEV_DEPLOY_KEY`: the **dev** deployment's key (starts with `dev:`). Pushes to `sandbox` deploy it (staging, see [git workflow](../guidelines/git-workflow.md)).
 
-A pull request from `sandbox` into `main` is first built and uploaded to `https://release-preview--kadaoapp.netlify.app`, and checked there. Do not merge it while **Release preview on Netlify** is red. After the merge, CI deploys production Convex, then builds and publishes the same commit. Both use the environment variables of the Netlify project.
+A pull request from `sandbox` into `main` is first built and uploaded to `https://release-preview--kadaoapp.netlify.app`, and checked there. Do not merge it while **Release preview on Netlify** is red. After the merge, CI deploys production Convex, then builds and publishes the same commit. Both use the public settings in `apps/web/netlify.toml`; secrets such as `CLERK_SECRET_KEY` stay in the Netlify project and are read when the site runs. The preview therefore works with **production** data.
 
 To retry a production release, rerun the workflow for the current commit on `main`.
 

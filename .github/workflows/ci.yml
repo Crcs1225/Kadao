@@ -126,7 +126,10 @@ jobs:
       - name: Build
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-        run: netlify build --context deploy-preview --filter @kadao/web
+        run: netlify build --context production --filter @kadao/web
+
+      - name: The build has its real settings
+        run: node scripts/check-netlify-build.mjs
 
       - name: Upload to the preview address
         env:
@@ -265,6 +268,7 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
         run: |
           netlify build --context production --filter @kadao/web
+          node scripts/check-netlify-build.mjs
           netlify deploy --prod --no-build --filter @kadao/web
 
       - name: Verify published release
