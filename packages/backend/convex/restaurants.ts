@@ -1,5 +1,5 @@
 import { attachOwnedUpload } from "./media";
-import { DEFAULT_FULFILLMENT, formatOpeningHours, MENU_CATEGORIES, openingHoursValid, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, restaurantPaperValid, serviceSettingsProblems, isTrusted } from "@kadao/core";
+import { DEFAULT_FULFILLMENT, formatOpeningHours, inServiceArea, MENU_CATEGORIES, openingHoursValid, menuItemOrderable, menuItemProblems, offeredFulfillment, restaurantListable, restaurantPaperValid, serviceSettingsProblems, isTrusted } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -131,7 +131,7 @@ export const list = query({
       if (needle && ![r.name, r.cuisine, r.description, r.address, ...categories].some((s) => s.toLowerCase().includes(needle))) return null;
       return {
         _id: r._id, name: r.name, cuisine: r.cuisine, description: r.description, address: r.address, openingHours: r.openingHours,
-        photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...services,
+        location: r.location ?? null, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...services,
         dishes: items.filter((i) => i.available).length, priceRange: priceRange(items), categories,
       };
     }));
@@ -200,7 +200,7 @@ export const mine = query({
     return {
       restaurant: {
         _id: r._id, name: r.name, description: r.description, cuisine: r.cuisine, address: r.address, openingHours: r.openingHours,
-        phone: r.phone, status: r.status, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
+        location: r.location ?? null, phone: r.phone, status: r.status, photoUrl: await photoUrl(ctx, r.photoId, r.demoPhoto), ...restaurantServices(r),
       },
       menu: await presentItems(ctx, r, await itemsOf(ctx, r._id)),
       riders: await Promise.all((await ridersOf(ctx, r._id)).map((x) => presentRider(ctx, x))),
@@ -271,6 +271,24 @@ export const updateProfile = mutation({
     const profile = cleanProfile(args);
     // Once weekly hours are set, the shown text always follows them.
     await ctx.db.patch("restaurants", restaurant._id, restaurant.hours ? { ...profile, openingHours: formatOpeningHours(restaurant.hours) } : profile);
+    return null;
+  },
+});
+
+const pinArg = v.union(v.object({ lat: v.number(), lng: v.number() }), v.null());
+
+async function savePin(ctx: MutationCtx, id: Id<"restaurants">, location: { lat: number; lng: number } | null) {
+  if (location && !inServiceArea(location.lat, location.lng)) throw new ConvexError({ code: "invalid_restaurant_location" });
+  await ctx.db.patch("restaurants", id, { location: location ?? undefined });
+}
+
+/** The owner's map pin: the restaurant shows on the Explore map and can be picked as a ride's drop-off. Null removes it. */
+export const setLocation = mutation({
+  args: { location: pinArg },
+  returns: v.null(),
+  handler: async (ctx, { location }) => {
+    const { restaurant } = await ownRestaurant(ctx);
+    await savePin(ctx, restaurant._id, location);
     return null;
   },
 });
@@ -388,7 +406,7 @@ export const removeMenuItem = mutation({
 async function adminRestaurantRow(ctx: QueryCtx, r: Doc<"restaurants">) {
   const ownerProfile = r.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
   return {
-    _id: r._id, name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, status: r.status, ...restaurantServices(r),
+    _id: r._id, name: r.name, cuisine: r.cuisine, address: r.address, phone: r.phone, status: r.status, location: r.location ?? null, ...restaurantServices(r),
     permit: r.permit ?? null,
     /** What the super admin edits (listingAdmin.save). */
     details: {
@@ -433,6 +451,20 @@ export const adminPage = query({
     const needle = search?.trim().toLowerCase().slice(0, 160);
     return { ...result, page: rows.filter((r) => (!ownership || (ownership === "free") === (r.owner === null))
       && (!needle || [r.name, r.cuisine, r.address, r.owner?.name, r.owner?.username].some((value) => value?.toLowerCase().includes(needle)))) };
+  },
+});
+
+/** Staff set the map pin too, also for a free listing that has no owner. Logged in the activity log. */
+export const adminSetLocation = mutation({
+  args: { restaurantId: v.id("restaurants"), location: pinArg },
+  returns: v.null(),
+  handler: async (ctx, { restaurantId, location }) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const r = await ctx.db.get("restaurants", restaurantId);
+    requireInTown(r, me, "restaurant_not_found");
+    await savePin(ctx, r._id, location);
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "restaurant.set_location", entity: "restaurants", entityId: r._id, detail: location ? `${location.lat}, ${location.lng}` : "removed" });
+    return null;
   },
 });
 

@@ -38,6 +38,7 @@ const ACTION_LABELS: Record<string, string> = {
   "refund.sent": "Cash-out sent",
   "refund.rejected": "Cash-out declined",
   "restaurant.set_status": "Restaurant status changed",
+  "restaurant.set_location": "Restaurant map pin changed",
 };
 
 const filters = {

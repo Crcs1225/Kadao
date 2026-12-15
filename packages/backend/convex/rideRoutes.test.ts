@@ -35,6 +35,43 @@ it("publishes an owner's resort pin to the ride catalog and supports clearing it
   expect((await listPlaces()).find((place) => place.id === `resort:${resort._id}`)?.location).toBeUndefined();
 });
 
+it("lets an owner or an admin pin a restaurant, which then shows on the map and can be ridden to", async () => {
+  const t = await seededBackend();
+  const owner = await signInAs(t, "restaurant");
+  const admin = await signInAs(t, "admin");
+  const tourist = await signInAs(t, "tourist");
+  const tenantSlug = "bolinao";
+  const location = { lat: 16.3868, lng: 119.8911 };
+  const { restaurant } = (await owner.query(api.restaurants.mine, {}))!;
+  const id = `restaurant:${restaurant._id}`;
+  const ridePlace = async () => (await tourist.query(api.catalog.ridePlacesForTenant, { tenantSlug })).find((place) => place.id === id);
+  const listed = async () => (await tourist.query(api.restaurants.list, { tenantSlug, paginationOpts: { numItems: 24, cursor: null } })).page.find((r) => r._id === restaurant._id);
+
+  // No pin yet: still listed, never placed by its address.
+  expect((await listed())?.location).toBeNull();
+  expect(await ridePlace()).toBeUndefined();
+
+  await expect(tourist.mutation(api.restaurants.setLocation, { location })).rejects.toThrow("forbidden");
+  await expect(owner.mutation(api.restaurants.adminSetLocation, { restaurantId: restaurant._id, location })).rejects.toThrow("forbidden");
+  // Latitude and longitude the wrong way round.
+  await expect(owner.mutation(api.restaurants.setLocation, { location: { lat: location.lng, lng: location.lat } })).rejects.toThrow("invalid_restaurant_location");
+
+  await owner.mutation(api.restaurants.setLocation, { location });
+  expect((await listed())?.location).toEqual(location);
+  expect(await ridePlace()).toMatchObject({ name: restaurant.name, kind: "restaurant", location });
+  expect(await tourist.query(api.rideRates.quote, { tenantSlug, vehicle: "tricycle", tripType: "one_way", from: "patar", to: id })).toMatchObject({ fare: expect.any(Number) });
+
+  const moved = { lat: 16.387, lng: 119.892 };
+  await admin.mutation(api.restaurants.adminSetLocation, { restaurantId: restaurant._id, location: moved });
+  expect((await owner.query(api.restaurants.mine, {}))!.restaurant.location).toEqual(moved);
+  // Hidden from tourists: no rides to it either.
+  await admin.mutation(api.restaurants.setStatus, { restaurantId: restaurant._id, status: "suspended" });
+  expect(await ridePlace()).toBeUndefined();
+  await admin.mutation(api.restaurants.setStatus, { restaurantId: restaurant._id, status: "approved" });
+  await owner.mutation(api.restaurants.setLocation, { location: null });
+  expect(await ridePlace()).toBeUndefined();
+});
+
 it("lets an admin add a local business that tourists can book a ride to", async () => {
   const t = await seededBackend();
   const admin = await signInAs(t, "admin");

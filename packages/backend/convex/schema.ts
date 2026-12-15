@@ -856,6 +856,8 @@ export default defineSchema({
     description: v.string(),
     cuisine: v.string(),
     address: v.string(),
+    /** Map pin, set by the owner or an admin, never guessed from the address. Missing = not on the map, no rides to it. */
+    location: v.optional(v.object({ lat: v.number(), lng: v.number() })),
     openingHours: v.string(),
     /** Weekly hours pre-orders must fall in (Manila time). Missing = not set yet: any time is accepted. */
     hours: v.optional(v.object({ open: v.string(), close: v.string(), closedDays: v.array(v.number()) })),
