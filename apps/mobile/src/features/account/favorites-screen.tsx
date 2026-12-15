@@ -11,6 +11,7 @@ import { Heart } from 'lucide-react-native';
 import { Box, Pressable as GPressable } from '@/components/ui/gluestack';
 import { Avatar, Card, EmptyState, Header, Icon, ListSkeleton, PhotoViewer, RatingPill, Screen, Text, useNotify } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
+import { imageUri } from '@/lib/photos';
 import { mobileRoute } from '@/lib/routes';
 
 const KIND = { stay: 'Stays', restaurant: 'Restaurants', dish: 'Dishes', tour: 'Tours', guide: 'Guides' } as const;
@@ -45,9 +46,12 @@ export function FavoritesScreen() {
                 return (
                   <Card key={`${i.kind}:${i.targetId}`} index={n} onPress={to ? () => router.push(to) : undefined} className="flex-row items-center gap-3 p-4">
                     {i.image ? (
-                      <PhotoViewer images={[{ url: i.image, alt: i.title }]}>
-                        <Image source={{ uri: i.image }} style={{ width: 60, height: 60, borderRadius: 16 }} contentFit="cover" />
-                      </PhotoViewer>
+                      // The viewer fills its parent, so it needs a box of the photo's size.
+                      <Box style={{ width: 60, height: 60 }}>
+                        <PhotoViewer images={[{ url: imageUri(i.image) ?? i.image, alt: i.title }]}>
+                          <Image source={{ uri: imageUri(i.image) ?? i.image }} style={{ width: 60, height: 60, borderRadius: 16 }} contentFit="cover" />
+                        </PhotoViewer>
+                      </Box>
                     ) : (
                       <Box className="h-[60px] w-[60px] items-center justify-center rounded-input bg-pink">
                         <Icon as={Heart} size="lg" className="text-ink" />
