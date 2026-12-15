@@ -1,6 +1,6 @@
 import { api } from '@kadao/backend/api';
 import { colors, gradients } from '@kadao/ui';
-import { usePaginatedQuery, useQuery } from 'convex/react';
+import { useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, type Href } from 'expo-router';
@@ -10,7 +10,6 @@ import {
   Bike,
   ChevronRight,
   ClipboardList,
-  History,
   Hotel,
   MapPin,
   Music,
@@ -19,26 +18,22 @@ import {
   Search,
   UserCheck,
   UtensilsCrossed,
-  X,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, useWindowDimensions } from 'react-native';
+import { useMemo } from 'react';
+import { useWindowDimensions } from 'react-native';
 import Animated, {
   Extrapolation,
-  FadeInDown,
-  FadeOut,
   interpolate,
   LinearTransition,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
-  ZoomIn,
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip, EmptyState, enterStep, GlassCard, MotionView, ProgressRing, RatingPill, SectionHeader, Text, TextButton } from '@/components/ui';
+import { enterStep, GlassCard, MotionView, ProgressRing, RatingPill, SectionHeader, Text, TextButton } from '@/components/ui';
 import { BookingRow } from '@/features/account/booking-row';
 import { GettingStarted } from '@/features/home/getting-started';
 import { SafetyButton } from '@/features/safety/safety-button';
@@ -55,9 +50,6 @@ import {
   Card,
   HStack,
   Icon as GIcon,
-  Input,
-  InputField,
-  InputSlot,
   Pressable,
   Skeleton,
   VStack,
@@ -91,7 +83,7 @@ const WEB = (process.env.EXPO_PUBLIC_WEB_URL?.trim() || 'https://kadao.app').rep
 const openSpot = (slug: string) => router.push({ pathname: '/tourist/spots/[slug]', params: { slug } });
 
 /**
- * Tourist home: greeting, a search that answers in place, today's weather, the next booking, featured spots,
+ * Tourist home: greeting, the way to search (in Explore), today's weather, the next booking, featured spots,
  * shortcuts to each open service, the trip plan, popular places and a ride.
  */
 export function TouristHomeScreen() {
@@ -102,11 +94,9 @@ export function TouristHomeScreen() {
   const on = (service: Service) => launch != null && (launch.services as Partial<Record<Service, boolean>>)[service] !== false;
   const rides = on('rides') && launch?.settingsReady === true && (launch.faresReady || launch.demoPaymentsAvailable);
   const spots = useQuery(api.catalog.spots, { tenantSlug });
-  const tours = useQuery(api.catalog.tours, rides ? { tenantSlug, onDate } : 'skip');
   const bookings = useQuery(api.myBookings.list, { type: 'all', today: onDate });
   const activeRide = bookings?.rows.find((row) => row.phase === 'active' && (row.type === 'ride' || row.type === 'tour'));
   const next = activeRide ?? bookings?.rows.find((b) => b.phase === 'active') ?? bookings?.rows.find((b) => b.phase === 'upcoming');
-  const [query, setQuery] = useState('');
   const insets = useSafeAreaInsets();
   const firstName = profile?.name.split(' ')[0] ?? '';
   // The town comes from the tenant, so Home reads right in every town Kadao opens in.
@@ -117,7 +107,6 @@ export function TouristHomeScreen() {
     () => (spots?.length ? { lat: spots.reduce((t, s) => t + s.lat, 0) / spots.length, lng: spots.reduce((t, s) => t + s.lng, 0) / spots.length } : null),
     [spots],
   );
-  const q = query.trim();
 
   // The greeting fades and lifts as the page scrolls; the search bar stays pinned.
   const scrollY = useSharedValue(0);
@@ -170,182 +159,119 @@ export function TouristHomeScreen() {
           className="bg-cream px-6 pb-3 pt-4"
           style={[{ shadowColor: colors.ink, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }, barStyle]}>
           <HStack className="items-center gap-2">
-            <Input className="flex-1">
-              <InputSlot>
-                <GIcon as={Search} size="lg" className="text-faint" />
-              </InputSlot>
-              <InputField
-                value={query}
-                onChangeText={setQuery}
-                placeholder={t('Search places, tours, food…')}
-                returnKeyType="search"
-                aria-label={t('Search')}
-                onSubmitEditing={() => remember(q)}
-              />
-              {query ? (
-                <InputSlot accessibilityRole="button" accessibilityLabel={t('Clear search')} onPress={() => setQuery('')} hitSlop={8}>
-                  <GIcon as={X} size="md" className="text-muted" />
-                </InputSlot>
-              ) : null}
-            </Input>
+            {/* Explore has the app's one search (2026-12-15); a new value each time opens it ready to type. */}
+            <Pressable accessibilityRole="search" accessibilityLabel={t('Search places, tours, food…')}
+              onPress={() => router.navigate({ pathname: '/tourist/explore', params: { focus: String(Date.now()) } })}
+              className="min-h-14 min-w-0 flex-1 flex-row items-center gap-3 rounded-full bg-white px-5 shadow-soft data-[active=true]:opacity-80">
+              <GIcon as={Search} size="lg" className="text-primary" />
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-base text-muted">{t('Search places, tours, food…')}</Text>
+            </Pressable>
             <SafetyButton />
           </HStack>
-          {!q ? <RecentSearches onPick={setQuery} /> : null}
         </Animated.View>
 
-        {q ? (
-          <SearchResults query={q} spots={spots ?? []} tours={tours ?? []} tenantSlug={tenantSlug} food={on('restaurants')} onPick={() => remember(q)} />
-        ) : (
-          <Box>
-            {next?.phase === 'active' ? (
-              <MotionView entering={enterStep(2)} className="mt-5 gap-3 px-6">
-                <Text weight="bold" accessibilityRole="header" className="text-lg">{t('Happening now')}</Text>
-                <BookingRow row={next} />
-                {activeRide ? <TextButton title={t('Live map')} onPress={() => router.push({
-                  pathname: '/tourist/live', params: { activity: activeRide.key.slice(2) },
-                })} /> : null}
-              </MotionView>
-            ) : null}
-            {rides ? (
-              <MotionView entering={enterStep(2)} className="mt-4 px-6">
-                <RideCta />
-              </MotionView>
-            ) : null}
-            <MotionView entering={enterStep(4)} className="mt-6">
-              <SectionHeader title={t('What do you need?')} />
-              <HStack className="gap-1 px-4">
-                {CATEGORIES.map(({ label, Icon, href, tone, service }) => {
-                  const disabled = service ? !(service === 'rides' ? rides : on(service)) : false;
-                  return (
-                    <Pressable key={label} accessibilityRole="button" accessibilityLabel={t(label)}
-                      accessibilityState={{ disabled }} disabled={disabled} onPress={() => router.push(href)}
-                      className="min-w-0 flex-1 items-center gap-1.5 pb-2 data-[active=true]:scale-95 data-[disabled=true]:opacity-50">
-                      <Box className={`h-11 w-11 items-center justify-center rounded-full border-2 border-white shadow-soft ${tone}`}>
-                        <GIcon as={Icon} size="md" className="text-ink" />
-                      </Box>
-                      <Text weight="bold" className="text-center text-xs">{t(label)}</Text>
-                    </Pressable>
-                  );
-                })}
-              </HStack>
+        <Box>
+          {next?.phase === 'active' ? (
+            <MotionView entering={enterStep(2)} className="mt-5 gap-3 px-6">
+              <Text weight="bold" accessibilityRole="header" className="text-lg">{t('Happening now')}</Text>
+              <BookingRow row={next} />
+              {activeRide ? <TextButton title={t('Live map')} onPress={() => router.push({
+                pathname: '/tourist/live', params: { activity: activeRide.key.slice(2) },
+              })} /> : null}
             </MotionView>
-
-            {next?.phase === 'upcoming' ? (
-              <MotionView entering={enterStep(2)} className="mt-5 gap-3 px-6">
-                <Text weight="bold" accessibilityRole="header" className="text-lg">{t('Coming up')}</Text>
-                <BookingRow row={next} />
-              </MotionView>
-            ) : null}
-            {spots === undefined ? (
-              <Box className="mt-7">
-                <SectionHeader title={t('Featured spots')} />
-                <HStack className="justify-center gap-4 overflow-hidden">
-                  <Skeleton className="h-80 w-64 rounded-card-lg" />
-                  <Skeleton className="h-72 w-64 rounded-card-lg" />
-                </HStack>
-              </Box>
-            ) : featured.length ? (
-              <MotionView entering={enterStep(3)} className="mt-7">
-                <SectionHeader title={t('Featured spots')} />
-                <SpotCarousel spots={featured} />
-              </MotionView>
-            ) : null}
-
-            {popular.length ? (
-              <Box className="mt-8">
-                <SectionHeader title={t('Popular places')} />
-                <Box className="gap-3 px-6">
-                  {popular.map((spot, i) => (
-                    <PlaceRow key={spot._id} spot={spot} index={i} />
-                  ))}
-                </Box>
-              </Box>
-            ) : null}
-
-            <MotionView entering={enterStep(5)} className="mt-4 px-6">
-              <PlanCard />
+          ) : null}
+          {rides ? (
+            <MotionView entering={enterStep(2)} className="mt-4 px-6">
+              <RideCta />
             </MotionView>
-
-            {center ? (
-              <MotionView entering={enterStep(1)} className="mt-3 px-6">
-                <WeatherCard lat={center.lat} lng={center.lng} town={town} />
-              </MotionView>
-            ) : null}
-            <MotionView entering={enterStep(2)} className="mt-5 px-6">
-              <GettingStarted />
-            </MotionView>
-
-            <RecommendedByKadao />
-
-            <Stories />
-
-            <MotionView entering={enterStep(6)} className="mt-8">
-              <SectionHeader title={t('Coming soon')} />
-              <HStack className="gap-1 px-4">
-                {COMING_SOON.map(({ label, Icon, path }) => (
-                  <Pressable key={label} accessibilityRole="link" accessibilityLabel={`${t(label)}, ${t('Coming soon')}`}
-                    onPress={() => void WebBrowser.openBrowserAsync(WEB + path).catch(() => undefined)}
-                    className="min-w-0 flex-1 items-center gap-1.5 pb-2 data-[active=true]:scale-95">
-                    <Box className="h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-line bg-white">
-                      <GIcon as={Icon} size="md" className="text-muted" />
+          ) : null}
+          <MotionView entering={enterStep(4)} className="mt-6">
+            <SectionHeader title={t('What do you need?')} />
+            <HStack className="gap-1 px-4">
+              {CATEGORIES.map(({ label, Icon, href, tone, service }) => {
+                const disabled = service ? !(service === 'rides' ? rides : on(service)) : false;
+                return (
+                  <Pressable key={label} accessibilityRole="button" accessibilityLabel={t(label)}
+                    accessibilityState={{ disabled }} disabled={disabled} onPress={() => router.push(href)}
+                    className="min-w-0 flex-1 items-center gap-1.5 pb-2 data-[active=true]:scale-95 data-[disabled=true]:opacity-50">
+                    <Box className={`h-11 w-11 items-center justify-center rounded-full border-2 border-white shadow-soft ${tone}`}>
+                      <GIcon as={Icon} size="md" className="text-ink" />
                     </Box>
-                    <Text weight="bold" className="text-center text-xs text-muted">{t(label)}</Text>
+                    <Text weight="bold" className="text-center text-xs">{t(label)}</Text>
                   </Pressable>
-                ))}
-                {/* Keeps the two tiles the same width as the ones above. */}
-                <Box className="flex-1" /><Box className="flex-1" /><Box className="flex-1" />
-              </HStack>
+                );
+              })}
+            </HStack>
+          </MotionView>
+
+          {next?.phase === 'upcoming' ? (
+            <MotionView entering={enterStep(2)} className="mt-5 gap-3 px-6">
+              <Text weight="bold" accessibilityRole="header" className="text-lg">{t('Coming up')}</Text>
+              <BookingRow row={next} />
             </MotionView>
-          </Box>
-        )}
+          ) : null}
+          {spots === undefined ? (
+            <Box className="mt-7">
+              <SectionHeader title={t('Featured spots')} />
+              <HStack className="justify-center gap-4 overflow-hidden">
+                <Skeleton className="h-80 w-64 rounded-card-lg" />
+                <Skeleton className="h-72 w-64 rounded-card-lg" />
+              </HStack>
+            </Box>
+          ) : featured.length ? (
+            <MotionView entering={enterStep(3)} className="mt-7">
+              <SectionHeader title={t('Featured spots')} />
+              <SpotCarousel spots={featured} />
+            </MotionView>
+          ) : null}
+
+          {popular.length ? (
+            <Box className="mt-8">
+              <SectionHeader title={t('Popular places')} />
+              <Box className="gap-3 px-6">
+                {popular.map((spot, i) => (
+                  <PlaceRow key={spot._id} spot={spot} index={i} />
+                ))}
+              </Box>
+            </Box>
+          ) : null}
+
+          <MotionView entering={enterStep(5)} className="mt-4 px-6">
+            <PlanCard />
+          </MotionView>
+
+          {center ? (
+            <MotionView entering={enterStep(1)} className="mt-3 px-6">
+              <WeatherCard lat={center.lat} lng={center.lng} town={town} />
+            </MotionView>
+          ) : null}
+          <MotionView entering={enterStep(2)} className="mt-5 px-6">
+            <GettingStarted />
+          </MotionView>
+
+          <RecommendedByKadao />
+
+          <Stories />
+
+          <MotionView entering={enterStep(6)} className="mt-8">
+            <SectionHeader title={t('Coming soon')} />
+            <HStack className="gap-1 px-4">
+              {COMING_SOON.map(({ label, Icon, path }) => (
+                <Pressable key={label} accessibilityRole="link" accessibilityLabel={`${t(label)}, ${t('Coming soon')}`}
+                  onPress={() => void WebBrowser.openBrowserAsync(WEB + path).catch(() => undefined)}
+                  className="min-w-0 flex-1 items-center gap-1.5 pb-2 data-[active=true]:scale-95">
+                  <Box className="h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-line bg-white">
+                    <GIcon as={Icon} size="md" className="text-muted" />
+                  </Box>
+                  <Text weight="bold" className="text-center text-xs text-muted">{t(label)}</Text>
+                </Pressable>
+              ))}
+              {/* Keeps the two tiles the same width as the ones above. */}
+              <Box className="flex-1" /><Box className="flex-1" /><Box className="flex-1" />
+            </HStack>
+          </MotionView>
+        </Box>
       </Animated.ScrollView>
-    </Box>
-  );
-}
-
-// Recent searches for this session (not saved): the last five submitted queries.
-let recent: string[] = [];
-const recentListeners = new Set<(r: string[]) => void>();
-function remember(q: string) {
-  if (q.length < 2) return;
-  recent = [q, ...recent.filter((r) => r.toLowerCase() !== q.toLowerCase())].slice(0, 5);
-  recentListeners.forEach((l) => l(recent));
-}
-
-function RecentSearches({ onPick }: { onPick: (q: string) => void }) {
-  const [items, setItems] = useState(recent);
-  useEffect(() => {
-    recentListeners.add(setItems);
-    return () => {
-      recentListeners.delete(setItems);
-    };
-  }, []);
-  if (!items.length) return null;
-  return (
-    <Box className="mt-1 flex-row flex-wrap items-center gap-2 px-6">
-      <GIcon as={History} size="xs" className="text-faint" />
-      {items.map((r) => (
-        <MotionView key={r} entering={ZoomIn.springify().damping(16)} exiting={FadeOut.duration(150)} layout={LinearTransition}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => onPick(r)}
-            className="flex-row items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 data-[active=true]:scale-95">
-            <Text weight="semibold" className="text-xs text-muted">
-              {r}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${r}`}
-              hitSlop={6}
-              onPress={() => {
-                recent = recent.filter((x) => x !== r);
-                recentListeners.forEach((l) => l(recent));
-              }}>
-              <GIcon as={X} size="2xs" className="text-faint" />
-            </Pressable>
-          </Pressable>
-        </MotionView>
-      ))}
     </Box>
   );
 }
@@ -528,168 +454,4 @@ function RideCta() {
       />
     </Pressable>
   );
-}
-
-type Tour = NonNullable<ReturnType<typeof useQuery<typeof api.catalog.tours>>>[number];
-type Kind = 'all' | 'places' | 'tours' | 'food';
-
-/** The matching part of `text` in bold blue, the rest as is. */
-function Highlight({ text, query, className }: { text: string; query: string; className?: string }) {
-  const i = text.toLowerCase().indexOf(query.toLowerCase());
-  if (i < 0 || !query) return <Text className={className}>{text}</Text>;
-  return (
-    <Text className={className}>
-      {text.slice(0, i)}
-      <Text weight="extrabold" className="text-primary">
-        {text.slice(i, i + query.length)}
-      </Text>
-      {text.slice(i + query.length)}
-    </Text>
-  );
-}
-
-/** One search across places, tours and restaurants, with type chips and rows that glide into place. */
-function SearchResults({ query, spots, tours, tenantSlug, food: foodOpen, onPick }: {
-  query: string; spots: Spot[]; tours: Tour[]; tenantSlug: string; food: boolean; onPick: () => void;
-}) {
-  const t = useT();
-  const [kind, setKind] = useState<Kind>('all');
-  const ql = query.toLowerCase();
-  // The server filters after paging, so a search reads at most three pages; and it waits for typing to pause.
-  const foodQuery = useDebounced(query, 350);
-  const food = usePaginatedQuery(api.restaurants.list, foodOpen ? { tenantSlug, q: foodQuery, method: 'any' } : 'skip', { initialNumItems: 24 });
-  const pagesFor = useRef({ q: '', pages: 0 });
-  useEffect(() => {
-    if (pagesFor.current.q !== foodQuery) pagesFor.current = { q: foodQuery, pages: 0 };
-    if (food.status === 'CanLoadMore' && pagesFor.current.pages < 2) {
-      pagesFor.current.pages += 1;
-      food.loadMore(24);
-    }
-  }, [food, foodQuery]);
-  const places = spots.filter((s) => `${s.name} ${s.tagline} ${s.category}`.toLowerCase().includes(ql));
-  const tourHits = tours.filter((tour) => `${tour.name} ${tour.stopNames.join(' ')}`.toLowerCase().includes(ql));
-  const counts = { all: places.length + tourHits.length + food.results.length, places: places.length, tours: tourHits.length, food: food.results.length };
-  const show = (k: Kind) => kind === 'all' || kind === k;
-
-  return (
-    <Box className="gap-3 px-6 pt-1">
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-        {(['all', 'places', 'tours', 'food'] as const).map((k) => (
-          <Chip
-            key={k}
-            label={`${t(k === 'all' ? 'All' : k === 'places' ? 'Places' : k === 'tours' ? 'Tours' : 'Food')} ${counts[k]}`}
-            selected={kind === k}
-            onPress={() => setKind(k)}
-          />
-        ))}
-      </ScrollView>
-      {counts[kind] === 0 && (!foodOpen || (foodQuery === query && food.status !== 'LoadingFirstPage' && food.status !== 'LoadingMore')) ? (
-        <EmptyState title={t('No matches')} body={t('Try another name or a shorter word.')} />
-      ) : null}
-
-      {show('places')
-        ? places.map((spot) => (
-            <ResultRow
-              key={spot._id}
-              image={spotPhoto(spot.photoKey, 200)}
-              Glyph={MapPin}
-              title={spot.name}
-              sub={spot.tagline}
-              tag={t('Place')}
-              query={query}
-              onPress={() => {
-                onPick();
-                openSpot(spot.slug);
-              }}
-            />
-          ))
-        : null}
-      {show('tours')
-        ? tourHits.map((tour) => (
-            <ResultRow
-              key={tour._id}
-              Glyph={Route}
-              title={tour.name}
-              sub={tour.stopNames.join(' → ')}
-              tag={t('Tour')}
-              query={query}
-              onPress={() => {
-                onPick();
-                router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: tour._id } });
-              }}
-            />
-          ))
-        : null}
-      {show('food')
-        ? food.results.map((r) => (
-            <ResultRow
-              key={r._id}
-              image={r.photoUrl}
-              Glyph={UtensilsCrossed}
-              title={r.name}
-              sub={r.cuisine}
-              tag={t('Food')}
-              query={query}
-              onPress={() => {
-                onPick();
-                router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: r._id } });
-              }}
-            />
-          ))
-        : null}
-    </Box>
-  );
-}
-
-function ResultRow({
-  image,
-  Glyph,
-  title,
-  sub,
-  tag,
-  query,
-  onPress,
-}: {
-  image?: string | null;
-  Glyph: LucideIcon;
-  title: string;
-  sub: string;
-  tag: string;
-  query: string;
-  onPress?: () => void;
-}) {
-  return (
-    <MotionView entering={FadeInDown.duration(220)} exiting={FadeOut.duration(150)} layout={LinearTransition.springify().damping(18)}>
-      <Pressable accessibilityRole="button" accessibilityLabel={title} disabled={!onPress} onPress={onPress} className="data-[active=true]:scale-[0.98]">
-        <Card size="sm" className="flex-row items-center gap-3">
-          {image ? (
-            <Image source={{ uri: image }} style={{ width: 52, height: 52, borderRadius: 14 }} contentFit="cover" />
-          ) : (
-            <Box className="h-[52px] w-[52px] items-center justify-center rounded-input bg-primary-soft">
-              <GIcon as={Glyph} size="lg" className="text-primary" />
-            </Box>
-          )}
-          <VStack className="min-w-0 flex-1">
-            <Highlight text={title} query={query} className="font-sans-bold text-[15px]" />
-            <Text numberOfLines={1} className="text-xs text-muted">
-              {sub}
-            </Text>
-          </VStack>
-          <Badge className="bg-cream">
-            <BadgeText className="text-muted">{tag}</BadgeText>
-          </Badge>
-        </Card>
-      </Pressable>
-    </MotionView>
-  );
-}
-
-/** `value`, once it has stopped changing for `ms`. */
-function useDebounced<T>(value: T, ms: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return settled;
 }
