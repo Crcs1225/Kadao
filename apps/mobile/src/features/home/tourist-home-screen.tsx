@@ -33,7 +33,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { enterStep, GlassCard, MotionView, ProgressRing, RatingPill, SectionHeader, Text, TextButton } from '@/components/ui';
+import { Avatar, enterStep, GlassCard, MotionView, ProgressRing, RatingPill, SectionHeader, Text, TextButton } from '@/components/ui';
 import { BookingRow } from '@/features/account/booking-row';
 import { GettingStarted } from '@/features/home/getting-started';
 import { SafetyButton } from '@/features/safety/safety-button';
@@ -42,8 +42,6 @@ import { Stories } from '@/features/home/stories';
 import { WeatherCard } from '@/features/home/weather-card';
 import { CartButton } from '@/features/restaurants/cart-button';
 import {
-  Avatar,
-  AvatarFallbackText,
   Badge,
   BadgeText,
   Box,
@@ -90,6 +88,7 @@ export function TouristHomeScreen() {
   const t = useT();
   const { tenantSlug, onDate, profile } = useTenant();
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
+  const details = useQuery(api.me.details, {});
   // Nothing is offered until the launch status is known, so a closed service never flashes in.
   const on = (service: Service) => launch != null && (launch.services as Partial<Record<Service, boolean>>)[service] !== false;
   const rides = on('rides') && launch?.settingsReady === true && (launch.faresReady || launch.demoPaymentsAvailable);
@@ -148,9 +147,7 @@ export function TouristHomeScreen() {
               accessibilityLabel={t('Profile')}
               onPress={() => router.navigate('/tourist/profile')}
               className="ml-2 rounded-full data-[active=true]:opacity-75">
-              <Avatar className="h-12 w-12 border-2 border-white shadow-soft">
-                <AvatarFallbackText>{profile?.name ?? 'K'}</AvatarFallbackText>
-              </Avatar>
+              <Avatar name={profile?.name ?? 'K'} photoUrl={details?.photoUrl} size={48} />
             </Pressable>
           </HStack>
         </Animated.View>
@@ -171,6 +168,11 @@ export function TouristHomeScreen() {
         </Animated.View>
 
         <Box>
+          {center ? (
+            <Box className="mt-1 px-6">
+              <WeatherCard lat={center.lat} lng={center.lng} town={town} />
+            </Box>
+          ) : null}
           {next?.phase === 'active' ? (
             <MotionView entering={enterStep(2)} className="mt-5 gap-3 px-6">
               <Text weight="bold" accessibilityRole="header" className="text-lg">{t('Happening now')}</Text>
@@ -240,11 +242,6 @@ export function TouristHomeScreen() {
             <PlanCard />
           </MotionView>
 
-          {center ? (
-            <MotionView entering={enterStep(1)} className="mt-3 px-6">
-              <WeatherCard lat={center.lat} lng={center.lng} town={town} />
-            </MotionView>
-          ) : null}
           <MotionView entering={enterStep(2)} className="mt-5 px-6">
             <GettingStarted />
           </MotionView>
@@ -259,15 +256,13 @@ export function TouristHomeScreen() {
               {COMING_SOON.map(({ label, Icon, path }) => (
                 <Pressable key={label} accessibilityRole="link" accessibilityLabel={`${t(label)}, ${t('Coming soon')}`}
                   onPress={() => void WebBrowser.openBrowserAsync(WEB + path).catch(() => undefined)}
-                  className="min-w-0 flex-1 items-center gap-1.5 pb-2 data-[active=true]:scale-95">
+                  className="w-28 items-center gap-1.5 pb-2 data-[active=true]:scale-95">
                   <Box className="h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-line bg-white">
                     <GIcon as={Icon} size="md" className="text-muted" />
                   </Box>
                   <Text weight="bold" className="text-center text-xs text-muted">{t(label)}</Text>
                 </Pressable>
               ))}
-              {/* Keeps the two tiles the same width as the ones above. */}
-              <Box className="flex-1" /><Box className="flex-1" /><Box className="flex-1" />
             </HStack>
           </MotionView>
         </Box>

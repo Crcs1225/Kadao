@@ -24,7 +24,7 @@ export function ErrorText({ children, className }: { children?: string | null; c
 /** A quiet action shown as text ("Forgot password?"), with a full-size touch area. */
 export function TextButton({ title, icon, tone = 'primary', disabled, onPress }: { title: string; icon?: ReactNode; tone?: 'primary' | 'muted' | 'danger'; disabled?: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} className={cn('min-h-11 flex-row items-center justify-center gap-2 px-2 active:opacity-60', disabled && 'opacity-40')}>
+    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} className={cn('min-h-11 flex-row items-center justify-center gap-2 px-2 py-1.5 active:opacity-60', disabled && 'opacity-40')}>
       {icon}
       <Text weight="semibold" className={cn('text-center text-sm', tone === 'primary' ? 'text-primary' : tone === 'danger' ? 'text-danger' : 'text-muted')}>{title}</Text>
     </Pressable>
@@ -102,7 +102,7 @@ export function Segmented<T extends string | number>({ options, value, disabled,
       {options.map(({ id, label, Icon }) => (
         <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: id === value, disabled }} disabled={disabled} onPress={() => { if (id !== value) onChange(id); }} className={cn('min-h-11 flex-1 flex-row items-center justify-center gap-1 rounded-full px-1', id === value && 'bg-white shadow-soft')}>
           {Icon ? <Icon size={15} color={id === value ? colors.primary : colors.muted} /> : null}
-          <Text weight="bold" numberOfLines={1} className={cn(Icon ? 'text-xs' : 'text-sm', id === value ? 'text-primary' : 'text-muted')}>{label}</Text>
+          <Text weight="bold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} className={cn('shrink', Icon ? 'text-xs' : 'text-sm', id === value ? 'text-primary' : 'text-muted')}>{label}</Text>
         </Pressable>
       ))}
     </Box>

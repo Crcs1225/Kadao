@@ -85,7 +85,8 @@ export function BottomNav({ state, navigateToTab, items = TOURIST_ITEMS }: Botto
                 <Icon as={item.Icon} size="lg" className={iconTone} />
                 {count > 0 ? <Box className="absolute right-2 top-0.5 h-2.5 w-2.5 rounded-full border border-white bg-primary" /> : null}
               </Box>
-              <Text weight={active ? 'bold' : 'semibold'}
+              {/* One line in every language and text size: a wrapped label makes the bar uneven. */}
+              <Text weight={active ? 'bold' : 'semibold'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}
                 className={cn('text-center', compact ? 'shrink text-sm' : 'text-[11px] leading-4', labelTone)}>
                 {t(label)}
               </Text>
