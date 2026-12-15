@@ -45,6 +45,7 @@ export function DeleteAccountScreen() {
           <Box className="gap-3">
             <Text className="text-sm">{messageForCode(check.blocker)}</Text>
             {check.blocker === 'account_has_credit' ? <Button title="Go to wallet and cash-out" variant="outline" onPress={() => router.push('/tourist/wallet')} /> : null}
+            {check.blocker === 'account_needs_staff' ? <Button title="Ask Kadao to delete my account" variant="danger" onPress={() => router.push({ pathname: '/account-request', params: { topic: 'Delete my account' } })} /> : null}
           </Box>
         ) : (
           <Box className="gap-3">

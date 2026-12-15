@@ -6,7 +6,7 @@ import { ConvexError } from 'convex/values';
 import { router } from 'expo-router';
 import { Banknote, Clock, MapPin, Power, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Linking, View } from 'react-native';
 
 import { Avatar, Badge, Button, Card, Chip, ErrorText, Input, Label, LargeTitleScreen, Loading, RatingPill, Screen, StatHero, Text } from '@/components/ui';
 import { ContactButtons } from '@/features/booking/contact-buttons';
@@ -145,7 +145,7 @@ function DriverHome() {
   const markNoShow = useMutation(api.dispatch.markNoShow);
   const t = useT();
   const { lang } = useLanguage();
-  const tracking = useDriverTracking();
+  const { state: tracking, ask: askLocation } = useDriverTracking();
   const details = useQuery(api.me.details, {});
 
   const { busy, error, run } = useSubmit(errorMessage);
@@ -219,6 +219,10 @@ function DriverHome() {
             {tracking === 'on' ? <Text className="text-xs text-muted">{t('Your passenger sees your location, also with the screen off, until the ride ends.')}</Text>
               : tracking === 'foreground_only' ? <Text className="text-xs text-warning">{t('Allow location “All the time” for Kadao in your phone settings, so your passenger sees you while you use Maps. Until then, keep Kadao open.')}</Text>
               : tracking === 'denied' ? <Text className="text-xs text-danger">{t('Allow location for Kadao in your phone settings so your passenger can see you coming.')}</Text>
+              : tracking === 'not_asked' ? <Text className="text-xs text-warning">{t('Your passenger cannot see you coming yet.')}</Text>
+              : null}
+            {tracking === 'not_asked' ? <Button title={t('Share my location')} variant="outline" onPress={askLocation} />
+              : tracking === 'denied' || tracking === 'foreground_only' ? <Button title={t('Open phone settings')} variant="outline" onPress={() => void Linking.openSettings().catch(() => undefined)} />
               : null}
             <View className="flex-row items-center gap-3 rounded-2xl bg-success-soft p-3">
               <Banknote size={20} color={colors.success} />
