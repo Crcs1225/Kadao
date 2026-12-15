@@ -33,7 +33,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { enterStep, GlassCard, MotionView, ProgressRing, RatingPill, SectionHeader, Text, TextButton } from '@/components/ui';
+import { Avatar, enterStep, GlassCard, MotionView, ProgressRing, RatingPill, SectionHeader, Text, TextButton } from '@/components/ui';
 import { BookingRow } from '@/features/account/booking-row';
 import { GettingStarted } from '@/features/home/getting-started';
 import { SafetyButton } from '@/features/safety/safety-button';
@@ -42,8 +42,6 @@ import { Stories } from '@/features/home/stories';
 import { WeatherCard } from '@/features/home/weather-card';
 import { CartButton } from '@/features/restaurants/cart-button';
 import {
-  Avatar,
-  AvatarFallbackText,
   Badge,
   BadgeText,
   Box,
@@ -90,6 +88,7 @@ export function TouristHomeScreen() {
   const t = useT();
   const { tenantSlug, onDate, profile } = useTenant();
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
+  const details = useQuery(api.me.details, {});
   // Nothing is offered until the launch status is known, so a closed service never flashes in.
   const on = (service: Service) => launch != null && (launch.services as Partial<Record<Service, boolean>>)[service] !== false;
   const rides = on('rides') && launch?.settingsReady === true && (launch.faresReady || launch.demoPaymentsAvailable);
@@ -148,9 +147,7 @@ export function TouristHomeScreen() {
               accessibilityLabel={t('Profile')}
               onPress={() => router.navigate('/tourist/profile')}
               className="ml-2 rounded-full data-[active=true]:opacity-75">
-              <Avatar className="h-12 w-12 border-2 border-white shadow-soft">
-                <AvatarFallbackText>{profile?.name ?? 'K'}</AvatarFallbackText>
-              </Avatar>
+              <Avatar name={profile?.name ?? 'K'} photoUrl={details?.photoUrl} size={48} />
             </Pressable>
           </HStack>
         </Animated.View>
