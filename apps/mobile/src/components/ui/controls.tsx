@@ -68,6 +68,9 @@ const BUTTON: Record<ButtonVariant, { box: string; text: string; spinner: 'white
   ghost: { box: 'bg-transparent', text: 'text-primary', spinner: 'primary' },
 };
 
+/** "Mag-book" stays together: a line may break at a space, not at the hyphen. */
+const wholeWords = (text: string) => text.replace(/(\p{L})-(?=\p{L})/gu, '$1\u2011');
+
 export function Button({
   title,
   variant = 'primary',
@@ -93,15 +96,15 @@ export function Button({
       disabled={off}
       {...props}
       className={cn(
-        'min-h-14 flex-row items-center justify-center gap-2 rounded-input px-5 py-2 data-[active=true]:scale-[0.98] data-[active=true]:opacity-90',
+        'min-h-14 flex-row items-center justify-center gap-2 rounded-input px-5 py-3 data-[active=true]:scale-[0.98] data-[active=true]:opacity-90',
         s.box,
         off && 'opacity-50',
         className,
       )}>
       {loading ? <Spinner tone={s.spinner} /> : icon}
-      {/* Long or translated titles wrap: both lines stay centered, beside the icon. */}
+      {/* Long or translated titles wrap between words and the button grows: both lines stay centered, beside the icon. */}
       <Text weight="bold" className={cn('shrink text-center text-base', s.text, textClassName)}>
-        {title}
+        {wholeWords(title)}
       </Text>
     </Pressable>
   );
@@ -115,7 +118,7 @@ export function Chip({ label, selected, disabled, onPress }: { label: string; se
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
       className={cn(
-        'min-h-10 justify-center rounded-full px-4 data-[active=true]:scale-95',
+        'min-h-10 justify-center rounded-3xl px-4 py-2 data-[active=true]:scale-95',
         selected ? 'bg-primary shadow-cta' : 'border border-line bg-white',
         disabled && 'opacity-40',
       )}>
