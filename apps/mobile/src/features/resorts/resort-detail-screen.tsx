@@ -1,4 +1,5 @@
 import { api } from '@kadao/backend/api';
+import { STAY_KIND_LABEL, stayLook } from '@kadao/core';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
@@ -43,6 +44,7 @@ import { ListingContacts } from '@/features/listings/listing-contacts';
 import { ListingInquiryForm } from '@/features/listings/listing-inquiry-form';
 import { ShareButton } from '@/features/listings/share-button';
 
+import { StayPlaceholder } from './stay-placeholder';
 import { TIER_BADGE } from './tier-badge';
 import { TownDistance } from './town-distance';
 
@@ -99,7 +101,8 @@ function ResortDetail({ r }: { r: Resort }) {
         image: photos[0] ?? null,
         Icon: Hotel,
         gradient: 'ride',
-        eyebrow: 'Stay',
+        eyebrow: STAY_KIND_LABEL[stayLook(r.stayType, r.name).kind],
+        placeholder: <StayPlaceholder stayType={r.stayType} name={r.name} iconSize={84} />,
         title: r.name,
         subtitle: r.description,
         right: (

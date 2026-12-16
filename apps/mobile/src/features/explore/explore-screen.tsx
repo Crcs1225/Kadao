@@ -10,6 +10,7 @@ import { ScrollView, type TextInput } from 'react-native';
 import { Avatar, Badge, Chip, EmptyState, Loading, PageTitle, PhotoCard, PlaceRow, RatingPill, Screen, SearchBar, SectionHeader, Text, type Tone } from '@/components/ui';
 import { Box, Pressable } from '@/components/ui/gluestack';
 import { CartButton } from '@/features/restaurants/cart-button';
+import { StayPlaceholder } from '@/features/resorts/stay-placeholder';
 import { TIER_BADGE } from '@/features/resorts/tier-badge';
 import { TownDistance } from '@/features/resorts/town-distance';
 import { SafetyButton } from '@/features/safety/safety-button';
@@ -41,7 +42,7 @@ const MAP_FOOD_PAGES = 8;
 const ON_MAP = { spots: 'place', stays: 'stay', food: 'food' } as const;
 const onMap = (kind: Kind | 'all'): kind is keyof typeof ON_MAP => kind in ON_MAP;
 
-export type Item = { key: string; Icon: LucideIcon; photo: string | null; title: string; subtitle: string; rating?: number; badge?: ReactNode; price?: string; pin?: { lat: number; lng: number; rideTo: string }; open: () => void };
+export type Item = { key: string; Icon: LucideIcon; photo: string | null; placeholder?: ReactNode; title: string; subtitle: string; rating?: number; badge?: ReactNode; price?: string; pin?: { lat: number; lng: number; rideTo: string }; open: () => void };
 
 /** The town in photos, one row per kind, and the app's only search: places, stays, food, tours and guides. */
 export function ExploreScreen() {
@@ -93,7 +94,7 @@ export function ExploreScreen() {
       open: () => router.push({ pathname: '/tourist/spots/[slug]', params: { slug: s.slug } }),
     })),
     stays: (stays ?? []).filter((r) => has(r.name, r.description)).map((r) => ({
-      key: r._id, Icon: Hotel, photo: stayCover(r.cover, r.demoMedia), title: r.name, subtitle: r.description, rating: r.rating,
+      key: r._id, Icon: Hotel, photo: stayCover(r.cover, r.demoMedia), placeholder: <StayPlaceholder stayType={r.stayType} name={r.name} iconSize={40} />, title: r.name, subtitle: r.description, rating: r.rating,
       pin: r.location ? { ...r.location, rideTo: `resort:${r._id}` } : undefined,
       badge: TIER_BADGE[r.tier] ? <Badge label={t(TIER_BADGE[r.tier]!.label)} tone={TIER_BADGE[r.tier]!.tone} /> : r.kmFromTown != null ? <TownDistance km={r.kmFromTown} /> : undefined,
       open: () => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: r._id } }),
@@ -164,14 +165,14 @@ export function ExploreScreen() {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-4 px-6 pb-3">
                 {items.slice(0, limit).map((item) => id === 'guides'
                   ? <GuideCard key={item.key} item={item} onPress={item.open} />
-                  : <PhotoCard key={item.key} photo={item.photo} Icon={Icon} tone={tone} title={item.title} subtitle={item.subtitle} rating={item.rating} badge={item.badge} onPress={item.open} />)}
+                  : <PhotoCard key={item.key} photo={item.photo} placeholder={item.placeholder} Icon={Icon} tone={tone} title={item.title} subtitle={item.subtitle} rating={item.rating} badge={item.badge} onPress={item.open} />)}
               </ScrollView>
             </Box>
           ) : (
             <Box key={id} className="gap-3">
               <Box className="-mx-6 -mb-3"><SectionHeader title={t(label)} action={seeAll && kind === 'all' ? t('See all') : undefined} onAction={() => setKind(id)} /></Box>
               {items.slice(0, limit).map((item) => (
-                <PlaceRow key={item.key} photo={item.photo} Icon={Icon} tone={tone} title={item.title} subtitle={item.subtitle} rating={item.rating} badge={item.badge} onPress={() => choose(item)} />
+                <PlaceRow key={item.key} photo={item.photo} placeholder={item.placeholder} Icon={Icon} tone={tone} title={item.title} subtitle={item.subtitle} rating={item.rating} badge={item.badge} onPress={() => choose(item)} />
               ))}
             </Box>
           );

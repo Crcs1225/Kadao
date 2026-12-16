@@ -31,6 +31,14 @@ export const gradients = {
   photoCaption: ["transparent", "rgba(0,0,0,0.8)"],
 } as const;
 
+/** Stays without a photo: three color pairs per kind (core stayLook), dark enough for a white icon. */
+export const stayGradients = {
+  resort: [["#3A86FF", "#BDB2FF"], ["#1D4ED8", "#3A86FF"], ["#3A86FF", "#7C3AED"]],
+  hotel: [["#554398", "#BDB2FF"], ["#6D28D9", "#BDB2FF"], ["#554398", "#3A86FF"]],
+  inn: [["#9B3658", "#E85D75"], ["#E85D75", "#BDB2FF"], ["#9B3658", "#7C3AED"]],
+  transient: [["#059669", "#3A86FF"], ["#059669", "#BDB2FF"], ["#1D4ED8", "#059669"]],
+} as const;
+
 /** 135deg as start/end points for expo-linear-gradient. */
 export const diagonal = { start: { x: 0, y: 0 }, end: { x: 1, y: 1 } } as const;
 

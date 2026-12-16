@@ -15,6 +15,7 @@ import { useT } from '@/lib/i18n';
 import { stayCover } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 
+import { StayPlaceholder } from './stay-placeholder';
 import { TIER_BADGE } from './tier-badge';
 import { TownDistance } from './town-distance';
 
@@ -76,6 +77,7 @@ function ResortCard({ resort }: { resort: Resort }) {
   const bookingLabel = !resort.canBookOnline ? 'Inquiry only' : resort.bookingsOpen ? 'Book online' : 'Bookings not open';
   return (
     <DirectoryCard photo={stayCover(resort.cover, resort.demoMedia)} FallbackIcon={Hotel} hint={t('Open resort details')}
+      placeholder={<StayPlaceholder stayType={resort.stayType} name={resort.name} iconSize={30} />}
       onPress={() => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: resort._id } })}>
       <HStack className="items-center justify-between gap-3">
         <Text weight="extrabold" className="min-w-0 flex-1 text-lg">{resort.name}</Text>

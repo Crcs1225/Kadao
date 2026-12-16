@@ -94,6 +94,8 @@ type HeroProps = {
   right?: ReactNode;
   onBack?: () => void;
   gradient?: keyof typeof gradients;
+  /** Cover drawn when there is no photo, instead of the gradient and icon. */
+  placeholder?: ReactNode;
 };
 
 const COVER = 260;
@@ -113,6 +115,7 @@ export function DetailHero({
   right,
   onBack,
   gradient = 'ride',
+  placeholder,
   scrollY,
 }: HeroProps & { scrollY?: SharedValue<number> }) {
   const insets = useSafeAreaInsets();
@@ -128,7 +131,7 @@ export function DetailHero({
         <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, height }, coverStyle]}>
           {image ? (
             <Image source={image} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-          ) : (
+          ) : placeholder ?? (
             <LinearGradient colors={[...gradients[gradient]]} start={diagonal.start} end={diagonal.end} style={{ flex: 1 }}>
               {FallbackIcon ? (
                 <Box className="flex-1 items-center justify-center opacity-90">

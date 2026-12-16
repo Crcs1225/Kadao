@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { api } from "@kadao/backend/api";
+import { STAY_KIND_LABEL, stayLook } from "@kadao/core";
 import type { Id } from "@kadao/backend/dataModel";
 import { useQueries } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -19,7 +20,7 @@ import type { StayDates } from "./stay-date-picker";
 import { stayDemoMedia } from "./stay-demo-media";
 import { StayGuestReviews } from "./stay-guest-reviews";
 import { StayPhotoViewer } from "./stay-photo-viewer";
-import { stayTypes } from "./stay-directory";
+import { StayPlaceholder } from "./stay-placeholder";
 import { StayPromotionVoucher } from "./stay-promotion-voucher";
 import { TIER_PILL } from "./tier-pill";
 import { TrustedBadge } from "@/components/ui/trusted-badge";
@@ -69,16 +70,17 @@ export function StayDetail() {
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
       <Link href={allStays} className="mb-4 inline-block text-sm font-bold text-ink underline">All stays</Link>
       <div className="mb-6 overflow-hidden rounded-[2rem] border border-line bg-white shadow-soft">
+        {!cover && <div className="h-44 sm:h-64"><StayPlaceholder stayType={stay.stayType} name={stay.name} iconSize={72} /></div>}
         {cover && <div className="relative h-44 bg-primary-soft sm:h-72 lg:h-80">
           <Image src={cover} alt={uploadedCover ? `${stay.name} cover photo` : demo?.coverAlt ?? `${stay.name} cover photo`}
             fill unoptimized={Boolean(uploadedCover)} className="object-cover" sizes="(max-width: 1280px) 100vw, 1216px" />
         </div>}
         <div className="relative space-y-3 p-4 sm:p-6">
-          <div className={`relative grid size-20 place-items-center overflow-hidden rounded-2xl border-4 border-white bg-primary-soft text-2xl font-extrabold text-primary shadow-sm ${cover ? "-mt-12" : ""}`}>
+          <div className="relative -mt-12 grid size-20 place-items-center overflow-hidden rounded-2xl border-4 border-white bg-primary-soft text-2xl font-extrabold text-primary shadow-sm">
             {stay.profilePhoto ? <Image src={stay.profilePhoto} alt="" fill unoptimized className="object-cover" sizes="80px" /> : demo?.icon ? <Image src={demo.icon} alt="" fill className="object-cover" sizes="80px" /> : <span aria-hidden="true">{initials}</span>}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Pill>{stayTypes[stay.stayType]}</Pill>{stay.tier !== "unverified" && <Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>}{stay.kmFromTown != null && <Pill>{stay.kmFromTown === 0 ? "In town" : `About ${stay.kmFromTown} km from town`}</Pill>}{stay.trusted ? <TrustedBadge /> : null}
+            <Pill>{STAY_KIND_LABEL[stayLook(stay.stayType, stay.name).kind]}</Pill>{stay.tier !== "unverified" && <Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>}{stay.kmFromTown != null && <Pill>{stay.kmFromTown === 0 ? "In town" : `About ${stay.kmFromTown} km from town`}</Pill>}{stay.trusted ? <TrustedBadge /> : null}
             {demo && <Pill tone="warning">Demo listing</Pill>}
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{stay.name}</h1>
