@@ -27,6 +27,7 @@ import { TrustedBadge } from "@/components/ui/trusted-badge";
 import { PageLoading } from "@/components/ui/loading";
 import type { ModalHandle } from "@/components/ui/modal";
 import { ListingContacts } from "@/features/site/listing-contacts";
+import { DetailUnavailable } from "@/components/ui/detail-unavailable";
 import { ListingInquiryForm } from "@/features/site/listing-inquiry-form";
 import { ShareButton } from "@/features/site/share-button";
 import { useListingView } from "@/lib/lead-tracking";
@@ -54,7 +55,7 @@ export function StayDetail() {
   const stay = result instanceof Error ? null : result;
   const selected = stay?.rooms.find((room) => room._id === roomId) ?? stay?.rooms[0];
   if (stay === undefined) return <PageLoading label="Loading stay…" />;
-  if (!stay) return <p className="p-8">Listing unavailable. <Link className="underline" href={allStays}>Browse stays</Link></p>;
+  if (!stay) return <DetailUnavailable title="This stay is not available" description="Check the link or choose another place." href={allStays} linkLabel="All stays" />;
 
   const promotion = stay.promos.find((item) => item.id === promoId);
   const checkoutTimestamp = Date.parse(dates.checkOut);

@@ -156,7 +156,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
       }>
       <Box className="gap-4 px-6 pt-2">
         {r.description ? <Text className="text-sm text-muted">{r.description}</Text> : null}
-        <ListingContacts kind="restaurant" listingId={r._id} name={r.name} contacts={r.contacts} />
+        <ListingContacts kind="restaurant" listingId={r._id} contacts={r.contacts} />
         {r.freeListing ? <ListingInquiryForm kind="restaurant" listingId={r._id} name={r.name} /> : null}
         {r.phone && !r.contacts?.phone ? (
           <Pressable

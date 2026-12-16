@@ -381,7 +381,7 @@ function Inquiry({ r }: { r: Resort }) {
     if (r.freeListing || (r.contacts && Object.keys(r.contacts).length > 0)) {
       return (
         <View className="gap-3">
-          <ListingContacts kind="resort" listingId={r._id} name={r.name} contacts={r.contacts} />
+          <ListingContacts kind="resort" listingId={r._id} contacts={r.contacts} />
           {r.freeListing ? <ListingInquiryForm kind="resort" listingId={r._id} name={r.name} /> : null}
         </View>
       );

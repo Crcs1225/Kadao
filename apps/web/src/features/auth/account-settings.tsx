@@ -20,16 +20,17 @@ const MESSAGES: Record<string, string> = {
   NOT_LOGGED_IN: "Your session ended. Sign in again.",
 };
 
-/** Change password for the signed-in staff account. Other sessions are signed out. */
-export function AccountSettings() {
-  return useContext(ClerkSessionContext) ? <ClerkSettings /> : <LegacyAccountSettings />;
+/** Change password for the signed-in account. Other sessions are signed out. `section`: part of a page that has its own title. */
+export function AccountSettings({ section = false }: { section?: boolean }) {
+  const Heading = section ? "h2" : "h1";
+  return useContext(ClerkSessionContext) ? <ClerkSettings Heading={Heading} /> : <LegacyAccountSettings Heading={Heading} />;
 }
 
-function ClerkSettings() {
+function ClerkSettings({ Heading }: { Heading: "h1" | "h2" }) {
   const { openUserProfile } = useClerk();
   return (
     <div className="max-w-md space-y-4">
-      <h1 className="text-2xl font-extrabold tracking-tight text-ink">Sign-in and security</h1>
+      <Heading className="text-2xl font-extrabold tracking-tight text-ink">Sign-in and security</Heading>
       <Button type="button" className="rounded-input px-4 py-2" onClick={() => openUserProfile()}>
         Manage sign-in and security
       </Button>
@@ -37,7 +38,7 @@ function ClerkSettings() {
   );
 }
 
-function LegacyAccountSettings() {
+function LegacyAccountSettings({ Heading }: { Heading: "h1" | "h2" }) {
   const changePassword = useMutation(api.auth.changePassword);
   const profile = useQuery(api.me.profile, {});
   const [current, setCurrent] = useState("");
@@ -77,7 +78,7 @@ function LegacyAccountSettings() {
 
   return (
     <div className="max-w-md space-y-5">
-      <h1 className="text-2xl font-extrabold tracking-tight text-ink">Change password</h1>
+      <Heading className="text-2xl font-extrabold tracking-tight text-ink">Change password</Heading>
       {done ? (
         <div role="status" className="flex items-start gap-3 rounded-card border border-line bg-white p-5 shadow-soft">
           <CheckCircle2 className="text-success" />
