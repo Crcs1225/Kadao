@@ -91,7 +91,8 @@ export function TouristHomeScreen() {
   const details = useQuery(api.me.details, {});
   // Nothing is offered until the launch status is known, so a closed service never flashes in.
   const on = (service: Service) => launch != null && (launch.services as Partial<Record<Service, boolean>>)[service] !== false;
-  const rides = on('rides') && launch?.settingsReady === true && (launch.faresReady || launch.demoPaymentsAvailable);
+  // Open even before rides can be booked: the trip can be saved for a reminder (2026-12-16).
+  const rides = on('rides');
   const spots = useQuery(api.catalog.spots, { tenantSlug });
   const bookings = useQuery(api.myBookings.list, { type: 'all', today: onDate });
   const activeRide = bookings?.rows.find((row) => row.phase === 'active' && (row.type === 'ride' || row.type === 'tour'));

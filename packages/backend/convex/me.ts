@@ -511,6 +511,7 @@ export const deleteAccount = mutation({
     for (const n of await ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(1000)) {
       await ctx.db.delete("notifications", n._id);
     }
+    for (const r of await ctx.db.query("rideRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(500)) await ctx.db.delete("rideRequests", r._id);
     // Inquiries they sent stay with the place (admins answer them), but no longer point at the account (G-10).
     for (const i of await ctx.db.query("listingInquiries").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(500)) {
       await ctx.db.patch("listingInquiries", i._id, { profileId: undefined, followUpOn: undefined });
@@ -618,6 +619,7 @@ export const exportData = query({
       },
       credit: { balance: await availableCredit(ctx, me._id), entries: mine(ledger) },
       rides: mine(rides),
+      savedRides: mine(await ctx.db.query("rideRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).order("desc").take(EXPORT_ROWS)),
       restaurantOrders: mine(orders),
       stays: mine(stays),
       guideBookings: mine(guideBookings),

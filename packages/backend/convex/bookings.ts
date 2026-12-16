@@ -215,6 +215,10 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
       requireInTown(route, me, "unknown_tour");
       if (!timed) throw new ConvexError({ code: "route_needs_day_ride" });
     }
+    // The ride they saved while none could be booked is now this booking.
+    for (const r of await ctx.db.query("rideRequests").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).take(100)) {
+      if (r.vehicle === args.vehicle && r.tripType === args.tripType && r.from === args.from && (timed || r.to === args.to)) await ctx.db.delete("rideRequests", r._id);
+    }
     return await ctx.db.insert("bookings", {
       tenantId: tenant._id,
       touristId: me._id,

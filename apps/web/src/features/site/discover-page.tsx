@@ -89,7 +89,7 @@ export function DiscoverPage() {
         {launch?.services?.rides === false ? (
           <p className="text-sm text-muted">Day rides are coming soon.</p>
         ) : launch?.settingsReady === false ? (
-          <p className="text-sm text-muted">Ride prices and booking details are being prepared.</p>
+          <p className="text-sm text-muted"><Link href="/dashboard/book?trip=whole_day" className="font-semibold text-primary">Choose a half or whole day ride</Link> and we will remind you when it is available.</p>
         ) : tours === undefined ? (
           <Loading label="Loading routes…" />
         ) : tours.length === 0 ? (
