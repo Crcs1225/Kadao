@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanContact, leadSource, NOT_A_SOURCE, shareLink } from "./listingLeads";
+import { cleanContact, leadSource, NOT_A_SOURCE, SHARE_APPS, shareAppUrl, shareApps, shareLink } from "./listingLeads";
 
 describe("listing leads", () => {
   it("keeps only safe contact links for each channel", () => {
@@ -32,6 +32,21 @@ describe("listing leads", () => {
   it("never takes a sign-in or payment page as the source", () => {
     for (const host of ["accounts.google.com", "clerk.kadao.app", "happy-cat-12.clerk.accounts.dev", "pm.paymongo.com"]) expect(NOT_A_SOURCE.test(host), host).toBe(true);
     for (const host of ["google.com", "facebook.com", "casabolinao.ph"]) expect(NOT_A_SOURCE.test(host), host).toBe(false);
+  });
+});
+
+describe("share apps", () => {
+  const post = { url: "https://kadao.app/blog/food?a=1&b=2", title: "Food & fun" };
+  it("fills in each app's share page with the whole address and title", () => {
+    for (const app of SHARE_APPS) expect(shareAppUrl(app, post)).toContain("https%3A%2F%2Fkadao.app%2Fblog%2Ffood%3Fa%3D1%26b%3D2");
+    expect(shareAppUrl("x", post)).toContain("text=Food%20%26%20fun&url=");
+    expect(shareAppUrl("email", post)).toMatch(/^mailto:\?subject=Food%20%26%20fun&body=/);
+  });
+  it("offers Messenger and Viber on phones only, and Pinterest only with a picture", () => {
+    expect(shareApps({ phone: false, image: false })).not.toContain("messenger");
+    expect(shareApps({ phone: false, image: false })).not.toContain("viber");
+    expect(shareApps({ phone: false, image: false })).not.toContain("pinterest");
+    expect(shareApps({ phone: true, image: true })).toEqual([...SHARE_APPS]);
   });
 });
 

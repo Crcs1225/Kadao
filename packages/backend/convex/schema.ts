@@ -1628,7 +1628,7 @@ export default defineSchema({
     kind: v.union(v.literal("resort"), v.literal("restaurant"), v.literal("guide")),
     listingId: v.string(),
     sharerId: v.union(v.id("profiles"), v.null()),
-    /** "share_sheet" or "copy_link". */
+    /** One of SHARE_MEDIUMS (core), else "unknown". */
     medium: v.string(),
     visitor: v.string(),
     day: v.string(),

@@ -102,8 +102,43 @@ export function leadSource(utm: { source?: string | null; medium?: string | null
   return { source: leadTag(host) ?? "referral", medium: "referral", campaign: null };
 }
 
-/** How a shared link left Kadao (G-01): the phone's share sheet, or a copied link. */
-export type ShareMedium = "share_sheet" | "copy_link";
+/** Apps with their own share link. Instagram and TikTok have none: the phone's share sheet reaches those. */
+export const SHARE_APPS = ["facebook", "messenger", "whatsapp", "viber", "telegram", "x", "threads", "pinterest", "linkedin", "reddit", "email"] as const;
+export type ShareApp = (typeof SHARE_APPS)[number];
+export const SHARE_APP_LABEL: Record<ShareApp, string> = {
+  facebook: "Facebook", messenger: "Messenger", whatsapp: "WhatsApp", viber: "Viber", telegram: "Telegram", x: "X",
+  threads: "Threads", pinterest: "Pinterest", linkedin: "LinkedIn", reddit: "Reddit", email: "Email",
+};
+/** These open the installed app and do nothing without it, so they are offered on phones only. */
+const PHONE_ONLY: readonly ShareApp[] = ["messenger", "viber"];
+
+/** The apps to offer: phone-only ones on phones, Pinterest only with a picture to pin. */
+export const shareApps = (on: { phone: boolean; image: boolean }) =>
+  SHARE_APPS.filter((app) => (on.phone || !PHONE_ONLY.includes(app)) && (on.image || app !== "pinterest"));
+
+/** The address that opens an app's own "share this" page, filled in. Facebook and LinkedIn read the title from the page. */
+export function shareAppUrl(app: ShareApp, { url, title, image }: { url: string; title: string; image?: string | null }): string {
+  const u = encodeURIComponent(url);
+  const t = encodeURIComponent(title);
+  const both = encodeURIComponent(`${title} ${url}`);
+  switch (app) {
+    case "facebook": return `https://www.facebook.com/sharer/sharer.php?u=${u}`;
+    case "messenger": return `fb-messenger://share/?link=${u}`;
+    case "whatsapp": return `https://wa.me/?text=${both}`;
+    case "viber": return `viber://forward?text=${both}`;
+    case "telegram": return `https://t.me/share/url?url=${u}&text=${t}`;
+    case "x": return `https://x.com/intent/post?text=${t}&url=${u}`;
+    case "threads": return `https://www.threads.com/intent/post?text=${t}&url=${u}`;
+    case "pinterest": return `https://www.pinterest.com/pin/create/button/?url=${u}&description=${t}${image ? `&media=${encodeURIComponent(image)}` : ""}`;
+    case "linkedin": return `https://www.linkedin.com/sharing/share-offsite/?url=${u}`;
+    case "reddit": return `https://www.reddit.com/submit?url=${u}&title=${t}`;
+    case "email": return `mailto:?subject=${t}&body=${both}`;
+  }
+}
+
+/** How a shared link left Kadao (G-01): the phone's share sheet, a copied link, or one of the apps. */
+export const SHARE_MEDIUMS = ["share_sheet", "copy_link", ...SHARE_APPS] as const;
+export type ShareMedium = (typeof SHARE_MEDIUMS)[number];
 export const SHARE_SOURCE = "tourist_share";
 
 /**

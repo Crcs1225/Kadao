@@ -1,19 +1,16 @@
 "use client";
 
+import { SHARE_APP_LABEL, shareApps, shareAppUrl } from "@kadao/core";
 import { Check, Link2, Share2 } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
-import { FacebookLogo, XLogo } from "@/components/ui/social-icons";
+import { ShareIcon, shareTarget, usePhoneShare } from "@/features/site/share-apps";
 
-const pill = "inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-bold text-ink hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+const look = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white text-sm font-bold text-ink hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
-const never = () => () => undefined;
-/** Phones and tablets: their share sheet lists Messenger, Instagram, TikTok and the other installed apps. */
-const hasShareSheet = () => typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches;
-
-/** Share a blog post. Facebook and X show the post's title, text and cover from the page itself. */
-export function BlogShare({ url, title }: { url: string; title: string }) {
-  const sheet = useSyncExternalStore(never, hasShareSheet, () => false);
+/** Share a blog post. Facebook and the others show the post's title, text and cover from the page itself. */
+export function BlogShare({ url, title, image }: { url: string; title: string; image?: string | null }) {
+  const { phone, sheet } = usePhoneShare();
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -28,19 +25,18 @@ export function BlogShare({ url, title }: { url: string; title: string }) {
 
   return (
     <div role="group" aria-label="Share this story" className="flex flex-wrap gap-2">
-      <a className={pill} target="_blank" rel="noopener noreferrer" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`}>
-        <FacebookLogo size={18} /> Facebook
-      </a>
-      <a className={pill} target="_blank" rel="noopener noreferrer" href={`https://x.com/intent/post?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`} aria-label="Share on X">
-        <XLogo size={18} /> X
-      </a>
+      {shareApps({ phone, image: Boolean(image) }).map((app) => {
+        const href = shareAppUrl(app, { url, title, image });
+        const label = `Share ${app === "email" ? "by" : "on"} ${SHARE_APP_LABEL[app]}`;
+        return <a key={app} className={`${look} w-11`} href={href} {...shareTarget(href)} aria-label={label} title={label}><ShareIcon app={app} /></a>;
+      })}
       {sheet ? (
         // Closing the share sheet rejects: nothing to do then.
-        <button type="button" className={pill} onClick={() => void navigator.share({ title, url }).catch(() => undefined)}>
+        <button type="button" className={`${look} px-4`} onClick={() => void navigator.share({ title, url }).catch(() => undefined)}>
           <Share2 size={16} aria-hidden /> More apps
         </button>
       ) : null}
-      <button type="button" className={pill} onClick={() => void copy()} aria-live="polite">
+      <button type="button" className={`${look} px-4`} onClick={() => void copy()} aria-live="polite">
         {copied ? <Check size={16} aria-hidden /> : <Link2 size={16} aria-hidden />} {copied ? "Link copied" : "Copy link"}
       </button>
     </div>
