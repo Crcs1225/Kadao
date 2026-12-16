@@ -6,6 +6,7 @@ import { publicSiteUrl } from "@/lib/site-url";
 
 import { BlogBody } from "./blog-body";
 import { BlogCard, blogDate } from "./blog-card";
+import { BlogShare } from "./blog-share";
 
 /** One post: cover, title, date, text, sources and related posts, with schema.org data for search engines. */
 export async function BlogArticle({ slug }: { slug: string }) {
@@ -13,6 +14,7 @@ export async function BlogArticle({ slug }: { slug: string }) {
   if (post === "missing") notFound();
   if (post === "down") return <p className="mx-auto max-w-3xl rounded-[2rem] bg-white p-8 text-muted">This story can&apos;t load right now. Please try again in a moment.</p>;
   const site = publicSiteUrl();
+  const shareUrl = new URL(`/blog/${post.slug}`, site ?? "https://kadao.app").toString();
   const jsonLd = {
     "@context": "https://schema.org", "@type": "BlogPosting", headline: post.title, description: post.excerpt,
     datePublished: new Date(post.publishedAt).toISOString(), dateModified: new Date(post.updatedAt).toISOString(),
@@ -30,11 +32,16 @@ export async function BlogArticle({ slug }: { slug: string }) {
         </p>
         <h1 className="mt-4 text-4xl font-extrabold leading-tight tracking-tight text-ink sm:text-5xl">{post.title}</h1>
         <p className="mt-4 text-sm text-faint">{blogDate(post.publishedAt)} · {post.readMinutes} min read</p>
+        <div className="mt-5"><BlogShare url={shareUrl} title={post.title} /></div>
         {post.coverUrl
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={post.coverUrl} alt={post.coverAlt} className="mt-8 aspect-[16/9] w-full rounded-[2rem] object-cover" />
           : null}
         <div className="mt-10"><BlogBody body={post.body} images={post.images} /></div>
+        <div className="mt-10 border-t border-line pt-6">
+          <p className="mb-3 font-bold text-ink">Share this story</p>
+          <BlogShare url={shareUrl} title={post.title} />
+        </div>
         {post.sources.length ? (
           <section aria-labelledby="sources-title" className="mt-12 border-t border-line pt-6">
             <h2 id="sources-title" className="font-bold text-ink">Sources</h2>
