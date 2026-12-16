@@ -18,7 +18,7 @@ describe("get verified (G-06)", () => {
     expect(restaurantPaperValid({ expiresOn: "2026-12-13" }, today)).toBe(false);
     const c = restaurantChecklist({ permit: { kind: "business_permit", expiresOn: "2026-12-13" }, payoutAccount: true, menuItems: 9 }, today);
     expect(c.verified).toBe(false);
-    expect(c.items[0]).toMatchObject({ done: false, detail: "Business permit: Expired on 2026-12-13" });
+    expect(c.items[0]).toMatchObject({ done: false, detail: "Business permit: Expired on Dec 13, 2026" });
   });
   it("a boat needs a boat paper and an ID instead of a license and OR/CR", () => {
     const c = driverChecklist({ boat: true, licenseExpiresOn: "2027-01-01", registrationExpiresOn: "2027-01-01", plate: "Silaki 2", seats: 10 }, today);

@@ -1,5 +1,6 @@
 "use client";
 
+import { dayRange } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useQuery } from "convex/react";
@@ -70,7 +71,7 @@ export function StayBookingForm({ resortId, room, selection, onDatesChange, prom
         <label className="block text-sm font-bold">Phone number (optional)<Input type="tel" maxLength={40} className={`min-h-11 rounded-2xl px-4 mt-1`} value={phone} onChange={(event) => setPhone(event.target.value)} disabled={busy || sent} /></label>
         <label className="block text-sm font-bold">Facebook or Messenger link (optional)<Input type="url" maxLength={500} placeholder="https://facebook.com/..." className={`min-h-11 rounded-2xl px-4 mt-1`} value={facebook} onChange={(event) => setFacebook(event.target.value)} disabled={busy || sent} /></label>
       </div>
-      {dates && <p className="text-sm font-semibold">{dates.checkIn} to {dates.checkOut}</p>}
+      {dates && <p className="text-sm font-semibold">{dayRange(dates.checkIn, dates.checkOut)}</p>}
       {dates && quote === undefined && <p role="status" className="text-sm text-muted">Checking availability...</p>}
       {dates && quote === null && <ErrorNote>Choose between 1 and 30 nights.</ErrorNote>}
       {promotion && !sent && (

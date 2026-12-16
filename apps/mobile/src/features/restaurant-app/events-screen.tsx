@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { ChatButton } from '@/features/chat/chat-button';
-import { eventDepositValid } from '@kadao/core';
+import { clockLabel, countOf, dayText, eventDepositValid } from '@kadao/core';
 import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { CalendarDays } from 'lucide-react-native';
@@ -56,8 +56,8 @@ function EventCard({ event, today }: { event: Event; today: string }) {
 
   return (
     <SectionCard Icon={CalendarDays} title={event.occasion} right={<Badge label={event.completedAt ? 'Completed' : event.status} />}>
-      <Text weight="bold">{event.date} at {event.time}</Text>
-      <Text className="text-sm text-muted">{event.guestFirstName} · {event.guests} guests</Text>
+      <Text weight="bold">{dayText(event.date)} at {clockLabel(event.time)}</Text>
+      <Text className="text-sm text-muted">{event.guestFirstName} · {countOf(event.guests, 'guest')}</Text>
       {event.message ? <InfoNote>{event.message}</InfoNote> : null}
       {event.reply ? <SummaryRow label="Your reply" value={event.reply} /> : null}
       <ChatButton thread={{ kind: 'event', id: event._id }} label="Message customer" />

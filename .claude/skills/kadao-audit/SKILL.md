@@ -35,6 +35,8 @@ Goal: a list of real bugs, each proven by a test that failed first, then fixed. 
 **State handed over**
 - When a driver, owner or request is replaced, which fields belong to the old one (arrival, payout account, linked booking, used promo)?
 - Does a switch of role or a suspension drop more than it should?
+- When two flows create the same thing (staff add a listing, an application is approved), does the second one find the first?
+- A paper checked in one flow: is it on file for the rule in the other flow that needs it?
 
 **People**
 - Whoever must act next: are they notified at once (SOS first)? Whoever loses something: are they told?
@@ -44,6 +46,7 @@ Goal: a list of real bugs, each proven by a test that failed first, then fixed. 
 **Screens**
 - Look at them, at phone width: splash, loading, slow, offline, error, missing page, empty list. No template logo or colour may be left. To cut the connection in Playwright, close the WebSocket (`routeWebSocket`); `setOffline` leaves it open.
 - Move through the app by tapping links, not only by opening URLs: the phone menu once left the Sign in page untouchable until a reload.
+- Does any tourist screen show a raw date, a code instead of a name, "1 guests", or a label about what is missing?
 - Is every new status, error code and required argument handled on web and phone?
 - For `.take(n)`: what happens to row n + 1, especially when finished rows are never skipped?
 

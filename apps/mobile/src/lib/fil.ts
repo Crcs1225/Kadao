@@ -608,6 +608,7 @@ export const FIL: Record<string, string> = {
   "People": "Ilang tao",
   "Permit pending": "Inaayos pa ang permit",
   "Permit valid until": "Bisa ng permit hanggang",
+  "Guests can order online once your permit is checked": "Makaka-order online ang mga guest kapag na-check na ang permit mo",
   "Photos of your papers": "Litrato ng papeles mo",
   "Pick up your passenger": "Sunduin ang pasahero mo",
   "Pick-up booked and paid by your resort": "Resort mo ang nag-book at nagbayad ng sundo",

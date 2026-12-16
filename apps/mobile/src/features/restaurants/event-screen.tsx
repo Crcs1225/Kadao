@@ -1,3 +1,4 @@
+import { countOf, dayText } from '@kadao/core';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { useMutation, useQuery } from 'convex/react';
@@ -77,7 +78,7 @@ export function EventScreen({ eventId }: { eventId: Id<'restaurantEvents'> }) {
               <Text weight="extrabold" className="text-xl">
                 {e.occasion}
               </Text>
-              <Text className="text-sm text-muted">{`${e.restaurant.name} · ${e.date} at ${clockLabel(e.time)} · ${e.guests} guests`}</Text>
+              <Text className="text-sm text-muted">{`${e.restaurant.name} · ${dayText(e.date)} at ${clockLabel(e.time)} · ${countOf(e.guests, 'guest')}`}</Text>
               {e.restaurant.address ? <Text className="text-xs text-muted">{e.restaurant.address}</Text> : null}
             </Box>
           </GlassCard>

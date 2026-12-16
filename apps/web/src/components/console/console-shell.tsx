@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Bell, BedDouble, Building2, CalendarDays, Car, ChartNoAxesColumn, ClipboardList, KeyRound, LayoutDashboard, LogOut, MessageSquare, Settings } from "lucide-react";
+import { Bell, BedDouble, Building2, CalendarDays, Car, ChartNoAxesColumn, ClipboardList, KeyRound, Landmark, LayoutDashboard, LogOut, MessageSquare, Settings } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -99,6 +99,7 @@ function ConsoleLayout({ children, pathname, isResortRoute }: { children: React.
       <SidebarGroup label="Menu">{links.map(({label, href, icon: Icon}) => <li key={href}><Link href={href} aria-current={pathname === href ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-semibold ${pathname === href ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}><Icon size={18} aria-hidden />{label}</Link></li>)}</SidebarGroup>
       <SidebarGroup label="Operations"><li><Link href="/resort/reviews" aria-current={pathname === "/resort/reviews" ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-semibold ${pathname === "/resort/reviews" ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}><MessageSquare size={18} aria-hidden />Guests & Reviews</Link></li>
         <li><Link href="/resort/driver-requests" aria-current={pathname === "/resort/driver-requests" ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-semibold ${pathname === "/resort/driver-requests" ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}><Car size={18} aria-hidden />Driver Requests</Link></li>
+        <li><Link href="/resort/payouts" aria-current={pathname === "/resort/payouts" ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-semibold ${pathname === "/resort/payouts" ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}><Landmark size={18} aria-hidden />Payouts</Link></li>
       </SidebarGroup>
       <SidebarGroup label="System">
         <li><Link href="/resort/reports" aria-current={pathname === "/resort/reports" ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-sm font-semibold ${pathname === "/resort/reports" ? "bg-primary text-white" : "text-muted hover:bg-primary-soft hover:text-primary"}`}><ChartNoAxesColumn size={18} aria-hidden />Reports</Link></li>

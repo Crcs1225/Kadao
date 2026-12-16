@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { ChatButton } from '@/features/chat/chat-button';
-import { canCloseOrder, canRecordNoShow, canStartCooking } from '@kadao/core';
+import { canCloseOrder, canRecordNoShow, canStartCooking, clockLabel, dayText } from '@kadao/core';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useFocusEffect } from 'expo-router';
@@ -80,7 +80,7 @@ function OrderCard({ order, riders, rules, now }: {
 
   return (
     <SectionCard Icon={ClipboardList} title={order.code} right={<Badge label={order.status.replaceAll('_', ' ')} />}>
-      <Text weight="bold">{order.guestFirstName} · {order.date} at {order.time}</Text>
+      <Text weight="bold">{order.guestFirstName} · {dayText(order.date)} at {clockLabel(order.time)}</Text>
       <Text className="text-sm text-muted">{order.fulfillment.replaceAll('_', ' ')}{order.deliveryAddress ? ' · ' + order.deliveryAddress : ''}</Text>
       {order.items.map((item, index) => <SummaryRow key={index} label={item.qty + ' × ' + item.name} value={pesoExact(item.price * item.qty)} />)}
       <SummaryRow label="Total" value={pesoExact(order.quote.total)} />

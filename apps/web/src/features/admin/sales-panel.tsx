@@ -52,7 +52,7 @@ export function SalesPanel() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">Booking fees collected online and what Kadao keeps. Fares are cash to drivers and are not Kadao sales.</p>
+        <p className="text-sm text-muted">Booking fees collected online and what Kadao keeps. Fares go to the drivers and are not Kadao sales.</p>
         <Choices value={String(days)} aria-label="Sales period" className="flex flex-wrap gap-2">
           {SALES_RANGES.map((r) => (
             <Choice key={r.days} value={String(r.days)} onClick={() => setDays(r.days)}>{r.label}</Choice>

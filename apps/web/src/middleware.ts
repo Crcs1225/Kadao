@@ -23,7 +23,7 @@ async function authorize(request: NextRequest, { getToken, isAuthenticated }: { 
   if (isSignIn && !authenticated) return;
   if (!authenticated) {
     // Keep where the tourist was going (for example their restaurant cart) through sign-in.
-    const returnTo = touristReturnPath(pathname);
+    const returnTo = touristReturnPath(pathname + request.nextUrl.search) ?? touristReturnPath(pathname);
     return nextjsProxyRedirect(request, returnTo ? `/sign-in?returnTo=${encodeURIComponent(returnTo)}` : "/sign-in");
   }
 

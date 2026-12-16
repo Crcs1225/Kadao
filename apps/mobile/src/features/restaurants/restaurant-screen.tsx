@@ -127,12 +127,12 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
                 {r.address}
               </Text>
             </GlassPill>
-            <GlassPill>
+            {r.openingHours ? <GlassPill>
               <Icon as={Clock3} size="xs" className="text-primary" />
               <Text weight="semibold" numberOfLines={1} className="max-w-[220px] text-xs">
                 {r.openingHours}
               </Text>
-            </GlassPill>
+            </GlassPill> : null}
           </>
         ),
       }}

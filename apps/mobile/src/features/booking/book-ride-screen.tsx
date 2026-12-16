@@ -80,7 +80,7 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
     : VEHICLE_TYPES.find(vehicleIsEnabled) ?? 'tricycle';
   const looking = vehicle !== 'boat' && openVehicles !== undefined && !openVehicles.includes(vehicle);
   const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
-  const routes = useQuery(api.catalog.tours, canBook && routeParam ? { tenantSlug } : 'skip');
+  const routes = useQuery(api.catalog.tours, routeParam ? { tenantSlug } : 'skip');
   const boatSpot = useQuery(api.catalog.spot, boat && !routeParam && preselected ? { tenantSlug, slug: preselected } : 'skip');
   const boatRoute = boat && routeParam ? routes?.find((r) => r._id === routeParam) ?? null : null;
   // A boat goes from the landing to the spot and back, or for the route's hours.

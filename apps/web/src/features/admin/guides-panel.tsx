@@ -1,5 +1,6 @@
 "use client";
 
+import { dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import { Star } from "lucide-react";
@@ -54,7 +55,7 @@ export function GuidesPanel() {
                   <>
                     <p className="font-semibold">{guide.certificate.number}</p>
                     <p className={guide.certificateValid ? "text-xs text-muted" : "text-xs text-danger"}>
-                      {guide.certificateValid ? "Expires" : "Expired"} {guide.certificate.expiresOn}
+                      {guide.certificateValid ? "Expires" : "Expired"} {dayText(guide.certificate.expiresOn, true)}
                     </p>
                   </>
                 ) : <span className="text-muted">No certificate</span>}

@@ -3,6 +3,8 @@
  * may take online bookings, payouts or jobs. A required paper past its expiry drops the partner back to Pending.
  */
 
+import { dayText } from "./dayText";
+
 export type RestaurantPaperKind = "business_permit" | "barangay_clearance";
 export const RESTAURANT_PAPER_LABEL: Record<RestaurantPaperKind, string> = {
   business_permit: "Business permit",
@@ -26,7 +28,7 @@ const list = (items: ChecklistItem[]): Checklist => {
   return { items: marked, verified: marked.filter((i) => i.paper).every((i) => i.done) };
 };
 const until = (expiresOn: string | null | undefined, today: string) =>
-  !expiresOn ? undefined : expiresOn >= today ? `Valid until ${expiresOn}` : `Expired on ${expiresOn}`;
+  !expiresOn ? undefined : expiresOn >= today ? `Valid until ${dayText(expiresOn, true)}` : `Expired on ${dayText(expiresOn, true)}`;
 
 export function resortChecklist(r: { permitExpiresOn: string | null; permitOnFile: boolean; payoutAccount: boolean; ratedRooms: number }, today: string): Checklist {
   return list([

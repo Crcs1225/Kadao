@@ -16,6 +16,7 @@ describe('mobileRoute: web links from the backend open the matching app screen',
     expect(mobileRoute('/dashboard/checkout/b1')).toEqual({ pathname: '/tourist/checkout/[bookingId]', params: { bookingId: 'b1' } });
     expect(mobileRoute('/dashboard/restaurants/orders/o1')).toEqual({ pathname: '/tourist/restaurants/order/[orderId]', params: { orderId: 'o1' } });
     expect(mobileRoute('/dashboard/restaurants/x1')).toEqual({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: 'x1' } });
+    expect(mobileRoute('/dashboard/tours?tour=t1')).toEqual({ pathname: '/tourist/tours/[tourId]', params: { tourId: 't1' } });
     expect(mobileRoute('/somewhere/else')).toBeNull();
   });
 

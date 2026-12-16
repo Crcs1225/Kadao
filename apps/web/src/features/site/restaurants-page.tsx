@@ -71,7 +71,7 @@ export function RestaurantMenuPage() {
           {r.description ? <p className="mt-2 text-muted">{r.description}</p> : null}
           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
             <span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden />{r.address}</span>
-            <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden />{r.openingHours}</span>
+            {r.openingHours ? <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden />{r.openingHours}</span> : null}
             {r.phone && !r.contacts?.phone ? <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-primary underline"><Phone size={14} aria-hidden />{r.phone}</a> : null}
           </p>
           <p className="mt-3 flex flex-wrap gap-1.5">
@@ -81,12 +81,12 @@ export function RestaurantMenuPage() {
       </header>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <p className="rounded-2xl bg-primary-soft p-4 text-sm text-ink">
+        {r.methods.length > 0 || r.menu.length > 0 ? <p className="rounded-2xl bg-primary-soft p-4 text-sm text-ink">
           {r.methods.length > 0
             ? <>Add dishes to your cart, then sign in to choose {r.methods.map((m) => METHOD_LABEL[m].toLowerCase()).join(", ")} and pay online. Cancel before the kitchen starts for a full refund.</>
-            : "This restaurant is not taking pre-orders right now. Use the menu to plan your visit; prices may change at the restaurant."}
+            : "Use the menu to plan your visit. Prices may change at the restaurant."}
           {r.methods.includes("delivery") && r.deliveryArea ? <span className="mt-1 block text-muted">Delivers to: {r.deliveryArea}</span> : null}
-        </p>
+        </p> : null}
         {r.acceptsEvents ? (
           <Link href={`${orderHref}?tab=event`} className="flex items-start gap-3 rounded-2xl border border-line bg-white p-4 text-sm text-ink hover:border-primary">
             <PartyPopper size={20} className="mt-0.5 shrink-0 text-primary" aria-hidden />

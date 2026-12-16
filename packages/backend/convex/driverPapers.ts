@@ -1,4 +1,4 @@
-import { PAPER_LABEL, PAPERS_REMINDER_DAYS, papersStatus } from "@kadao/core";
+import { dayText, PAPER_LABEL, PAPERS_REMINDER_DAYS, papersStatus } from "@kadao/core";
 import { v } from "convex/values";
 
 import { internalMutation } from "./_generated/server";
@@ -34,17 +34,17 @@ export const remind = internalMutation({
         await takeDriverOffDuty(ctx, driver);
         await addNotification(ctx, {
           tenantId: driver.tenantId, profileId: driver.profileId, title: "Your papers expired",
-          body: `Your ${paper} expired on ${first.expiresOn}. You won't get offers until you show the renewed ${paper} to Kadao.`,
+          body: `Your ${paper} expired on ${dayText(first.expiresOn, true)}. You won't get offers until you show the renewed ${paper} to Kadao.`,
         });
-        await notifyActiveRoles(ctx, driver.tenantId, ["admin", "super_admin"], "Driver papers expired", `${name} (${driver.plate}): ${paper} expired on ${first.expiresOn}. They get no offers until you record the renewed papers in Driver Queue.`);
+        await notifyActiveRoles(ctx, driver.tenantId, ["admin", "super_admin"], "Driver papers expired", `${name} (${driver.plate}): ${paper} expired on ${dayText(first.expiresOn, true)}. They get no offers until you record the renewed papers in Driver Queue.`);
         await audit(ctx, { tenantId: driver.tenantId, actorId: driver.profileId, action: "driver.papers_expired", entity: "drivers", entityId: driver._id, detail: `${first.paper} ${first.expiresOn}` });
       } else {
         const when = step === 1 ? "tomorrow" : `in ${step} days`;
         await addNotification(ctx, {
           tenantId: driver.tenantId, profileId: driver.profileId, title: "Renew your papers",
-          body: `Your ${paper} expires ${when} (${first.expiresOn}). Renew it and show it to Kadao so you keep getting offers.`,
+          body: `Your ${paper} expires ${when} (${dayText(first.expiresOn, true)}). Renew it and show it to Kadao so you keep getting offers.`,
         });
-        if (step !== 30) await notifyActiveRoles(ctx, driver.tenantId, ["admin", "super_admin"], "Driver papers expiring", `${name} (${driver.plate}): ${paper} expires ${when} (${first.expiresOn}).`);
+        if (step !== 30) await notifyActiveRoles(ctx, driver.tenantId, ["admin", "super_admin"], "Driver papers expiring", `${name} (${driver.plate}): ${paper} expires ${when} (${dayText(first.expiresOn, true)}).`);
       }
       await ctx.db.patch("drivers", driver._id, { papersReminder: key });
       sent++;

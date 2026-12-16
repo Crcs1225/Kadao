@@ -1,5 +1,6 @@
 "use client";
 
+import { dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, usePaginatedQuery } from "convex/react";
@@ -28,7 +29,7 @@ const STAY_TYPE = { resort: "Resort", hotel: "Hotel", transient: "Transient hous
 function permitText(permit: Permit) {
   if (!permit) return <span className="text-muted">None on file</span>;
   if (permit.status === "in_process") return "In process";
-  return <>On file{permit.expiresOn ? <span className="block text-xs text-muted">Expires {permit.expiresOn}</span> : null}</>;
+  return <>On file{permit.expiresOn ? <span className="block text-xs text-muted">Expires {dayText(permit.expiresOn, true)}</span> : null}</>;
 }
 
 export function ResortsPanel() {

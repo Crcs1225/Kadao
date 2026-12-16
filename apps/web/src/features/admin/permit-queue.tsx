@@ -1,5 +1,6 @@
 "use client";
 
+import { dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
@@ -30,10 +31,10 @@ export function PermitQueue() {
             <div className="flex flex-wrap items-center gap-3">
               <span className="min-w-52 flex-1">
                 <b>{r.name}</b>
-                <span className="block text-xs text-muted">Sent {manilaDateTime(r.submittedAt)} · expires {r.expiresOn}</span>
+                <span className="block text-xs text-muted">Sent {manilaDateTime(r.submittedAt)} · expires {dayText(r.expiresOn, true)}</span>
               </span>
               {r.fileUrl ? <a href={r.fileUrl} target="_blank" rel="noopener noreferrer" className={btn.outline}>Open file</a> : <span className="text-xs text-danger">File missing</span>}
-              <Button type="button" variant="soft" disabled={pending} onClick={() => void run(() => decide({ resortId: r.resortId, accept: true }))}>Accept, on file until {r.expiresOn}</Button>
+              <Button type="button" variant="soft" disabled={pending} onClick={() => void run(() => decide({ resortId: r.resortId, accept: true }))}>Accept, on file until {dayText(r.expiresOn, true)}</Button>
               <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting(r.resortId); setNote(""); }}>Reject</Button>
             </div>
             {rejecting === r.resortId ? (

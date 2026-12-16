@@ -70,13 +70,12 @@ export function ExploreScreen() {
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
   const services = launch?.services as Record<string, boolean> | undefined;
   const on = (service: string) => services != null && services[service] !== false;
-  const rides = on('rides') && launch?.settingsReady === true && (launch.faresReady || launch.demoPaymentsAvailable);
-  // A ride can always be asked for (saved for a reminder while none can be booked); day tours need prices.
+  // A ride can always be asked for: while none can be booked it is saved for a reminder.
   const canRide = on('rides');
   const spots = useQuery(api.catalog.spots, { tenantSlug });
   const stays = useQuery(api.catalog.resorts, on('stays') ? { tenantSlug, onDate } : 'skip');
   const food = usePaginatedQuery(api.restaurants.list, on('restaurants') ? { tenantSlug, q: search, method: 'any' } : 'skip', { initialNumItems: 12 });
-  const tours = useQuery(api.catalog.tours, on('tours') && rides ? { tenantSlug, onDate } : 'skip');
+  const tours = useQuery(api.catalog.tours, on('tours') && canRide ? { tenantSlug, onDate } : 'skip');
   const guides = useQuery(api.guides.list, on('guides') ? { tenantSlug, onDate } : 'skip');
 
   const pages = useRef({ search: '', read: 0 });
@@ -102,7 +101,7 @@ export function ExploreScreen() {
       open: () => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: r._id } }),
     })),
     food: food.results.map((r) => ({
-      key: r._id, Icon: UtensilsCrossed, photo: imageUri(r.photoUrl), title: r.name, subtitle: `${r.cuisine} · ${r.openingHours}`,
+      key: r._id, Icon: UtensilsCrossed, photo: imageUri(r.photoUrl), title: r.name, subtitle: [r.cuisine, r.openingHours].filter(Boolean).join(' · '),
       pin: r.location ? { ...r.location, rideTo: `restaurant:${r._id}` } : undefined,
       open: () => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: r._id } }),
     })),

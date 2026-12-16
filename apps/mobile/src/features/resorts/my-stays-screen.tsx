@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { closedNote } from '@kadao/core';
+import { closedNote, countOf, dayRange } from '@kadao/core';
 import { useAction, useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
@@ -64,8 +64,8 @@ function StayCard({ s, index }: { s: Stay; index: number }) {
       </View>
       <Text className="text-sm text-muted">
         {s.roomName ?? 'General inquiry'}
-        {s.roomName ? ` · ${s.checkIn} to ${s.checkOut}` : ''}
-        {s.guests ? ` · ${s.guests} guests` : ''}
+        {s.roomName ? ` · ${dayRange(s.checkIn, s.checkOut)}` : ''}
+        {s.guests ? ` · ${countOf(s.guests, 'guest')}` : ''}
       </Text>
       {!s.roomName && s.message ? <Text className="text-sm text-muted">{s.message}</Text> : null}
       {pickupBookingId ? (

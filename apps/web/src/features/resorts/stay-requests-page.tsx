@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { closedNote } from "@kadao/core";
+import { closedNote, countOf, dayRange } from "@kadao/core";
 import { useAction, useMutation, usePaginatedQuery } from "convex/react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
@@ -30,7 +30,7 @@ export function StayRequestsPage() {
           {rows.map((stay) => <li key={stay._id} className={`${card} space-y-2`}>
             <Link href={`/dashboard/stays/${stay.resortId}`} className="text-lg font-extrabold underline">{stay.resortName}</Link>
             <p className="text-sm capitalize text-ink">{stay.completedAt !== null ? "completed" : stay.status} · {stay.roomName ?? "General inquiry"}</p>
-            {stay.roomName && <p className="text-sm text-muted">{stay.checkIn} to {stay.checkOut}{stay.guests ? ` · ${stay.guests} guests` : ""}</p>}
+            {stay.roomName && <p className="text-sm text-muted">{dayRange(stay.checkIn, stay.checkOut)}{stay.guests ? ` · ${countOf(stay.guests, "guest")}` : ""}</p>}
             {stay.stayPrice && <p className="text-sm font-bold">{pesoExact(stay.stayPrice.total)}</p>}
             {stay.closed ? <p className="rounded-input bg-warning-soft p-3 text-sm text-ink">{closedNote(stay.closed, stay.resortName)}{stay.closed.by === "partner" && stay.depositPaid ? " You get back everything you paid." : ""}</p> : null}
             {stay.answerBy ? <p className="text-sm text-muted">The place has until {manilaDateTime(stay.answerBy)} to answer.</p> : null}

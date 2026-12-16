@@ -93,6 +93,8 @@ export const PARTNER_FORMS: Record<PartnerKind, PartnerForm> = {
       { key: "address", label: "Address", type: "text", hint: "Street and barangay", min: 4, max: 160 },
       { key: "openingHours", label: "Opening hours", type: "text", hint: "e.g. 9:00 AM - 9:00 PM daily", min: 3, max: 120 },
       { key: "description", label: "About the restaurant", type: "long", optional: true, max: 600 },
+      // Optional: apps installed before 2026-12-16 do not ask for it. Without it the owner sends the permit again later.
+      { key: "permitExpiresOn", label: "Permit valid until", type: "date", hint: "Guests can order online once your permit is checked", optional: true },
     ],
     files: permit,
     terms: BUSINESS_TERMS,

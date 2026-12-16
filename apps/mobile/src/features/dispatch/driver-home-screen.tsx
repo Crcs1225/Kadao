@@ -16,7 +16,7 @@ import { errorMessage, peso, pesoExact } from '@/lib/format';
 import { translate, useLanguage, useT, type Lang } from '@/lib/i18n';
 import { useProfile } from '@/lib/session';
 import { whenLabel } from '@/lib/time';
-import { TRIP_LABEL } from '@kadao/core';
+import { dayText, TRIP_LABEL } from '@kadao/core';
 
 import { useOnline } from '@/features/offline/outbox';
 import { TripSteps } from '@/features/offline/trip-steps';
@@ -346,10 +346,10 @@ function Stat({ label, value }: { label: string; value: string }) {
 function papersNotice(p: { state: "missing" | "valid" | "expiring" | "expired"; first: { paper: "license" | "registration"; expiresOn: string; daysLeft: number } | null }, lang: Lang) {
   const t = (text: string, vars?: Record<string, string | number>) => translate(lang, text, vars);
   const paper = p.first ? (p.first.paper === "license" ? t("driver's license") : t("vehicle OR/CR")) : "";
-  if (p.state === "expired") return { urgent: true, text: t("Your {paper} expired on {date}. You won't get offers until you show the renewed {paper} to Kadao.", { paper, date: p.first!.expiresOn }) };
+  if (p.state === "expired") return { urgent: true, text: t("Your {paper} expired on {date}. You won't get offers until you show the renewed {paper} to Kadao.", { paper, date: dayText(p.first!.expiresOn, true) }) };
   if (p.state === "expiring") {
     const when = p.first!.daysLeft === 0 ? t("today") : p.first!.daysLeft === 1 ? t("tomorrow") : t("in {days} days", { days: p.first!.daysLeft });
-    return { urgent: false, text: t("Your {paper} expires {when} ({date}). Renew it and show it to Kadao to keep getting offers.", { paper, when, date: p.first!.expiresOn }) };
+    return { urgent: false, text: t("Your {paper} expires {when} ({date}). Renew it and show it to Kadao to keep getting offers.", { paper, when, date: dayText(p.first!.expiresOn, true) }) };
   }
   return null;
 }
