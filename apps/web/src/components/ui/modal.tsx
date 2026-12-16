@@ -43,7 +43,8 @@ export function Modal({ ref, title, description, labelledBy, defaultOpen = false
     <Dialog open={open} onOpenChange={change}>
       <DialogContent
         showCloseButton={false}
-        aria-labelledby={labelledBy}
+        // Only when set: an undefined one would take away the name Radix gives it from the title.
+        {...(labelledBy ? { "aria-labelledby": labelledBy } : {})}
         onEscapeKeyDown={(event) => onCancel?.(event)}
         onInteractOutside={(event) => (closeOnOutside ? onCancel?.(event) : event.preventDefault())}
         className={cn("block max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto overscroll-contain rounded-card p-4 [overflow-wrap:anywhere] sm:p-6", className, widths)}
