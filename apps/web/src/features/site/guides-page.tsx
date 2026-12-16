@@ -10,6 +10,7 @@ import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 
+import { FreeDrivers, FreeGuides } from "./free-people";
 import { AppNote, Band, PageHero, TENANT } from "./site-parts";
 import { Loading } from "@/components/ui/loading";
 
@@ -52,6 +53,8 @@ export function GuidesPage() {
       </PageHero>
 
       <LocalGuides />
+      <FreeGuides />
+      <FreeDrivers />
 
       <Band title="Getting around">
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
