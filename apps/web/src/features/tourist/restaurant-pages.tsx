@@ -1,5 +1,6 @@
 "use client";
 
+import { DetailUnavailable } from "@/components/ui/detail-unavailable";
 import { ListingContacts } from "@/features/site/listing-contacts";
 import { ListingInquiryForm } from "@/features/site/listing-inquiry-form";
 import { api } from "@kadao/backend/api";
@@ -184,7 +185,7 @@ export function RestaurantOrderPage() {
   const [tab, setTab] = useState<"order" | "event">(params.get("tab") === "event" ? "event" : "order");
 
   if (r === undefined) return <PageLoading />;
-  if (r === null) return <div className={card}><p className="font-bold text-ink">This restaurant is not available.</p><Link href="/dashboard/restaurants" className="mt-3 inline-block text-primary underline">All restaurants</Link></div>;
+  if (r === null) return <DetailUnavailable title="This restaurant is not available" description="Check the link or choose another restaurant." href="/dashboard/restaurants" linkLabel="All restaurants" />;
   const showEvent = r.acceptsEvents && (tab === "event" || r.methods.length === 0);
 
   return (

@@ -1,8 +1,9 @@
 import { api } from '@kadao/backend/api';
+import { noticeTopic } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { BellRing, Car, CheckCheck, ShieldCheck, TicketPercent } from 'lucide-react-native';
+import { BellRing, CheckCheck } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 
 import Animated, { FadeInDown, LinearTransition, useAnimatedStyle, useSharedValue, withSpring, ZoomOut } from 'react-native-reanimated';
@@ -12,6 +13,8 @@ import { Box, Pressable } from '@/components/ui/gluestack';
 import { openConversation } from '@/features/chat/chat-link';
 import { cn } from '@/lib/cn';
 
+import { NOTICE_ICON } from './notice-icon';
+
 type Filter = 'all' | 'booking' | 'promotion' | 'system';
 const TABS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -19,7 +22,6 @@ const TABS: { id: Filter; label: string }[] = [
   { id: 'promotion', label: 'Promos' },
   { id: 'system', label: 'System' },
 ];
-const ICON = { booking: Car, promotion: TicketPercent, system: ShieldCheck } as const;
 const TONE = { booking: 'bg-primary-soft', promotion: 'bg-pink', system: 'bg-success-soft' } as const;
 
 function ago(ms: number, now: number) {
@@ -133,7 +135,7 @@ export function TouristNotificationsScreen() {
               {g.title}
             </Text>
             {g.rows.map((n, i) => {
-              const Glyph = ICON[n.type];
+              const Glyph = NOTICE_ICON[noticeTopic(n)];
               return (
                 <MotionView key={n._id} entering={FadeInDown.delay(Math.min(i, 6) * 50).duration(300)} layout={LinearTransition.springify().damping(18)}>
                   <Pressable

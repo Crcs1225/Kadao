@@ -20,8 +20,8 @@ export function ListingContacts({ kind, listingId, name, contacts, className = "
   const channels = CONTACT_CHANNELS.filter((c) => contacts?.[c]);
   if (!contacts || channels.length === 0) return null;
   return (
-    <section className={`rounded-2xl border border-line bg-white p-4 ${className}`} aria-labelledby="listing-contacts">
-      <h2 id="listing-contacts" className="font-bold text-ink">Contact {name} directly</h2>
+    <section className={`rounded-2xl border border-line bg-white p-4 ${className}`} aria-label={`Contact ${name}`}>
+      <h2 className="font-bold text-ink">{kind === "restaurant" ? "Interested to eat here? Start your booking now:" : "Interested to stay? Start your booking now:"}</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         {channels.map((channel) => {
           const Icon = ICON[channel];

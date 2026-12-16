@@ -19,8 +19,8 @@ const ICON = {
  * A free listing's own contact links (not a Kadao partner yet). Each tap is counted before the link
  * opens, so Kadao can show the business the guests it sent.
  */
-export function ListingContacts({ kind, listingId, name, contacts }: {
-  kind: LeadListingKind; listingId: string; name: string; contacts: Partial<Record<ContactChannel, string>> | null | undefined;
+export function ListingContacts({ kind, listingId, contacts }: {
+  kind: LeadListingKind; listingId: string; contacts: Partial<Record<ContactChannel, string>> | null | undefined;
 }) {
   const t = useT();
   const track = useTrackLead();
@@ -29,7 +29,7 @@ export function ListingContacts({ kind, listingId, name, contacts }: {
   const label = { facebook: t('Facebook'), instagram: t('Instagram'), website: t('Website'), phone: t('Call {phone}', { phone: contacts.phone ?? '' }) };
   return (
     <Card className="gap-3">
-      <Text weight="bold" className="text-base">{t('Contact {name} directly', { name })}</Text>
+      <Text weight="bold" className="text-base">{kind === 'restaurant' ? t('Interested to eat here? Start your booking now:') : t('Interested to stay? Start your booking now:')}</Text>
       <Box className="flex-row flex-wrap gap-2">
         {channels.map((channel) => (
           <Pressable
