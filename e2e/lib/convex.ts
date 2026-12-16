@@ -12,6 +12,15 @@ function secondsLeft(token: string) {
 }
 
 /**
+ * The bot check before a sign-in. Nothing to do while it is off. With Cloudflare's test keys (the only keys a test
+ * server may use) the dummy answer passes.
+ */
+export async function passBotCheck(client: ConvexHttpClient, username: string) {
+  const { siteKey } = await client.query(api.botCheck.config, {});
+  if (siteKey) await client.action(api.botCheck.verify, { purpose: "sign_in", who: username, token: "XXXX.DUMMY.TOKEN.XXXX" });
+}
+
+/**
  * A Convex client signed in as a demo account. Access tokens are short-lived, so it signs in again
  * shortly before the token expires (journeys can wait minutes for a driver).
  */
@@ -23,6 +32,7 @@ export class Client {
   async signIn() {
     // An expired token on the request would make the sign-in itself fail.
     this.client.clearAuth();
+    await passBotCheck(this.client, this.username);
     const result = await this.client.mutation(api.auth.signInWithUsernamePassword, { username: this.username, password: passwordFor(this.username) });
     if (result.status !== "complete") throw new Error(`Sign-in as ${this.username} failed: ${JSON.stringify(result.userError)}`);
     this.token = result.tokens.accessToken;

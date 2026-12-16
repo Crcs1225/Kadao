@@ -15,10 +15,12 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { AuthHeading, AuthShell } from "./auth-shell";
+import { BotCheck, useBotCheck } from "@/components/bot-check";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/console-ui";
 import { AuthButton, AuthField } from "@/components/ui/auth-controls";
 import { touristReturnPath } from "@/lib/consoles";
+import { errorText } from "@/lib/errors";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 /**
@@ -69,6 +71,7 @@ export function SignInForm({ clerkHref, initialLogin = "" }: { clerkHref?: strin
   const { signIn: signInWithEmail } = useSignInWithEmailPassword(api.auth);
   const ensureProfile = useMutation(api.me.ensureProfile);
   const { signOut } = useAuthActions();
+  const bot = useBotCheck("sign_in");
   const [login, setLogin] = useState(initialLogin);
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
@@ -80,6 +83,7 @@ export function SignInForm({ clerkHref, initialLogin = "" }: { clerkHref?: strin
     setError(null);
     try {
       const identifier = login.trim();
+      await bot.pass(demo?.username ?? identifier);
       const result = demo
         ? await signInWithUsername(demo)
         : identifier.includes("@")
@@ -95,6 +99,8 @@ export function SignInForm({ clerkHref, initialLogin = "" }: { clerkHref?: strin
       }
       const returnTo = touristReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
       window.location.replace(returnTo ? `/console?returnTo=${encodeURIComponent(returnTo)}` : "/console");
+    } catch (e) {
+      setError(errorText(e));
     } finally {
       setPending(false);
     }
@@ -112,6 +118,7 @@ export function SignInForm({ clerkHref, initialLogin = "" }: { clerkHref?: strin
       >
         <AuthField label="Email or username" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={login} onChange={(e) => setLogin(e.target.value)} />
         <AuthField label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <BotCheck {...bot.widget} />
         {error ? <Alert>{error}</Alert> : null}
         <AuthButton type="submit" className="w-full" disabled={pending || !login.trim() || !password}>
           {pending ? "Signing in…" : "Sign in"}

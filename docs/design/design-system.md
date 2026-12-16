@@ -125,8 +125,8 @@ Screens use the shared pieces in `apps/mobile/src/components/ui`; a screen does 
 | Bottom menu | `BottomNav`. Five places per role, SOS fourth, Account last. Tourist: Home, Explore, Bookings. Driver: Home, Earnings, Updates. Guide: Home, Calendar, Updates |
 | Page top | `TabHeader` (page in the menu), `Header` (with back), `WaveHeader` (Home, Account, sign-in; blue to violet, darker at night) |
 | Search | `SearchBar`; `SearchLink` only opens the page that searches |
-| Calendar | `MonthCalendar` (one day, a range, or what each day is) with `CalendarLegend`; built on react-native-calendars. `DayPicker` for the next week or two |
-| Forms | `Input` (`multiline` for long text), `DayPicker`, `TimePicker`, `Stepper`, `Segmented`, `SelectRow`, `CodeInput`, `StarRating`. Dates and times are tapped, never typed |
+| Calendar | `DateCalendarField` (`components/date-calendar`) to ask for a date: a month calendar that opens under its row; for dates far away (birthday, license) tap the title to choose the year, then the month. `MonthCalendar` (one day, a range, or what each day is) with `CalendarLegend` for availability |
+| Forms | `Input` (`multiline` for long text), `DateCalendarField`, `TimeField` (`components/time-field`: the phone's own clock), `Stepper`, `Segmented`, `SelectRow`, `CodeInput`, `StarRating`. Dates and times always use these two, never a text box or a row of chips |
 | Places and photos | `PhotoCard` (sideways row), `PlaceRow` (list), `Photo` (color and icon when there is no photo) |
 | Buttons | `Button`, `TextButton`, `RoundButton` (header, with a count), `MenuRow` |
 | Messages | `ErrorText`, `EmptyState`, `Loading`, `MessageScreen`; `Confetti` for good news |

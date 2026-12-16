@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, Linking, Platform, TextInput } from 'react-native';
 import { FadeInDown, useReducedMotion, ZoomIn } from 'react-native-reanimated';
 
+import { BotCheck, useBotCheck } from '@/components/bot-check';
 import { Button, Chip, Divider, Icon, MotionView, Text } from '@/components/ui';
 import { Box, Pressable } from '@/components/ui/gluestack';
 import { cn } from '@/lib/cn';
@@ -49,6 +50,7 @@ export function SignInScreen({ initialMode }: { initialMode?: Mode }) {
   const { isAuthenticated } = useConvexAuth();
   const params = useLocalSearchParams<{ mode?: string }>();
   const mode = initialMode ?? (params.mode === 'signUp' ? 'signUp' : 'signIn');
+  const bot = useBotCheck(mode === 'signIn' ? 'sign_in' : mode === 'signUp' ? 'sign_up' : 'recovery');
   const emailAvailable = useQuery(api.me.signInOptions, {})?.email ?? true;
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
@@ -130,6 +132,7 @@ export function SignInScreen({ initialMode }: { initialMode?: Mode }) {
     setStatus('pending');
     try {
       if (isAuthenticated) return await finishSignIn();
+      await bot.pass(demo?.username ?? (mode === 'forgot' && sent ? sent.email : trimmed));
       if (demo || mode === 'signIn') {
         const result = demo ? await signInUsername(demo)
           : isEmail ? await signInEmail({ email: trimmed, password })
@@ -177,6 +180,7 @@ export function SignInScreen({ initialMode }: { initialMode?: Mode }) {
                 : 'If there is an account for this email, a reset link will arrive. Open it on this device within 10 minutes.'}
             </Text>
           </Box>
+          {sent.purpose === 'forgot' ? <BotCheck {...bot.widget} /> : null}
           <FormError message={error} />
           {sent.purpose === 'forgot' ? <>
             {Platform.OS === 'web' ? null : (
@@ -240,6 +244,7 @@ export function SignInScreen({ initialMode }: { initialMode?: Mode }) {
                 </Text>
               </Box>
             </> : null}
+            <BotCheck {...bot.widget} />
             <FormError message={error} />
             <Button title={status === 'done' ? 'Signed in' : isAuthenticated ? 'Continue' : ACTIONS[mode]}
               loading={status === 'pending'} disabled={status === 'done' || (mode === 'signUp' && (!firstName.trim() || !emailValid || !newPassword.acceptable || !accepted))}

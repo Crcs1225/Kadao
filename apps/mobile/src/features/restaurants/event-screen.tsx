@@ -8,6 +8,7 @@ import { Linking } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
 import { DateCalendarField } from '@/components/date-calendar';
+import { TimeField } from '@/components/time-field';
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { PayMethodChips, payMethodName, type PayMethod } from '@/components/pay-method-chips';
 import { payMode, QrPay, usePayOptions } from '@/components/qr-pay';
@@ -31,7 +32,6 @@ import {
   SectionCard,
   SummaryRow,
   Text,
-  TimePicker,
 } from '@/components/ui';
 import { useT } from '@/lib/i18n';
 import { creditNote, errorMessage, pesoExact } from '@/lib/format';
@@ -234,7 +234,7 @@ export function EventInquiryForm({ restaurantId, name, capacity, maxDaysAhead }:
           setError(null);
         }}
       />
-      <TimePicker value={time} onChange={setTime} />
+      <TimeField label="Start time" value={time} onSelect={setTime} />
       <Text className={Number.isFinite(at) && !withinWindow ? 'text-xs font-bold text-ink' : 'text-xs text-muted'}>{windowHint}</Text>
       <Input placeholder={`Guests (2 to ${capacity})`} value={guests} onChangeText={setGuests} keyboardType="number-pad" accessibilityLabel="Guests" />
       <Input

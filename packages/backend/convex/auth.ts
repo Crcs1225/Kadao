@@ -7,6 +7,7 @@ import type { DefaultFunctionArgs, RegisteredMutation } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { env, internalMutation, mutation, type MutationCtx } from "./_generated/server";
 import { legacyEmailDisabled } from "./lib/authEnvironment";
+import { spendBotPass } from "./lib/botPass";
 import { emailSettingsProblems } from "./lib/emailSettings";
 
 /**
@@ -26,12 +27,27 @@ import { emailSettingsProblems } from "./lib/emailSettings";
 const auth = setupConvexAuth({ component: components.auth, accessTokenTtlSeconds: 10 * 60 });
 export const { signOut, refreshSession, isAuthenticated } = auth;
 
-const { signUpWithUsernamePassword: usernameSignup, signInWithUsernamePassword, changePassword } = setupUsernamePassword(auth, {
+const { signUpWithUsernamePassword: usernameSignup, signInWithUsernamePassword: usernameSignin, changePassword } = setupUsernamePassword(auth, {
   component: components.authPassword,
   usernameComponent: components.authUsername,
 }).attachUserCallbacks({ createUser: internal.users.createUser });
 
-export { signInWithUsernamePassword, changePassword };
+export { changePassword };
+
+/** Sign-in with a Kadao username, after the bot check (when it is on). */
+export const signInWithUsernamePassword = mutation({
+  args: { username: v.string(), password: v.string() },
+  handler: async (ctx, args) => {
+    await spendBotPass(ctx, "sign_in", args.username);
+    return await authHandler(usernameSignin)(ctx, args);
+  },
+});
+
+/** The same sign-in for the demo seed, which has no browser to pass the bot check with. */
+export const checkUsernameSignIn = internalMutation({
+  args: { username: v.string(), password: v.string() },
+  handler: authHandler(usernameSignin),
+});
 
 export const provisionUsernameAccount = internalMutation({
   args: { username: v.string(), password: v.string() },
@@ -47,7 +63,7 @@ const SITE_URL = (env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const {
   signUpWithEmailPassword: emailSignup,
   completeSignUpWithEmailPassword,
-  signInWithEmailPassword,
+  signInWithEmailPassword: emailSignin,
   startPasswordRecovery: emailRecovery,
   checkPasswordRecovery,
   completePasswordRecovery,
@@ -73,20 +89,30 @@ function authHandler<A extends DefaultFunctionArgs, R>(fn: RegisteredMutation<"p
   return (fn as typeof fn & { _handler: (ctx: MutationCtx, args: A) => R })._handler;
 }
 
-export { completeSignUpWithEmailPassword, signInWithEmailPassword, checkPasswordRecovery, completePasswordRecovery };
+export { completeSignUpWithEmailPassword, checkPasswordRecovery, completePasswordRecovery };
+
+export const signInWithEmailPassword = mutation({
+  args: { email: v.string(), password: v.string() },
+  handler: async (ctx, args) => {
+    await spendBotPass(ctx, "sign_in", args.email);
+    return await authHandler(emailSignin)(ctx, args);
+  },
+});
 
 export const signUpWithEmailPassword = mutation({
   args: { email: v.string(), password: v.string() },
-  handler: (ctx, args) => {
+  handler: async (ctx, args) => {
     if (!EMAIL_SIGN_IN_AVAILABLE) throw new ConvexError({ code: "legacy_email_unavailable" });
-    return authHandler(emailSignup)(ctx, args);
+    await spendBotPass(ctx, "sign_up", args.email);
+    return await authHandler(emailSignup)(ctx, args);
   },
 });
 
 export const startPasswordRecovery = mutation({
   args: { email: v.string() },
-  handler: (ctx, args) => {
+  handler: async (ctx, args) => {
     if (!EMAIL_SIGN_IN_AVAILABLE) throw new ConvexError({ code: "legacy_email_unavailable" });
-    return authHandler(emailRecovery)(ctx, args);
+    await spendBotPass(ctx, "recovery", args.email);
+    return await authHandler(emailRecovery)(ctx, args);
   },
 });

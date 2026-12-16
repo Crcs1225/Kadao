@@ -8,6 +8,7 @@ import { useState, type FormEvent } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
+import { BotCheck, useBotCheck } from "@/components/bot-check";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,6 +27,7 @@ export function ListingInquiryForm({ kind, listingId, name, className = "" }: {
   kind: LeadListingKind; listingId: string; name: string; className?: string;
 }) {
   const submit = useMutation(api.listingInquiries.submit);
+  const bot = useBotCheck("inquiry");
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +43,7 @@ export function ListingInquiryForm({ kind, listingId, name, className = "" }: {
     setError(null);
     try {
       const from = currentSource();
+      await bot.pass(value("mobile") ?? "");
       await submit({
         tenantSlug: TENANT, kind, listingId,
         name: value("name") ?? "", mobile: value("mobile") ?? "", guests: Number(f.get("guests") ?? 0),
@@ -118,6 +121,7 @@ export function ListingInquiryForm({ kind, listingId, name, className = "" }: {
       </label>
       {/* Left empty by people; a bot that fills in every field is dropped. */}
       <label aria-hidden className="absolute left-[-9999px] h-0 w-0 overflow-hidden">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
+      <BotCheck {...bot.widget} className="sm:col-span-2" />
       {error ? <p role="alert" className="rounded-2xl bg-danger-soft p-3 text-sm font-semibold text-danger sm:col-span-2">{error}</p> : null}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <Button type="submit" disabled={pending}>{pending ? "Sending…" : "Send inquiry"}</Button>

@@ -10,7 +10,8 @@ import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
-import { Button, Card, Chip, Confetti, DatePicker, ErrorText, Header, Input, Label, Loading, PickedPhoto, Screen, SelectRow, Stepper, Text, TextButton } from '@/components/ui';
+import { DateCalendarField } from '@/components/date-calendar';
+import { Button, Card, Chip, Confetti, ErrorText, Header, Input, Label, Loading, PickedPhoto, Screen, SelectRow, Stepper, Text, TextButton } from '@/components/ui';
 import { ProfilePhoto } from '@/features/account/profile-photo';
 import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -193,7 +194,7 @@ function Question({ label, hide, problem, children }: { label: string; hide?: bo
 
 function Answer({ field: f, value, year, onChange }: { field: PartnerField; value: string; year: number; onChange: (value: string) => void }) {
   const t = useT();
-  if (f.type === 'date') return <DatePicker label={t(f.label)} value={value} years={Array.from({ length: 11 }, (_, i) => year + i)} onChange={onChange} />;
+  if (f.type === 'date') return <DateCalendarField label={t(f.label)} date={value} firstDate={manilaToday()} lastDate={`${year + 10}-12-31`} onSelect={onChange} />;
   if (f.type === 'choice') return <Box className="flex-row flex-wrap gap-2">{f.choices!.map((c) => <Chip key={c.value} label={t(c.label)} selected={value === c.value} onPress={() => onChange(c.value)} />)}</Box>;
   if (f.type === 'number') return <Stepper label={t(f.label)} value={Number(value) || f.min!} min={f.min} max={f.max!} onChange={(n) => onChange(String(n))} />;
   return (

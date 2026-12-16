@@ -10,6 +10,7 @@
     "./theme.css": "./theme.css",
     "./use-server-clock": "./use-server-clock.ts",
     "./use-keyed-mutation": "./use-keyed-mutation.ts",
+    "./use-bot-check": "./use-bot-check.ts",
     "./use-submit": "./use-submit.ts",
     "./use-payment": "./use-payment.ts"
   },

@@ -12,6 +12,7 @@ import { notifyActiveRoles } from "./lib/notify";
 import { canBrowseService } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 import { phMobile, purgeDailyCounters, takeDailySlot } from "./lib/dailyCounter";
+import { spendBotPass } from "./lib/botPass";
 import { bumpTraffic } from "./lib/traffic";
 import { findListing, isPartner } from "./listingLeads";
 
@@ -92,6 +93,7 @@ export const submit = mutation({
     // Partners take bookings on Kadao itself.
     if (isPartner(listing)) throw new ConvexError({ code: "not_free_listing" });
     if (args.website?.trim()) return { ok: true as const, already: false };
+    await spendBotPass(ctx, "inquiry", args.mobile);
 
     const now = Date.now();
     const today = localDate(now);

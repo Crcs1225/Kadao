@@ -1,14 +1,12 @@
 import { colors } from '@kadao/ui';
-import { Check, Minus, Moon, Plus, Search, Star, Sun, Sunrise, Trash2, X, type LucideIcon } from 'lucide-react-native';
+import { Check, Minus, Plus, Search, Star, Trash2, X, type LucideIcon } from 'lucide-react-native';
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { ScrollView, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 import { Pressable, Box } from './gluestack';
 
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
-import { clockLabel, halfHours } from '@/lib/time';
 
-import { Chip } from './controls';
 import { Text } from './text';
 
 /** What went wrong, read out by screen readers. Nothing when there is no error. */
@@ -92,8 +90,6 @@ export function Stepper({ label, value, min = 0, max, onChange, trash }: { label
   );
 }
 
-const WEEKDAY = new Intl.DateTimeFormat('en-PH', { weekday: 'short', timeZone: 'UTC' });
-const MONTH = new Intl.DateTimeFormat('en-PH', { month: 'short', timeZone: 'UTC' });
 
 /** Two or three choices side by side, one always on. */
 export function Segmented<T extends string | number>({ options, value, disabled, onChange }: { options: { id: T; label: string; Icon?: LucideIcon }[]; value: T; disabled?: boolean; onChange: (id: T) => void }) {
@@ -143,53 +139,6 @@ export function CodeInput({ label, value, onChange, onComplete, disabled }: { la
         }}
         style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.01, outlineWidth: 0 }}
       />
-    </Box>
-  );
-}
-
-/** Days ("YYYY-MM-DD") as small calendar cards. `note` says why a day cannot be chosen ("Closed"). */
-export function DayPicker({ days, value, onChange, note }: { days: string[]; value: string; onChange: (day: string) => void; note?: (day: string) => string | null }) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="gap-2 pr-2">
-      {days.map((day) => {
-        const date = new Date(`${day}T00:00:00Z`);
-        const off = note?.(day) ?? null;
-        const selected = day === value;
-        return (
-          <Pressable
-            key={day}
-            accessibilityRole="radio"
-            accessibilityLabel={`${WEEKDAY.format(date)} ${MONTH.format(date)} ${date.getUTCDate()}${off ? `, ${off}` : ''}`}
-            accessibilityState={{ selected, disabled: off !== null }}
-            disabled={off !== null}
-            onPress={() => onChange(day)}
-            className={cn('min-h-20 w-16 items-center justify-center rounded-2xl border active:opacity-80', selected ? 'border-primary bg-primary' : 'border-line bg-white', off !== null && 'opacity-50')}>
-            <Text weight="semibold" className={cn('text-xs', selected ? 'text-white' : 'text-muted')}>{WEEKDAY.format(date)}</Text>
-            <Text weight="extrabold" className={cn('text-xl', selected && 'text-white')}>{date.getUTCDate()}</Text>
-            <Text className={cn('text-[11px]', selected ? 'text-white' : 'text-muted')}>{off ?? MONTH.format(date)}</Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
-  );
-}
-
-const PARTS = [
-  { label: 'Morning', Icon: Sunrise, times: halfHours(6, 12) },
-  { label: 'Afternoon', Icon: Sun, times: halfHours(12, 18) },
-  { label: 'Evening', Icon: Moon, times: halfHours(18, 22) },
-] as const;
-
-/** A time of day ("18:30") by tapping: part of the day, then "6:30 PM". Nothing to type. */
-export function TimePicker({ value, onChange, isOff }: { value: string; onChange: (time: string) => void; isOff?: (time: string) => boolean }) {
-  const t = useT();
-  const [part, setPart] = useState(() => Math.max(0, PARTS.findIndex((p) => p.times.includes(value))));
-  return (
-    <Box className="gap-3">
-      <Segmented options={PARTS.map((p, i) => ({ id: i, label: t(p.label), Icon: p.Icon }))} value={part} onChange={setPart} />
-      <Box className="flex-row flex-wrap gap-2">
-        {PARTS[part]!.times.map((time) => <Chip key={time} label={clockLabel(time)} selected={time === value} disabled={isOff?.(time)} onPress={() => onChange(time)} />)}
-      </Box>
     </Box>
   );
 }

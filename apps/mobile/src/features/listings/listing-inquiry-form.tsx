@@ -2,10 +2,13 @@ import { api } from '@kadao/backend/api';
 import { addDays, type LeadListingKind } from '@kadao/core';
 import { useMutation } from 'convex/react';
 import { CheckCircle2, Send } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, DayPicker, Icon, InfoNote, LabeledInput, Stepper, Switch, Text, TimePicker } from '@/components/ui';
+import { BotCheck, useBotCheck } from '@/components/bot-check';
+import { DateCalendarField } from '@/components/date-calendar';
+import { TimeField } from '@/components/time-field';
+import { Button, Card, Icon, InfoNote, LabeledInput, Stepper, Switch, Text, TextButton } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useTenant } from '@/lib/session';
@@ -19,8 +22,8 @@ export function ListingInquiryForm({ kind, listingId, name }: { kind: LeadListin
   const t = useT();
   const { tenantSlug } = useTenant();
   const submit = useMutation(api.listingInquiries.submit);
+  const bot = useBotCheck('inquiry');
   const today = manilaToday();
-  const days = useMemo(() => Array.from({ length: 30 }, (_, i) => addDays(today, i)), [today]);
   const [open, setOpen] = useState(false);
   const [who, setWho] = useState('');
   const [mobile, setMobile] = useState('');
@@ -59,10 +62,10 @@ export function ListingInquiryForm({ kind, listingId, name }: { kind: LeadListin
   const send = () => {
     setBusy(true);
     setError(null);
-    submit({
+    bot.pass(mobile).then(() => submit({
       tenantSlug, kind, listingId, name: who, mobile, guests, message, consent, source: 'kadao_app', medium: 'app',
       ...(day ? { dateFrom: day, ...(kind === 'resort' ? { dateTo: addDays(day, nights) } : time ? { time } : {}) } : {}),
-    }).then(() => setSent(true), (e: unknown) => setError(errorMessage(e))).finally(() => setBusy(false));
+    })).then(() => setSent(true), (e: unknown) => setError(errorMessage(e))).finally(() => setBusy(false));
   };
 
   return (
@@ -70,18 +73,27 @@ export function ListingInquiryForm({ kind, listingId, name }: { kind: LeadListin
       <Text weight="bold" className="text-base">{t('Ask {name} through Kadao', { name })}</Text>
       <LabeledInput label={t('Your name')} value={who} onChangeText={setWho} maxLength={80} autoComplete="name" />
       <LabeledInput label={t('Mobile number')} value={mobile} onChangeText={setMobile} keyboardType="phone-pad" autoComplete="tel" placeholder="09XX XXX XXXX" />
-      <View className="gap-2">
-        <Text weight="semibold" className="text-sm">{kind === 'resort' ? t('Check-in (optional)') : t('Date (optional)')}</Text>
-        <DayPicker days={days} value={day} onChange={(d) => setDay(d === day ? '' : d)} />
+      <View>
+        <DateCalendarField label={kind === 'resort' ? t('Check-in (optional)') : t('Date (optional)')} date={day} firstDate={today} lastDate={addDays(today, 365)} onSelect={setDay} />
+        {day ? <View className="self-start"><TextButton title={t('Remove date')} tone="muted" onPress={() => { setDay(''); setTime(''); }} /></View> : null}
       </View>
-      {day && kind === 'resort' ? <Stepper label={t('Nights')} value={nights} min={1} max={30} onChange={setNights} /> : null}
-      {day && kind === 'restaurant' ? <TimePicker value={time} onChange={setTime} /> : null}
-      <Stepper label={t('Guests')} value={guests} min={1} max={100} onChange={setGuests} />
+      {day && kind === 'resort' ? (
+        <View className="flex-row items-center justify-between">
+          <Text weight="semibold" className="text-sm">{t('Nights')}</Text>
+          <Stepper label={t('Nights')} value={nights} min={1} max={30} onChange={setNights} />
+        </View>
+      ) : null}
+      {day && kind === 'restaurant' ? <TimeField label={t('Time (optional)')} value={time} initialTime="18:00" onSelect={setTime} /> : null}
+      <View className="flex-row items-center justify-between">
+        <Text weight="semibold" className="text-sm">{t('Guests')}</Text>
+        <Stepper label={t('Guests')} value={guests} min={1} max={100} onChange={setGuests} />
+      </View>
       <LabeledInput label={t('Message (optional)')} value={message} onChangeText={setMessage} multiline maxLength={600} />
       <View className="flex-row items-center gap-3">
         <Switch accessibilityLabel={t('Kadao may share these details with {name}.', { name })} value={consent} onValueChange={setConsent} />
         <Text className="flex-1 text-sm">{t('Kadao may share these details with {name}.', { name })}</Text>
       </View>
+      <BotCheck {...bot.widget} />
       {error ? <InfoNote tone="error">{error}</InfoNote> : null}
       <Button title={t('Send inquiry')} disabled={!consent || !who.trim() || !mobile.trim()} loading={busy} onPress={send} />
       <Button title={t('Cancel')} variant="secondary" disabled={busy} onPress={() => setOpen(false)} />

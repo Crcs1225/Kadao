@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { CheckCircle2, Handshake, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 
+import { BotCheck, useBotCheck } from '@/components/bot-check';
 import { Button, Chip, ErrorText, Header, LabeledInput, Screen, SectionCard, Text } from '@/components/ui';
 import { HStack, VStack } from '@/components/ui/gluestack';
 import { errorMessage } from '@/lib/format';
@@ -31,6 +32,7 @@ export function RequestAccessScreen() {
   const { tenantSlug } = useTenant();
   const me = useQuery(api.me.details, {});
   const submit = useMutation(api.partnerLeads.submit);
+  const bot = useBotCheck('request_access');
   const [kind, setKind] = useState<Kind>('driver');
   const [name, setName] = useState<string>();
   const [phone, setPhone] = useState<string>();
@@ -49,6 +51,7 @@ export function RequestAccessScreen() {
     setPending(true);
     setError(null);
     try {
+      await bot.pass(phoneValue);
       setSent(await submit({
         tenantSlug, kind, name: nameValue, phone: phoneValue, message,
         ...(email.trim() ? { email } : {}), ...(businessName.trim() ? { businessName } : {}),
@@ -74,6 +77,7 @@ export function RequestAccessScreen() {
   return (
     <Screen header={header} footer={
       <VStack className="w-full max-w-[592px] self-center gap-2">
+        <BotCheck {...bot.widget} />
         <ErrorText>{error}</ErrorText>
         <Button title={t('Request access')} loading={pending} disabled={nameValue.trim().length < 2 || phoneValue.trim().length < 11} onPress={() => void send()} />
       </VStack>
