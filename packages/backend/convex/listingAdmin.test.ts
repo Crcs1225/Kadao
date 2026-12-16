@@ -52,6 +52,10 @@ describe("listings managed by staff", () => {
     for (const photoId of [a, b]) await root.mutation(api.listingAdmin.addPhoto, { kind: "resort", id, photoId });
     await root.mutation(api.listingAdmin.changePhoto, { kind: "resort", id, photoId: b, change: "cover" });
     expect((await root.query(api.listingAdmin.photos, { kind: "resort", id })).map((p) => p.id)).toEqual([b, a]);
+    // Tourists who saved the stay see its cover too.
+    const tourist = await signInAs(t, "tourist");
+    await tourist.mutation(api.favorites.toggle, { kind: "stay", targetId: id, favorite: true });
+    expect((await tourist.query(api.favorites.list, {})).items.find((f) => f.title === stay.name)?.image).toBe(await t.run((ctx) => ctx.storage.getUrl(b)));
     await root.mutation(api.listingAdmin.changePhoto, { kind: "resort", id, photoId: b, change: "remove" });
     expect((await t.run((ctx) => ctx.db.get("resorts", id as Id<"resorts">)))!.gallery).toEqual([a]);
     expect(await t.run((ctx) => ctx.db.system.get("_storage", b))).toBeNull();

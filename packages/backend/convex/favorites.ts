@@ -21,7 +21,7 @@ const serviceForKind = { stay: "stays", restaurant: "restaurants", dish: "restau
 async function favoriteTarget(ctx: QueryCtx, tenantId: Id<"tenants">, kind: Kind, id: string) {
   if (kind === "stay") {
     const r = await getSafe(ctx, "resorts", id);
-    return r && r.tenantId === tenantId ? { title: r.name, subtitle: r.description, price: null as number | null, image: null as string | null, href: `/dashboard/stays/${r._id}` } : null;
+    return r && r.tenantId === tenantId ? { title: r.name, subtitle: r.description, price: null as number | null, image: r.gallery?.[0] ? await ctx.storage.getUrl(r.gallery[0]) : null as string | null, href: `/dashboard/stays/${r._id}` } : null;
   }
   if (kind === "restaurant") {
     const r = await getSafe(ctx, "restaurants", id);
