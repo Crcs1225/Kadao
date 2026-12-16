@@ -91,11 +91,9 @@ function GuideProfileContent() {
             </dl>
           </section>
 
-          <section className={card}>
-            <h2 className="mb-3 text-lg font-bold text-ink">Reviews</h2>
-            {g.reviews.length === 0 ? (
-              <p className="text-sm text-muted">No reviews yet.</p>
-            ) : (
+          {g.reviews.length ? (
+            <section className={card}>
+              <h2 className="mb-3 text-lg font-bold text-ink">Reviews</h2>
               <ul className="space-y-3">
                 {g.reviews.map((r) => (
                   <li key={r._id} className="rounded-2xl bg-cream p-4 text-sm">
@@ -105,8 +103,8 @@ function GuideProfileContent() {
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          ) : null}
         </div>
 
         <aside className="lg:col-span-2">

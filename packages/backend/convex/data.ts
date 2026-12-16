@@ -158,6 +158,7 @@ const TABLES = {
   restaurantRiders: { label: "Restaurant riders", group: "People", description: "Restaurants' own delivery riders.", masked: ["phone", "photoId"] },
   restaurantOrders: { label: "Restaurant orders", group: "Trips", description: "Meal pre-orders. Changed only by the order flow.", masked: ["deliveryAddress", "deliveryPin", "riderToken", "riderLocation", "note"] },
   favorites: { label: "Favorites", group: "People", description: "Stays, restaurants, dishes, tours and guides tourists saved." },
+  rideRequests: { label: "Saved rides", group: "Trips", description: "Rides tourists saved while none could be booked. Kadao reminds them when rides open." },
   restaurantEvents: { label: "Event inquiries", group: "Trips", description: "Requests to book a restaurant's event place.", masked: ["message"] },
   reviews: { label: "Driver reviews", group: "Feedback & safety", description: "Tourist ratings of completed trips." },
   guideReviews: { label: "Guide reviews", group: "Feedback & safety", description: "Tourist ratings of guided tours." },

@@ -4,7 +4,7 @@ import { Image, type ImageSource } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Check, ChevronLeft, type LucideIcon } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { type ViewStyle } from 'react-native';
 import Animated, { interpolate, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +27,7 @@ import { Box,
   Spinner,
 } from './gluestack';
 import { enterStep, MotionView } from './motion';
+import { KeyboardPage, PageFooter, type ScrollRef } from './keyboard-page';
 import { PhoneButtonsSpace } from './phone-buttons';
 import { Text } from './text';
 
@@ -190,6 +191,7 @@ export function DetailScreen({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const scrollView = useRef<ScrollRef>(null);
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;
@@ -202,8 +204,8 @@ export function DetailScreen({
   });
   const heroNode = <DetailHero {...hero} scrollY={scrollY} />;
   return (
-    <Box className="flex-1 bg-cream">
-      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+    <KeyboardPage scroll={scrollView} className="flex-1 bg-cream">
+      <Animated.ScrollView ref={scrollView} onScroll={onScroll} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
         {wrapHero ? wrapHero(heroNode) : heroNode}
         {tabs ? <Box className="px-6 pb-2 pt-3">{tabs}</Box> : null}
         {children}
@@ -226,11 +228,9 @@ export function DetailScreen({
       </Animated.View>
 
       {footer ? (
-        <Box className="border-t border-line bg-white px-6 pt-4" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
-          {footer}
-        </Box>
+        <PageFooter>{footer}</PageFooter>
       ) : <PhoneButtonsSpace />}
-    </Box>
+    </KeyboardPage>
   );
 }
 
@@ -423,6 +423,7 @@ export function LargeTitleScreen({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const scrollView = useRef<ScrollRef>(null);
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;
@@ -433,8 +434,9 @@ export function LargeTitleScreen({
   }));
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [20, 50], [0, 1], 'clamp') }));
   return (
-    <Box className="flex-1 bg-cream">
+    <KeyboardPage scroll={scrollView} className="flex-1 bg-cream">
       <Animated.ScrollView
+        ref={scrollView}
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
@@ -478,7 +480,7 @@ export function LargeTitleScreen({
           {barRight ?? <Box className="w-11" />}
         </Box>
       </Box>
-    </Box>
+    </KeyboardPage>
   );
 }
 

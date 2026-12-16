@@ -142,8 +142,7 @@ function ResortDetail({ r }: { r: Resort }) {
 
         {r.canBookOnline ? (
           <>
-            <SectionCard Icon={BedDouble} title="Choose a room" index={1}>
-              {r.rooms.length === 0 ? <Text className="text-sm text-muted">No rooms listed yet.</Text> : null}
+            {r.rooms.length ? <SectionCard Icon={BedDouble} title="Choose a room" index={1}>
               <View className="gap-2">
                 {r.rooms.map((x) => (
                   <RoomOption key={x._id} room={x} selected={x._id === roomId} onPress={() => {
@@ -152,7 +151,7 @@ function ResortDetail({ r }: { r: Resort }) {
                   }} />
                 ))}
               </View>
-            </SectionCard>
+            </SectionCard> : null}
 
             {r.promos.length > 0 ? (
               <SectionCard Icon={TicketPercent} title="Promotions" tone="success">
@@ -377,7 +376,6 @@ function Inquiry({ r }: { r: Resort }) {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const why = r.tier === 'pending' ? 'This stay’s business permit is still in process, so it cannot take online bookings yet.' : 'This stay has no business permit on file, so it cannot take online bookings.';
 
   if (!r.canInquire) {
     if (r.freeListing || (r.contacts && Object.keys(r.contacts).length > 0)) {
@@ -388,9 +386,7 @@ function Inquiry({ r }: { r: Resort }) {
         </View>
       );
     }
-    return (
-      <InfoNote tone="warning">{`${why} It has no account on Kadao either, so messages cannot reach it here. Contact the stay directly.`}</InfoNote>
-    );
+    return null;
   }
   if (sent) {
     return (
@@ -407,7 +403,6 @@ function Inquiry({ r }: { r: Resort }) {
   return (
     <View className="gap-3">
       <SectionCard Icon={MessageCircle} title="Send an inquiry" index={1}>
-        <InfoNote tone="warning">{why}</InfoNote>
         <Input multiline maxLength={500} value={message} onChangeText={setMessage} placeholder="Dates, number of guests, questions…" accessibilityLabel="Inquiry message" />
       </SectionCard>
       {error ? <InfoNote tone="error">{error}</InfoNote> : null}

@@ -90,11 +90,8 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
         </SectionCard>
         {g.bookingOpen ? (
           <RequestForm guideId={g._id} name={g.name} rates={g.rates} freeDates={g.freeDates} />
-        ) : (
-          <InfoNote>Guide bookings are not open yet.</InfoNote>
-        )}
-        <SectionCard Icon={MessageSquareQuote} title="Reviews" hint={g.reviews.length ? `${g.reviews.length}` : undefined} tone="accent">
-          {g.reviews.length === 0 ? <Text className="text-sm text-muted">No reviews yet.</Text> : null}
+        ) : null}
+        {g.reviews.length ? <SectionCard Icon={MessageSquareQuote} title="Reviews" hint={`${g.reviews.length}`} tone="accent">
           {g.reviews.map((r) => (
             <View key={r._id} className="gap-1 rounded-input bg-cream p-3">
               <View className="flex-row gap-0.5">
@@ -106,7 +103,7 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
               {r.reply ? <Text className="text-xs text-muted">{`${first}: ${r.reply}`}</Text> : null}
             </View>
           ))}
-        </SectionCard>
+        </SectionCard> : null}
       </View>
     </DetailScreen>
   );

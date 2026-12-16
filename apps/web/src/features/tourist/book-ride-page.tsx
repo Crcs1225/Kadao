@@ -12,9 +12,10 @@ import { useCallback, useRef, useState } from "react";
 import { useCatalogTenant } from "@/features/site/public-catalog-gate";
 import { errorText } from "@/lib/errors";
 import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
-import { manilaToday, pesoExact } from "@/lib/format";
+import { manilaDate, manilaToday, pesoExact } from "@/lib/format";
 
 import { RidePlacePicker } from "./ride-place-picker";
+import { SavedRides, type SavedRide } from "./saved-rides";
 import { card, ErrorNote, FareBreakdown, PageTitle } from "./tourist-ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -35,12 +36,14 @@ const TRIPS: { value: TripType; hint: string }[] = [
 ];
 const VEHICLE_ICON = { tricycle: CarFront, motorcycle: Bike, car: CarFront } as const;
 const MIN = 60_000;
+const manilaClock = (ms: number) => new Date(ms + 8 * 3_600_000).toISOString().slice(11, 16);
 
 const at = (date: string, time: string) => (/^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time) ? Date.parse(`${date}T${time}:00+08:00`) : NaN);
 
 /**
  * Book a private charter (decided 2026-12-07): a tricycle for you only, at Kadao's set price per km
  * (or by the half or whole day), paid online before the ride, booked ahead.
+ * While none can be booked (no rates or no driver yet) the trip can still be chosen and saved for a reminder (2026-12-16).
  * `?vehicle=boat`: a boat trip (decided 2026-12-13) to the spot `to` and back, or on the boat route `route`, from its
  * landing at its fixed price; vehicle, trip and places are fixed then.
  */
@@ -72,6 +75,10 @@ export function BookRidePage() {
   const selectDropoff = useCallback((id: string) => { setTo(id); setError(null); }, []);
 
   const rates = useQuery(api.rideRates.current, { tenantSlug });
+  // Vehicles with a driver and published prices. For the others the trip is saved and Kadao reminds them later.
+  const openVehicles = useQuery(api.rideRequests.available, boat ? "skip" : { tenantSlug });
+  const savedRides = useQuery(api.rideRequests.mine, boat ? "skip" : {});
+  const looking = vehicle !== "boat" && openVehicles !== undefined && !openVehicles.includes(vehicle);
   const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
   const routes = useQuery(api.catalog.tours, routeParam ? { tenantSlug } : "skip");
   const boatSpot = useQuery(api.catalog.spot, boat && !routeParam && toId ? { tenantSlug, slug: toId } : "skip");
@@ -86,7 +93,7 @@ export function BookRidePage() {
   const needsDropoff = trip === "one_way" || trip === "two_way";
   const validRoute = !!from && (!needsDropoff || (!!to && from.id !== to.id));
   const route = (trip === "half_day" || trip === "whole_day") ? routes?.find((r) => r._id === routeParam) ?? null : null;
-  const quote = useQuery(api.rideRates.quote, validRoute ? {
+  const quote = useQuery(api.rideRates.quote, validRoute && (boat || (openVehicles !== undefined && !looking)) ? {
     tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}),
     ...(boat && route ? { route: route._id as Id<"tours"> } : {}),
   } : "skip");
@@ -111,6 +118,36 @@ export function BookRidePage() {
   const savePhone = useMutation(api.me.setPhone);
   const ready = !!priced && !timeProblem && !(needsPhone && !/^(\+639|09)\d{9}$/.test(phone.replace(/[\s()-]/g, "")));
   const createCharter = useKeyedMutation(api.bookings.createCharter);
+  const saveRide = useMutation(api.rideRequests.save);
+  const saved = savedRides?.some((r) => r.vehicle === vehicle && r.tripType === trip && r.from === fromId && r.to === (needsDropoff ? toId : null)
+    && r.pickupAt === pickupAt && (trip !== "two_way" || r.returnAt === returnAt)) ?? false;
+
+  async function remindMe() {
+    if (vehicle === "boat" || !validRoute || timeProblem || !from || inFlight.current) return;
+    inFlight.current = true;
+    setError(null);
+    setSubmitting(true);
+    try {
+      await saveRide({ vehicle, tripType: trip, from: from.id, ...(needsDropoff && to ? { to: to.id } : {}), pickupAt, ...(trip === "two_way" ? { returnAt } : {}) });
+    } catch (e) {
+      setError(errorText(e));
+    }
+    inFlight.current = false;
+    setSubmitting(false);
+  }
+
+  /** Fills the form from a saved ride. A time that has passed is left empty, to choose again. */
+  function fillFrom(ride: SavedRide) {
+    const inTime = ride.pickupAt >= Date.now() + minLead * MIN;
+    setVehicle(ride.vehicle);
+    setTrip(ride.tripType);
+    setFrom(ride.from);
+    setTo(ride.to ?? "");
+    setDate(inTime ? manilaDate(ride.pickupAt) : manilaToday());
+    setTime(inTime ? manilaClock(ride.pickupAt) : "");
+    setReturnTime(inTime && ride.returnAt ? manilaClock(ride.returnAt) : "");
+    setError(null);
+  }
 
   async function book() {
     if (!ready || !priced || !from || inFlight.current) return;
@@ -150,6 +187,7 @@ export function BookRidePage() {
           <p className="mt-1 text-muted">{boat ? "Your boat operator gets these stops." : `Your driver gets these stops. You can change them with the driver on the day, within your ${TRIP_LABEL[trip].toLowerCase()} hours.`}</p>
         </section>
       ) : null}
+      {savedRides ? <SavedRides rides={savedRides} open={openVehicles ?? []} onBook={fillFrom} /> : null}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <section className={`${card} space-y-5`} aria-labelledby="trip-heading">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -173,15 +211,14 @@ export function BookRidePage() {
               <div>
                 <p className="mb-2 text-sm font-bold text-ink">Vehicle</p>
                 <div role="radiogroup" aria-label="Vehicle" className="grid grid-cols-3 gap-2">
-                  {VEHICLE_TYPES.map((type) => {
-                    const enabled = card_?.vehicles[type].enabled ?? type === "tricycle";
+                  {VEHICLE_TYPES.filter((type) => card_?.vehicles[type].enabled ?? type === "tricycle").map((type) => {
                     const Icon = VEHICLE_ICON[type];
                     return (
-                      <button key={type} type="button" role="radio" aria-checked={vehicle === type} disabled={!enabled} onClick={() => { setVehicle(type); setError(null); }}
+                      <button key={type} type="button" role="radio" aria-checked={vehicle === type} onClick={() => { setVehicle(type); setError(null); }}
                         className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border px-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60 ${vehicle === type ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>
                         <Icon size={18} aria-hidden />
                         {VEHICLE_LABEL[type]}
-                        {!enabled ? <span className="text-[11px] font-semibold text-muted">Coming soon</span> : card_ ? <span className="text-[11px] font-semibold text-muted">Up to {card_.vehicles[type].seats} seats</span> : null}
+                        {card_ ? <span className="text-[11px] font-semibold text-muted">Up to {card_.vehicles[type].seats} seats</span> : null}
                       </button>
                     );
                   })}
@@ -236,7 +273,7 @@ export function BookRidePage() {
                   </label>
                 ) : null}
               </div>
-              {pastDrivers && pastDrivers.length > 0 ? (
+              {!looking && pastDrivers && pastDrivers.length > 0 ? (
                 <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
                   Driver
                   <Select value={(requested ? askFor : "") || "none"} onValueChange={(v) => setAskFor(v === "none" ? "" : v)}><SelectTrigger className="min-h-11 rounded-2xl px-4"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Any available driver</SelectItem>
@@ -247,14 +284,14 @@ export function BookRidePage() {
                   <span className="text-xs font-semibold text-muted">{requested ? `${requested.name} is asked first. If they can't make it, the next available driver takes your ride.` : "You can ask for a driver you rode with before."}</span>
                 </label>
               ) : null}
-              {needsPhone ? (
+              {needsPhone && !looking ? (
                 <label className="grid min-w-0 gap-1 text-sm font-bold text-ink">
                   Your mobile number
                   <Input type="tel" inputMode="tel" autoComplete="tel" placeholder="09XX XXX XXXX" className="min-h-11 rounded-2xl px-4" value={phone} onChange={(e) => { setPhone(e.target.value); setError(null); }} />
                   <span className="text-xs font-semibold text-muted">Your driver calls or texts you on it. It is shown to them only while your ride is on.</span>
                 </label>
               ) : null}
-              <p className="text-sm text-muted">Manila time. Book at least {minLead >= 60 ? `${minLead / 60} hour${minLead === 60 ? "" : "s"}` : `${minLead} minutes`} ahead{card_ ? `, up to ${card_.bookAheadDays} days` : ""}. We find your driver as soon as you pay and tell you who is coming.</p>
+              <p className="text-sm text-muted">Manila time. Book at least {minLead >= 60 ? `${minLead / 60} hour${minLead === 60 ? "" : "s"}` : `${minLead} minutes`} ahead{card_ ? `, up to ${card_.bookAheadDays} days` : ""}.{looking ? "" : " We find your driver as soon as you pay and tell you who is coming."}</p>
             </fieldset>
           ) : <Loading label="Loading…" />}
         </section>
@@ -263,7 +300,7 @@ export function BookRidePage() {
           <div className="flex items-center gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary">{boat ? <Ship size={21} aria-hidden /> : <CarFront size={21} aria-hidden />}</span>
             <div>
-              <h2 id="fare-heading" className="text-xl font-extrabold text-ink">Price</h2>
+              <h2 id="fare-heading" className="text-xl font-extrabold text-ink">{looking ? "Drivers" : "Price"}</h2>
               <p className="text-xs font-semibold text-muted">{boat ? "Boat · fixed price · private" : `${VEHICLE_LABEL[vehicle]} · ${TRIP_LABEL[trip]} · private`}</p>
             </div>
           </div>
@@ -274,7 +311,12 @@ export function BookRidePage() {
                 {needsDropoff && to ? <p className="flex items-center gap-2 break-words"><MapPin size={16} className="shrink-0 text-primary" aria-hidden /> {to.name}{trip === "two_way" ? " and back" : ""}</p> : null}
               </div>
             )}
-            {priced && terms ? (
+            {looking && validRoute ? (
+              <>
+                <Loading label="We're looking for your ride, please wait a moment." />
+                <p className="text-sm text-muted">Save this trip and we will remind you when a ride is available. You pay nothing now.</p>
+              </>
+            ) : priced && terms ? (
               <>
                 <FareBreakdown fare={priced.fare} bookingFee={priced.bookingFee} total={priced.total} prepaid />
                 {boat ? <p className="text-xs text-muted">Fixed boat price. The boat waits while you visit.</p> : null}
@@ -286,7 +328,7 @@ export function BookRidePage() {
               </>
             ) : (
               <p className="text-sm text-muted">
-                {!from || (needsDropoff && !to) ? "Choose the places to see the price." : !validRoute ? "Choose a different drop-off."
+                {!from || (needsDropoff && !to) ? looking ? "Choose where to go." : "Choose the places to see the price." : !validRoute ? "Choose a different drop-off."
                   : quote === undefined ? "Checking the price…"
                   : quote && "unavailable" in quote ? (quote.unavailable === "vehicle_coming_soon" ? `${VEHICLE_LABEL[vehicle]} rides are coming soon.` : "This trip can't be priced online. Choose other places.")
                   : "Rides are not open in this town yet."}
@@ -296,11 +338,18 @@ export function BookRidePage() {
           <p className="flex gap-2 rounded-2xl bg-success-soft p-3 text-xs text-ink">
             <ShieldCheck size={16} className="shrink-0 text-success" aria-hidden /> Verified drivers under contract with Kadao. A driver who takes other passengers on your ride breaks the terms; report it in the app.
           </p>
-          {priced && timeProblem ? <p className="text-sm font-semibold text-warning">{timeProblem}</p> : null}
+          {(priced || (looking && validRoute)) && timeProblem ? <p className="text-sm font-semibold text-warning">{timeProblem}</p> : null}
           {error && <ErrorNote>{error}</ErrorNote>}
-          <Button type="button" disabled={!ready || submitting} onClick={() => void book()} size="lg" className="w-full">
+          {looking ? (
+            <>
+              {saved ? <p role="status" className="text-sm font-semibold text-success">Saved. We&apos;ll remind you when you can book it.</p> : null}
+              <Button type="button" disabled={!validRoute || !!timeProblem || saved || submitting} onClick={() => void remindMe()} size="lg" className="w-full">
+                {submitting ? "Saving…" : saved ? "Saved" : "Remind me when a ride is available"}
+              </Button>
+            </>
+          ) : <Button type="button" disabled={!ready || submitting} onClick={() => void book()} size="lg" className="w-full">
             {submitting ? "Creating booking…" : priced ? `Continue to pay ${pesoExact(priced.total)}` : "Continue"} <ArrowRight size={16} aria-hidden />
-          </Button>
+          </Button>}
         </section>
       </div>
 

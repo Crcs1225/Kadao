@@ -22,11 +22,11 @@ import { TownDistance } from './town-distance';
 const FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'bookable', label: 'Book online' },
-  { id: 'inquiry', label: 'Inquiry only' },
 ] as const;
 const PAGE = 20;
 
 type Resort = FunctionReturnType<typeof api.catalog.resortDirectory>['page'][number];
+const canBook = (resort: Resort) => resort.canBookOnline && resort.bookingsOpen;
 
 export function ResortsScreen() {
   const t = useT();
@@ -38,7 +38,7 @@ export function ResortsScreen() {
   const needle = q.trim().toLowerCase();
   const filtered = Boolean(needle) || filter !== 'all';
   const shown = rankResorts(results).filter((resort) =>
-    (filter === 'all' || (filter === 'bookable' ? resort.canBookOnline && resort.bookingsOpen : !resort.canBookOnline)) &&
+    (filter === 'all' || canBook(resort)) &&
     (!needle || [resort.name, resort.description].some((text) => text.toLowerCase().includes(needle))));
   const noResults = status === 'Exhausted' && !shown.length;
   return (
@@ -50,9 +50,11 @@ export function ResortsScreen() {
       <VStack className="w-full max-w-[640px] self-center gap-4 px-6">
         <VStack className="gap-3">
           <SearchBar placeholder={t('Search stays')} value={q} onChangeText={setQ} />
-          <HStack className="flex-wrap gap-2">
-            {FILTERS.map((item) => <Chip key={item.id} label={t(item.label)} selected={filter === item.id} onPress={() => setFilter(item.id)} />)}
-          </HStack>
+          {results.some(canBook) ? (
+            <HStack className="flex-wrap gap-2">
+              {FILTERS.map((item) => <Chip key={item.id} label={t(item.label)} selected={filter === item.id} onPress={() => setFilter(item.id)} />)}
+            </HStack>
+          ) : null}
         </VStack>
         {!shown.length && (status === 'LoadingFirstPage' || status === 'LoadingMore') ? <ListSkeleton variant="media" /> : null}
         {noResults ? (
@@ -74,7 +76,6 @@ export function ResortsScreen() {
 function ResortCard({ resort }: { resort: Resort }) {
   const t = useT();
   const tier = TIER_BADGE[resort.tier];
-  const bookingLabel = !resort.canBookOnline ? 'Inquiry only' : resort.bookingsOpen ? 'Book online' : 'Bookings not open';
   return (
     <DirectoryCard photo={stayCover(resort.cover, resort.demoMedia)} FallbackIcon={Hotel} hint={t('Open resort details')}
       placeholder={<StayPlaceholder stayType={resort.stayType} name={resort.name} iconSize={30} />}
@@ -88,7 +89,7 @@ function ResortCard({ resort }: { resort: Resort }) {
           icon={resort.tier === 'verified' ? <ShieldCheck size={12} color={colors.success} /> : undefined} /> : null}
         <TownDistance km={resort.kmFromTown} />
         {resort.trusted ? <Badge label={t('Kadao Trusted')} tone="warning" /> : null}
-        <Badge label={t(bookingLabel)} tone="neutral" />
+        {canBook(resort) ? <Badge label={t('Book online')} tone="neutral" /> : null}
         <RatingPill value={resort.rating} />
       </HStack>
       {resort.description ? <Text className="text-sm leading-5 text-muted" numberOfLines={2}>{resort.description}</Text> : null}

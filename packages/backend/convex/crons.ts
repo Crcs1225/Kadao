@@ -24,6 +24,10 @@ crons.hourly("purge old idempotency keys", { minuteUTC: 7 }, internal.maintenanc
 
 crons.hourly("purge unused bot check passes", { minuteUTC: 23 }, internal.botCheck.purgeOld, {});
 
+// Saved rides: tell people when rides can be booked (rideRequests.ts), and delete old ones.
+crons.interval("remind saved rides", { minutes: 10 }, internal.rideRequests.remind, {});
+crons.daily("purge old saved rides", { hourUTC: 20, minuteUTC: 10 }, internal.rideRequests.purgeOld, {});
+
 crons.hourly("close unpaid bookings", { minuteUTC: 37 }, internal.maintenance.expireUnpaid, {});
 
 crons.hourly("purge unused media uploads", { minuteUTC: 13 }, internal.media.expireUploads, {});

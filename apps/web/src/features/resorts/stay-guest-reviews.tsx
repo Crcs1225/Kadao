@@ -28,12 +28,14 @@ export function StayGuestReviews({ resortId }: { resortId: Id<"resorts"> }) {
   const visibleReviews = reviews.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const hasMore = page < lastLoadedPage || status === "CanLoadMore" || status === "LoadingMore";
 
+  // Nothing to show until a guest has written one.
+  if (reviews.length === 0 && status !== "CanLoadMore") return null;
   return (
     <section className={`${card} min-w-0 p-4 sm:p-6`} aria-labelledby="guest-reviews">
       <h2 id="guest-reviews" className="text-xl font-extrabold text-ink">Verified guest reviews</h2>
       <p className="mt-1 text-sm text-muted">Guests who booked through Kadao can review once the property marks their stay completed.</p>
       {status === "LoadingFirstPage" ? <Loading label="Loading reviews…" className="mt-4" /> :
-        reviews.length === 0 ? <p className="mt-4 text-sm text-muted">No published reviews yet.</p> : (
+        (
           <ul className="mt-4 divide-y divide-line border-t border-line">
             {visibleReviews.map((review) => (
               <li key={review.id} className="space-y-3 py-4 last:pb-0">

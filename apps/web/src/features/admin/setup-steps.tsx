@@ -18,6 +18,7 @@ export type SetupStep = "fees" | "settings" | "rates";
 export function SetupSteps({ here }: { here?: SetupStep }) {
   const launch = useConsoleReadiness();
   const fees = useQuery(api.fees.adminSummary, {});
+  const demand = useQuery(api.rideRequests.demand, {});
   if (!launch || !fees || (launch.settingsReady && launch.faresReady)) return null;
 
   const feesDone = fees.published !== null || launch.settingsReady;
@@ -32,7 +33,7 @@ export function SetupSteps({ here }: { here?: SetupStep }) {
     },
     {
       id: "rates", title: "Ride rates", href: "/admin/rates", done: launch.faresReady, action: "Publish rates",
-      text: launch.faresReady ? "Published and in use." : "Not published yet. Until then the app hides “Book a private ride”.",
+      text: launch.faresReady ? "Published and in use." : "Not published yet. Until then tourists can only save a ride and be reminded.",
     },
   ];
   const left = steps.filter((step) => !step.done).length;
@@ -40,6 +41,7 @@ export function SetupSteps({ here }: { here?: SetupStep }) {
 
   return (
     <Section variant="admin" title={`Bookings are not fully open yet: ${left} step${left === 1 ? "" : "s"} left`}>
+      {demand?.waiting ? <p className="mb-3 text-sm text-ink"><b>{demand.waiting} saved {demand.waiting === 1 ? "ride is" : "rides are"} waiting.</b>{demand.places.length ? ` Most asked: ${demand.places.map((p) => `${p.name} (${p.count})`).join(", ")}.` : ""}</p> : null}
       <ol className="space-y-3">
         {steps.map((step, i) => (
           <li key={step.id} className={cn("flex flex-wrap items-center gap-3 rounded-card border p-4", step.id === next ? "border-primary bg-primary-soft" : "border-line")}>

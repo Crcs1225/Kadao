@@ -71,6 +71,8 @@ export function ExploreScreen() {
   const services = launch?.services as Record<string, boolean> | undefined;
   const on = (service: string) => services != null && services[service] !== false;
   const rides = on('rides') && launch?.settingsReady === true && (launch.faresReady || launch.demoPaymentsAvailable);
+  // A ride can always be asked for (saved for a reminder while none can be booked); day tours need prices.
+  const canRide = on('rides');
   const spots = useQuery(api.catalog.spots, { tenantSlug });
   const stays = useQuery(api.catalog.resorts, on('stays') ? { tenantSlug, onDate } : 'skip');
   const food = usePaginatedQuery(api.restaurants.list, on('restaurants') ? { tenantSlug, q: search, method: 'any' } : 'skip', { initialNumItems: 12 });
@@ -152,7 +154,7 @@ export function ExploreScreen() {
         </Box>
       }
       onEndReached={!map && kind === 'food' && food.status === 'CanLoadMore' ? () => food.loadMore(12) : undefined}>
-      {map ? <ExploreMap items={pinned} loading={loading || q.trim() !== search} canRide={rides} onOpen={choose} /> : <>
+      {map ? <ExploreMap items={pinned} loading={loading || q.trim() !== search} canRide={canRide} onOpen={choose} /> : <>
       {!q ? <RecentSearches onPick={setQ} /> : null}
       <Box className={browsing ? 'gap-4' : 'gap-6 px-6'}>
         {shown.map(({ id, label, Icon, tone }) => {

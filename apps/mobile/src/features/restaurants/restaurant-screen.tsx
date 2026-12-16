@@ -179,8 +179,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
             )}
           </Card>
         ) : null}
-        {!showEvent && !canOrder ? <InfoNote>{t('Not taking orders right now. You can still see the menu.')}</InfoNote> : null}
-        {!showEvent && r.menu.length === 0 ? <Text className="text-sm text-muted">{t('No dishes listed yet.')}</Text> : null}
+        {!showEvent && !canOrder && r.menu.length > 0 ? <InfoNote>{t('Not taking orders right now. You can still see the menu.')}</InfoNote> : null}
 
         {showEvent || r.menu.length === 0 ? null : (
           <>

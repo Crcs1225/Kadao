@@ -101,10 +101,10 @@ export function StayDetail() {
         </section>
       )}
       <div className="grid items-start gap-5 sm:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="min-w-0 space-y-5 sm:space-y-6">
-          <section className={`${card} min-w-0 p-4 sm:p-6`}>
+        <div className="min-w-0 space-y-5 empty:hidden sm:space-y-6">
+          {stay.rooms.length || stay.promos.length ? <section className={`${card} min-w-0 p-4 sm:p-6`}>
             <h2 className="mb-3 text-xl font-extrabold">Rooms &amp; offers</h2>
-            {stay.rooms.length === 0 ? <p className="text-sm text-muted">Room offers haven&rsquo;t been posted yet.</p> : (
+            {stay.rooms.length === 0 ? null : (
               <ul className="space-y-3">{stay.rooms.map((room) => {
                 const demoPhoto = demo?.rooms.get(room.name);
                 const photos = room.photos?.length ? room.photos : demoPhoto ? [demoPhoto] : [];
@@ -151,7 +151,7 @@ export function StayDetail() {
                 })}
               </ul>
             </div>}
-          </section>
+          </section> : null}
           <StayGuestReviews key={stay._id} resortId={stay._id} />
         </div>
         {stay.canBookOnline && selected ? <StayBookingForm key={selected._id} resortId={stay._id} room={selected}
@@ -162,7 +162,7 @@ export function StayDetail() {
                 <ListingContacts kind="resort" listingId={stay._id} name={stay.name} contacts={stay.contacts} />
                 {stay.freeListing ? <ListingInquiryForm kind="resort" listingId={stay._id} name={stay.name} /> : null}
               </div>
-            : <p className={card}>This property is currently unavailable for online booking.</p>}
+            : null}
       </div>
       <StayPhotoViewer dialog={dialog} title={roomGallery?.title ?? "Room photo"}
         photo={roomGallery?.photos[roomGallery.index]}
