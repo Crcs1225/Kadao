@@ -545,7 +545,6 @@ export const FIL: Record<string, string> = {
   "Next month": "Susunod na buwan",
   "Next payday": "Susunod na payday",
   "No connection. What you see may be old.": "Walang koneksyon. Maaaring luma na ang nakikita mo.",
-  "No dishes listed yet.": "Wala pang nakalistang pagkain.",
   "No driver profile on this account.": "Walang driver profile ang account na ito.",
   "No email? Check your spam folder.": "Walang email? Tingnan ang spam folder mo.",
   "No free skips left: declining moves you to the end of the turn order.": "Ubos na ang libreng skip: kapag tinanggihan, mapupunta ka sa hulihan ng pila.",
