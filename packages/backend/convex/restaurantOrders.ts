@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, countOf, clockLabel, customerMayCancel, dayText, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, restaurantPaperValid, serviceFee } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, countOf, clockLabel, customerMayCancel, dayText, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -126,8 +126,6 @@ export const create = idempotentMutation("restaurantOrders.create", {
     if (!Number.isInteger(args.pax) || args.pax < 1 || args.pax > 30) throw new ConvexError({ code: "invalid_pax" });
     const fulfillment = args.fulfillment ?? "dine_in";
     if (!r.acceptsPreorders || !offersFulfillment(r.fulfillment ?? DEFAULT_FULFILLMENT, fulfillment)) throw new ConvexError({ code: "fulfillment_unavailable" });
-    // G-06: not Verified (no permit or barangay clearance on file, or it expired): no online orders.
-    if (!restaurantPaperValid(r.permit, localDate(now))) throw new ConvexError({ code: "restaurant_not_verified" });
     const deliveryAddress = fulfillment === "delivery" ? (args.deliveryAddress ?? "").trim() : "";
     if (fulfillment === "delivery" && (deliveryAddress.length < 5 || deliveryAddress.length > 200)) throw new ConvexError({ code: "invalid_delivery_address" });
     const deliveryPin = fulfillment === "delivery" ? args.deliveryPin : undefined;
@@ -185,14 +183,12 @@ export const pay = idempotentMutation("restaurantOrders.pay", {
 });
 
 /** Checks an order can be paid now; returns the restaurant and the split. */
-export async function orderPayable(ctx: QueryCtx, o: Doc<"restaurantOrders">, opts: { submittedInTime?: boolean } = {}) {
+export async function orderPayable(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
   if (o.status !== "pending_payment") throw new ConvexError({ code: "already_paid" });
   await requireOpenService(ctx, o.tenantId, "restaurants");
   const r = await ctx.db.get("restaurants", o.restaurantId);
   const ownerProfile = r?.ownerId ? await ctx.db.get("profiles", r.ownerId) : null;
   if (!r || !r.acceptsPreorders || r.status !== "approved" || !ownerProfile || ownerProfile.suspended) throw new ConvexError({ code: "restaurant_not_taking_orders" });
-  // G-06: no new online payments once its paper lapsed (a QR payment already sent in time still goes through).
-  if (!opts.submittedInTime && !restaurantPaperValid(r.permit, localDate(Date.now()))) throw new ConvexError({ code: "restaurant_not_verified" });
   const rules = (await configToday(ctx, o.tenantId)).restaurants;
   return { r, rules, businessShare: o.quote.itemsTotal + (o.quote.deliveryFee ?? 0), kadaoFee: o.quote.bookingFee };
 }
@@ -202,7 +198,7 @@ export async function payOrder(ctx: MutationCtx, me: Doc<"profiles">, o: Doc<"re
   method: GatewayMethod; simulateFailure?: boolean; manual?: ManualCharge;
 }) {
     // Checked again at payment: restaurants may have been switched off, or the restaurant hidden or its owner suspended, since the order was made.
-    const { r, rules, businessShare, kadaoFee } = await orderPayable(ctx, o, { submittedInTime: args.manual !== undefined });
+    const { r, rules, businessShare, kadaoFee } = await orderPayable(ctx, o);
     const now = Date.now();
     const at = visitAt(o.date, o.time);
     // A QR payment sent in time may be confirmed a little later.

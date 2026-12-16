@@ -84,7 +84,7 @@ function ListingPage({ d }: { d: Dashboard }) {
         <DashboardMetric label="Pickup location" value={d.resort.location ? "Set" : "Not set"} hint="Resort entrance" icon={<MapPin size={20} className="text-primary" aria-hidden />} />
       </div>
       <Section variant="admin" title="Verification" action={<Button type="button" variant="outline" onClick={() => permitDialog.current?.showModal()}>Manage permit</Button>}>
-        <div className="flex flex-wrap items-center gap-3"><Pill tone={tier.tone}>{tier.label}</Pill><p className="text-sm text-muted">{d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "not specified"}.` : d.resort.permit ? "Business permit in process." : "Add a business permit to enable online bookings."}</p></div>
+        <div className="flex flex-wrap items-center gap-3"><Pill tone={tier.tone}>{tier.label}</Pill><p className="text-sm text-muted">{d.resort.permit?.status === "on_file" ? `Business permit on file until ${d.resort.permit.expiresOn ?? "not specified"}.` : d.resort.permit ? "Business permit in process." : "Add a business permit to get the Verified badge."}</p></div>
         <Modal title="" ref={permitDialog} labelledBy="permit-dialog-title" className="max-w-2xl">
           <div className="flex items-center justify-between"><h2 id="permit-dialog-title" className="text-xl font-bold">Business permit</h2><Button type="button" aria-label="Close" variant="ghost" size="icon" onClick={() => permitDialog.current?.close()}><X size={20} aria-hidden /></Button></div>
           <PermitUpload />

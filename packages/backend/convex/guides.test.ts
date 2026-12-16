@@ -31,13 +31,11 @@ describe("P2-01 guides: verification and listing", () => {
     await expect(tourist.mutation(api.guides.request, { guideId: ivy._id, date: plusDays(1), startTime: "09:00", groupSize: 2, request: hourly(2), note: "" })).rejects.toThrow(/guide_not_available/);
   });
 
-  it("TC-P2-01-02 a guide whose certificate expired is hidden, and told once", async () => {
+  it("TC-P2-01-02 a guide whose certificate expired stays listed without the badge, and is told once", async () => {
     const { t, lornaId } = await setup();
     await t.run((ctx) => ctx.db.patch("guides", lornaId, { certificate: { number: "BOL-G2026-011", expiresOn: plusDays(-1) } }));
-    expect(await guideNamed(t, "Lorna Castro")).toBeUndefined();
-    const historicalDate = plusDays(-2);
-    expect((await t.query(api.guides.list, { tenantSlug: "bolinao", onDate: historicalDate })).some((g) => g._id === lornaId)).toBe(false);
-    expect(await t.query(api.guides.get, { guideId: lornaId, onDate: historicalDate })).toBeNull();
+    expect(await guideNamed(t, "Lorna Castro")).toMatchObject({ certificate: null, trusted: false });
+    expect(await t.query(api.guides.get, { guideId: lornaId, onDate: today() })).toMatchObject({ certificate: null });
     expect(await t.mutation(internal.guides.notifyExpiredCertificates, {})).toBe(1);
     expect(await t.mutation(internal.guides.notifyExpiredCertificates, {})).toBe(0);
   });
@@ -63,7 +61,7 @@ describe("P2-01 guides: verification and listing", () => {
     }
   });
 
-  it("the admin approves only with a valid certificate, rejects only applicants, and every change is audited", async () => {
+  it("the admin approves with or without a certificate, rejects only applicants, and every change is audited", async () => {
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");
     const rows = await admin.query(api.adminPartners.guides, { onDate: today() });
@@ -73,17 +71,30 @@ describe("P2-01 guides: verification and listing", () => {
     await admin.mutation(api.adminPartners.setGuideStatus, { guideId: ivy._id, status: "approved" });
     expect(await guideNamed(t, "Ivy Mercado")).toBeDefined();
     await t.run((ctx) => ctx.db.patch("guides", lorna._id, { certificate: null, status: "pending" }));
-    await expect(admin.mutation(api.adminPartners.setGuideStatus, { guideId: lorna._id, status: "approved" })).rejects.toThrow(/certificate_missing_or_expired/);
-    expect(await t.run((ctx) => ctx.db.query("auditLog").collect())).toEqual([expect.objectContaining({ action: "guide.set_status", entityId: ivy._id })]);
+    await admin.mutation(api.adminPartners.setGuideStatus, { guideId: lorna._id, status: "approved" });
+    expect(await guideNamed(t, "Lorna Castro")).toMatchObject({ certificate: null });
+    expect(await t.run((ctx) => ctx.db.query("auditLog").collect())).toEqual([ivy._id, lorna._id].map((entityId) => expect.objectContaining({ action: "guide.set_status", entityId })));
     const tourist = await signInAs(t, "tourist");
     await expect(tourist.query(api.adminPartners.guides, { onDate: today() })).rejects.toThrow(/forbidden/);
   });
 
-  it("a renewed certificate sends the guide back to the admin before being listed again", async () => {
-    const { t, lorna } = await setup();
+  it("tourists book a guide who has no certificate (decided 2026-12-17)", async () => {
+    const { t, tourist, lorna, lornaId } = await setup();
+    await t.run((ctx) => ctx.db.patch("guides", lornaId, { certificate: null }));
+    const free = (await t.query(api.guides.get, { guideId: lornaId, onDate: today() }))!.freeDates.find((d) => d > today())!;
+    const id = await tourist.mutation(api.guides.request, { guideId: lornaId, date: free, startTime: "09:00", groupSize: 2, request: hourly(2), note: "" });
+    await lorna.mutation(api.guides.respond, { guideBookingId: id, accept: true, itinerary: "Caves" });
+    expect(await t.run((ctx) => ctx.db.get("guideBookings", id))).toMatchObject({ status: "accepted" });
+  });
+
+  it("a new certificate keeps the guide listed; the badge waits for the admin's check", async () => {
+    const { t, lorna, lornaId } = await setup();
     await lorna.mutation(api.guides.submitCertificate, { number: "BOL-G2027-011", expiresOn: plusDays(400) });
-    expect(await guideNamed(t, "Lorna Castro")).toBeUndefined();
-    expect((await lorna.query(api.guides.dashboard, { onDate: today() }))?.status).toBe("pending");
+    expect(await guideNamed(t, "Lorna Castro")).toMatchObject({ certificate: null });
+    expect(await lorna.query(api.guides.dashboard, { onDate: today() })).toMatchObject({ status: "approved", listed: true, certificateUnchecked: true });
+    const admin = await signInAs(t, "admin");
+    await admin.mutation(api.adminPartners.setGuideStatus, { guideId: lornaId, status: "approved" });
+    expect(await guideNamed(t, "Lorna Castro")).toMatchObject({ certificate: { number: "BOL-G2027-011" } });
   });
 
   it("returns an empty dashboard when the guide account has no linked listing", async () => {

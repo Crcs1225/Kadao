@@ -60,7 +60,7 @@ export function TermsPage() {
   return (
     <LegalPage title="Terms and conditions" intro={<>These terms apply when you use Kadao, the all-in-one local travel platform operated by <strong>KBITSolutions</strong>, on the web or in the app: as a traveller, a driver, a guide, or a business such as a resort, restaurant or event place.</>} sections={[
       { id: "service", title: "What Kadao does", body: <>
-        <p>Kadao connects travellers with local services: private rides by tricycle, motorcycle, car or boat, stays at resorts, hotels and transients, restaurant pre-orders and event places, and certified local guides. Kadao is a booking platform: the ride, the stay, the meal and the tour are provided by the driver, boat operator, place or guide, who is responsible for the service itself.</p>
+        <p>Kadao connects travellers with local services: private rides by tricycle, motorcycle, car or boat, stays at resorts, hotels and transients, restaurant pre-orders and event places, and local guides. Kadao is a booking platform: the ride, the stay, the meal and the tour are provided by the driver, boat operator, place or guide, who is responsible for the service itself.</p>
         <p>Not every service is open in every town or at all times. A service marked &quot;Coming soon&quot; cannot be booked yet, and leaving your email for it is not a booking.</p>
       </> },
       { id: "listings", title: "Free listings", body: <>
@@ -114,7 +114,7 @@ export function TermsPage() {
         </ul>
       </> },
       { id: "businesses", title: "Drivers, guides and businesses", body: <>
-        <p>Drivers are independent operators under contract with Kadao and are verified (license and vehicle papers) before they take rides; guides must hold a valid LGU tourism certificate; resorts, restaurants and event places are reviewed before they are listed. Businesses set their own prices, menus, rooms, deposits and terms within these rules and answer for their own service, permits, taxes and invoices. A separate agreement with Kadao may add to these terms for a driver or business.</p>
+        <p>Drivers are independent operators under contract with Kadao and are verified (license and vehicle papers) before they take rides; guides are reviewed before they are listed, and a guide shown as LGU-certified gave Kadao a valid LGU tourism certificate; resorts, restaurants and event places are reviewed before they are listed. Businesses set their own prices, menus, rooms, deposits and terms within these rules and answer for their own service, permits, taxes and invoices. A separate agreement with Kadao may add to these terms for a driver or business.</p>
         <p>A <strong>Verified</strong> or <strong>Kadao Trusted</strong> badge means that Kadao checked certain papers and that they were current at that time. It is not a promise about the quality or safety of a service.</p>
       </> },
       { id: "liability", title: "Our responsibility", body: <>

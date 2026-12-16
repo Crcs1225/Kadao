@@ -83,7 +83,7 @@ function priceRange(items: Doc<"menuItems">[]) {
 /** What the restaurant offers: meal pre-orders (with how they are served) and event-space inquiries. */
 export function restaurantServices(r: Doc<"restaurants">) {
   const fulfillment = r.fulfillment ?? DEFAULT_FULFILLMENT;
-  // G-06: online orders only once Verified (a permit or barangay clearance on file and not expired).
+  // Only a badge (G-06): orders need no paper since 2026-12-17.
   const verified = restaurantPaperValid(r.permit, localDate(Date.now()));
   return {
     acceptsPreorders: r.acceptsPreorders,
@@ -92,7 +92,7 @@ export function restaurantServices(r: Doc<"restaurants">) {
     hours: r.hours ?? null,
     fulfillment,
     // Nobody can answer an order for a place without an owner account (restaurantOrders.create refuses it).
-    methods: r.acceptsPreorders && r.ownerId && verified ? offeredFulfillment(fulfillment) : [],
+    methods: r.acceptsPreorders && r.ownerId ? offeredFulfillment(fulfillment) : [],
     deliveryFee: r.deliveryFee ?? 0,
     deliveryArea: r.deliveryArea ?? "",
     acceptsEvents: (r.acceptsEvents ?? false) && !!r.ownerId,

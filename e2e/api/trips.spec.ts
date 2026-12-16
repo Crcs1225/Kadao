@@ -104,7 +104,7 @@ test.describe("trips (tourist + driver)", () => {
       if (!owner || !dashboard || !room) continue;
       // The guest arrives today (a pick-up is only for the check-in day).
       const stayId = await tourist.mutation(api.resorts.request, { resortId: dashboard.resort._id, roomId: room._id, checkIn: manilaDate(), checkOut: manilaDate(1), idempotencyKey: retryKey("e2e-stay") })
-        .catch((error: unknown) => { if (errorCode(error) === "inquiry_only" || errorCode(error) === "stay_sold_out") return null; throw error; });
+        .catch((error: unknown) => { if (errorCode(error) === "stay_sold_out") return null; throw error; });
       if (stayId) { found = { owner, stayId }; break; }
     }
     test.skip(!found, "No demo resort takes a booking for tonight on staging");

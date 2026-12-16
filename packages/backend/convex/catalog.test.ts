@@ -100,11 +100,11 @@ describe("seed + catalog", () => {
     expect(await t.mutation(internal.seed.run, {})).toMatchObject({ seeded: false });
   });
 
-  it("ranks resorts verified first and only verified are bookable online", async () => {
+  it("ranks resorts verified first; every tier with an owner is bookable online", async () => {
     const t = await seeded();
     const resorts = await t.query(api.catalog.resorts, base);
     expect(resorts.map((r) => r.tier)).toEqual(["verified", "verified", "pending", "unverified"]);
-    expect(resorts.filter((r) => r.canBookOnline)).toHaveLength(2);
+    expect(resorts.filter((r) => r.canBookOnline)).toHaveLength(4);
   });
 
   it("shows the dispatch coordinates for untouched legacy pins and respects an edited destination", async () => {

@@ -1,21 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { certificateValid, guideListable, GuideOptionUnavailableError, quoteGuide, validRates, type GuideRates } from "./guides";
+import { certificateValid, guideCertified, guideListable, GuideOptionUnavailableError, quoteGuide, validRates, type GuideRates } from "./guides";
 import { pesos } from "./money";
 
 const rates: GuideRates = { hourly: pesos(400), photoAddOn: pesos(250), fullDayPackage: pesos(2500) };
 const cert = { number: "BOL-G2026-001", expiresOn: "2027-01-12" };
 
 describe("guides", () => {
-  it("TC-P2-01-01 only approved guides with a valid certificate are listed", () => {
-    expect(guideListable({ status: "approved", certificate: cert }, "2026-12-01")).toBe(true);
-    expect(guideListable({ status: "pending", certificate: cert }, "2026-12-01")).toBe(false);
-    expect(guideListable({ status: "approved", certificate: null }, "2026-12-01")).toBe(false);
+  it("TC-P2-01-01 only approved guides are listed, with or without a certificate", () => {
+    expect(guideListable({ status: "approved" })).toBe(true);
+    for (const status of ["pending", "suspended", "rejected"] as const) expect(guideListable({ status })).toBe(false);
   });
 
-  it("TC-P2-01-02 a certificate is valid through its expiry date, then the guide is hidden", () => {
+  it("TC-P2-01-02 LGU-certified only with a checked certificate, through its expiry date", () => {
     expect(certificateValid(cert, "2027-01-12")).toBe(true);
-    expect(guideListable({ status: "approved", certificate: cert }, "2027-01-13")).toBe(false);
+    expect(guideCertified({ status: "approved", certificate: cert }, "2027-01-12")).toBe(true);
+    expect(guideCertified({ status: "approved", certificate: cert }, "2027-01-13")).toBe(false);
+    expect(guideCertified({ status: "approved", certificate: cert, certificateUnchecked: true }, "2027-01-12")).toBe(false);
+    expect(guideCertified({ status: "approved", certificate: null }, "2027-01-12")).toBe(false);
+    expect(guideCertified({ status: "suspended", certificate: cert }, "2027-01-12")).toBe(false);
   });
 
   it("TC-P2-02-02 a bundled price is one line; hourly with the photographer is two", () => {

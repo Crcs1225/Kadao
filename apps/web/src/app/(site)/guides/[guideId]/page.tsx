@@ -5,7 +5,7 @@ import { GuideProfilePage } from "@/features/site/guide-profile-page";
 import { ListingJsonLd } from "@/features/site/listing-json-ld";
 import { listingMetadata } from "@/lib/listing-seo";
 
-const FALLBACK: Metadata = { title: "Local guide · Kadao", description: "An LGU-certified local guide in Bolinao: rates, reviews and open days." };
+const FALLBACK: Metadata = { title: "Local guide · Kadao", description: "A local guide in Bolinao: rates, reviews and open days." };
 
 export async function generateMetadata({ params }: PageProps<"/guides/[guideId]">): Promise<Metadata> {
   return listingMetadata("guide", (await params).guideId, FALLBACK);

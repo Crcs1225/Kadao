@@ -1,6 +1,6 @@
 import type { Centavos } from "./money";
 
-/** P2-01/P2-02: local tour guides certified by the LGU tourism office. */
+/** P2-01/P2-02: local tour guides. An LGU certificate is optional and earns the LGU-certified badge (decided 2026-12-17). */
 
 export type GuideStatus = "pending" | "approved" | "suspended" | "rejected";
 
@@ -30,9 +30,12 @@ export const GUIDE_MAX_RATE: Centavos = 2_000_000;
 /** A certificate is valid through its expiry date (inclusive). */
 export const certificateValid = (cert: GuideCertificate | null, onDate: string) => cert !== null && cert.expiresOn >= onDate;
 
-/** TC-P2-01-01 / -02: only approved guides with a valid certificate are shown to tourists or can be booked. */
-export const guideListable = (guide: { status: GuideStatus; certificate: GuideCertificate | null }, onDate: string) =>
-  guide.status === "approved" && certificateValid(guide.certificate, onDate);
+/** TC-P2-01-01: only guides Kadao approved are shown to tourists or can be booked. */
+export const guideListable = (guide: { status: GuideStatus }) => guide.status === "approved";
+
+/** TC-P2-01-02: the LGU-certified badge, only for a certificate that Kadao checked and that has not expired. */
+export const guideCertified = (guide: { status: GuideStatus; certificate: GuideCertificate | null; certificateUnchecked?: boolean }, onDate: string) =>
+  guideListable(guide) && !guide.certificateUnchecked && certificateValid(guide.certificate, onDate);
 
 export type GuideRequest = { kind: "hourly"; hours: number; photoAddOn: boolean } | { kind: "fullDay" };
 

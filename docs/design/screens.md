@@ -20,7 +20,7 @@ Legend: ✅ use as designed · ✏️ adapt · ⛔ remove for MVP
 | 10 | Tour Packages | `/tourist/tours` | `catalog.tours`, `catalog.tourQuote` | D-07 | ✏️ Packages are **fixed per route** (TODA). "Customize" → reorder/remove stops within the package only. Group size → number of tricycles needed (capacity rule), not a price tier. Show cutoff time + overtime rate. |
 | 4 | Spot Details | `/tourist/spots/[slug]` | `catalog.spot`, `reviews.forSpot` | D-03 | ✅ "Get a Ride" pre-fills destination; "Book a Tour" lists tours containing the spot. Entry fee shown as info only. |
 | 14 | Explorer Map | `/tourist/map` | `catalog.mapPins` | D-03 | ✏️ **No live driver pins** (rotation, not proximity; location privacy). Show spots, resorts, terminal. "Go Now" → book ride to that spot. |
-| 3 | Resort Browse | `/tourist/resorts` | `catalog.resorts` | D-08 | ✅ Verified / Pending / Unverified badges, "Inquiry Only" for non-verified. Add "Unverified" style. Ranking tier → rating. |
+| 3 | Resort Browse | `/tourist/resorts` | `catalog.resorts` | D-08 | ✅ Verified badge only; every tier is bookable (2026-12-17). Ranking tier → rating. |
 | 15 | Resort Amenities | `/tourist/resorts/[id]` | `resorts.get` | D-08 | ✅ Included/Paid amenities. "Guided TODA Tours" → links to Tours. "Airport shuttle" is the resort's own service (info only). |
 | 11 | Resort Rooms | `/tourist/resorts/[id]/rooms` | `resorts.rooms`, `resortBookings.request` | D-08 | ✏️ "Select" → **Request booking** (pilot) with optional "Add driver pick-up". Non-verified → inquiry form. |
 | 12 | Resort Reviews | `/tourist/resorts/[id]/reviews` | `reviews.forResort` | D-08 | ✅ Only guests with completed bookings can review (show "Verified stay"). "Helpful"/"Report" ✅. |

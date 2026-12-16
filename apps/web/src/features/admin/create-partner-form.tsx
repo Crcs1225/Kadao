@@ -74,7 +74,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         <PartnerFields kind={kind} values={values} problems={tried ? check.problems : {}} onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />
         <label className="flex items-start gap-2 text-sm">
           <Checkbox className="mt-1" checked={seen} onCheckedChange={(checked) => setSeen(checked === true)} />
-          <span>I saw the original papers ({PARTNER_FORMS[kind].files.map((f) => f.label).join(", ")}) and they match. The person agrees: {PARTNER_FORMS[kind].terms}</span>
+          <span>I saw the original papers they gave ({PARTNER_FORMS[kind].files.map((f) => f.label).join(", ")}) and they match. The person agrees: {PARTNER_FORMS[kind].terms}</span>
         </label>
         {tried && !seen && !created ? <p className="text-xs text-danger">Confirm that you saw the papers.</p> : null}
         {error ? <Alert>{error}</Alert> : null}

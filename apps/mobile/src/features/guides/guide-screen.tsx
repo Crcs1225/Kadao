@@ -45,7 +45,7 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
   if (g === null)
     return (
       <Screen header={<Header title="Guide" />}>
-        <EmptyState Icon={UserRound} title="This guide is not available" body="They may be paused or their certificate is being renewed." />
+        <EmptyState Icon={UserRound} title="This guide is not available" body="They may be taking a break. Choose another guide." />
       </Screen>
     );
   const first = g.name.split(' ')[0];
@@ -60,11 +60,13 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
         subtitle: g.bio,
         chips: (
           <>
-            <Badge
-              label={g.certificate ? `Certified · until ${dayText(g.certificate.expiresOn, true)}` : 'Certified'}
-              tone="success"
-              icon={<Icon as={BadgeCheck} size="2xs" className="text-success" />}
-            />
+            {g.certificate ? (
+              <Badge
+                label={`Certified · until ${dayText(g.certificate.expiresOn, true)}`}
+                tone="success"
+                icon={<Icon as={BadgeCheck} size="2xs" className="text-success" />}
+              />
+            ) : null}
             {g.trusted ? <Badge label="Kadao Trusted" tone="warning" /> : null}
             {g.ratingCount > 0 ? (
               <GlassPill>

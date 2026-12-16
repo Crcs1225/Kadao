@@ -132,18 +132,22 @@ describe("D-08 resorts", () => {
     expect(tiers).toEqual(["verified", "verified", "pending", "unverified"]);
   });
 
-  it("TC-D-08-01 the unverified resort takes no booking, only an inquiry", async () => {
+  it("TC-D-08-01 the unverified resort takes bookings and inquiries (decided 2026-12-17)", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const cove = await resortNamed(tourist, "Cove Homestay");
-    expect(cove.canBookOnline).toBe(false);
+    expect(cove).toMatchObject({ tier: "unverified", canBookOnline: true });
     const detail = (await tourist.query(api.resorts.get, { resortId: cove._id, onDate: today() }))!;
-    await expect(tourist.mutation(api.resorts.request, { resortId: cove._id, roomId: detail.rooms[0]!._id, checkIn: plusDays(1), checkOut: plusDays(2) })).rejects.toThrow(/inquiry_only/);
+    expect(detail).toMatchObject({ tier: "unverified", canBookOnline: true });
+    const stayId = await tourist.mutation(api.resorts.request, { resortId: cove._id, roomId: detail.rooms[0]!._id, checkIn: plusDays(1), checkOut: plusDays(2) });
+    const coveOwner = await signInAs(t, "resort4");
+    await coveOwner.mutation(api.resorts.respond, { resortBookingId: stayId, confirm: true });
+    expect(await t.run((ctx) => ctx.db.get("resortBookings", stayId))).toMatchObject({ status: "confirmed" });
     // The inquiry reaches Cove Homestay's own owner.
     expect(detail.canInquire).toBe(true);
     const id = await tourist.mutation(api.resorts.inquire, { resortId: cove._id, message: "Room for 2?" });
     const owner = await signInAs(t, "resort4");
-    expect((await owner.query(api.resorts.dashboard, { onDate: today() })).requests).toMatchObject([{ _id: id, status: "inquiry" }]);
+    expect((await owner.query(api.resorts.dashboard, { onDate: today() })).requests).toContainEqual(expect.objectContaining({ _id: id, status: "inquiry" }));
   });
 
   it("an inquiry reaches the owner, who replies; the tourist sees the reply", async () => {

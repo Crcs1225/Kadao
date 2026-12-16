@@ -31,7 +31,7 @@ export function ToursPage() {
 
   return (
     <div className="min-w-0">
-      <PageTitle title="Tours">Book a tricycle by the half or whole day on one of Kadao&apos;s suggested routes, or an LGU-certified local guide.</PageTitle>
+      <PageTitle title="Tours">Book a tricycle by the half or whole day on one of Kadao&apos;s suggested routes, or a local guide.</PageTitle>
       <ToursTabs />
       <section aria-labelledby="suggested-routes" className="min-w-0 space-y-4">
         <h2 id="suggested-routes" className="flex items-center gap-2 text-xl font-extrabold"><Map size={20} className="text-primary" aria-hidden /> Suggested routes</h2>

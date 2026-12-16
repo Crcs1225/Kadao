@@ -213,7 +213,7 @@ Goal: find what breaks before building more.
 1. Resort owner manages listing, rooms, rates, photos, house rules and uploads the business permit.
 2. Tier computed from admin-verified permit: verified / pending (in process or lapsed) / unverified, shown as a label.
 3. Ranking: tier first, then rating.
-4. Pilot: tourists send **booking requests** to verified resorts; resorts confirm; pending/unverified = inquiry only.
+4. Pilot: tourists send **booking requests** to verified resorts; resorts confirm; pending/unverified = inquiry only (until 2026-12-17: now bookable).
 5. A resort can attach a driver pick-up to a confirmed booking (same/next day in pilot).
 6. Permit expiry reminders at 30/7/1 days; on expiry the tier drops automatically.
 

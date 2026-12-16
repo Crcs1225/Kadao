@@ -9,7 +9,7 @@ const TABS = [
   { href: "/dashboard/guides", label: "Local guides", icon: UserCheck },
 ] as const;
 
-/** One Tours section: suggested routes for half-day and whole-day rides, and LGU-certified local guides. */
+/** One Tours section: suggested routes for half-day and whole-day rides, and local guides. */
 export function ToursTabs() {
   const pathname = usePathname();
   return (

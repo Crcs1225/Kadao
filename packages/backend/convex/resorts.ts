@@ -1,4 +1,4 @@
-import { canBookOnline, customerMayCancel, dayRange, isTrusted, partnerMayCancel, quoteStayTotal, serviceFee, verificationTier } from "@kadao/core";
+import { customerMayCancel, dayRange, isTrusted, partnerMayCancel, quoteStayTotal, serviceFee, verificationTier } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -55,7 +55,8 @@ export const get = query({
       tier,
       trusted: tier === "verified" && isTrusted(true, resort.trustedUntil, localDate(Date.now())),
       // Listings without an owner account on Kadao have nobody to confirm a request or read an inquiry.
-      canBookOnline: canBookOnline(tier) && owner !== null,
+      // No permit is needed (decided 2026-12-17). Without rooms there is nothing to book: guests send an inquiry.
+      canBookOnline: owner !== null && rooms.length > 0,
       canInquire: owner !== null,
       // Free listing (or its owner cannot answer): the place's own socials, reached through tracked links.
       contacts: owner === null ? listingContacts({ kind: "resort", doc: resort }) : null,
@@ -66,7 +67,7 @@ export const get = query({
   },
 });
 
-/** D-08: request a booking at a verified resort. The resort confirms or declines. */
+/** D-08: request a booking. The resort confirms or declines. */
 export const request = idempotentMutation("resorts.request", {
   permission: "booking:create",
   args: { resortId: v.id("resorts"), roomId: v.id("rooms"), checkIn: v.string(), checkOut: v.string(), guests: v.optional(v.number()), expectedTotal: v.optional(v.number()), contactPhone: v.optional(v.string()), contactFacebook: v.optional(v.string()), promoId: selectedPromotion },
@@ -77,7 +78,6 @@ export const request = idempotentMutation("resorts.request", {
     const room = await ctx.db.get("rooms", args.roomId);
     if (!resort || resort.tenantId !== me.tenantId || !room || room.resortId !== resort._id) throw new ConvexError({ code: "unknown_resort" });
     assertStay(args.checkIn, args.checkOut);
-    if (!canBookOnline(verificationTier(resort.permit, args.checkOut))) throw new ConvexError({ code: "inquiry_only" });
     const owner = await availableResortOwner(ctx, resort);
     if (!owner) throw new ConvexError({ code: "resort_not_on_kadao" });
     const guests = args.guests ?? 1;
@@ -300,7 +300,6 @@ export const respond = mutation({
     if (b.status !== "requested") throw new ConvexError({ code: "already_answered" });
     if (args.confirm) {
       assertStay(b.checkIn, b.checkOut);
-      if (!b.manualGuest && !canBookOnline(verificationTier(resort.permit, b.checkOut))) throw new ConvexError({ code: "inquiry_only" });
       const room = b.roomId ? await ctx.db.get("rooms", b.roomId) : null;
       if (!room || (b.guests ?? 1) > room.capacity) throw new ConvexError({ code: "stay_guest_capacity" });
       if ((await stayAvailability(ctx, room, b.checkIn, b.checkOut)).some((day) => day.available === 0)) {

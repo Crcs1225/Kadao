@@ -91,8 +91,8 @@ function ApplicationCard({ a, onAnswer }: { a: Application; onAnswer: (approve: 
 const APPROVE_NOTE = {
   driver: "They can go online and get rides at once.",
   guide: "Tourists can request them on the days they open.",
-  resort: "The permit goes on file with the date above. If Kadao already lists this place for free, the owner takes over that listing. The owner adds rooms and photos.",
-  restaurant: "The restaurant is listed, and the permit goes on file if it has a date above. If Kadao already lists it for free, the owner takes over that listing. It takes orders once the owner turns them on.",
+  resort: "The place is listed, and the permit goes on file if they sent it with a date. If Kadao already lists this place for free, the owner takes over that listing. The owner adds rooms and photos.",
+  restaurant: "The restaurant is listed, and the permit goes on file if they sent it with a date. If Kadao already lists it for free, the owner takes over that listing. It takes orders once the owner turns them on.",
 } as const;
 
 function DecideDialog({ row, approve, onClose }: { row: Application; approve: boolean; onClose: () => void }) {

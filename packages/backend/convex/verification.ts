@@ -40,7 +40,7 @@ export const mine = query({
     if (me.activeRole === "guide") {
       const g = await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique();
       if (!g) return null;
-      return out("guide", guideChecklist({ certificate: g.certificate, hourlyRate: g.rates.hourly }, today));
+      return out("guide", guideChecklist({ certificate: g.certificateUnchecked ? null : g.certificate, hourlyRate: g.rates.hourly }, today));
     }
     if (me.activeRole === "driver") {
       const d = await ctx.db.query("drivers").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique();

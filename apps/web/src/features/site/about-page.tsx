@@ -9,7 +9,7 @@ const WHO = [
   { icon: Car, title: "Independent drivers", body: "Verified drivers under contract with Kadao. Bookings go around the driver line in turn, with free skips each day; drivers without a smartphone are served by a dispatcher." },
   { icon: Building2, title: "Resorts and stays", body: "Receive booking requests and deposits, manage rooms and promos, and request a driver pick-up for a guest on check-in day." },
   { icon: UtensilsCrossed, title: "Restaurants", body: "Take paid pre-orders for dine-in, pickup or delivery with your own riders, and event-place inquiries." },
-  { icon: UserCheck, title: "Local guides", body: "LGU-certified guides set their own rates and days, and get tour requests from visitors." },
+  { icon: UserCheck, title: "Local guides", body: "Local guides set their own rates and days, and get tour requests from visitors." },
   { icon: Landmark, title: "The LGU", body: "A read-only view of ride rates, Kadao fees, resort permits, incidents and booking totals. No tourist names or contacts." },
 ] as const;
 
@@ -24,11 +24,11 @@ const SERVICES = [
   { icon: Car, title: "Transportation", body: "Private tricycle rides at Kadao's set price per km: one-way, two-way, half-day and whole-day. Your driver takes no other passengers. Motorcycles and cars are coming." },
   { icon: BedDouble, title: "Stays", body: "Resorts, hotels and transients with real availability, promos and a deposit that secures your dates." },
   { icon: UtensilsCrossed, title: "Food", body: "Restaurant menus with prices, paid pre-orders for dine-in, pickup or delivery, and event places for groups." },
-  { icon: Compass, title: "Tours and guides", body: "Day rides on suggested routes and LGU-certified local guides, booked ahead and paid fairly." },
+  { icon: Compass, title: "Tours and guides", body: "Day rides on suggested routes and local guides, booked ahead and paid fairly." },
 ] as const;
 
 const AUDIENCES = [
-  { icon: Users, tag: "B2C", title: "For travellers", points: ["One account for rides, stays, food and tours", "Prices shown before you book; refunds as credit or to your wallet", "SOS, trip codes and verified drivers, places and guides"] },
+  { icon: Users, tag: "B2C", title: "For travellers", points: ["One account for rides, stays, food and tours", "Prices shown before you book; refunds as credit or to your wallet", "SOS, trip codes and verified drivers"] },
   { icon: Store, tag: "B2B", title: "For partner businesses", points: ["Bookings, orders and payments in one dashboard", "Your own customer records (CRM) and promos with Kadao Business", "Get paid through the payment gateway; Kadao keeps only a small fee"] },
 ] as const;
 
@@ -59,7 +59,7 @@ const ROADMAP = [
     title: "Grow in Bolinao",
     when: "Mar – May 2027",
     status: "later",
-    items: ["Accredited local guides", "Booking ahead", "Online booking at verified resorts"],
+    items: ["Local guides", "Booking ahead", "Online booking at resorts"],
   },
   {
     phase: "Phase 3",

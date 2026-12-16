@@ -35,7 +35,7 @@ type Item = Mine["menu"][number];
 type ProfileForm = { name: string; description: string; cuisine: string; address: string; openingHours: string; phone: string };
 
 const STATUS = {
-  pending: { tone: "warning", label: "Waiting for approval", body: "Tourists cannot see your restaurant yet. The Kadao admin checks new listings (business permit) before they go live." },
+  pending: { tone: "warning", label: "Waiting for approval", body: "Tourists cannot see your restaurant yet. The Kadao admin checks new listings before they go live." },
   approved: { tone: "success", label: "Listed", body: "Tourists can see your restaurant and menu on Kadao." },
   suspended: { tone: "danger", label: "Hidden", body: "Your restaurant is hidden from tourists. Contact the Kadao admin." },
 } as const;
