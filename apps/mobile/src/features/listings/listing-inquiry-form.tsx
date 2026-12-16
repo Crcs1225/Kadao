@@ -27,6 +27,7 @@ export function ListingInquiryForm({ kind, listingId, name }: { kind: LeadListin
   const bot = useBotCheck('inquiry');
   const today = manilaToday();
   const ride = kind === 'driver';
+  const consentText = ride ? t('Kadao may share these details with the driver.') : t('Kadao may share these details with {name}.', { name });
   const [open, setOpen] = useState(false);
   const [who, setWho] = useState('');
   const [mobile, setMobile] = useState('');
@@ -93,8 +94,8 @@ export function ListingInquiryForm({ kind, listingId, name }: { kind: LeadListin
       </View>
       <LabeledInput label={ride ? t('Where to? Write the pick-up place too.') : t('Message (optional)')} value={message} onChangeText={setMessage} multiline maxLength={600} />
       <View className="flex-row items-center gap-3">
-        <Switch accessibilityLabel={t('Kadao may share these details with {name}.', { name })} value={consent} onValueChange={setConsent} />
-        <Text className="flex-1 text-sm">{t('Kadao may share these details with {name}.', { name })}</Text>
+        <Switch accessibilityLabel={consentText} value={consent} onValueChange={setConsent} />
+        <Text className="flex-1 text-sm">{consentText}</Text>
       </View>
       <BotCheck {...bot.widget} />
       {error ? <InfoNote tone="error">{error}</InfoNote> : null}

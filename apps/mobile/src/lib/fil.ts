@@ -1071,6 +1071,7 @@ export const FIL: Record<string, string> = {
   "Sent. Kadao will ask the driver.": "Naipadala na. Tatanungin ng Kadao ang driver.",
   "We will call or text you with the answer and the price. Keep your phone near you.": "Tatawagan o ite-text ka namin tungkol sa sagot at presyo. Huwag ilayo ang telepono mo.",
   "Ask for a ride": "Humingi ng sakay",
+  "Kadao may share these details with the driver.": "Maaaring ibahagi ng Kadao ang mga detalyeng ito sa driver.",
   "Ask for a ride with {name}": "Humingi ng sakay kay {name}",
   "Date": "Petsa",
   "Passengers": "Pasahero",

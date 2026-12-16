@@ -121,7 +121,7 @@ export function ListingInquiryForm({ kind, listingId, name, className = "" }: {
       </label>
       <label className={`flex items-start gap-2 text-sm text-ink ${wide}`}>
         <Checkbox name="consent" value="on" required className="mt-0.5" />
-        <span>Kadao may share these details with {name}.</span>
+        <span>Kadao may share these details with {ride ? "the driver" : name}.</span>
       </label>
       {/* Left empty by people; a bot that fills in every field is dropped. */}
       <label aria-hidden className="absolute left-[-9999px] h-0 w-0 overflow-hidden">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
