@@ -87,6 +87,10 @@ export function PushSetup() {
         router.push({ pathname: '/chat/[kind]/[id]', params: { kind: data.chatKind, id: data.chatId } });
         return;
       }
+      if (typeof data?.rideRequest === 'string') {
+        if (role === 'tourist') router.push('/tourist/book-ride');
+        return;
+      }
       const bookingId = data?.bookingId;
       if (typeof bookingId !== 'string') return;
       if (role === 'driver') router.navigate('/driver');

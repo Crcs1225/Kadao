@@ -1,5 +1,6 @@
 "use client";
 
+import { dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
 import { FileUp } from "lucide-react";
@@ -42,7 +43,7 @@ export function PermitUpload() {
       {upload ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Pill tone={upload.status === "submitted" ? "warning" : "danger"}>{upload.status === "submitted" ? "Waiting for the admin" : "Not accepted"}</Pill>
-          <span className="text-muted">Sent {manilaDateTime(upload.submittedAt)}, expires {upload.expiresOn}.</span>
+          <span className="text-muted">Sent {manilaDateTime(upload.submittedAt)}, expires {dayText(upload.expiresOn, true)}.</span>
           {upload.note ? <span className="w-full text-ink">Admin: {upload.note}</span> : null}
         </div>
       ) : null}

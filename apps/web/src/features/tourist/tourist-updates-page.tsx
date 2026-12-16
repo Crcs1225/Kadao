@@ -3,7 +3,8 @@
 import { StayCheck } from "./stay-check";
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
-import { Bell, Car, Tag } from "lucide-react";
+import { noticeTopic, type NoticeTopic } from "@kadao/core";
+import { BedDouble, Bell, CalendarCheck, Car, Compass, FileCheck, MessageCircle, ShieldCheck, Tag, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -19,11 +20,15 @@ import { Loading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
-const icons = { booking: Car, promotion: Tag, system: Bell };
+type Category = "booking" | "promotion" | "system";
+const ICON: Record<NoticeTopic, LucideIcon> = {
+  promotion: Tag, chat: MessageCircle, safety: ShieldCheck, money: Wallet, papers: FileCheck, food: UtensilsCrossed,
+  ride: Car, tour: Compass, stay: BedDouble, booking: CalendarCheck, other: Bell,
+};
 
 /** Notifications list. Partners and staff use it too (`bookingLinks` off: ride pages are the tourist's); `heading` off when the page has its own. */
 export function TouristUpdatesPage({ bookingLinks = true, heading = true }: { bookingLinks?: boolean; heading?: boolean } = {}) {
-  const [type, setType] = useState<keyof typeof icons | "all">("all");
+  const [type, setType] = useState<Category | "all">("all");
   const { results, status, loadMore } = usePaginatedQuery(api.notifications.page, { unreadOnly: false, type: type === "all" ? undefined : type }, { initialNumItems: 20 });
   const unread = useQuery(api.notifications.unreadCount, {});
   const markAllRead = useMutation(api.notifications.markAllRead);
@@ -68,7 +73,7 @@ export function TouristUpdatesPage({ bookingLinks = true, heading = true }: { bo
           {results.length ? (
             <ul className="divide-y divide-line">
               {results.map((notice) => {
-                const Icon = icons[notice.type];
+                const Icon = ICON[noticeTopic(notice)];
                 return (
                   <li key={notice._id} className="flex items-start gap-3 p-4 sm:p-5">
                     <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${notice.type === "promotion" ? "bg-pink text-ink" : "bg-primary-soft text-primary"}`}><Icon size={18} aria-hidden="true" /></span>
@@ -80,6 +85,7 @@ export function TouristUpdatesPage({ bookingLinks = true, heading = true }: { bo
                       <p className="mt-1 text-sm text-muted">{notice.body}</p>
                       {notice.stayCheck ? <StayCheck inquiryId={notice.stayCheck} /> : null}
                       <time className="mt-2 block text-xs text-muted" dateTime={new Date(notice._creationTime).toISOString()}>{manilaDateTime(notice._creationTime)}</time>
+                      {bookingLinks && notice.rideRequest ? <Link href="/dashboard/book" className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">Book your ride</Link> : null}
                       {bookingLinks && notice.bookingId ? <Link href={`/dashboard/bookings/${notice.bookingId}`} className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">View booking</Link> : null}
                     </div>
                   </li>

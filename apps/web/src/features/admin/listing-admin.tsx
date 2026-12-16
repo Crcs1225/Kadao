@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { useMutation, useQuery } from "convex/react";
+import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
 import { MoreHorizontal, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 
 import { AdminDialog } from "./admin-dialog";
+import { ListingPhotos, shrinkPhoto, type NewPhoto } from "./listing-photos";
 import { useAction } from "./use-action";
 
 /**
@@ -83,6 +84,11 @@ const text = (s: string | null | undefined) => s ?? "";
 
 function ListingDialog({ kind, id, initial, onClose }: { kind: ListingKind; id?: string; initial?: ListingFields; onClose: () => void }) {
   const save = useMutation(api.listingAdmin.save);
+  const upload = useConvexAction(api.media.upload);
+  const addPhoto = useMutation(api.listingAdmin.addPhoto);
+  // Set once saved: when a photo then fails, trying again edits this listing instead of adding a second one.
+  const [savedId, setSavedId] = useState(id);
+  const [newPhotos, setNewPhotos] = useState<NewPhoto[]>([]);
   const { error, pending, run } = useAction();
   const [f, setF] = useState({
     name: text(initial?.name), description: text(initial?.description), stayType: initial?.stayType ?? "resort",
@@ -103,7 +109,14 @@ function ListingDialog({ kind, id, initial, onClose }: { kind: ListingKind; id?:
     const details = kind === "resort"
       ? { ...shared, stayType: f.stayType, location: pin }
       : { ...shared, cuisine: f.cuisine, address: f.address, openingHours: f.openingHours };
-    await save({ kind, ...(id ? { id } : {}), details });
+    const listingId = await save({ kind, ...(savedId ? { id: savedId } : {}), details });
+    setSavedId(listingId);
+    for (const photo of newPhotos) {
+      const photoId = await upload({ purpose: "listing_photo", ...await shrinkPhoto(photo.file) });
+      await addPhoto({ kind, id: listingId, photoId });
+      URL.revokeObjectURL(photo.url);
+      setNewPhotos((left) => left.filter((p) => p !== photo));
+    }
   }).then((ok) => { if (ok) onClose(); });
 
   return (
@@ -140,6 +153,7 @@ function ListingDialog({ kind, id, initial, onClose }: { kind: ListingKind; id?:
         <label className="grid gap-1 text-sm font-semibold">Description
           <Textarea rows={3} maxLength={600} value={f.description} onChange={set("description")} />
         </label>
+        <ListingPhotos kind={kind} id={savedId} photos={newPhotos} onChange={setNewPhotos} disabled={pending} />
         {kind === "resort" ? (
           <fieldset className="grid min-w-0 gap-2">
             <legend className="text-sm font-semibold">Map pin <span className="font-normal text-muted">(optional)</span></legend>
@@ -251,11 +265,11 @@ export function ListingActions({ kind, id, name, owner, fields, items = [] }: {
           <DropdownMenuTrigger aria-label={`More actions for ${name}`} className="grid size-9 place-items-center rounded-input border border-line text-muted hover:bg-slate-50">
             <MoreHorizontal size={18} aria-hidden="true" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuContent align="end" className="w-56">
             {items.map((item) => item.href
               ? <DropdownMenuItem key={item.label} asChild><Link href={item.href}>{item.label}</Link></DropdownMenuItem>
               : <DropdownMenuItem key={item.label} onSelect={item.onSelect}>{item.label}</DropdownMenuItem>)}
-            {superAdmin ? <DropdownMenuItem onSelect={() => setDialog("edit")}>Edit details</DropdownMenuItem> : null}
+            {superAdmin ? <DropdownMenuItem onSelect={() => setDialog("edit")}>Edit details and photos</DropdownMenuItem> : null}
             {superAdmin && !owner ? <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" disabled={pending} onSelect={() => void deleteListing()}>Delete listing</DropdownMenuItem></> : null}
           </DropdownMenuContent>
         </DropdownMenu>

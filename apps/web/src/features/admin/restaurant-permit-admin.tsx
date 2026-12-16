@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { addDays, RESTAURANT_PAPER_LABEL, type RestaurantPaperKind } from "@kadao/core";
+import { addDays, dayText, RESTAURANT_PAPER_LABEL, type RestaurantPaperKind } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
@@ -35,10 +35,10 @@ export function RestaurantPermitQueue() {
             <div className="flex flex-wrap items-center gap-3">
               <span className="min-w-52 flex-1">
                 <b>{r.name}</b>
-                <span className="block text-xs text-muted">{RESTAURANT_PAPER_LABEL[r.kind]} · sent {manilaDateTime(r.submittedAt)} · expires {r.expiresOn}</span>
+                <span className="block text-xs text-muted">{RESTAURANT_PAPER_LABEL[r.kind]} · sent {manilaDateTime(r.submittedAt)} · expires {dayText(r.expiresOn, true)}</span>
               </span>
               {r.fileUrl ? <a href={r.fileUrl} target="_blank" rel="noopener noreferrer" className={btn.outline}>Open file</a> : <span className="text-xs text-danger">File missing</span>}
-              <Button type="button" variant="soft" disabled={pending} onClick={() => void run(() => decide({ restaurantId: r.restaurantId, accept: true }))}>Accept, on file until {r.expiresOn}</Button>
+              <Button type="button" variant="soft" disabled={pending} onClick={() => void run(() => decide({ restaurantId: r.restaurantId, accept: true }))}>Accept, on file until {dayText(r.expiresOn, true)}</Button>
               <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting(r.restaurantId); setNote(""); }}>Reject</Button>
             </div>
             {rejecting === r.restaurantId ? (
@@ -69,7 +69,7 @@ export function RestaurantPaperCell({ restaurantId, permit }: { restaurantId: Id
   return (
     <div className="space-y-1">
       <Pill tone={valid ? "primary" : "warning"}>{valid ? "Verified" : "Pending"}</Pill>
-      <p className="text-xs text-muted">{permit ? `${RESTAURANT_PAPER_LABEL[permit.kind]} · ${valid ? "until" : "expired"} ${permit.expiresOn}` : "No paper on file"}</p>
+      <p className="text-xs text-muted">{permit ? `${RESTAURANT_PAPER_LABEL[permit.kind]} · ${valid ? "until" : "expired"} ${dayText(permit.expiresOn, true)}` : "No paper on file"}</p>
       {open ? (
         <div className="space-y-2 pt-1">
           <Select value={kind} onValueChange={(v) => setKind(v as RestaurantPaperKind)}><SelectTrigger aria-label="Paper"><SelectValue /></SelectTrigger><SelectContent>

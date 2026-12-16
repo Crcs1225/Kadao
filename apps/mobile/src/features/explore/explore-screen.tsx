@@ -10,7 +10,9 @@ import { ScrollView, type TextInput } from 'react-native';
 import { Avatar, Badge, Chip, EmptyState, Loading, PageTitle, PhotoCard, PlaceRow, RatingPill, Screen, SearchBar, SectionHeader, Text, type Tone } from '@/components/ui';
 import { Box, Pressable } from '@/components/ui/gluestack';
 import { CartButton } from '@/features/restaurants/cart-button';
+import { StayPlaceholder } from '@/features/resorts/stay-placeholder';
 import { TIER_BADGE } from '@/features/resorts/tier-badge';
+import { TownDistance } from '@/features/resorts/town-distance';
 import { SafetyButton } from '@/features/safety/safety-button';
 import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -40,7 +42,7 @@ const MAP_FOOD_PAGES = 8;
 const ON_MAP = { spots: 'place', stays: 'stay', food: 'food' } as const;
 const onMap = (kind: Kind | 'all'): kind is keyof typeof ON_MAP => kind in ON_MAP;
 
-export type Item = { key: string; Icon: LucideIcon; photo: string | null; title: string; subtitle: string; rating?: number; badge?: ReactNode; price?: string; pin?: { lat: number; lng: number; rideTo: string }; open: () => void };
+export type Item = { key: string; Icon: LucideIcon; photo: string | null; placeholder?: ReactNode; title: string; subtitle: string; rating?: number; badge?: ReactNode; price?: string; pin?: { lat: number; lng: number; rideTo: string }; open: () => void };
 
 /** The town in photos, one row per kind, and the app's only search: places, stays, food, tours and guides. */
 export function ExploreScreen() {
@@ -68,11 +70,12 @@ export function ExploreScreen() {
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
   const services = launch?.services as Record<string, boolean> | undefined;
   const on = (service: string) => services != null && services[service] !== false;
-  const rides = on('rides') && launch?.settingsReady === true && (launch.faresReady || launch.demoPaymentsAvailable);
+  // A ride can always be asked for: while none can be booked it is saved for a reminder.
+  const canRide = on('rides');
   const spots = useQuery(api.catalog.spots, { tenantSlug });
   const stays = useQuery(api.catalog.resorts, on('stays') ? { tenantSlug, onDate } : 'skip');
   const food = usePaginatedQuery(api.restaurants.list, on('restaurants') ? { tenantSlug, q: search, method: 'any' } : 'skip', { initialNumItems: 12 });
-  const tours = useQuery(api.catalog.tours, on('tours') && rides ? { tenantSlug, onDate } : 'skip');
+  const tours = useQuery(api.catalog.tours, on('tours') && canRide ? { tenantSlug, onDate } : 'skip');
   const guides = useQuery(api.guides.list, on('guides') ? { tenantSlug, onDate } : 'skip');
 
   const pages = useRef({ search: '', read: 0 });
@@ -92,13 +95,13 @@ export function ExploreScreen() {
       open: () => router.push({ pathname: '/tourist/spots/[slug]', params: { slug: s.slug } }),
     })),
     stays: (stays ?? []).filter((r) => has(r.name, r.description)).map((r) => ({
-      key: r._id, Icon: Hotel, photo: stayCover(r.cover, r.demoMedia), title: r.name, subtitle: r.description, rating: r.rating,
+      key: r._id, Icon: Hotel, photo: stayCover(r.cover, r.demoMedia), placeholder: <StayPlaceholder stayType={r.stayType} name={r.name} iconSize={40} />, title: r.name, subtitle: r.description, rating: r.rating,
       pin: r.location ? { ...r.location, rideTo: `resort:${r._id}` } : undefined,
-      badge: <Badge label={t(TIER_BADGE[r.tier].label)} tone={TIER_BADGE[r.tier].tone} />,
+      badge: TIER_BADGE[r.tier] ? <Badge label={t(TIER_BADGE[r.tier]!.label)} tone={TIER_BADGE[r.tier]!.tone} /> : r.kmFromTown != null ? <TownDistance km={r.kmFromTown} /> : undefined,
       open: () => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: r._id } }),
     })),
     food: food.results.map((r) => ({
-      key: r._id, Icon: UtensilsCrossed, photo: imageUri(r.photoUrl), title: r.name, subtitle: `${r.cuisine} · ${r.openingHours}`,
+      key: r._id, Icon: UtensilsCrossed, photo: imageUri(r.photoUrl), title: r.name, subtitle: [r.cuisine, r.openingHours].filter(Boolean).join(' · '),
       pin: r.location ? { ...r.location, rideTo: `restaurant:${r._id}` } : undefined,
       open: () => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: r._id } }),
     })),
@@ -150,7 +153,7 @@ export function ExploreScreen() {
         </Box>
       }
       onEndReached={!map && kind === 'food' && food.status === 'CanLoadMore' ? () => food.loadMore(12) : undefined}>
-      {map ? <ExploreMap items={pinned} loading={loading || q.trim() !== search} canRide={rides} onOpen={choose} /> : <>
+      {map ? <ExploreMap items={pinned} loading={loading || q.trim() !== search} canRide={canRide} onOpen={choose} /> : <>
       {!q ? <RecentSearches onPick={setQ} /> : null}
       <Box className={browsing ? 'gap-4' : 'gap-6 px-6'}>
         {shown.map(({ id, label, Icon, tone }) => {
@@ -163,14 +166,14 @@ export function ExploreScreen() {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-4 px-6 pb-3">
                 {items.slice(0, limit).map((item) => id === 'guides'
                   ? <GuideCard key={item.key} item={item} onPress={item.open} />
-                  : <PhotoCard key={item.key} photo={item.photo} Icon={Icon} tone={tone} title={item.title} subtitle={item.subtitle} rating={item.rating} badge={item.badge} onPress={item.open} />)}
+                  : <PhotoCard key={item.key} photo={item.photo} placeholder={item.placeholder} Icon={Icon} tone={tone} title={item.title} subtitle={item.subtitle} rating={item.rating} badge={item.badge} onPress={item.open} />)}
               </ScrollView>
             </Box>
           ) : (
             <Box key={id} className="gap-3">
               <Box className="-mx-6 -mb-3"><SectionHeader title={t(label)} action={seeAll && kind === 'all' ? t('See all') : undefined} onAction={() => setKind(id)} /></Box>
               {items.slice(0, limit).map((item) => (
-                <PlaceRow key={item.key} photo={item.photo} Icon={Icon} tone={tone} title={item.title} subtitle={item.subtitle} rating={item.rating} badge={item.badge} onPress={() => choose(item)} />
+                <PlaceRow key={item.key} photo={item.photo} placeholder={item.placeholder} Icon={Icon} tone={tone} title={item.title} subtitle={item.subtitle} rating={item.rating} badge={item.badge} onPress={() => choose(item)} />
               ))}
             </Box>
           );

@@ -1,5 +1,6 @@
 "use client";
 
+import { clockLabel, dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -85,7 +86,7 @@ function OpenClaim({ c }: { c: Claim }) {
           ) : <p className="text-sm">Did not answer by {manilaDateTime(c.answerBy)}.</p>}
         </div>
       </div>
-      {c.order ? <p className="text-xs text-muted">Order: {c.order.items.map((i) => `${i.qty} × ${i.name}`).join(", ")} · {c.order.date} {c.order.time}</p> : null}
+      {c.order ? <p className="text-xs text-muted">Order: {c.order.items.map((i) => `${i.qty} × ${i.name}`).join(", ")} · {dayText(c.order.date)} {clockLabel(c.order.time)}</p> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-sm font-semibold">
           Refund amount (₱)

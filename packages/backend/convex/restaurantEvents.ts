@@ -4,7 +4,7 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { customerMayCancel, eventDepositValid, restaurantPaperValid, formatPesoExact, partnerMayCancel, serviceFee, unansweredAfter } from "@kadao/core";
+import { clockLabel, countOf, customerMayCancel, dayText, eventDepositValid, formatPesoExact, partnerMayCancel, restaurantPaperValid, serviceFee, unansweredAfter } from "@kadao/core";
 import { requirePermission } from "./lib/auth";
 import { chargeWithSplit, METHOD_LABEL, refundInFull, releaseToBusiness, type GatewayMethod, type ManualCharge, refundSentence } from "./lib/gateway";
 import { configToday, settingsInForce, requireOpenService } from "./lib/tenant";
@@ -85,7 +85,7 @@ export const request = idempotentMutation("restaurantEvents.request", {
       tenantId: r.tenantId, restaurantId: r._id, touristId: me._id, date: args.date, time: args.time, guests: args.guests, occasion, message, status: "requested",
     });
     const e = (await ctx.db.get("restaurantEvents", id))!;
-    await notifyBooking(ctx, e.tenantId, r.ownerId, "New event inquiry", `${occasion}: ${args.guests} guests on ${args.date} at ${args.time}. Answer in your restaurant dashboard.`);
+    await notifyBooking(ctx, e.tenantId, r.ownerId, "New event inquiry", `${occasion}: ${countOf(args.guests, "guest")} on ${dayText(args.date)} at ${clockLabel(args.time)}. Answer in your restaurant dashboard.`);
     return id;
   },
 });
@@ -125,7 +125,7 @@ export const cancel = mutation({
     if (await manualPaymentWaiting(ctx, e._id)) throw new ConvexError({ code: "manual_payment_pending" });
     await ctx.db.patch("restaurantEvents", e._id, { status: "cancelled", cancelledBy: "customer" });
     const r = await ctx.db.get("restaurants", e.restaurantId);
-    await notifyBooking(ctx, e.tenantId, r?.ownerId ?? null, "Event cancelled", `${e.occasion} on ${e.date} at ${e.time} was cancelled by the customer.`);
+    await notifyBooking(ctx, e.tenantId, r?.ownerId ?? null, "Event cancelled", `${e.occasion} on ${dayText(e.date)} at ${clockLabel(e.time)} was cancelled by the customer.`);
     return null;
   },
 });
@@ -247,7 +247,7 @@ export async function payEvent(ctx: MutationCtx, me: Doc<"profiles">, e: Doc<"re
     await ctx.db.patch("restaurantEvents", e._id, { chargeId: result.chargeId });
     const { restaurants } = await configToday(ctx, e.tenantId);
     await ctx.scheduler.runAt(Date.parse(`${e.date}T23:59:00+08:00`) + restaurants.eventSettleDays * DAY_MS, internal.restaurantEvents.settleDeposit, { eventId: e._id });
-    await notifyBooking(ctx, e.tenantId, r.ownerId, "Event deposit paid", `${e.occasion} on ${e.date} at ${e.time}: the deposit is paid. It is released to you once the event is done.`);
+    await notifyBooking(ctx, e.tenantId, r.ownerId, "Event deposit paid", `${e.occasion} on ${dayText(e.date)} at ${clockLabel(e.time)}: the deposit is paid. It is released to you once the event is done.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
 }
 
@@ -291,7 +291,7 @@ export const cancelByPlace = mutation({
     }
     await ctx.db.patch("restaurantEvents", e._id, { status: "cancelled", cancelledBy: "restaurant", reply: reason });
     await partnerLetDown(ctx, { tenantId: e.tenantId, partner: { kind: "restaurant", id: r._id }, name: r.name, type: "cancelled", booking: `restaurantEvents:${e._id}`, notices: [
-      { to: e.touristId, title: "Event cancelled by the place", body: `${r.name} cancelled ${e.occasion} on ${e.date}: ${reason}${back}` },
+      { to: e.touristId, title: "Event cancelled by the place", body: `${r.name} cancelled ${e.occasion} on ${dayText(e.date)}: ${reason}${back}` },
     ] });
     return null;
   },

@@ -3,14 +3,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronLeft, type LucideIcon } from 'lucide-react-native';
-import { useEffect, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { ActivityIndicator, ScrollView } from 'react-native';
 import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Button, Card, enterStep, GlassCard, KadaoLogo, MotionView, Text } from '@/components/ui';
 import { Alert, AlertText, Box, Pressable } from '@/components/ui/gluestack';
+import { KeyboardPage, PageFooter, type ScrollRef } from '@/components/ui/keyboard-page';
 
 function BrandBloom({ color, side }: { color: string; side: 'left' | 'right' }) {
   const progress = useSharedValue(0);
@@ -95,6 +96,7 @@ export function AuthLayout({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const scrollView = useRef<ScrollRef>(null);
   return (
     <Box className="flex-1 bg-cream">
       {signIn ? <StatusBar style="dark" /> : null}
@@ -106,8 +108,8 @@ export function AuthLayout({
           </>
         ) : <LinearGradient colors={[colors.primarySoft, colors.cream]} style={{ flex: 1 }} />}
       </Box>
-      <KeyboardAvoidingView className="flex-1 overflow-hidden" style={{ marginTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: footer ? 16 : Math.max(insets.bottom, 24) }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <KeyboardPage scroll={scrollView} className="flex-1 overflow-hidden" style={{ marginTop: insets.top }}>
+        <ScrollView ref={scrollView} className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: footer ? 16 : Math.max(insets.bottom, 24) }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Box className="w-full max-w-[540px] flex-1 self-center">
             <AuthHero eyebrow={eyebrow} title={title} subtitle={subtitle} back={back} />
             <MotionView entering={enterStep(2)} className="flex-1 px-6 pt-6">
@@ -116,11 +118,11 @@ export function AuthLayout({
           </Box>
         </ScrollView>
         {footer ? (
-          <Box className="border-t border-line bg-cream" style={{ paddingBottom: Math.max(insets.bottom, 20) }}>
+          <PageFooter className="border-t border-line bg-cream" min={20}>
             <Box className="w-full max-w-[540px] self-center px-6 pt-3">{footer}</Box>
-          </Box>
+          </PageFooter>
         ) : null}
-      </KeyboardAvoidingView>
+      </KeyboardPage>
     </Box>
   );
 }

@@ -1,11 +1,12 @@
 "use client";
 
 import { CONTACT_CHANNELS, CONTACT_LABEL, type ContactChannel, type LeadListingKind } from "@kadao/core";
-import { Camera, Globe, MessageCircle, Phone } from "lucide-react";
+import { Globe, Phone } from "lucide-react";
 
+import { FacebookLogo, InstagramLogo } from "@/components/ui/social-icons";
 import { useTrackLead } from "@/lib/lead-tracking";
 
-const ICON = { facebook: MessageCircle, instagram: Camera, website: Globe, phone: Phone } as const;
+const ICON = { facebook: FacebookLogo, instagram: InstagramLogo, website: Globe, phone: Phone } as const;
 
 /**
  * A free listing's own contact links. Each tap is counted (with where the tourist came from) before
@@ -19,9 +20,8 @@ export function ListingContacts({ kind, listingId, name, contacts, className = "
   const channels = CONTACT_CHANNELS.filter((c) => contacts?.[c]);
   if (!contacts || channels.length === 0) return null;
   return (
-    <section className={`rounded-2xl border border-line bg-white p-4 ${className}`} aria-labelledby="listing-contacts">
-      <h2 id="listing-contacts" className="font-bold text-ink">Contact {name} directly</h2>
-      <p className="mt-1 text-sm text-muted">{name} is not taking bookings on Kadao yet. Message or call them to ask about {kind === "resort" ? "rooms, prices and availability" : "tables, the menu and opening hours"}.</p>
+    <section className={`rounded-2xl border border-line bg-white p-4 ${className}`} aria-label={`Contact ${name}`}>
+      <h2 className="font-bold text-ink">{kind === "restaurant" ? "Interested to eat here? Start your booking now:" : "Interested to stay? Start your booking now:"}</h2>
       <div className="mt-3 flex flex-wrap gap-2">
         {channels.map((channel) => {
           const Icon = ICON[channel];
@@ -31,7 +31,7 @@ export function ListingContacts({ kind, listingId, name, contacts, className = "
             <a key={channel} href={href} {...(channel === "phone" ? {} : { target: "_blank", rel: "noopener noreferrer nofollow" })}
               onClick={() => { void track({ kind, listingId, event: "contact", channel }); }}
               className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm font-semibold text-ink hover:border-primary hover:text-primary">
-              <Icon size={16} aria-hidden />{channel === "phone" ? `${CONTACT_LABEL.phone} ${value}` : CONTACT_LABEL[channel]}
+              <Icon size={20} aria-hidden />{channel === "phone" ? `${CONTACT_LABEL.phone} ${value}` : CONTACT_LABEL[channel]}
             </a>
           );
         })}

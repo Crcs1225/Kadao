@@ -9,7 +9,7 @@ import { METHOD_LABEL, refundInFull, refundPart } from "./lib/gateway";
 import { idempotentMutation } from "./lib/idempotency";
 import { addNotification, notifyBooking } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
-import { formatPesoExact } from "@kadao/core";
+import { dayRange, formatPesoExact } from "@kadao/core";
 import { requireInTown } from "./lib/town";
 
 /**
@@ -55,8 +55,8 @@ export const request = idempotentMutation("stayRefunds.request", {
     const reason = cleanText(args.reason, "invalid_refund_reason", 10, 500);
     const id = await ctx.db.insert("stayRefundRequests", { tenantId: stay.tenantId, stayId: stay._id, resortId: stay.resortId, touristId: me._id, reason, status: "requested" });
     const resort = await ctx.db.get("resorts", stay.resortId);
-    await notifyBooking(ctx, stay.tenantId, resort?.ownerId, "Guest asked for a refund", `The guest for ${stay.checkIn} to ${stay.checkOut} asked for the deposit back. Kadao will contact you before deciding.`);
-    await notifyActiveRoles(ctx, stay.tenantId, ["admin", "super_admin"], "Stay refund to decide", `${me.name} asked for the deposit back for ${resort?.name ?? "a stay"}, ${stay.checkIn} to ${stay.checkOut}. See Refunds.`);
+    await notifyBooking(ctx, stay.tenantId, resort?.ownerId, "Guest asked for a refund", `The guest for ${dayRange(stay.checkIn, stay.checkOut)} asked for the deposit back. Kadao will contact you before deciding.`);
+    await notifyActiveRoles(ctx, stay.tenantId, ["admin", "super_admin"], "Stay refund to decide", `${me.name} asked for the deposit back for ${resort?.name ?? "a stay"}, ${dayRange(stay.checkIn, stay.checkOut)}. See Refunds.`);
     await audit(ctx, { tenantId: stay.tenantId, actorId: me._id, action: "stay_refund.requested", entity: "stayRefundRequests", entityId: id, detail: reason });
     return id;
   },
@@ -120,7 +120,7 @@ export const approve = idempotentMutation("stayRefunds.approve", {
     const note = cleanText(args.note, "invalid_decision_note", 3, 500);
     if (!stay.chargeId) throw new ConvexError({ code: "payment_not_found" });
     const resort = await ctx.db.get("resorts", r.resortId);
-    const when = `${stay.checkIn} to ${stay.checkOut}`;
+    const when = dayRange(stay.checkIn, stay.checkOut);
     let total: number;
     if (args.amount === undefined) {
       const refund = await refundInFull(ctx, stay.chargeId);
@@ -150,9 +150,9 @@ export const reject = mutation({
     const { me, r, stay } = await openRequest(ctx, args.requestId);
     const note = cleanText(args.note, "invalid_reason", 3, 500);
     await ctx.db.patch("stayRefundRequests", r._id, { status: "rejected", decidedBy: me._id, decidedAt: Date.now(), note });
-    await notifyBooking(ctx, r.tenantId, r.touristId, "Refund not approved", `Your stay ${stay.checkIn} to ${stay.checkOut} stays booked: ${note}`);
+    await notifyBooking(ctx, r.tenantId, r.touristId, "Refund not approved", `Your stay ${dayRange(stay.checkIn, stay.checkOut)} stays booked: ${note}`);
     const resort = await ctx.db.get("resorts", r.resortId);
-    await notifyBooking(ctx, r.tenantId, resort?.ownerId, "Refund request closed", `The guest's refund request for ${stay.checkIn} to ${stay.checkOut} was not approved. The stay goes ahead.`);
+    await notifyBooking(ctx, r.tenantId, resort?.ownerId, "Refund request closed", `The guest's refund request for ${dayRange(stay.checkIn, stay.checkOut)} was not approved. The stay goes ahead.`);
     await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "stay_refund.rejected", entity: "stayRefundRequests", entityId: r._id, detail: note });
     return null;
   },

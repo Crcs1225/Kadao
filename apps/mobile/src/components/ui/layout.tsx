@@ -8,7 +8,9 @@ import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 
 import { Box, HStack, Icon, Pressable, VStack } from './gluestack';
+import { KeyboardPage, PageFooter, type ScrollRef } from './keyboard-page';
 import { enterStep, MotionView } from './motion';
+import { PhoneButtonsSpace } from './phone-buttons';
 import { Text } from './text';
 
 /** Cream page with safe-area top padding, scrolling body and an optional sticky footer. */
@@ -35,6 +37,7 @@ export function Screen({
   bleed?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const scrollView = useRef<ScrollRef>(null);
   // Fire once per content height, so one scroll near the end loads one page.
   const firedAt = useRef(-1);
   const canLoadMore = Boolean(onEndReached);
@@ -50,11 +53,12 @@ export function Screen({
     }
   };
   return (
-    <Box className="flex-1 bg-cream" style={{ paddingTop: bleed ? 0 : insets.top }}>
+    <KeyboardPage scroll={scrollView} className="flex-1 bg-cream" style={{ paddingTop: bleed ? 0 : insets.top }}>
       {topColor && !bleed ? <Box style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: topColor }} /> : null}
       {header}
       {scroll ? (
         <ScrollView
+          ref={scrollView}
           className="flex-1"
           contentContainerClassName={cn('pb-8', className)}
           showsVerticalScrollIndicator={false}
@@ -67,11 +71,9 @@ export function Screen({
         <Box className={cn('flex-1', className)}>{children}</Box>
       )}
       {footer ? (
-        <Box className="border-t border-line bg-white px-6 pt-4" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
-          {footer}
-        </Box>
-      ) : null}
-    </Box>
+        <PageFooter>{footer}</PageFooter>
+      ) : <PhoneButtonsSpace />}
+    </KeyboardPage>
   );
 }
 

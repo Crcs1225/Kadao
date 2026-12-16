@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { closedNote } from '@kadao/core';
+import { closedNote, dayText } from '@kadao/core';
 import { useMutation, usePaginatedQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { router } from 'expo-router';
@@ -66,7 +66,7 @@ function TourCard({ b }: { b: Booking }) {
         <Text weight="bold" className="flex-1 text-base">{b.guideName}</Text>
         <Badge label={s.label} tone={s.tone} />
       </Box>
-      <Text className="text-sm text-muted">{b.date} · {clockLabel(b.startTime)} · {b.groupSize} pax</Text>
+      <Text className="text-sm text-muted">{dayText(b.date)} · {clockLabel(b.startTime)} · {b.groupSize} pax</Text>
       <Box className="gap-1 rounded-xl bg-cream p-3">
         {b.quote.lines.map((l) => (
           <Box key={l.label} className="flex-row justify-between"><Text className="text-sm text-muted">{l.label}</Text><Text weight="semibold" className="text-sm">{pesoExact(l.amount)}</Text></Box>

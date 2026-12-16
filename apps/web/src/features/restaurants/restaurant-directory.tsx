@@ -1,5 +1,6 @@
 "use client";
 
+import { countOf } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -33,7 +34,7 @@ type Service = (typeof SERVICES)[number]["id"];
 
 const PAGE = 12;
 
-const range = (r: Restaurant["priceRange"]) => (r ? (r.min === r.max ? pesoExact(r.min) : `${pesoExact(r.min)} – ${pesoExact(r.max)}`) : "Menu coming soon");
+const range = (r: NonNullable<Restaurant["priceRange"]>) => (r.min === r.max ? pesoExact(r.min) : `${pesoExact(r.min)} – ${pesoExact(r.max)}`);
 
 
 /** Restaurants of the town with search and filters. Shared by the public site and the tourist dashboard. */
@@ -111,14 +112,14 @@ export function RestaurantDirectory({ basePath }: { basePath: "/restaurants" | "
                       <span className="mt-1 line-clamp-2 block text-sm text-muted">{r.description}</span>
                       <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                         <span className="inline-flex items-center gap-1"><MapPin size={13} aria-hidden />{r.address}</span>
-                        <span className="inline-flex items-center gap-1"><Clock3 size={13} aria-hidden />{r.openingHours}</span>
+                        {r.openingHours ? <span className="inline-flex items-center gap-1"><Clock3 size={13} aria-hidden />{r.openingHours}</span> : null}
                       </span>
                       <span className="mt-3 flex flex-wrap gap-1.5">
                         {r.methods.map((m) => <span key={m} className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary">{METHOD_LABEL[m]}{m === "delivery" && r.deliveryFee ? ` · ${pesoExact(r.deliveryFee)}` : ""}</span>)}
                         {r.acceptsEvents ? <span className="rounded-full bg-pink/60 px-2.5 py-0.5 text-xs font-bold text-ink">Events up to {r.eventCapacity}</span> : null}
-                        {r.methods.length === 0 && !r.acceptsEvents ? <span className="rounded-full bg-cream px-2.5 py-0.5 text-xs font-bold text-muted">Menu only</span> : null}
+                        {r.methods.length === 0 && !r.acceptsEvents && r.dishes > 0 ? <span className="rounded-full bg-cream px-2.5 py-0.5 text-xs font-bold text-muted">See the menu</span> : null}
                       </span>
-                      <span className="mt-2 block text-sm font-semibold text-ink">{r.dishes} dishes · {range(r.priceRange)}</span>
+                      {r.dishes > 0 ? <span className="mt-2 block text-sm font-semibold text-ink">{countOf(r.dishes, "dish", "dishes")}{r.priceRange ? ` · ${range(r.priceRange)}` : ""}</span> : null}
                     </span>
                   </Link>
                 </li>

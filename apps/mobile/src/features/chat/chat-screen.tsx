@@ -5,7 +5,7 @@ import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { Ban, Flag, Send } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, ScrollView } from 'react-native';
 import { Pressable, Box } from '@/components/ui/gluestack';
 
 import { Button, Card, Chip, ConfirmDialog, ErrorText, Header, Input, Loading, RoundButton, Screen, Text } from '@/components/ui';
@@ -107,7 +107,7 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
 
   return (
     <Screen scroll={false} header={<Header title={chat.withName ?? 'Chat'} subtitle={chat.title} right={actions} />}>
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
+      <Box className="flex-1">
         {reporting ? <ReportBox thread={thread} onDone={() => setReporting(false)} /> : null}
         <FlatList
           inverted
@@ -161,7 +161,7 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
             {chat.blockedByMe ? <Button title="Unblock" variant="outline" className="mt-3" loading={blocking} onPress={() => void changeBlock(false)} /> : null}
           </Box>
         )}
-      </KeyboardAvoidingView>
+      </Box>
       <ConfirmDialog open={askBlock} tone="danger" icon={<Ban size={24} color={colors.danger} />} title={`Block ${chat.withName ?? 'this person'}?`}
         message="Neither of you can send chat messages to the other. Your booking stays as it is. You can unblock them here."
         confirmLabel="Block" loading={blocking} onConfirm={() => void changeBlock(true)} onClose={() => setAskBlock(false)} />

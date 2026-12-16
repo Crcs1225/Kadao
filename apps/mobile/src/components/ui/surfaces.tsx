@@ -4,10 +4,11 @@ import { Image, type ImageSource } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Check, ChevronLeft, type LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { type ViewStyle } from 'react-native';
-import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { cn } from '@/lib/cn';
 
@@ -26,6 +27,8 @@ import { Box,
   Spinner,
 } from './gluestack';
 import { enterStep, MotionView } from './motion';
+import { KeyboardPage, PageFooter, type ScrollRef } from './keyboard-page';
+import { PhoneButtonsSpace } from './phone-buttons';
 import { Text } from './text';
 
 /**
@@ -92,6 +95,8 @@ type HeroProps = {
   right?: ReactNode;
   onBack?: () => void;
   gradient?: keyof typeof gradients;
+  /** Cover drawn when there is no photo, instead of the gradient and icon. */
+  placeholder?: ReactNode;
 };
 
 const COVER = 260;
@@ -111,6 +116,7 @@ export function DetailHero({
   right,
   onBack,
   gradient = 'ride',
+  placeholder,
   scrollY,
 }: HeroProps & { scrollY?: SharedValue<number> }) {
   const insets = useSafeAreaInsets();
@@ -126,7 +132,7 @@ export function DetailHero({
         <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, height }, coverStyle]}>
           {image ? (
             <Image source={image} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-          ) : (
+          ) : placeholder ?? (
             <LinearGradient colors={[...gradients[gradient]]} start={diagonal.start} end={diagonal.end} style={{ flex: 1 }}>
               {FallbackIcon ? (
                 <Box className="flex-1 items-center justify-center opacity-90">
@@ -185,22 +191,32 @@ export function DetailScreen({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const scrollView = useRef<ScrollRef>(null);
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;
   });
-  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [COVER - 120, COVER - 60], [0, 1], 'clamp') }));
+  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [COVER - 180, COVER - 120], [0, 1], 'clamp') }));
+  // An invisible bar still catches taps on Android: let them through to Share and the heart until it shows.
+  const [barShown, setBarShown] = useState(false);
+  useAnimatedReaction(() => scrollY.value > COVER - 150, (shown, before) => {
+    if (shown !== (before ?? false)) scheduleOnRN(setBarShown, shown);
+  });
   const heroNode = <DetailHero {...hero} scrollY={scrollY} />;
   return (
-    <Box className="flex-1 bg-cream">
-      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+    <KeyboardPage scroll={scrollView} className="flex-1 bg-cream">
+      <Animated.ScrollView ref={scrollView} onScroll={onScroll} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
         {wrapHero ? wrapHero(heroNode) : heroNode}
         {tabs ? <Box className="px-6 pb-2 pt-3">{tabs}</Box> : null}
         {children}
       </Animated.ScrollView>
 
       {/* Compact bar: fades in as the cover scrolls away. */}
-      <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', top: 0, left: 0, right: 0 }, barStyle]}>
+      <Animated.View
+        pointerEvents={barShown ? 'auto' : 'none'}
+        accessibilityElementsHidden={!barShown}
+        importantForAccessibility={barShown ? 'auto' : 'no-hide-descendants'}
+        style={[{ position: 'absolute', top: 0, left: 0, right: 0 }, barStyle]}>
         <GlassCard intensity={60} className="rounded-none border-0 border-b border-line">
           <Box className="flex-row items-center gap-3 px-6 pb-3" style={{ paddingTop: insets.top + 8 }}>
             <GlassBackButton onPress={hero.onBack} />
@@ -212,11 +228,9 @@ export function DetailScreen({
       </Animated.View>
 
       {footer ? (
-        <Box className="border-t border-line bg-white px-6 pt-4" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
-          {footer}
-        </Box>
-      ) : null}
-    </Box>
+        <PageFooter>{footer}</PageFooter>
+      ) : <PhoneButtonsSpace />}
+    </KeyboardPage>
   );
 }
 
@@ -409,6 +423,7 @@ export function LargeTitleScreen({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const scrollView = useRef<ScrollRef>(null);
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;
@@ -419,8 +434,9 @@ export function LargeTitleScreen({
   }));
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [20, 50], [0, 1], 'clamp') }));
   return (
-    <Box className="flex-1 bg-cream">
+    <KeyboardPage scroll={scrollView} className="flex-1 bg-cream">
       <Animated.ScrollView
+        ref={scrollView}
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
@@ -446,6 +462,7 @@ export function LargeTitleScreen({
         {sticky ? <Box className="bg-cream px-6 py-3">{sticky}</Box> : null}
         {children}
       </Animated.ScrollView>
+      <PhoneButtonsSpace />
 
       <Box pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, barStyle]}>
@@ -463,7 +480,7 @@ export function LargeTitleScreen({
           {barRight ?? <Box className="w-11" />}
         </Box>
       </Box>
-    </Box>
+    </KeyboardPage>
   );
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { addDays, RESTAURANT_PAPER_LABEL, type RestaurantPaperKind } from "@kadao/core";
+import { addDays, dayText, RESTAURANT_PAPER_LABEL, type RestaurantPaperKind } from "@kadao/core";
 import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
 import { FileUp } from "lucide-react";
 import { useRef, useState } from "react";
@@ -48,14 +48,14 @@ export function RestaurantPermitSection() {
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Pill tone={valid ? "success" : "warning"}>{valid ? "Verified" : "Pending"}</Pill>
           <span className="text-muted">
-            {onFile ? `${RESTAURANT_PAPER_LABEL[onFile.kind]} ${valid ? "on file until" : "expired on"} ${onFile.expiresOn}.` : "No paper on file yet. Guests can send inquiries, but online orders start once it is on file."}
+            {onFile ? `${RESTAURANT_PAPER_LABEL[onFile.kind]} ${valid ? "on file until" : "expired on"} ${dayText(onFile.expiresOn, true)}.` : "No paper on file yet. Guests can send inquiries, but online orders start once it is on file."}
           </span>
           {permit.fileUrl ? <a href={permit.fileUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">View the paper on file</a> : null}
         </div>
         {upload ? (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             <Pill tone={upload.status === "submitted" ? "warning" : "danger"}>{upload.status === "submitted" ? "Waiting for the admin" : "Not accepted"}</Pill>
-            <span className="text-muted">{RESTAURANT_PAPER_LABEL[upload.kind]} sent {manilaDateTime(upload.submittedAt)}, expires {upload.expiresOn}.</span>
+            <span className="text-muted">{RESTAURANT_PAPER_LABEL[upload.kind]} sent {manilaDateTime(upload.submittedAt)}, expires {dayText(upload.expiresOn, true)}.</span>
             {upload.note ? <span className="w-full text-ink">Admin: {upload.note}</span> : null}
           </div>
         ) : null}

@@ -1,7 +1,10 @@
 "use client";
 
+import { DetailUnavailable } from "@/components/ui/detail-unavailable";
+import { ListingContacts } from "@/features/site/listing-contacts";
+import { ListingInquiryForm } from "@/features/site/listing-inquiry-form";
 import { api } from "@kadao/backend/api";
-import { isFreshPoint, openAt, weekdayOf } from "@kadao/core";
+import { clockLabel, countOf, dayText, isFreshPoint, openAt, weekdayOf } from "@kadao/core";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -147,7 +150,7 @@ export function RestaurantEventPage() {
       </div>
       <section className={`${card} space-y-4`}>
         <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
-          <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden />{e.date} at {e.time} · {e.guests} guests</span>
+          <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden />{dayText(e.date)} at {clockLabel(e.time)} · {countOf(e.guests, "guest")}</span>
           {e.restaurant.address ? <span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden />{e.restaurant.address}</span> : null}
           {e.restaurant.phone ? <a href={`tel:${e.restaurant.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-primary underline"><Phone size={14} aria-hidden />{e.restaurant.phone}</a> : null}
         </p>
@@ -182,13 +185,13 @@ export function RestaurantOrderPage() {
   const [tab, setTab] = useState<"order" | "event">(params.get("tab") === "event" ? "event" : "order");
 
   if (r === undefined) return <PageLoading />;
-  if (r === null) return <div className={card}><p className="font-bold text-ink">This restaurant is not available.</p><Link href="/dashboard/restaurants" className="mt-3 inline-block text-primary underline">All restaurants</Link></div>;
+  if (r === null) return <DetailUnavailable title="This restaurant is not available" description="Check the link or choose another restaurant." href="/dashboard/restaurants" linkLabel="All restaurants" />;
   const showEvent = r.acceptsEvents && (tab === "event" || r.methods.length === 0);
 
   return (
     <div className="min-w-0">
       <Link href="/dashboard/restaurants" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-primary"><ArrowLeft size={16} aria-hidden /> Restaurants</Link>
-      <PageTitle title={r.name}>{r.cuisine} · {r.address} · {r.openingHours}</PageTitle>
+      <PageTitle title={r.name}>{[r.cuisine, r.address, r.openingHours].filter(Boolean).join(" · ")}</PageTitle>
       {r.methods.length > 0 && r.acceptsEvents ? (
         <Tabs value={showEvent ? "event" : "order"} onValueChange={(next) => setTab(next as "order" | "event")} className="mb-6">
           <TabsList aria-label="Booking type" className="h-auto rounded-full border border-line bg-white p-1">
@@ -200,7 +203,9 @@ export function RestaurantOrderPage() {
       ) : null}
       {showEvent ? <EventInquiry r={r} /> : r.methods.length === 0 ? (
         <>
-          <p className={`${card} mb-6 text-muted`}>This restaurant is not taking pre-orders right now. You can still see its menu.</p>
+          {r.menu.length > 0 ? <p className={`${card} mb-6 text-muted`}>Use the menu to plan your visit. Prices may change at the restaurant.</p> : null}
+          <ListingContacts kind="restaurant" listingId={r._id} name={r.name} contacts={r.contacts} className="mb-6" />
+          {r.freeListing ? <ListingInquiryForm kind="restaurant" listingId={r._id} name={r.name} className="mb-6" /> : null}
           <RestaurantMenu r={r} />
         </>
       ) : (
@@ -370,7 +375,7 @@ export function RestaurantOrderDetailPage() {
       <div className="mb-6 flex flex-wrap items-center gap-3"><TypeBadge type={{ kind: "restaurant" }} /><OrderStatus status={o.status} /></div>
       <section className={`${card} space-y-4`}>
         <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
-          <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden />{METHOD_LABEL[o.fulfillment]} · {o.date} at {o.time}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""}</span>
+          <span className="inline-flex items-center gap-1.5"><Clock3 size={14} aria-hidden />{METHOD_LABEL[o.fulfillment]} · {dayText(o.date)} at {clockLabel(o.time)}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""}</span>
           <span className="inline-flex items-center gap-1.5"><MapPin size={14} aria-hidden />{o.fulfillment === "delivery" && o.deliveryAddress ? `Deliver to ${o.deliveryAddress}` : o.restaurant.address}</span>
           {o.restaurant.phone ? <a href={`tel:${o.restaurant.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1.5 text-primary underline"><Phone size={14} aria-hidden />{o.restaurant.phone}</a> : null}
         </p>

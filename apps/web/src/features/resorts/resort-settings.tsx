@@ -32,7 +32,7 @@ export function ResortSettings() {
       </TabsList>
       <TabsContent value="business"><BusinessProfile resort={data.resort} /></TabsContent>
       <TabsContent value="payout"><PayoutDetails account={data.resort.payoutAccount} /></TabsContent>
-      <TabsContent value="security"><AccountSettings /></TabsContent>
+      <TabsContent value="security"><AccountSettings section /></TabsContent>
     </Tabs>
   </div>;
 }

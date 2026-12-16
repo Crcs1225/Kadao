@@ -14,7 +14,7 @@ import { destinationCoordinates, ridePlaces } from "./lib/rideRoutes";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
 import { canBrowseService, enabledServices, operationsVersionInForce, settingsInForce, tenantBySlug } from "./lib/tenant";
-import { rateCardFor } from "./rideRates";
+import { rateCardFor, townDistance } from "./rideRates";
 import { serviceAvailability } from "./schema";
 
 const tenantArgs = { tenantSlug: v.string(), onDate: v.string() };
@@ -50,17 +50,27 @@ export const ridePlacesForTenant = query({
   },
 });
 
+/** Imported spots were stored with a note instead of hours: tourists see hours or nothing. */
+const knownHours = (row: Doc<"destinations">) => row.openHours === "Confirm hours locally" ? "" : row.openHours;
+
+/** Boat trips can be paid for: without settings and rates a "Book by boat" button would lead nowhere. */
+async function boatsOpen(ctx: QueryCtx, tenantId: Id<"tenants">) {
+  const [settings, rates] = await Promise.all([operationsVersionInForce(ctx, tenantId, localDate(Date.now())), rateCardFor(ctx, tenantId)]);
+  return settings !== null && (rates.version > 0 || demoPaymentsEnabled());
+}
+
 /** Spots for the Home carousel and Explorer map. */
 export const spots = query({
   args: { tenantSlug: v.string(), featuredOnly: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
+    const boats = await boatsOpen(ctx, tenant._id);
     const rows = await ctx.db
       .query("destinations")
       .withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id))
       .take(100);
     return (args.featuredOnly ? rows.filter((r) => r.featured) : rows).sort((a, b) => b.rating - a.rating)
-      .map((row) => ({ ...row, ...destinationCoordinates(tenant.slug, row), boat: boatOffer(row) }));
+      .map((row) => ({ ...row, openHours: knownHours(row), ...destinationCoordinates(tenant.slug, row), boat: boats ? boatOffer(row) : null }));
   },
 });
 
@@ -80,16 +90,16 @@ export const spot = query({
       return photo.photoId && photo.sanitized && author && author.deletedAt === undefined ? ctx.storage.getUrl(photo.photoId) : null;
     })))
       .filter((url): url is string => url !== null);
-    return { ...row, ...destinationCoordinates(tenant.slug, row), visitorPhotos, boat: boatOffer(row) };
+    return { ...row, openHours: knownHours(row), ...destinationCoordinates(tenant.slug, row), visitorPhotos, boat: await boatsOpen(ctx, tenant._id) ? boatOffer(row) : null };
   },
 });
 
-/** Bundled offline in the app too; this keeps them editable by admin. */
+/** Bundled offline in the app too; this keeps them editable by admin. Only checked numbers, except for the admin's own form (`all`). */
 export const emergencyNumbers = query({
-  args: { tenantSlug: v.string() },
+  args: { tenantSlug: v.string(), all: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
-    const saved = tenant.emergencyNumbers;
+    const saved = args.all ? tenant.emergencyNumbers : tenant.emergencyNumbers.filter((n) => n.verified);
     // 911 works nationwide: the SOS screen must never be empty, even before a town saves its own numbers.
     return saved.some((n) => n.number.replace(/\D/g, "") === "911") ? saved : [{ label: "National emergency", number: "911", verified: true }, ...saved];
   },
@@ -104,22 +114,23 @@ export const tours = query({
     if (!(await canBrowseService(ctx, tenant, "rides"))) return [];
     const onDate = args.onDate ?? new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
     const version = await operationsVersionInForce(ctx, tenant._id, onDate);
-    if (!version) return [];
-    const { config } = await settingsInForce(ctx, tenant, onDate, version);
+    // Without published settings no day ride can be booked yet, but the routes are still worth seeing (the ride can be saved).
+    const config = version ? (await settingsInForce(ctx, tenant, onDate, version)).config : null;
     const spots = await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenant._id)).take(100);
     const nameOf = new Map(spots.map((s) => [s.slug, s.name]));
+    const boats = await boatsOpen(ctx, tenant._id);
     const rows = await ctx.db.query("tours").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(50);
     return rows.map((t) => ({
       ...t,
       // The cutoff is a tenant setting (admin-editable); the tour row keeps the seeded default.
-      cutoffTime: config.tours.cutoffTime,
+      cutoffTime: config?.tours.cutoffTime ?? t.cutoffTime,
       stopNames: t.stops.map((slug) => nameOf.get(slug) ?? slug),
       /** The day ride it fits in. */
       trip: routeTrip(t.durationHours),
       /** Labelled for boats: the fixed boat price and landing (decided 2026-12-13). */
-      boat: boatOffer(t),
-      serviceFee: config.fees.tourServiceFee,
-      overtimePerHour: config.tours.overtimePerHour,
+      boat: boats ? boatOffer(t) : null,
+      serviceFee: config?.fees.tourServiceFee ?? 0,
+      overtimePerHour: config?.tours.overtimePerHour ?? 0,
     }));
   },
 });
@@ -134,7 +145,8 @@ export const resortDirectory = query({
       .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems), maximumRowsRead: 60, maximumBytesRead: 512 * 1024 });
     const bookingsOpen = enabledServices(tenant).stays && (await operationsVersionInForce(ctx, tenant._id, onDate)) !== null;
     // Kadao Trusted first on each page (G-08).
-    const page = rankResorts(await Promise.all(result.page.map(async (resort) => ({ ...await presentResort(ctx, resort, onDate), bookingsOpen }))));
+    const kmFromTown = await townDistance(ctx, tenant);
+    const page = rankResorts(await Promise.all(result.page.map(async (resort) => ({ ...await presentResort(ctx, resort, onDate), kmFromTown: kmFromTown(resort.location), bookingsOpen }))));
     return { ...result, page };
   },
 });
@@ -162,7 +174,8 @@ export const resorts = query({
       .query("resorts")
       .withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
       .take(30);
-    return rankResorts(await Promise.all(docs.map((resort) => presentResort(ctx, resort, args.onDate))));
+    const kmFromTown = await townDistance(ctx, tenant);
+    return rankResorts(await Promise.all(docs.map(async (resort) => ({ ...await presentResort(ctx, resort, args.onDate), kmFromTown: kmFromTown(resort.location) }))));
   },
 });
 

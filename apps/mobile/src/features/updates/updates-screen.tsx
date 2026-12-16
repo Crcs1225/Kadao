@@ -1,8 +1,8 @@
 import { api } from '@kadao/backend/api';
+import { noticeTopic } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import { router } from 'expo-router';
-import { CalendarCheck, ShieldCheck, TicketPercent, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { ScrollView } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
@@ -12,11 +12,13 @@ import { cn } from '@/lib/cn';
 import { StayCheck } from '@/features/trust/stay-check';
 import { useT } from '@/lib/i18n';
 
+import { NOTICE_ICON } from './notice-icon';
+
 type Filter = 'all' | 'booking' | 'promotion' | 'system';
-const KIND: Record<Exclude<Filter, 'all'>, { Icon: LucideIcon; tone: Tone; label: string }> = {
-  booking: { Icon: CalendarCheck, tone: 'primary', label: 'Bookings' },
-  promotion: { Icon: TicketPercent, tone: 'pink', label: 'Promotions' },
-  system: { Icon: ShieldCheck, tone: 'success', label: 'From Kadao' },
+const KIND: Record<Exclude<Filter, 'all'>, { tone: Tone; label: string }> = {
+  booking: { tone: 'primary', label: 'Bookings' },
+  promotion: { tone: 'pink', label: 'Promotions' },
+  system: { tone: 'success', label: 'From Kadao' },
 };
 
 function ago(ms: number) {
@@ -60,10 +62,11 @@ export function UpdatesScreen({ role, top }: { role: 'tourist' | 'driver' | 'gui
                 if (!n.read) void markRead({ notificationId: n._id });
                 if (role === 'admin' && n.staffQueue) {
                   router.navigate({ pathname: '/admin/reviews', params: { queue: n.staffQueue } });
-                } else if (n.bookingId) open(n.bookingId);
+                } else if (n.rideRequest && role === 'tourist') router.push('/tourist/book-ride');
+                else if (n.bookingId) open(n.bookingId);
               }}
               className={cn('flex-row gap-4 p-4', !n.read && 'border-primary/30 bg-primary-soft')}>
-              <IconTile Icon={KIND[n.type].Icon} tone={KIND[n.type].tone} />
+              <IconTile Icon={NOTICE_ICON[noticeTopic(n)]} tone={KIND[n.type].tone} />
               <Box className="flex-1">
                 <Box className="flex-row justify-between gap-2">
                   <Text weight="bold" className="flex-1 text-sm">{n.title}</Text>

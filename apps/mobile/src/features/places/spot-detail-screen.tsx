@@ -8,7 +8,7 @@ import { Linking } from 'react-native';
 
 import { api } from '@kadao/backend/api';
 
-import { Button, DetailScreen, EmptyState, ErrorText, Header, Icon, InfoNote, LoadingState, PhotoViewer, RatingPill, Screen, SectionCard, Text } from '@/components/ui';
+import { Button, DetailScreen, EmptyState, ErrorText, Header, Icon, LoadingState, PhotoViewer, RatingPill, Screen, SectionCard, Text } from '@/components/ui';
 import { HStack, VStack } from '@/components/ui/gluestack';
 import { LiveMapView } from '@/features/live/live-map-view';
 import { pesoExact } from '@/lib/format';
@@ -43,14 +43,14 @@ export function SpotDetailScreen({ slug }: { slug: string }) {
       title: spot.name,
       subtitle: spot.tagline,
       chips: spot.reviewCount > 0 ? <RatingPill value={spot.rating} count={spot.reviewCount} /> : undefined,
-    }} footer={canBook ? (
+    }} footer={launch?.services.rides ? (
       <VStack className="w-full max-w-[592px] self-center gap-2">
-        {spot.boat ? (
+        {canBook && spot.boat ? (
           <Button title={t('Book a boat trip · {amount}', { amount: pesoExact(spot.boat.fare) })} icon={<Icon as={Ship} size="md" className="text-white" />}
             onPress={() => router.push({ pathname: '/tourist/book-ride', params: { to: spot.slug, vehicle: 'boat' } })} />
         ) : null}
-        <Button title={t('Book a private ride')} variant={spot.boat ? 'outline' : 'primary'}
-          icon={<Icon as={CarFront} size="md" className={spot.boat ? 'text-ink' : 'text-white'} />}
+        <Button title={t('Book a private ride')} variant={canBook && spot.boat ? 'outline' : 'primary'}
+          icon={<Icon as={CarFront} size="md" className={canBook && spot.boat ? 'text-ink' : 'text-white'} />}
           onPress={() => router.push({ pathname: '/tourist/book-ride', params: { to: spot.slug } })} />
       </VStack>
     ) : undefined}>
@@ -92,7 +92,6 @@ export function SpotDetailScreen({ slug }: { slug: string }) {
             }} />
           <ErrorText>{map.error}</ErrorText>
         </SectionCard>
-        {launch && !canBook ? <InfoNote>{t('Ride bookings are not open yet.')}</InfoNote> : null}
       </VStack>
     </DetailScreen>
   );

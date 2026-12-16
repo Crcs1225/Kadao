@@ -147,10 +147,17 @@ export function roleForPath(path: string): Role | undefined {
   return ROLE_AREAS.find(({ href }) => path === href || path.startsWith(`${href}/`))?.role;
 }
 
-/** Public guide and stay detail pages can resume after tourist sign-in. */
+const TOURIST_PAGES: ReadonlySet<string> = new Set([
+  ...["account", "book", "bookings", "cash-out", "favorites", "guides", "live", "partner", "restaurants", "stays", "tours", "updates", "wallet"].map((page) => `/dashboard/${page}`),
+  "/dashboard/stays/requests",
+]);
+
+/** Tourist pages, and public guide and stay detail pages, can resume after tourist sign-in. */
 export function touristReturnPath(path: string | null): string | null {
-  if (path === "/dashboard/book" || path === "/dashboard/tours" || path === "/dashboard/partner") return path;
-  const touristDetail = /^\/(?:guides|resorts|dashboard\/(?:bookings|restaurants|stays|checkout(?:\/(?:restaurant|stay))?))\/[a-z0-9]{1,128}$/;
+  if (path !== null && TOURIST_PAGES.has(path)) return path;
+  // What was chosen on a public page (a route, a place, a boat) survives sign-in.
+  if (path !== null && /^\/dashboard\/(?:book|tours)\?[A-Za-z0-9_=&%:.-]{1,300}$/.test(path)) return path;
+  const touristDetail = /^\/(?:guides|resorts|dashboard\/(?:bookings|restaurants(?:\/(?:orders|events))?|stays|checkout(?:\/(?:restaurant|stay|guide))?))\/[a-z0-9]{1,128}$/;
   return path !== null && touristDetail.test(path) ? path : null;
 }
 

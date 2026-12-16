@@ -1,4 +1,4 @@
-import { canBookOnline, customerMayCancel, isTrusted, partnerMayCancel, quoteStayTotal, serviceFee, verificationTier } from "@kadao/core";
+import { canBookOnline, customerMayCancel, dayRange, isTrusted, partnerMayCancel, quoteStayTotal, serviceFee, verificationTier } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -15,7 +15,7 @@ import { idempotentMutation } from "./lib/idempotency";
 import { openStayRefund } from "./stayRefunds";
 import { asBusiness, changePayoutAccount } from "./lib/payoutAccount";
 import { manualPaymentWaiting } from "./lib/manualPayment";
-import { charterBookingFields, firstBookableVehicle, priceCharter, rateCardFor } from "./rideRates";
+import { charterBookingFields, firstBookableVehicle, priceCharter, rateCardFor, townDistance } from "./rideRates";
 import { terminalPlace } from "./lib/rideRoutes";
 import { notifyBooking } from "./lib/notifications";
 import { requireInTown } from "./lib/town";
@@ -33,7 +33,8 @@ export const get = query({
     if (!resortId) return null;
     const resort = await ctx.db.get("resorts", resortId);
     if (!resort) return null;
-    if (!(await canBrowseService(ctx, await ctx.db.get("tenants", resort.tenantId), "stays"))) return null;
+    const tenant = await ctx.db.get("tenants", resort.tenantId);
+    if (!tenant || !(await canBrowseService(ctx, tenant, "stays"))) return null;
     const rooms = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).take(50);
     const owner = await availableResortOwner(ctx, resort);
     const tier = verificationTier(resort.permit, localDate(Date.now()));
@@ -47,6 +48,8 @@ export const get = query({
       photos: (await Promise.all((resort.gallery ?? []).slice(0, 20).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null),
       promos: await bookingPromotions(ctx, resort, await optionalProfile(ctx)),
       location: resort.location ?? null,
+      /** Estimated road km from the town center; 0 is in town, null without a map pin. */
+      kmFromTown: (await townDistance(ctx, tenant))(resort.location),
       rating: resort.rating,
       ratingCount: resort.ratingCount,
       tier,
@@ -99,7 +102,7 @@ export const request = idempotentMutation("resorts.request", {
       status: "requested", pickupBookingId: null, stayQuote: deposit,
     });
     await ctx.scheduler.runAt(stayAnswerBy(Date.now(), args.checkIn), internal.resorts.closeUnanswered, { resortBookingId: id });
-    await notifyBooking(ctx, resort.tenantId, owner._id, "New booking request", `${room.name}, ${args.checkIn} to ${args.checkOut}. Confirm or decline in the resort console.`);
+    await notifyBooking(ctx, resort.tenantId, owner._id, "New booking request", `${room.name}, ${dayRange(args.checkIn, args.checkOut)}. Confirm or decline in the resort console.`);
     return id;
   },
 });
@@ -189,8 +192,8 @@ export const expireUnpaidStay = internalMutation({
     if (!(await payDeadlinePassed(ctx, b._id, stayPayBy(b, stays.payWithinHours), (at) => ctx.scheduler.runAt(at, internal.resorts.expireUnpaidStay, { resortBookingId })))) return null;
     await ctx.db.patch("resortBookings", b._id, { status: "cancelled" });
     const resort = await ctx.db.get("resorts", b.resortId);
-    if (b.touristId) await notifyBooking(ctx, b.tenantId, b.touristId, "Stay cancelled: deposit not paid", `${resort?.name ?? "The place"}, ${b.checkIn} to ${b.checkOut}. The deposit was not paid in time, so the dates were freed. You can request them again.`);
-    if (resort?.ownerId) await notifyBooking(ctx, b.tenantId, resort.ownerId, "Unpaid stay cancelled", `${b.checkIn} to ${b.checkOut}: the guest did not pay the deposit in time. The dates are free again.`);
+    if (b.touristId) await notifyBooking(ctx, b.tenantId, b.touristId, "Stay cancelled: deposit not paid", `${resort?.name ?? "The place"}, ${dayRange(b.checkIn, b.checkOut)}. The deposit was not paid in time, so the dates were freed. You can request them again.`);
+    if (resort?.ownerId) await notifyBooking(ctx, b.tenantId, resort.ownerId, "Unpaid stay cancelled", `${dayRange(b.checkIn, b.checkOut)}: the guest did not pay the deposit in time. The dates are free again.`);
     return null;
   },
 });
@@ -310,7 +313,7 @@ export const respond = mutation({
       const { stays } = await configToday(ctx, b.tenantId);
       await ctx.scheduler.runAt(confirmedAt + stays.payWithinHours * 3_600_000, internal.resorts.expireUnpaidStay, { resortBookingId: b._id });
     }
-    if (b.touristId) await notifyBooking(ctx, b.tenantId, b.touristId, args.confirm ? `${resort.name} confirmed your stay` : `${resort.name} cannot take your booking`, `${b.checkIn} to ${b.checkOut}.`);
+    if (b.touristId) await notifyBooking(ctx, b.tenantId, b.touristId, args.confirm ? `${resort.name} confirmed your stay` : `${resort.name} cannot take your booking`, `${dayRange(b.checkIn, b.checkOut)}.`);
     return null;
   },
 });
@@ -333,7 +336,7 @@ export const cancelStay = mutation({
     const resort = await ctx.db.get("resorts", stay.resortId);
     await ctx.db.patch("resortBookings", stay._id, { status: "cancelled" });
     if (resort?.ownerId) {
-      await notifyBooking(ctx, stay.tenantId, resort.ownerId, "Guest cancelled a stay", `${stay.checkIn} to ${stay.checkOut}.`);
+      await notifyBooking(ctx, stay.tenantId, resort.ownerId, "Guest cancelled a stay", `${dayRange(stay.checkIn, stay.checkOut)}.`);
     }
     return null;
   },
@@ -359,7 +362,7 @@ export const cancelByPlace = mutation({
     if (asked && refund) await ctx.db.patch("stayRefundRequests", asked._id, { status: "approved", decidedBy: me._id, decidedAt: Date.now(), note: reason, amount: refund.toMethod + refund.toCredit });
     await ctx.db.patch("resortBookings", stay._id, { status: "cancelled", closed: { by: "partner", reason } });
     await partnerLetDown(ctx, { tenantId: stay.tenantId, partner: { kind: "resort", id: resort._id }, name: resort.name, type: "cancelled", booking: `resortBookings:${stay._id}`, notices: [
-      { to: stay.touristId, title: "The place cancelled your stay", body: `${resort.name} cancelled ${stay.checkIn} to ${stay.checkOut}: ${reason}${refund ? ` ${refundSentence(refund)}` : ""}` },
+      { to: stay.touristId, title: "The place cancelled your stay", body: `${resort.name} cancelled ${dayRange(stay.checkIn, stay.checkOut)}: ${reason}${refund ? ` ${refundSentence(refund)}` : ""}` },
     ] });
     await audit(ctx, { tenantId: stay.tenantId, actorId: me._id, action: "stay.cancelled_by_place", entity: "resortBookings", entityId: stay._id, detail: reason });
     return null;
@@ -375,7 +378,7 @@ export const closeUnanswered = internalMutation({
     if (stay?.status !== "requested") return null;
     await ctx.db.patch("resortBookings", stay._id, { status: "declined", closed: { by: "no_answer" } });
     const resort = await ctx.db.get("resorts", stay.resortId);
-    const dates = `${stay.checkIn} to ${stay.checkOut}`;
+    const dates = dayRange(stay.checkIn, stay.checkOut);
     const guest = { to: stay.touristId, title: "The place did not answer", body: `${resort?.name ?? "The place"} did not answer your request for ${dates}, so it was closed. You paid nothing. Try another place.` };
     if (!resort) { if (guest.to) await notifyBooking(ctx, stay.tenantId, guest.to, guest.title, guest.body); }
     else await partnerLetDown(ctx, { tenantId: stay.tenantId, partner: { kind: "resort", id: resort._id }, name: resort.name, type: "no_answer", booking: `resortBookings:${stay._id}`, notices: [

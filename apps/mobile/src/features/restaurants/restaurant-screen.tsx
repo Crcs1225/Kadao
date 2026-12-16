@@ -127,12 +127,12 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
                 {r.address}
               </Text>
             </GlassPill>
-            <GlassPill>
+            {r.openingHours ? <GlassPill>
               <Icon as={Clock3} size="xs" className="text-primary" />
               <Text weight="semibold" numberOfLines={1} className="max-w-[220px] text-xs">
                 {r.openingHours}
               </Text>
-            </GlassPill>
+            </GlassPill> : null}
           </>
         ),
       }}
@@ -156,7 +156,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
       }>
       <Box className="gap-4 px-6 pt-2">
         {r.description ? <Text className="text-sm text-muted">{r.description}</Text> : null}
-        <ListingContacts kind="restaurant" listingId={r._id} name={r.name} contacts={r.contacts} />
+        <ListingContacts kind="restaurant" listingId={r._id} contacts={r.contacts} />
         {r.freeListing ? <ListingInquiryForm kind="restaurant" listingId={r._id} name={r.name} /> : null}
         {r.phone && !r.contacts?.phone ? (
           <Pressable
@@ -179,8 +179,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
             )}
           </Card>
         ) : null}
-        {!showEvent && !canOrder ? <InfoNote>{t('Not taking orders right now. You can still see the menu.')}</InfoNote> : null}
-        {!showEvent && r.menu.length === 0 ? <Text className="text-sm text-muted">{t('No dishes listed yet.')}</Text> : null}
+        {!showEvent && !canOrder && r.menu.length > 0 ? <InfoNote>{t('Not taking orders right now. You can still see the menu.')}</InfoNote> : null}
 
         {showEvent || r.menu.length === 0 ? null : (
           <>

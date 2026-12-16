@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { charterExtrasAmount, charterFare, DEFAULT_RATE_CARD, oneWayFare, quoteCharter, rateCardProblems, roadKm, RateCardError } from "./charter";
+import { charterExtrasAmount, charterFare, DEFAULT_RATE_CARD, oneWayFare, quoteCharter, rateCardProblems, roadKm, RateCardError, townDistanceKm } from "./charter";
 import { requestedFirst } from "./charterDispatch";
 import { driverFeeShareOf } from "./sales";
 import { pesos } from "./money";
 
 const trike = DEFAULT_RATE_CARD.vehicles.tricycle;
+
+describe("distance from town on a listing", () => {
+  const center = { lat: 16.38886, lng: 119.89287 };
+  it("is the estimated road distance in whole km", () => {
+    // Casa Almarenzo, Patar Road: about 6 km in a straight line.
+    expect(townDistanceKm(center, { lat: 16.360715, lng: 119.843929 }, 1.3)).toBe(8);
+  });
+  it("is 0, in town, under 1 km", () => {
+    expect(townDistanceKm(center, { lat: 16.384925, lng: 119.891546 }, 1.3)).toBe(0);
+  });
+});
 
 describe("private charter pricing", () => {
   it("one-way: base fare for the first km, then per km, never under the minimum, whole pesos", () => {

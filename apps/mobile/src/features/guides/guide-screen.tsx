@@ -1,6 +1,6 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { quoteGuide, type GuideRequest } from '@kadao/core';
+import { dayText, quoteGuide, type GuideRequest } from '@kadao/core';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { BadgeCheck, CalendarDays, MessageSquareQuote, Star, UserRound, Wallet } from 'lucide-react-native';
@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { DateCalendarField } from '@/components/date-calendar';
+import { FavoriteButton } from '@/components/favorite-button';
 import { TimeField } from '@/components/time-field';
 import {
   Badge,
@@ -55,12 +56,12 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
         gradient: 'ride',
         eyebrow: 'Local guide',
         title: g.name,
-        right: <ShareButton kind="guide" listingId={g._id} name={g.name} />,
+        right: <View className="flex-row gap-2"><ShareButton kind="guide" listingId={g._id} name={g.name} /><FavoriteButton kind="guide" targetId={g._id} label={g.name} /></View>,
         subtitle: g.bio,
         chips: (
           <>
             <Badge
-              label={`Certified · until ${g.certificate?.expiresOn ?? ''}`}
+              label={g.certificate ? `Certified · until ${dayText(g.certificate.expiresOn, true)}` : 'Certified'}
               tone="success"
               icon={<Icon as={BadgeCheck} size="2xs" className="text-success" />}
             />
@@ -89,11 +90,8 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
         </SectionCard>
         {g.bookingOpen ? (
           <RequestForm guideId={g._id} name={g.name} rates={g.rates} freeDates={g.freeDates} />
-        ) : (
-          <InfoNote>Guide bookings are not open yet.</InfoNote>
-        )}
-        <SectionCard Icon={MessageSquareQuote} title="Reviews" hint={g.reviews.length ? `${g.reviews.length}` : undefined} tone="accent">
-          {g.reviews.length === 0 ? <Text className="text-sm text-muted">No reviews yet.</Text> : null}
+        ) : null}
+        {g.reviews.length ? <SectionCard Icon={MessageSquareQuote} title="Reviews" hint={`${g.reviews.length}`} tone="accent">
           {g.reviews.map((r) => (
             <View key={r._id} className="gap-1 rounded-input bg-cream p-3">
               <View className="flex-row gap-0.5">
@@ -105,7 +103,7 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
               {r.reply ? <Text className="text-xs text-muted">{`${first}: ${r.reply}`}</Text> : null}
             </View>
           ))}
-        </SectionCard>
+        </SectionCard> : null}
       </View>
     </DetailScreen>
   );

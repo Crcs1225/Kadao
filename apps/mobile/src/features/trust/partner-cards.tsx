@@ -1,4 +1,5 @@
 import { api } from '@kadao/backend/api';
+import { dayText } from '@kadao/core';
 import { useQuery } from 'convex/react';
 import { Box } from '@/components/ui/gluestack';
 
@@ -48,7 +49,7 @@ export function TrustedStatusCard() {
       </Box>
       <Text className="text-xs text-muted">{d.trusted ? t('Guests see the gold badge and you come first in lists.') : t('Show Kadao 2 of these papers to get the gold badge and come first in lists:')}</Text>
       {!d.trusted ? d.papers.map((p) => <Text key={p.paper} className="text-sm">• {t(p.label)}</Text>) : null}
-      {accepted.map((r) => <Text key={r._id} className="text-sm">{t(r.label)}: {t('Valid until {date}', { date: r.expiresOn })}</Text>)}
+      {accepted.map((r) => <Text key={r._id} className="text-sm">{t(r.label)}: {t('Valid until {date}', { date: dayText(r.expiresOn, true) })}</Text>)}
     </Card>
   );
 }

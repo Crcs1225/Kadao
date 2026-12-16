@@ -108,6 +108,7 @@ import type * as restaurantPermits from "../restaurantPermits.js";
 import type * as restaurants from "../restaurants.js";
 import type * as reviews from "../reviews.js";
 import type * as rideRates from "../rideRates.js";
+import type * as rideRequests from "../rideRequests.js";
 import type * as safety from "../safety.js";
 import type * as sales from "../sales.js";
 import type * as seed from "../seed.js";
@@ -233,6 +234,7 @@ declare const fullApi: ApiFromModules<{
   restaurants: typeof restaurants;
   reviews: typeof reviews;
   rideRates: typeof rideRates;
+  rideRequests: typeof rideRequests;
   safety: typeof safety;
   sales: typeof sales;
   seed: typeof seed;

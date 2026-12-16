@@ -1,6 +1,6 @@
 "use client";
 
-import { parseOptionalPesos, parsePesos } from "@kadao/core";
+import { dayText, parseOptionalPesos, parsePesos } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
@@ -63,7 +63,7 @@ export function GuideDashboard() {
           <div className="min-w-0">
             <h1 className="break-words text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{d.name}</h1>
             <p className="mt-1 text-sm font-semibold text-primary">{d.specialties.join(" / ") || "Local guide"}</p>
-            {d.certificate && <p className="mt-2 text-xs text-muted">LGU certificate {d.certificate.number} · expires {dayLabel(d.certificate.expiresOn)}</p>}
+            {d.certificate && <p className="mt-2 text-xs text-muted">LGU certificate {d.certificate.number} · expires {dayText(d.certificate.expiresOn, true)}</p>}
             {d.bio && <p className="mt-3 text-sm leading-relaxed text-muted">{d.bio}</p>}
             <a href="#profile" className={`${button.outline} mt-4`}>Edit profile</a>
           </div>
@@ -362,7 +362,7 @@ function Certificate({ certificate, valid, status }: { certificate: Dashboard["c
           </div>
           <div>
             <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">Expires</dt>
-            <dd className={`font-semibold ${valid ? "text-ink" : "text-danger"}`}>{certificate.expiresOn}</dd>
+            <dd className={`font-semibold ${valid ? "text-ink" : "text-danger"}`}>{dayText(certificate.expiresOn, true)}</dd>
           </div>
           <div className="col-span-2">
             <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">Status</dt>

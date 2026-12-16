@@ -1,4 +1,4 @@
-import { EXTRA_PAPER_LABEL, EXTRA_PAPERS, permitNoticeDue, type ExtraPaper, type TrustedKind } from "@kadao/core";
+import { dayText, EXTRA_PAPER_LABEL, EXTRA_PAPERS, type ExtraPaper, permitNoticeDue, type TrustedKind } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -108,7 +108,7 @@ export const submit = mutation({
       status: "submitted", sentBy: me._id, sentAt: Date.now(),
     });
     const name = await partnerName(ctx, partner.kind, partner.doc);
-    await notifyActiveRoles(ctx, partner.doc.tenantId, ["admin", "super_admin"], `${EXTRA_PAPER_LABEL[args.paper]} to check`, `${name} sent a ${EXTRA_PAPER_LABEL[args.paper]} valid until ${args.expiresOn}. Check it on Kadao Trusted.`);
+    await notifyActiveRoles(ctx, partner.doc.tenantId, ["admin", "super_admin"], `${EXTRA_PAPER_LABEL[args.paper]} to check`, `${name} sent a ${EXTRA_PAPER_LABEL[args.paper]} valid until ${dayText(args.expiresOn, true)}. Check it on Kadao Trusted.`);
     await audit(ctx, { tenantId: partner.doc.tenantId, actorId: me._id, action: "trust.paper_submitted", entity: "partnerPapers", entityId: id, detail: `${args.paper} until ${args.expiresOn}` });
     return id;
   },
@@ -209,7 +209,7 @@ export const decide = mutation({
       // keepNewest may have kept an older copy that runs longer than this one.
       const kept = (await ctx.db.get("partnerPapers", row._id)) !== null;
       await notifyBooking(ctx, row.tenantId, owner, `${label} accepted`, trusted ? "You are Kadao Trusted: guests see the gold badge and Kadao recommends you."
-        : kept ? `It counts toward Kadao Trusted until ${row.expiresOn}.` : "Kadao kept the copy you sent before: it is valid for longer.");
+        : kept ? `It counts toward Kadao Trusted until ${dayText(row.expiresOn, true)}.` : "Kadao kept the copy you sent before: it is valid for longer.");
     } else {
       const note = (args.note ?? "").trim();
       if (note.length < 3 || note.length > 300) throw new ConvexError({ code: "invalid_reason" });
@@ -317,8 +317,8 @@ export const remindExpiring = internalMutation({
       const owner = ownerId ? await ctx.db.get("profiles", ownerId) : null;
       if (doc && owner && !owner.suspended && !owner.deletedAt) {
         const [title, body] = due === "expired"
-          ? [`${label} expired`, `It expired on ${row.expiresOn}. Send the renewed one to stay Kadao Trusted.`]
-          : [`${label} expires in ${due} ${due === 1 ? "day" : "days"}`, `It counts toward Kadao Trusted until ${row.expiresOn}. Send the renewed one from your dashboard.`];
+          ? [`${label} expired`, `It expired on ${dayText(row.expiresOn, true)}. Send the renewed one to stay Kadao Trusted.`]
+          : [`${label} expires in ${due} ${due === 1 ? "day" : "days"}`, `It counts toward Kadao Trusted until ${dayText(row.expiresOn, true)}. Send the renewed one from your dashboard.`];
         await notifyBooking(ctx, row.tenantId, partnerOwner(row.kind, doc), title, body);
       }
       await ctx.db.patch("partnerPapers", row._id, { notice: key });

@@ -30,7 +30,7 @@ export function TouristAccount() {
         {details === undefined ? <Loading label="Loading your details…" /> : details === null ? <p>Profile unavailable.</p> : <DetailsForm d={details} />}
         <div className="space-y-5">
           <PrivacyNote />
-          <div id="settings" className="scroll-mt-20"><AccountSettings /></div>
+          <div id="settings" className="scroll-mt-20"><AccountSettings section /></div>
           <DownloadMyData />
           <DeleteAccount />
         </div>

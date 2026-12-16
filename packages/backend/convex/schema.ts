@@ -21,6 +21,7 @@ export const mediaPurpose = v.union(
   v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"),
   v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper"),
   v.literal("restaurant_permit"), v.literal("trust_paper"), v.literal("blog_cover"), v.literal("blog_image"),
+  v.literal("listing_photo"),
 );
 export const travelInterest = v.union(
   spotCategory,
@@ -154,6 +155,8 @@ export const rateCard = v.object({
   vehicles: v.object({ tricycle: vehicleRates, motorcycle: vehicleRates, car: vehicleRates }),
 });
 export const vehicleType = v.union(v.literal("tricycle"), v.literal("motorcycle"), v.literal("car"), v.literal("boat"));
+/** The vehicles of a private ride; a boat trip has its own fixed offers. */
+export const landVehicle = v.union(v.literal("tricycle"), v.literal("motorcycle"), v.literal("car"));
 export const tripType = v.union(v.literal("one_way"), v.literal("two_way"), v.literal("half_day"), v.literal("whole_day"));
 /** What a booking chat belongs to: a ride, a stay, a restaurant order or an event inquiry. */
 export const chatThread = v.union(
@@ -1162,6 +1165,28 @@ export default defineSchema({
     .index("by_restaurantId_and_status", ["restaurantId", "status"])
     .index("by_restaurantId", ["restaurantId"]),
 
+  /**
+   * A ride a tourist saved while none can be booked yet (rideRequests.ts, decided 2026-12-16). Not a booking. They are
+   * told once when it can be booked; deleted 7 days later, or 90 days after it was saved.
+   */
+  rideRequests: defineTable({
+    tenantId: v.id("tenants"),
+    profileId: v.id("profiles"),
+    vehicle: landVehicle,
+    tripType,
+    /** Ride place ids and their names when saved. No drop-off for a half or whole day. */
+    from: v.string(),
+    fromName: v.string(),
+    to: v.optional(v.string()),
+    toName: v.optional(v.string()),
+    pickupAt: v.number(),
+    returnAt: v.optional(v.number()),
+    notifiedAt: v.optional(v.number()),
+  })
+    .index("by_profileId", ["profileId"])
+    .index("by_notifiedAt", ["notifiedAt"])
+    .index("by_tenantId_and_vehicle_and_notifiedAt", ["tenantId", "vehicle", "notifiedAt"]),
+
   /** A tourist's saved stays, restaurants, dishes, tours and guides (favorite drivers stay on the profile). */
   favorites: defineTable({
     tenantId: v.id("tenants"),
@@ -1291,6 +1316,8 @@ export default defineSchema({
     staffQueue: v.optional(v.union(v.literal("sos"), v.literal("reports"))),
     /** "Did you stay?" (G-10): the inquiry the tourist answers Yes or No to from this notice. */
     stayCheck: v.optional(v.id("listingInquiries")),
+    /** A saved ride that can be booked now: tapping the notice opens the booking page. */
+    rideRequest: v.optional(v.id("rideRequests")),
     read: v.boolean(),
   }).index("by_profileId", ["profileId"]).index("by_profileId_and_read", ["profileId", "read"]),
 

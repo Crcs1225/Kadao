@@ -1,11 +1,11 @@
-import { boatOffer, DEFAULT_RATE_CARD, oneWayFare, quoteBoat, quoteCharter, RateCardError, rateCardProblems, roadKm, routeTrip, type LandVehicle, type RateCard, type TripType, type VehicleType } from "@kadao/core";
+import { boatOffer, DEFAULT_RATE_CARD, oneWayFare, quoteBoat, quoteCharter, RateCardError, rateCardProblems, roadKm, routeTrip, townDistanceKm, type LandVehicle, type RateCard, type TripType, type VehicleType } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
-import { destinationCoordinates, ridePlaces, terminalPlace } from "./lib/rideRoutes";
+import { destinationCoordinates, ridePlaces, terminalPlace, townCenter } from "./lib/rideRoutes";
 import { canBrowseService, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
@@ -20,6 +20,12 @@ import { rateCard, tripType, vehicleType } from "./schema";
 export async function rateCardFor(ctx: QueryCtx, tenantId: Id<"tenants">): Promise<{ version: number; card: RateCard }> {
   const latest = await ctx.db.query("rideRates").withIndex("by_tenantId_and_version", (q) => q.eq("tenantId", tenantId)).order("desc").first();
   return latest ? { version: latest.version, card: latest.card } : { version: 0, card: DEFAULT_RATE_CARD };
+}
+
+/** Gives a listing's estimated road km from the town center, with the road factor fares use. Null without a pin. */
+export async function townDistance(ctx: QueryCtx, tenant: Doc<"tenants">) {
+  const [center, { card }] = await Promise.all([townCenter(ctx, tenant), rateCardFor(ctx, tenant._id)]);
+  return (location: { lat: number; lng: number } | undefined) => (center && location ? townDistanceKm(center, location, card.roadFactor) : null);
 }
 
 type Place = { id: string; name: string; location?: { lat: number; lng: number } };

@@ -1,5 +1,6 @@
 "use client";
 
+import { countOf } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 import { ArrowRight, BedDouble, MoreVertical, ShieldCheck, Star } from "lucide-react";
@@ -161,7 +162,7 @@ export function ResortOverview() {
               <li key={b._id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                 <span className="min-w-0 flex-1">
                   <b>{b.guestFirstName}</b> · {b.kind === "inquiry" ? "Question" : b.roomName ?? "Room"}
-                  <span className="block text-muted">{shortDate(b.checkIn)} → {shortDate(b.checkOut)}{b.guests ? ` · ${b.guests} guests` : ""}</span>
+                  <span className="block text-muted">{shortDate(b.checkIn)} → {shortDate(b.checkOut)}{b.guests ? ` · ${countOf(b.guests, "guest")}` : ""}</span>
                 </span>
                 <Pill tone={b.kind === "inquiry" ? "primary" : "warning"}>{b.kind === "inquiry" ? "Reply" : "Confirm or decline"}</Pill>
               </li>

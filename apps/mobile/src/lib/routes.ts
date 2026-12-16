@@ -23,6 +23,6 @@ export function mobileRoute(webHref: string): Href | null {
     const to = m(/[?&]to=([^&]+)/);
     return to ? { pathname: '/tourist/book-ride', params: { to: decodeURIComponent(to), ...(/[?&]vehicle=boat(?:&|$)/.test(webHref) ? { vehicle: 'boat' } : {}) } } : '/tourist/book-ride';
   }
-  if ((id = m(/^\/dashboard\/tours\/([^/?#]+)$/))) return { pathname: '/tourist/tours/[tourId]', params: { tourId: id } };
+  if ((id = m(/^\/dashboard\/tours(?:\/|\?tour=)([^/?#&]+)$/))) return { pathname: '/tourist/tours/[tourId]', params: { tourId: id } };
   return null;
 }

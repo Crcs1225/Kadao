@@ -44,8 +44,6 @@ const TOURS = [
 /** Public travel guide: how to get around and stay safe, with the tenant's emergency numbers. */
 export function GuidesPage() {
   const numbers = useQuery(api.catalog.emergencyNumbers, { tenantSlug: TENANT });
-  const confirmed = numbers?.filter((n) => n.verified) ?? [];
-  const pending = numbers?.filter((n) => !n.verified) ?? [];
 
   return (
     <>
@@ -81,7 +79,7 @@ export function GuidesPage() {
               <Loading />
             ) : (
               <ul className="space-y-3">
-                {confirmed.map((n) => (
+                {numbers.map((n) => (
                   <li key={n.label} className="flex items-center justify-between gap-4 rounded-2xl bg-white p-4">
                     <span className="font-semibold text-ink">{n.label}</span>
                     <a href={`tel:${n.number}`} className="flex min-h-11 items-center gap-2 rounded-full bg-danger px-4 font-bold text-white">
@@ -91,11 +89,6 @@ export function GuidesPage() {
                 ))}
               </ul>
             )}
-            {pending.length > 0 ? (
-              <p className="mt-4 text-sm text-muted">
-                Local numbers ({pending.map((n) => n.label).join(", ")}) are being confirmed with the town and will be listed here and in the app once checked.
-              </p>
-            ) : null}
           </div>
           <div className="rounded-[2rem] border border-line bg-cream p-7">
             <h3 className="mb-4 text-lg font-bold text-ink">If something goes wrong</h3>

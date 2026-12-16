@@ -301,19 +301,21 @@ export function ClerkSignInScreen({ initialStep = 'signIn' }: { initialStep?: Ex
                 ) : null}
                 {step === 'signIn' ? <Box className="items-end"><TextButton title={t('Forgot password?')} disabled={busy} onPress={() => router.push('/forgot-password')} /></Box> : null}
                 {step === 'signUp' ? (
-                  <Box className="flex-row items-center gap-2">
+                  <Box className="flex-row items-start gap-1">
                     <Pressable accessibilityRole="checkbox" accessibilityLabel={t('I agree to the Terms and Privacy Policy')}
                       accessibilityState={{ checked: accepted }} onPress={() => setAccepted(!accepted)}
-                      className="h-11 w-11 items-center justify-center">
+                      className="h-11 w-11 items-start justify-center">
                       <Box className={accepted ? 'h-6 w-6 items-center justify-center rounded-md bg-primary' : 'h-6 w-6 rounded-md border border-faint bg-white'}>
                         {accepted ? <Check size={16} color={colors.white} /> : null}
                       </Box>
                     </Pressable>
-                    <Box className="flex-1 flex-row flex-wrap items-center gap-x-2">
-                      <Text className="text-sm text-muted">{t('I agree to:')}</Text>
-                      <TextButton title={t('Terms')} onPress={() => void openWebPage('/terms')} />
-                      <TextButton title={t('Privacy policy')} onPress={() => void openWebPage('/privacy')} />
-                    </Box>
+                    {/* One sentence, so it wraps like text at any text size. */}
+                    <Text className="flex-1 pt-2 text-sm leading-7 text-muted">
+                      {t('I agree to the')}{' '}
+                      <Text accessibilityRole="link" weight="bold" className="text-sm leading-7 text-primary" onPress={() => void openWebPage('/terms')}>{t('Terms')}</Text>
+                      {` ${t('and')} `}
+                      <Text accessibilityRole="link" weight="bold" className="text-sm leading-7 text-primary" onPress={() => void openWebPage('/privacy')}>{t('Privacy policy')}</Text>
+                    </Text>
                   </Box>
                 ) : null}
                 {step === 'signIn' && trimmed && !isEmail ? <BotCheck {...bot.widget} /> : null}

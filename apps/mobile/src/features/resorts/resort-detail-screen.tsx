@@ -1,4 +1,5 @@
 import { api } from '@kadao/backend/api';
+import { STAY_KIND_LABEL, stayLook } from '@kadao/core';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
@@ -43,7 +44,9 @@ import { ListingContacts } from '@/features/listings/listing-contacts';
 import { ListingInquiryForm } from '@/features/listings/listing-inquiry-form';
 import { ShareButton } from '@/features/listings/share-button';
 
+import { StayPlaceholder } from './stay-placeholder';
 import { TIER_BADGE } from './tier-badge';
+import { TownDistance } from './town-distance';
 
 const MAX_NIGHTS = 30;
 /** How far ahead a stay can start. */
@@ -89,6 +92,7 @@ function ResortDetail({ r }: { r: Resort }) {
   const photos = r.photos.length > 0 ? r.photos : [stayCover(null, r.demoMedia, 900)].filter((p): p is string => p !== null);
 
   const gallery = photos.map((url) => ({ url, alt: r.name }));
+  const tier = TIER_BADGE[r.tier];
 
   return (
     <DetailScreen
@@ -97,7 +101,8 @@ function ResortDetail({ r }: { r: Resort }) {
         image: photos[0] ?? null,
         Icon: Hotel,
         gradient: 'ride',
-        eyebrow: 'Stay',
+        eyebrow: STAY_KIND_LABEL[stayLook(r.stayType, r.name).kind],
+        placeholder: <StayPlaceholder stayType={r.stayType} name={r.name} iconSize={84} />,
         title: r.name,
         subtitle: r.description,
         right: (
@@ -116,7 +121,8 @@ function ResortDetail({ r }: { r: Resort }) {
         ),
         chips: (
           <>
-            <Badge label={TIER_BADGE[r.tier].label} tone={TIER_BADGE[r.tier].tone} />
+            {tier ? <Badge label={tier.label} tone={tier.tone} /> : null}
+            <TownDistance km={r.kmFromTown} />
             {r.trusted ? <Badge label="Kadao Trusted" tone="warning" /> : null}
             <RatingPill value={r.rating} count={r.ratingCount} />
           </>
@@ -136,8 +142,7 @@ function ResortDetail({ r }: { r: Resort }) {
 
         {r.canBookOnline ? (
           <>
-            <SectionCard Icon={BedDouble} title="Choose a room" index={1}>
-              {r.rooms.length === 0 ? <Text className="text-sm text-muted">No rooms listed yet.</Text> : null}
+            {r.rooms.length ? <SectionCard Icon={BedDouble} title="Choose a room" index={1}>
               <View className="gap-2">
                 {r.rooms.map((x) => (
                   <RoomOption key={x._id} room={x} selected={x._id === roomId} onPress={() => {
@@ -146,7 +151,7 @@ function ResortDetail({ r }: { r: Resort }) {
                   }} />
                 ))}
               </View>
-            </SectionCard>
+            </SectionCard> : null}
 
             {r.promos.length > 0 ? (
               <SectionCard Icon={TicketPercent} title="Promotions" tone="success">
@@ -371,20 +376,17 @@ function Inquiry({ r }: { r: Resort }) {
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const why = r.tier === 'pending' ? 'This stay’s business permit is still in process, so it cannot take online bookings yet.' : 'This stay has no business permit on file, so it cannot take online bookings.';
 
   if (!r.canInquire) {
     if (r.freeListing || (r.contacts && Object.keys(r.contacts).length > 0)) {
       return (
         <View className="gap-3">
-          <ListingContacts kind="resort" listingId={r._id} name={r.name} contacts={r.contacts} />
+          <ListingContacts kind="resort" listingId={r._id} contacts={r.contacts} />
           {r.freeListing ? <ListingInquiryForm kind="resort" listingId={r._id} name={r.name} /> : null}
         </View>
       );
     }
-    return (
-      <InfoNote tone="warning">{`${why} It has no account on Kadao either, so messages cannot reach it here. Contact the stay directly.`}</InfoNote>
-    );
+    return null;
   }
   if (sent) {
     return (
@@ -401,7 +403,6 @@ function Inquiry({ r }: { r: Resort }) {
   return (
     <View className="gap-3">
       <SectionCard Icon={MessageCircle} title="Send an inquiry" index={1}>
-        <InfoNote tone="warning">{why}</InfoNote>
         <Input multiline maxLength={500} value={message} onChangeText={setMessage} placeholder="Dates, number of guests, questions…" accessibilityLabel="Inquiry message" />
       </SectionCard>
       {error ? <InfoNote tone="error">{error}</InfoNote> : null}

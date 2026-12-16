@@ -1,5 +1,6 @@
 "use client";
 
+import { dayRange, dayText } from "@kadao/core";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { dialogActions } from "@/components/ui/dialog-styles";
@@ -77,7 +78,7 @@ function ListingPage({ d }: { d: Dashboard }) {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <DashboardMetric label="Verification" value={<Pill tone={tier.tone}>{tier.label}</Pill>} hint={d.resort.permit?.expiresOn ? `Expires ${d.resort.permit.expiresOn}` : "Permit details"} icon={<ShieldCheck size={20} className="text-primary" aria-hidden />} />
+        <DashboardMetric label="Verification" value={<Pill tone={tier.tone}>{tier.label}</Pill>} hint={d.resort.permit?.expiresOn ? `Expires ${dayText(d.resort.permit.expiresOn, true)}` : "Permit details"} icon={<ShieldCheck size={20} className="text-primary" aria-hidden />} />
         <DashboardMetric label="Room types" value={d.rooms.length} hint={`${d.rooms.reduce((total, room) => total + room.units, 0)} rooms total`} icon={<BedDouble size={20} className="text-primary" aria-hidden />} />
         <DashboardMetric label="Property photos" value={d.resort.photoCount} hint="In your gallery" icon={<Camera size={20} className="text-primary" aria-hidden />} />
         <DashboardMetric label="Pickup location" value={d.resort.location ? "Set" : "Not set"} hint="Resort entrance" icon={<MapPin size={20} className="text-primary" aria-hidden />} />
@@ -154,7 +155,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
                     {r.guestFacebook && <a href={r.guestFacebook} target="_blank" rel="noopener noreferrer" className="inline-flex text-sm font-semibold text-primary underline">Facebook or Messenger</a>}
                     <div className="flex flex-wrap gap-2">
                       <Badge className="bg-primary-soft text-primary">{r.status === "inquiry" ? "Inquiry" : r.roomName ?? "Room"}</Badge>
-                      <Badge className="bg-[#BDB2FF]/25 text-[#554398]">{r.checkIn} to {r.checkOut}{r.nights ? ` - ${r.nights} ${r.nights === 1 ? "night" : "nights"}` : ""}</Badge>
+                      <Badge className="bg-[#BDB2FF]/25 text-[#554398]">{dayRange(r.checkIn, r.checkOut)}{r.nights ? ` - ${r.nights} ${r.nights === 1 ? "night" : "nights"}` : ""}</Badge>
                       {r.guests && <Badge className="bg-[#FFD6E0]/60 text-[#9b3658]">{r.guests} {r.guests === 1 ? "guest" : "guests"}</Badge>}
                       {r.stayPrice && <Badge className="bg-slate-100 text-ink">{peso(r.stayPrice.total)} total</Badge>}
                     </div>
@@ -207,7 +208,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
                   <TableHeader className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted"><TableRow><TableHead className="px-3 py-3">Guest</TableHead><TableHead className="px-3 py-3">Room</TableHead><TableHead className="px-3 py-3">Check-in</TableHead><TableHead className="px-3 py-3">Check-out</TableHead><TableHead className="px-3 py-3">Status</TableHead><TableHead className="px-3 py-3">Action</TableHead></TableRow></TableHeader>
                   <TableBody className="divide-y divide-line">{visibleStays.map((r) => <TableRow id={`booking-${r._id}`} key={r._id} className="scroll-mt-24">
                     <TableCell className="px-3 py-4 font-bold text-ink">{r.guestName ?? r.guestFirstName}{r.depositPaid && <span className="block text-xs font-normal text-success">Deposit paid</span>}{r.guestPhone && <a href={`tel:${r.guestPhone.replace(/[^+0-9]/g, "")}`} className="block text-xs font-normal text-primary">{r.guestPhone}</a>}{r.guestFacebook && <a href={r.guestFacebook} target="_blank" rel="noopener noreferrer" className="block text-xs font-normal text-primary underline">Facebook or Messenger</a>}{!r.isManual ? <div className="mt-2 min-w-72 font-normal"><ChatToggle thread={{ kind: "stay", id: r._id }} label="Message" /></div> : null}</TableCell>
-                    <TableCell className="px-3 py-4">{r.roomName ?? "Room"}</TableCell><TableCell className="whitespace-nowrap px-3 py-4">{r.checkIn}</TableCell><TableCell className="whitespace-nowrap px-3 py-4">{r.checkOut}</TableCell>
+                    <TableCell className="px-3 py-4">{r.roomName ?? "Room"}</TableCell><TableCell className="whitespace-nowrap px-3 py-4">{dayText(r.checkIn)}</TableCell><TableCell className="whitespace-nowrap px-3 py-4">{dayText(r.checkOut)}</TableCell>
                     <TableCell className="px-3 py-4"><Pill tone={r.completedAt !== null ? "success" : r.checkOut <= today ? "warning" : "primary"}>{r.completedAt !== null ? "Completed" : r.checkOut <= today ? "Ready to complete" : "Confirmed"}</Pill></TableCell>
                     <TableCell className="px-3 py-4">{r.completedAt !== null ? <span className="text-muted">—</span> : r.checkOut <= today ? <Button type="button" disabled={pending !== null} variant="outline" onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</Button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <Button type="button" disabled={pending !== null || pickup.busy !== null} variant="soft" onClick={() => void pickup.reviewPickup(r._id)}>{pickup.busy === r._id ? "Reviewing pick-up..." : "Request a pick-up"}</Button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}
                       {r.completedAt === null && r.checkIn >= today && !r.pickupBookingId ? <div className="mt-2 font-normal"><CancelWithReason label="Cancel stay" confirmLabel="Cancel this stay" note={r.depositPaid ? "The guest gets the deposit and Kadao's fee back in full." : "The dates open again."} onCancel={(reason) => cancelByPlace({ resortBookingId: r._id, reason })} /></div> : null}</TableCell>
@@ -224,7 +225,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
               <ul className="text-sm text-muted">
                 {declined.map((r) => (
                   <li key={r._id}>
-                    {r.guestFirstName} · {r.roomName} · {r.checkIn} → {r.checkOut}
+                    {r.guestFirstName} · {r.roomName} · {dayRange(r.checkIn, r.checkOut)}
                   </li>
                 ))}
               </ul>

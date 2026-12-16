@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { api } from "@kadao/backend/api";
+import { STAY_KIND_LABEL, stayLook } from "@kadao/core";
 import type { Id } from "@kadao/backend/dataModel";
 import { useQueries } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -19,13 +20,14 @@ import type { StayDates } from "./stay-date-picker";
 import { stayDemoMedia } from "./stay-demo-media";
 import { StayGuestReviews } from "./stay-guest-reviews";
 import { StayPhotoViewer } from "./stay-photo-viewer";
-import { stayTypes } from "./stay-directory";
+import { StayPlaceholder } from "./stay-placeholder";
 import { StayPromotionVoucher } from "./stay-promotion-voucher";
 import { TIER_PILL } from "./tier-pill";
 import { TrustedBadge } from "@/components/ui/trusted-badge";
 import { PageLoading } from "@/components/ui/loading";
 import type { ModalHandle } from "@/components/ui/modal";
 import { ListingContacts } from "@/features/site/listing-contacts";
+import { DetailUnavailable } from "@/components/ui/detail-unavailable";
 import { ListingInquiryForm } from "@/features/site/listing-inquiry-form";
 import { ShareButton } from "@/features/site/share-button";
 import { useListingView } from "@/lib/lead-tracking";
@@ -53,7 +55,7 @@ export function StayDetail() {
   const stay = result instanceof Error ? null : result;
   const selected = stay?.rooms.find((room) => room._id === roomId) ?? stay?.rooms[0];
   if (stay === undefined) return <PageLoading label="Loading stay…" />;
-  if (!stay) return <p className="p-8">Listing unavailable. <Link className="underline" href={allStays}>Browse stays</Link></p>;
+  if (!stay) return <DetailUnavailable title="This stay is not available" description="Check the link or choose another place." href={allStays} linkLabel="All stays" />;
 
   const promotion = stay.promos.find((item) => item.id === promoId);
   const checkoutTimestamp = Date.parse(dates.checkOut);
@@ -69,16 +71,17 @@ export function StayDetail() {
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
       <Link href={allStays} className="mb-4 inline-block text-sm font-bold text-ink underline">All stays</Link>
       <div className="mb-6 overflow-hidden rounded-[2rem] border border-line bg-white shadow-soft">
+        {!cover && <div className="h-44 sm:h-64"><StayPlaceholder stayType={stay.stayType} name={stay.name} iconSize={72} /></div>}
         {cover && <div className="relative h-44 bg-primary-soft sm:h-72 lg:h-80">
           <Image src={cover} alt={uploadedCover ? `${stay.name} cover photo` : demo?.coverAlt ?? `${stay.name} cover photo`}
             fill unoptimized={Boolean(uploadedCover)} className="object-cover" sizes="(max-width: 1280px) 100vw, 1216px" />
         </div>}
         <div className="relative space-y-3 p-4 sm:p-6">
-          <div className={`relative grid size-20 place-items-center overflow-hidden rounded-2xl border-4 border-white bg-primary-soft text-2xl font-extrabold text-primary shadow-sm ${cover ? "-mt-12" : ""}`}>
+          <div className="relative -mt-12 grid size-20 place-items-center overflow-hidden rounded-2xl border-4 border-white bg-primary-soft text-2xl font-extrabold text-primary shadow-sm">
             {stay.profilePhoto ? <Image src={stay.profilePhoto} alt="" fill unoptimized className="object-cover" sizes="80px" /> : demo?.icon ? <Image src={demo.icon} alt="" fill className="object-cover" sizes="80px" /> : <span aria-hidden="true">{initials}</span>}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Pill>{stayTypes[stay.stayType]}</Pill><Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>{stay.trusted ? <TrustedBadge /> : null}
+            <Pill>{STAY_KIND_LABEL[stayLook(stay.stayType, stay.name).kind]}</Pill>{stay.tier === "verified" && <Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>}{stay.kmFromTown != null && <Pill>{stay.kmFromTown === 0 ? "In town" : `About ${stay.kmFromTown} km from town`}</Pill>}{stay.trusted ? <TrustedBadge /> : null}
             {demo && <Pill tone="warning">Demo listing</Pill>}
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{stay.name}</h1>
@@ -99,10 +102,10 @@ export function StayDetail() {
         </section>
       )}
       <div className="grid items-start gap-5 sm:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="min-w-0 space-y-5 sm:space-y-6">
-          <section className={`${card} min-w-0 p-4 sm:p-6`}>
+        <div className="min-w-0 space-y-5 empty:hidden sm:space-y-6">
+          {stay.rooms.length || stay.promos.length ? <section className={`${card} min-w-0 p-4 sm:p-6`}>
             <h2 className="mb-3 text-xl font-extrabold">Rooms &amp; offers</h2>
-            {stay.rooms.length === 0 ? <p className="text-sm text-muted">Room offers haven&rsquo;t been posted yet.</p> : (
+            {stay.rooms.length === 0 ? null : (
               <ul className="space-y-3">{stay.rooms.map((room) => {
                 const demoPhoto = demo?.rooms.get(room.name);
                 const photos = room.photos?.length ? room.photos : demoPhoto ? [demoPhoto] : [];
@@ -149,7 +152,7 @@ export function StayDetail() {
                 })}
               </ul>
             </div>}
-          </section>
+          </section> : null}
           <StayGuestReviews key={stay._id} resortId={stay._id} />
         </div>
         {stay.canBookOnline && selected ? <StayBookingForm key={selected._id} resortId={stay._id} room={selected}
@@ -160,7 +163,7 @@ export function StayDetail() {
                 <ListingContacts kind="resort" listingId={stay._id} name={stay.name} contacts={stay.contacts} />
                 {stay.freeListing ? <ListingInquiryForm kind="resort" listingId={stay._id} name={stay.name} /> : null}
               </div>
-            : <p className={card}>This property is currently unavailable for online booking.</p>}
+            : null}
       </div>
       <StayPhotoViewer dialog={dialog} title={roomGallery?.title ?? "Room photo"}
         photo={roomGallery?.photos[roomGallery.index]}

@@ -141,7 +141,7 @@ function DriverHome() {
             <p className="mt-4 text-4xl font-extrabold tracking-tight">{pesoExact(home.today.cashFares + home.today.feeShare)}</p>
             <dl className="mt-5 space-y-3 text-sm">
               <div className="flex justify-between gap-3">
-                <dt className="text-muted">Cash fares</dt>
+                <dt className="text-muted">Cash collected</dt>
                 <dd className="font-semibold">{pesoExact(home.today.cashFares)}</dd>
               </div>
               <div className="flex justify-between gap-3">

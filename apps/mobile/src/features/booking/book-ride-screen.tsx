@@ -18,6 +18,7 @@ import { useTenant } from '@/lib/session';
 import { clockLabel, manilaToday } from '@/lib/time';
 
 import { FareBreakdown } from './fare-breakdown';
+import { SavedRides, type SavedRide } from './saved-rides';
 import { useT } from '@/lib/i18n';
 
 const TRIPS: { value: TripType; hint: string; Glyph: LucideIcon }[] = [
@@ -38,6 +39,7 @@ const rideTime = (day: string, time: string) => CLOCK_PATTERN.test(time) ? Date.
 /**
  * Book a private charter (decided 2026-12-07): a vehicle for you only at Kadao's set price per km,
  * or by the half or whole day, paid online before the ride and booked ahead.
+ * While none can be booked (no rates or no driver yet) the trip can still be chosen and saved: "remind me" (2026-12-16).
  * `to`: a place preselected from a deep link or the home screen. `trip` and `route`: a suggested route (a former tour
  * package, decided 2026-12-11) booked as a half-day or whole-day ride.
  * `boat`: a boat trip (decided 2026-12-13) to the spot `to` and back, or on the boat route `route`, from its landing at
@@ -67,14 +69,18 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
 
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug });
   const canBook = launch?.services.rides === true && launch.settingsReady && (launch.faresReady || launch.demoPaymentsAvailable);
+  // Vehicles with a driver and published prices. For the others the trip is saved and Kadao reminds them later.
+  const openVehicles = useQuery(api.rideRequests.available, boat ? 'skip' : { tenantSlug });
+  const savedRides = useQuery(api.rideRequests.mine, boat ? 'skip' : {});
   const rates = useQuery(api.rideRates.current, canBook ? { tenantSlug } : 'skip');
   const card = rates?.card;
   const vehicleIsEnabled = (type: LandVehicle) => card?.vehicles[type].enabled ?? type === 'tricycle';
   const vehicle: VehicleType = boat ? 'boat' : vehicleChoice && vehicleIsEnabled(vehicleChoice)
     ? vehicleChoice
     : VEHICLE_TYPES.find(vehicleIsEnabled) ?? 'tricycle';
+  const looking = vehicle !== 'boat' && openVehicles !== undefined && !openVehicles.includes(vehicle);
   const places = useQuery(api.catalog.ridePlacesForTenant, { tenantSlug });
-  const routes = useQuery(api.catalog.tours, canBook && routeParam ? { tenantSlug } : 'skip');
+  const routes = useQuery(api.catalog.tours, routeParam ? { tenantSlug } : 'skip');
   const boatSpot = useQuery(api.catalog.spot, boat && !routeParam && preselected ? { tenantSlug, slug: preselected } : 'skip');
   const boatRoute = boat && routeParam ? routes?.find((r) => r._id === routeParam) ?? null : null;
   // A boat goes from the landing to the spot and back, or for the route's hours.
@@ -85,7 +91,7 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
   const to = boat ? (boatSpot && !boatRoute ? { id: boatSpot.slug, name: boatSpot.name } : undefined) : places?.find((p) => p.id === toId);
   const needsDropoff = trip === 'one_way' || trip === 'two_way';
   const validRoute = !!from && (!needsDropoff || (!!to && from.id !== to.id));
-  const quote = useQuery(api.rideRates.quote, canBook && validRoute ? {
+  const quote = useQuery(api.rideRates.quote, canBook && !looking && validRoute ? {
     tenantSlug, vehicle, tripType: trip, from: from.id, ...(needsDropoff ? { to: to!.id } : {}),
     ...(boat && route ? { route: route._id as Id<'tours'> } : {}),
   } : 'skip');
@@ -126,6 +132,33 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
   const phoneOk = !needsPhone || /^(\+639|09)\d{9}$/.test(phone.replace(/[\s()-]/g, ''));
   const ready = !!priced && !timeProblem && phoneOk;
   const createCharter = useKeyedMutation(api.bookings.createCharter);
+  const saveRide = useMutation(api.rideRequests.save);
+  const saved = savedRides?.some((r) => r.vehicle === vehicle && r.tripType === trip && r.from === fromId && r.to === (needsDropoff ? toId : null)
+    && r.pickupAt === pickupAt && (trip !== 'two_way' || r.returnAt === returnAt));
+
+  async function remindMe() {
+    if (vehicle === 'boat' || !validRoute || timeProblem || !from) return;
+    await submit.run('save', async () => {
+      await saveRide({
+        vehicle, tripType: trip, from: from.id, ...(needsDropoff && to ? { to: to.id } : {}),
+        pickupAt, ...(trip === 'two_way' ? { returnAt } : {}),
+      });
+    });
+  }
+
+  /** Fills the form from a saved ride. A time that has passed is left empty, to choose again. */
+  function fillFrom(ride: SavedRide) {
+    setVehicle(ride.vehicle);
+    setTrip(ride.tripType);
+    setFrom(ride.from);
+    setTo(ride.to);
+    choosePlace(null);
+    const inTime = ride.pickupAt >= minPickupAt;
+    setPickupDay(manilaToday(ride.pickupAt));
+    setPickupTime(inTime ? MANILA_CLOCK.format(ride.pickupAt) : '');
+    setReturnTime(inTime && ride.returnAt ? MANILA_CLOCK.format(ride.returnAt) : '');
+    setReturnNextDay(ride.returnAt ? manilaToday(ride.returnAt) !== manilaToday(ride.pickupAt) : undefined);
+  }
 
   function choosePlace(field: 'from' | 'to' | null) {
     setPlaceQuery('');
@@ -160,14 +193,9 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
     </VStack>
   );
 
-  if (!launch) return <Screen header={header} className="px-6"><ListSkeleton /></Screen>;
-  if (!canBook) {
-    return <Screen header={header}>
-      <EmptyState Icon={CarFront} title={t('Ride bookings are not open yet.')} />
-    </Screen>;
-  }
+  if (!launch || (!boat && openVehicles === undefined)) return <Screen header={header} className="px-6"><ListSkeleton /></Screen>;
   // A link to a spot or route that is not (or no longer) marked for boats.
-  if (boat && !boatOffer && (boatSpot !== undefined || routes !== undefined)) {
+  if (boat && (!canBook || (!boatOffer && (boatSpot !== undefined || routes !== undefined)))) {
     return <Screen header={header}>
       <EmptyState Icon={Ship} title={t('Boat trips are not offered here.')} />
     </Screen>;
@@ -183,22 +211,29 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
       <VStack className="w-full max-w-[592px] self-center gap-2">
         <ErrorText>{submit.error ?? unavailable}</ErrorText>
         {!validRoute ? <Text className="text-sm text-muted">{t(!from ? 'Choose the pickup' : 'Choose where to')}</Text> : null}
-        {priced && timeProblem ? <Text className="text-sm text-muted">{timeProblem}</Text> : null}
+        {(priced || (looking && validRoute)) && timeProblem ? <Text className="text-sm text-muted">{timeProblem}</Text> : null}
         {priced ? (
           <HStack className="flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <Text className="text-sm text-muted">{t('Total')}</Text>
             <Text weight="extrabold" className="text-xl">{pesoExact(priced.total)}</Text>
           </HStack>
-        ) : validRoute && quote === undefined ? (
+        ) : validRoute && !looking && quote === undefined ? (
           <HStack accessibilityLiveRegion="polite" className="items-center gap-2">
             <Spinner size="small" />
             <Text className="text-sm text-muted">{t('Calculating fare...')}</Text>
           </HStack>
         ) : null}
-        <Button title={t('Continue to payment')} disabled={!ready} loading={submit.pending} onPress={() => void book()} />
+        {looking ? (
+          <>
+            {saved ? <Text accessibilityLiveRegion="polite" weight="bold" className="text-sm text-success">{t("Saved. We'll remind you when you can book it.")}</Text> : null}
+            <Button title={t(saved ? 'Saved' : 'Remind me when a ride is available')} disabled={!validRoute || !!timeProblem || saved}
+              loading={submit.pending} onPress={() => void remindMe()} />
+          </>
+        ) : <Button title={t('Continue to payment')} disabled={!ready} loading={submit.pending} onPress={() => void book()} />}
       </VStack>
     }>
       <VStack className="w-full max-w-[640px] self-center gap-4 px-6">
+        {savedRides && !boat ? <SavedRides rides={savedRides} open={openVehicles ?? []} onBook={fillFrom} /> : null}
         {route ? (
           <SectionCard Icon={MapIcon} title={t('Suggested route')} className="bg-primary-soft">
             <Text weight="bold">{route.name}</Text>
@@ -219,12 +254,9 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
         <SectionCard Icon={CarFront} title={t('Ride options')}>
           <Label>{t('Vehicle')}</Label>
           <HStack className="flex-wrap gap-2">
-            {VEHICLE_TYPES.map((type) => {
-              const enabled = vehicleIsEnabled(type);
-              return <Chip key={type}
-                label={enabled ? t(VEHICLE_LABEL[type]) : t('{vehicle} (soon)', { vehicle: t(VEHICLE_LABEL[type]) })}
-                selected={vehicle === type} disabled={!enabled} onPress={() => setVehicle(type)} />;
-            })}
+            {VEHICLE_TYPES.filter(vehicleIsEnabled).map((type) => (
+              <Chip key={type} label={t(VEHICLE_LABEL[type])} selected={vehicle === type} onPress={() => setVehicle(type)} />
+            ))}
           </HStack>
           <Label>{t('Trip')}</Label>
           <VStack accessibilityRole="radiogroup" accessibilityLabel={t('Trip')} className="gap-2">
@@ -295,7 +327,17 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
           </VStack>
         </SectionCard>
 
-        {pastDrivers && pastDrivers.length > 0 ? (
+        {looking && validRoute ? (
+          <SectionCard Icon={UserRound} title={t('Drivers')}>
+            <HStack accessibilityLiveRegion="polite" className="items-center gap-3">
+              <Spinner size="small" />
+              <Text weight="bold" className="flex-1 text-sm">{t("We're looking for your ride, please wait a moment.")}</Text>
+            </HStack>
+            <Text className="text-sm text-muted">{t('Save this trip and we will remind you when a ride is available. You pay nothing now.')}</Text>
+          </SectionCard>
+        ) : null}
+
+        {!looking && pastDrivers && pastDrivers.length > 0 ? (
           <SectionCard Icon={UserRound} title={t('Driver preference')}>
             <HStack className="flex-wrap gap-2">
               <Chip label={t('Any available')} selected={!requested} onPress={() => setAskFor(null)} />
@@ -305,7 +347,7 @@ export function BookRideScreen({ to: preselected, trip: presetTrip, route: route
           </SectionCard>
         ) : null}
 
-        {needsPhone ? (
+        {needsPhone && !looking ? (
           <SectionCard Icon={UserRound} title={t('Contact details')}>
             <LabeledInput label={t('Your mobile number')} placeholder={t('09XX XXX XXXX')} keyboardType="phone-pad" autoComplete="tel" value={phone} onChangeText={setPhone} />
             <Text className="text-sm text-muted">{t('Your driver calls or texts you on it. It is shown to them only while your ride is on.')}</Text>

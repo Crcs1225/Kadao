@@ -1,4 +1,4 @@
-import { splitCheckout } from "@kadao/core";
+import { dayRange, dayText, splitCheckout } from "@kadao/core";
 import { ConvexError, type Infer } from "convex/values";
 
 import { internal } from "../_generated/api";
@@ -76,7 +76,7 @@ const PAYABLES: { [K in Subject["kind"]]: Payable<K> } = {
     async label(ctx, id) {
       const b = await ctx.db.get("resortBookings", id);
       const resort = b ? await ctx.db.get("resorts", b.resortId) : null;
-      return b ? `Stay deposit, ${resort?.name ?? "place"} (${b.checkIn} to ${b.checkOut})` : "Stay deposit";
+      return b ? `Stay deposit, ${resort?.name ?? "place"} (${dayRange(b.checkIn, b.checkOut)})` : "Stay deposit";
     },
     async pay(ctx, customer, id, pay) {
       const b = await ctx.db.get("resortBookings", id);
@@ -98,7 +98,7 @@ const PAYABLES: { [K in Subject["kind"]]: Payable<K> } = {
     async label(ctx, id) {
       const o = await ctx.db.get("restaurantOrders", id);
       const r = o ? await ctx.db.get("restaurants", o.restaurantId) : null;
-      return o ? `Order ${o.code}, ${r?.name ?? "restaurant"} · ${o.date}${o.status === "no_show" ? " · no-show" : ""}` : "Restaurant order";
+      return o ? `Order ${o.code}, ${r?.name ?? "restaurant"} · ${dayText(o.date)}${o.status === "no_show" ? " · no-show" : ""}` : "Restaurant order";
     },
     async pay(ctx, customer, id, pay) {
       const o = await ctx.db.get("restaurantOrders", id);
@@ -117,7 +117,7 @@ const PAYABLES: { [K in Subject["kind"]]: Payable<K> } = {
     async label(ctx, id) {
       const e = await ctx.db.get("restaurantEvents", id);
       const r = e ? await ctx.db.get("restaurants", e.restaurantId) : null;
-      return e ? `Event deposit, ${r?.name ?? "restaurant"} · ${e.occasion} · ${e.date}` : "Event deposit";
+      return e ? `Event deposit, ${r?.name ?? "restaurant"} · ${e.occasion} · ${dayText(e.date)}` : "Event deposit";
     },
     async pay(ctx, customer, id, pay) {
       const e = await ctx.db.get("restaurantEvents", id);
@@ -131,11 +131,11 @@ const PAYABLES: { [K in Subject["kind"]]: Payable<K> } = {
       const b = await ctx.db.get("guideBookings", id);
       if (!b || b.touristId !== me._id) throw notFound();
       const { kadaoFee } = await guidePayable(ctx, b);
-      return { due: await charged(ctx, me, 0, kadaoFee), label: `Guide fee, ${b.date}` };
+      return { due: await charged(ctx, me, 0, kadaoFee), label: `Guide fee, ${dayText(b.date)}` };
     },
     async label(ctx, id) {
       const b = await ctx.db.get("guideBookings", id);
-      return b ? `Guided tour · ${b.date}` : "Guided tour";
+      return b ? `Guided tour · ${dayText(b.date)}` : "Guided tour";
     },
     async pay(ctx, customer, id, pay) {
       const b = await ctx.db.get("guideBookings", id);

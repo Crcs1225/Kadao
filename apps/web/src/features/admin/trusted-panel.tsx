@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { addDays, EXTRA_PAPER_LABEL, EXTRA_PAPERS, type ExtraPaper, type TrustedKind } from "@kadao/core";
+import { addDays, dayText, EXTRA_PAPER_LABEL, EXTRA_PAPERS, type ExtraPaper, type TrustedKind } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
@@ -50,10 +50,10 @@ function PaperQueue() {
               <div className="flex flex-wrap items-center gap-3">
                 <span className="min-w-52 flex-1">
                   <b>{r.name}</b> <Pill>{KIND_LABEL[r.kind]}</Pill>
-                  <span className="block text-xs text-muted">{r.label} · sent {manilaDateTime(r.sentAt)} · expires {r.expiresOn}</span>
+                  <span className="block text-xs text-muted">{r.label} · sent {manilaDateTime(r.sentAt)} · expires {dayText(r.expiresOn, true)}</span>
                 </span>
                 {r.fileUrl ? <a href={r.fileUrl} target="_blank" rel="noopener noreferrer" className={btn.outline}>Open file</a> : <span className="text-xs text-danger">File missing</span>}
-                <Button type="button" variant="soft" disabled={pending} onClick={() => void run(() => decide({ paperId: r._id, accept: true }))}>Accept, valid until {r.expiresOn}</Button>
+                <Button type="button" variant="soft" disabled={pending} onClick={() => void run(() => decide({ paperId: r._id, accept: true }))}>Accept, valid until {dayText(r.expiresOn, true)}</Button>
                 <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting(r._id); setNote(""); }}>Reject</Button>
               </div>
               {rejecting === r._id ? (
@@ -130,7 +130,7 @@ function TrustedList() {
               <ul className="mt-1 space-y-1">
                 {r.papers.map((p) => (
                   <li key={p._id} className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                    <span className={p.expiresOn < today ? "text-danger" : ""}>{p.label} · {p.expiresOn < today ? "expired" : "until"} {p.expiresOn}{p.recorded ? " · seen in person" : ""}</span>
+                    <span className={p.expiresOn < today ? "text-danger" : ""}>{p.label} · {p.expiresOn < today ? "expired" : "until"} {dayText(p.expiresOn, true)}{p.recorded ? " · seen in person" : ""}</span>
                     <Button type="button" variant="link" size="sm" className="min-h-0 px-0 text-xs underline" disabled={pending} onClick={() => void (async () => {
                       if (await confirm({ title: `Remove ${p.label} of ${r.name}?`, body: "It stops counting toward Kadao Trusted.", confirmLabel: "Remove", danger: true })) await run(() => remove({ paperId: p._id }));
                     })()}>Remove</Button>

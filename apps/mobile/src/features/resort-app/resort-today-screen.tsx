@@ -1,3 +1,4 @@
+import { countOf, dayRange, dayText } from '@kadao/core';
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
@@ -90,7 +91,7 @@ export function ResortTodayScreen() {
           <SectionCard Icon={Car} title="Pick-ups under way" tone="accent" index={3}>
             {biz.pickups.map((p) => (
               <Box key={p.id} className="flex-row items-center justify-between gap-2 py-1">
-                <Text className="flex-1 text-sm">{`${p.pickup} · ${p.date}`}</Text>
+                <Text className="flex-1 text-sm">{`${p.pickup} · ${dayText(p.date)}`}</Text>
                 <Badge label={PICKUP_STATUS[p.status] ?? p.status} />
               </Box>
             ))}
@@ -128,8 +129,8 @@ function RequestCard({ r, today }: { r: Req; today: string }) {
         <Badge label={r.status === 'inquiry' ? 'Inquiry' : (r.roomName ?? 'Room')} tone={r.status === 'inquiry' ? 'neutral' : 'primary'} />
       </Box>
       <Box className="flex-row flex-wrap gap-2">
-        <Chip Glyph={CalendarCheck} text={`${r.checkIn} → ${r.checkOut}${r.nights ? ` · ${r.nights} n` : ''}`} />
-        {r.guests ? <Chip Glyph={Users} text={`${r.guests} guests`} /> : null}
+        <Chip Glyph={CalendarCheck} text={`${dayRange(r.checkIn, r.checkOut)}${r.nights ? ` · ${r.nights} n` : ''}`} />
+        {r.guests ? <Chip Glyph={Users} text={countOf(r.guests, 'guest')} /> : null}
         {r.stayPrice ? <Chip Glyph={Wallet} text={pesoExact(r.stayPrice.total)} /> : null}
       </Box>
       {r.message && !/^DEMO-(OWNER|STAY)-/.test(r.message) ? <Text className="rounded-input bg-white p-3 text-sm">{`“${r.message}”`}</Text> : null}
@@ -239,7 +240,7 @@ function ConfirmedStays({ today }: { today: string }) {
               </Text>
               <Badge label={ready ? 'Ready to complete' : 'Confirmed'} tone={ready ? 'warning' : 'primary'} />
             </Box>
-            <Text className="text-xs text-muted">{`${s.roomName ?? 'Room'} · ${s.checkIn} → ${s.checkOut}${s.depositPaid ? ' · deposit paid' : ''}`}</Text>
+            <Text className="text-xs text-muted">{`${s.roomName ?? 'Room'} · ${dayRange(s.checkIn, s.checkOut)}${s.depositPaid ? ' · deposit paid' : ''}`}</Text>
             <Box className="flex-row gap-2">
               {ready ? (
                 <Button

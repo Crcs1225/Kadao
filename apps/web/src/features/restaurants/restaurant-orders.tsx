@@ -14,7 +14,7 @@ import { fareCentavos } from "@/features/admin/money-input";
 import { useAction } from "@/features/admin/use-action";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { Loading } from "@/components/ui/loading";
-import { canRecordNoShow, canStartCooking, COOK_WINDOW_MS, NO_SHOW_GRACE_MS } from "@kadao/core";
+import { canRecordNoShow, canStartCooking, clockLabel, COOK_WINDOW_MS, countOf, dayText, NO_SHOW_GRACE_MS } from "@kadao/core";
 import { useNow } from "@/lib/use-now";
 import { pinMapsUrl } from "@/lib/maps";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
@@ -95,7 +95,7 @@ function OrderCard({ o }: { o: Order }) {
     <li className="rounded-card border border-line bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-bold text-ink">{o.guestFirstName} · {HOW[o.fulfillment]}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""} · {o.date} at {o.time}</p>
+          <p className="font-bold text-ink">{o.guestFirstName} · {HOW[o.fulfillment]}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""} · {dayText(o.date)} at {clockLabel(o.time)}</p>
           {o.deliveryAddress ? <p className="text-sm text-ink">Deliver to: {o.deliveryAddress}{o.deliveryPin ? <> · <a href={pinMapsUrl(o.deliveryPin)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Map pin</a></> : null}</p> : null}
           <p className="text-xs text-muted">Order {o.code}{o.respondBy && o.status === "requested" ? ` · answer by ${manilaDateTime(o.respondBy)}` : ""}</p>
         </div>
@@ -187,8 +187,8 @@ function EventCard({ e }: { e: EventRow }) {
     <li className="rounded-card border border-line bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-bold text-ink">{e.occasion} · {e.guests} guests</p>
-          <p className="text-sm text-muted">{e.guestFirstName} · {e.date} at {e.time}</p>
+          <p className="font-bold text-ink">{e.occasion} · {countOf(e.guests, "guest")}</p>
+          <p className="text-sm text-muted">{e.guestFirstName} · {dayText(e.date)} at {clockLabel(e.time)}</p>
         </div>
         <Pill tone={EVENT_TONE[e.status]}>{EVENT_LABEL[e.status]}</Pill>
       </div>

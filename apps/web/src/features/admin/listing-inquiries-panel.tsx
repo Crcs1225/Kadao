@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { formatPeso, parseOptionalPesos } from "@kadao/core";
+import { clockLabel, dayRange, dayText, formatPeso, parseOptionalPesos } from "@kadao/core";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { MessageSquare, Phone } from "lucide-react";
@@ -54,8 +54,8 @@ export function ListingInquiriesPanel() {
 }
 
 function when(i: Inquiry) {
-  if (i.kind === "resort") return i.dateFrom && i.dateTo ? `${i.dateFrom} to ${i.dateTo}` : "Dates not set";
-  return i.dateFrom ? `${i.dateFrom}${i.time ? ` at ${i.time}` : ""}` : "Date not set";
+  if (i.kind === "resort") return i.dateFrom && i.dateTo ? dayRange(i.dateFrom, i.dateTo) : "Dates not set";
+  return i.dateFrom ? `${dayText(i.dateFrom)}${i.time ? ` at ${clockLabel(i.time)}` : ""}` : "Date not set";
 }
 
 function InquiryCard({ inquiry: i, onSet }: { inquiry: Inquiry; onSet: (next: Status) => void }) {
