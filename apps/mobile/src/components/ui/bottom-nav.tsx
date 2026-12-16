@@ -4,11 +4,12 @@ import { useQuery } from 'convex/react';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { AlertCircle, Banknote, Bell, Briefcase, CalendarCheck, CalendarDays, Compass, Home, Inbox, User, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Keyboard, Platform, StyleSheet } from 'react-native';
+import { Keyboard, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
+import { navSpace } from '@/lib/nav-space';
 
 import { Box, HStack, Icon, Pressable } from './gluestack';
 import { Text } from './text';
@@ -49,7 +50,7 @@ export function BottomNav({ state, navigateToTab, items = TOURIST_ITEMS }: Botto
   const compact = state.routes.filter((route) => items[route.name]).length === 2;
   return (
     <Box className={compact ? 'bg-cream pt-2' : 'border-t border-line bg-white pt-1.5'} style={{
-      paddingBottom: Math.max(insets.bottom, Platform.OS === 'android' ? 26 : 8),
+      paddingBottom: navSpace(insets.bottom),
       paddingLeft: Math.max(insets.left, compact ? 16 : 8),
       paddingRight: Math.max(insets.right, compact ? 16 : 8),
     }}>
