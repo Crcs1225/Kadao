@@ -36,6 +36,7 @@ Decisions (2026-12-14):
 | G-10 | "Did you stay?" follow-up to tourists | C | Done |
 | G-11 | Public blog: stories about Bolinao, tags, featured and newest, admin editor | D | Done |
 | G-12 | Staff manage listings by hand: add, edit, delete free listings; link, invite or remove an owner | D | Done |
+| G-13 | Free listings for guides and drivers without an account | D | Done |
 
 ## G-01 Share button with UTM and customer `ref` code
 
@@ -223,3 +224,14 @@ On the admin Resorts and Restaurants pages (`listingAdmin.ts`, `features/admin/l
 - The super admin removes an owner: the listing is a free listing again, the owner's payout account and papers are removed, and they lose the owner role if it was their only listing of the kind. Refused while there are open stay requests, unfinished confirmed stays, guest pick-ups not finished, stay refund requests or restaurant refund claims not decided, orders under way, event inquiries or upcoming accepted events, held or unpaid payments, or refunds owed to Kadao. Changing the owner takes the old one off the same way.
 - The super admin deletes a free listing that nothing uses (rooms, bookings, pick-ups, menu, orders, events, riders, claims, payments, payouts, charges, strikes).
 - While an invite for a listing is open, nobody else is linked to it and it is not deleted (the invitee's sign-up would fail): revoke the invite first.
+
+## G-13 Free-listed guides and drivers
+
+Decided 2026-12-17. The super admin lists a person who has no Kadao account, from Admin → Guides or Drivers → Free listings.
+
+- The person must have agreed to be listed; staff tick it before saving. Deleting the listing deletes the photo and contacts.
+- **Guides** show their own contacts on the Guides page. An LGU certificate is optional; "LGU-certified" shows only with one that is still valid. Bookable guides still need a checked certificate.
+- **Drivers** show a short name, vehicle and seats, never their number. "Ask for a ride" goes to Listing inquiries (kind Ride); staff call the driver and answer the tourist. No Kadao fare, online payment, trip code or tracking.
+- TC-G-13-01 [auto] The public list never holds a driver's contacts or full name.
+- TC-G-13-02 [auto] A ride request reaches staff with the driver's number, and an admin is told.
+- TC-G-13-03 [auto] An expired certificate hides the LGU-certified badge.

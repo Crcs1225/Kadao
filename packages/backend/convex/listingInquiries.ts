@@ -3,7 +3,7 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission, requireProfile, signedInProfile } from "./lib/auth";
 import { emailBody, emailBudget, sendCountedEmail } from "./lib/emailBudget";
@@ -14,6 +14,7 @@ import { DAY_MS, localDate } from "./lib/time";
 import { phMobile, purgeDailyCounters, takeDailySlot } from "./lib/dailyCounter";
 import { spendBotPass } from "./lib/botPass";
 import { bumpTraffic } from "./lib/traffic";
+import { shownDriver } from "./freePeople";
 import { findListing, isPartner } from "./listingLeads";
 
 /**
@@ -21,6 +22,9 @@ import { findListing, isPartner } from "./listingLeads";
  * resort or restaurant that is not a partner yet. Kadao emails the business at once when it has an email and
  * the budget allows; past 5 a day for one business they go in one end-of-day summary; otherwise an admin
  * forwards it by hand ("Mark sent"). The admins then record whether the guest booked.
+ *
+ * Kind "driver" (decided 2026-12-17) asks for a ride with a free-listed driver. It is never emailed: staff call the
+ * driver, whose number tourists do not see, and it stays out of the traffic report.
  */
 
 const KEEP_DAYS = 180;
@@ -33,9 +37,10 @@ const MAX_PER_MOBILE_DAY = 3;
 const MAX_PER_TOWN_DAY = 300;
 const SUMMARY_BATCH = 400;
 
-const kindArg = v.union(v.literal("resort"), v.literal("restaurant"));
+const kindArg = v.union(v.literal("resort"), v.literal("restaurant"), v.literal("driver"));
+const SERVICE = { resort: "stays", restaurant: "restaurants", driver: "rides" } as const;
 const statusArg = v.union(v.literal("new"), v.literal("sent"), v.literal("booked"), v.literal("no_booking"), v.literal("spam"));
-const KIND_LABEL = { resort: "stay", restaurant: "table" } as const;
+const ASKED = { resort: "a stay at", restaurant: "a table at", driver: "a ride with" } as const;
 
 const text = (s: string | undefined, max: number) => (s ?? "").replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().replace(/\s+/g, " ").slice(0, max);
 
@@ -87,11 +92,13 @@ export const submit = mutation({
   handler: async (ctx, args) => {
     if (!args.consent) throw new ConvexError({ code: "consent_required" });
     const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", args.tenantSlug)).unique();
-    if (!tenant || !(await canBrowseService(ctx, tenant, args.kind === "resort" ? "stays" : "restaurants"))) throw new ConvexError({ code: "listing_not_found" });
-    const listing = args.listingId.length <= 64 ? await findListing(ctx, tenant._id, args.kind, args.listingId) : null;
+    if (!tenant || !(await canBrowseService(ctx, tenant, SERVICE[args.kind]))) throw new ConvexError({ code: "listing_not_found" });
+    const driver = args.kind === "driver" && args.listingId.length <= 64 ? await shownDriver(ctx, tenant._id, args.listingId) : null;
+    const place = args.kind !== "driver" && args.listingId.length <= 64 ? await findListing(ctx, tenant._id, args.kind, args.listingId) : null;
+    const listing = driver ? { kind: "driver" as const, doc: driver } : place;
     if (!listing || (listing.kind === "restaurant" && listing.doc.status !== "approved")) throw new ConvexError({ code: "listing_not_found" });
     // Partners take bookings on Kadao itself.
-    if (isPartner(listing)) throw new ConvexError({ code: "not_free_listing" });
+    if (listing.kind !== "driver" && isPartner(listing)) throw new ConvexError({ code: "not_free_listing" });
     if (args.website?.trim()) return { ok: true as const, already: false };
     await spendBotPass(ctx, "inquiry", args.mobile);
 
@@ -102,7 +109,7 @@ export const submit = mutation({
     const message = text(args.message, 600);
     const dateFrom = args.dateFrom?.trim() || null;
     const dateTo = listing.kind === "resort" ? args.dateTo?.trim() || null : null;
-    const time = listing.kind === "restaurant" ? args.time?.trim() || null : null;
+    const time = listing.kind !== "resort" ? args.time?.trim() || null : null;
     const problems: string[] = [];
     if (name.length < 2) problems.push("name");
     if (!PH_MOBILE.test(mobile)) problems.push("phone");
@@ -110,6 +117,9 @@ export const submit = mutation({
     if (dateFrom && !validDate(dateFrom, today)) problems.push("dateFrom");
     if (dateTo && (!dateFrom || !validDate(dateTo, today) || dateTo <= dateFrom)) problems.push("dateTo");
     if (time && !TIME.test(time)) problems.push("time");
+    // Staff cannot ask a driver without knowing when and where.
+    if (listing.kind === "driver" && !dateFrom) problems.push("dateFrom");
+    if (listing.kind === "driver" && !message) problems.push("destination");
     if (problems.length) throw new ConvexError({ code: "invalid_details", fields: problems });
 
     const listingId = listing.doc._id as string;
@@ -130,13 +140,13 @@ export const submit = mutation({
       guests: args.guests, message, status: spam ? "spam" as const : "new" as const, sentBy: null, inSummary: false,
       nights: null, amount: null, note: null, source: from?.source ?? null, medium: from?.medium ?? null,
       handledBy: null, handledAt: null, day: today, at: now,
-      ...(asker ? { profileId: asker, ...(lastDay && !spam ? { followUpOn: addDays(lastDay, 1) } : {}) } : {}),
+      ...(asker ? { profileId: asker, ...(lastDay && !spam && listing.kind !== "driver" ? { followUpOn: addDays(lastDay, 1) } : {}) } : {}),
     };
     const id = await ctx.db.insert("listingInquiries", row);
     if (spam) return { ok: true as const, already: false };
-    await bumpTraffic(ctx, { tenantId: tenant._id, day: today, kind: listing.kind, listingId }, { inquiries: 1 });
+    if (listing.kind !== "driver") await bumpTraffic(ctx, { tenantId: tenant._id, day: today, kind: listing.kind, listingId }, { inquiries: 1 });
 
-    const to = listing.doc.businessEmail?.trim();
+    const to = listing.kind === "driver" ? undefined : listing.doc.businessEmail?.trim();
     if (to) {
       const budget = await emailBudget(ctx);
       const sentToday = (await ctx.db.query("listingInquiries").withIndex("by_listingId_and_day", (q) => q.eq("listingId", listingId).eq("day", today))
@@ -153,10 +163,10 @@ export const submit = mutation({
     // One notice while inquiries wait, not one per inquiry: a flood of fake ones must not use up the email budget.
     // Inquiries held for a business's end-of-day email are not waiting on an admin, so they do not hold the notice back.
     const waiting = (await ctx.db.query("listingInquiries").withIndex("by_tenantId_and_status_and_at", (q) => q.eq("tenantId", tenant._id).eq("status", "new").gt("at", now - DAY_MS)).take(50))
-      .filter((i) => !i.inSummary);
+      .filter((i) => !i.inSummary && (i.kind === "driver") === (listing.kind === "driver"));
     if (waiting.length <= 1) {
-      await notifyActiveRoles(ctx, tenant._id, ["admin", "super_admin"], `Inquiry to forward: ${listing.doc.name}`,
-        `${name} asked about a ${KIND_LABEL[listing.kind]} at ${listing.doc.name}. Pass it on from Listing inquiries.`);
+      await notifyActiveRoles(ctx, tenant._id, ["admin", "super_admin"], listing.kind === "driver" ? `Ride request for ${listing.doc.name}` : `Inquiry to forward: ${listing.doc.name}`,
+        `${name} asked about ${ASKED[listing.kind]} ${listing.doc.name}. ${listing.kind === "driver" ? "Call the driver, then the tourist," : "Pass it on"} from Listing inquiries.`);
     }
     return { ok: true as const, already: false };
   },
@@ -172,7 +182,7 @@ export const sendSummaries = internalMutation({
     for (const i of waiting) byListing.set(i.listingId, [...(byListing.get(i.listingId) ?? []), i]);
     for (const [, group] of byListing) {
       const first = group[0]!;
-      const listing = await findListing(ctx, first.tenantId, first.kind, first.listingId);
+      const listing = first.kind === "driver" ? null : await findListing(ctx, first.tenantId, first.kind, first.listingId);
       const open = group.filter((i) => i.status === "new");
       const to = listing && !isPartner(listing) ? listing.doc.businessEmail?.trim() : undefined;
       const sent = open.length > 0 && to ? await emailBusiness(ctx, to, first.listingName, open) : false;
@@ -190,6 +200,12 @@ export const sendSummaries = internalMutation({
 
 // ───────────────────────── admins ─────────────────────────
 
+async function driverOf(ctx: QueryCtx, i: Doc<"listingInquiries">) {
+  const id = ctx.db.normalizeId("freePeople", i.listingId);
+  const doc = id ? await ctx.db.get("freePeople", id) : null;
+  return doc && doc.tenantId === i.tenantId ? doc : null;
+}
+
 export const list = query({
   args: { status: statusArg, paginationOpts: paginationOptsValidator },
   handler: async (ctx, { status, paginationOpts }) => {
@@ -200,7 +216,10 @@ export const list = query({
     return {
       ...result,
       page: await Promise.all(result.page.map(async (i) => ({
-        ...i, handledByName: i.handledBy ? (await ctx.db.get("profiles", i.handledBy))?.name ?? null : null,
+        ...i,
+        /** Staff call the driver themselves. Null once the driver is no longer listed. */
+        driverPhone: i.kind === "driver" ? (await driverOf(ctx, i))?.contacts.phone ?? null : null,
+        handledByName: i.handledBy ? (await ctx.db.get("profiles", i.handledBy))?.name ?? null : null,
       }))),
     };
   },
@@ -238,7 +257,7 @@ export const update = mutation({
     // The traffic report counts what the admins recorded, on the inquiry's day (G-07).
     const was = { inquiries: inquiry.status === "spam" ? 0 : 1, booked: inquiry.status === "booked" ? 1 : 0, bookedValue: inquiry.status === "booked" ? inquiry.amount ?? 0 : 0 };
     const now = { inquiries: args.status === "spam" ? 0 : 1, booked: booked ? 1 : 0, bookedValue: booked ? amount ?? 0 : 0 };
-    await bumpTraffic(ctx, { tenantId: inquiry.tenantId, day: inquiry.day, kind: inquiry.kind, listingId: inquiry.listingId },
+    if (inquiry.kind !== "driver") await bumpTraffic(ctx, { tenantId: inquiry.tenantId, day: inquiry.day, kind: inquiry.kind, listingId: inquiry.listingId },
       { inquiries: now.inquiries - was.inquiries, booked: now.booked - was.booked, bookedValue: now.bookedValue - was.bookedValue });
     const passedOn = inquiry.sentBy ?? (args.status === "new" || args.status === "spam" ? null : "admin" as const);
     await ctx.db.patch("listingInquiries", inquiry._id, {
@@ -326,7 +345,7 @@ export const answerStay = mutation({
       return null;
     }
     await ctx.db.patch("listingInquiries", i._id, { touristSaid, status: stayed ? "booked" : "no_booking", followUpOn: undefined });
-    if (stayed) await bumpTraffic(ctx, { tenantId: i.tenantId, day: i.day, kind: i.kind, listingId: i.listingId }, { booked: 1 });
+    if (stayed && i.kind !== "driver") await bumpTraffic(ctx, { tenantId: i.tenantId, day: i.day, kind: i.kind, listingId: i.listingId }, { booked: 1 });
     return null;
   },
 });

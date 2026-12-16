@@ -12,6 +12,7 @@ import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useTenant } from '@/lib/session';
 
+import { FreePeople, useHasFreePeople } from './free-people';
 const PAGE = 12;
 type Guide = FunctionReturnType<typeof api.guides.directory>['page'][number];
 
@@ -19,6 +20,7 @@ export function GuidesScreen() {
   const t = useT();
   const { tenantSlug } = useTenant();
   const [query, setQuery] = useState('');
+  const hasFree = useHasFreePeople();
   const needle = query.trim().toLowerCase();
   const { results, status, loadMore } = usePaginatedQuery(api.guides.directory, { tenantSlug }, { initialNumItems: PAGE });
   const shown = needle ? results.filter((guide) =>
@@ -34,7 +36,7 @@ export function GuidesScreen() {
         <SearchBar placeholder={t('Search by name or specialty')} value={query} onChangeText={setQuery} />
         {shown.length ? <InfoNote>{t('Pay your guide in cash on the day of the tour.')}</InfoNote> : null}
         {!shown.length && (status === 'LoadingFirstPage' || status === 'LoadingMore') ? <ListSkeleton /> : null}
-        {noResults ? (
+        {noResults && !hasFree ? (
           <EmptyState Icon={UserRound} title={t(needle ? 'Nothing matches' : 'No guides available right now')}
             body={t(needle ? 'Try another word.' : 'Check back later.')}
             action={needle ? { title: t('Clear search'), onPress: () => setQuery('') } : undefined} />
@@ -44,6 +46,7 @@ export function GuidesScreen() {
         {status === 'CanLoadMore' || status === 'LoadingMore' ? (
           <Button title={t('Show more guides')} variant="outline" loading={status === 'LoadingMore'} onPress={() => loadMore(PAGE)} />
         ) : null}
+        <FreePeople needle={needle} />
       </VStack>
     </Screen>
   );

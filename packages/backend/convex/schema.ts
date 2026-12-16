@@ -1573,7 +1573,8 @@ export default defineSchema({
 
   listingInquiries: defineTable({
     tenantId: v.id("tenants"),
-    kind: v.union(v.literal("resort"), v.literal("restaurant")),
+    /** "driver": a ride request for a free-listed driver (freePeople); staff call the driver. */
+    kind: v.union(v.literal("resort"), v.literal("restaurant"), v.literal("driver")),
     listingId: v.string(),
     listingName: v.string(),
     name: v.string(),
@@ -1760,6 +1761,29 @@ export default defineSchema({
     .index("by_tenantId_and_service_and_email", ["tenantId", "service", "email"])
     .index("by_tenantId_and_service_and_confirmedAt", ["tenantId", "service", "confirmedAt"])
     .index("by_createdAt", ["createdAt"]),
+
+  /**
+   * Guides and drivers listed by the super admin without a Kadao account (decided 2026-12-17, freePeople.ts).
+   * A driver's contacts are for staff only.
+   */
+  freePeople: defineTable({
+    tenantId: v.id("tenants"),
+    kind: v.union(v.literal("guide"), v.literal("driver")),
+    name: v.string(),
+    description: v.string(),
+    photoId: v.optional(v.id("_storage")),
+    /** Guides. */
+    specialties: v.array(v.string()),
+    /** Guides: the LGU certificate, when they have one. */
+    certificate: v.union(v.object({ number: v.string(), expiresOn: v.string() }), v.null()),
+    /** Drivers. */
+    vehicle: v.optional(v.union(v.literal("tricycle"), v.literal("boat"), v.literal("car"), v.literal("van"))),
+    seats: v.optional(v.number()),
+    contacts: v.object({ phone: v.optional(v.string()), facebook: v.optional(v.string()), instagram: v.optional(v.string()), website: v.optional(v.string()) }),
+    visible: v.boolean(),
+    /** When staff recorded that the person agreed to be listed. */
+    agreedAt: v.number(),
+  }).index("by_tenantId_and_kind", ["tenantId", "kind"]),
 
   /** A super admin pressed "Send launch email": the hourly job emails the confirmed list in batches. */
   waitlistLaunches: defineTable({

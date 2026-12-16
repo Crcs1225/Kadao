@@ -67,7 +67,7 @@ export function TermsPage() {
         <p>Some resorts and restaurants on Kadao are free listings. We add them from public information so travellers can find them.</p>
         <ul>
           <li>A free listing is not a Kadao partner. It does not mean that the place works with Kadao, or that Kadao has checked or recommends it.</li>
-          <li>You cannot book or pay a free listing through Kadao. If you send an inquiry, we pass your details to the place and it contacts you. An inquiry is not a booking, and what you then agree and pay is between you and the place.</li>
+          <li>You cannot book or pay a free listing through Kadao. If you send an inquiry, we pass your details to the place and it contacts you. An inquiry is not a booking, and what you then agree and pay is between you and the place. The same goes for guides shown with their own contacts and drivers shown with an &quot;Ask for a ride&quot; button: they are not booked or paid through Kadao.</li>
           <li>Details such as prices and hours may have changed. Ask the place before you travel.</li>
           <li>Is it your business? You can ask us to correct it, remove it, or hand it over to you: email <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary underline">{SUPPORT_EMAIL}</a>.</li>
         </ul>
