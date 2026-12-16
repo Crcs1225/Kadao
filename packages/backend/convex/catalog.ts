@@ -158,7 +158,7 @@ async function presentResort(ctx: QueryCtx, resort: Doc<"resorts">, onDate: stri
     _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier,
     // The badge is about today, whatever dates the tourist is browsing (the same as on the resort's own page).
     trusted: verificationTier(resort.permit, localDate(Date.now())) === "verified" && isTrusted(true, resort.trustedUntil, localDate(Date.now())),
-    canBookOnline: tier === "verified" && owner !== null && owner.tenantId === resort.tenantId && !owner.suspended && owner.roles.includes("resort"),
+    canBookOnline: owner !== null && owner.tenantId === resort.tenantId && !owner.suspended && owner.roles.includes("resort"),
     location: resort.location ?? null,
     stayType: resort.stayType ?? "resort", demoMedia: resort.demoMedia ?? null,
     cover: resort.gallery?.[0] ? await ctx.storage.getUrl(resort.gallery[0]) : null,

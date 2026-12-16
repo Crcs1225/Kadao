@@ -75,7 +75,7 @@ async function guideRow(ctx: QueryCtx, g: Doc<"guides">, onDate: string) {
   const p = await ctx.db.get("profiles", g.profileId);
   return {
     _id: g._id, name: p?.name ?? "", username: p?.username ?? "", status: g.status, certificate: g.certificate,
-    certificateValid: certificateValid(g.certificate, onDate), rating: g.rating, ratingCount: g.ratingCount, toursServed: g.toursServed,
+    certificateValid: certificateValid(g.certificate, onDate), certificateUnchecked: g.certificateUnchecked ?? false, rating: g.rating, ratingCount: g.ratingCount, toursServed: g.toursServed,
     ...(await strikeSummary(ctx, g.tenantId, g._id)),
   };
 }
@@ -104,7 +104,7 @@ export const guides = query({
   },
 });
 
-/** P2-01: approve a guide after checking the LGU certificate, or reject an applicant, or suspend / reinstate. */
+/** P2-01: approve a guide (this also confirms the certificate they sent, if any), or reject an applicant, or suspend / reinstate. */
 export const setGuideStatus = mutation({
   args: { guideId: v.id("guides"), status: v.union(v.literal("approved"), v.literal("rejected"), v.literal("suspended")) },
   returns: v.null(),
@@ -112,12 +112,13 @@ export const setGuideStatus = mutation({
     const me = await requirePermission(ctx, "verification:manage");
     const g = await ctx.db.get("guides", args.guideId);
     requireInTown(g, me, "guide_not_found");
-    if (args.status === "approved" && !certificateValid(g.certificate, localDate(Date.now()))) throw new ConvexError({ code: "certificate_missing_or_expired" });
     if (args.status === "rejected" && g.status !== "pending") throw new ConvexError({ code: "invalid_status_change", from: g.status, to: args.status });
-    await ctx.db.patch("guides", g._id, { status: args.status });
+    if (args.status === g.status && !(args.status === "approved" && g.certificateUnchecked)) return null;
+    await ctx.db.patch("guides", g._id, { status: args.status, ...(args.status === "approved" ? { certificateUnchecked: undefined } : {}) });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "guide.set_status", entity: "guides", entityId: g._id, detail: `${g.status} -> ${args.status}${g.certificate ? `, cert ${g.certificate.number} until ${g.certificate.expiresOn}` : ""}` });
-    const title = args.status === "approved" ? "You are verified as a Kadao guide" : args.status === "suspended" ? "Your guide profile is paused" : "Your guide application was not approved";
-    const body = args.status === "approved" ? "Tourists can now find and book you on the days you mark available." : "Contact the Kadao admin or the LGU tourism office.";
+    const onlyCertificate = args.status === "approved" && g.status === "approved";
+    const title = onlyCertificate ? "Your guide certificate is checked" : args.status === "approved" ? "You are approved as a Kadao guide" : args.status === "suspended" ? "Your guide profile is paused" : "Your guide application was not approved";
+    const body = onlyCertificate ? "Your profile now shows the LGU-certified badge." : args.status === "approved" ? "Tourists can now find and book you on the days you mark available." : "Contact the Kadao admin or the LGU tourism office.";
     await addNotification(ctx, { tenantId: g.tenantId, profileId: g.profileId, title, body });
     return null;
   },

@@ -29,7 +29,7 @@ export function GuidesPanel() {
         <CardHeader className="justify-between">
           <h2 id="guide-directory" className="text-lg font-bold">Guide directory</h2>
         </CardHeader>
-        <p className="text-sm text-muted">Verify the certificate number and expiry with the LGU tourism office before approving. Only approved guides with valid certificates appear to tourists.</p>
+        <p className="text-sm text-muted">Approved guides appear to tourists, with or without an LGU certificate. If a guide sent one, check the number and expiry with the LGU tourism office: approving also confirms it, and the LGU-certified badge shows until it expires.</p>
         {error ? <Alert>{error}</Alert> : null}
       </div>
 
@@ -57,6 +57,7 @@ export function GuidesPanel() {
                     <p className={guide.certificateValid ? "text-xs text-muted" : "text-xs text-danger"}>
                       {guide.certificateValid ? "Expires" : "Expired"} {dayText(guide.certificate.expiresOn, true)}
                     </p>
+                    {guide.certificateUnchecked ? <p className="text-xs font-semibold text-warning">Not checked yet</p> : null}
                   </>
                 ) : <span className="text-muted">No certificate</span>}
               </TableCell>
@@ -71,10 +72,13 @@ export function GuidesPanel() {
               <TableCell>
                 <div className="flex justify-end gap-2 whitespace-nowrap">
                   {guide.status === "pending" || guide.status === "suspended" ? (
-                    <Button type="button" disabled={pending || !guide.certificateValid} 
+                    <Button type="button" disabled={pending}
                       onClick={() => void run(() => setStatus({ guideId: guide._id, status: "approved" }))}>
                       {guide.status === "suspended" ? "Reinstate" : "Approve"}
                     </Button>
+                  ) : null}
+                  {guide.status === "approved" && guide.certificateUnchecked && guide.certificateValid ? (
+                    <Button type="button" disabled={pending} onClick={() => void run(() => setStatus({ guideId: guide._id, status: "approved" }))}>Certificate is right</Button>
                   ) : null}
                   {guide.status === "pending" || guide.status === "approved" ? (
                     <Button type="button" disabled={pending} variant="outline"

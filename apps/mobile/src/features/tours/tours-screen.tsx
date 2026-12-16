@@ -41,7 +41,7 @@ export function ToursScreen() {
             </Box>
             <VStack className="min-w-0 flex-1 gap-0.5">
               <Text weight="bold">{t('Local guides')}</Text>
-              <Text className="text-sm text-muted">{t('Explore with an LGU-certified guide.')}</Text>
+              <Text className="text-sm text-muted">{t('Explore with a local guide.')}</Text>
             </VStack>
             <Icon as={ChevronRight} size="md" className="text-primary" />
           </Card>

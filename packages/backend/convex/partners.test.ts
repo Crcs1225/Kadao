@@ -147,10 +147,34 @@ describe("applying to work with Kadao", () => {
     expect(signedIn.status).toBe("complete");
   });
 
+  it("guides, stays and restaurants join without papers; drivers cannot (decided 2026-12-17)", async () => {
+    const t = await seededBackend();
+    const c = await applicant(t);
+    const admin = await signInAs(t, "admin");
+    const me = await profileOf(t, "tourist");
+    const none = { files: [], acceptTerms: true as const };
+    await expect(c.mutation(api.partners.apply, { kind: "driver", values: answers().driver, ...none })).rejects.toThrow(/application_needs_papers/);
+    // A permit date without the permit itself counts for nothing.
+    for (const kind of ["guide", "resort", "restaurant"] as const) {
+      const values = kind === "restaurant" ? { ...answers().restaurant, permitExpiresOn: nextYear() } : answers()[kind];
+      await admin.mutation(api.partners.decide, { applicationId: await c.mutation(api.partners.apply, { kind, values, ...none }), approve: true });
+    }
+    const made = await t.run(async (ctx) => ({
+      guide: await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique(),
+      resort: await ctx.db.query("resorts").filter((q) => q.eq(q.field("ownerId"), me._id)).first(),
+      restaurant: await ctx.db.query("restaurants").withIndex("by_ownerId", (q) => q.eq("ownerId", me._id)).first(),
+    }));
+    expect(made.guide).toMatchObject({ status: "approved", certificateUnchecked: true });
+    expect(made.resort).toMatchObject({ name: "Test Cove", permit: null });
+    expect(made.restaurant!.permit).toBeUndefined();
+    // Listed, but not as certified.
+    expect(await t.query(api.guides.get, { guideId: made.guide!._id, onDate: localDate(Date.now()) })).toMatchObject({ certificate: null });
+  });
+
   it("the form itself explains what is wrong", () => {
     const { ok, problems } = checkPartnerForm("guide", { bio: "Hi", hourlyRate: "1", certificateExpiresOn: "soon" }, "2026-12-10");
     expect(ok).toBe(false);
-    expect(Object.keys(problems).sort()).toEqual(["bio", "certificateExpiresOn", "certificateNo", "hourlyRate"]);
+    expect(Object.keys(problems).sort()).toEqual(["bio", "certificateExpiresOn", "hourlyRate"]);
     for (const kind of PARTNER_KINDS) expect(checkPartnerForm(kind, answers()[kind], localDate(Date.now())).problems).toEqual({});
   });
 });

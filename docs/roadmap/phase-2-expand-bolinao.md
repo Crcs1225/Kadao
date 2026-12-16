@@ -68,12 +68,12 @@ Goal: grow income beyond rides — tours, guides and resort bookings — and add
 
 **AC**
 1. Verified resorts accept instant online bookings with deposit; calendar prevents double booking.
-2. Pending/unverified stay inquiry-only.
+2. Pending/unverified take bookings too (changed 2026-12-17); only the badge and ranking differ.
 3. Driver pick-up can be attached for any future date (uses P2-03).
 
 **TC**
 - TC-P2-04-01 [auto] Given one room left, when two tourists book at once, then exactly one succeeds.
-- TC-P2-04-02 [auto] Given a resort's permit lapses, then new online bookings are blocked; existing ones remain.
+- TC-P2-04-02 [auto] Given a resort's permit lapses, then the Verified badge goes; bookings go on (changed 2026-12-17).
 - TC-P2-04-03 [auto] Given a paid deposit, then it is held until the place marks the stay completed (or 2 days after check-out), so an admin-approved refund (Q22) can still go back to the guest; it is never released before check-out.
 - TC-P2-04-04 [auto] Given the place's owner account is suspended, then the guest cannot pay the deposit.
 - TC-P2-04-05 [auto] Given a paid deposit, when the guest asks for a refund with a reason, then only the admin can approve (whole charge back to the original method, credit back as credit, stay cancelled) or reject (deposit stays held, stay goes ahead); while the request is open the stay cannot be completed and the deposit is not released.

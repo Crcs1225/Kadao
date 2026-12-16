@@ -43,7 +43,7 @@ export function ResortsPanel() {
       <PermitQueue />
       <Section variant="admin" title="Stay listings" action={<AddListingButton kind="resort" />}>
         <p className="text-sm text-muted">
-          The tier follows the permit: on file and valid is Verified (online booking), in process or expired is Permit pending, none is Unverified (inquiries only).
+          The tier follows the permit: on file and valid is Verified (the blue badge, ranked first), in process or expired is Permit pending, none is Unverified. Guests can book online in every tier.
           A free listing has no owner account; tourists reach the place through its own contacts.
         </p>
         <div className="mt-4"><OwnershipFilter value={ownership} onChange={setOwnership} /></div>
@@ -90,7 +90,7 @@ export function ResortsPanel() {
   );
 }
 
-/** D-10: record the resort's permit; the tier (and online booking) follows from it. */
+/** D-10: record the resort's permit; the tier (the Verified badge) follows from it. */
 function PermitDialog({ id, name, permit, onClose }: { id: Id<"resorts">; name: string; permit: Permit; onClose: () => void }) {
   const setPermit = useMutation(api.adminPartners.setResortPermit);
   const { error, pending, run } = useAction();
@@ -115,7 +115,7 @@ function PermitDialog({ id, name, permit, onClose }: { id: Id<"resorts">; name: 
           </label>
         ) : null}
         <p className="text-sm text-muted">
-          {choice === "on_file" ? "Verified until it expires: guests book and pay online." : choice === "in_process" ? "Permit pending: guests send inquiries only." : "Unverified: guests send inquiries only."}
+          {choice === "on_file" ? "Guests see the Verified badge until it expires." : "No Verified badge. Guests can still book and pay online."}
         </p>
         {error ? <Alert>{error}</Alert> : null}
         <div className="flex flex-wrap justify-end gap-2">

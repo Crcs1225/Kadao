@@ -77,7 +77,7 @@ function Form({ kind, mine, declined }: { kind: PartnerKind; mine: Mine; decline
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const check = checkPartnerForm(kind, values, today);
-  const missingPapers = form.files.filter((f) => !papers[f.key]);
+  const missingPapers = form.files.filter((f) => !f.optional && !papers[f.key]);
   const needPhoto = form.needsPhoto === true && !mine.hasPhoto;
   const complete = check.ok && missingPapers.length === 0 && !needPhoto && phone.trim() !== '' && agreed;
   const set = (key: string, value: string) => setValues((v) => ({ ...v, [key]: value }));
@@ -96,7 +96,8 @@ function Form({ kind, mine, declined }: { kind: PartnerKind; mine: Mine; decline
       if (phone.trim() !== mine.phone) await setPhone({ phone });
       const files = [];
       for (const f of form.files) {
-        const image = papers[f.key]!;
+        const image = papers[f.key];
+        if (!image) continue;
         const fileId = sent.current.get(image.uri) ?? await upload(image, 'partner_paper');
         sent.current.set(image.uri, fileId);
         files.push({ key: f.key, fileId });
@@ -163,7 +164,7 @@ function Form({ kind, mine, declined }: { kind: PartnerKind; mine: Mine; decline
             <Text className="text-xs text-muted">{t("Only Kadao's admins see them. If you are not approved, they are deleted after 30 days.")}</Text>
           </Box>
           {form.files.map((f) => (
-            <Question key={f.key} label={t(f.label)} problem={tried && !papers[f.key] ? t('Add a clear photo.') : null}>
+            <Question key={f.key} label={`${t(f.label)}${f.optional ? ` (${t('optional')})` : ''}`} problem={tried && !f.optional && !papers[f.key] ? t('Add a clear photo.') : null}>
               {papers[f.key] ? <PickedPhoto uri={papers[f.key]!.uri} size={140} label={t('Remove photo')} onRemove={() => setPapers(({ [f.key]: _gone, ...rest }) => rest)} /> : (
                 <Box className="flex-row gap-2">
                   <Button title={t('Take a photo')} variant="soft" className="flex-1" icon={<Camera size={16} color={colors.primary} />} onPress={() => void pick(f.key, 'camera')} />

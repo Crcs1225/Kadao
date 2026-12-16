@@ -47,7 +47,7 @@ export function GuideHomeScreen() {
         {d === undefined ? <Loading /> : d === null ? (
           <Card className="gap-1">
             <Text weight="bold">Finish your guide sign-up</Text>
-            <Text className="mb-2 text-sm text-muted">Add your tour guide certificate and rate. Kadao checks it before tourists can book you.</Text>
+            <Text className="mb-2 text-sm text-muted">Tell visitors about yourself and set your rate. Kadao checks it before tourists can book you.</Text>
             <Button title="Fill in the guide form" onPress={() => router.push('/partner/guide')} />
           </Card>
         ) : (
@@ -58,8 +58,8 @@ export function GuideHomeScreen() {
                 <Badge label={d.listed ? 'Shown to tourists' : 'Hidden from tourists'} tone={d.listed ? 'success' : 'neutral'} />
                 {d.status !== 'approved' ? <Badge label={d.status === 'pending' ? 'Waiting for Kadao' : d.status} tone="warning" /> : null}
               </Box>
-              {!d.certificateValid ? (
-                <Text className="text-sm text-danger">Your certificate is missing or expired, so tourists cannot book you. Add the renewed certificate on the Kadao website.</Text>
+              {d.certificate && !d.certificateValid ? (
+                <Text className="text-sm text-muted">Your LGU certificate expired, so the Certified badge is off. Add the renewed certificate on the Kadao website.</Text>
               ) : null}
               <Box className="mt-1 flex-row gap-3">
                 <Box className="flex-1 rounded-2xl bg-cream p-3">
@@ -152,7 +152,7 @@ export function GuideCalendarScreen() {
       <Box className="gap-4 px-6">
         <Text className="text-sm text-muted">Tap a day to open or close it. Tourists can only request open days; booked days stay booked.</Text>
         <ErrorText>{error}</ErrorText>
-        {d === undefined ? <Loading /> : d === null ? <EmptyState title="Finish your guide sign-up first" body="Add your certificate and profile on the Kadao website." /> : (
+        {d === undefined ? <Loading /> : d === null ? <EmptyState title="Finish your guide sign-up first" body="Add your profile on the Kadao website." /> : (
           <Card className="gap-4">
             <MonthCalendar
               min={d.calendar[0]!.date}

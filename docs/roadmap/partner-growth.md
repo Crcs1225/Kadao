@@ -144,13 +144,19 @@ Decisions (2026-12-14):
   - Driver: license and OR/CR (with expiry), plate, seats. Boat: one of MARINA certificate, PCG safety
     inspection certificate or LGU boat registration, plus ID.
 - Papers go to the admin Applications/review page; approval sets **Verified** (blue badge).
-- Before Verified: listing visible, inquiries through Kadao, no online bookings or payouts, no jobs.
+- Changed 2026-12-17: Verified is only a badge for stays, restaurants and guides. Without their papers they are
+  listed and take online bookings, orders, event deposits and tours. An admin still approves every application, and
+  a listing needs an owner account to be booked. Drivers and boats are still approved on their papers.
+- A guide's certificate is optional. "LGU-certified" shows only for a certificate an admin checked and that is still
+  valid; a new certificate does not take the guide offline.
+- Guides, stays and restaurants can apply without papers. A permit date without the permit itself does not count.
 - A required paper's expiry drops the partner back to Pending; reminder 30 days before.
 
 **TC**
 - TC-G-06-01 [auto] Given a restaurant with only a barangay clearance approved, then it is Verified.
-- TC-G-06-02 [auto] Given a required paper expires, then the partner is Pending and cannot take online
-  bookings.
+- TC-G-06-02 [auto] Given a required paper expires, then the partner is Pending, loses the badge and
+  still takes online bookings.
+- TC-G-06-03 [auto] Given no paper at all, then a stay, a restaurant, an event place and a guide can be booked.
 
 ## G-07 "Traffic we send" and the one-page report
 
@@ -230,7 +236,7 @@ On the admin Resorts and Restaurants pages (`listingAdmin.ts`, `features/admin/l
 Decided 2026-12-17. The super admin lists a person who has no Kadao account, from Admin → Guides or Drivers → Free listings.
 
 - The person must have agreed to be listed; staff tick it before saving. Deleting the listing deletes the photo and contacts.
-- **Guides** show their own contacts on the Guides page. An LGU certificate is optional; "LGU-certified" shows only with one that is still valid. Bookable guides still need a checked certificate.
+- **Guides** show their own contacts on the Guides page. An LGU certificate is optional; "LGU-certified" shows only with one that is still valid.
 - **Drivers** show a short name, vehicle and seats, never their number. "Ask for a ride" goes to Listing inquiries (kind Ride); staff call the driver and answer the tourist. No Kadao fare, online payment, trip code or tracking.
 - TC-G-13-01 [auto] The public list never holds a driver's contacts or full name.
 - TC-G-13-02 [auto] A ride request reaches staff with the driver's number, and an admin is told.

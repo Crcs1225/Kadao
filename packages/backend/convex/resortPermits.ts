@@ -120,8 +120,8 @@ export const remindExpiring = internalMutation({
       const key = `${expiresOn}:${due}`;
       if (due === null || resort.permitNotice === key) continue;
       const [title, body] = due === "expired"
-        ? ["Business permit expired", `Your permit expired on ${expiresOn}. Guests can only send inquiries to ${resort.name} until you upload the renewed permit in Listing.`]
-        : [`Business permit expires in ${due} ${due === 1 ? "day" : "days"}`, `Your permit is on file until ${expiresOn}. Upload the renewed permit in Listing so guests can keep booking ${resort.name} online.`];
+        ? ["Business permit expired", `Your permit expired on ${expiresOn}. ${resort.name} has no Verified badge until you upload the renewed permit in Listing.`]
+        : [`Business permit expires in ${due} ${due === 1 ? "day" : "days"}`, `Your permit is on file until ${expiresOn}. Upload the renewed permit in Listing so ${resort.name} keeps its Verified badge.`];
       await notifyBooking(ctx, resort.tenantId, resort.ownerId, title, body);
       await ctx.db.patch("resorts", resort._id, { permitNotice: key });
       sent++;

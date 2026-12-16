@@ -1,4 +1,4 @@
-import { certificateValid, verificationTier } from "@kadao/core";
+import { guideCertified, verificationTier } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { query } from "./_generated/server";
@@ -52,7 +52,7 @@ export const summary = query({
       driverStatus[status] = Math.min(drivers[index]!.length, LIMIT);
       guideStatus[status] = Math.min(guides[index]!.length, LIMIT);
     });
-    const validGuides = guides[1]!.slice(0, LIMIT).filter((guide) => certificateValid(guide.certificate, onDate)).length;
+    const validGuides = guides[1]!.slice(0, LIMIT).filter((guide) => guideCertified(guide, onDate)).length;
     const permit = { verified: 0, pending: 0, unverified: 0 };
     for (const resort of resorts.slice(0, LIMIT)) permit[verificationTier(resort.permit, onDate)]++;
 

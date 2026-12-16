@@ -1,4 +1,4 @@
-import { isTrusted, restaurantPaperValid, trustedUntil, verificationTier, type TrustedKind } from "@kadao/core";
+import { guideCertified, isTrusted, restaurantPaperValid, trustedUntil, verificationTier, type TrustedKind } from "@kadao/core";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -27,11 +27,11 @@ export async function partnerName(ctx: QueryCtx, kind: TrustedKind, doc: Partner
   return (await ctx.db.get("profiles", (doc as Doc<"guides"> | Doc<"drivers">).profileId))?.name ?? (kind === "guide" ? "Guide" : "Driver");
 }
 
-/** Verified (G-06) for each kind: the papers Kadao needs before online bookings or jobs. */
+/** Verified (G-06) for each kind: the papers Kadao checked (the badge). */
 export function partnerVerified(kind: TrustedKind, doc: PartnerDoc, today: string) {
   if (kind === "resort") return verificationTier((doc as Doc<"resorts">).permit, today) === "verified";
   if (kind === "restaurant") return restaurantPaperValid((doc as Doc<"restaurants">).permit, today);
-  if (kind === "guide") { const g = doc as Doc<"guides">; return g.status === "approved" && !!g.certificate && g.certificate.expiresOn >= today; }
+  if (kind === "guide") return guideCertified(doc as Doc<"guides">, today);
   const d = doc as Doc<"drivers">;
   return d.status === "approved" && !!d.papers && d.papers.licenseExpiresOn >= today && d.papers.registrationExpiresOn >= today;
 }

@@ -96,7 +96,8 @@ export const apply = mutation({
     if (!me.phone) throw new ConvexError({ code: "application_needs_phone" });
     if (form.needsPhoto && !me.photoId) throw new ConvexError({ code: "application_needs_photo" });
     const values = cleanValues(args.kind, args.values);
-    if (args.files.length !== form.files.length || form.files.some((f) => args.files.filter((x) => x.key === f.key).length !== 1)) throw new ConvexError({ code: "application_needs_papers" });
+    const sent = args.files.map((f) => f.key);
+    if (new Set(sent).size !== sent.length || sent.some((key) => !form.files.some((f) => f.key === key)) || form.files.some((f) => !f.optional && !sent.includes(f.key))) throw new ConvexError({ code: "application_needs_papers" });
     for (const f of args.files) await attachOwnedUpload(ctx, f.fileId, me._id, "partner_paper");
     const id = await ctx.db.insert("partnerApplications", { tenantId: me.tenantId, profileId: me._id, kind: args.kind, status: "submitted", values, files: args.files });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "partner.applied", entity: "partnerApplications", entityId: id, detail: args.kind });
@@ -172,8 +173,13 @@ async function listingToClaim(ctx: QueryCtx, tenantId: Id<"tenants">, kind: "res
   return same[0].doc._id as string;
 }
 
-/** Give the account its role and record. Returns the papers that now belong to that record. */
-async function makePartner(ctx: MutationCtx, admin: Doc<"profiles">, person: Doc<"profiles">, kind: PartnerKind, values: Values, papers: Doc<"partnerApplications">["files"]) {
+/**
+ * Give the account its role and record. `papers`: what they sent, or null when the admin saw the originals. A permit or
+ * certificate without its paper counts for nothing yet. Returns the papers that stay with the application.
+ */
+async function makePartner(ctx: MutationCtx, admin: Doc<"profiles">, person: Doc<"profiles">, kind: PartnerKind, values: Values, sentPapers: Doc<"partnerApplications">["files"] | null) {
+  const papers = sentPapers ?? [];
+  const seen = (key: string) => sentPapers === null || papers.some((f) => f.key === key);
   const tenantId = person.tenantId;
   const now = Date.now();
   let moved: string[] = [];
@@ -188,31 +194,32 @@ async function makePartner(ctx: MutationCtx, admin: Doc<"profiles">, person: Doc
     if (old) await ctx.db.patch("drivers", old._id, record);
     else await ctx.db.insert("drivers", { tenantId, profileId: person._id, ...record, hasSmartphone: true, yearsActive: 0, rating: 0, ratingCount: 0, tripCount: 0 });
   } else if (kind === "guide") {
+    const certificate = values.certificateNo && values.certificateExpiresOn ? { number: values.certificateNo, expiresOn: values.certificateExpiresOn } : null;
     const record = {
-      bio: values.bio!, specialties: partnerSpecialties(values.specialties), certificate: { number: values.certificateNo!, expiresOn: values.certificateExpiresOn! },
+      bio: values.bio!, specialties: partnerSpecialties(values.specialties), certificate, certificateUnchecked: certificate && !seen("certificate") ? true : undefined,
       status: "approved" as const, rates: { hourly: parsePesos(values.hourlyRate)!, photoAddOn: null, fullDayPackage: null }, visible: true,
     };
     const old = await ownRecord.guide(ctx, person._id);
     if (old) await ctx.db.patch("guides", old._id, record);
     else await ctx.db.insert("guides", { tenantId, profileId: person._id, ...record, rating: 0, ratingCount: 0, toursServed: 0 });
   } else if (kind === "resort") {
-    const file = papers.find((f) => f.key === "permit");
+    const file = values.permitExpiresOn ? papers.find((f) => f.key === "permit") : undefined;
     moved = file ? ["permit"] : [];
     const record = {
       ownerId: person._id, name: values.name!, description: `${values.description!}\n\nAddress: ${values.address!}`, stayType: values.stayType as "resort" | "hotel" | "transient",
-      permit: { status: "on_file" as const, expiresOn: values.permitExpiresOn! }, ...(file ? { permitFileId: file.fileId } : {}),
+      ...(values.permitExpiresOn && seen("permit") ? { permit: { status: "on_file" as const, expiresOn: values.permitExpiresOn } } : {}), ...(file ? { permitFileId: file.fileId } : {}),
     };
     const free = await listingToClaim(ctx, tenantId, "resort", record.name);
     if (free) await ctx.db.patch("resorts", free as Id<"resorts">, record);
-    else await ctx.db.insert("resorts", { tenantId, rating: 0, ratingCount: 0, ...record });
+    else await ctx.db.insert("resorts", { tenantId, rating: 0, ratingCount: 0, permit: null, ...record });
   } else {
-    // The admin checked the permit with the application: it counts as the paper on file (G-06), so orders can open.
+    // The admin checked the permit with the application: it counts as the paper on file (G-06).
     const file = values.permitExpiresOn ? papers.find((f) => f.key === "permit") : undefined;
     moved = file ? ["permit"] : [];
     const record = {
       ownerId: person._id, name: values.name!, cuisine: values.cuisine!, address: values.address!,
       openingHours: values.openingHours!, phone: person.phone, status: "approved" as const,
-      ...(values.permitExpiresOn ? { permit: { kind: "business_permit" as const, expiresOn: values.permitExpiresOn } } : {}), ...(file ? { permitFileId: file.fileId } : {}),
+      ...(values.permitExpiresOn && seen("permit") ? { permit: { kind: "business_permit" as const, expiresOn: values.permitExpiresOn } } : {}), ...(file ? { permitFileId: file.fileId } : {}),
     };
     const free = await listingToClaim(ctx, tenantId, "restaurant", record.name);
     if (free) await ctx.db.patch("restaurants", free as Id<"restaurants">, { ...record, ...(values.description ? { description: values.description } : {}) });
@@ -270,7 +277,7 @@ export const createFor = mutation({
     if (!args.phone.trim()) throw new ConvexError({ code: "invalid_details", fields: ["phone"] });
     const { phone } = validatePersonalDetails({ phone: args.phone }, localDate(Date.now()));
     const profileId = await createUsernameAccount(ctx, { tenantId: me.tenantId, username: args.username, password: args.password, name: args.name, phone: phone ?? null, role: args.kind });
-    await makePartner(ctx, me, (await ctx.db.get("profiles", profileId))!, args.kind, values, []);
+    await makePartner(ctx, me, (await ctx.db.get("profiles", profileId))!, args.kind, values, null);
     const id = await ctx.db.insert("partnerApplications", { tenantId: me.tenantId, profileId, kind: args.kind, status: "approved", values, files: [], byStaff: true, decidedBy: me._id, decidedAt: Date.now() });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "partner.created", entity: "partnerApplications", entityId: id, detail: args.kind });
     return profileId;

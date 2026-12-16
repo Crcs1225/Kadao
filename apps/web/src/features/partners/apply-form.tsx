@@ -36,7 +36,7 @@ export function ApplyForm({ kind, knownPhone, hasPhoto, initial, onSent }: { kin
   const [error, setError] = useState<string | null>(null);
   const check = checkPartnerForm(kind, values, manilaToday());
   const needPhoto = form.needsPhoto === true && !hasPhoto;
-  const complete = check.ok && form.files.every((f) => papers[f.key]) && !needPhoto && phone.trim() !== "" && agreed;
+  const complete = check.ok && form.files.every((f) => f.optional || papers[f.key]) && !needPhoto && phone.trim() !== "" && agreed;
 
   function choose(key: string, file: File | undefined) {
     if (!file) return;
@@ -55,7 +55,8 @@ export function ApplyForm({ kind, knownPhone, hasPhoto, initial, onSent }: { kin
       if (phone.trim() !== knownPhone) await setPhone({ phone });
       const files = [];
       for (const f of form.files) {
-        const file = papers[f.key]!;
+        const file = papers[f.key];
+        if (!file) continue;
         const fileId = sent.current.get(file) ?? await upload({ purpose: "partner_paper", mime: file.type, bytes: await file.arrayBuffer() });
         sent.current.set(file, fileId);
         files.push({ key: f.key, fileId });
@@ -83,10 +84,10 @@ export function ApplyForm({ kind, knownPhone, hasPhoto, initial, onSent }: { kin
         {form.files.map((f) => (
           <div key={f.key}>
             <label className={`${button.outline} cursor-pointer focus-within:ring-2 focus-within:ring-primary`}>
-              <FileUp size={16} aria-hidden /> {f.label}: {papers[f.key] ? papers[f.key]!.name.slice(0, 30) : "choose file"}
+              <FileUp size={16} aria-hidden /> {f.label}{f.optional ? " (optional)" : ""}: {papers[f.key] ? papers[f.key]!.name.slice(0, 30) : "choose file"}
               <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => { choose(f.key, e.target.files?.[0]); e.target.value = ""; }} />
             </label>
-            {tried && !papers[f.key] ? <p className="mt-1 text-xs text-danger">Add this paper.</p> : null}
+            {tried && !f.optional && !papers[f.key] ? <p className="mt-1 text-xs text-danger">Add this paper.</p> : null}
           </div>
         ))}
       </fieldset>

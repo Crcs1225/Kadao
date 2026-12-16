@@ -38,7 +38,7 @@ export function GuideBookingsPage() {
       <PageTitle title="Tours" actions={
         <Link href="/guides#local-guides" className={button.primary}><UserCheck size={18} aria-hidden /> Find a guide</Link>
       }>
-        Book a tricycle by the day on a suggested route, or an LGU-certified local guide. Pay your guide in cash on the day and Kadao&apos;s booking fee online.
+        Book a tricycle by the day on a suggested route, or a local guide. Pay your guide in cash on the day and Kadao&apos;s booking fee online.
       </PageTitle>
       <ToursTabs />
       <h2 className="mb-3 text-lg font-bold text-ink">Your guide tours</h2>
@@ -54,7 +54,7 @@ export function GuideBookingsPage() {
       ) : rows.length === 0 ? (
         <div className={`${card} text-center`}>
           <p className="font-semibold text-ink">{filter === "all" ? "No guide tours yet" : "No guide tours match this status"}</p>
-          <p className="mt-1 text-sm text-muted">Pick a verified guide and an open day.</p>
+          <p className="mt-1 text-sm text-muted">Pick a guide and an open day.</p>
         </div>
       ) : (
         <ul className="grid items-start gap-4 xl:grid-cols-2">
