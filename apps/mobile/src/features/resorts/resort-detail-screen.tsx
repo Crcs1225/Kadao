@@ -44,6 +44,7 @@ import { ListingInquiryForm } from '@/features/listings/listing-inquiry-form';
 import { ShareButton } from '@/features/listings/share-button';
 
 import { TIER_BADGE } from './tier-badge';
+import { TownDistance } from './town-distance';
 
 const MAX_NIGHTS = 30;
 /** How far ahead a stay can start. */
@@ -89,6 +90,7 @@ function ResortDetail({ r }: { r: Resort }) {
   const photos = r.photos.length > 0 ? r.photos : [stayCover(null, r.demoMedia, 900)].filter((p): p is string => p !== null);
 
   const gallery = photos.map((url) => ({ url, alt: r.name }));
+  const tier = TIER_BADGE[r.tier];
 
   return (
     <DetailScreen
@@ -116,7 +118,8 @@ function ResortDetail({ r }: { r: Resort }) {
         ),
         chips: (
           <>
-            <Badge label={TIER_BADGE[r.tier].label} tone={TIER_BADGE[r.tier].tone} />
+            {tier ? <Badge label={tier.label} tone={tier.tone} /> : null}
+            <TownDistance km={r.kmFromTown} />
             {r.trusted ? <Badge label="Kadao Trusted" tone="warning" /> : null}
             <RatingPill value={r.rating} count={r.ratingCount} />
           </>

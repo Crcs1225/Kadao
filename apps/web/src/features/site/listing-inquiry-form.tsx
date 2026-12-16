@@ -75,7 +75,6 @@ export function ListingInquiryForm({ kind, listingId, name, className = "" }: {
     return (
       <section className={`rounded-2xl border border-line bg-white p-4 ${className}`}>
         <h2 className="font-bold text-ink">Ask Kadao to contact them for you</h2>
-        <p className="mt-1 text-sm text-muted">Leave your name and number. Kadao passes them to {name}, and they message or call you.</p>
         <Button type="button" className="mt-3" onClick={() => setOpen(true)}><Send size={16} aria-hidden />Send an inquiry</Button>
       </section>
     );
@@ -127,7 +126,7 @@ export function ListingInquiryForm({ kind, listingId, name, className = "" }: {
         <Button type="submit" disabled={pending}>{pending ? "Sending…" : "Send inquiry"}</Button>
         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
       </div>
-      <p className="text-xs text-muted sm:col-span-2">Kadao keeps your inquiry for 180 days, then deletes it.</p>
+      <p className="text-xs sm:col-span-2"><a href="/privacy" target="_blank" className="text-muted underline">Privacy policy</a></p>
     </form>
   );
 }

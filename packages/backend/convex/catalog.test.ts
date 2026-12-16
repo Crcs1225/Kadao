@@ -17,6 +17,19 @@ async function seeded() {
 }
 
 describe("seed + catalog", () => {
+  it("gives the distance from town only for stays with a map pin, the same in the list and on the page", async () => {
+    const t = await seeded();
+    const [pinned, unpinned] = await t.run(async (ctx) => {
+      const [a, b] = await ctx.db.query("resorts").take(2);
+      await ctx.db.patch("resorts", a!._id, { location: { lat: 16.360715, lng: 119.843929 } });
+      await ctx.db.patch("resorts", b!._id, { location: undefined });
+      return [a!._id, b!._id];
+    });
+    const { page } = await t.query(api.catalog.resortDirectory, { ...base, paginationOpts: { cursor: null, numItems: 30 } });
+    expect(page.find((r) => r._id === pinned)!.kmFromTown).toBe(8);
+    expect(page.find((r) => r._id === unpinned)!.kmFromTown).toBeNull();
+    expect((await t.query(api.resorts.get, { resortId: pinned, onDate: base.onDate }))!.kmFromTown).toBe(8);
+  });
   it("lets only super admins pause a service and prevents new bookings until reopened", async () => {
     const t = await seededBackend();
     const admin = await signInAs(t, "admin");

@@ -34,6 +34,12 @@ export function destinationCoordinates(tenantSlug: string | undefined, { slug, l
   return { lat, lng };
 }
 
+/** The town center rides are priced from. Null in a town without a pinned dispatch area. */
+export async function townCenter(ctx: QueryCtx, tenant: Doc<"tenants">) {
+  const terminal = await ctx.db.query("terminals").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).first();
+  return terminal?.location ?? (tenant.slug === "bolinao" ? bolinaoPoints[terminalPlace]! : null);
+}
+
 /** Places a ride can start or end. The town center (dispatch area) is listed once it exists. */
 export async function ridePlaces(ctx: QueryCtx, tenantId: Id<"tenants">): Promise<RidePlace[]> {
   const [terminal, destinations, resorts, restaurants, tenant, businesses] = await Promise.all([

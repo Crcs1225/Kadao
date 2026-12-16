@@ -78,7 +78,7 @@ export function StayDetail() {
             {stay.profilePhoto ? <Image src={stay.profilePhoto} alt="" fill unoptimized className="object-cover" sizes="80px" /> : demo?.icon ? <Image src={demo.icon} alt="" fill className="object-cover" sizes="80px" /> : <span aria-hidden="true">{initials}</span>}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Pill>{stayTypes[stay.stayType]}</Pill><Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>{stay.trusted ? <TrustedBadge /> : null}
+            <Pill>{stayTypes[stay.stayType]}</Pill>{stay.tier !== "unverified" && <Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>}{stay.kmFromTown != null && <Pill>{stay.kmFromTown === 0 ? "In town" : `About ${stay.kmFromTown} km from town`}</Pill>}{stay.trusted ? <TrustedBadge /> : null}
             {demo && <Pill tone="warning">Demo listing</Pill>}
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{stay.name}</h1>

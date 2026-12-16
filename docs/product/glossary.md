@@ -32,7 +32,7 @@ Use these words in code, UI copy and docs. If a term is missing, add it here fir
 | **Overtime** | Per-hour charge after cutoff, plus a return fee for far spots. Confirmed in app. | `overtimeCharge()` |
 | **Deposit** | ~30% paid online on advance bookings; applied or kept by cancellation rules. | `depositPercent` |
 | **Credit** | In-app balance from promos, approved refunds and cancellations the tourist chose to take as credit (a cancelled fee goes back to GCash or Maya by default). Never bought. | `LedgerEntry` |
-| **Verification tier** | Resort trust level: `verified`, `pending`, `unverified`. Only verified can book online. | `VerificationTier` |
+| **Verification tier** | Resort trust level: `verified`, `pending`, `unverified`. Travellers see no label on an unverified place (2026-12-16); admins and the LGU do. Only verified can book online. | `VerificationTier` |
 | **Fare table version** | An immutable, dated set of fares. Only LGU-approved versions are in force. | `FareTableVersion` |
 | **Trip code** | Short code / QR the tourist shows to start or end a trip offline. | `trip_code` |
 | **Pre-order** | A restaurant booking with pax, date, time and dishes, paid in full online (items total + flat booking fee) through the gateway's split payment. The restaurant keeps the meal on a no-show after it started preparing. | `restaurantOrders` (P2-13) |

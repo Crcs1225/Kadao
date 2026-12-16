@@ -9,6 +9,7 @@ import { useT } from '@/lib/i18n';
 
 import { Box, HStack, Icon, Pressable, VStack } from './gluestack';
 import { enterStep, MotionView } from './motion';
+import { PhoneButtonsSpace } from './phone-buttons';
 import { Text } from './text';
 
 /** Cream page with safe-area top padding, scrolling body and an optional sticky footer. */
@@ -70,7 +71,7 @@ export function Screen({
         <Box className="border-t border-line bg-white px-6 pt-4" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
           {footer}
         </Box>
-      ) : null}
+      ) : <PhoneButtonsSpace />}
     </Box>
   );
 }

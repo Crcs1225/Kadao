@@ -16,6 +16,7 @@ import { stayCover } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 
 import { TIER_BADGE } from './tier-badge';
+import { TownDistance } from './town-distance';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -81,8 +82,9 @@ function ResortCard({ resort }: { resort: Resort }) {
         <Icon as={ChevronRight} size="md" className="text-primary" />
       </HStack>
       <HStack className="flex-wrap items-center gap-2">
-        <Badge label={t(tier.label)} tone={tier.tone}
-          icon={resort.tier === 'verified' ? <ShieldCheck size={12} color={colors.success} /> : undefined} />
+        {tier ? <Badge label={t(tier.label)} tone={tier.tone}
+          icon={resort.tier === 'verified' ? <ShieldCheck size={12} color={colors.success} /> : undefined} /> : null}
+        <TownDistance km={resort.kmFromTown} />
         {resort.trusted ? <Badge label={t('Kadao Trusted')} tone="warning" /> : null}
         <Badge label={t(bookingLabel)} tone="neutral" />
         <RatingPill value={resort.rating} />

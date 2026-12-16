@@ -15,7 +15,7 @@ import { idempotentMutation } from "./lib/idempotency";
 import { openStayRefund } from "./stayRefunds";
 import { asBusiness, changePayoutAccount } from "./lib/payoutAccount";
 import { manualPaymentWaiting } from "./lib/manualPayment";
-import { charterBookingFields, firstBookableVehicle, priceCharter, rateCardFor } from "./rideRates";
+import { charterBookingFields, firstBookableVehicle, priceCharter, rateCardFor, townDistance } from "./rideRates";
 import { terminalPlace } from "./lib/rideRoutes";
 import { notifyBooking } from "./lib/notifications";
 import { requireInTown } from "./lib/town";
@@ -33,7 +33,8 @@ export const get = query({
     if (!resortId) return null;
     const resort = await ctx.db.get("resorts", resortId);
     if (!resort) return null;
-    if (!(await canBrowseService(ctx, await ctx.db.get("tenants", resort.tenantId), "stays"))) return null;
+    const tenant = await ctx.db.get("tenants", resort.tenantId);
+    if (!tenant || !(await canBrowseService(ctx, tenant, "stays"))) return null;
     const rooms = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).take(50);
     const owner = await availableResortOwner(ctx, resort);
     const tier = verificationTier(resort.permit, localDate(Date.now()));
@@ -47,6 +48,8 @@ export const get = query({
       photos: (await Promise.all((resort.gallery ?? []).slice(0, 20).map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => url !== null),
       promos: await bookingPromotions(ctx, resort, await optionalProfile(ctx)),
       location: resort.location ?? null,
+      /** Estimated road km from the town center; 0 is in town, null without a map pin. */
+      kmFromTown: (await townDistance(ctx, tenant))(resort.location),
       rating: resort.rating,
       ratingCount: resort.ratingCount,
       tier,

@@ -11,6 +11,7 @@ import { Avatar, Badge, Chip, EmptyState, Loading, PageTitle, PhotoCard, PlaceRo
 import { Box, Pressable } from '@/components/ui/gluestack';
 import { CartButton } from '@/features/restaurants/cart-button';
 import { TIER_BADGE } from '@/features/resorts/tier-badge';
+import { TownDistance } from '@/features/resorts/town-distance';
 import { SafetyButton } from '@/features/safety/safety-button';
 import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -94,7 +95,7 @@ export function ExploreScreen() {
     stays: (stays ?? []).filter((r) => has(r.name, r.description)).map((r) => ({
       key: r._id, Icon: Hotel, photo: stayCover(r.cover, r.demoMedia), title: r.name, subtitle: r.description, rating: r.rating,
       pin: r.location ? { ...r.location, rideTo: `resort:${r._id}` } : undefined,
-      badge: <Badge label={t(TIER_BADGE[r.tier].label)} tone={TIER_BADGE[r.tier].tone} />,
+      badge: TIER_BADGE[r.tier] ? <Badge label={t(TIER_BADGE[r.tier]!.label)} tone={TIER_BADGE[r.tier]!.tone} /> : r.kmFromTown != null ? <TownDistance km={r.kmFromTown} /> : undefined,
       open: () => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: r._id } }),
     })),
     food: food.results.map((r) => ({

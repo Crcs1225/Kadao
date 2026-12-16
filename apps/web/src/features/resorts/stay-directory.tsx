@@ -59,7 +59,7 @@ export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) 
                   {cover ? <div className="relative aspect-video"><Image src={cover} alt="" fill unoptimized={Boolean(stay.cover)} className="object-cover" sizes="(max-width: 640px) 100vw, 420px" /></div> :
                     <div className="grid h-28 place-items-center bg-primary-soft text-primary"><Building2 size={28} aria-hidden /></div>}
                   <div className="space-y-3 p-5">
-                    <div className="flex flex-wrap gap-2"><Pill>{stayTypes[stay.stayType]}</Pill><Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>{stay.trusted ? <TrustedBadge /> : null}</div>
+                    <div className="flex flex-wrap gap-2"><Pill>{stayTypes[stay.stayType]}</Pill>{stay.tier !== "unverified" && <Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>}{stay.kmFromTown != null && <Pill>{stay.kmFromTown === 0 ? "In town" : `About ${stay.kmFromTown} km from town`}</Pill>}{stay.trusted ? <TrustedBadge /> : null}</div>
                     <h2 className="break-words text-xl font-extrabold">{stay.name}</h2>
                     <p className="line-clamp-3 text-sm text-muted">{stay.description}</p>
                     <Link href={publicPage ? `/resorts/${stay._id}` : `/dashboard/stays/${stay._id}`} className={button.primary}>View rooms &amp; dates</Link>

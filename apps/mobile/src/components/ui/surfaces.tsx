@@ -27,6 +27,7 @@ import { Box,
   Spinner,
 } from './gluestack';
 import { enterStep, MotionView } from './motion';
+import { PhoneButtonsSpace } from './phone-buttons';
 import { Text } from './text';
 
 /**
@@ -190,10 +191,10 @@ export function DetailScreen({
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;
   });
-  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [COVER - 120, COVER - 60], [0, 1], 'clamp') }));
+  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [COVER - 180, COVER - 120], [0, 1], 'clamp') }));
   // An invisible bar still catches taps on Android: let them through to Share and the heart until it shows.
   const [barShown, setBarShown] = useState(false);
-  useAnimatedReaction(() => scrollY.value > COVER - 90, (shown, before) => {
+  useAnimatedReaction(() => scrollY.value > COVER - 150, (shown, before) => {
     if (shown !== (before ?? false)) scheduleOnRN(setBarShown, shown);
   });
   const heroNode = <DetailHero {...hero} scrollY={scrollY} />;
@@ -225,7 +226,7 @@ export function DetailScreen({
         <Box className="border-t border-line bg-white px-6 pt-4" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
           {footer}
         </Box>
-      ) : null}
+      ) : <PhoneButtonsSpace />}
     </Box>
   );
 }
@@ -456,6 +457,7 @@ export function LargeTitleScreen({
         {sticky ? <Box className="bg-cream px-6 py-3">{sticky}</Box> : null}
         {children}
       </Animated.ScrollView>
+      <PhoneButtonsSpace />
 
       <Box pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, barStyle]}>
