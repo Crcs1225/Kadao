@@ -1,4 +1,5 @@
 import { api } from '@kadao/backend/api';
+import { STAY_KIND_LABEL, stayLook } from '@kadao/core';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
@@ -43,7 +44,9 @@ import { ListingContacts } from '@/features/listings/listing-contacts';
 import { ListingInquiryForm } from '@/features/listings/listing-inquiry-form';
 import { ShareButton } from '@/features/listings/share-button';
 
+import { StayPlaceholder } from './stay-placeholder';
 import { TIER_BADGE } from './tier-badge';
+import { TownDistance } from './town-distance';
 
 const MAX_NIGHTS = 30;
 /** How far ahead a stay can start. */
@@ -89,6 +92,7 @@ function ResortDetail({ r }: { r: Resort }) {
   const photos = r.photos.length > 0 ? r.photos : [stayCover(null, r.demoMedia, 900)].filter((p): p is string => p !== null);
 
   const gallery = photos.map((url) => ({ url, alt: r.name }));
+  const tier = TIER_BADGE[r.tier];
 
   return (
     <DetailScreen
@@ -97,7 +101,8 @@ function ResortDetail({ r }: { r: Resort }) {
         image: photos[0] ?? null,
         Icon: Hotel,
         gradient: 'ride',
-        eyebrow: 'Stay',
+        eyebrow: STAY_KIND_LABEL[stayLook(r.stayType, r.name).kind],
+        placeholder: <StayPlaceholder stayType={r.stayType} name={r.name} iconSize={84} />,
         title: r.name,
         subtitle: r.description,
         right: (
@@ -116,7 +121,8 @@ function ResortDetail({ r }: { r: Resort }) {
         ),
         chips: (
           <>
-            <Badge label={TIER_BADGE[r.tier].label} tone={TIER_BADGE[r.tier].tone} />
+            {tier ? <Badge label={tier.label} tone={tier.tone} /> : null}
+            <TownDistance km={r.kmFromTown} />
             {r.trusted ? <Badge label="Kadao Trusted" tone="warning" /> : null}
             <RatingPill value={r.rating} count={r.ratingCount} />
           </>

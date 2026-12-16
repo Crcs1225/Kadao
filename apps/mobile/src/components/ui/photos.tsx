@@ -12,24 +12,24 @@ import { TONE, type Tone } from './menu';
 import { Text } from './text';
 
 /** A photo, or the service's color and icon when there is none or it does not load. */
-export function Photo({ uri, Icon, tone, width = '100%', height, radius = 0, label }: { uri: string | null; Icon: LucideIcon; tone: Tone; width?: number | '100%'; height: number; radius?: number; label?: string }) {
+export function Photo({ uri, Icon, tone, placeholder, width = '100%', height, radius = 0, label }: { uri: string | null; Icon: LucideIcon; tone: Tone; placeholder?: ReactNode; width?: number | '100%'; height: number; radius?: number; label?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   return (
     <View className={cn('items-center justify-center overflow-hidden', TONE[tone].box)} style={{ width, height, borderRadius: radius }}>
       {uri && uri !== failed
         ? <Image source={{ uri }} accessibilityLabel={label} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={200} onError={() => setFailed(uri)} />
-        : <Icon size={Math.min(40, height * 0.35)} color={TONE[tone].icon} />}
+        : placeholder ?? <Icon size={Math.min(40, height * 0.35)} color={TONE[tone].icon} />}
     </View>
   );
 }
 
-type Place = { photo: string | null; Icon: LucideIcon; tone: Tone; title: string; subtitle?: string; rating?: number; badge?: ReactNode; onPress?: () => void };
+type Place = { photo: string | null; /** Shown instead of the icon when there is no photo. */ placeholder?: ReactNode; Icon: LucideIcon; tone: Tone; title: string; subtitle?: string; rating?: number; badge?: ReactNode; onPress?: () => void };
 
 /** A place in a sideways row (Home, Explore). */
-export function PhotoCard({ photo, Icon, tone, title, subtitle, rating, badge, onPress }: Place) {
+export function PhotoCard({ photo, placeholder, Icon, tone, title, subtitle, rating, badge, onPress }: Place) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} className="w-[220px] overflow-hidden rounded-card-lg bg-white shadow-soft active:opacity-90">
-      <Photo uri={photo} Icon={Icon} tone={tone} height={140} />
+      <Photo uri={photo} placeholder={placeholder} Icon={Icon} tone={tone} height={140} />
       {rating ? <View className="absolute right-3 top-3"><RatingPill value={rating} glass /></View> : null}
       <View className="gap-1 p-4">
         <Text weight="bold" numberOfLines={1}>{title}</Text>
@@ -41,10 +41,10 @@ export function PhotoCard({ photo, Icon, tone, title, subtitle, rating, badge, o
 }
 
 /** A place in a list: small photo beside its details. */
-export function PlaceRow({ photo, Icon, tone, title, subtitle, rating, badge, right, children, onPress }: Place & { right?: ReactNode; children?: ReactNode }) {
+export function PlaceRow({ photo, placeholder, Icon, tone, title, subtitle, rating, badge, right, children, onPress }: Place & { right?: ReactNode; children?: ReactNode }) {
   return (
     <Card onPress={onPress} className="flex-row gap-4 p-3">
-      <Photo uri={photo} Icon={Icon} tone={tone} width={88} height={88} radius={18} />
+      <Photo uri={photo} placeholder={placeholder} Icon={Icon} tone={tone} width={88} height={88} radius={18} />
       <View className="flex-1 justify-center gap-1">
         <View className="flex-row items-start gap-2">
           <Text weight="bold" className="flex-1 text-base" numberOfLines={2}>{title}</Text>

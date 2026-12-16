@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { Car, Clock, Info, MapPin, Route, Ship } from 'lucide-react-native';
 import { View } from 'react-native';
 
+import { FavoriteButton } from '@/components/favorite-button';
 import { Badge, Button, DetailScreen, EmptyState, GlassPill, Header, Icon, LoadingState, Screen, SectionCard, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { useTenant } from '@/lib/session';
@@ -54,6 +55,7 @@ export function TourDetailScreen({ tourId }: { tourId: Id<'tours'> }) {
         Icon: Route,
         eyebrow: 'Suggested route',
         title: route.name,
+        right: <FavoriteButton kind="tour" targetId={route._id} label={route.name} />,
         chips: (
           <>
             <GlassPill>

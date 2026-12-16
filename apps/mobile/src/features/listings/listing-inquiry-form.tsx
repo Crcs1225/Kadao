@@ -13,6 +13,7 @@ import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useTenant } from '@/lib/session';
 import { manilaToday } from '@/lib/time';
+import { openWebPage } from '@/lib/web';
 
 /**
  * Free listings (G-02, decided 2026-12-14): "Ask Kadao to contact them for you". Kadao passes the details on
@@ -53,7 +54,6 @@ export function ListingInquiryForm({ kind, listingId, name }: { kind: LeadListin
     return (
       <Card className="gap-3">
         <Text weight="bold" className="text-base">{t('Ask Kadao to contact them for you')}</Text>
-        <Text className="text-sm text-muted">{t('Leave your name and number. Kadao passes them to {name}, and they message or call you.', { name })}</Text>
         <Button title={t('Send an inquiry')} icon={<Icon as={Send} size="sm" className="text-white" />} onPress={() => setOpen(true)} />
       </Card>
     );
@@ -97,7 +97,7 @@ export function ListingInquiryForm({ kind, listingId, name }: { kind: LeadListin
       {error ? <InfoNote tone="error">{error}</InfoNote> : null}
       <Button title={t('Send inquiry')} disabled={!consent || !who.trim() || !mobile.trim()} loading={busy} onPress={send} />
       <Button title={t('Cancel')} variant="secondary" disabled={busy} onPress={() => setOpen(false)} />
-      <Text className="text-xs text-muted">{t('Kadao keeps your inquiry for 180 days, then deletes it.')}</Text>
+      <TextButton title={t('Privacy policy')} tone="muted" onPress={() => void openWebPage('/privacy')} />
     </Card>
   );
 }

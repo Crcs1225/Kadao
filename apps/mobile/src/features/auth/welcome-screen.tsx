@@ -258,7 +258,7 @@ export function WelcomeScreen() {
               active={index === page} reduceMotion={reduceMotion} />
           ))}
         </Animated.ScrollView>
-        <Box className="items-center gap-3 px-6 pt-2" style={{ paddingBottom: Math.max(insets.bottom, Platform.OS === 'android' ? 26 : 12) }}>
+        <Box className="items-center gap-3 px-6 pt-2" style={{ paddingBottom: Math.max(insets.bottom, 16) }}>
           <Box accessibilityRole="tablist" className="flex-row items-center justify-center">
             {SLIDES.map((slide, index) => (
               <PageDot key={slide.title} offset={offset} width={width} index={index} active={index === page} title={slide.title}

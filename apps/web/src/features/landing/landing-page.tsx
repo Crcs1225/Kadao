@@ -103,7 +103,7 @@ const SERVICES = [
     id: "resorts",
     icon: Building2,
     title: "Resorts you can check",
-    body: "Each resort shows whether its permit is verified, pending or not on file. Request a stay or send an inquiry.",
+    body: "A Verified badge marks resorts whose business permit Kadao checked. Request a stay or send an inquiry.",
     tint: "bg-[#F3E8FF]",
     href: "/resorts",
     cta: "Browse resorts",

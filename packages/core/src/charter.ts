@@ -144,6 +144,12 @@ export function roadKm(a: { lat: number; lng: number }, b: { lat: number; lng: n
   return Math.ceil(straightKm(a, b) * roadFactor * 10) / 10;
 }
 
+/** Estimated road distance from the town center for a listing, in whole km; 0 means in town (under 1 km). */
+export function townDistanceKm(center: { lat: number; lng: number }, place: { lat: number; lng: number }, roadFactor: number): number {
+  const km = straightKm(center, place) * roadFactor;
+  return km < 1 ? 0 : Math.round(km);
+}
+
 /** Rounded up to the whole peso, so prices read cleanly. */
 const wholePeso = (c: Centavos): Centavos => Math.ceil(c / 100) * 100;
 

@@ -14,7 +14,7 @@ import { destinationCoordinates, ridePlaces } from "./lib/rideRoutes";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
 import { canBrowseService, enabledServices, operationsVersionInForce, settingsInForce, tenantBySlug } from "./lib/tenant";
-import { rateCardFor } from "./rideRates";
+import { rateCardFor, townDistance } from "./rideRates";
 import { serviceAvailability } from "./schema";
 
 const tenantArgs = { tenantSlug: v.string(), onDate: v.string() };
@@ -134,7 +134,8 @@ export const resortDirectory = query({
       .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems), maximumRowsRead: 60, maximumBytesRead: 512 * 1024 });
     const bookingsOpen = enabledServices(tenant).stays && (await operationsVersionInForce(ctx, tenant._id, onDate)) !== null;
     // Kadao Trusted first on each page (G-08).
-    const page = rankResorts(await Promise.all(result.page.map(async (resort) => ({ ...await presentResort(ctx, resort, onDate), bookingsOpen }))));
+    const kmFromTown = await townDistance(ctx, tenant);
+    const page = rankResorts(await Promise.all(result.page.map(async (resort) => ({ ...await presentResort(ctx, resort, onDate), kmFromTown: kmFromTown(resort.location), bookingsOpen }))));
     return { ...result, page };
   },
 });
@@ -162,7 +163,8 @@ export const resorts = query({
       .query("resorts")
       .withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
       .take(30);
-    return rankResorts(await Promise.all(docs.map((resort) => presentResort(ctx, resort, args.onDate))));
+    const kmFromTown = await townDistance(ctx, tenant);
+    return rankResorts(await Promise.all(docs.map(async (resort) => ({ ...await presentResort(ctx, resort, args.onDate), kmFromTown: kmFromTown(resort.location) }))));
   },
 });
 
