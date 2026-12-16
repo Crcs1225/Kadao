@@ -102,7 +102,7 @@ function cleanDetails(k: Kind, d: Details) {
   };
 }
 
-const sameName = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
+export const sameName = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
 
 /** Two listings of a kind with one name confuse tourists and the leads report. */
 async function assertNameFree(ctx: QueryCtx, tenantId: Id<"tenants">, k: Kind, name: string, selfId: string | null) {
@@ -121,7 +121,7 @@ async function assertNameFree(ctx: QueryCtx, tenantId: Id<"tenants">, k: Kind, n
  * An open invite (G-05) hands this listing to its invitee when they accept. Linking someone else or deleting the
  * listing first would make their sign-up fail: revoke the invite on the Users page first.
  */
-async function assertNoOpenInvite(ctx: QueryCtx, l: Listing) {
+export async function assertNoOpenInvite(ctx: QueryCtx, l: Listing) {
   for (const status of ["sending", "pending", "delivery_unknown"] as const) {
     const open = await ctx.db.query("accountInvites").withIndex("by_tenantId_and_claimId_and_status", (q) =>
       q.eq("tenantId", l.doc.tenantId).eq("claim.id", l.doc._id).eq("status", status)).first();

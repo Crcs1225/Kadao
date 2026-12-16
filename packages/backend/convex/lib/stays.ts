@@ -1,4 +1,4 @@
-import { addDays, answerBy, customerMayCancel } from "@kadao/core";
+import { addDays, answerBy, customerMayCancel, dayRange } from "@kadao/core";
 import { type FilterBuilder, type NamedTableInfo } from "convex/server";
 import { ConvexError } from "convex/values";
 import { internal } from "../_generated/api";
@@ -167,7 +167,7 @@ export async function payStay(ctx: MutationCtx, me: Doc<"profiles">, b: Doc<"res
     await ctx.db.patch("resortBookings", b._id, { chargeId: result.chargeId });
     const { stays } = await configToday(ctx, b.tenantId);
     await ctx.scheduler.runAt(Date.parse(`${b.checkOut}T12:00:00+08:00`) + stays.settleDays * DAY_MS, internal.resorts.settleStayDeposit, { resortBookingId: b._id });
-    if (resort.ownerId) await notifyBooking(ctx, resort.tenantId, resort.ownerId, "Deposit paid", `The guest paid the deposit for ${b.checkIn} to ${b.checkOut}. The rest is paid at check-in.`);
+    if (resort.ownerId) await notifyBooking(ctx, resort.tenantId, resort.ownerId, "Deposit paid", `The guest paid the deposit for ${dayRange(b.checkIn, b.checkOut)}. The rest is paid at check-in.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
 }
 

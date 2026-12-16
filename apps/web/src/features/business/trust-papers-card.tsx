@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { addDays, type ExtraPaper } from "@kadao/core";
+import { addDays, dayText, type ExtraPaper } from "@kadao/core";
 import { useAction as useConvexAction, useMutation, useQuery } from "convex/react";
 import { Award, FileUp } from "lucide-react";
 import { useRef, useState } from "react";
@@ -64,7 +64,7 @@ export function TrustPapersCard() {
         <ul className="divide-y divide-line text-sm">
           {data.rows.map((r) => (
             <li key={r._id} className="flex flex-wrap items-center gap-2 py-2">
-              <span className="min-w-0 flex-1"><b>{r.label}</b><span className="block text-xs text-muted">{r.expiresOn < today ? `Expired on ${r.expiresOn}` : `Valid until ${r.expiresOn}`}{r.recorded ? " · seen by Kadao" : ""}</span>{r.note ? <span className="block text-xs text-danger">Admin: {r.note}</span> : null}</span>
+              <span className="min-w-0 flex-1"><b>{r.label}</b><span className="block text-xs text-muted">{r.expiresOn < today ? `Expired on ${dayText(r.expiresOn, true)}` : `Valid until ${dayText(r.expiresOn, true)}`}{r.recorded ? " · seen by Kadao" : ""}</span>{r.note ? <span className="block text-xs text-danger">Admin: {r.note}</span> : null}</span>
               <Pill tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Pill>
               {r.fileUrl ? <a href={r.fileUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-primary underline">View</a> : null}
               <Button type="button" variant="link" size="sm" className="min-h-0 px-0 text-xs text-muted underline" disabled={pending} onClick={() => void (async () => {

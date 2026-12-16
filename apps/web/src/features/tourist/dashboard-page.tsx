@@ -1,5 +1,6 @@
 "use client";
 
+import { dayRange } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 import { ArrowRight, Bell, Building2, Car, Map as MapIcon, MapPin, RotateCcw, ShieldAlert, Star, Tag } from "lucide-react";
@@ -19,7 +20,6 @@ import { Loading } from "@/components/ui/loading";
 
 /** Tourist dashboard (Superdesign "Kadao Tourist Dashboard"), limited to what Kadao really does. */
 export function DashboardPage() {
-  const onDate = manilaToday();
   const profile = useQuery(api.me.profile, {});
   const bookings = useQuery(api.bookings.mine, {});
   const credit = useQuery(api.bookings.creditBalance, {});
@@ -31,13 +31,11 @@ export function DashboardPage() {
   const ridesPaused = launch?.services?.rides === false;
   const toursPaused = launch?.services?.tours === false;
   const prices = useQuery(api.rideRates.priceList, tenantSlug && !ridesPaused ? { tenantSlug } : "skip");
-  const tours = useQuery(api.catalog.tours, tenantSlug && launch?.settingsReady && !toursPaused ? { tenantSlug, onDate } : "skip");
 
   const firstName = profile?.name.split(" ")[0] ?? "";
   const active = bookings?.find((b) => ACTIVE.has(b.status));
   const history = (bookings ?? []).filter((b) => !ACTIVE.has(b.status)).slice(0, 4);
   const minFare = prices?.prices.length ? Math.min(...prices.prices.map((d) => d.fare)) : null;
-  const minTour = tours?.length ? Math.min(...tours.map((t) => t.price)) : null;
   const slugOf = new Map(prices?.prices.map((d) => [d.name, d.id]));
   const promos = updates?.filter((update) => update.type === "promotion").slice(0, 3);
 
@@ -62,7 +60,7 @@ export function DashboardPage() {
         <div className="min-w-0 space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <QuickAction href={ridesPaused ? undefined : "/dashboard/book"} icon={Car} title="Book a ride" body="A private tricycle at Kadao's set price." price={minFare !== null ? `From ${pesoExact(minFare)}` : null} tone="bg-primary" />
-            <QuickAction href={toursPaused ? undefined : "/dashboard/tours"} icon={MapIcon} title="Tours & arkila" body="Reserve a driver for a set itinerary and duration." price={minTour !== null ? `From ${pesoExact(minTour)}` : null} tone="bg-accent" />
+            <QuickAction href={toursPaused ? undefined : "/dashboard/tours"} icon={MapIcon} title="Tours & arkila" body="Reserve a driver for a set itinerary and duration." price={null} tone="bg-accent" />
           </div>
 
           <section aria-labelledby="active-trip">
@@ -107,8 +105,8 @@ export function DashboardPage() {
                       </>
                     ) : <p className="text-sm text-muted">Driver assignment pending</p>}
                     <p className="border-t border-line pt-3">
-                      <span className="block text-[10px] font-bold uppercase tracking-widest text-muted">Fare · cash</span>
-                      <span className="text-xl font-extrabold text-primary">{pesoExact(active.quote.fare)}</span>
+                      <span className="block text-[10px] font-bold uppercase tracking-widest text-muted">{!active.quote.prepaid ? "Cash to the driver" : active.status === "pending_payment" ? "To pay online" : "Paid online"}</span>
+                      <span className="text-xl font-extrabold text-primary">{pesoExact(active.quote.prepaid ? active.quote.total : active.quote.fare)}</span>
                     </p>
                   </div>
                 </div>
@@ -208,7 +206,7 @@ export function DashboardPage() {
                   <li key={s._id} className="rounded-2xl bg-cream p-4 text-sm">
                     <p className="font-semibold text-ink">{s.resortName}</p>
                     <p className="text-xs text-muted">
-                      {s.status === "inquiry" ? "Inquiry" : `${s.roomName ?? "Room"} · ${s.checkIn} → ${s.checkOut}`} · <span className="font-semibold">{s.status}</span>
+                      {s.status === "inquiry" ? "Inquiry" : `${s.roomName ?? "Room"} · ${dayRange(s.checkIn, s.checkOut)}`} · <span className="font-semibold">{s.status}</span>
                     </p>
                     {s.reply ? <p className="mt-2 rounded-xl bg-white p-2 text-xs text-ink">Reply: {s.reply}</p> : null}
                   </li>

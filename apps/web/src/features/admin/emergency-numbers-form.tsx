@@ -18,7 +18,7 @@ type Row = { label: string; number: string; verified: boolean };
 
 /** The town's police, rescue and health numbers on every SOS page. 911 is always there. */
 export function EmergencyNumbers() {
-  const saved = useQuery(api.catalog.emergencyNumbers, { tenantSlug: TENANT });
+  const saved = useQuery(api.catalog.emergencyNumbers, { tenantSlug: TENANT, all: true });
   return (
     <Section variant="admin" title="Emergency numbers">
       <p className="mb-4 text-sm text-muted">Shown on the SOS page after 911. People can call a number only after someone here has called it and ticked the box.</p>

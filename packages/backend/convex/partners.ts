@@ -14,6 +14,7 @@ import { validatePersonalDetails } from "./lib/personalDetails";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { localDate } from "./lib/time";
 import { createUsernameAccount } from "./lib/usernameAccount";
+import { assertNoOpenInvite, sameName } from "./listingAdmin";
 import { attachOwnedUpload } from "./media";
 import { partnerKind } from "./schema";
 import { requireInTown } from "./lib/town";
@@ -156,6 +157,21 @@ export const page = query({
   },
 });
 
+/**
+ * The free listing (no owner) with this name, which the approved business takes over with its photos, pin and reports.
+ * A second listing with the name of an owned one is refused, as when staff add listings.
+ */
+async function listingToClaim(ctx: QueryCtx, tenantId: Id<"tenants">, kind: "resort" | "restaurant", name: string) {
+  const rows = kind === "resort"
+    ? (await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).take(1000)).map((doc) => ({ kind: "resort" as const, doc }))
+    : (await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId)).take(1000)).map((doc) => ({ kind: "restaurant" as const, doc }));
+  const same = rows.filter((l) => sameName(l.doc.name, name));
+  if (same.some((l) => l.doc.ownerId !== null)) throw new ConvexError({ code: "listing_name_taken" });
+  if (!same[0]) return null;
+  await assertNoOpenInvite(ctx, same[0]);
+  return same[0].doc._id as string;
+}
+
 /** Give the account its role and record. Returns the papers that now belong to that record. */
 async function makePartner(ctx: MutationCtx, admin: Doc<"profiles">, person: Doc<"profiles">, kind: PartnerKind, values: Values, papers: Doc<"partnerApplications">["files"]) {
   const tenantId = person.tenantId;
@@ -182,15 +198,25 @@ async function makePartner(ctx: MutationCtx, admin: Doc<"profiles">, person: Doc
   } else if (kind === "resort") {
     const file = papers.find((f) => f.key === "permit");
     moved = file ? ["permit"] : [];
-    await ctx.db.insert("resorts", {
-      tenantId, ownerId: person._id, name: values.name!, description: `${values.description!}\n\nAddress: ${values.address!}`, stayType: values.stayType as "resort" | "hotel" | "transient",
-      rating: 0, ratingCount: 0, permit: { status: "on_file", expiresOn: values.permitExpiresOn! }, ...(file ? { permitFileId: file.fileId } : {}),
-    });
+    const record = {
+      ownerId: person._id, name: values.name!, description: `${values.description!}\n\nAddress: ${values.address!}`, stayType: values.stayType as "resort" | "hotel" | "transient",
+      permit: { status: "on_file" as const, expiresOn: values.permitExpiresOn! }, ...(file ? { permitFileId: file.fileId } : {}),
+    };
+    const free = await listingToClaim(ctx, tenantId, "resort", record.name);
+    if (free) await ctx.db.patch("resorts", free as Id<"resorts">, record);
+    else await ctx.db.insert("resorts", { tenantId, rating: 0, ratingCount: 0, ...record });
   } else {
-    await ctx.db.insert("restaurants", {
-      tenantId, ownerId: person._id, name: values.name!, description: values.description ?? "", cuisine: values.cuisine!, address: values.address!,
-      openingHours: values.openingHours!, phone: person.phone, status: "approved", acceptsPreorders: false,
-    });
+    // The admin checked the permit with the application: it counts as the paper on file (G-06), so orders can open.
+    const file = values.permitExpiresOn ? papers.find((f) => f.key === "permit") : undefined;
+    moved = file ? ["permit"] : [];
+    const record = {
+      ownerId: person._id, name: values.name!, cuisine: values.cuisine!, address: values.address!,
+      openingHours: values.openingHours!, phone: person.phone, status: "approved" as const,
+      ...(values.permitExpiresOn ? { permit: { kind: "business_permit" as const, expiresOn: values.permitExpiresOn } } : {}), ...(file ? { permitFileId: file.fileId } : {}),
+    };
+    const free = await listingToClaim(ctx, tenantId, "restaurant", record.name);
+    if (free) await ctx.db.patch("restaurants", free as Id<"restaurants">, { ...record, ...(values.description ? { description: values.description } : {}) });
+    else await ctx.db.insert("restaurants", { tenantId, description: values.description ?? "", acceptsPreorders: false, ...record });
   }
   if (!person.roles.includes(kind)) await ctx.db.patch("profiles", person._id, { roles: [...person.roles, kind] });
   return papers.filter((f) => !moved.includes(f.key));

@@ -26,7 +26,7 @@ export function DiscoverPage() {
   const spots = useQuery(api.catalog.spots, { tenantSlug: TENANT });
   const launch = useQuery(api.catalog.launchStatus, { tenantSlug: TENANT });
   const prices = useQuery(api.rideRates.priceList, launch?.services?.rides !== false ? { tenantSlug: TENANT } : "skip");
-  const tours = useQuery(api.catalog.tours, launch?.settingsReady && launch.services?.rides !== false ? { tenantSlug: TENANT, onDate } : "skip");
+  const tours = useQuery(api.catalog.tours, launch && launch.services?.rides !== false ? { tenantSlug: TENANT, onDate } : "skip");
   const fareOf = new Map(prices?.prices.map((p) => [p.id, p.fare]));
 
   return (
@@ -68,9 +68,11 @@ export function DiscoverPage() {
                         <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">Entrance</dt>
                         <dd className="mt-1 font-bold text-ink">{/* entryFee is stored in whole pesos */ s.entryFee === null ? "None listed" : formatPeso(s.entryFee * 100)}</dd>
                       </div>
-                      <div className="col-span-2 flex items-center gap-2 text-muted">
-                        <Clock size={14} aria-hidden /> {s.openHours}
-                      </div>
+                      {s.openHours ? (
+                        <div className="col-span-2 flex items-center gap-2 text-muted">
+                          <Clock size={14} aria-hidden /> {s.openHours}
+                        </div>
+                      ) : null}
                     </dl>
                     {s.boat ? (
                       <Link href={`/dashboard/book?vehicle=boat&to=${s.slug}`} className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-white">
@@ -88,12 +90,10 @@ export function DiscoverPage() {
       <Band id="tours" tint="bg-transparent" title="Suggested routes" intro="Book a tricycle by the half or whole day and your driver takes you around these stops. The day ride is paid online, at Kadao's set price.">
         {launch?.services?.rides === false ? (
           <p className="text-sm text-muted">Day rides are coming soon.</p>
-        ) : launch?.settingsReady === false ? (
-          <p className="text-sm text-muted"><Link href="/dashboard/book?trip=whole_day" className="font-semibold text-primary">Choose a half or whole day ride</Link> and we will remind you when it is available.</p>
         ) : tours === undefined ? (
           <Loading label="Loading routes…" />
         ) : tours.length === 0 ? (
-          <p className="text-sm text-muted">No suggested routes are listed yet.</p>
+          <p className="text-sm text-muted"><Link href="/dashboard/book?trip=whole_day" className="font-semibold text-primary">Choose your own stops</Link> for a half or whole day ride.</p>
         ) : (
           <ul className="grid gap-6 lg:grid-cols-3">
             {tours.map((t) => (

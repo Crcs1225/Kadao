@@ -2,7 +2,7 @@
 
 import { ConsoleSetupGate } from "@/features/auth/console-readiness";
 import { api } from "@kadao/backend/api";
-import { VEHICLE_LABEL, VEHICLE_TYPES } from "@kadao/core";
+import { dayText, VEHICLE_LABEL, VEHICLE_TYPES } from "@kadao/core";
 import { useQuery } from "convex/react";
 
 import { PageHeader, Pill, Section, TableScroll } from "@/components/ui/console-ui";
@@ -103,7 +103,7 @@ function LguMetrics() {
                 {d.resorts[tier].map((r) => (
                   <li key={r.name}>
                     {r.name}
-                    {r.permitExpiresOn ? <span className="text-xs text-muted"> · permit until {r.permitExpiresOn}</span> : null}
+                    {r.permitExpiresOn ? <span className="text-xs text-muted"> · permit until {dayText(r.permitExpiresOn, true)}</span> : null}
                   </li>
                 ))}
               </ul>

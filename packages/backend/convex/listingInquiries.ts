@@ -1,4 +1,4 @@
-import { addDays, leadSource } from "@kadao/core";
+import { addDays, clockLabel, dayRange, dayText, leadSource } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -48,8 +48,8 @@ function validDate(day: string, today: string) {
 /** What the business reads: one inquiry, in plain lines. */
 function describe(i: Pick<Doc<"listingInquiries">, "kind" | "name" | "mobile" | "dateFrom" | "dateTo" | "time" | "guests" | "message">) {
   const when = i.kind === "resort"
-    ? (i.dateFrom && i.dateTo ? `Stay: ${i.dateFrom} to ${i.dateTo}` : "Stay: dates not set")
-    : (i.dateFrom ? `Table: ${i.dateFrom}${i.time ? ` at ${i.time}` : ""}` : "Table: date not set");
+    ? (i.dateFrom && i.dateTo ? `Stay: ${dayRange(i.dateFrom, i.dateTo)}` : "Stay: dates not set")
+    : (i.dateFrom ? `Table: ${dayText(i.dateFrom)}${i.time ? ` at ${clockLabel(i.time)}` : ""}` : "Table: date not set");
   return [`${i.name}, ${i.mobile}`, `${when}, ${i.guests} ${i.guests === 1 ? "guest" : "guests"}`, ...(i.message ? [`"${i.message}"`] : [])];
 }
 

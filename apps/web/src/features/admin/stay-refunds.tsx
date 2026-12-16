@@ -1,5 +1,6 @@
 "use client";
 
+import { countOf, dayRange } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -65,7 +66,7 @@ export function StayRefunds() {
               </TableCell>
               <TableCell className="px-4 py-4">
                 <p className="font-semibold text-ink">{r.place.name}</p>
-                {r.stay ? <p className="text-xs text-muted">{r.stay.checkIn} → {r.stay.checkOut}{r.stay.guests ? ` · ${r.stay.guests} guests` : ""}</p> : null}
+                {r.stay ? <p className="text-xs text-muted">{dayRange(r.stay.checkIn, r.stay.checkOut)}{r.stay.guests ? ` · ${countOf(r.stay.guests, "guest")}` : ""}</p> : null}
                 {r.place.phone ? <a href={`tel:${r.place.phone.replace(/\s/g, "")}`} className="text-xs font-semibold text-primary hover:underline">Call the place</a> : <p className="text-xs text-muted">No phone for the place</p>}
               </TableCell>
               <TableCell className="px-4 py-4 text-right tabular-nums">

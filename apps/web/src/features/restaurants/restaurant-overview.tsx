@@ -1,5 +1,6 @@
 "use client";
 
+import { clockLabel, dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
 import { BellRing, ChefHat, PartyPopper, Bike } from "lucide-react";
@@ -58,7 +59,7 @@ export function RestaurantOverview() {
                 <li key={o._id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                   <span className="min-w-0 flex-1">
                     <b>{o.guestFirstName}</b> · {o.code} · {METHOD_LABEL[o.fulfillment]}
-                    <span className="block text-muted">{o.date} at {o.time} · {peso(o.total)}</span>
+                    <span className="block text-muted">{dayText(o.date)} at {clockLabel(o.time)} · {peso(o.total)}</span>
                   </span>
                   {minutes !== null ? <Pill tone={minutes < 30 ? "danger" : "warning"}>{minutes === 0 ? "Reply now" : `${minutes} min left`}</Pill> : null}
                 </li>

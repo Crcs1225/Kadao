@@ -1,5 +1,6 @@
 "use client";
 
+import { clockLabel, dayRange, dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useQuery } from "convex/react";
@@ -49,7 +50,7 @@ export function RestaurantCheckoutPage() {
       <PageTitle title="Checkout">You pay the whole order and Kadao&apos;s booking fee now. The meal is held for the restaurant until you are served.</PageTitle>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <SummaryCard title={o.restaurant.name} type={{ kind: "restaurant" }}>
-          <p className="mb-4 flex items-center gap-2 text-sm text-muted"><CalendarDays size={16} aria-hidden />{{ dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" }[o.fulfillment]} · {o.date} at {o.time}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""}</p>
+          <p className="mb-4 flex items-center gap-2 text-sm text-muted"><CalendarDays size={16} aria-hidden />{{ dine_in: "Dine-in", pickup: "Pickup", delivery: "Delivery" }[o.fulfillment]} · {dayText(o.date)} at {clockLabel(o.time)}{o.fulfillment === "dine_in" ? ` · ${o.pax} pax` : ""}</p>
           {o.deliveryAddress ? <p className="mb-4 text-sm text-muted">Deliver to {o.deliveryAddress}</p> : null}
           <OrderLines o={o} />
         </SummaryCard>
@@ -109,7 +110,7 @@ export function GuideCheckoutPage() {
       <PageTitle title="Confirm your tour">{tour.guideName} accepted. Pay Kadao&apos;s booking fee{tour.payBy ? ` by ${manilaDateTime(tour.payBy)}` : " now"} to confirm the tour; the guide&apos;s price is paid in cash on the day.</PageTitle>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <SummaryCard title={tour.guideName} type={{ kind: "guide" }}>
-          <p className="flex items-center gap-2 text-sm text-ink"><CalendarDays size={16} className="text-primary" aria-hidden />{tour.date} · {tour.startTime}</p>
+          <p className="flex items-center gap-2 text-sm text-ink"><CalendarDays size={16} className="text-primary" aria-hidden />{dayText(tour.date)} · {clockLabel(tour.startTime)}</p>
           <p className="mt-1 flex items-center gap-2 text-sm text-muted"><Users size={16} aria-hidden />{tour.groupSize} {tour.groupSize === 1 ? "person" : "people"}</p>
           <dl className="mt-4 space-y-1 rounded-2xl bg-white p-4 text-sm">
             {tour.quote.lines.map((l) => <div key={l.label} className="flex justify-between"><dt>{l.label}</dt><dd className="tabular-nums">{pesoExact(l.amount)}</dd></div>)}
@@ -163,7 +164,7 @@ export function StayCheckoutPage() {
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <SummaryCard title={stay.resortName} type={{ kind: "stay", place: stay.resortKind }}>
           <p className="flex items-center gap-2 text-sm text-ink"><BedDouble size={16} className="text-primary" aria-hidden />{stay.roomName} · {q.nights} {q.nights === 1 ? "night" : "nights"}</p>
-          <p className="mt-1 flex items-center gap-2 text-sm text-muted"><CalendarDays size={16} aria-hidden />{stay.checkIn} to {stay.checkOut}</p>
+          <p className="mt-1 flex items-center gap-2 text-sm text-muted"><CalendarDays size={16} aria-hidden />{dayRange(stay.checkIn, stay.checkOut)}</p>
           <dl className="mt-4 space-y-1 rounded-2xl bg-white p-4 text-sm">
             <div className="flex justify-between"><dt>{stay.nightlyRate ? `${pesoExact(stay.nightlyRate)} × ${q.nights}` : "Stay"}</dt><dd className="tabular-nums">{pesoExact(q.stayTotal)}</dd></div>
             <div className="flex justify-between text-muted"><dt>Deposit now</dt><dd className="tabular-nums">{pesoExact(q.deposit)}</dd></div>

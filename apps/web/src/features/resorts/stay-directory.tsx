@@ -59,7 +59,7 @@ export function StayDirectory({ publicPage = false }: { publicPage?: boolean }) 
                   {cover ? <div className="relative aspect-video"><Image src={cover} alt="" fill unoptimized={Boolean(stay.cover)} className="object-cover" sizes="(max-width: 640px) 100vw, 420px" /></div> :
                     <div className="aspect-video"><StayPlaceholder stayType={stay.stayType} name={stay.name} /></div>}
                   <div className="space-y-3 p-5">
-                    <div className="flex flex-wrap gap-2"><Pill>{STAY_KIND_LABEL[stayLook(stay.stayType, stay.name).kind]}</Pill>{stay.tier !== "unverified" && <Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>}{stay.kmFromTown != null && <Pill>{stay.kmFromTown === 0 ? "In town" : `About ${stay.kmFromTown} km from town`}</Pill>}{stay.trusted ? <TrustedBadge /> : null}</div>
+                    <div className="flex flex-wrap gap-2"><Pill>{STAY_KIND_LABEL[stayLook(stay.stayType, stay.name).kind]}</Pill>{stay.tier === "verified" && <Pill tone={TIER_PILL[stay.tier].tone}>{TIER_PILL[stay.tier].label}</Pill>}{stay.kmFromTown != null && <Pill>{stay.kmFromTown === 0 ? "In town" : `About ${stay.kmFromTown} km from town`}</Pill>}{stay.trusted ? <TrustedBadge /> : null}</div>
                     <h2 className="break-words text-xl font-extrabold">{stay.name}</h2>
                     <p className="line-clamp-3 text-sm text-muted">{stay.description}</p>
                     <Link href={publicPage ? `/resorts/${stay._id}` : `/dashboard/stays/${stay._id}`} className={button.primary}>{stay.canBookOnline ? "View rooms & dates" : "View details"}</Link>

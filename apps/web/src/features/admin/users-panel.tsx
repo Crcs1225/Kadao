@@ -1,5 +1,6 @@
 "use client";
 
+import { dayText } from "@kadao/core";
 import { AccountRequestsPanel } from "./account-requests-panel";
 import { api } from "@kadao/backend/api";
 import type { Role } from "@kadao/core";
@@ -261,7 +262,7 @@ function UserDetailRecord({ profileId }: { profileId: string }) {
           ) : null}
           {user.roles.includes("guide") ? (
             <LinkedRecord title="Guide" href="/admin/guides" action="Open Guides">
-              {user.guide ? <p><span className="capitalize">{user.guide.status}</span>{user.guide.certificate ? ` · Certificate expires ${user.guide.certificate.expiresOn}` : " · No certificate"}</p> : <p>No guide profile linked.</p>}
+              {user.guide ? <p><span className="capitalize">{user.guide.status}</span>{user.guide.certificate ? ` · Certificate expires ${dayText(user.guide.certificate.expiresOn, true)}` : " · No certificate"}</p> : <p>No guide profile linked.</p>}
             </LinkedRecord>
           ) : null}
           {user.roles.includes("resort") ? (

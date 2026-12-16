@@ -54,7 +54,7 @@ function Stepper({ r, dish }: { r: RestaurantDetail; dish: Dish }) {
 export function RestaurantMenu({ r }: { r: RestaurantDetail }) {
   const categories = [...new Set(r.menu.map((i) => i.category))];
   const canOrder = r.methods.length > 0;
-  if (categories.length === 0) return <p className="text-muted">The menu is being prepared.</p>;
+  if (categories.length === 0) return null;
   return (
     <div className="space-y-8">
       {categories.map((c) => (

@@ -1,3 +1,4 @@
+import { dayRange } from '@kadao/core';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
@@ -87,7 +88,7 @@ export function StayCheckoutScreen({ stayId }: { stayId: Id<'resortBookings'> })
                 {pesoExact(dueNow)}
               </Text>
               <Text weight="bold" className="text-center">{`${stay.resortName} · ${stay.roomName}`}</Text>
-              <Text className="text-sm text-muted">{`${stay.checkIn} to ${stay.checkOut} · ${q.nights} ${q.nights === 1 ? 'night' : 'nights'}`}</Text>
+              <Text className="text-sm text-muted">{`${dayRange(stay.checkIn, stay.checkOut)} · ${q.nights} ${q.nights === 1 ? 'night' : 'nights'}`}</Text>
             </View>
           </GlassCard>
         </MotionView>

@@ -5,7 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { requirePermission } from "./lib/auth";
 import { stayHasEnded } from "./lib/stays";
 import { localDate } from "./lib/time";
-import { unansweredAfter } from "@kadao/core";
+import { countOf, dayRange, unansweredAfter } from "@kadao/core";
 
 /**
  * One list of everything a tourist booked or ordered: rides, tours, stays, restaurant pre-orders,
@@ -99,15 +99,16 @@ async function stays(ctx: QueryCtx, touristId: Id<"profiles">, today: string): P
     const resort = resorts.get(b.resortId);
     const room = b.roomId ? await ctx.db.get("rooms", b.roomId) : null;
     const ended = b.completedAt !== undefined || b.checkOut < today;
+    const depositDue = b.status === "confirmed" && b.stayQuote !== undefined && b.chargeId === undefined && b.completedAt === undefined && b.checkIn >= today;
     let s: { label: string; phase: Phase; tone: Tone };
-    if (b.status === "inquiry") s = { label: b.reply ? "Answered" : "Inquiry sent", phase: b.reply ? "past" : "upcoming", tone: "neutral" };
+    if (depositDue) s = { label: "Waiting for your deposit", phase: "upcoming", tone: "warning" };
+    else if (b.status === "inquiry") s = { label: b.reply ? "Answered" : "Inquiry sent", phase: b.reply ? "past" : "upcoming", tone: "neutral" };
     else if (b.status === "requested") s = unansweredAfter(b.checkIn, today) ? { label: "Not answered", phase: "closed", tone: "neutral" } : { label: "Waiting for the place", phase: "upcoming", tone: "warning" };
     else if (b.status === "confirmed") s = ended ? { label: "Stayed", phase: "past", tone: "success" } : b.checkIn <= today ? { label: "Checked in", phase: "active", tone: "primary" } : { label: "Confirmed", phase: "upcoming", tone: "success" };
     else s = { label: b.status === "declined" ? "Declined" : "Cancelled", phase: "closed", tone: "neutral" };
-    const depositDue = b.status === "confirmed" && b.stayQuote !== undefined && b.chargeId === undefined && b.completedAt === undefined && b.checkIn >= today;
     out.push({
       key: `s:${b._id}`, type: "stay", title: resort?.name ?? "Stay",
-      detail: b.roomId ? `${room?.name ?? "Room"} · ${b.checkIn} to ${b.checkOut}` : "General inquiry",
+      detail: b.roomId ? `${room?.name ?? "Room"} · ${dayRange(b.checkIn, b.checkOut)}` : "General inquiry",
       at: manilaAt(b.checkIn, "14:00"), phase: s.phase, status: s.label, tone: s.tone,
       amount: b.stayPrice?.total ?? b.stayQuote?.stayTotal ?? null, action: depositDue ? "Pay the deposit" : null,
       href: depositDue ? `/dashboard/checkout/stay/${b._id}` : "/dashboard/stays/requests",
@@ -169,7 +170,7 @@ async function events(ctx: QueryCtx, touristId: Id<"profiles">, today: string): 
     const deposit = e.deposit ?? 0;
     const depositDue = e.status === "accepted" && deposit > 0 && !e.chargeId && e.date > today;
     out.push({
-      key: `e:${e._id}`, type: "event", title: `${e.occasion} · ${r?.name ?? "Restaurant"}`, detail: `${e.guests} guests`,
+      key: `e:${e._id}`, type: "event", title: `${e.occasion} · ${r?.name ?? "Restaurant"}`, detail: countOf(e.guests, "guest"),
       at: manilaAt(e.date, e.time), phase: s.phase, status: s.label, tone: s.tone,
       amount: deposit > 0 ? deposit + (e.bookingFee ?? 0) : null, action: depositDue ? "Pay the deposit" : null, href: `/dashboard/restaurants/events/${e._id}`,
       canRate: false, again: e.status === "accepted" && past ? `/dashboard/restaurants/${e.restaurantId}` : null,

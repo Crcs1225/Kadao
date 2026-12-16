@@ -33,3 +33,4 @@ export * from "./chatReplies";
 export * from "./verification";
 export * from "./trusted";
 export * from "./blog";
+export * from "./dayText";

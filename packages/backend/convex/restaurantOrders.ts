@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, customerMayCancel, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, restaurantPaperValid, serviceFee } from "@kadao/core";
+import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, countOf, clockLabel, customerMayCancel, dayText, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, restaurantPaperValid, serviceFee } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -219,7 +219,7 @@ export async function payOrder(ctx: MutationCtx, me: Doc<"profiles">, o: Doc<"re
     // Safety net: an order the restaurant never closes is settled the day after the visit.
     await ctx.scheduler.runAt(at + rules.settleAfterHours * 60 * MIN_MS, internal.restaurantOrders.settleAbandoned, { orderId: o._id });
     const how = { dine_in: `${o.pax} pax, dine-in`, pickup: "pickup", delivery: "delivery" }[o.fulfillment ?? "dine_in"];
-    await notifyBooking(ctx, o.tenantId, r.ownerId, "New pre-order", `${how} on ${o.date} at ${o.time}, ${o.items.reduce((n, i) => n + i.qty, 0)} dishes. Accept or decline in your restaurant dashboard.`);
+    await notifyBooking(ctx, o.tenantId, r.ownerId, "New pre-order", `${how} on ${dayText(o.date)} at ${clockLabel(o.time)}, ${countOf(o.items.reduce((n, i) => n + i.qty, 0), "dish", "dishes")}. Accept or decline in your restaurant dashboard.`);
     return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
 }
 
@@ -237,7 +237,7 @@ export const cancel = mutation({
     const refund = await refundInFull(ctx, o.chargeId!);
     await ctx.db.patch("restaurantOrders", o._id, { status: "cancelled" });
     const r = await ctx.db.get("restaurants", o.restaurantId);
-    await notifyBooking(ctx, o.tenantId, r?.ownerId ?? null, "Pre-order cancelled", `Order ${o.code} (${o.date} ${o.time}) was cancelled by the customer before cooking.`);
+    await notifyBooking(ctx, o.tenantId, r?.ownerId ?? null, "Pre-order cancelled", `Order ${o.code} (${dayText(o.date)} ${clockLabel(o.time)}) was cancelled by the customer before cooking.`);
     return { refunded: refund };
   },
 });
@@ -390,7 +390,7 @@ export const respond = mutation({
     if (o.status !== "requested") throw new ConvexError({ code: "already_answered" });
     if (args.accept) {
       await ctx.db.patch("restaurantOrders", o._id, { status: "confirmed", phaseAt: { confirmed: Date.now() } });
-      await notifyBooking(ctx, o.tenantId, o.touristId, "Pre-order confirmed", `${r.name} confirmed your order ${o.code} for ${o.date} at ${o.time}.`);
+      await notifyBooking(ctx, o.tenantId, o.touristId, "Pre-order confirmed", `${r.name} confirmed your order ${o.code} for ${dayText(o.date)} at ${clockLabel(o.time)}.`);
       return null;
     }
     const reason = (args.reason ?? "").trim();

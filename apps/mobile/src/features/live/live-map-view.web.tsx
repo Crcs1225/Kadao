@@ -64,7 +64,7 @@ export function LiveMapView({ points, height = 260 }: LiveMapProps) {
     });
     map.addLayer({
       id: 'kadao-live-labels', type: 'symbol', source: 'kadao-live-points',
-      layout: { 'text-field': ['get', 'label'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 0.9] },
+      layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 0.9] },
       paint: { 'text-halo-color': '#fff', 'text-halo-width': 2 },
     });
   }, [map, points]);

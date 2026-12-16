@@ -1,3 +1,4 @@
+import { dayText } from '@kadao/core';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
@@ -134,7 +135,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
                   </Text>
                   <Badge label={STATUS[o.status] ?? o.status} tone={ended ? 'danger' : o.status === 'served' ? 'success' : 'primary'} />
                 </Box>
-                <Text className="text-sm text-muted">{`${METHOD_LABEL[o.fulfillment]} · ${o.date} at ${clockLabel(o.time)}${o.fulfillment === 'dine_in' ? ` · ${o.pax} pax` : ''}`}</Text>
+                <Text className="text-sm text-muted">{`${METHOD_LABEL[o.fulfillment]} · ${dayText(o.date)} at ${clockLabel(o.time)}${o.fulfillment === 'dine_in' ? ` · ${o.pax} pax` : ''}`}</Text>
                 {o.deliveryAddress ? <Text className="text-sm text-muted">{`Deliver to ${o.deliveryAddress}`}</Text> : null}
               </Box>
             </GlassCard>

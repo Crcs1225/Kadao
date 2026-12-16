@@ -37,7 +37,10 @@ async function favoriteTarget(ctx: QueryCtx, tenantId: Id<"tenants">, kind: Kind
   }
   if (kind === "tour") {
     const t = await getSafe(ctx, "tours", id);
-    return t && t.tenantId === tenantId ? { title: t.name, subtitle: t.stops.join(" · "), price: null, image: null, href: `/dashboard/tours` } : null;
+    if (!t || t.tenantId !== tenantId) return null;
+    const stops = await Promise.all(t.stops.map(async (slug) =>
+      (await ctx.db.query("destinations").withIndex("by_tenantId_and_slug", (q) => q.eq("tenantId", tenantId).eq("slug", slug)).unique())?.name ?? slug));
+    return { title: t.name, subtitle: stops.join(" · "), price: null, image: null, href: `/dashboard/tours?tour=${t._id}` };
   }
   const g = await getSafe(ctx, "guides", id);
   if (!g || g.tenantId !== tenantId || g.status !== "approved") return null;

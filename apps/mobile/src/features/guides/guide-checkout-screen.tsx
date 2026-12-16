@@ -1,3 +1,4 @@
+import { clockLabel, dayText } from '@kadao/core';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
@@ -59,7 +60,7 @@ export function GuideCheckoutScreen({ guideBookingId }: { guideBookingId: Id<'gu
         <Card className="gap-1">
           <Label>Local guide</Label>
           <Text weight="bold">{tour.guideName}</Text>
-          <Text className="text-sm text-muted">{tour.date} · {tour.startTime} · {tour.groupSize} {tour.groupSize === 1 ? 'person' : 'people'}</Text>
+          <Text className="text-sm text-muted">{dayText(tour.date)} · {clockLabel(tour.startTime)} · {tour.groupSize} {tour.groupSize === 1 ? 'person' : 'people'}</Text>
         </Card>
         <Card className="gap-2">
           <Row label="Kadao booking fee" amount={tour.fee} />

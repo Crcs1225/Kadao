@@ -1,3 +1,4 @@
+import { dayText } from "@kadao/core";
 import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
@@ -113,7 +114,7 @@ async function gatewaySubject(ctx: QueryCtx, kind: "stay" | "order" | "event", i
     const resort = await ctx.db.get("resorts", stay.resortId);
     return { chargeId: stay.chargeId, title: "Stay deposit receipt", lines: [
       { label: "Property", value: resort?.name ?? "Stay booking" },
-      { label: "Stay dates", value: `${stay.checkIn} to ${stay.checkOut}` },
+      { label: "Stay dates", value: `${dayText(stay.checkIn, true)} to ${dayText(stay.checkOut, true)}` },
     ], note: "This receipt covers the deposit and booking fee recorded in Kadao." };
   }
   if (kind === "order") {

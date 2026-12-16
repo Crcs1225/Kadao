@@ -1,5 +1,5 @@
 import { attachOwnedUpload } from "./media";
-import { permitNoticeDue } from "@kadao/core";
+import { dayText, permitNoticeDue } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
@@ -56,7 +56,7 @@ export const submit = mutation({
     if (!isStayDate(args.expiresOn) || args.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "invalid_permit_expiry" });
     if (resort.permitUpload && resort.permitUpload.fileId !== args.fileId) await deleteFile(ctx, resort.permitUpload.fileId);
     await ctx.db.patch("resorts", resort._id, { permitUpload: { fileId: args.fileId, expiresOn: args.expiresOn, submittedAt: Date.now(), status: "submitted" } });
-    await notifyActiveRoles(ctx, resort.tenantId, ["admin", "super_admin"], "Business permit to check", `${resort.name} uploaded a permit valid until ${args.expiresOn}. Check it in Resorts.`);
+    await notifyActiveRoles(ctx, resort.tenantId, ["admin", "super_admin"], "Business permit to check", `${resort.name} uploaded a permit valid until ${dayText(args.expiresOn, true)}. Check it in Resorts.`);
     await audit(ctx, { tenantId: resort.tenantId, actorId: me._id, action: "resort.permit_submitted", entity: "resorts", entityId: resort._id, detail: `expires ${args.expiresOn}` });
     return null;
   },
@@ -90,7 +90,7 @@ export const decide = mutation({
     if (args.accept) {
       if (resort.permitFileId !== upload.fileId) await deleteFile(ctx, resort.permitFileId);
       await ctx.db.patch("resorts", resort._id, { permit: { status: "on_file", expiresOn: upload.expiresOn }, permitFileId: upload.fileId, permitUpload: undefined, permitNotice: undefined });
-      await notifyBooking(ctx, resort.tenantId, resort.ownerId, "Business permit accepted", `Your permit is on file until ${upload.expiresOn}. Guests can book ${resort.name} online.`);
+      await notifyBooking(ctx, resort.tenantId, resort.ownerId, "Business permit accepted", `Your permit is on file until ${dayText(upload.expiresOn, true)}. Guests can book ${resort.name} online.`);
       await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.permit_accepted", entity: "resorts", entityId: resort._id, detail: `on file, expires ${upload.expiresOn}` });
     } else {
       const note = (args.note ?? "").trim();

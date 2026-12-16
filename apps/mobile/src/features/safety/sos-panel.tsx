@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Linking } from 'react-native';
 import { Pressable, Box } from '@/components/ui/gluestack';
 
-import { Badge, Button, Card, ErrorText, Text } from '@/components/ui';
+import { Button, Card, ErrorText, Text } from '@/components/ui';
 import type { Contact } from '@/features/offline/kit';
 import { useWaiting } from '@/features/offline/outbox';
 import { useT } from '@/lib/i18n';
@@ -53,10 +53,7 @@ export function SosPanel({ owner, trip, contact, numbers }: { owner: string | nu
           <Card key={n.label} className="flex-row items-center gap-4">
             <Box className="flex-1">
               <Text weight="bold">{n.label}</Text>
-              <Box className="mt-1 flex-row items-center gap-2">
-                <Text className="text-sm text-muted">{n.number}</Text>
-                {!n.verified ? <Badge label={t('To verify')} tone="warning" /> : null}
-              </Box>
+              <Text className="mt-1 text-sm text-muted">{n.number}</Text>
             </Box>
             {n.verified ? (
               <Pressable

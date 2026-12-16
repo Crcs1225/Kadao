@@ -1,4 +1,4 @@
-import { permitNoticeDue, RESTAURANT_PAPER_LABEL } from "@kadao/core";
+import { dayText, permitNoticeDue, RESTAURANT_PAPER_LABEL } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
@@ -64,7 +64,7 @@ export const submit = mutation({
     if (r.permitUpload?.fileId !== args.fileId) await attachOwnedUpload(ctx, args.fileId, me._id, "restaurant_permit");
     if (r.permitUpload && r.permitUpload.fileId !== args.fileId) await deleteFile(ctx, r.permitUpload.fileId);
     await ctx.db.patch("restaurants", r._id, { permitUpload: { fileId: args.fileId, kind: args.kind, expiresOn: args.expiresOn, submittedAt: Date.now(), status: "submitted" } });
-    await notifyActiveRoles(ctx, r.tenantId, ["admin", "super_admin"], `${RESTAURANT_PAPER_LABEL[args.kind]} to check`, `${r.name} uploaded a ${RESTAURANT_PAPER_LABEL[args.kind].toLowerCase()} valid until ${args.expiresOn}. Check it in Restaurants.`);
+    await notifyActiveRoles(ctx, r.tenantId, ["admin", "super_admin"], `${RESTAURANT_PAPER_LABEL[args.kind]} to check`, `${r.name} uploaded a ${RESTAURANT_PAPER_LABEL[args.kind].toLowerCase()} valid until ${dayText(args.expiresOn, true)}. Check it in Restaurants.`);
     await audit(ctx, { tenantId: r.tenantId, actorId: me._id, action: "restaurant.permit_submitted", entity: "restaurants", entityId: r._id, detail: `${args.kind} expires ${args.expiresOn}` });
     return null;
   },
@@ -97,7 +97,7 @@ export const decide = mutation({
       if (upload.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "permit_upload_expired" });
       if (r.permitFileId !== upload.fileId) await deleteFile(ctx, r.permitFileId);
       await ctx.db.patch("restaurants", r._id, { permit: { kind: upload.kind, expiresOn: upload.expiresOn }, permitFileId: upload.fileId, permitUpload: undefined, permitNotice: undefined });
-      await notifyBooking(ctx, r.tenantId, r.ownerId, `${RESTAURANT_PAPER_LABEL[upload.kind]} accepted`, `It is on file until ${upload.expiresOn}. ${r.name} is Verified on Kadao.`);
+      await notifyBooking(ctx, r.tenantId, r.ownerId, `${RESTAURANT_PAPER_LABEL[upload.kind]} accepted`, `It is on file until ${dayText(upload.expiresOn, true)}. ${r.name} is Verified on Kadao.`);
       await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "restaurant.permit_accepted", entity: "restaurants", entityId: r._id, detail: `${upload.kind} until ${upload.expiresOn}` });
     } else {
       const note = (args.note ?? "").trim();
@@ -145,8 +145,8 @@ export const remindExpiring = internalMutation({
       if (due === null || r.permitNotice === key) continue;
       const paper = RESTAURANT_PAPER_LABEL[r.permit.kind];
       const [title, body] = due === "expired"
-        ? [`${paper} expired`, `Your ${paper.toLowerCase()} expired on ${r.permit.expiresOn}. ${r.name} takes no online orders until you upload the renewed one on your dashboard.`]
-        : [`${paper} expires in ${due} ${due === 1 ? "day" : "days"}`, `It is on file until ${r.permit.expiresOn}. Upload the renewed one on your dashboard so guests can keep ordering online.`];
+        ? [`${paper} expired`, `Your ${paper.toLowerCase()} expired on ${dayText(r.permit.expiresOn, true)}. ${r.name} takes no online orders until you upload the renewed one on your dashboard.`]
+        : [`${paper} expires in ${due} ${due === 1 ? "day" : "days"}`, `It is on file until ${dayText(r.permit.expiresOn, true)}. Upload the renewed one on your dashboard so guests can keep ordering online.`];
       await notifyBooking(ctx, r.tenantId, r.ownerId, title, body);
       if (due === "expired") await notifyActiveRoles(ctx, r.tenantId, ["admin", "super_admin"], `${paper} expired: ${r.name}`, `${r.name} is Pending again and takes no online orders until a renewed paper is on file.`);
       await ctx.db.patch("restaurants", r._id, { permitNotice: key });

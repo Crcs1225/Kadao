@@ -1,5 +1,6 @@
 "use client";
 
+import { clockLabel, countOf, dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useQuery } from "convex/react";
@@ -137,8 +138,8 @@ export function GuideReceipt() {
   if (!booking) return <Link href="/dashboard/guides">Receipt unavailable. Return to guide tours.</Link>;
   return (
     <Receipt title="Tour statement" back={back} status="Completed tour" reference={guideBookingId}
-      date={`${booking.date} · ${booking.startTime} Manila time`} provider={booking.guide}
-      details={[booking.guest, `${booking.groupSize} guests`]} lines={booking.quote.lines}
+      date={`${dayText(booking.date, true)} · ${clockLabel(booking.startTime)} Manila time`} provider={booking.guide}
+      details={[booking.guest, countOf(booking.groupSize, "guest")]} lines={booking.quote.lines}
       total={booking.quote.total} totalLabel="Quoted tour total" method="Paid directly to the guide, if collected"
       note={booking.itinerary ? `Itinerary: ${booking.itinerary}` : "The guide marked this tour complete."}
       rebook="/guides#local-guides" rateGuide

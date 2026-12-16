@@ -1,4 +1,4 @@
-import { formatPesoExact, guideFeeComesBack, manilaInstant } from "@kadao/core";
+import { clockLabel, dayText, formatPesoExact, guideFeeComesBack, manilaInstant } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -47,7 +47,7 @@ export async function payGuideFee(ctx: MutationCtx, me: Doc<"profiles">, b: Doc<
   await ctx.db.patch("guideBookings", b._id, { chargeId: result.chargeId });
   // Kept by Kadao once the tour is done; if nobody closes it, two days after its start.
   await ctx.scheduler.runAt(startOf(b) + 2 * DAY, internal.guideFees.settle, { guideBookingId: b._id });
-  await notifyBooking(ctx, b.tenantId, guide.profileId, "Tour confirmed", `The tourist paid Kadao's fee for ${b.date} at ${b.startTime}. Collect your price in cash on the day.`);
+  await notifyBooking(ctx, b.tenantId, guide.profileId, "Tour confirmed", `The tourist paid Kadao's fee for ${dayText(b.date)} at ${clockLabel(b.startTime)}. Collect your price in cash on the day.`);
   return { status: "paid" as const, reference: result.reference, charged: result.charged, creditApplied: result.creditApplied };
 }
 
@@ -85,8 +85,8 @@ export const expireUnpaid = internalMutation({
     if (!(await payDeadlinePassed(ctx, b._id, b.payBy, (at) => ctx.scheduler.runAt(at, internal.guideFees.expireUnpaid, { guideBookingId })))) return null;
     await ctx.db.patch("guideBookings", b._id, { status: "cancelled", closed: { by: "no_payment" } });
     const guide = await ctx.db.get("guides", b.guideId);
-    await notifyBooking(ctx, b.tenantId, b.touristId, "Tour cancelled: fee not paid", `Kadao's fee for ${b.date} was not paid in time, so the tour was cancelled. You can ask again.`);
-    if (guide) await notifyBooking(ctx, b.tenantId, guide.profileId, "Tour cancelled", `The tourist did not pay Kadao's fee for ${b.date} in time. Your day is free again.`);
+    await notifyBooking(ctx, b.tenantId, b.touristId, "Tour cancelled: fee not paid", `Kadao's fee for ${dayText(b.date)} was not paid in time, so the tour was cancelled. You can ask again.`);
+    if (guide) await notifyBooking(ctx, b.tenantId, guide.profileId, "Tour cancelled", `The tourist did not pay Kadao's fee for ${dayText(b.date)} in time. Your day is free again.`);
     return null;
   },
 });
@@ -115,6 +115,6 @@ export async function settleOnCancel(ctx: MutationCtx, b: Doc<"guideBookings">, 
   if (share > 0) await ctx.db.patch("gatewayCharges", charge._id, { businessShare: charge.businessShare + share, kadaoFee: charge.kadaoFee - share });
   await releaseToBusiness(ctx, b.chargeId);
   const guide = await ctx.db.get("guides", b.guideId);
-  if (guide && share > 0) await notifyBooking(ctx, b.tenantId, guide.profileId, "Late cancellation: you get a share", `The tourist cancelled ${b.date} less than 24 hours before. ${formatPesoExact(share)} of Kadao's fee will be paid out to you. Add your payout account under Payouts.`);
+  if (guide && share > 0) await notifyBooking(ctx, b.tenantId, guide.profileId, "Late cancellation: you get a share", `The tourist cancelled ${dayText(b.date)} less than 24 hours before. ${formatPesoExact(share)} of Kadao's fee will be paid out to you. Add your payout account under Payouts.`);
   return " The fee is not refunded: the tour was cancelled less than 24 hours before it, and it goes to the guide for the day they kept free.";
 }

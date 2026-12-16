@@ -12,9 +12,9 @@ export function VerificationChecklist() {
   const t = useT();
   const c = useQuery(api.verification.mine, {});
   if (!c) return null;
-  // "Valid until 2027-01-31" / "Expired on 2027-01-31" come from the server; translate the words, keep the date.
+  // "Valid until Jan 31, 2027" / "Expired on Jan 31, 2027" come from the server; translate the words, keep the date.
   const detail = (text: string) => {
-    const m = /^(.*?)(Valid until|Expired on) (\d{4}-\d{2}-\d{2})$/.exec(text);
+    const m = /^(.*?)(Valid until|Expired on) (.+)$/.exec(text);
     if (!m) return text;
     return `${m[1]}${m[2] === 'Valid until' ? t('Valid until {date}', { date: m[3]! }) : t('Expired on {date}', { date: m[3]! })}`;
   };

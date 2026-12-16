@@ -24,7 +24,9 @@ export function EmergencyNumbersKeeper() {
 export function useKeptNumbers(): EmergencyNumber[] {
   const [kept, setKept] = useState<EmergencyNumber[] | null>(null);
   useEffect(() => { void readKept<EmergencyNumber[]>('numbers').then(setKept); }, []);
-  return kept?.length ? kept : ONLY_911;
+  // An older app may have kept numbers nobody checked.
+  const checked = kept?.filter((n) => n.verified);
+  return checked?.length ? checked : ONLY_911;
 }
 
 export function useEmergencyNumbers(): EmergencyNumber[] {

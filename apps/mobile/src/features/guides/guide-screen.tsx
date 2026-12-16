@@ -1,6 +1,6 @@
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
-import { quoteGuide, type GuideRequest } from '@kadao/core';
+import { dayText, quoteGuide, type GuideRequest } from '@kadao/core';
 import { useMutation, useQuery } from 'convex/react';
 import { router } from 'expo-router';
 import { BadgeCheck, CalendarDays, MessageSquareQuote, Star, UserRound, Wallet } from 'lucide-react-native';
@@ -61,7 +61,7 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
         chips: (
           <>
             <Badge
-              label={`Certified · until ${g.certificate?.expiresOn ?? ''}`}
+              label={g.certificate ? `Certified · until ${dayText(g.certificate.expiresOn, true)}` : 'Certified'}
               tone="success"
               icon={<Icon as={BadgeCheck} size="2xs" className="text-success" />}
             />
