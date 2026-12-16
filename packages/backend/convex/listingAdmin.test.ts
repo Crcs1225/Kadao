@@ -37,6 +37,40 @@ describe("listings managed by staff", () => {
     expect(free.page.every((r) => r.owner === null)).toBe(true);
   });
 
+  it("the super admin adds photos to free listings, picks the cover and removes them; others cannot", async () => {
+    const t = await seededBackend();
+    const root = await signInAs(t, "superadmin");
+    const admin = await signInAs(t, "admin");
+    const mine = await profile(t, "superadmin");
+    const file = (owner = mine._id) => t.run(async (ctx) => {
+      const storageId = await ctx.storage.store(new Blob(["photo"], { type: "image/jpeg" }));
+      await ctx.db.insert("mediaUploads", { storageId, profileId: owner, purpose: "listing_photo", expiresAt: Date.now() + 60_000 });
+      return storageId;
+    });
+    const id = await root.mutation(api.listingAdmin.save, { kind: "resort", details: stay });
+    const [a, b] = [await file(), await file()];
+    for (const photoId of [a, b]) await root.mutation(api.listingAdmin.addPhoto, { kind: "resort", id, photoId });
+    await root.mutation(api.listingAdmin.changePhoto, { kind: "resort", id, photoId: b, change: "cover" });
+    expect((await root.query(api.listingAdmin.photos, { kind: "resort", id })).map((p) => p.id)).toEqual([b, a]);
+    await root.mutation(api.listingAdmin.changePhoto, { kind: "resort", id, photoId: b, change: "remove" });
+    expect((await t.run((ctx) => ctx.db.get("resorts", id as Id<"resorts">)))!.gallery).toEqual([a]);
+    expect(await t.run((ctx) => ctx.db.system.get("_storage", b))).toBeNull();
+
+    // A restaurant has one photo: a new one takes the place of the old one.
+    const eateryId = await root.mutation(api.listingAdmin.save, { kind: "restaurant", details: eatery });
+    const [c, d] = [await file(), await file()];
+    for (const photoId of [c, d]) await root.mutation(api.listingAdmin.addPhoto, { kind: "restaurant", id: eateryId, photoId });
+    expect((await root.query(api.listingAdmin.photos, { kind: "restaurant", id: eateryId })).map((p) => p.id)).toEqual([d]);
+    expect(await t.run((ctx) => ctx.db.system.get("_storage", c))).toBeNull();
+    // A photo of another listing is never touched.
+    await root.mutation(api.listingAdmin.changePhoto, { kind: "restaurant", id: eateryId, photoId: a, change: "remove" });
+    expect(await t.run((ctx) => ctx.db.system.get("_storage", a))).not.toBeNull();
+
+    const staff = await profile(t, "admin");
+    await expect(admin.mutation(api.listingAdmin.addPhoto, { kind: "resort", id, photoId: await file(staff._id) })).rejects.toThrow(/forbidden/);
+    await expect(root.mutation(api.listingAdmin.addPhoto, { kind: "resort", id, photoId: await file(staff._id) })).rejects.toThrow(/upload_not_owned/);
+  });
+
   it("an admin links a restaurant to an owner's account; one restaurant per owner", async () => {
     const t = await seededBackend();
     await signUpTourist(t, "cook@example.com");

@@ -21,6 +21,7 @@ export const mediaPurpose = v.union(
   v.literal("profile_photo"), v.literal("restaurant_photo"), v.literal("resort_permit"),
   v.literal("restaurant_claim"), v.literal("payment_proof"), v.literal("payment_qr"), v.literal("partner_paper"),
   v.literal("restaurant_permit"), v.literal("trust_paper"), v.literal("blog_cover"), v.literal("blog_image"),
+  v.literal("listing_photo"),
 );
 export const travelInterest = v.union(
   spotCategory,

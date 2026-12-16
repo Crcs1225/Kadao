@@ -1,13 +1,14 @@
 import { cleanContact } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
-import { mutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { addNotification } from "./lib/notifications";
 import { localDate } from "./lib/time";
 import { deletePapersOf, refreshTrusted } from "./lib/trust";
+import { attachOwnedUpload } from "./media";
 
 /**
  * Staff manage stays and restaurants by hand (decided 2026-12-15): the super admin adds, edits and deletes
@@ -156,6 +157,64 @@ export const save = mutation({
       entity: args.kind === "resort" ? "resorts" : "restaurants", entityId: id, detail: clean.name,
     });
     return id;
+  },
+});
+
+const MAX_STAY_PHOTOS = 20;
+
+/** A listing's uploaded photos, the cover first. A restaurant has one. Super admin. */
+export const photos = query({
+  args: { kind, id: v.string() },
+  returns: v.array(v.object({ id: v.id("_storage"), url: v.string() })),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "data:edit");
+    const l = await loadListing(ctx, me, args.kind, args.id);
+    const ids = l.kind === "resort" ? l.doc.gallery ?? [] : l.doc.photoId ? [l.doc.photoId] : [];
+    const rows = await Promise.all(ids.map(async (id) => ({ id, url: await ctx.storage.getUrl(id) })));
+    return rows.filter((p): p is { id: Id<"_storage">; url: string } => p.url !== null);
+  },
+});
+
+/** Add an uploaded photo: to the end of a stay's gallery, or in place of a restaurant's photo. Super admin. */
+export const addPhoto = mutation({
+  args: { kind, id: v.string(), photoId: v.id("_storage") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "data:edit");
+    const l = await loadListing(ctx, me, args.kind, args.id);
+    await attachOwnedUpload(ctx, args.photoId, me._id, "listing_photo");
+    if (l.kind === "resort") {
+      const gallery = l.doc.gallery ?? [];
+      if (gallery.length >= MAX_STAY_PHOTOS) throw new ConvexError({ code: "stay_gallery_limit" });
+      await ctx.db.patch("resorts", l.doc._id, { gallery: [...gallery, args.photoId] });
+    } else {
+      await ctx.db.patch("restaurants", l.doc._id, { photoId: args.photoId });
+      if (l.doc.photoId) await ctx.storage.delete(l.doc.photoId);
+    }
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "listing.photo_add", entity: l.kind === "resort" ? "resorts" : "restaurants", entityId: l.doc._id, detail: l.doc.name });
+    return null;
+  },
+});
+
+/** Remove one of the listing's photos, or make it the cover of a stay. Super admin. */
+export const changePhoto = mutation({
+  args: { kind, id: v.string(), photoId: v.id("_storage"), change: v.union(v.literal("remove"), v.literal("cover")) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "data:edit");
+    const l = await loadListing(ctx, me, args.kind, args.id);
+    const current = l.kind === "resort" ? l.doc.gallery ?? [] : l.doc.photoId ? [l.doc.photoId] : [];
+    // Another tab may have removed it already; never touch a file that is not this listing's.
+    if (!current.includes(args.photoId)) return null;
+    const rest = current.filter((id) => id !== args.photoId);
+    if (l.kind === "resort") {
+      await ctx.db.patch("resorts", l.doc._id, args.change === "cover"
+        ? { gallery: [args.photoId, ...rest] }
+        : { gallery: rest, ...(l.doc.profilePhotoId === args.photoId ? { profilePhotoId: undefined } : {}) });
+    } else if (args.change === "remove") await ctx.db.patch("restaurants", l.doc._id, { photoId: undefined });
+    if (args.change === "remove") await ctx.storage.delete(args.photoId);
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: `listing.photo_${args.change}`, entity: l.kind === "resort" ? "resorts" : "restaurants", entityId: l.doc._id, detail: l.doc.name });
+    return null;
   },
 });
 
