@@ -4,10 +4,11 @@ import { Image, type ImageSource } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Check, ChevronLeft, type LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { type ViewStyle } from 'react-native';
-import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { cn } from '@/lib/cn';
 
@@ -190,6 +191,11 @@ export function DetailScreen({
     scrollY.value = e.contentOffset.y;
   });
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [COVER - 120, COVER - 60], [0, 1], 'clamp') }));
+  // An invisible bar still catches taps on Android: let them through to Share and the heart until it shows.
+  const [barShown, setBarShown] = useState(false);
+  useAnimatedReaction(() => scrollY.value > COVER - 90, (shown, before) => {
+    if (shown !== (before ?? false)) scheduleOnRN(setBarShown, shown);
+  });
   const heroNode = <DetailHero {...hero} scrollY={scrollY} />;
   return (
     <Box className="flex-1 bg-cream">
@@ -200,7 +206,11 @@ export function DetailScreen({
       </Animated.ScrollView>
 
       {/* Compact bar: fades in as the cover scrolls away. */}
-      <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', top: 0, left: 0, right: 0 }, barStyle]}>
+      <Animated.View
+        pointerEvents={barShown ? 'auto' : 'none'}
+        accessibilityElementsHidden={!barShown}
+        importantForAccessibility={barShown ? 'auto' : 'no-hide-descendants'}
+        style={[{ position: 'absolute', top: 0, left: 0, right: 0 }, barStyle]}>
         <GlassCard intensity={60} className="rounded-none border-0 border-b border-line">
           <Box className="flex-row items-center gap-3 px-6 pb-3" style={{ paddingTop: insets.top + 8 }}>
             <GlassBackButton onPress={hero.onBack} />

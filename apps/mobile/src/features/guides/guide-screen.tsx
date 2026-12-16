@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { DateCalendarField } from '@/components/date-calendar';
+import { FavoriteButton } from '@/components/favorite-button';
 import { TimeField } from '@/components/time-field';
 import {
   Badge,
@@ -55,7 +56,7 @@ export function GuideScreen({ guideId }: { guideId: Id<'guides'> }) {
         gradient: 'ride',
         eyebrow: 'Local guide',
         title: g.name,
-        right: <ShareButton kind="guide" listingId={g._id} name={g.name} />,
+        right: <View className="flex-row gap-2"><ShareButton kind="guide" listingId={g._id} name={g.name} /><FavoriteButton kind="guide" targetId={g._id} label={g.name} /></View>,
         subtitle: g.bio,
         chips: (
           <>
