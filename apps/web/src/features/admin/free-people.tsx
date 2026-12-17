@@ -148,7 +148,7 @@ function PersonDialog({ kind, person, onClose }: { kind: Kind; person: Person | 
               <label className={label}>Certificate expires
                 <DatePicker value={f.expiresOn} onChange={(day) => setF({ ...f, expiresOn: day })} />
               </label>
-              <p className="text-xs text-muted sm:col-span-2">“LGU-certified” shows only while the certificate is valid. Check it with the LGU tourism office first.</p>
+              <p className="text-xs text-muted sm:col-span-2">For your records only. Tourists do not see it.</p>
             </div>
           </>
         ) : (

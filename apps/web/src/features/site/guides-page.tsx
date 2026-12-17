@@ -3,7 +3,7 @@
 import { api } from "@kadao/backend/api";
 import { TrustedBadge } from "@/components/ui/trusted-badge";
 import { usePaginatedQuery, useQuery } from "convex/react";
-import { BadgeCheck, Banknote, Car, Hash, Map as MapIcon, Phone, ShieldAlert, Star, UserCheck, Wallet } from "lucide-react";
+import { Banknote, Car, Hash, Map as MapIcon, Phone, ShieldAlert, Star, UserCheck, Wallet } from "lucide-react";
 import Link from "next/link";
 
 import { LoadOlder } from "@/features/tourist/tourist-ui";
@@ -109,7 +109,7 @@ export function GuidesPage() {
   );
 }
 
-/** P2-01: approved guides, best rated first. The LGU-certified badge shows only with a valid certificate. */
+/** P2-01: approved guides, best rated first. */
 function LocalGuides() {
   const { results, status, loadMore } = usePaginatedQuery(api.guides.directory, { tenantSlug: TENANT }, { initialNumItems: 15 });
   const guides = [...results].sort((a, b) => b.rating - a.rating);
@@ -129,11 +129,6 @@ function LocalGuides() {
                   <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent text-lg font-extrabold text-white">{g.name.slice(0, 1)}</span>
                   <span>
                     <span className="block text-lg font-bold text-ink">{g.name}{g.trusted ? <TrustedBadge className="ml-2" /> : null}</span>
-                    {g.certificate ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-success">
-                        <BadgeCheck size={12} aria-hidden /> LGU-certified
-                      </span>
-                    ) : null}
                   </span>
                 </span>
                 <span className="mt-4 line-clamp-3 block text-sm text-muted">{g.bio}</span>

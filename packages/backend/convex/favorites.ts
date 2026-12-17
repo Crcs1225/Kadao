@@ -45,7 +45,7 @@ async function favoriteTarget(ctx: QueryCtx, tenantId: Id<"tenants">, kind: Kind
   const g = await getSafe(ctx, "guides", id);
   if (!g || g.tenantId !== tenantId || g.status !== "approved") return null;
   const p = await ctx.db.get("profiles", g.profileId);
-  return { title: p?.name ?? "Local guide", subtitle: "LGU-certified local guide", price: null, image: null, href: `/guides/${g._id}` };
+  return { title: p?.name ?? "Local guide", subtitle: "Local guide", price: null, image: null, href: `/guides/${g._id}` };
 }
 
 type Tables = { resorts: "resorts"; restaurants: "restaurants"; menuItems: "menuItems"; tours: "tours"; guides: "guides" };

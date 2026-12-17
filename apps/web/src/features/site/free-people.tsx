@@ -3,7 +3,7 @@
 import { api } from "@kadao/backend/api";
 import { CONTACT_CHANNELS, CONTACT_LABEL } from "@kadao/core";
 import { useQuery } from "convex/react";
-import { BadgeCheck, Globe, Phone } from "lucide-react";
+import { Globe, Phone } from "lucide-react";
 
 import { FacebookLogo, InstagramLogo } from "@/components/ui/social-icons";
 
@@ -35,7 +35,6 @@ export function FreeGuides() {
               <Face name={g.name} photoUrl={g.photoUrl} />
               <div className="min-w-0">
                 <h3 className="break-words text-lg font-bold text-ink">{g.name}</h3>
-                {g.certified ? <p className="inline-flex items-center gap-1 text-xs font-bold text-success"><BadgeCheck size={12} aria-hidden /> LGU-certified</p> : null}
               </div>
             </div>
             {g.description ? <p className="whitespace-pre-line text-sm text-muted">{g.description}</p> : null}

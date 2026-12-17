@@ -96,7 +96,7 @@ async function card(ctx: QueryCtx, g: Doc<"guides">) {
     ratingCount: g.ratingCount,
     toursServed: g.toursServed,
     rates: g.rates,
-    // Only a certificate that is checked and current: the screens show it as LGU-certified.
+    // Only a certificate that is checked and current: app 1.3.0 still shows it as a badge.
     certificate: certified ? g.certificate : null,
     trusted: isTrusted(certified, g.trustedUntil, today),
   };
@@ -401,7 +401,7 @@ export const setVisible = mutation({
   },
 });
 
-/** Submit or renew the LGU certificate. An approved guide stays listed; the LGU-certified badge waits for the admin's check. */
+/** Submit or renew the LGU certificate. An approved guide stays listed; the certificate counts after the admin's check. */
 export const submitCertificate = mutation({
   args: { number: v.string(), expiresOn: v.string() },
   returns: v.null(),
@@ -591,7 +591,7 @@ export const notifyExpiredCertificates = internalMutation({
     let notified = 0;
     for (const g of page.page) {
       if (!g.certificate || certificateValid(g.certificate, today) || g.expiryNotifiedOn === g.certificate.expiresOn) continue;
-      await notifyBooking(ctx, g.tenantId, g.profileId, "Your guide certificate expired", "Your profile no longer shows the LGU-certified badge. Add a renewed certificate in your guide dashboard. Tourists can still book you.");
+      await notifyBooking(ctx, g.tenantId, g.profileId, "Your guide certificate expired", "Tourists can still book you. Add a renewed certificate in your guide dashboard.");
       await ctx.db.patch("guides", g._id, { expiryNotifiedOn: g.certificate.expiresOn });
       notified++;
     }

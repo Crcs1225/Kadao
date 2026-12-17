@@ -6,7 +6,7 @@ import { TrustedBadge } from "@/components/ui/trusted-badge";
 import type { Id } from "@kadao/backend/dataModel";
 import { quoteGuide, type GuideRequest } from "@kadao/core";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowLeft, BadgeCheck, Star } from "lucide-react";
+import { ArrowLeft, Star } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -59,18 +59,11 @@ function GuideProfileContent() {
               <span className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent text-2xl font-extrabold text-white">{g.name.slice(0, 1)}</span>
               <div>
                 <h1 className="text-3xl font-extrabold tracking-tight text-ink">{g.name}{g.trusted ? <TrustedBadge className="ml-2" /> : null}</h1>
-                <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
-                  {g.certificate ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-bold text-success">
-                      <BadgeCheck size={12} aria-hidden /> LGU-certified · until {g.certificate.expiresOn}
-                    </span>
-                  ) : null}
-                  {g.ratingCount > 0 ? (
-                    <span className="inline-flex items-center gap-1">
-                      <Star size={14} className="fill-star text-star" aria-hidden /> {g.rating.toFixed(1)} ({g.ratingCount})
-                    </span>
-                  ) : null}
-                </p>
+                {g.ratingCount > 0 ? (
+                  <p className="mt-1 flex items-center gap-1 text-sm text-muted">
+                    <Star size={14} className="fill-star text-star" aria-hidden /> {g.rating.toFixed(1)} ({g.ratingCount})
+                  </p>
+                ) : null}
                 <ShareButton kind="guide" listingId={g._id} name={g.name} className="mt-2 w-fit" />
               </div>
             </div>

@@ -4,7 +4,7 @@ import { useQuery } from 'convex/react';
 import { Globe, Phone } from 'lucide-react-native';
 import { Linking } from 'react-native';
 
-import { Avatar, Badge, Text } from '@/components/ui';
+import { Avatar, Text } from '@/components/ui';
 import { Card, HStack, Icon, Pressable, VStack } from '@/components/ui/gluestack';
 import { FacebookLogo, InstagramLogo } from '@/components/ui/social-icons';
 import { ListingInquiryForm } from '@/features/listings/listing-inquiry-form';
@@ -44,7 +44,6 @@ export function FreePeople({ needle }: { needle: string }) {
             <Avatar name={g.name} size={52} photoUrl={g.photoUrl} />
             <VStack className="min-w-0 flex-1 gap-1">
               <Text weight="extrabold" className="text-lg">{g.name}</Text>
-              {g.certified ? <HStack><Badge label={t('Certified')} tone="success" /></HStack> : null}
             </VStack>
           </HStack>
           {g.description ? <Text className="text-sm leading-5 text-muted">{g.description}</Text> : null}

@@ -64,11 +64,12 @@ function GuideCard({ guide }: { guide: Guide }) {
           <Avatar name={name} size={52} />
           <VStack className="min-w-0 flex-1 gap-1">
             <Text weight="extrabold" className="text-lg">{name}</Text>
-            <HStack className="flex-wrap items-center gap-2">
-              {guide.certificate ? <Badge label={t('Certified')} tone="success" /> : null}
-              {guide.trusted ? <Badge label={t('Kadao Trusted')} tone="warning" /> : null}
-              {ratingCount > 0 ? <RatingPill value={rating} count={ratingCount} /> : null}
-            </HStack>
+            {guide.trusted || ratingCount > 0 ? (
+              <HStack className="flex-wrap items-center gap-2">
+                {guide.trusted ? <Badge label={t('Kadao Trusted')} tone="warning" /> : null}
+                {ratingCount > 0 ? <RatingPill value={rating} count={ratingCount} /> : null}
+              </HStack>
+            ) : null}
           </VStack>
           <Icon as={ChevronRight} size="md" className="text-primary" />
         </HStack>

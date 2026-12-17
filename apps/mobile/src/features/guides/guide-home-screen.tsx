@@ -59,7 +59,7 @@ export function GuideHomeScreen() {
                 {d.status !== 'approved' ? <Badge label={d.status === 'pending' ? 'Waiting for Kadao' : d.status} tone="warning" /> : null}
               </Box>
               {d.certificate && !d.certificateValid ? (
-                <Text className="text-sm text-muted">Your LGU certificate expired, so the Certified badge is off. Add the renewed certificate on the Kadao website.</Text>
+                <Text className="text-sm text-muted">Your LGU certificate expired. Tourists can still book you. Add the renewed one on the Kadao website.</Text>
               ) : null}
               <Box className="mt-1 flex-row gap-3">
                 <Box className="flex-1 rounded-2xl bg-cream p-3">

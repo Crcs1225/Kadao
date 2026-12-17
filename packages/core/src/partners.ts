@@ -57,7 +57,7 @@ export const PARTNER_FORMS: Record<PartnerKind, PartnerForm> = {
   guide: {
     title: "Tour guide",
     intro: "Show visitors your town. You set your rates and your days, and are paid in cash on the day.",
-    need: "A clear photo of yourself. If you have an LGU tour guide certificate, add it to get the LGU-certified badge.",
+    need: "A clear photo of yourself. If you have an LGU tour guide certificate, add it too.",
     needsPhoto: true,
     fields: [
       { key: "bio", label: "About you", type: "long", hint: "What you know best and how you guide", min: 10, max: 500 },

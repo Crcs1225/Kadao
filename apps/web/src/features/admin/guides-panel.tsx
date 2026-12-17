@@ -29,7 +29,7 @@ export function GuidesPanel() {
         <CardHeader className="justify-between">
           <h2 id="guide-directory" className="text-lg font-bold">Guide directory</h2>
         </CardHeader>
-        <p className="text-sm text-muted">Approved guides appear to tourists, with or without an LGU certificate. If a guide sent one, check the number and expiry with the LGU tourism office: approving also confirms it, and the LGU-certified badge shows until it expires.</p>
+        <p className="text-sm text-muted">Approved guides appear to tourists, with or without an LGU certificate. If a guide sent one, check the number and expiry with the LGU tourism office: approving also confirms it. It counts toward the Kadao Trusted badge.</p>
         {error ? <Alert>{error}</Alert> : null}
       </div>
 
