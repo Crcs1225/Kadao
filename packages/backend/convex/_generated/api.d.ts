@@ -32,6 +32,7 @@ import type * as driverSettlements from "../driverSettlements.js";
 import type * as email from "../email.js";
 import type * as emailHealth from "../emailHealth.js";
 import type * as favorites from "../favorites.js";
+import type * as freePeople from "../freePeople.js";
 import type * as fees from "../fees.js";
 import type * as freeListingImport from "../freeListingImport.js";
 import type * as guideFees from "../guideFees.js";
@@ -158,6 +159,7 @@ declare const fullApi: ApiFromModules<{
   email: typeof email;
   emailHealth: typeof emailHealth;
   favorites: typeof favorites;
+  freePeople: typeof freePeople;
   fees: typeof fees;
   freeListingImport: typeof freeListingImport;
   guideFees: typeof guideFees;

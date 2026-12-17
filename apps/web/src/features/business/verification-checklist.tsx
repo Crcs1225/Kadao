@@ -8,8 +8,8 @@ import Link from "next/link";
 import { dashboardCard } from "@/components/ui/dashboard";
 
 /**
- * G-06 "Get verified": the papers for the blue Verified badge (until then the listing shows and takes inquiries, but no
- * online bookings or orders), then the rest of the setup. `links` maps an item id to its page.
+ * G-06 "Get verified": the papers for the blue Verified badge (bookings and orders work without
+ * it since 2026-12-17), then the rest of the setup. `links` maps an item id to its page.
  */
 export function VerificationChecklist({ links }: { links: Record<string, string> }) {
   const c = useQuery(api.verification.mine, {});
@@ -34,7 +34,7 @@ export function VerificationChecklist({ links }: { links: Record<string, string>
       </div>
       <p className="mt-1 text-sm text-muted">{c.verified
         ? "Guests see the blue badge. Finish these so guests can book everything and you get paid."
-        : "Pending: guests can find you and send inquiries. The blue Verified badge and online booking start once your papers are on file and current."}</p>
+        : "Guests can already find and book you. The blue Verified badge shows once your papers are on file and current."}</p>
       <ul className="mt-3 space-y-1">
         {c.items.map((i) => {
           const body = (

@@ -7,17 +7,16 @@ export interface BusinessPermit {
 }
 
 /**
- * verified: valid permit on file — ranked first, online booking allowed.
- * pending: permit in process, missing expiry or lapsed — inquiry only.
- * unverified: no permit information — inquiry only.
+ * Only a badge and the ranking: a stay takes bookings whatever its tier (decided 2026-12-17).
+ * verified: valid permit on file — ranked first, with the Verified badge.
+ * pending: permit in process, missing expiry or lapsed.
+ * unverified: no permit information.
  */
 export function verificationTier(permit: BusinessPermit | null, today: string): VerificationTier {
   if (!permit) return "unverified";
   if (permit.status === "on_file" && permit.expiresOn !== null && permit.expiresOn >= today) return "verified";
   return "pending";
 }
-
-export const canBookOnline = (tier: VerificationTier): boolean => tier === "verified";
 
 const TIER_RANK: Record<VerificationTier, number> = { verified: 0, pending: 1, unverified: 2 };
 
@@ -36,7 +35,7 @@ const dayNumber = (date: string) => Math.round(Date.parse(`${date}T00:00:00Z`) /
 
 /**
  * Which permit notice is due today, if any: a reminder 30, 7 or 1 days before `expiresOn`, or
- * "expired" on the first day after it (when the tier drops to pending and online booking stops).
+ * "expired" on the first day after it (when the tier drops to pending and the Verified badge goes).
  */
 export function permitNoticeDue(expiresOn: string, today: string): 30 | 7 | 1 | "expired" | null {
   const left = dayNumber(expiresOn) - dayNumber(today);

@@ -1,3 +1,4 @@
+import { SHARE_MEDIUMS } from "@kadao/core";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -10,7 +11,7 @@ import { bumpTraffic } from "./lib/traffic";
 
 /**
  * Shared listing links (G-01, decided 2026-12-14). Links shared from a listing page carry
- * `utm_source=tourist_share`, `utm_medium=share_sheet|copy_link` and, for a signed-in customer, `ref=<code>`.
+ * `utm_source=tourist_share`, `utm_medium` (one of SHARE_MEDIUMS: share sheet, copied link or the app) and, for a signed-in customer, `ref=<code>`.
  * A visit from such a link counts once per visitor, listing and day, credited to the sharer when the code is
  * known. Sharers never see who opened their link.
  */
@@ -19,7 +20,7 @@ const KEEP_DAYS = 180;
 const CODE = /^[a-z2-9]{8}$/;
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const VISITOR = /^[a-z0-9]{16,40}$/;
-const MEDIUMS = new Set(["share_sheet", "copy_link"]);
+const MEDIUMS = new Set<string>(SHARE_MEDIUMS);
 const MAX_PER_VISITOR_DAY = 40;
 const MAX_PER_TOWN_DAY = 5000;
 /** Visits a day that count for one listing: a script rotating visitor ids cannot pump one listing's numbers. */

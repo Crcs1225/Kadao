@@ -44,16 +44,14 @@ export function GuideDashboard() {
 
   const statusNote =
     d.status === "pending"
-      ? "The admin is checking your LGU certificate. Tourists will see you once it is verified."
+      ? "The admin is checking your profile. Tourists will see you once it is approved."
       : d.status === "suspended"
         ? "Your profile is paused by the admin. Contact the Kadao admin or the LGU tourism office."
         : d.status === "rejected"
           ? "Your application was not approved. Contact the LGU tourism office."
-          : !d.certificateValid
-            ? "Your certificate has expired. Add a renewed one below to be listed again."
-            : !d.visible
-              ? "You are paused: tourists cannot see or book you."
-              : "Tourists can find you and request the days you open.";
+          : !d.visible
+            ? "You are paused: tourists cannot see or book you."
+            : "Tourists can find you and request the days you open.";
 
   return (
     <div className="mx-auto max-w-[88rem] space-y-6">
@@ -94,7 +92,7 @@ export function GuideDashboard() {
         </section>
         <a href="#cert" className={`${card} flex items-center gap-3 hover:border-primary`}>
           <BadgeCheck className="text-primary" size={22} aria-hidden />
-          <span><span className="block text-xs font-semibold text-muted">LGU status</span><span className="font-bold text-ink">{d.certificateValid && d.status === "approved" ? "Verified" : "Check certificate"}</span></span>
+          <span><span className="block text-xs font-semibold text-muted">LGU status</span><span className="font-bold text-ink">{!d.certificate ? "No certificate (optional)" : !d.certificateValid ? "Certificate expired" : d.status === "approved" && !d.certificateUnchecked ? "LGU-certified" : "Waiting for the admin"}</span></span>
         </a>
       </div>
       <p className={`rounded-2xl px-4 py-3 text-sm ${d.listed ? "bg-success-soft text-success" : "bg-warning-soft text-ink"}`}>{statusNote}</p>
@@ -118,7 +116,7 @@ export function GuideDashboard() {
           </section>
           <ShareListingCard path={`/guides/${d.guideId}`} name={d.name} listed={d.listed} />
           <Reviews reviews={d.reviews} />
-          <Certificate certificate={d.certificate} valid={d.certificateValid} status={d.status} />
+          <Certificate certificate={d.certificate} valid={d.certificateValid} checked={d.status === "approved" && !d.certificateUnchecked} />
           <ProfileEditor key={`${d.bio}|${d.specialties.join()}|${JSON.stringify(d.rates)}`} bio={d.bio} specialties={d.specialties} rates={d.rates} />
         </div>
       </DashboardColumns>
@@ -343,7 +341,7 @@ function ReviewRow({ r }: { r: Dashboard["reviews"][number] }) {
   );
 }
 
-function Certificate({ certificate, valid, status }: { certificate: Dashboard["certificate"]; valid: boolean; status: Dashboard["status"] }) {
+function Certificate({ certificate, valid, checked }: { certificate: Dashboard["certificate"]; valid: boolean; checked: boolean }) {
   const submit = useMutation(api.guides.submitCertificate);
   const [number, setNumber] = useState("");
   const [expiresOn, setExpiresOn] = useState("");
@@ -366,11 +364,11 @@ function Certificate({ certificate, valid, status }: { certificate: Dashboard["c
           </div>
           <div className="col-span-2">
             <dt className="text-[10px] font-bold uppercase tracking-widest text-muted">Status</dt>
-            <dd className="font-semibold text-ink">{status === "approved" ? (valid ? "Verified by the admin" : "Expired") : status === "pending" ? "Waiting for the admin" : status}</dd>
+            <dd className="font-semibold text-ink">{!valid ? "Expired" : checked ? "Verified by the admin" : "Waiting for the admin"}</dd>
           </div>
         </dl>
       ) : (
-        <p className="mt-2 text-sm text-muted">No certificate yet.</p>
+        <p className="mt-2 text-sm text-muted">No certificate yet. It is optional: with one, tourists see the LGU-certified badge.</p>
       )}
       <form
         className="mt-4 space-y-2 border-t border-line pt-4"
@@ -394,7 +392,7 @@ function Certificate({ certificate, valid, status }: { certificate: Dashboard["c
         <Button type="submit" disabled={pending || number.trim().length < 3 || !expiresOn} variant="outline" size="lg" className="w-full">
           {pending ? "Sending…" : "Send to the admin"}
         </Button>
-        <p className="text-xs text-muted">The admin checks it with the LGU tourism office before you are listed.</p>
+        <p className="text-xs text-muted">The admin checks it with the LGU tourism office, then your profile shows the LGU-certified badge.</p>
       </form>
     </section>
   );

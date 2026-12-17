@@ -39,7 +39,7 @@ function GuideProfileContent() {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
         <h1 className="text-2xl font-extrabold text-ink">This guide is not available</h1>
-        <p className="mt-2 text-muted">They may be paused or their certificate is being renewed.</p>
+        <p className="mt-2 text-muted">They may be taking a break. Choose another guide.</p>
         <Link href="/guides#local-guides" className={`${button.primary} mt-6`}>
           See other guides
         </Link>
@@ -60,9 +60,11 @@ function GuideProfileContent() {
               <div>
                 <h1 className="text-3xl font-extrabold tracking-tight text-ink">{g.name}{g.trusted ? <TrustedBadge className="ml-2" /> : null}</h1>
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-bold text-success">
-                    <BadgeCheck size={12} aria-hidden /> LGU-certified · until {g.certificate?.expiresOn}
-                  </span>
+                  {g.certificate ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-bold text-success">
+                      <BadgeCheck size={12} aria-hidden /> LGU-certified · until {g.certificate.expiresOn}
+                    </span>
+                  ) : null}
                   {g.ratingCount > 0 ? (
                     <span className="inline-flex items-center gap-1">
                       <Star size={14} className="fill-star text-star" aria-hidden /> {g.rating.toFixed(1)} ({g.ratingCount})

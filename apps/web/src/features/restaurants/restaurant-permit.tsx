@@ -48,7 +48,7 @@ export function RestaurantPermitSection() {
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Pill tone={valid ? "success" : "warning"}>{valid ? "Verified" : "Pending"}</Pill>
           <span className="text-muted">
-            {onFile ? `${RESTAURANT_PAPER_LABEL[onFile.kind]} ${valid ? "on file until" : "expired on"} ${dayText(onFile.expiresOn, true)}.` : "No paper on file yet. Guests can send inquiries, but online orders start once it is on file."}
+            {onFile ? `${RESTAURANT_PAPER_LABEL[onFile.kind]} ${valid ? "on file until" : "expired on"} ${dayText(onFile.expiresOn, true)}.` : "No paper on file yet. Guests can order without it; with it they see the Verified badge."}
           </span>
           {permit.fileUrl ? <a href={permit.fileUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">View the paper on file</a> : null}
         </div>

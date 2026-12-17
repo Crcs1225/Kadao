@@ -1,4 +1,4 @@
-import { answerBy, certificateValid, clockLabel, customerMayCancel, dayText, formatPesoExact, guideListable, GuideOptionUnavailableError, isTrusted, manilaInstant, partnerMayCancel, quoteGuide, serviceFee, validRates } from "@kadao/core";
+import { answerBy, certificateValid, clockLabel, customerMayCancel, dayText, formatPesoExact, guideCertified, guideListable, GuideOptionUnavailableError, isTrusted, manilaInstant, partnerMayCancel, quoteGuide, serviceFee, validRates } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -18,8 +18,8 @@ import { manualPaymentWaiting } from "./lib/manualPayment";
 import { partnerLetDown } from "./lib/reliability";
 
 /**
- * P2-01 / P2-02: local tour guides. A guide is listed only when the admin has verified a valid
- * LGU certificate and the guide is visible. Tourists request a day the guide marked available;
+ * P2-01 / P2-02: local tour guides. A guide is listed when the admin approved them and they are visible;
+ * a valid LGU certificate is optional and shows as a badge (decided 2026-12-17). Tourists request a day the guide marked available;
  * the guide accepts (with an itinerary) or declines. The guide is paid in cash at the tour.
  */
 
@@ -83,6 +83,8 @@ async function availableGuideProfile(ctx: QueryCtx, guide: Doc<"guides">) {
 async function card(ctx: QueryCtx, g: Doc<"guides">) {
   const p = await availableGuideProfile(ctx, g);
   if (!p) return null;
+  const today = localDate(Date.now());
+  const certified = guideCertified(g, today);
   return {
     _id: g._id,
     name: p?.name ?? "Guide",
@@ -94,28 +96,26 @@ async function card(ctx: QueryCtx, g: Doc<"guides">) {
     ratingCount: g.ratingCount,
     toursServed: g.toursServed,
     rates: g.rates,
-    certificate: g.certificate,
-    // Kadao Trusted (G-08): listed guides are Verified, so the extra papers decide.
-    trusted: isTrusted(true, g.trustedUntil, localDate(Date.now())),
+    // Only a certificate that is checked and current: the screens show it as LGU-certified.
+    certificate: certified ? g.certificate : null,
+    trusted: isTrusted(certified, g.trustedUntil, today),
   };
 }
 
 // ───────────────────────── public ─────────────────────────
 
-/** Verified, visible guides with a valid certificate (TC-P2-01-01, TC-P2-01-02). */
+/** Approved, visible guides (TC-P2-01-01). */
 export const directory = query({
   args: { tenantSlug: v.string(), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { tenantSlug, paginationOpts }) => {
     const tenant = await tenantBySlug(ctx, tenantSlug);
     if (!(await canBrowseService(ctx, tenant, "guides"))) return { page: [], isDone: true, continueCursor: "" };
-    const today = await calendarDate(ctx);
-    // Visibility and a valid certificate are checked while paginating, so a page is never cut short
-    // while more guides remain (guideListable re-checks the full rule).
+    // Visibility is checked while paginating, so a page is never cut short while more guides remain.
     const result = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) =>
       q.eq("tenantId", tenant._id).eq("status", "approved"))
-      .filter((q) => q.and(q.eq(q.field("visible"), true), q.gte(q.field("certificate.expiresOn"), today)))
+      .filter((q) => q.eq(q.field("visible"), true))
       .paginate({ ...paginationOpts, numItems: Math.min(30, paginationOpts.numItems) });
-    const cards = await Promise.all(result.page.filter((guide) => guideListable(guide, today)).map((guide) => card(ctx, guide)));
+    const cards = await Promise.all(result.page.map((guide) => card(ctx, guide)));
     // Kadao Trusted first on each page (G-08).
     return { ...result, page: cards.filter((guide) => guide !== null).sort((a, b) => Number(b.trusted) - Number(a.trusted)) };
   },
@@ -126,9 +126,8 @@ export const list = query({
   handler: async (ctx, args) => {
     const tenant = await tenantBySlug(ctx, args.tenantSlug);
     if (!(await canBrowseService(ctx, tenant, "guides"))) return [];
-    const today = await calendarDate(ctx);
     const approved = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(100);
-    const shown = approved.filter((g) => g.visible && guideListable(g, today));
+    const shown = approved.filter((g) => g.visible);
     const cards = await Promise.all(shown.map((g) => card(ctx, g)));
     return cards.filter((guide) => guide !== null).sort((a, b) => Number(b.trusted) - Number(a.trusted) || b.rating - a.rating);
   },
@@ -143,7 +142,7 @@ export const get = query({
     const tenant = await ctx.db.get("tenants", g.tenantId);
     if (!tenant || !(await canBrowseService(ctx, tenant, "guides"))) return null;
     const today = await calendarDate(ctx);
-    if (!g.visible || !guideListable(g, today) || !isCalendarDate(args.onDate)) return null;
+    if (!g.visible || !guideListable(g) || !isCalendarDate(args.onDate)) return null;
     const guide = await card(ctx, g);
     if (!guide) return null;
     const settingsDate = localDate(Date.now());
@@ -157,9 +156,8 @@ export const get = query({
     const reviews = await ctx.db.query("guideReviews").withIndex("by_guideId", (q) => q.eq("guideId", g._id)).order("desc").take(5);
     return {
       ...guide,
-      // Free days stop at the certificate's expiry: a guide cannot be booked past it.
       bookingOpen: rules !== null,
-      freeDates: days.map((d) => d.date).filter((d) => !bookedDates.has(d) && certificateValid(g.certificate, d)),
+      freeDates: days.map((d) => d.date).filter((d) => !bookedDates.has(d)),
       reviews: reviews.map((r) => ({ _id: r._id, at: r._creationTime, rating: r.rating, comment: r.comment, reply: r.reply ?? null })),
     };
   },
@@ -181,7 +179,7 @@ export const request = mutation({
     if (!(await availableGuideProfile(ctx, g))) throw new ConvexError({ code: "guide_not_available" });
     await assertPlanningDate(ctx, g.tenantId, args.date);
     const today = localDate(Date.now());
-    if (!g.visible || !guideListable(g, today) || !certificateValid(g.certificate, args.date)) throw new ConvexError({ code: "guide_not_available" });
+    if (!g.visible || !guideListable(g)) throw new ConvexError({ code: "guide_not_available" });
     if (!TIME.test(args.startTime)) throw new ConvexError({ code: "invalid_time" });
     if (startInstant(args.date, args.startTime) <= Date.now()) throw new ConvexError({ code: "request_expired" });
     const { guides: rules } = await configToday(ctx, g.tenantId);
@@ -352,7 +350,8 @@ export const dashboard = query({
       status: guide.status,
       certificate: guide.certificate,
       certificateValid: certificateValid(guide.certificate, args.onDate),
-      listed: guide.visible && guideListable(guide, args.onDate),
+      certificateUnchecked: guide.certificateUnchecked ?? false,
+      listed: guide.visible && guideListable(guide),
       bio: guide.bio,
       specialties: guide.specialties,
       rates: guide.rates,
@@ -402,7 +401,7 @@ export const setVisible = mutation({
   },
 });
 
-/** Submit or renew the LGU certificate. A change sends the guide back to the admin for verification. */
+/** Submit or renew the LGU certificate. An approved guide stays listed; the LGU-certified badge waits for the admin's check. */
 export const submitCertificate = mutation({
   args: { number: v.string(), expiresOn: v.string() },
   returns: v.null(),
@@ -412,8 +411,7 @@ export const submitCertificate = mutation({
     if (number.length < 3 || number.length > 40) throw new ConvexError({ code: "invalid_certificate" });
     if (!isCalendarDate(args.expiresOn) || args.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "invalid_certificate" });
     if (guide.status === "rejected") throw new ConvexError({ code: "guide_rejected" });
-    // The admin must check the new certificate before the guide is listed again (suspensions stay).
-    await ctx.db.patch("guides", guide._id, { certificate: { number, expiresOn: args.expiresOn }, status: guide.status === "suspended" ? "suspended" : "pending", expiryNotifiedOn: undefined });
+    await ctx.db.patch("guides", guide._id, { certificate: { number, expiresOn: args.expiresOn }, certificateUnchecked: true, expiryNotifiedOn: undefined });
     await notifyActiveRoles(ctx, guide.tenantId, ["admin", "super_admin"], "Guide certificate to verify", `${me.name} sent certificate ${number}, valid until ${dayText(args.expiresOn, true)}. Check it with the LGU and approve it in Guides.`);
     return null;
   },
@@ -453,7 +451,7 @@ export const respond = mutation({
     const itinerary = (args.itinerary ?? "").trim();
     if (itinerary.length > 500) throw new ConvexError({ code: "invalid_message" });
     if (startInstant(b.date, b.startTime) <= Date.now()) throw new ConvexError({ code: "request_expired" });
-    if (guide.status !== "approved" || !certificateValid(guide.certificate, b.date)) throw new ConvexError({ code: "guide_not_available" });
+    if (!guideListable(guide)) throw new ConvexError({ code: "guide_not_available" });
     const open = await ctx.db.query("guideDays").withIndex("by_guideId_and_date", (q) =>
       q.eq("guideId", guide._id).eq("date", b.date)).first();
     if (!open) throw new ConvexError({ code: "guide_unavailable_on_date" });
@@ -577,7 +575,7 @@ export const replyReview = mutation({
 
 // ───────────────────────── certificate expiry (TC-P2-01-02) ─────────────────────────
 
-/** Daily job (crons.ts): tell each listed guide once when their certificate has expired. Listing hides them already. */
+/** Daily job (crons.ts): tell each listed guide once when their certificate has expired. The badge is gone already; they stay listed. */
 export const notifyExpiredCertificates = internalMutation({
   args: { cursor: v.optional(v.string()), date: v.optional(v.string()) },
   returns: v.number(),
@@ -593,7 +591,7 @@ export const notifyExpiredCertificates = internalMutation({
     let notified = 0;
     for (const g of page.page) {
       if (!g.certificate || certificateValid(g.certificate, today) || g.expiryNotifiedOn === g.certificate.expiresOn) continue;
-      await notifyBooking(ctx, g.tenantId, g.profileId, "Your guide certificate expired", "Tourists cannot see or book you until you add a renewed certificate in your guide dashboard.");
+      await notifyBooking(ctx, g.tenantId, g.profileId, "Your guide certificate expired", "Your profile no longer shows the LGU-certified badge. Add a renewed certificate in your guide dashboard. Tourists can still book you.");
       await ctx.db.patch("guides", g._id, { expiryNotifiedOn: g.certificate.expiresOn });
       notified++;
     }
@@ -616,8 +614,8 @@ export const myStatus = query({
 
 /**
  * A guide account without a guide record (for example one that accepted a beta invitation) sets up
- * its profile here. It starts pending and hidden; the guide then submits the LGU certificate and the
- * admin verifies it in Guides.
+ * its profile here. It starts pending and hidden until the admin approves it in Guides. The LGU
+ * certificate is optional.
  */
 export const register = mutation({
   args: { bio: v.string(), specialties: v.array(v.string()), hourlyRate: v.number() },
@@ -636,7 +634,7 @@ export const register = mutation({
       visible: false, rating: 0, ratingCount: 0, toursServed: 0,
     });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "guide.registered", entity: "guides", entityId: guideId });
-    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "Guide to verify", `${me.name} set up a guide profile. Verify their LGU certificate in Guides once they submit it.`);
+    await notifyActiveRoles(ctx, me.tenantId, ["admin", "super_admin"], "Guide to approve", `${me.name} set up a guide profile. Approve it in Guides.`);
     return guideId;
   },
 });

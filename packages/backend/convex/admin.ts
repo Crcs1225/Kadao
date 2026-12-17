@@ -1,4 +1,4 @@
-import { BOLINAO_PILOT, canBookOnline, guideListable, OPS_SETTINGS, opsSettingProblem, verificationTier } from "@kadao/core";
+import { BOLINAO_PILOT, guideListable, OPS_SETTINGS, opsSettingProblem } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -121,13 +121,13 @@ export const platformHealth = query({
         if (!services.stays) return paused();
         const resorts = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id)).take(candidateLimit + 1);
         for (const resort of resorts.slice(0, candidateLimit)) {
-          if (!resort.ownerId || !canBookOnline(verificationTier(resort.permit, onDate))) continue;
+          if (!resort.ownerId) continue;
           const owner = await ctx.db.get("profiles", resort.ownerId);
           if (!owner || owner.tenantId !== tenant._id || owner.suspended || !owner.roles.includes("resort")) continue;
           const room = await ctx.db.query("rooms").withIndex("by_resortId", (q) => q.eq("resortId", resort._id)).first();
-          if (room?.tenantId === tenant._id) return ready("At least one verified stay has an active owner and a room configured.");
+          if (room?.tenantId === tenant._id) return ready("At least one stay has an active owner and a room configured.");
         }
-        return missingCandidate(resorts.length, "Add a room to a verified stay with an active owner to enable online bookings.");
+        return missingCandidate(resorts.length, "Add a room to a stay with an active owner to enable online bookings.");
       }),
       inspect("restaurants", "Restaurant listings", async () => {
         if (!services.restaurants) return paused();
@@ -137,9 +137,9 @@ export const platformHealth = query({
       inspect("guides", "Public guide listings", async () => {
         if (!services.guides) return paused();
         const guides = await ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenant._id).eq("status", "approved")).take(candidateLimit + 1);
-        return guides.slice(0, candidateLimit).some((guide) => guide.visible && guideListable(guide, onDate))
-          ? ready("At least one approved guide is visible and has a valid certificate.")
-          : missingCandidate(guides.length, "Publish an approved guide with a valid certificate or set the service to Coming soon.");
+        return guides.slice(0, candidateLimit).some((guide) => guide.visible && guideListable(guide))
+          ? ready("At least one approved guide is visible.")
+          : missingCandidate(guides.length, "Publish an approved guide or set the service to Coming soon.");
       }),
       inspect("tours", "Tour packages", async () => {
         if (!services.tours) return paused();

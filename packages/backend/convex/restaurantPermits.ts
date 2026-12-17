@@ -14,7 +14,7 @@ import { attachOwnedUpload } from "./media";
 /**
  * G-06 (decided 2026-12-14): a restaurant is Verified with a business permit or a barangay business clearance on file
  * (small carinderias often have only the clearance). The owner uploads it with its expiry date; the admin checks it, or
- * records a paper seen in person. Reminders go 30, 7 and 1 days before it expires; when it lapses, online orders stop.
+ * records a paper seen in person. Reminders go 30, 7 and 1 days before it expires; when it lapses, the badge goes (orders go on).
  */
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -145,10 +145,10 @@ export const remindExpiring = internalMutation({
       if (due === null || r.permitNotice === key) continue;
       const paper = RESTAURANT_PAPER_LABEL[r.permit.kind];
       const [title, body] = due === "expired"
-        ? [`${paper} expired`, `Your ${paper.toLowerCase()} expired on ${dayText(r.permit.expiresOn, true)}. ${r.name} takes no online orders until you upload the renewed one on your dashboard.`]
-        : [`${paper} expires in ${due} ${due === 1 ? "day" : "days"}`, `It is on file until ${dayText(r.permit.expiresOn, true)}. Upload the renewed one on your dashboard so guests can keep ordering online.`];
+        ? [`${paper} expired`, `Your ${paper.toLowerCase()} expired on ${dayText(r.permit.expiresOn, true)}. ${r.name} has no Verified badge until you upload the renewed one on your dashboard.`]
+        : [`${paper} expires in ${due} ${due === 1 ? "day" : "days"}`, `It is on file until ${dayText(r.permit.expiresOn, true)}. Upload the renewed one on your dashboard to keep your Verified badge.`];
       await notifyBooking(ctx, r.tenantId, r.ownerId, title, body);
-      if (due === "expired") await notifyActiveRoles(ctx, r.tenantId, ["admin", "super_admin"], `${paper} expired: ${r.name}`, `${r.name} is Pending again and takes no online orders until a renewed paper is on file.`);
+      if (due === "expired") await notifyActiveRoles(ctx, r.tenantId, ["admin", "super_admin"], `${paper} expired: ${r.name}`, `${r.name} has no Verified badge until a renewed paper is on file.`);
       await ctx.db.patch("restaurants", r._id, { permitNotice: key });
       sent++;
     }

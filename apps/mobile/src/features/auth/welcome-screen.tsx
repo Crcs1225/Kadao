@@ -35,7 +35,7 @@ const SLIDES = [
   },
   {
     title: 'Explore with a local',
-    body: 'Book a certified guide. If you need help on a trip, the SOS button shares your location and trip details.',
+    body: 'Book a local guide. If you need help on a trip, the SOS button shares your location and trip details.',
     label: 'Guides and trip safety',
     image: require('../../../assets/images/lighthouse.webp'),
     tint: colors.accent,

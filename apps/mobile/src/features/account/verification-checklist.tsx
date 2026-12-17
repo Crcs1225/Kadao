@@ -24,7 +24,7 @@ export function VerificationChecklist() {
         <Label>{t('Get verified')}</Label>
         <Badge label={c.verified ? t('Verified') : t('Pending')} tone={c.verified ? 'primary' : 'warning'} />
       </Box>
-      {!c.verified ? <Text className="text-xs text-muted">{t('Show Kadao these papers to get the blue Verified badge and keep getting jobs.')}</Text> : null}
+      {!c.verified ? <Text className="text-xs text-muted">{c.kind === 'driver' || c.kind === 'boat' ? t('Show Kadao these papers to get the blue Verified badge and keep getting jobs.') : t('Show Kadao these papers to get the blue Verified badge. You can take bookings without it.')}</Text> : null}
       {c.items.map((i) => (
         <Box key={i.id} className="flex-row items-start gap-2">
           {i.done ? <CheckCircle2 size={18} color={colors.success} /> : <Circle size={18} color={colors.faint} />}

@@ -32,7 +32,7 @@ export async function BlogArticle({ slug }: { slug: string }) {
         </p>
         <h1 className="mt-4 text-4xl font-extrabold leading-tight tracking-tight text-ink sm:text-5xl">{post.title}</h1>
         <p className="mt-4 text-sm text-faint">{blogDate(post.publishedAt)} · {post.readMinutes} min read</p>
-        <div className="mt-5"><BlogShare url={shareUrl} title={post.title} /></div>
+        <div className="mt-5"><BlogShare url={shareUrl} title={post.title} image={post.coverUrl} /></div>
         {post.coverUrl
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={post.coverUrl} alt={post.coverAlt} className="mt-8 aspect-[16/9] w-full rounded-[2rem] object-cover" />
@@ -40,7 +40,7 @@ export async function BlogArticle({ slug }: { slug: string }) {
         <div className="mt-10"><BlogBody body={post.body} images={post.images} /></div>
         <div className="mt-10 border-t border-line pt-6">
           <p className="mb-3 font-bold text-ink">Share this story</p>
-          <BlogShare url={shareUrl} title={post.title} />
+          <BlogShare url={shareUrl} title={post.title} image={post.coverUrl} />
         </div>
         {post.sources.length ? (
           <section aria-labelledby="sources-title" className="mt-12 border-t border-line pt-6">

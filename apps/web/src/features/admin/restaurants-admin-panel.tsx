@@ -53,8 +53,8 @@ export function RestaurantsAdminPanel() {
             <AddListingButton kind="restaurant" />
           </div>
           <p className="text-sm text-muted">
-            Approve a restaurant after checking its business permit; only listed restaurants are shown to tourists. Online orders need a business permit or
-            barangay business clearance on file (Verified). A free listing has no owner account; tourists reach the place through its own contacts.
+            Approve a restaurant after checking that it is real; only listed restaurants are shown to tourists. A business permit or
+            barangay business clearance on file gives the Verified badge; orders work without it. A free listing has no owner account; tourists reach the place through its own contacts.
           </p>
           <div className="grid gap-3">
             <Choices value={String(filter)} aria-label="Restaurant status" className="flex flex-wrap gap-2">

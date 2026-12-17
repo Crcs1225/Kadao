@@ -35,7 +35,8 @@ describe("G-06 restaurant Verified badge", () => {
     const { r } = await kubo(t);
     await admin.mutation(api.restaurantPermits.record, { restaurantId: r._id, kind: null });
     const pending = (await t.query(api.restaurants.list, { tenantSlug: "bolinao", paginationOpts: { numItems: 24, cursor: null } })).page.find((x) => x.name === "Kubo sa Dagat")!;
-    expect(pending).toMatchObject({ verified: false, methods: [] });
+    expect(pending).toMatchObject({ verified: false });
+    expect(pending.methods.length).toBeGreaterThan(0);
 
     await admin.mutation(api.restaurantPermits.record, { restaurantId: r._id, kind: "barangay_clearance", expiresOn: localDate(Date.now() + 90 * DAY) });
     const verified = (await t.query(api.restaurants.list, { tenantSlug: "bolinao", paginationOpts: { numItems: 24, cursor: null } })).page.find((x) => x.name === "Kubo sa Dagat")!;
@@ -43,13 +44,15 @@ describe("G-06 restaurant Verified badge", () => {
     expect(verified.methods.length).toBeGreaterThan(0);
   });
 
-  it("TC-G-06-02: an expired paper means Pending and no online orders", async () => {
+  it("TC-G-06-02: an expired paper takes the badge, not the online orders (decided 2026-12-17)", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const { r, item } = await kubo(t);
     await t.run((ctx) => ctx.db.patch("restaurants", r._id, { permit: { kind: "business_permit", expiresOn: localDate(Date.now() - DAY) } }));
     const order = { restaurantId: r._id, ...visit(2), pax: 1, note: "", items: [{ menuItemId: item._id, qty: 1 }], fulfillment: "pickup" as const };
-    await expect(tourist.mutation(api.restaurantOrders.create, order)).rejects.toThrow(/restaurant_not_verified/);
+    const orderId = await tourist.mutation(api.restaurantOrders.create, order);
+    await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
+    expect((await t.run((ctx) => ctx.db.get("restaurantOrders", orderId)))!.status).not.toBe("pending_payment");
 
     // The daily reminder tells the owner once that the paper lapsed.
     expect(await t.mutation(internal.restaurantPermits.remindExpiring, {})).toBe(1);
@@ -129,7 +132,7 @@ describe("G-06 restaurant Verified badge", () => {
     expect(await t.run((ctx) => ctx.db.system.get("_storage", file))).toBeNull();
   });
 
-  it("an event deposit needs Verified too; a plain reply does not", async () => {
+  it("an event deposit needs no paper on file (decided 2026-12-17)", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");
     const venue = await signInAs(t, "venue");
@@ -137,7 +140,8 @@ describe("G-06 restaurant Verified badge", () => {
     await t.run((ctx) => ctx.db.patch("restaurants", pavilion._id, { permit: undefined }));
     const request = (guests: number) => tourist.mutation(api.restaurantEvents.request, { restaurantId: pavilion._id, ...visit(72), occasion: "Debut", message: "", guests });
     const first = await request(80);
-    await expect(venue.mutation(api.restaurantEvents.answer, { eventId: first, accept: true, reply: "Available.", deposit: 500_000 })).rejects.toThrow(/restaurant_not_verified/);
-    await venue.mutation(api.restaurantEvents.answer, { eventId: first, accept: true, reply: "Available, pay at the venue." });
+    await venue.mutation(api.restaurantEvents.answer, { eventId: first, accept: true, reply: "Available.", deposit: 500_000 });
+    await tourist.mutation(api.restaurantEvents.payDeposit, { eventId: first, method: "gcash" });
+    expect((await t.run((ctx) => ctx.db.get("restaurantEvents", first)))!.chargeId).toBeTruthy();
   });
 });

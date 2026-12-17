@@ -47,7 +47,7 @@ export function PermitUpload() {
           {upload.note ? <span className="w-full text-ink">Admin: {upload.note}</span> : null}
         </div>
       ) : null}
-      <p className="text-sm text-muted">A clear photo or PDF of the current permit, up to 10 MB. The Kadao admin checks it; once on file, guests can book online. You get reminders 30, 7 and 1 days before it expires.</p>
+      <p className="text-sm text-muted">A clear photo or PDF of the current permit, up to 10 MB. The Kadao admin checks it; once on file, guests see the Verified badge. You get reminders 30, 7 and 1 days before it expires.</p>
       {error ? <Alert>{error}</Alert> : null}
       <div className="flex flex-wrap items-end gap-3">
         <input ref={input} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />

@@ -997,7 +997,7 @@ const ALL_TABLES = [
   "payments", "notifications", "tenants", "settingsVersions", "destinations", "fareTables", "profiles", "drivers", "terminals", "queues",
   "bookings", "offers", "tripEvents", "tours", "resorts", "rooms", "resortBookings", "stayReviews", "spotPhotos", "rideCatalogPlaces", "liveTripLocations", "liveRiderLocations", "reviews", "reports",
   "ledgerEntries", "pricingChangeRequests", "auditLog", "accountInvites", "sosEvents", "guides", "guideDays", "guideBookings", "guideReviews", "restaurants", "menuItems", "restaurantRiders", "restaurantOrders", "restaurantEvents", "gatewayCharges", "favorites", "stayRefundRequests", "roomClosures",
-  "liveTouristLocations", "feeSchedules", "restaurantClaims", "businessDeductions", "driverSettlements", "businessPayouts", "chatMessages", "chatReads", "chatReports", "chatBlocks", "pushTokens", "refundRequests", "manualPayments", "refundTransfers", "opsAlerts", "rideRates", "partnerApplications", "accountRequests", "botPasses", "rideRequests",
+  "liveTouristLocations", "feeSchedules", "restaurantClaims", "businessDeductions", "driverSettlements", "businessPayouts", "chatMessages", "chatReads", "chatReports", "chatBlocks", "pushTokens", "refundRequests", "manualPayments", "refundTransfers", "opsAlerts", "rideRates", "partnerApplications", "accountRequests", "botPasses", "rideRequests", "freePeople",
 ] as const;
 
 export async function wipeAll(ctx: MutationCtx) {

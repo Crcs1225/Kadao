@@ -35,7 +35,7 @@ export function MyGuideToursScreen() {
           {(Object.keys(STATUS) as Booking['status'][]).map((s) => <Chip key={s} label={STATUS[s].label} selected={filter === s} onPress={() => setFilter(s)} />)}
         </Box>
         {status === 'LoadingFirstPage' ? <Loading /> : null}
-        {status !== 'LoadingFirstPage' && results.length === 0 ? <EmptyState title="No guide tours yet" body="Pick a certified guide and an open day." /> : null}
+        {status !== 'LoadingFirstPage' && results.length === 0 ? <EmptyState title="No guide tours yet" body="Pick a guide and an open day." /> : null}
         {results.map((b) => <TourCard key={b._id} b={b} />)}
         {status === 'CanLoadMore' ? <Button title="Show older tours" variant="outline" onPress={() => loadMore(12)} /> : null}
         <Button title="Find a guide" variant="ghost" onPress={() => router.push('/tourist/guides')} />

@@ -10,6 +10,7 @@ import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { pesoExact } from "@/lib/format";
 import { HeartButton } from "@/features/favorites/heart-button";
 
+import { FreeDrivers, FreeGuides } from "./free-people";
 import { AppNote, Band, PageHero, TENANT } from "./site-parts";
 import { Loading } from "@/components/ui/loading";
 
@@ -48,10 +49,12 @@ export function GuidesPage() {
   return (
     <>
       <PageHero eyebrow="Guides" title="Local guides and" accent="travel tips.">
-        Book an LGU-certified local guide for the day, and read our short guide to rides, tours and staying safe in town.
+        Book a local guide for the day, and read our short guide to rides, tours and staying safe in town.
       </PageHero>
 
       <LocalGuides />
+      <FreeGuides />
+      <FreeDrivers />
 
       <Band title="Getting around">
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -106,12 +109,12 @@ export function GuidesPage() {
   );
 }
 
-/** P2-01: verified guides with a valid certificate, best rated first. */
+/** P2-01: approved guides, best rated first. The LGU-certified badge shows only with a valid certificate. */
 function LocalGuides() {
   const { results, status, loadMore } = usePaginatedQuery(api.guides.directory, { tenantSlug: TENANT }, { initialNumItems: 15 });
   const guides = [...results].sort((a, b) => b.rating - a.rating);
   return (
-    <Band id="local-guides" title="Local guides" intro="Every guide here holds a valid LGU tourism certificate checked by the Kadao admin. You pay the guide in cash on the day.">
+    <Band id="local-guides" title="Local guides" intro="Guides who know the town, at their own rates. You pay the guide in cash on the day.">
       {status === "LoadingFirstPage" ? (
         <Loading label="Loading guides…" />
       ) : guides.length === 0 ? (
@@ -126,9 +129,11 @@ function LocalGuides() {
                   <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent text-lg font-extrabold text-white">{g.name.slice(0, 1)}</span>
                   <span>
                     <span className="block text-lg font-bold text-ink">{g.name}{g.trusted ? <TrustedBadge className="ml-2" /> : null}</span>
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-success">
-                      <BadgeCheck size={12} aria-hidden /> LGU-certified
-                    </span>
+                    {g.certificate ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-success">
+                        <BadgeCheck size={12} aria-hidden /> LGU-certified
+                      </span>
+                    ) : null}
                   </span>
                 </span>
                 <span className="mt-4 line-clamp-3 block text-sm text-muted">{g.bio}</span>

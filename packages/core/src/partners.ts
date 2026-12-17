@@ -28,14 +28,14 @@ export interface PartnerForm {
   need: string;
   fields: readonly PartnerField[];
   /** Photos (or a PDF) of papers. Only Kadao's admins see them. */
-  files: readonly { key: string; label: string }[];
+  files: readonly { key: string; label: string; optional?: boolean }[];
   terms: string;
   /** Passengers and guests must recognise the person: a profile photo comes first. */
   needsPhoto?: boolean;
 }
 
-const permit = [{ key: "permit", label: "Business permit (mayor's permit)" }] as const;
-const BUSINESS_TERMS = "I own or run this business and may list it. What I wrote is true, I keep my permit valid, and I honor the bookings I confirm.";
+const permit = [{ key: "permit", label: "Business permit (mayor's permit)", optional: true }] as const;
+const BUSINESS_TERMS = "I own or run this business and may list it. What I wrote is true, I keep the permits my business needs, and I honor the bookings I confirm.";
 
 export const PARTNER_FORMS: Record<PartnerKind, PartnerForm> = {
   driver: {
@@ -57,28 +57,28 @@ export const PARTNER_FORMS: Record<PartnerKind, PartnerForm> = {
   guide: {
     title: "Tour guide",
     intro: "Show visitors your town. You set your rates and your days, and are paid in cash on the day.",
-    need: "Your LGU tour guide certificate.",
+    need: "A clear photo of yourself. If you have an LGU tour guide certificate, add it to get the LGU-certified badge.",
     needsPhoto: true,
     fields: [
       { key: "bio", label: "About you", type: "long", hint: "What you know best and how you guide", min: 10, max: 500 },
       { key: "specialties", label: "Specialties", type: "text", hint: "Up to 5, with commas: caves, history, photos", optional: true, max: 200 },
       { key: "hourlyRate", label: "Your rate per hour (₱)", type: "pesos", min: 5_000, max: 1_000_000 },
-      { key: "certificateNo", label: "Certificate number", type: "text", min: 3, max: 40 },
-      { key: "certificateExpiresOn", label: "Certificate valid until", type: "date" },
+      { key: "certificateNo", label: "Certificate number", type: "text", optional: true, min: 3, max: 40 },
+      { key: "certificateExpiresOn", label: "Certificate valid until", type: "date", optional: true },
     ],
-    files: [{ key: "certificate", label: "Tour guide certificate" }],
-    terms: "What I wrote is true. I keep my certificate valid, guide on the days I accept, and charge only the price agreed in the app.",
+    files: [{ key: "certificate", label: "Tour guide certificate", optional: true }],
+    terms: "What I wrote is true. I guide on the days I accept, and charge only the price agreed in the app.",
   },
   resort: {
     title: "Resort or place to stay",
     intro: "Take bookings and deposits online for your resort, hotel or transient house.",
-    need: "Your business permit. Rooms, rates and photos are added on the website after approval.",
+    need: "A business permit gets you the Verified badge, and you can add it later. Rooms, rates and photos are added on the website after approval.",
     fields: [
       { key: "name", label: "Name of the place", type: "text", min: 2, max: 80 },
       { key: "stayType", label: "Kind of place", type: "choice", choices: [{ value: "resort", label: "Resort" }, { value: "hotel", label: "Hotel" }, { value: "transient", label: "Transient house" }] },
       { key: "address", label: "Address", type: "text", hint: "Street and barangay", min: 4, max: 160 },
       { key: "description", label: "About the place", type: "long", min: 10, max: 600 },
-      { key: "permitExpiresOn", label: "Permit valid until", type: "date" },
+      { key: "permitExpiresOn", label: "Permit valid until", type: "date", hint: "With your permit you get the Verified badge", optional: true },
     ],
     files: permit,
     terms: BUSINESS_TERMS,
@@ -86,15 +86,14 @@ export const PARTNER_FORMS: Record<PartnerKind, PartnerForm> = {
   restaurant: {
     title: "Restaurant",
     intro: "Take food orders ahead for dine-in, pickup or delivery, and host events.",
-    need: "Your business permit. The menu and photos are added on the website after approval.",
+    need: "A business permit gets you the Verified badge, and you can add it later. The menu and photos are added on the website after approval.",
     fields: [
       { key: "name", label: "Name of the restaurant", type: "text", min: 2, max: 80 },
       { key: "cuisine", label: "Kind of food", type: "text", hint: "e.g. Filipino seafood", min: 2, max: 60 },
       { key: "address", label: "Address", type: "text", hint: "Street and barangay", min: 4, max: 160 },
       { key: "openingHours", label: "Opening hours", type: "text", hint: "e.g. 9:00 AM - 9:00 PM daily", min: 3, max: 120 },
       { key: "description", label: "About the restaurant", type: "long", optional: true, max: 600 },
-      // Optional: apps installed before 2026-12-16 do not ask for it. Without it the owner sends the permit again later.
-      { key: "permitExpiresOn", label: "Permit valid until", type: "date", hint: "Guests can order online once your permit is checked", optional: true },
+      { key: "permitExpiresOn", label: "Permit valid until", type: "date", hint: "With your permit you get the Verified badge", optional: true },
     ],
     files: permit,
     terms: BUSINESS_TERMS,
