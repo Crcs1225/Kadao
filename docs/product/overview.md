@@ -25,7 +25,7 @@ Kadao is a local travel booking app, starting in Bolinao, where commuting touris
 | Ride booking | A private ride (one-way, two-way, half or whole day) or resort pick-up at Kadao's rate + booking fee, paid online | Yes |
 | Tour packages | Arkila / full-service multi-stop trip with cutoff and overtime rules | Simple packages, weeks 3–4 |
 | Resort booking | Verified / pending / unverified listings, linked driver pick-up | Booking requests, weeks 3–4 |
-| Guides | LGU-certified guide, optional photographer-assistant | No (Phase 2) |
+| Guides | Local guide, optional photographer-assistant | No (Phase 2) |
 
 ## Surfaces
 

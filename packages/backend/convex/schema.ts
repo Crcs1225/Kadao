@@ -823,7 +823,7 @@ export default defineSchema({
     bio: v.string(),
     specialties: v.array(v.string()),
     certificate: v.union(v.object({ number: v.string(), expiresOn: v.string() }), v.null()),
-    /** The guide sent this certificate and Kadao has not checked it: no LGU-certified badge yet. */
+    /** The guide sent this certificate and Kadao has not checked it: it does not count toward Kadao Trusted yet. */
     certificateUnchecked: v.optional(v.boolean()),
     status: v.union(v.literal("pending"), v.literal("approved"), v.literal("suspended"), v.literal("rejected")),
     /** Prices in centavos; the guide is paid in cash at the tour. */

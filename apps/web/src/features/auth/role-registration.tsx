@@ -96,7 +96,7 @@ export function GuideRegistration() {
     bio, specialties: specialties.split(",").map((s) => s.trim()).filter(Boolean), hourlyRate: rate,
   }));
   return (
-    <Panel title="Set up your guide profile" intro="The Kadao admin approves your profile before tourists can book you. If you have an LGU certificate, add it after this to get the LGU-certified badge.">
+    <Panel title="Set up your guide profile" intro="The Kadao admin approves your profile before tourists can book you. If you have an LGU certificate, you can add it after this.">
       <form className="space-y-4" onSubmit={(e) => void onSubmit(e)}>
         <label className={label}>About you<Textarea className="min-h-24 py-3" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={500} required /></label>
         <label className={label}>Specialties (comma-separated, up to 5)<Input value={specialties} onChange={(e) => setSpecialties(e.target.value)} placeholder="e.g. Caves, Island hopping" /></label>

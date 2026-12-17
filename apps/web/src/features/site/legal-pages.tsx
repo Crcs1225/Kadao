@@ -114,7 +114,7 @@ export function TermsPage() {
         </ul>
       </> },
       { id: "businesses", title: "Drivers, guides and businesses", body: <>
-        <p>Drivers are independent operators under contract with Kadao and are verified (license and vehicle papers) before they take rides; guides are reviewed before they are listed, and a guide shown as LGU-certified gave Kadao a valid LGU tourism certificate; resorts, restaurants and event places are reviewed before they are listed. Businesses set their own prices, menus, rooms, deposits and terms within these rules and answer for their own service, permits, taxes and invoices. A separate agreement with Kadao may add to these terms for a driver or business.</p>
+        <p>Drivers are independent operators under contract with Kadao and are verified (license and vehicle papers) before they take rides; guides are reviewed before they are listed; resorts, restaurants and event places are reviewed before they are listed. Businesses set their own prices, menus, rooms, deposits and terms within these rules and answer for their own service, permits, taxes and invoices. A separate agreement with Kadao may add to these terms for a driver or business.</p>
         <p>A <strong>Verified</strong> or <strong>Kadao Trusted</strong> badge means that Kadao checked certain papers and that they were current at that time. It is not a promise about the quality or safety of a service.</p>
       </> },
       { id: "liability", title: "Our responsibility", body: <>

@@ -20,15 +20,13 @@ async function setup() {
 const request = (listingId: string) => ({ tenantSlug: TENANT, kind: "driver" as const, listingId, name: "Ana Reyes", mobile: "09171234567", dateFrom: later(2), time: "09:00", guests: 3, message: "Town to Patar Beach", consent: true });
 
 describe("free-listed guides and drivers", () => {
-  it("shows a guide's contacts, and LGU-certified only with a certificate still valid", async () => {
+  it("shows a guide's contacts, and never the certificate", async () => {
     const { t, boss } = await setup();
     const id = await boss.mutation(api.freePeople.save, guide);
     const shown = async () => (await t.query(api.freePeople.listed, { tenantSlug: TENANT })).guides;
-    expect(await shown()).toMatchObject([{ name: "Liza Cruz", certified: false, specialties: ["Caves", "Reefs"], contacts: { phone: expect.any(String) } }]);
+    expect(await shown()).toMatchObject([{ name: "Liza Cruz", specialties: ["Caves", "Reefs"], contacts: { phone: expect.any(String) } }]);
     await boss.mutation(api.freePeople.save, { ...guide, id, certificate: { number: "LGU-1", expiresOn: later(30) } });
-    expect((await shown())[0]!.certified).toBe(true);
-    await boss.mutation(api.freePeople.save, { ...guide, id, certificate: { number: "LGU-1", expiresOn: later(-1) } });
-    expect((await shown())[0]!.certified).toBe(false);
+    expect(JSON.stringify(await shown())).not.toContain("LGU-1");
     await boss.mutation(api.freePeople.save, { ...guide, id, visible: false });
     expect(await shown()).toEqual([]);
   });

@@ -60,7 +60,6 @@ export const listed = query({
   handler: async (ctx, { tenantSlug }) => {
     const tenant = await ctx.db.query("tenants").withIndex("by_slug", (q) => q.eq("slug", tenantSlug)).unique();
     if (!tenant) return { guides: [], drivers: [] };
-    const today = localDate(Date.now());
     const [guides, drivers] = await Promise.all([
       (await canBrowseService(ctx, tenant, "guides")) ? rowsOf(ctx, tenant._id, "guide") : [],
       (await canBrowseService(ctx, tenant, "rides")) ? rowsOf(ctx, tenant._id, "driver") : [],
@@ -69,7 +68,6 @@ export const listed = query({
     return {
       guides: await Promise.all(guides.filter((p) => p.visible).map(async (p) => ({
         ...await common(p), name: p.name, specialties: p.specialties, contacts: p.contacts,
-        certified: p.certificate !== null && p.certificate.expiresOn >= today,
       }))),
       drivers: await Promise.all(drivers.filter((p) => p.visible).map(async (p) => ({
         ...await common(p), name: driverShortName(p.name), vehicle: p.vehicle ?? "tricycle" as const, seats: p.seats ?? null,

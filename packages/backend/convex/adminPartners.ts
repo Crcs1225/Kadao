@@ -118,7 +118,7 @@ export const setGuideStatus = mutation({
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "guide.set_status", entity: "guides", entityId: g._id, detail: `${g.status} -> ${args.status}${g.certificate ? `, cert ${g.certificate.number} until ${g.certificate.expiresOn}` : ""}` });
     const onlyCertificate = args.status === "approved" && g.status === "approved";
     const title = onlyCertificate ? "Your guide certificate is checked" : args.status === "approved" ? "You are approved as a Kadao guide" : args.status === "suspended" ? "Your guide profile is paused" : "Your guide application was not approved";
-    const body = onlyCertificate ? "Your profile now shows the LGU-certified badge." : args.status === "approved" ? "Tourists can now find and book you on the days you mark available." : "Contact the Kadao admin or the LGU tourism office.";
+    const body = onlyCertificate ? "It now counts toward your Kadao Trusted badge." : args.status === "approved" ? "Tourists can now find and book you on the days you mark available." : "Contact the Kadao admin or the LGU tourism office.";
     await addNotification(ctx, { tenantId: g.tenantId, profileId: g.profileId, title, body });
     return null;
   },
