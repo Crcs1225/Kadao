@@ -92,7 +92,7 @@ export function GuideDashboard() {
         </section>
         <a href="#cert" className={`${card} flex items-center gap-3 hover:border-primary`}>
           <BadgeCheck className="text-primary" size={22} aria-hidden />
-          <span><span className="block text-xs font-semibold text-muted">LGU status</span><span className="font-bold text-ink">{!d.certificate ? "No certificate (optional)" : !d.certificateValid ? "Certificate expired" : d.status === "approved" && !d.certificateUnchecked ? "LGU-certified" : "Waiting for the admin"}</span></span>
+          <span><span className="block text-xs font-semibold text-muted">LGU status</span><span className="font-bold text-ink">{!d.certificate ? "No certificate (optional)" : !d.certificateValid ? "Certificate expired" : d.status === "approved" && !d.certificateUnchecked ? "Certificate checked" : "Waiting for the admin"}</span></span>
         </a>
       </div>
       <p className={`rounded-2xl px-4 py-3 text-sm ${d.listed ? "bg-success-soft text-success" : "bg-warning-soft text-ink"}`}>{statusNote}</p>
@@ -368,7 +368,7 @@ function Certificate({ certificate, valid, checked }: { certificate: Dashboard["
           </div>
         </dl>
       ) : (
-        <p className="mt-2 text-sm text-muted">No certificate yet. It is optional: with one, tourists see the LGU-certified badge.</p>
+        <p className="mt-2 text-sm text-muted">No certificate yet. It is optional, and it counts toward the Kadao Trusted badge.</p>
       )}
       <form
         className="mt-4 space-y-2 border-t border-line pt-4"
@@ -392,7 +392,7 @@ function Certificate({ certificate, valid, checked }: { certificate: Dashboard["
         <Button type="submit" disabled={pending || number.trim().length < 3 || !expiresOn} variant="outline" size="lg" className="w-full">
           {pending ? "Sending…" : "Send to the admin"}
         </Button>
-        <p className="text-xs text-muted">The admin checks it with the LGU tourism office, then your profile shows the LGU-certified badge.</p>
+        <p className="text-xs text-muted">The admin checks it with the LGU tourism office.</p>
       </form>
     </section>
   );

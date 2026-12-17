@@ -848,7 +848,7 @@ export async function seedDemo(ctx: MutationCtx) {
     const guideRows = [
       {
         username: "guide01", name: "Lorna Castro", status: "approved" as const, cert: { number: "BOL-G2026-011", expiresOn: "2027-12-31" },
-        bio: "Born in Bolinao. Patar, the lighthouse and the caves, with time for photos at each stop. Certified photographer-assistant.",
+        bio: "Born in Bolinao. Patar, the lighthouse and the caves, with time for photos at each stop. Also helps with your photos.",
         specialties: ["Beaches and caves", "Photography", "Family groups"], rates: { hourly: pesos(400), photoAddOn: pesos(250), fullDayPackage: pesos(2500) }, rating: 4.9, ratingCount: 18, days: 21,
       },
       {

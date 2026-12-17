@@ -147,8 +147,8 @@ Decisions (2026-12-14):
 - Changed 2026-12-17: Verified is only a badge for stays, restaurants and guides. Without their papers they are
   listed and take online bookings, orders, event deposits and tours. An admin still approves every application, and
   a listing needs an owner account to be booked. Drivers and boats are still approved on their papers.
-- A guide's certificate is optional. "LGU-certified" shows only for a certificate an admin checked and that is still
-  valid; a new certificate does not take the guide offline.
+- A guide's certificate is optional. Tourists never see "certified" (decided 2026-12-17); a checked, valid one counts toward
+  Kadao Trusted. A new certificate does not take the guide offline.
 - Guides, stays and restaurants can apply without papers. A permit date without the permit itself does not count.
 - A required paper's expiry drops the partner back to Pending; reminder 30 days before.
 
@@ -236,8 +236,8 @@ On the admin Resorts and Restaurants pages (`listingAdmin.ts`, `features/admin/l
 Decided 2026-12-17. The super admin lists a person who has no Kadao account, from Admin → Guides or Drivers → Free listings.
 
 - The person must have agreed to be listed; staff tick it before saving. Deleting the listing deletes the photo and contacts.
-- **Guides** show their own contacts on the Guides page. An LGU certificate is optional; "LGU-certified" shows only with one that is still valid.
+- **Guides** show their own contacts on the Guides page. An LGU certificate is optional and only for staff; tourists do not see it.
 - **Drivers** show a short name, vehicle and seats, never their number. "Ask for a ride" goes to Listing inquiries (kind Ride); staff call the driver and answer the tourist. No Kadao fare, online payment, trip code or tracking.
 - TC-G-13-01 [auto] The public list never holds a driver's contacts or full name.
 - TC-G-13-02 [auto] A ride request reaches staff with the driver's number, and an admin is told.
-- TC-G-13-03 [auto] An expired certificate hides the LGU-certified badge.
+- TC-G-13-03 [auto] The public list never shows a guide's certificate.
