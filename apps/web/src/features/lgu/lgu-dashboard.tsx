@@ -5,16 +5,34 @@ import { api } from "@kadao/backend/api";
 import { dayText, VEHICLE_LABEL, VEHICLE_TYPES } from "@kadao/core";
 import { useQuery } from "convex/react";
 
-import { PageHeader, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { PageHeader, Pill, Section } from "@/components/ui/console-ui";
 import { DashboardMetric as Metric } from "@/components/ui/dashboard";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { manilaToday, peso } from "@/lib/format";
 import { PageLoading } from "@/components/ui/loading";
 
 import { LguApprovals } from "./lgu-approvals";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import type { FunctionReturnType } from "convex/server";
 
 /** D-11: read-only LGU view. No tourist names or contact details reach this page. */
+type Lgu = FunctionReturnType<typeof api.lgu.dashboard>;
+type RateRow = { type: (typeof VEHICLE_TYPES)[number] } & Lgu["rideRates"]["card"]["vehicles"][(typeof VEHICLE_TYPES)[number]];
+const rateCol = dataColumns<RateRow>();
+const RATE_COLUMNS = rateCol.columns([
+  rateCol.accessor((r) => VEHICLE_LABEL[r.type], { id: "vehicle", header: "Vehicle", cell: ({ row: { original: r }, getValue }) => <>{getValue()} {r.enabled ? null : <Pill>coming soon</Pill>}</> }),
+  rateCol.accessor("baseFare", { header: "Base fare", meta: { className: "font-semibold" }, cell: ({ row: { original: r } }) => <>{peso(r.baseFare)} <span className="font-normal text-muted">first {r.baseKm} km</span></> }),
+  rateCol.accessor("perKm", { header: "Per km", meta: { className: "font-semibold" }, cell: ({ getValue }) => peso(getValue()) }),
+  rateCol.accessor("minimumFare", { header: "Minimum", meta: { className: "font-semibold" }, cell: ({ getValue }) => peso(getValue()) }),
+]);
+const incidentCol = dataColumns<Lgu["incidents"]["recent"][number]>();
+const INCIDENT_COLUMNS = incidentCol.columns([
+  incidentCol.accessor("date", { header: "Date" }),
+  incidentCol.accessor("category", { header: "Category", cell: ({ row: { original: r } }) => <>{r.category} {r.serious ? <Pill tone="danger">serious</Pill> : null}</> }),
+  incidentCol.accessor("plate", { header: "Driver plate" }),
+  incidentCol.accessor("status", { header: "Status" }),
+]);
+
 export function LguDashboard() {
   return (
     <div className="max-w-5xl space-y-5">
@@ -65,26 +83,8 @@ function LguMetrics() {
           <p className="mb-2 text-sm text-muted">
             {d.rideRates.version ? `Version ${d.rideRates.version}, published by Kadao.` : "Starting prices (no rate card published yet)."} Booked rides keep the price they were booked at.
           </p>
-          <TableScroll label="Ride rates">
-            <Table className="w-full min-w-[24rem] text-sm">
-              <TableHeader className="text-left text-xs uppercase text-muted">
-                <TableRow><TableHead className="py-1">Vehicle</TableHead><TableHead>Base fare</TableHead><TableHead>Per km</TableHead><TableHead>Minimum</TableHead></TableRow>
-              </TableHeader>
-              <TableBody className="divide-y divide-line">
-                {VEHICLE_TYPES.map((type) => {
-                  const r = d.rideRates.card.vehicles[type];
-                  return (
-                    <TableRow key={type}>
-                      <TableCell className="py-1.5">{VEHICLE_LABEL[type]} {r.enabled ? null : <Pill>coming soon</Pill>}</TableCell>
-                      <TableCell className="font-semibold">{peso(r.baseFare)} <span className="font-normal text-muted">first {r.baseKm} km</span></TableCell>
-                      <TableCell className="font-semibold">{peso(r.perKm)}</TableCell>
-                      <TableCell className="font-semibold">{peso(r.minimumFare)}</TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableScroll>
+          <DataTable label="Ride rates" data={VEHICLE_TYPES.map((type) => ({ type, ...d.rideRates.card.vehicles[type] }))} columns={RATE_COLUMNS} getRowId={(r) => r.type} empty="No rates."
+            className="w-full min-w-[24rem] [&_td]:py-1.5" headClassName="text-left text-xs uppercase text-muted" bodyClassName="divide-y divide-line" />
           {d.settings ? (
             <p className="mt-3 text-xs text-muted">
               Kadao fees: ride {peso(d.settings.bookingFee)} ({peso(d.settings.driverShare)} to the driver) · tour {peso(d.settings.tourServiceFee)} · restaurant pre-order {peso(d.settings.restaurantOrderFee)} · event deposit {peso(d.settings.eventFee)} · stay deposit {peso(d.settings.stayFee)} · local guide {peso(d.settings.guideFee)}
@@ -116,30 +116,8 @@ function LguMetrics() {
         {d.incidents.recent.length === 0 ? (
           <p className="text-sm text-muted">No reports.</p>
         ) : (
-          <TableScroll label="Incident log">
-          <Table className="w-full min-w-[28rem] text-left text-sm">
-            <TableHeader className="text-xs uppercase text-muted">
-              <TableRow>
-                <TableHead className="py-1">Date</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Driver plate</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-line">
-              {d.incidents.recent.map((r, i) => (
-                <TableRow key={i}>
-                  <TableCell className="py-1.5">{r.date}</TableCell>
-                  <TableCell>
-                    {r.category} {r.serious ? <Pill tone="danger">serious</Pill> : null}
-                  </TableCell>
-                  <TableCell>{r.plate}</TableCell>
-                  <TableCell>{r.status}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          </TableScroll>
+          <DataTable label="Incident log" data={d.incidents.recent} columns={INCIDENT_COLUMNS} getRowId={(r, i) => `${i}-${r.date}`} empty="No reports."
+            className="w-full min-w-[28rem] [&_td]:py-1.5" headClassName="text-xs uppercase text-muted" bodyClassName="divide-y divide-line" />
         )}
       </Section>
     </div>

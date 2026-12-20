@@ -5,6 +5,7 @@ import type { Doc } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { requireProfile, signedInProfile } from "./lib/auth";
 import { addressOf, emailBody, emailEnabled, RESERVED, sendCountedEmail } from "./lib/emailBudget";
+import { renderKadaoAuthEmail } from "./lib/emailTemplate";
 
 /**
  * Notices by email (2026-12-11), so an owner or admin hears about an order, a payment or an SOS with the website
@@ -34,6 +35,23 @@ async function deliver(ctx: MutationCtx, kind: "notice" | "code", to: string, su
   const { text, html } = emailBody(subject, [body], link);
   return await sendCountedEmail(ctx, { kind, to, subject, text, html });
 }
+
+/** Apply the Kadao layout to the auth SDK's existing copy, without changing its delivery settings or challenge. */
+export const sendAuthEmail = internalMutation({
+  args: {
+    options: v.object({
+      apiKey: v.string(), testMode: v.boolean(), initialBackoffMs: v.number(), retryAttempts: v.number(),
+      onEmailEvent: v.optional(v.object({ fnHandle: v.string() })),
+    }),
+    from: v.string(), to: v.array(v.string()), subject: v.optional(v.string()),
+    text: v.optional(v.string()), html: v.optional(v.string()),
+  },
+  returns: v.string(),
+  handler: async (ctx, args): Promise<string> => {
+    const html = args.html ?? (args.subject && args.text ? renderKadaoAuthEmail(env.SITE_URL, args.subject, args.text) : undefined);
+    return await ctx.runMutation(components.resend.lib.sendEmail, { ...args, html });
+  },
+});
 
 /** Scheduled by addNotification, so a mail problem never undoes the booking it is about. */
 export const send = internalMutation({

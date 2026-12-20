@@ -2,18 +2,19 @@
 
 import { api } from "@kadao/backend/api";
 import { useMutation, useQuery } from "convex/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { FunctionReturnType } from "convex/server";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Alert, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { StatementLines, StatementTotals } from "@/features/restaurants/restaurant-payouts";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { useAction } from "./use-action";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
 
 /**
  * P2-15: every restaurant's and resort's money on Kadao. Send a payout (released shares not paid yet, minus
@@ -34,40 +35,52 @@ export function PayoutsPanel() {
           until then, send payouts here. Withholding tax is not applied yet (Q18).
         </p>
         {rows.length === 0 ? <p className="text-sm text-muted">No restaurant, resort or guide has money on Kadao yet.</p> : (
-          <TableScroll label="Business payouts">
-            <Table className="w-full min-w-[48rem] text-left text-sm">
-              <TableHeader className="text-xs uppercase text-muted">
-                <TableRow><TableHead className="py-2">Business</TableHead><TableHead className="text-right">Earned</TableHead><TableHead className="text-right">Owed to Kadao</TableHead><TableHead className="text-right">Paid out</TableHead><TableHead className="text-right">Waiting</TableHead><TableHead className="text-right">Held</TableHead><TableHead>Last payout</TableHead><TableHead /></TableRow>
-              </TableHeader>
-              <TableBody className="divide-y divide-line">
-                {rows.map((r) => (
-                  <TableRow key={r._id} className="align-top">
-                    <TableCell className="py-2">
-                      <span className="font-semibold">{r.name}</span> <span className="text-xs capitalize text-muted">{r.kind}</span>
-                      <span className="mt-1 flex flex-wrap gap-1">
-                        {r.paused ? <Pill tone="danger">Paused</Pill> : null}
-                        {r.openDisputes ? <Pill tone="warning">{r.openDisputes} open dispute{r.openDisputes === 1 ? "" : "s"}</Pill> : null}
-                        {!r.hasAccount ? <Pill>No payout account</Pill> : null}
-                        {r.accountOnHoldUntil ? <Pill tone="warning">Account changed · on hold until {holdLabel(r.accountOnHoldUntil)}</Pill> : null}
-                        {!r.totals.reconciles ? <Pill tone="danger">Does not balance</Pill> : null}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{pesoExact(r.totals.earned)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.totals.deductions ? `−${pesoExact(r.totals.deductions)}` : "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{pesoExact(r.totals.paidOut)}</TableCell>
-                    <TableCell className={`text-right font-bold tabular-nums ${r.totals.pending < 0 ? "text-danger" : ""}`}>{pesoExact(r.totals.pending)}</TableCell>
-                    <TableCell className="text-right tabular-nums text-muted">{pesoExact(r.totals.held)}</TableCell>
-                    <TableCell className="text-xs text-muted">{r.lastPayout ? `${pesoExact(r.lastPayout.amount)} · ${manilaDateTime(r.lastPayout.at)}` : "—"}</TableCell>
-                    <TableCell><Button type="button" variant="outline" onClick={() => setOpen(open === r._id ? null : r._id)} aria-expanded={open === r._id}>{open === r._id ? "Close" : "Open"}</Button></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableScroll>
+          <PayoutTable rows={rows} open={open} setOpen={setOpen} />
         )}
       </Section>
       {open ? <BusinessPayout key={open} row={rows.find((r) => r._id === open)!} /> : null}
     </div>
+  );
+}
+
+type Business = NonNullable<FunctionReturnType<typeof api.payouts.overview>>[number];
+const payoutCol = dataColumns<Business>();
+const money = (className = "tabular-nums") => ({ align: "right" as const, className });
+
+function PayoutTable({ rows, open, setOpen }: { rows: Business[]; open: string | null; setOpen: (id: string | null) => void }) {
+  const columns = useMemo(() => payoutCol.columns([
+    payoutCol.accessor("name", {
+      header: "Business",
+      cell: ({ row: { original: r } }) => (
+        <>
+          <span className="font-semibold">{r.name}</span> <span className="text-xs capitalize text-muted">{r.kind}</span>
+          <span className="mt-1 flex flex-wrap gap-1">
+            {r.paused ? <Pill tone="danger">Paused</Pill> : null}
+            {r.openDisputes ? <Pill tone="warning">{r.openDisputes} open dispute{r.openDisputes === 1 ? "" : "s"}</Pill> : null}
+            {!r.hasAccount ? <Pill>No payout account</Pill> : null}
+            {r.accountOnHoldUntil ? <Pill tone="warning">Account changed · on hold until {holdLabel(r.accountOnHoldUntil)}</Pill> : null}
+            {!r.totals.reconciles ? <Pill tone="danger">Does not balance</Pill> : null}
+          </span>
+        </>
+      ),
+    }),
+    payoutCol.accessor((r) => r.totals.earned, { id: "earned", header: "Earned", meta: money(), cell: ({ getValue }) => pesoExact(getValue()) }),
+    payoutCol.accessor((r) => r.totals.deductions, { id: "deductions", header: "Owed to Kadao", meta: money(), cell: ({ getValue }) => getValue() ? `−${pesoExact(getValue())}` : "—" }),
+    payoutCol.accessor((r) => r.totals.paidOut, { id: "paidOut", header: "Paid out", meta: money(), cell: ({ getValue }) => pesoExact(getValue()) }),
+    payoutCol.accessor((r) => r.totals.pending, {
+      id: "pending", header: "Waiting", meta: money("font-bold tabular-nums"),
+      cell: ({ getValue }) => <span className={getValue() < 0 ? "text-danger" : undefined}>{pesoExact(getValue())}</span>,
+    }),
+    payoutCol.accessor((r) => r.totals.held, { id: "held", header: "Held", meta: money("tabular-nums text-muted"), cell: ({ getValue }) => pesoExact(getValue()) }),
+    payoutCol.accessor((r) => r.lastPayout?.at, { id: "last", header: "Last payout", sortUndefined: "last", meta: { className: "text-xs text-muted" }, cell: ({ row: { original: r } }) => r.lastPayout ? `${pesoExact(r.lastPayout.amount)} · ${manilaDateTime(r.lastPayout.at)}` : "—" }),
+    payoutCol.display({
+      id: "open", header: () => <span className="sr-only">Statement</span>,
+      cell: ({ row: { original: r } }) => <Button type="button" variant="outline" onClick={() => setOpen(open === r._id ? null : r._id)} aria-expanded={open === r._id}>{open === r._id ? "Close" : "Open"}</Button>,
+    }),
+  ]), [open, setOpen]);
+  return (
+    <DataTable label="Business payouts" data={rows} columns={columns} getRowId={(r) => r._id} empty="No businesses."
+      className="w-full min-w-[48rem] [&_td]:py-2" headClassName="text-xs uppercase text-muted" bodyClassName="divide-y divide-line" rowClassName={() => "align-top"} />
   );
 }
 

@@ -3,7 +3,8 @@
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { Camera, Eye, Search, ShieldAlert } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { FunctionReturnType } from "convex/server";
 
 import { Card } from "@/components/ui/card";
 import { Pill } from "@/components/ui/console-ui";
@@ -12,13 +13,16 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
+import { ADMIN_PADDING } from "./admin-table";
 import { ReportDetailDialog, type AdminReport } from "./report-detail-dialog";
 import { Input } from "@/components/ui/input";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Choice, Choices } from "@/components/ui/choices";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import { cn } from "@/lib/cn";
 
+type Report = FunctionReturnType<typeof api.adminReports.reportPage>["page"][number];
+const col = dataColumns<Report>();
 const statuses = ["all", "open", "resolved"] as const;
 
 export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
@@ -29,6 +33,30 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
     kind, status: status === "all" ? undefined : status,
     search: search.trim() || undefined,
   }, { initialNumItems: 10 });
+  const columns = useMemo(() => col.columns([
+    col.accessor("categoryLabel", {
+      header: "Report",
+      cell: ({ row: { original: report } }) => <><p className="font-bold text-ink">{report.categoryLabel}</p>{report.serious ? <Pill tone="danger">Urgent</Pill> : null}</>,
+    }),
+    col.accessor("driverName", {
+      header: "Driver",
+      cell: ({ row: { original: report } }) => <><p className="font-semibold text-ink">{report.driverName || "—"}</p>{report.plate ? <p className="text-xs text-muted">{report.plate}</p> : null}</>,
+    }),
+    col.accessor("_creationTime", { header: "Reported", meta: { className: "whitespace-nowrap text-muted" }, cell: ({ getValue }) => manilaDateTime(getValue()) }),
+    col.accessor("status", { header: "Status", cell: ({ getValue }) => <Pill tone={getValue() === "open" ? "primary" : "neutral"}>{getValue() === "open" ? "Open" : "Resolved"}</Pill> }),
+    col.accessor((report) => report.photoUrls.length, {
+      id: "photos", header: "Photos", meta: { className: "text-muted" },
+      cell: ({ getValue }) => getValue() ? <span className="inline-flex items-center gap-1.5"><Camera size={15} aria-hidden="true" />{getValue()}</span> : "—",
+    }),
+    col.display({
+      id: "action", header: "Action", meta: { align: "right" },
+      cell: ({ row: { original: report } }) => (
+        <Button type="button" aria-haspopup="dialog" variant="soft" className="inline-flex items-center gap-2 whitespace-nowrap" onClick={() => setSelectedId(report._id)} aria-label={`View ${report.categoryLabel} report`}>
+          <Eye size={16} aria-hidden="true" /> View details
+        </Button>
+      ),
+    }),
+  ]), []);
   const title = kind === "dispute" ? "Fare disputes" : "Incident reports";
 
   return (
@@ -55,42 +83,9 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
         </div>
       </div>
 
-      <AdminTable label={title} className="min-w-[46rem]">
-        <TableHeader className={adminTableHeader}>
-          <TableRow>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">Report</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Driver</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Reported</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Status</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Photos</TableHead>
-            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className={adminTableRows}>
-          {rows?.map((report) => (
-            <TableRow key={report._id} className="hover:bg-slate-50">
-              <TableCell className="px-5 py-4 sm:px-8">
-                <p className="font-bold text-ink">{report.categoryLabel}</p>
-                {report.serious ? <Pill tone="danger">Urgent</Pill> : null}
-              </TableCell>
-              <TableCell className="px-4 py-4"><p className="font-semibold text-ink">{report.driverName || "—"}</p>{report.plate ? <p className="text-xs text-muted">{report.plate}</p> : null}</TableCell>
-              <TableCell className="whitespace-nowrap px-4 py-4 text-muted">{manilaDateTime(report._creationTime)}</TableCell>
-              <TableCell className="px-4 py-4"><Pill tone={report.status === "open" ? "primary" : "neutral"}>{report.status === "open" ? "Open" : "Resolved"}</Pill></TableCell>
-              <TableCell className="px-4 py-4 text-muted">{report.photoUrls.length ? <span className="inline-flex items-center gap-1.5"><Camera size={15} aria-hidden="true" />{report.photoUrls.length}</span> : "—"}</TableCell>
-              <TableCell className="px-5 py-4 text-right sm:px-8">
-                <Button type="button" aria-haspopup="dialog" variant="soft" className="inline-flex items-center gap-2 whitespace-nowrap" onClick={() => setSelectedId(report._id)} aria-label={`View ${report.categoryLabel} report`}>
-                  <Eye size={16} aria-hidden="true" /> View details
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-          {!rows?.length ? (
-            <TableRow><TableCell colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">
-              {pageStatus === "LoadingFirstPage" ? "Loading reports…" : pageStatus === "Exhausted" ? "No reports match these filters." : "No matches in the records checked so far."}
-            </TableCell></TableRow>
-          ) : null}
-        </TableBody>
-      </AdminTable>
+      <DataTable label={title} data={pageStatus === "LoadingFirstPage" ? undefined : rows} columns={columns} getRowId={(r) => r._id}
+        complete={pageStatus === "Exhausted"} className={cn("min-w-[46rem]", ADMIN_PADDING)} loadingText="Loading reports…"
+        empty={pageStatus === "Exhausted" ? "No reports match these filters." : "No matches in the records checked so far."} />
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="reports" searching={Boolean(search.trim())} />
       {selectedId ? <ReportDetailDialog key={selectedId} reportId={selectedId} onClose={() => setSelectedId(null)} /> : null}
     </Card>

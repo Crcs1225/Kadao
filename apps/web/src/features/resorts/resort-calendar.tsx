@@ -7,21 +7,23 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Alert, btn, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, btn, Section } from "@/components/ui/console-ui";
 import { Loading } from "@/components/ui/loading";
 import { useAction } from "@/features/admin/use-action";
 import { manilaToday } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Modal, type ModalHandle } from "@/components/ui/modal";
+import { DataTable, dataColumns, ownerTable, ownerTableHead } from "@/components/ui/data-table";
+import { cn } from "@/lib/cn";
 
 type Room = FunctionReturnType<typeof api.resortCalendar.month>[number];
+const closureCol = dataColumns<Room["closures"][number] & { room: string }>();
 
 const DAY = 86_400_000;
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
@@ -125,7 +127,14 @@ function CloseNights({ rooms, today }: { rooms: Room[]; today: string }) {
   const [units, setUnits] = useState(1);
   const [note, setNote] = useState("");
   const room = rooms.find((r) => r._id === roomId) ?? rooms[0]!;
-  const closures = rooms.flatMap((r) => r.closures.map((c) => ({ ...c, room: r.name })));
+  const closures = useMemo(() => rooms.flatMap((r) => r.closures.map((c) => ({ ...c, room: r.name }))), [rooms]);
+  const closureColumns = useMemo(() => closureCol.columns([
+    closureCol.accessor("room", { header: "Room", meta: { className: "font-bold" } }),
+    closureCol.accessor("from", { header: "Dates", meta: { className: "whitespace-nowrap" }, cell: ({ row: { original: c } }) => `${c.from} to ${addDays(c.until, -1)}` }),
+    closureCol.accessor("units", { header: "Units" }),
+    closureCol.accessor("note", { header: "Note", enableSorting: false, meta: { className: "text-muted" }, cell: ({ getValue }) => getValue() || "-" }),
+    closureCol.display({ id: "action", header: "Action", cell: ({ row: { original: c } }) => <Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => reopen({ closureId: c._id }))}>Reopen</Button> }),
+  ]), [pending, run, reopen]);
   return (
     <Section variant="admin" title="Closed nights" action={<Button type="button" onClick={() => dialog.current?.showModal()}>Close nights</Button>}>
       <p className="mb-4 text-sm text-muted">Manage room units closed for repairs or private use.</p>
@@ -152,7 +161,8 @@ function CloseNights({ rooms, today }: { rooms: Room[]; today: string }) {
         {pending ? "Saving…" : "Close these nights"}
       </Button>
       </Modal>
-      {closures.length ? <TableScroll label="Closed nights"><Table className="w-full min-w-[650px] text-left text-sm"><TableHeader className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted"><TableRow><TableHead className="px-3 py-3">Room</TableHead><TableHead className="px-3 py-3">Dates</TableHead><TableHead className="px-3 py-3">Units</TableHead><TableHead className="px-3 py-3">Note</TableHead><TableHead className="px-3 py-3">Action</TableHead></TableRow></TableHeader><TableBody className="divide-y divide-line">{closures.map((c) => <TableRow key={c._id}><TableCell className="px-3 py-4 font-bold">{c.room}</TableCell><TableCell className="whitespace-nowrap px-3 py-4">{c.from} to {addDays(c.until, -1)}</TableCell><TableCell className="px-3 py-4">{c.units}</TableCell><TableCell className="px-3 py-4 text-muted">{c.note || "-"}</TableCell><TableCell className="px-3 py-4"><Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => reopen({ closureId: c._id }))}>Reopen</Button></TableCell></TableRow>)}</TableBody></Table></TableScroll> : <p className="text-sm text-muted">No closed nights.</p>}
+      {closures.length ? <DataTable label="Closed nights" data={closures} columns={closureColumns} getRowId={(c) => c._id} empty="No closed nights."
+        className={cn(ownerTable, "min-w-[650px]")} headClassName={ownerTableHead} bodyClassName="divide-y divide-line" /> : <p className="text-sm text-muted">No closed nights.</p>}
     </Section>
   );
 }

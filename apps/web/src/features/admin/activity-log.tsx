@@ -16,10 +16,12 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime, peso } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminControl, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { ADMIN_PADDING, adminControl, adminSearchInput } from "./admin-table";
 import { Button } from "@/components/ui/button";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Choice, Choices } from "@/components/ui/choices";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import { cn } from "@/lib/cn";
+import type { FunctionReturnType } from "convex/server";
 
 export const AREAS: Record<string, string> = {
   settingsVersions: "Settings", fareTables: "Older fares", rideRates: "Ride rates", drivers: "Drivers", guides: "Guides", resorts: "Resorts", reports: "Reports",
@@ -68,6 +70,27 @@ function Detail({ action, detail }: { action: string; detail: string }) {
   }
   return <span className="break-words">{detail || "—"}</span>;
 }
+
+type Entry = FunctionReturnType<typeof api.activity.page>["page"][number];
+const activityCol = dataColumns<Entry>();
+const ACTIVITY_COLUMNS = activityCol.columns([
+  activityCol.accessor("at", { header: "When (Manila)", meta: { className: "whitespace-nowrap text-muted" }, cell: ({ getValue }) => manilaDateTime(getValue()) }),
+  activityCol.accessor((r) => r.actor.kind === "system" ? "" : r.actor.name, {
+    id: "who", header: "Who",
+    cell: ({ row: { original: r } }) => r.actor.kind === "system" ? <Pill>System</Pill> : (
+      <>
+        <p className="font-semibold text-ink">{r.actor.name}</p>
+        {r.actor.username ? <p className="text-xs text-muted">@{r.actor.username}</p> : null}
+      </>
+    ),
+  }),
+  activityCol.accessor("label", { header: "Action", meta: { className: "font-bold text-ink" } }),
+  activityCol.accessor((r) => areaLabel(r.entity), {
+    id: "area", header: "Area",
+    cell: ({ row: { original: r } }) => <><p className="text-ink">{areaLabel(r.entity)}</p><p className="font-mono text-[11px] text-muted" title={r.entityId}>{r.entityId.slice(0, 10)}…</p></>,
+  }),
+  activityCol.display({ id: "details", header: "Details", meta: { className: "max-w-md whitespace-normal text-xs" }, cell: ({ row: { original: r } }) => <Detail action={r.action} detail={r.detail} /> }),
+]);
 
 export function ActivityLog() {
   const [search, setSearch] = useState("");
@@ -158,43 +181,9 @@ export function ActivityLog() {
         {error ? <Alert>{error}</Alert> : null}
       </div>
 
-      <AdminTable label="Activity log entries" className="min-w-[48rem]">
-        <TableHeader className={adminTableHeader}>
-          <TableRow>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">When (Manila)</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Who</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Action</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Area</TableHead>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">Details</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className={adminTableRows}>
-          {rows.map((r) => (
-            <TableRow key={r._id} className="align-top hover:bg-slate-50">
-              <TableCell className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{manilaDateTime(r.at)}</TableCell>
-              <TableCell className="px-4 py-4">
-                {r.actor.kind === "system" ? <Pill>System</Pill> : (
-                  <>
-                    <p className="font-semibold text-ink">{r.actor.name}</p>
-                    {r.actor.username ? <p className="text-xs text-muted">@{r.actor.username}</p> : null}
-                  </>
-                )}
-              </TableCell>
-              <TableCell className="px-4 py-4 font-bold text-ink">{r.label}</TableCell>
-              <TableCell className="px-4 py-4">
-                <p className="text-ink">{areaLabel(r.entity)}</p>
-                <p className="font-mono text-[11px] text-muted" title={r.entityId}>{r.entityId.slice(0, 10)}…</p>
-              </TableCell>
-              <TableCell className="max-w-md px-5 py-4 text-xs sm:px-8"><Detail action={r.action} detail={r.detail} /></TableCell>
-            </TableRow>
-          ))}
-          {!rows.length ? (
-            <TableRow><TableCell colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">
-              {pageStatus === "LoadingFirstPage" ? "Loading activity…" : pageStatus === "Exhausted" ? (search || entity || narrowed ? "No entries match these filters." : "No activity yet.") : "No matches in the entries checked so far."}
-            </TableCell></TableRow>
-          ) : null}
-        </TableBody>
-      </AdminTable>
+      <DataTable label="Activity log entries" data={pageStatus === "LoadingFirstPage" ? undefined : rows} columns={ACTIVITY_COLUMNS} getRowId={(r) => r._id}
+        complete={pageStatus === "Exhausted"} className={cn("min-w-[48rem]", ADMIN_PADDING)} rowClassName={() => "align-top"} loadingText="Loading activity…"
+        empty={pageStatus === "Exhausted" ? (search || entity || narrowed ? "No entries match these filters." : "No activity yet.") : "No matches in the entries checked so far."} />
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="entries" searching={Boolean(search.trim())} />
     </Card>
   );

@@ -43,7 +43,9 @@ export const request = mutation({
     const mail = emailBody(subject, [
       "Your two-day Bolinao itinerary is ready. It covers Patar, the lighthouse, town and the falls, with a budget checklist.",
       ...(args.marketing && !marketingConfirmedAt ? ["You asked for occasional Kadao updates. Confirm that choice in your email preferences."] : []),
-    ], { label: "Open the guide", url: `${site()}/weekend-guide/read` }, { label: "Manage email preferences or remove your address", url: manageUrl });
+    ], { label: "Open the guide", url: `${site()}/weekend-guide/read` },
+    { label: "Manage email preferences or remove your address", url: manageUrl },
+    { path: "/landing/hero-beach.jpg", alt: "Waves on a sandy beach at sunset" });
     if (!(await sendCountedEmail(ctx, { kind: "notice", to: email, subject, ...mail }))) {
       throw new ConvexError({ code: "waitlist_unavailable" });
     }

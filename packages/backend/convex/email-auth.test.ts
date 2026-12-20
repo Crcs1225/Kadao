@@ -22,7 +22,7 @@ async function lastLink(t: Client) {
   const href = (last?.text ?? last?.html)?.match(/https?:\/\/\S+\?code=[\w-]+/)?.[0];
   if (!href) throw new Error(`no link in ${JSON.stringify(last)}`);
   const url = new URL(href);
-  return { url, code: url.searchParams.get("code")!, to: last!.to };
+  return { url, code: url.searchParams.get("code")!, to: last!.to, html: last!.html };
 }
 
 async function signUpAndConfirm(t: Client) {
@@ -40,9 +40,12 @@ describe("email accounts (Resend)", () => {
     const started = await t.mutation(api.auth.signUpWithEmailPassword, { email: EMAIL, password: PASSWORD });
     if (!started.success) throw new Error(JSON.stringify(started.userError));
 
-    const { url, to } = await lastLink(t);
+    const { url, to, html } = await lastLink(t);
     expect(to).toEqual([EMAIL]);
     expect(`${url.origin}${url.pathname}`).toBe("https://kadao.test/validate-email");
+    expect(html).toContain('src="https://kadao.test/kadao-icon.png"');
+    expect(html).toContain(`href="${url.href}"`);
+    expect(html).toContain("Verify email address");
 
     // Not signed in until the link is opened.
     const signIn = await t.mutation(api.auth.signInWithEmailPassword, { email: EMAIL, password: PASSWORD });
@@ -87,8 +90,10 @@ describe("email accounts (Resend)", () => {
 
     const started = await t.mutation(api.auth.startPasswordRecovery, { email: EMAIL });
     if (!started.success) throw new Error(JSON.stringify(started.userError));
-    const { url, code } = await lastLink(t);
+    const { url, code, html } = await lastLink(t);
     expect(`${url.origin}${url.pathname}`).toBe("https://kadao.test/reset-password");
+    expect(html).toContain(`href="${url.href}"`);
+    expect(html).toContain("Reset password");
     expect(await t.query(api.auth.checkPasswordRecovery, { browserSecret: started.browserSecret, emailCode: code })).toMatchObject({ success: true });
 
     const NEW_PASSWORD = "Hundred-Islands-77";

@@ -1,18 +1,8 @@
-import type { ReactNode } from "react";
 
-import { cn } from "@/lib/cn";
-import { Table } from "@/components/ui/table";
 
-export const adminTableHeader = "bg-slate-50 text-left text-[10px] font-bold uppercase tracking-widest text-muted";
-export const adminTableRows = "divide-y divide-line [&_td]:align-middle";
 
-export function AdminTable({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
-  return (
-    <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto focus-visible:outline-primary">
-      <Table className={cn("w-full text-left text-sm", className)}>{children}</Table>
-    </div>
-  );
-}
+/** Cell padding used by the admin directory tables (roomier on wider screens). */
+export const ADMIN_PADDING = "[&_td]:px-4 [&_td]:py-4 [&_td:first-child]:pl-5 [&_td:last-child]:pr-5 [&_th]:px-4 [&_th]:py-4 [&_th:first-child]:pl-5 [&_th:last-child]:pr-5 sm:[&_td:first-child]:pl-8 sm:[&_td:last-child]:pr-8 sm:[&_th:first-child]:pl-8 sm:[&_th:last-child]:pr-8";
 
 /** Status/area filter chips used above admin tables (same look as the driver and report filters). */
 export const adminFilterPill = (active: boolean) =>
