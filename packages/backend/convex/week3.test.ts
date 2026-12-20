@@ -1,7 +1,7 @@
 import { pesos } from "@kadao/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DEMO_PASSWORD, seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
+import { DEMO_PASSWORD, seededBackend, signInAs, signUpTourist, type TestBackend, rideSecret } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { pilotMetrics } from "./lgu";
@@ -34,12 +34,12 @@ async function acceptAndStart(t: TestBackend, driver: Client, tourist: Client, b
   expect(offer?.bookingId).toBe(bookingId);
   await driver.mutation(api.dispatch.respond, { offerId: offer!.offerId, accept: true });
   const { tripCode } = await tourist.query(api.bookings.get, { bookingId });
-  await driver.mutation(api.dispatch.startTrip, { bookingId, tripCode, clientEventId: `${bookingId}:start` });
+  await driver.mutation(api.dispatch.startTrip, { bookingId, secret: await rideSecret(driver, bookingId), tripCode, clientEventId: `${bookingId}:start` });
 }
 
 async function completeTrip(t: TestBackend, driver: Client, tourist: Client, bookingId: Id<"bookings">) {
   await acceptAndStart(t, driver, tourist, bookingId);
-  await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end` });
+  await driver.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(driver, bookingId), clientEventId: `${bookingId}:end` });
 }
 
 async function rideLine(t: TestBackend) {
@@ -90,7 +90,7 @@ describe("D-07 tours and overtime", () => {
     const { tourist, driver, bookingId, tour } = await tourOnTrip();
     await driver.mutation(api.tours.proposeOvertime, { bookingId, minutesPastCutoff: 60, extraStop: "Enchanted Cave" });
     await tourist.mutation(api.tours.respondOvertime, { bookingId, proposedAt: await proposedAt(tourist, bookingId), accept: false });
-    await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end` });
+    await driver.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(driver, bookingId), clientEventId: `${bookingId}:end` });
     expect((await home(driver)).today.cashFares).toBe(tour.price);
     expect((await tourist.query(api.bookings.get, { bookingId })).overtime?.status).toBe("declined");
   });
@@ -100,7 +100,7 @@ describe("D-07 tours and overtime", () => {
     await driver.mutation(api.tours.proposeOvertime, { bookingId, minutesPastCutoff: 30, extraStop: null });
     await tourist.mutation(api.tours.respondOvertime, { bookingId, proposedAt: await proposedAt(tourist, bookingId), accept: true });
     await expect(driver.mutation(api.tours.proposeOvertime, { bookingId, minutesPastCutoff: 90, extraStop: null })).rejects.toThrow(/overtime_already_confirmed/);
-    await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end` });
+    await driver.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(driver, bookingId), clientEventId: `${bookingId}:end` });
     expect((await home(driver)).today.cashFares).toBe(tour.price + pesos(150));
   });
 
@@ -208,15 +208,15 @@ describe("D-08 resorts", () => {
     const { offer } = await home(driver);
     await driver.mutation(api.dispatch.respond, { offerId: offer!.offerId, accept: true });
     const pickup = await tourist.query(api.bookings.get, { bookingId: pickupId });
-    await driver.mutation(api.dispatch.startTrip, { bookingId: pickupId, tripCode: pickup.tripCode, clientEventId: "pickup-start" });
-    await driver.mutation(api.dispatch.endTrip, { bookingId: pickupId, clientEventId: "pickup-end", cashShown: 0 });
+    await driver.mutation(api.dispatch.startTrip, { bookingId: pickupId, secret: await rideSecret(driver, pickupId), tripCode: pickup.tripCode, clientEventId: "pickup-start" });
+    await driver.mutation(api.dispatch.endTrip, { bookingId: pickupId, secret: await rideSecret(driver, pickupId), clientEventId: "pickup-end", cashShown: 0 });
 
     const statement = await owner.query(api.payouts.mine, {});
     expect(statement.owedTotal).toBe(pickup.quote.total);
     expect(statement.pendingDeductions).toMatchObject([{ amount: pickup.quote.total, pickup: true }]);
     expect(statement.totals).toMatchObject({ deductions: pickup.quote.total, pending: -pickup.quote.total, reconciles: true });
     // Ending the trip again bills nothing twice.
-    await driver.mutation(api.dispatch.endTrip, { bookingId: pickupId, clientEventId: "pickup-end-2", cashShown: 0 });
+    await driver.mutation(api.dispatch.endTrip, { bookingId: pickupId, secret: await rideSecret(driver, pickupId), clientEventId: "pickup-end-2", cashShown: 0 });
     expect((await owner.query(api.payouts.mine, {})).owedTotal).toBe(pickup.quote.total);
 
     const business = { kind: "resort" as const, id: patar._id };
@@ -767,8 +767,8 @@ describe("week-3 second review fixes", () => {
     const shown = (await tourist.query(api.bookings.get, { bookingId })).quote.fare;
     const ot = (await tourist.query(api.bookings.get, { bookingId })).overtime!;
     await tourist.mutation(api.tours.respondOvertime, { bookingId, proposedAt: ot.proposedAt, accept: true });
-    await expect(driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: shown })).rejects.toThrow(/cash_amount_changed/);
-    await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: shown + ot.amount });
+    await expect(driver.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(driver, bookingId), clientEventId: `${bookingId}:end`, cashShown: shown })).rejects.toThrow(/cash_amount_changed/);
+    await driver.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(driver, bookingId), clientEventId: `${bookingId}:end`, cashShown: shown + ot.amount });
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("completed");
   });
 

@@ -164,12 +164,12 @@ export function BookingDetailPage() {
           <section className={`${card} text-center`}>
             <p className="text-xs font-bold uppercase tracking-widest text-muted">Trip code · show this to your driver</p>
             <p className="mt-2 font-mono text-4xl font-extrabold tracking-[0.2em] text-primary">{booking.tripCode}</p>
-            {booking.status === "accepted" && booking.driver ? (
+            {(booking.status === "accepted" || booking.status === "in_progress") && booking.driver ? (
               <div className="mt-4 flex flex-col items-center gap-2">
-                <TripQr code={booking.tripCode} />
-                <p className="text-xs text-muted">Your driver scans this to start the trip.</p>
+                <TripQr code={booking.tripCode} secret={booking.qrSecret} />
+                <p className="text-xs text-muted">{booking.status === "in_progress" ? "At drop-off, let your driver scan this again to end the trip." : "Your driver scans this to start the trip, and again at drop-off."}</p>
               </div>
-            ) : null}
+            ) : booking.status === "offering" ? <p className="mt-3 text-xs text-muted">Your QR appears here once a driver accepts. The driver scans it at pickup and again at drop-off.</p> : null}
           </section>
 
           {booking.overtime?.status === "proposed" && booking.status === "in_progress" ? (

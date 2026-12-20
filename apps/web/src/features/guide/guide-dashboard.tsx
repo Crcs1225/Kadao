@@ -24,6 +24,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { CheckInScanButton } from "@/features/check-in/check-in-scanner";
+import { needsCheckInScan } from "@kadao/core";
 
 type Dashboard = NonNullable<ReturnType<typeof useQuery<typeof api.guides.dashboard>>>;
 type Booking = Dashboard["requests"][number];
@@ -193,7 +195,11 @@ function Upcoming({ upcoming, today }: { upcoming: Booking[]; today: string }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <section className={card} aria-labelledby="upcoming">
-      <h2 id="upcoming" className="mb-4 text-lg font-bold text-ink">Your tours</h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="upcoming" className="text-lg font-bold text-ink">Your tours</h2>
+        {upcoming.some((b) => b.date === today) ? <CheckInScanButton label="Scan to start a tour" /> : null}
+      </div>
+      {upcoming.some((b) => b.date === today) ? <p className="mb-3 text-sm text-muted">Scan your guests&apos; check-in QR when you meet them to start the tour, and again at the end to complete it. The scans are the proof the tour happened.</p> : null}
       {error ? <div className="mb-3"><ErrorNote>{error}</ErrorNote></div> : null}
       {upcoming.length === 0 ? (
         <p className="text-sm text-muted">Accepted tours appear here.</p>
@@ -210,7 +216,11 @@ function Upcoming({ upcoming, today }: { upcoming: Booking[]; today: string }) {
                 </span>
                 {b.feeWaiting ? <span className="block text-xs font-semibold text-warning">Waiting for the tourist to pay Kadao&apos;s fee. If they do not, the tour is cancelled and your day freed.</span> : null}
               </span>
-              {b.date <= today ? (
+              {needsCheckInScan(b.date) && !(b.checkedInAt !== null && b.date < today) ? (
+                <span className={`rounded-full px-3 py-1 text-xs font-bold ${b.checkedInAt !== null ? "bg-success-soft text-success" : "bg-primary-soft text-primary"}`}>
+                  {b.checkedInAt !== null ? "Started · scan again at the end" : b.date <= today ? "Scan the QR to start" : "Upcoming"}
+                </span>
+              ) : b.date <= today ? (
                 <Button type="button"
                   onClick={() => {
                     setError(null);

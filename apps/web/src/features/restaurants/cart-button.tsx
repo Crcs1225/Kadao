@@ -16,6 +16,8 @@ import { useCart } from "./cart";
 import { cartLines } from "./restaurant-menu";
 import { Loading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { btn } from "@/components/ui/button-styles";
+import { cn } from "@/lib/cn";
 
 /**
  * Cart icon with the number of dishes, opening the cart: change quantities, remove dishes, clear
@@ -112,7 +114,7 @@ function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { 
         <p className="flex justify-between text-base font-bold text-ink"><span>Subtotal</span><span className="tabular-nums">{pesoExact(subtotal)}</span></p>
         <p className="text-xs text-muted">Delivery fee (if any) and Kadao&apos;s booking fee are shown at checkout.</p>
         {lines.length ? (
-          <Link href={`${checkoutBase}/${r._id}`} onClick={onNavigate} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary font-bold text-white">
+          <Link href={`${checkoutBase}/${r._id}`} onClick={onNavigate} className={cn(btn.primary, "min-h-12 w-full md:min-h-12")}>
             Checkout <ArrowRight size={16} aria-hidden />
           </Link>
         ) : null}

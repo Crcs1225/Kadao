@@ -1,7 +1,7 @@
 import { pesos } from "@kadao/core";
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
+import { seededBackend, signInAs, signUpTourist, type TestBackend, finishByScan } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
@@ -149,7 +149,7 @@ describe("P2-02 guide booking", () => {
       await expect(tourist.mutation(api.guides.review, { guideBookingId: id, rating: 5, comment: "" })).rejects.toThrow(/cannot_rate/);
       await expect(lorna.mutation(api.guides.complete, { guideBookingId: id })).rejects.toThrow(/cannot_complete/);
       vi.setSystemTime(new Date(`${today()}T13:01:00+08:00`));
-      await lorna.mutation(api.guides.complete, { guideBookingId: id });
+      await finishByScan(t, lorna, "guideBookings", id);
       expect((await tourist.query(api.guides.get, { guideId: lornaId, onDate: today() }))!.freeDates).not.toContain(today());
       await expect(tourist.mutation(api.guides.request, { guideId: lornaId, date: today(), startTime: "15:00", groupSize: 2, request: hourly(1), note: "" })).rejects.toThrow(/guide_unavailable_on_date/);
       await tourist.mutation(api.guides.review, { guideBookingId: id, rating: 5, comment: "Great with the kids." });

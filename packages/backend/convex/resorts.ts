@@ -1,13 +1,13 @@
-import { customerMayCancel, dayRange, isTrusted, partnerMayCancel, quoteStayTotal, serviceFee, verificationTier } from "@kadao/core";
+import { customerMayCancel, mayFinishWithoutScan, needsCheckInScan, dayRange, isTrusted, partnerMayCancel, quoteStayTotal, serviceFee, verificationTier } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { action, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { optionalProfile, requirePermission } from "./lib/auth";
 import { refundInFull, refundSentence, releaseToBusiness } from "./lib/gateway";
-import { startDispatch, dispatchAreaFor, uniqueTripCode } from "./lib/bookingRules";
+import { startDispatch, dispatchAreaFor, uniqueTripCode, newTripSecret } from "./lib/bookingRules";
 import { canBrowseService, configToday, settingsInForce, requireOpenService } from "./lib/tenant";
 import { assertRoomCommitments, isStayDate, MAX_ROOM_UNITS, MAX_STAY_NIGHTS, PUBLIC_INVENTORY_READ_LIMIT, stayAvailability, stayQuote } from "./lib/stayInventory";
 import { DAY_MS, localDate } from "./lib/time";
@@ -394,18 +394,34 @@ export const completeStay = mutation({
     const { resort } = await ownResort(ctx);
     const stay = await ctx.db.get("resortBookings", resortBookingId);
     if (!stay || stay.resortId !== resort._id) throw new ConvexError({ code: "request_not_found" });
-    const now = Date.now();
-    if (stay.status !== "confirmed" || stay.checkOut > localDate(now)) {
-      throw new ConvexError({ code: "stay_completion_unavailable" });
-    }
-    // The admin decides an open refund request first (the deposit must still be there to give back).
-    if (await openStayRefund(ctx, stay._id)) throw new ConvexError({ code: "stay_refund_pending" });
-    if (stay.completedAt === undefined) await ctx.db.patch("resortBookings", stay._id, { completedAt: now });
-    // The stay happened: the held deposit goes to the place.
-    if (stay.chargeId) await releaseToBusiness(ctx, stay.chargeId);
+    await finishStay(ctx, stay, { byScan: false });
     return null;
   },
 });
+
+/**
+ * Completes a stay from its check-out day: the held deposit goes to the place. Kadao guests' stays (from the check-in
+ * QR's start, checkIns.ts) are completed only by the place scanning the guest's QR at check-out, after the scan at
+ * check-in; walk-in guests the place added have no QR and keep the button.
+ */
+export async function finishStay(ctx: MutationCtx, stay: Doc<"resortBookings">, { byScan, byAdmin = false }: { byScan: boolean; byAdmin?: boolean }) {
+  const now = Date.now();
+  if (stay.status !== "confirmed" || stay.checkOut > localDate(now)) {
+    throw new ConvexError({ code: "stay_completion_unavailable" });
+  }
+  // The admin decides an open refund request first (the deposit must still be there to give back).
+  if (await openStayRefund(ctx, stay._id)) throw new ConvexError({ code: "stay_refund_pending" });
+  // An admin completes a stay the place forgot to scan, after checking with the guest (checkIns.completeUnscannedStay).
+  if (stay.touristId && needsCheckInScan(stay.checkIn) && !byAdmin) {
+    if (stay.checkedInAt === undefined) throw new ConvexError({ code: "check_in_scan_required" });
+    // The check-out scan closes it; a guest who left without it (dawn departure, dead phone) must not lock the place's
+    // money, so from the day after check-out the place may close it (the arrival scan proved the stay).
+    if (!byScan && stay.completedAt === undefined && !mayFinishWithoutScan(localDate(now), stay.checkOut)) throw new ConvexError({ code: "complete_by_scan" });
+  }
+  if (stay.completedAt === undefined) await ctx.db.patch("resortBookings", stay._id, { completedAt: now });
+  // The stay happened: the held deposit goes to the place.
+  if (stay.chargeId) await releaseToBusiness(ctx, stay.chargeId);
+}
 
 /** Releases a deposit still held after check-out when the place never marked the stay completed. */
 export const settleStayDeposit = internalMutation({
@@ -507,6 +523,7 @@ export const requestPickup = mutation({
       ...fields,
       driverId: null,
       tripCode: await uniqueTripCode(ctx, resort.tenantId),
+      qrSecret: newTripSecret(),
       requestedByResortId: resort._id,
       dropoffName: resort.name,
     });

@@ -1,4 +1,4 @@
-import { answerBy, certificateValid, clockLabel, customerMayCancel, dayText, formatPesoExact, guideCertified, guideListable, GuideOptionUnavailableError, isTrusted, manilaInstant, partnerMayCancel, quoteGuide, serviceFee, validRates } from "@kadao/core";
+import { answerBy, mayFinishWithoutScan, needsCheckInScan, certificateValid, clockLabel, customerMayCancel, dayText, formatPesoExact, guideCertified, guideListable, GuideOptionUnavailableError, isTrusted, manilaInstant, partnerMayCancel, quoteGuide, serviceFee, validRates } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -48,7 +48,7 @@ async function assertPlanningDate(ctx: QueryCtx, tenantId: Id<"tenants">, date: 
 
 const firstName = (p: Doc<"profiles"> | null) => p?.name.split(" ")[0] ?? "Tourist";
 
-async function ownGuide(ctx: QueryCtx) {
+export async function ownGuide(ctx: QueryCtx) {
   const me = await requirePermission(ctx, "guide:manage_availability");
   const guide = await ctx.db.query("guides").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).unique();
   if (!guide) throw new ConvexError({ code: "not_a_guide" });
@@ -233,7 +233,8 @@ async function presentTouristBooking(ctx: QueryCtx, booking: Doc<"guideBookings"
     date: booking.date, startTime: booking.startTime, groupSize: booking.groupSize,
     request: booking.request, quote: booking.quote, note: booking.note, status: booking.status,
     itinerary: booking.itinerary ?? null, closed: booking.closed ?? null, answerBy: requestDeadline(booking), ...feeView(booking, Date.now()),
-    canCancel: customerMayCancel.guide({ status: booking.status, date: booking.date, startsAt: startInstant(booking.date, booking.startTime) }, Date.now(), localDate(Date.now())), myRating: review?.rating ?? null,
+    checkedInAt: booking.checkedInAt ?? null,
+    canCancel: booking.checkedInAt === undefined && customerMayCancel.guide({ status: booking.status, date: booking.date, startsAt: startInstant(booking.date, booking.startTime) }, Date.now(), localDate(Date.now())), myRating: review?.rating ?? null,
   };
 }
 
@@ -282,6 +283,8 @@ export const cancel = mutation({
     if (!b || b.touristId !== me._id) throw new ConvexError({ code: "booking_not_found" });
     // Once the tour has started, the guide closes it (and is paid). The rules are in core cancellation.ts.
     if (!customerMayCancel.guide({ status: b.status, date: b.date, startsAt: startInstant(b.date, b.startTime) }, Date.now(), localDate(Date.now()))) throw new ConvexError({ code: "cannot_cancel", status: b.status });
+    // The guide scanned the start: the tour is under way, even before its booked start time.
+    if (b.checkedInAt !== undefined) throw new ConvexError({ code: "cannot_cancel", status: "started" });
     if (await manualPaymentWaiting(ctx, b._id)) throw new ConvexError({ code: "manual_payment_pending" });
     const money = await settleOnCancel(ctx, b, "tourist");
     await ctx.db.patch("guideBookings", b._id, { status: "cancelled" });
@@ -328,7 +331,7 @@ export const dashboard = query({
 
     const withTourist = async (b: Doc<"guideBookings">) => ({
       _id: b._id, date: b.date, startTime: b.startTime, groupSize: b.groupSize, request: b.request, quote: b.quote, note: b.note,
-      status: b.status, itinerary: b.itinerary ?? null, answerBy: requestDeadline(b), feeWaiting: feeDue(b, Date.now()),
+      status: b.status, itinerary: b.itinerary ?? null, answerBy: requestDeadline(b), feeWaiting: feeDue(b, Date.now()), checkedInAt: b.checkedInAt ?? null,
       canCancel: partnerMayCancel.guide({ status: b.status, startsAt: startInstant(b.date, b.startTime) }, Date.now()), touristFirstName: firstName(await ctx.db.get("profiles", b.touristId)),
     });
     const requests = await ctx.db.query("guideBookings").withIndex("by_guideId_and_status_and_date", (q) =>
@@ -543,19 +546,35 @@ export const complete = mutation({
     const { guide } = await ownGuide(ctx);
     const b = await ctx.db.get("guideBookings", args.guideBookingId);
     if (!b || b.guideId !== guide._id) throw new ConvexError({ code: "request_not_found" });
-    if (b.status === "completed") return null;
-    // Full-day bookings do not have a configured duration; they can be closed the next day.
-    const ended = b.request.kind === "hourly"
-      ? startInstant(b.date, b.startTime) + b.request.hours * 3_600_000 <= Date.now()
-      : b.date < localDate(Date.now());
-    if (b.status !== "accepted" || !ended) throw new ConvexError({ code: "cannot_complete", status: b.status });
-    await ctx.db.patch("guideBookings", b._id, { status: "completed" });
-    if (b.chargeId) await releaseToBusiness(ctx, b.chargeId);
-    await ctx.db.patch("guides", guide._id, { toursServed: guide.toursServed + 1 });
-    await notifyBooking(ctx, b.tenantId, b.touristId, "Tour completed", "Thanks for touring Bolinao! You can now rate your guide.");
+    await finishTour(ctx, guide, b, { byScan: false });
     return null;
   },
 });
+
+/** Whether the tour's time is over (full-day bookings have no configured duration; they end with the day). */
+export function tourEnded(b: Doc<"guideBookings">, now = Date.now()) {
+  return b.request.kind === "hourly"
+    ? startInstant(b.date, b.startTime) + b.request.hours * 3_600_000 <= now
+    : b.date < localDate(now);
+}
+
+/**
+ * Completes a tour once its time is over (cash received). Tours from the check-in QR's start (checkIns.ts) are
+ * completed only by the guide scanning the tourist's QR again at the end, after the scan that started them.
+ */
+export async function finishTour(ctx: MutationCtx, guide: Doc<"guides">, b: Doc<"guideBookings">, { byScan }: { byScan: boolean }) {
+  if (b.status === "completed") return;
+  if (b.status !== "accepted" || !tourEnded(b)) throw new ConvexError({ code: "cannot_complete", status: b.status });
+  if (needsCheckInScan(b.date)) {
+    if (b.checkedInAt === undefined) throw new ConvexError({ code: "check_in_scan_required" });
+    // A missed end scan must not lock the guide's pay: from the day after the tour, the start scan is proof enough.
+    if (!byScan && !mayFinishWithoutScan(localDate(Date.now()), b.date)) throw new ConvexError({ code: "complete_by_scan" });
+  }
+  await ctx.db.patch("guideBookings", b._id, { status: "completed" });
+  if (b.chargeId) await releaseToBusiness(ctx, b.chargeId);
+  await ctx.db.patch("guides", guide._id, { toursServed: guide.toursServed + 1 });
+  await notifyBooking(ctx, b.tenantId, b.touristId, "Tour completed", "Thanks for touring Bolinao! You can now rate your guide.");
+}
 
 /** The guide answers a review once (shown under it on the public profile). */
 export const replyReview = mutation({

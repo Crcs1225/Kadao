@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { afterSteps, currentTrip, tripCodeCheck, tripCodeFromQr, tripQrText } from "./tripRun";
+import { afterSteps, currentTrip, tripCodeCheck, tripCodeFromQr, tripFromQr, tripQrText } from "./tripRun";
 
 const HOUR = 3_600_000;
 
@@ -41,6 +41,13 @@ describe("trip QR", () => {
   it("reads back the code it wrote", () => {
     expect(tripQrText(" bln-7k2q ")).toBe("KADAO-TRIP:BLN-7K2Q");
     expect(tripCodeFromQr(tripQrText("BLN-7K2Q"))).toBe("BLN-7K2Q");
+    // A ride QR with its hidden secret: the code and the secret come back; a wrong-length secret is not a trip QR.
+    const secret = "0123456789abcdef";
+    expect(tripQrText("bln-7k2q", secret)).toBe(`KADAO-TRIP:BLN-7K2Q:${secret}`);
+    expect(tripFromQr(tripQrText("BLN-7K2Q", secret))).toEqual({ code: "BLN-7K2Q", secret });
+    expect(tripFromQr("BLN-7K2Q")).toEqual({ code: "BLN-7K2Q", secret: null });
+    expect(tripFromQr("KADAO-TRIP:BLN-7K2Q:abc")).toBeNull();
+    expect(tripCodeFromQr(tripQrText("BLN-7K2Q", secret))).toBe("BLN-7K2Q");
     expect(tripCodeFromQr("KADAO-TRIP:BLN-7K2Q-ABC")).toBe("BLN-7K2Q-ABC");
     expect(tripCodeFromQr("kadao-trip:live-demo")).toBe("LIVE-DEMO");
   });

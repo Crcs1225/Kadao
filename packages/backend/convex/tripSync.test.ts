@@ -1,7 +1,7 @@
 import { tripCodeCheck } from "@kadao/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { seededBackend, signInAs } from "../test/helpers";
+import { seededBackend, signInAs, rideSecret } from "../test/helpers";
 import { api } from "./_generated/api";
 import { localDate } from "./lib/time";
 
@@ -34,8 +34,8 @@ async function acceptedRide() {
   return { t, driver, tourist, bookingId, tripCode, pickupAt, goTo };
 }
 type Ride = Awaited<ReturnType<typeof acceptedRide>>;
-const start = (r: Ride, at: number, tripCode = r.tripCode) => r.driver.mutation(api.tripSync.save, { step: { kind: "start", bookingId: r.bookingId, tripCode }, at });
-const end = (r: Ride, at: number, cashShown = 0) => r.driver.mutation(api.tripSync.save, { step: { kind: "end", bookingId: r.bookingId, cashShown }, at });
+const start = async (r: Ride, at: number, tripCode = r.tripCode) => r.driver.mutation(api.tripSync.save, { step: { kind: "start", bookingId: r.bookingId, tripCode, secret: await rideSecret(r.driver, r.bookingId) }, at });
+const end = async (r: Ride, at: number, cashShown = 0) => r.driver.mutation(api.tripSync.save, { step: { kind: "end", bookingId: r.bookingId, cashShown, secret: await rideSecret(r.driver, r.bookingId) }, at });
 const booking = (r: Ride) => r.t.run(async (ctx) => (await ctx.db.get("bookings", r.bookingId))!);
 const notices = (r: Ride, title: string) => r.t.run(async (ctx) => (await ctx.db.query("notifications").collect()).filter((n) => n.title === title));
 

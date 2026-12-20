@@ -35,6 +35,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Modal, type ModalHandle } from "@/components/ui/modal";
 import { DataTable, dataColumns, ownerTable, ownerTableHead } from "@/components/ui/data-table";
 import { cn } from "@/lib/cn";
+import { CheckInScanButton } from "@/features/check-in/check-in-scanner";
+import { needsCheckInScan } from "@kadao/core";
 
 export type ResortSection = "bookings" | "calendar" | "rooms" | "reviews" | "listing";
 
@@ -60,7 +62,7 @@ export function ResortConsole({ section }: { section: ResortSection }) {
   if (d === undefined) return <PageLoading />;
   return (
     <div className="mx-auto max-w-[88rem] space-y-6 sm:space-y-8">
-      <PageHeader {...HEADERS[section]} />
+      <PageHeader {...HEADERS[section]} actions={section === "bookings" ? <CheckInScanButton /> : undefined} />
       {section === "bookings" ? <BookingsPage d={d} /> : null}
       {section === "calendar" ? <ResortCalendar /> : null}
       {section === "reviews" ? <ResortReviews /> : null}
@@ -142,7 +144,7 @@ function BookingsPage({ d }: { d: Dashboard }) {
       id: "action", header: "Action",
       cell: ({ row: { original: r } }) => (
         <>
-          {r.completedAt !== null ? <span className="text-muted">—</span> : r.checkOut <= today ? <Button type="button" disabled={pending !== null} variant="outline" onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</Button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <Button type="button" disabled={pending !== null || pickup.busy !== null} variant="soft" onClick={() => void pickup.reviewPickup(r._id)}>{pickup.busy === r._id ? "Reviewing pick-up..." : "Request a pick-up"}</Button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}
+          {r.completedAt !== null ? <span className="text-muted">—</span> : r.checkOut <= today && !r.isManual && needsCheckInScan(r.checkIn) && !(r.checkedInAt !== null && r.checkOut < today) ? <span className={`text-xs font-semibold ${r.checkedInAt !== null ? "text-primary" : "text-warning"}`}>{r.checkedInAt !== null ? "Checked in · scan the guest's QR at check-out" : "Not checked in · scan the guest's QR"}</span> : r.checkedInAt !== null && r.checkOut > today ? <Pill tone="success">Checked in</Pill> : r.checkOut <= today ? <Button type="button" disabled={pending !== null} variant="outline" onClick={() => act(r._id, () => completeStay({ resortBookingId: r._id }))}>Mark completed</Button> : r.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[r.pickupStatus ?? ""] ?? r.pickupStatus}</Pill> : r.isManual ? <span className="text-xs text-muted">Manual booking</span> : r.checkIn === today ? <Button type="button" disabled={pending !== null || pickup.busy !== null} variant="soft" onClick={() => void pickup.reviewPickup(r._id)}>{pickup.busy === r._id ? "Reviewing pick-up..." : "Request a pick-up"}</Button> : <span className="text-xs text-muted">Pick-up available on check-in day</span>}
           {r.completedAt === null && r.checkIn >= today && !r.pickupBookingId ? <div className="mt-2 font-normal"><CancelWithReason label="Cancel stay" confirmLabel="Cancel this stay" note={r.depositPaid ? "The guest gets the deposit and Kadao's fee back in full." : "The dates open again."} onCancel={(reason) => cancelByPlace({ resortBookingId: r._id, reason })} /></div> : null}
         </>
       ),

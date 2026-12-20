@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
+import { seededBackend, signInAs, type TestBackend, finishByScan } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { localDate } from "./lib/time";
@@ -179,7 +179,7 @@ describe("stay deposits (P2-04)", () => {
     expect(c).toMatchObject({ status: "held", businessShare: stay.stayQuote!.deposit, kadaoFee: 1000 });
     await expect(owner.mutation(api.resorts.completeStay, { resortBookingId: stayId })).rejects.toThrow(/stay_completion_unavailable/);
     vi.useFakeTimers({ now: Date.now() + 6 * 24 * HOUR, toFake: ["Date"] });
-    await owner.mutation(api.resorts.completeStay, { resortBookingId: stayId });
+    await finishByScan(t, owner, "resortBookings", stayId);
     const released = await t.run(async (ctx) => (await ctx.db.get("gatewayCharges", c._id))!);
     expect(released.status).toBe("released");
   });

@@ -27,7 +27,8 @@ async function resort(t: T, extra: { businessEmail?: string; owned?: boolean } =
   });
 }
 
-const today = localDate(Date.now());
+/** Today in Manila, read when asked: a run can cross midnight. */
+const today = () => localDate(Date.now());
 const later = (days: number) => localDate(Date.now() + days * 86_400_000);
 const ask = (listingId: string, mobile = "09171234567") => ({
   tenantSlug: TENANT, kind: "resort" as const, listingId, name: "Ana Reyes", mobile, dateFrom: later(3), dateTo: later(5), guests: 2, message: "Room for two?", consent: true,
@@ -64,7 +65,7 @@ describe("free-listing inquiries", () => {
     const t = await seededBackend();
     const withEmail = await resort(t, { businessEmail: "hello@casa.test" });
     await t.mutation(api.listingInquiries.submit, ask(withEmail));
-    expect((await rows(t))[0]).toMatchObject({ status: "sent", sentBy: "email", day: today });
+    expect((await rows(t))[0]).toMatchObject({ status: "sent", sentBy: "email", day: today() });
     expect(await mails(t)).toEqual([expect.objectContaining({ kind: "inquiry", to: "hello@casa.test" })]);
 
     const without = await resort(t);
@@ -135,7 +136,7 @@ describe("free-listing inquiries", () => {
       for (let n = 0; n < 12; n += 1) await ctx.db.insert("listingInquiries", { ...first!, _id: undefined, _creationTime: undefined, status: "no_booking", day: "2026-01-01" } as never);
     });
     await t.mutation(api.listingInquiries.submit, ask(await resort(t), "09170000009"));
-    expect((await rows(t)).filter((i) => i.day === today && i.status === "spam")).toHaveLength(2);
+    expect((await rows(t)).filter((i) => i.day === today() && i.status === "spam")).toHaveLength(2);
   });
 
   it("deletes inquiries after 180 days", async () => {

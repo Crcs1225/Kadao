@@ -218,7 +218,8 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
             from={booking.pickup}
             to={booking.destinationName}
             code={booking.tripCode}
-            qr={booking.status === 'accepted' && booking.driver != null}
+            secret={booking.qrSecret}
+            qr={(booking.status === 'accepted' || booking.status === 'in_progress') && booking.driver != null}
             driver={booking.driver ? { name: booking.driver.name, vehicle: booking.driver.vehicleDescription, plate: booking.driver.plate } : null}
             back={
               <>

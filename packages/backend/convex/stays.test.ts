@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { seededBackend, signInAs } from "../test/helpers";
+import { seededBackend, signInAs, finishByScan } from "../test/helpers";
 import { api } from "./_generated/api";
 import { DAY_MS, localDate } from "./lib/time";
 
@@ -86,7 +86,7 @@ it("quotes a stay promotion, prevents double confirmation, and publishes a low r
   await expect(tourist.action(api.resorts.submitStayReview, review)).rejects.toThrow("stay_review_unavailable");
   await t.run((ctx) => ctx.db.patch("resortBookings", first, { checkIn: localDate(Date.now() - 2 * DAY_MS), checkOut: localDate(Date.now() - DAY_MS) }));
   await expect(tourist.action(api.resorts.submitStayReview, review)).rejects.toThrow("stay_review_unavailable");
-  await owner.mutation(api.resorts.completeStay, { resortBookingId: first });
+  await finishByScan(t, owner, "resortBookings", first);
   const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQ8QAAAAASUVORK5CYII="), (char) => char.charCodeAt(0));
   await tourist.action(api.resorts.submitStayReview, { ...review, photos: [{ bytes: png.buffer, mime: "image/png" }] });
   expect(await tourist.query(api.resorts.approvedReviews, { resortId: resort._id })).toEqual([]);

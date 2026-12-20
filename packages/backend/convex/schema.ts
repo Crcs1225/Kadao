@@ -404,6 +404,8 @@ export default defineSchema({
 
   drivers: defineTable({
     tenantId: v.id("tenants"),
+    /** Rides this driver ended without the drop-off scan (dispatch.ts): warned from the 3rd. */
+    missedDropOffScans: v.optional(v.number()),
     /** Kadao Trusted (G-08): the day its approved extra papers stop covering (lib/trust.ts). Missing = not Trusted. */
     trustedUntil: v.optional(v.string()),
     profileId: v.id("profiles"),
@@ -526,6 +528,10 @@ export default defineSchema({
     tripCodeFailures: v.optional(v.number()),
     /** No trip-code attempts are accepted until this time. */
     tripCodeLockedUntil: v.optional(v.number()),
+    /** Hidden secret in the passenger's ride QR (rides from 2026-12-21): the driver app starts and ends the ride only with it. */
+    qrSecret: v.optional(v.string()),
+    /** The driver ended the ride without scanning the passenger's QR (the passenger had left): admins are told. */
+    endedWithoutScan: v.optional(v.boolean()),
     /** Two-way ride: the return leg points at its outbound ride (two linked rides, each with its own fee). */
     returnOf: v.optional(v.id("bookings")),
     /**
@@ -624,6 +630,8 @@ export default defineSchema({
     tenantId: v.id("tenants"),
     /** Kadao Trusted (G-08): the day its approved extra papers stop covering (lib/trust.ts). Missing = not Trusted. */
     trustedUntil: v.optional(v.string()),
+    /** Kadao guests' stays the place never scanned in, which an admin completed instead (checkIns.ts). */
+    missedCheckInScans: v.optional(v.number()),
     ownerId: v.union(v.id("profiles"), v.null()),
     name: v.string(),
     description: v.string(),
@@ -712,6 +720,8 @@ export default defineSchema({
     reply: v.optional(v.string()),
     status: v.union(v.literal("requested"), v.literal("confirmed"), v.literal("declined"), v.literal("inquiry"), v.literal("cancelled")),
     completedAt: v.optional(v.number()),
+    /** When the place scanned the guest's check-in QR (checkIns.ts): the proof the guest came. */
+    checkedInAt: v.optional(v.number()),
     pickupBookingId: v.union(v.id("bookings"), v.null()),
     /** P2-04: set when the request is made (room stays): deposit + Kadao fee due online once confirmed. */
     stayQuote: v.optional(v.object({
@@ -731,6 +741,8 @@ export default defineSchema({
     .index("by_touristId_and_resortId_and_promoId", ["touristId", "resortId", "promoId"])
     .index("by_touristId_and_resortId_and_promoName_and_promoId", ["touristId", "resortId", "stayPrice.promoName", "promoId"])
     .index("by_tenantId", ["tenantId"])
+    // Stays still open and never scanned in (checkIns.unscannedStays): finished stays keep "confirmed", so they are left out by the key.
+    .index("by_tenantId_and_status_and_completedAt_and_checkedInAt_and_checkOut", ["tenantId", "status", "completedAt", "checkedInAt", "checkOut"])
     .index("by_touristId", ["touristId"]),
 
   spotPhotos: defineTable({
@@ -1120,6 +1132,8 @@ export default defineSchema({
     respondBy: v.optional(v.number()),
     declineReason: v.optional(v.string()),
     code: v.string(),
+    /** When the restaurant scanned the customer's check-in QR (checkIns.ts): the proof the customer came. */
+    checkedInAt: v.optional(v.number()),
   })
     .index("by_touristId", ["touristId"])
     .index("by_restaurantId_and_status", ["restaurantId", "status"])
@@ -1249,6 +1263,8 @@ export default defineSchema({
     payBy: v.optional(v.number()),
     chargeId: v.optional(v.id("gatewayCharges")),
     closed: v.optional(closed),
+    /** When the guide scanned the tourist's check-in QR (checkIns.ts): the tour started, with proof the tourist came. */
+    checkedInAt: v.optional(v.number()),
   })
     .index("by_guideId_and_status", ["guideId", "status"])
     .index("by_guideId_and_status_and_date", ["guideId", "status", "date"])
@@ -1259,6 +1275,27 @@ export default defineSchema({
     .index("by_touristId_and_status", ["touristId", "status"]),
 
   /** P2-02: one rating per completed guide booking; the guide may reply once. */
+  /**
+   * Check-in QR (2026-12-20): one secret token per stay, food order or guided tour, shown to the tourist as a QR. The
+   * partner scans it at arrival and again at the end; the scans are the only proof, and each moves the booking on.
+   * `bookingId` is the id in the table for `kind`.
+   */
+  checkIns: defineTable({
+    tenantId: v.id("tenants"),
+    kind: v.union(v.literal("stay"), v.literal("food"), v.literal("tour")),
+    bookingId: v.string(),
+    touristId: v.id("profiles"),
+    token: v.string(),
+    /** First scan: arrival (stay checked in, tour started, customer at the restaurant). */
+    scannedAt: v.optional(v.number()),
+    scannedBy: v.optional(v.id("profiles")),
+    /** Second scan: the booking done (stay checked out, tour finished, order handed over). */
+    finishedAt: v.optional(v.number()),
+    finishedBy: v.optional(v.id("profiles")),
+  })
+    .index("by_token", ["token"])
+    .index("by_kind_and_bookingId", ["kind", "bookingId"]),
+
   guideReviews: defineTable({
     tenantId: v.id("tenants"),
     guideId: v.id("guides"),

@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { CheckInPassButton } from "@/features/check-in/check-in-pass";
 
 type GuideBooking = NonNullable<ReturnType<typeof useQuery<typeof api.guides.myBookings>>>[number];
 
@@ -115,8 +116,9 @@ function Row({ b }: { b: GuideBooking }) {
           <Link href={`/dashboard/checkout/guide/${b._id}`} className={`${button.primary} mt-3`}>Pay {pesoExact(b.fee)} fee</Link>
         </div>
       ) : b.feePaid && b.status === "accepted" ? <p className="mt-3 text-sm text-muted">Kadao&apos;s {pesoExact(b.fee)} booking fee is paid. The tour is confirmed.</p> : null}
+      {b.status === "accepted" && !b.feeDue ? <CheckInPassButton kind="tour" bookingId={b._id} className="mt-4" /> : null}
       {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
-      {canCancel ? (
+      {canCancel && b.checkedInAt === null ? (
         <Button type="button" disabled={busy} onClick={() => act(() => cancel({ guideBookingId: b._id as Id<"guideBookings"> }))} variant="outline" size="lg" className="mt-4">
           {busy ? "Cancelling…" : b.status === "accepted" ? "Cancel tour" : "Withdraw request"}
         </Button>

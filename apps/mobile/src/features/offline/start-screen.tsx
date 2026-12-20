@@ -74,9 +74,9 @@ function TripCard({ kit, trip, now = false }: { kit: Kit; trip: KeptTrip; now?: 
         <Box className="items-center gap-1 rounded-2xl bg-cream p-3">
           <Label>{t('Trip code — show this to your driver')}</Label>
           <Text weight="extrabold" className="text-3xl tracking-widest text-primary">{trip.tripCode}</Text>
-          {trip.status === 'accepted' ? (
+          {trip.status === 'accepted' || trip.status === 'in_progress' ? (
             <Box className="mt-1 rounded-2xl bg-white p-2">
-              <TripQr code={trip.tripCode} size={168} />
+              <TripQr code={trip.tripCode} secret={trip.qrSecret ?? null} size={168} />
             </Box>
           ) : null}
         </Box>

@@ -137,6 +137,7 @@ const TABLES = {
   queues: { label: "Queues", group: "Trips", description: "Driver lines at each terminal. Changed only by check-in and dispatch." },
   resortBookings: { label: "Resort bookings", group: "Trips", description: "Stay requests and inquiries.", masked: ["message"] },
   guideBookings: { label: "Guide bookings", group: "Trips", description: "Requests for guided tours." },
+  checkIns: { label: "Check-in QR passes", group: "Trips", description: "The tourist's QR for a stay, food order or tour, and when the partner scanned it.", masked: ["token"] },
   guideDays: { label: "Guide days", group: "Trips", description: "Days guides marked available." },
   restaurants: {
     label: "Restaurants", group: "Places", description: "Restaurant listings. A new one has no owner (a free listing) and is approved on the Restaurants page.", manageAt: "/admin/restaurants", masked: ["payoutAccount"],

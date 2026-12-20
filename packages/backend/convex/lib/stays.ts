@@ -120,7 +120,7 @@ export async function presentStay(ctx: QueryCtx, b: Doc<"resortBookings">) {
     resortName: resort?.name ?? "", roomName: room?.name ?? null, nightlyRate: room?.nightlyRate ?? null,
     canCancel: customerMayCancel.stay(stayFacts(b), localDate(Date.now())),
     closed: b.closed ?? null, answerBy: b.status === "requested" && !b.manualGuest ? stayAnswerBy(b._creationTime, b.checkIn) : null,
-    guests: b.guests ?? null, completedAt: b.completedAt ?? null, stayPrice: b.stayPrice ?? null,
+    guests: b.guests ?? null, completedAt: b.completedAt ?? null, checkedInAt: b.checkedInAt ?? null, stayPrice: b.stayPrice ?? null,
     nights: b.roomId ? nights(b.checkIn, b.checkOut) : null, pickupBookingId: b.pickupBookingId,
     resortKind: resort?.stayType ?? "resort",
     stayQuote: b.stayQuote ?? null,

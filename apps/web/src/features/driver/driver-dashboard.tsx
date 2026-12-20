@@ -7,7 +7,7 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { Banknote, Check, CircleCheck, CircleX, Headphones, Slash, X, Zap, Clock, Hash, MapPin, Power, ScanLine, ShieldAlert, Signal, Star } from "lucide-react";
+import { Banknote, Check, CircleCheck, CircleX, Headphones, Slash, X, Zap, Clock, MapPin, Power, ScanLine, ShieldAlert, Signal, Star } from "lucide-react";
 import { TRIP_LABEL } from "@kadao/core";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -372,7 +372,7 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
   );
 }
 
-/** The trip being served: start with the tourist's code, end by confirming the exact cash amount. */
+/** The trip being served: start and end by scanning the passenger's QR (decided 2026-12-21), confirming the exact cash amount. */
 function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; finishOnly?: boolean; noShowWait?: number }) {
   const startTrip = useMutation(api.dispatch.startTrip);
   const endTrip = useMutation(api.dispatch.endTrip);
@@ -380,8 +380,7 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
   const cancelTrip = useMutation(api.dispatch.cancelTrip);
   const markArrived = useMutation(api.dispatch.markArrived);
   const confirm = useConfirm();
-  const [code, setCode] = useState("");
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState<"start" | "end" | null>(null);
   const [busy, setBusy] = useState<"start" | "end" | "no_show" | "cancel" | "arrived" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cash = trip.cashDue;
@@ -398,13 +397,16 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
     }
   }
 
-  function start(tripCode: string) {
+  function start(scan: { code: string; secret: string | null }) {
     void act("start", async () => {
-      const r = await startTrip({ bookingId: trip.bookingId as Id<"bookings">, tripCode, clientEventId: `${trip.bookingId}:start` });
+      const r = await startTrip({ bookingId: trip.bookingId as Id<"bookings">, tripCode: scan.code, secret: scan.secret ?? undefined, clientEventId: `${trip.bookingId}:start` });
       // A wrong code is returned (so the server can count it), not thrown.
       if (r) throw new ConvexError({ code: r.wrongTripCode.attemptsLeft > 0 ? "wrong_trip_code" : "trip_code_locked" });
-      setCode("");
     });
+  }
+
+  function end(drop: { secret?: string; passengerLeft?: boolean }) {
+    void act("end", () => endTrip({ bookingId: trip.bookingId as Id<"bookings">, clientEventId: `${trip.bookingId}:end`, cashShown: cash, ...drop }));
   }
 
   return (
@@ -447,26 +449,9 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
       {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
 
       {trip.status === "accepted" ? (
-        <form
-          className="mt-5 flex flex-wrap items-end gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            start(code);
-          }}
-        >
-          <Button type="button" className="w-full" disabled={busy !== null} size="lg" onClick={() => { setError(null); setScanning(true); }}>
-            <ScanLine size={18} aria-hidden /> {busy === "start" ? "Starting…" : "Scan trip QR"}
-          </Button>
-          <TripQrScanner open={scanning} onClose={() => setScanning(false)} onCode={(scanned) => { setScanning(false); setCode(scanned); start(scanned); }} />
-          <label className="min-w-56 flex-1">
-            <span className="mb-2 block text-xs font-bold uppercase tracking-widest text-muted">Or type the trip code</span>
-            <span className="relative block">
-              <Hash size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
-              <Input className={`min-h-11 rounded-2xl px-4 pl-10 uppercase`} placeholder="e.g. BLN-7K2Q" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
-            </span>
-          </label>
-          <Button type="submit" variant="outline" disabled={busy !== null || code.trim().length < 4} size="lg">
-            {busy === "start" ? "Starting…" : "Start trip"}
+        <div className="mt-5 flex flex-wrap items-end gap-3">
+          <Button type="button" className="w-full" disabled={busy !== null} size="lg" onClick={() => { setError(null); setScanning("start"); }}>
+            <ScanLine size={18} aria-hidden /> {busy === "start" ? "Starting…" : "Scan the passenger's QR to start"}
           </Button>
           <Button type="button" disabled={busy !== null} variant="outline" size="lg" onClick={async () => {
             if (!(await confirm({ title: "Mark the passenger as a no-show?", body: `You can do this at the pickup, ${noShowWait} minutes after the pickup time. Kadao checks your location.`, confirmLabel: "Mark no-show" }))) return;
@@ -482,16 +467,20 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
             if (!(await confirm({ title: "Give this trip back?", body: "It goes to another driver and counts as a cancel on your record.", confirmLabel: "Give the trip back", danger: true }))) return;
             void act("cancel", () => cancelTrip({ bookingId: trip.bookingId as Id<"bookings"> }));
           }}>{busy === "cancel" ? "Giving back..." : "I can't make this pickup"}</Button>
-        </form>
+        </div>
       ) : (
-        <Button type="button"
-          disabled={busy !== null}
-          onClick={() => void act("end", () => endTrip({ bookingId: trip.bookingId as Id<"bookings">, clientEventId: `${trip.bookingId}:end`, cashShown: cash }))}
-          size="lg" className="mt-5 w-full"
- >
-          {busy === "end" ? "Ending…" : cash > 0 ? `End trip · ${pesoExact(cash)} received` : "End trip"}
-        </Button>
+        <div className="mt-5 grid gap-2">
+          <Button type="button" disabled={busy !== null} size="lg" className="w-full" onClick={() => { setError(null); setScanning("end"); }}>
+            <ScanLine size={18} aria-hidden /> {busy === "end" ? "Ending…" : cash > 0 ? `Scan QR to end · ${pesoExact(cash)} received` : "Scan the passenger's QR to end"}
+          </Button>
+          <Button type="button" variant="outline" disabled={busy !== null} onClick={async () => {
+            if (!(await confirm({ title: "Passenger already left?", body: "End the trip without the drop-off scan only if the passenger has gone. Kadao is told and it counts on your record.", confirmLabel: "End without scan" }))) return;
+            end({ passengerLeft: true });
+          }}>Passenger already left</Button>
+        </div>
       )}
+      <TripQrScanner open={scanning !== null} title={scanning === "end" ? "Scan at drop-off" : "Scan the trip QR"} onClose={() => setScanning(null)}
+        onCode={(scan) => { const step = scanning; setScanning(null); if (step === "start") start(scan); else end({ secret: scan.secret ?? undefined }); }} />
     </section>
   );
 }

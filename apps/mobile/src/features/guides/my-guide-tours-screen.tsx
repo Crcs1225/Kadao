@@ -11,6 +11,7 @@ import { Box } from '@/components/ui/gluestack';
 import { Badge, Button, Card, Chip, EmptyState, ErrorText, Header, Input, Loading, Screen, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { clockLabel, whenLabel } from '@/lib/time';
+import { CheckInPassButton } from '@/features/check-in/check-in-pass';
 
 type Booking = FunctionReturnType<typeof api.guides.touristHistory>['page'][number];
 type Filter = 'all' | Booking['status'];
@@ -83,7 +84,8 @@ function TourCard({ b }: { b: Booking }) {
           <Button title={`Pay ${pesoExact(b.fee)} fee`} onPress={() => router.push(`/tourist/guides/checkout/${b._id}`)} />
         </Box>
       ) : b.feePaid && b.status === 'accepted' ? <Text className="text-sm text-muted">{`Kadao's ${pesoExact(b.fee)} booking fee is paid. The tour is confirmed.`}</Text> : null}
-      {canCancel ? <Button title={b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request'} variant="outline" loading={busy} onPress={() => money.confirm({
+      {b.status === 'accepted' && !b.feeDue ? <CheckInPassButton kind="tour" bookingId={b._id} /> : null}
+      {canCancel && b.checkedInAt === null ? <Button title={b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request'} variant="outline" loading={busy} onPress={() => money.confirm({
         title: b.status === 'accepted' ? 'Cancel this guided tour?' : 'Withdraw this request?',
         message: 'If you paid the booking fee, Kadao applies the cancellation policy. Any eligible refund goes back to how you paid.',
         confirmLabel: b.status === 'accepted' ? 'Cancel tour' : 'Withdraw request',

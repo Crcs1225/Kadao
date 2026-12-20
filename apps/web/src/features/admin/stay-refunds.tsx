@@ -1,6 +1,6 @@
 "use client";
 
-import { countOf, dayRange } from "@kadao/core";
+import { countOf, dayRange, MISSED_SCAN_WARNING } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
 import { fareCentavos } from "./money-input";
-import { manilaDateTime, pesoExact } from "@/lib/format";
+import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
 import { ADMIN_PADDING } from "./admin-table";
@@ -23,7 +23,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { DataTable, dataColumns } from "@/components/ui/data-table";
 import { cn } from "@/lib/cn";
 
-type Status = "requested" | "approved" | "rejected";
+type Status = "requested" | "approved" | "rejected" | "unscanned";
 type Row = FunctionReturnType<typeof api.stayRefunds.queue>[number];
 const col = dataColumns<Row>();
 const METHOD = { gcash: "GCash", maya: "Maya", card: "Card" } as const;
@@ -35,7 +35,7 @@ const METHOD = { gcash: "GCash", maya: "Maya", card: "Card" } as const;
 export function StayRefunds() {
   const [status, setStatus] = useState<Status>("requested");
   const waiting = useQuery(api.stayRefunds.queue, status === "requested" ? { status } : "skip");
-  const decided = usePaginatedQuery(api.stayRefunds.decidedPage, status === "requested" ? "skip" : { status }, { initialNumItems: 20 });
+  const decided = usePaginatedQuery(api.stayRefunds.decidedPage, status === "approved" || status === "rejected" ? { status } : "skip", { initialNumItems: 20 });
   const rows = status === "requested" ? waiting : decided.status === "LoadingFirstPage" ? undefined : decided.results;
   const [answer, setAnswer] = useState<{ r: Row; approve: boolean } | null>(null);
   const columns = useMemo(() => col.columns([
@@ -55,6 +55,7 @@ export function StayRefunds() {
         <>
           <p className="font-semibold text-ink">{r.place.name}</p>
           {r.stay ? <p className="text-xs text-muted">{dayRange(r.stay.checkIn, r.stay.checkOut)}{r.stay.guests ? ` · ${countOf(r.stay.guests, "guest")}` : ""}</p> : null}
+          {r.stay?.checkedInAt ? <p className="mt-1"><Pill tone="warning">Checked in {manilaDateTime(r.stay.checkedInAt)}</Pill></p> : null}
           {r.place.phone ? <a href={`tel:${r.place.phone.replace(/\s/g, "")}`} className="text-xs font-semibold text-primary hover:underline">Call the place</a> : <p className="text-xs text-muted">No phone for the place</p>}
         </>
       ),
@@ -88,12 +89,13 @@ export function StayRefunds() {
   return (
     <>
       <Choices value={String(status)} className="flex flex-wrap items-center gap-2 px-5 pt-5 sm:px-8">
-        {(["requested", "approved", "rejected"] as const).map((s) => (
+        {(["requested", "approved", "rejected", "unscanned"] as const).map((s) => (
           <Choice key={s} value={String(s)} onClick={() => setStatus(s)}>
-            {{ requested: "Waiting for a decision", approved: "Approved", rejected: "Rejected" }[s]}
+            {{ requested: "Waiting for a decision", approved: "Approved", rejected: "Rejected", unscanned: "Never scanned in" }[s]}
           </Choice>
         ))}
       </Choices>
+      {status === "unscanned" ? <UnscannedStays /> : <>
       <p className="px-5 pt-3 text-sm text-muted sm:px-8">Call the guest and the place before deciding. Approving sends the whole payment back to how the guest paid and cancels the stay.</p>
       <DataTable label="Stay refund requests" data={rows} columns={columns} getRowId={(r) => r._id}
         complete={status === "requested" || decided.status === "Exhausted"} className={cn("min-w-[60rem]", ADMIN_PADDING)}
@@ -101,6 +103,7 @@ export function StayRefunds() {
         empty={status === "requested" ? "No refund requests waiting." : "Nothing here yet."} />
       {status !== "requested" ? <AdminLoadMore status={decided.status} loadMore={decided.loadMore} label="decided requests" /> : null}
       {answer ? <DecideDialog r={answer.r} approve={answer.approve} onClose={() => setAnswer(null)} /> : null}
+      </>}
     </>
   );
 }
@@ -126,6 +129,7 @@ function DecideDialog({ r, approve, onClose }: { r: Row; approve: boolean; onClo
   return (
     <AdminDialog title={approve ? `Refund ${r.guest.name}` : "Reject the refund request"} pending={pending} onClose={onClose}>
       <div className="space-y-4">
+        {approve && r.stay?.checkedInAt ? <Alert>{r.place.name} scanned this guest in on {manilaDateTime(r.stay.checkedInAt)}, so the stay happened. Refund only if the guest shows a real problem (photos, messages).</Alert> : null}
         {approve ? (
           <RadioGroup value={part ? "part" : "full"} onValueChange={(next) => setPart(next === "part")} aria-label="How much goes back" className="gap-2">
             <label className="flex items-start gap-3 text-sm text-ink">
@@ -156,6 +160,81 @@ function DecideDialog({ r, approve, onClose }: { r: Row; approve: boolean; onClo
           <Button type="button" variant={approve ? "default" : "destructive"} disabled={pending || note.trim().length < 3 || !amountOk || (part && !amountText)} onClick={() => void submit()}>
             {pending ? "Saving…" : approve ? (part && amount ? `Refund ${pesoExact(amount)}` : "Approve refund") : "Reject"}
           </Button>
+        </div>
+      </div>
+    </AdminDialog>
+  );
+}
+
+type Unscanned = FunctionReturnType<typeof api.checkIns.unscannedQueue>[number];
+const ucol = dataColumns<Unscanned>();
+
+/**
+ * Kadao guests' stays that ended but were never scanned in (decided 2026-12-20): the place forgot, or the guest never
+ * came. Ask the guest; if they stayed (or do not answer within about 3 days), complete it so the place is paid. If
+ * they never came, they ask for the deposit back from their stay page.
+ */
+function UnscannedStays() {
+  const [today] = useState(() => manilaToday());
+  const rows = useQuery(api.checkIns.unscannedQueue, { today });
+  const [completing, setCompleting] = useState<Unscanned | null>(null);
+  const columns = useMemo(() => ucol.columns([
+    ucol.accessor((r) => r.guest.name, {
+      id: "guest", header: "Guest",
+      cell: ({ row: { original: r } }) => (
+        <>
+          <p className="font-semibold text-ink">{r.guest.name}</p>
+          {r.guest.phone ? <a href={`tel:${r.guest.phone.replace(/\s/g, "")}`} className="text-xs font-semibold text-primary hover:underline">Call the guest</a> : <p className="text-xs text-muted">No phone</p>}
+        </>
+      ),
+    }),
+    ucol.accessor((r) => r.checkOut, {
+      id: "stay", header: "Stay",
+      cell: ({ row: { original: r } }) => (
+        <>
+          <p className="font-semibold text-ink">{r.place.name}</p>
+          <p className="text-xs text-muted">{dayRange(r.checkIn, r.checkOut)}{r.guests ? ` · ${countOf(r.guests, "guest")}` : ""}</p>
+          {r.place.missedScans > 0 ? <p className="mt-1"><Pill tone="warning">{countOf(r.place.missedScans, "missed scan")} before</Pill></p> : null}
+        </>
+      ),
+    }),
+    ucol.accessor((r) => r.deposit ?? undefined, {
+      id: "deposit", header: "Held deposit", sortUndefined: "last", meta: { align: "right", className: "tabular-nums" },
+      cell: ({ row: { original: r } }) => r.deposit !== null ? pesoExact(r.deposit) : "—",
+    }),
+    ucol.display({
+      id: "action", header: "Decision", meta: { align: "right" },
+      cell: ({ row: { original: r } }) => <Button type="button" onClick={() => setCompleting(r)}>Guest stayed: complete</Button>,
+    }),
+  ]), []);
+  return (
+    <>
+      <p className="px-5 pt-3 text-sm text-muted sm:px-8">These stays ended but the place never scanned the guest in, so the place is not paid. Ask the guest if they stayed. If yes, or no answer after about 3 days, complete it. If they never came, tell them to ask for the deposit back from their stay page.</p>
+      <DataTable label="Stays never scanned in" data={rows} columns={columns} getRowId={(r) => r._id} complete
+        className={cn("min-w-[48rem]", ADMIN_PADDING)} rowClassName={() => "align-top"} loadingText="Loading stays…" empty="Every stay that ended was scanned in." />
+      {completing ? <CompleteDialog r={completing} onClose={() => setCompleting(null)} /> : null}
+    </>
+  );
+}
+
+function CompleteDialog({ r, onClose }: { r: Unscanned; onClose: () => void }) {
+  const complete = useMutation(api.checkIns.completeUnscannedStay);
+  const { error, pending, run } = useAction();
+  const [note, setNote] = useState("");
+  const submit = async () => {
+    if (await run(() => complete({ resortBookingId: r._id, note }))) onClose();
+  };
+  return (
+    <AdminDialog title={`Complete the stay at ${r.place.name}`} pending={pending} onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-sm text-muted">The held deposit{r.deposit !== null ? ` of ${pesoExact(r.deposit)}` : ""} goes to the place, which is reminded to scan every guest (and warned after {MISSED_SCAN_WARNING} missed scans). The guest can then review the stay.</p>
+        {error ? <Alert>{error}</Alert> : null}
+        <label className="block text-sm font-semibold">How you checked
+          <Textarea className="mt-1 h-24 py-2" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} autoFocus placeholder="e.g. Guest confirmed by phone they stayed both nights." />
+        </label>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Back</Button>
+          <Button type="button" disabled={pending || note.trim().length < 3} onClick={() => void submit()}>{pending ? "Saving…" : "Complete stay"}</Button>
         </div>
       </div>
     </AdminDialog>

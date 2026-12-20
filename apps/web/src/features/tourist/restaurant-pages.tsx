@@ -36,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CheckInPassButton } from "@/features/check-in/check-in-pass";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.get>;
 type Method = RestaurantDetail["methods"][number];
@@ -392,6 +393,7 @@ export function RestaurantOrderDetailPage() {
         ) : null}
         {o.status === "requested" && o.respondBy ? <p className="text-sm text-muted">The restaurant answers by {manilaDateTime(o.respondBy)}; if not, you get a full refund.</p> : null}
         {error ? <ErrorNote>{error}</ErrorNote> : null}
+        {["requested", "confirmed", "preparing", "cooking", "ready"].includes(o.status) && o.fulfillment !== "delivery" ? <CheckInPassButton kind="food" bookingId={o._id} /> : null}
         {o.status === "pending_payment" ? <Link href={`/dashboard/checkout/restaurant/${o._id}`} className={button.primary}>Pay now</Link> : null}
         {canCancel ? (
           confirming ? (

@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  BookOpen,
   Building2,
   Car,
   ChevronRight,
@@ -30,19 +31,16 @@ export function LandingPage() {
   return (
     <>
       <Hero />
-      <section id="fares" className="bg-cream px-4 py-10 sm:px-6" aria-labelledby="fare-heading">
-        <div className="mx-auto max-w-4xl">
-          <h2 id="fare-heading" className="mb-4 text-2xl font-extrabold tracking-tight text-ink">Check a ride price</h2>
-          <FareCheck />
-        </div>
-      </section>
-      <section className="bg-cream px-4 pb-10 sm:px-6">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 rounded-3xl border border-line bg-white p-6">
-          <div>
-            <h2 className="text-xl font-extrabold">Bolinao Weekend Guide</h2>
-            <p className="text-sm text-muted">A free two-day itinerary with a sample budget.</p>
+      <section id="fares" className="bg-cream px-4 py-14 sm:px-6 sm:py-20" aria-labelledby="fare-heading">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-6 max-w-2xl sm:mb-8">
+            <h2 id="fare-heading" className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">How much is my ride?</h2>
+            <p className="mt-2 text-muted">Pick a stop and see Kadao&apos;s set price before you book.</p>
           </div>
-          <Link href="/weekend-guide" className="font-semibold text-primary underline">Get the guide</Link>
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <FareCheck />
+            <WeekendGuideCard />
+          </div>
         </div>
       </section>
       <RecommendedByKadao tint="bg-cream" />
@@ -71,22 +69,37 @@ function Hero() {
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-24 sm:px-8 sm:pt-32 lg:min-h-[min(48rem,100svh)] lg:grid-cols-[minmax(0,36rem)_1fr] lg:gap-6 lg:pb-24 lg:pt-36">
         <div className="max-w-xl">
           <Badge className="mb-4 gap-2 bg-pink/80 px-3 py-1.5 font-extrabold tracking-wide sm:text-sm">
-            <span className="size-2 rounded-full bg-primary" aria-hidden /> Starting in Bolinao, Pangasinan
+            <span className="size-2 rounded-full bg-primary" aria-hidden /> Now live in Bolinao, Pangasinan
           </Badge>
           <h1 id="hero-title" className="text-[clamp(2.6rem,5.25vw,5.35rem)] font-extrabold leading-[0.98] tracking-[-0.065em]">
             Plan less.<br /><span className="text-primary">Travel more.</span>
           </h1>
           <p className="mt-5 max-w-md text-base font-medium leading-relaxed text-ink/80 sm:mt-6 sm:text-lg">
-            Book local rides, stays, meals and guided experiences in one place. Spend more of your trip exploring.
+            Rides at a set price, resorts you can check, food ready when you arrive and local guides: your whole Bolinao trip in one app.
           </p>
           <HeroServices />
           <Link href="/discover" className={cn(btn.primary, "mt-7 inline-flex min-h-12 items-center gap-2 px-5 py-3 shadow-cta transition-colors sm:px-6 sm:text-base md:min-h-12")}>
-            <Navigation size={18} aria-hidden /> Explore with Kadao <ChevronRight size={18} aria-hidden />
+            <Navigation size={18} aria-hidden /> Plan my Bolinao trip <ChevronRight size={18} aria-hidden />
           </Link>
         </div>
         <PhotoGallery photos={HERO_PHOTOS} className="pb-10 sm:pb-14" />
       </div>
     </section>
+  );
+}
+
+function WeekendGuideCard() {
+  return (
+    <Link href="/weekend-guide" className="group relative isolate flex min-h-72 flex-col justify-end overflow-hidden rounded-section p-6 text-white shadow-[0_24px_60px_-30px_rgb(17_24_39/0.5)]">
+      <Image src="/landing/bolinao-coast.webp" alt="" fill sizes="(min-width: 1024px) 400px, 100vw" className="-z-20 object-cover transition-transform duration-500 group-hover:scale-105" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_15%,rgb(17_24_39/0.82)_100%)]" />
+      <Badge className="mb-auto w-fit gap-1.5 bg-pink px-3 py-1 font-extrabold text-on-pink"><BookOpen size={14} aria-hidden /> Free guide</Badge>
+      <h3 className="mt-16 text-2xl font-extrabold tracking-tight">Bolinao Weekend Guide</h3>
+      <p className="mt-1 text-sm text-white/85">A two-day itinerary with a sample budget.</p>
+      <span className={cn(btn.outline, "mt-4 w-fit border-white px-4 group-hover:bg-cream md:min-h-11")}>
+        Get the guide <ChevronRight size={16} aria-hidden />
+      </span>
+    </Link>
   );
 }
 

@@ -42,6 +42,7 @@ import { clockLabel } from '@/lib/time';
 import { OrderClaim } from './order-claim';
 import { OrderProgressArt } from './order-progress-art';
 import { METHOD_LABEL } from './restaurants-screen';
+import { CheckInPassButton } from '@/features/check-in/check-in-pass';
 
 const STATUS: Record<string, string> = {
   pending_payment: 'Waiting for payment',
@@ -180,6 +181,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
           ) : null}
         </SectionCard>
 
+        {['requested', 'confirmed', 'preparing', 'cooking', 'ready'].includes(o.status) && o.fulfillment !== 'delivery' ? <CheckInPassButton kind="food" bookingId={orderId} /> : null}
         {o.payment ? <ReceiptButton kind="order" transactionId={orderId} /> : null}
         {o.status !== 'pending_payment' ? <ChatButton thread={{ kind: 'order', id: orderId }} label="Message the restaurant" /> : null}
         {!payButton && error ? <InfoNote tone="error">{error}</InfoNote> : null}
