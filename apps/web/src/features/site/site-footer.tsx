@@ -26,6 +26,7 @@ export function SiteFooter() {
                   </Link>
                 </li>
               ))}
+              <li><Link href="/weekend-guide" className="text-muted transition-colors hover:text-primary">Bolinao Weekend Guide</Link></li>
             </ul>
           </nav>
           <nav aria-label="For partners">

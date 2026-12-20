@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BOOKING_SERVICES, CANCELLATION } from "@kadao/core";
+import { AnalyticsSettings } from "./analytics-settings";
 
 /**
  * Public legal pages. Plain-language drafts that describe how Kadao works today; the operator's
@@ -141,7 +142,8 @@ export function PrivacyPage() {
           <li><strong>Messages:</strong> what you write in a booking chat with your driver, resort or restaurant, and whom you block there.</li>
           <li><strong>Inquiries to a free listing:</strong> your name, mobile number, dates, guests and message. With your consent we pass them to that resort or restaurant. They are deleted after 180 days.</li>
           <li><strong>Asking to work with Kadao:</strong> your name, mobile number, email, business name and message, used only to contact you. Deleted 90 days after we close the request.</li>
-          <li><strong>Visits from shared links:</strong> which post, QR code or shared link a visit to a listing came from, with a random id and nothing about who you are. Deleted after 180 days.</li>
+          <li><strong>Optional visit analytics:</strong> if you allow it, we count listing views, contact taps and shared-link visits using a random browser ID and the referring site or campaign tags. Visit records are deleted after 180 days. Weekend Guide link clicks are kept as daily totals for about a month.</li>
+          <li><strong>Bolinao Weekend Guide:</strong> we use the email you provide to send the guide. If you allow analytics, we also record the referring site or campaign tags with your request. We keep your request for 30 days after we send the guide. If you separately confirm email updates, we keep your subscription for up to 12 months. The email preferences link lets you remove your address.</li>
           <li><strong>Check against bots:</strong> when you sign in or send a form, Cloudflare Turnstile may look at technical details of your browser or phone, such as its IP address, to tell people from bots. Kadao receives only whether the check passed.</li>
           <li><strong>&quot;Notify me&quot; for a service that is coming soon:</strong> your email. We send a link to confirm it, then one email when the service opens, and then delete it. Unconfirmed addresses are deleted after 7 days, and every address after 12 months. A link in each email removes it at once.</li>
           <li><strong>Phone alerts:</strong> if you allow notifications in the app, a push token for your phone, so we can send your booking updates. It is removed when you sign out.</li>
@@ -203,10 +205,10 @@ export function DeleteAccountHelpPage() {
 
 export function CookiesPage() {
   return (
-    <LegalPage title="Cookies and storage" intro="Kadao uses only what it needs to work. We do not use advertising cookies or share your visits with ad networks." sections={[
+    <LegalPage title="Cookies and storage" intro="Kadao uses browser storage for sign-in, site features and optional visit analytics." sections={[
       { id: "needed", title: "Needed to work", body: <ul><li><strong>Sign-in cookies</strong> keep you signed in securely. Without them you cannot use your account.</li><li><strong>Cloudflare Turnstile</strong> may run when you sign in or send a form, to keep bots out. It may keep a short-lived cookie or similar storage for that check. It is not used for ads.</li></ul> },
-      { id: "device", title: "Stored on your device", body: <ul><li><strong>Your restaurant cart</strong> is kept in this browser so it survives signing in. Clearing site data empties it.</li><li><strong>Visit counting</strong>: a random id and where your visit came from (for example a Facebook post or a Google search) are kept in this browser for up to 30 days. When you open a resort or restaurant page or tap its contact links, Kadao counts it with that source, so we can show businesses how many guests found them here. It holds nothing about who you are and is never used for ads.</li><li>The app may also remember small choices, such as a selected tab.</li></ul> },
-      { id: "control", title: "Your choices", body: <p>You can clear cookies and site data in your browser settings at any time. Blocking sign-in cookies signs you out.</p> },
+      { id: "device", title: "Stored on your device", body: <ul><li><strong>Restaurant cart:</strong> the cart is kept in this browser so it survives signing in. Clearing site data empties it.</li><li><strong>Optional analytics:</strong> if you allow it, Kadao uses a random browser ID, the referring site or campaign tags, and markers that prevent duplicate counts. The ID and attribution expire after 30 days. We use the data to count listing views, contact taps, and guide clicks. We may attach the attribution to a guide request you submit.</li><li><strong>Analytics preference:</strong> we remember your choice in this browser until you change it or clear site data.</li></ul> },
+      { id: "control", title: "Your choices", body: <><p>Declining analytics stops optional tracking and clears its data from this browser. You can also clear cookies and site data in your browser settings. Blocking sign-in cookies signs you out.</p><AnalyticsSettings /></> },
     ]} />
   );
 }

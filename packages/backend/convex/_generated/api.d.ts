@@ -115,6 +115,7 @@ import type * as sales from "../sales.js";
 import type * as seed from "../seed.js";
 import type * as seo from "../seo.js";
 import type * as serviceWaitlist from "../serviceWaitlist.js";
+import type * as weekendGuide from "../weekendGuide.js";
 import type * as shares from "../shares.js";
 import type * as traffic from "../traffic.js";
 import type * as trust from "../trust.js";
@@ -242,6 +243,7 @@ declare const fullApi: ApiFromModules<{
   seed: typeof seed;
   seo: typeof seo;
   serviceWaitlist: typeof serviceWaitlist;
+  weekendGuide: typeof weekendGuide;
   shares: typeof shares;
   traffic: typeof traffic;
   trust: typeof trust;

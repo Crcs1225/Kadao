@@ -135,7 +135,7 @@ export const tours = query({
   },
 });
 
-/** Resorts ranked by verification tier, then rating. Only verified resorts can be booked online. */
+/** Resorts ranked by verification tier, then rating, within each page. */
 export const resortDirectory = query({
   args: { ...tenantArgs, paginationOpts: paginationOptsValidator },
   handler: async (ctx, { tenantSlug, onDate, paginationOpts }) => {
@@ -151,14 +151,50 @@ export const resortDirectory = query({
   },
 });
 
+export const resortDirectoryIndex = query({
+  args: { ...tenantArgs, paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { tenantSlug, onDate, paginationOpts }) => {
+    const tenant = await tenantBySlug(ctx, tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "stays"))) return { page: [], isDone: true, continueCursor: "" };
+    const result = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenant._id))
+      .paginate({ ...paginationOpts, numItems: Math.min(100, paginationOpts.numItems), maximumRowsRead: 150, maximumBytesRead: 1024 * 1024 });
+    const kmFromTown = await townDistance(ctx, tenant);
+    const bookingsOpen = enabledServices(tenant).stays && (await operationsVersionInForce(ctx, tenant._id, onDate)) !== null;
+    const page = await Promise.all(result.page.map(async (resort) => ({
+      _id: resort._id, name: resort.name, description: resort.description, kmFromTown: kmFromTown(resort.location),
+      bookable: bookingsOpen && await resortOwnerCanBook(ctx, resort),
+    })));
+    return { ...result, page };
+  },
+});
+
+export const resortDirectoryCards = query({
+  args: { ...tenantArgs, resortIds: v.array(v.id("resorts")) },
+  handler: async (ctx, { tenantSlug, onDate, resortIds }) => {
+    if (resortIds.length > 20) throw new ConvexError({ code: "invalid_details" });
+    const tenant = await tenantBySlug(ctx, tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "stays"))) return [];
+    const bookingsOpen = enabledServices(tenant).stays && (await operationsVersionInForce(ctx, tenant._id, onDate)) !== null;
+    const kmFromTown = await townDistance(ctx, tenant);
+    const docs = await Promise.all(resortIds.map((id) => ctx.db.get("resorts", id)));
+    return await Promise.all(docs.filter((resort): resort is Doc<"resorts"> => resort?.tenantId === tenant._id).map(async (resort) => ({
+      ...await presentResort(ctx, resort, onDate), kmFromTown: kmFromTown(resort.location), bookingsOpen,
+    })));
+  },
+});
+
+async function resortOwnerCanBook(ctx: QueryCtx, resort: Doc<"resorts">) {
+  const owner = resort.ownerId ? await ctx.db.get("profiles", resort.ownerId) : null;
+  return owner !== null && owner.tenantId === resort.tenantId && !owner.suspended && owner.roles.includes("resort");
+}
+
 async function presentResort(ctx: QueryCtx, resort: Doc<"resorts">, onDate: string) {
   const tier = verificationTier(resort.permit, onDate);
-  const owner = resort.ownerId ? await ctx.db.get("profiles", resort.ownerId) : null;
   return {
     _id: resort._id, name: resort.name, description: resort.description, rating: resort.rating, tier,
     // The badge is about today, whatever dates the tourist is browsing (the same as on the resort's own page).
     trusted: verificationTier(resort.permit, localDate(Date.now())) === "verified" && isTrusted(true, resort.trustedUntil, localDate(Date.now())),
-    canBookOnline: owner !== null && owner.tenantId === resort.tenantId && !owner.suspended && owner.roles.includes("resort"),
+    canBookOnline: await resortOwnerCanBook(ctx, resort),
     location: resort.location ?? null,
     stayType: resort.stayType ?? "resort", demoMedia: resort.demoMedia ?? null,
     cover: resort.gallery?.[0] ? await ctx.storage.getUrl(resort.gallery[0]) : null,
@@ -176,6 +212,43 @@ export const resorts = query({
       .take(30);
     const kmFromTown = await townDistance(ctx, tenant);
     return rankResorts(await Promise.all(docs.map(async (resort) => ({ ...await presentResort(ctx, resort, args.onDate), kmFromTown: kmFromTown(resort.location) }))));
+  },
+});
+
+const defaultBolinaoStays = [
+  ["casa carolina", /\bcasa carolina\b/],
+  ["golden sands", /\bgolden sands\b/],
+  ["of bolinao", /\btreasure[sd]? of bolinao\b/],
+  ["g resort", /\bg resort\b/],
+] as const;
+
+export async function pinnedStays(ctx: QueryCtx, tenant: Doc<"tenants">) {
+  if (tenant.featuredStayIds !== undefined) {
+    const stays = await Promise.all(tenant.featuredStayIds.map((id) => ctx.db.get("resorts", id)));
+    return stays.filter((stay): stay is Doc<"resorts"> => stay?.tenantId === tenant._id);
+  }
+  if (tenant.slug !== "bolinao") return [];
+  const matches = await Promise.all(defaultBolinaoStays.map(async ([search, pattern]) => {
+    const candidates = await ctx.db.query("resorts").withSearchIndex("search_name", (q) =>
+      q.search("name", search).eq("tenantId", tenant._id)).take(30);
+    return candidates.find((stay) => pattern.test(stay.name.toLowerCase().replace(/[^a-z0-9]+/g, " ")));
+  }));
+  return matches.filter((stay): stay is Doc<"resorts"> => stay !== undefined);
+}
+
+export const featuredStays = query({
+  args: { tenantSlug: v.string() },
+  handler: async (ctx, { tenantSlug }) => {
+    const tenant = await tenantBySlug(ctx, tenantSlug);
+    if (!(await canBrowseService(ctx, tenant, "stays"))) return [];
+    const stays = await pinnedStays(ctx, tenant);
+    return await Promise.all(stays.map(async (stay) => ({
+      _id: stay._id,
+      name: stay.name,
+      stayType: stay.stayType ?? "resort",
+      demoMedia: stay.demoMedia ?? null,
+      cover: stay.gallery?.[0] ? await ctx.storage.getUrl(stay.gallery[0]) : null,
+    })));
   },
 });
 

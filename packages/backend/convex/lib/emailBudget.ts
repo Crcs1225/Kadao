@@ -100,11 +100,12 @@ async function bump(ctx: MutationCtx, key: string, kind: EmailKind, limit: numbe
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Kadao's plain email layout: a title, paragraphs and an optional button link. */
-export function emailBody(subject: string, paragraphs: readonly string[], link?: { label: string; url: string }) {
-  const text = `${paragraphs.join("\n\n")}${link ? `\n\n${link.label}: ${link.url}` : ""}\n\nKadao`;
+export function emailBody(subject: string, paragraphs: readonly string[], link?: { label: string; url: string }, preferences?: { label: string; url: string }) {
+  const textLinks = [link, preferences].flatMap((item) => item ? [`${item.label}: ${item.url}`] : []);
+  const text = [...paragraphs, ...textLinks, "Kadao"].join("\n\n");
   const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#1f2937;max-width:520px">
 <h1 style="font-size:20px">${escapeHtml(subject)}</h1>${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}
-${link ? `<p><a href="${escapeHtml(link.url)}" style="display:inline-block;background:#3a86ff;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold">${escapeHtml(link.label)}</a></p>` : ""}<p style="color:#6b7280;font-size:13px">Kadao</p></div>`;
+${link ? `<p><a href="${escapeHtml(link.url)}" style="display:inline-block;background:#3a86ff;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:bold">${escapeHtml(link.label)}</a></p>` : ""}${preferences ? `<p><a href="${escapeHtml(preferences.url)}">${escapeHtml(preferences.label)}</a></p>` : ""}<p style="color:#6b7280;font-size:13px">Kadao</p></div>`;
   return { text, html };
 }
 

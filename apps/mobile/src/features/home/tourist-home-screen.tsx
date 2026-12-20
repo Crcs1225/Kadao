@@ -3,7 +3,7 @@ import { colors, gradients } from '@kadao/ui';
 import { useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, type Href } from 'expo-router';
+import { router, useIsFocused, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import {
   ArrowRight,
@@ -20,14 +20,15 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useMemo } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useRef, type ComponentRef, type ReactNode } from 'react';
+import { AppState, useWindowDimensions, type ScrollView } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
   LinearTransition,
   useAnimatedScrollHandler,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -41,6 +42,7 @@ import { RecommendedByKadao } from '@/features/trust/recommended';
 import { Stories } from '@/features/home/stories';
 import { WeatherCard } from '@/features/home/weather-card';
 import { CartButton } from '@/features/restaurants/cart-button';
+import { StayPlaceholder } from '@/features/resorts/stay-placeholder';
 import {
   Badge,
   BadgeText,
@@ -54,11 +56,12 @@ import {
 } from '@/components/ui/gluestack';
 import { greeting } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { spotPhoto } from '@/lib/photos';
+import { spotPhoto, stayCover } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 import { useTripPlan } from '@/lib/trip-plan';
 
 type Spot = NonNullable<ReturnType<typeof useQuery<typeof api.catalog.spots>>>[number];
+type FeaturedStay = NonNullable<ReturnType<typeof useQuery<typeof api.catalog.featuredStays>>>[number];
 
 type Service = 'stays' | 'restaurants' | 'rides' | 'tours' | 'guides';
 
@@ -94,6 +97,7 @@ export function TouristHomeScreen() {
   // Open even before rides can be booked: the trip can be saved for a reminder (2026-12-16).
   const rides = on('rides');
   const spots = useQuery(api.catalog.spots, { tenantSlug });
+  const stays = useQuery(api.catalog.featuredStays, on('stays') ? { tenantSlug } : 'skip');
   const bookings = useQuery(api.myBookings.list, { type: 'all', today: onDate });
   const activeRide = bookings?.rows.find((row) => row.phase === 'active' && (row.type === 'ride' || row.type === 'tour'));
   const next = activeRide ?? bookings?.rows.find((b) => b.phase === 'active') ?? bookings?.rows.find((b) => b.phase === 'upcoming');
@@ -224,7 +228,15 @@ export function TouristHomeScreen() {
           ) : featured.length ? (
             <MotionView entering={enterStep(3)} className="mt-7">
               <SectionHeader title={t('Featured spots')} />
-              <SpotCarousel spots={featured} />
+              <HomeCarousel items={featured} renderCard={(spot) => <SpotCard spot={spot} />} />
+            </MotionView>
+          ) : null}
+
+          {stays?.length ? (
+            <MotionView entering={enterStep(3)} className="mt-7">
+              <SectionHeader title={t('Featured stays')} action={t('See all')} onAction={() => router.push('/tourist/resorts')} />
+              <HomeCarousel key={stays.map((stay) => stay._id).join(',')} items={stays} autoAdvance
+                renderCard={(stay) => <FeaturedStayCard stay={stay} />} />
             </MotionView>
           ) : null}
 
@@ -326,38 +338,71 @@ function PlaceRow({ spot, index }: { spot: Spot; index: number }) {
   );
 }
 
-/** Swipeable spot cards that snap, tilt and dip as they leave the centre (kitchen-sink showcase 1). */
-function SpotCarousel({ spots }: { spots: Spot[] }) {
+/** Swipeable cards that snap, tilt and dip as they leave the centre. */
+function HomeCarousel<Item extends { _id: string }>({ items, autoAdvance = false, renderCard }: {
+  items: Item[];
+  autoAdvance?: boolean;
+  renderCard: (item: Item) => ReactNode;
+}) {
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(Math.round(width * 0.72), 320);
   const gap = 16;
+  const step = cardWidth + gap;
   const side = (width - cardWidth) / 2;
+  const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
+  const page = useRef(0);
+  const touching = useRef(false);
+  const lastInteraction = useRef(0);
+  const focused = useIsFocused();
+  const reduceMotion = useReducedMotion();
   const scrollX = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollX.value = e.contentOffset.x;
   });
+  useEffect(() => {
+    if (!autoAdvance || !focused || reduceMotion || items.length < 2) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState !== 'active' || touching.current || Date.now() - lastInteraction.current < 5000) return;
+      page.current = (page.current + 1) % items.length;
+      scrollView.current?.scrollTo({ x: page.current * step, animated: true });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [autoAdvance, focused, reduceMotion, items.length, step]);
 
   return (
     <Box>
       <Animated.ScrollView
+        ref={scrollView}
         horizontal
         showsHorizontalScrollIndicator={false}
-        snapToInterval={cardWidth + gap}
+        snapToInterval={step}
         decelerationRate="fast"
         onScroll={onScroll}
+        onTouchStart={() => { touching.current = true; }}
+        onTouchEnd={() => { touching.current = false; lastInteraction.current = Date.now(); }}
+        onTouchCancel={() => { touching.current = false; lastInteraction.current = Date.now(); }}
+        onScrollEndDrag={(event) => {
+          page.current = Math.max(0, Math.min(items.length - 1, Math.round(event.nativeEvent.contentOffset.x / step)));
+          lastInteraction.current = Date.now();
+        }}
+        onMomentumScrollEnd={(event) => {
+          page.current = Math.max(0, Math.min(items.length - 1, Math.round(event.nativeEvent.contentOffset.x / step)));
+        }}
         scrollEventThrottle={16}
         contentContainerStyle={{
           paddingHorizontal: side,
           gap,
           paddingVertical: 12,
         }}>
-        {spots.map((spot, index) => (
-          <SpotCard key={spot._id} spot={spot} index={index} width={cardWidth} step={cardWidth + gap} scrollX={scrollX} />
+        {items.map((item, index) => (
+          <CarouselCard key={item._id} index={index} width={cardWidth} step={step} scrollX={scrollX}>
+            {renderCard(item)}
+          </CarouselCard>
         ))}
       </Animated.ScrollView>
       <HStack className="justify-center gap-1.5">
-        {spots.map((spot, index) => (
-          <PageDot key={spot._id} index={index} step={cardWidth + gap} scrollX={scrollX} />
+        {items.map((item, index) => (
+          <PageDot key={item._id} index={index} step={step} scrollX={scrollX} />
         ))}
       </HStack>
     </Box>
@@ -373,8 +418,9 @@ function PageDot({ index, step, scrollX }: { index: number; step: number; scroll
   return <Animated.View style={[{ height: 6, borderRadius: 3, backgroundColor: colors.primary }, style]} />;
 }
 
-function SpotCard({ spot, index, width, step, scrollX }: { spot: Spot; index: number; width: number; step: number; scrollX: SharedValue<number> }) {
-  const t = useT();
+function CarouselCard({ children, index, width, step, scrollX }: {
+  children: ReactNode; index: number; width: number; step: number; scrollX: SharedValue<number>;
+}) {
   const style = useAnimatedStyle(() => {
     const range = [(index - 1) * step, index * step, (index + 1) * step];
     return {
@@ -390,40 +436,63 @@ function SpotCard({ spot, index, width, step, scrollX }: { spot: Spot; index: nu
     };
   });
 
+  return <Animated.View style={[{ width }, style]}>{children}</Animated.View>;
+}
+
+function SpotCard({ spot }: { spot: Spot }) {
+  const t = useT();
   return (
-    <Animated.View style={[{ width }, style]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('View details for {place}', { place: spot.name })}
-        onPress={() => openSpot(spot.slug)}
-        className="h-[320px] overflow-hidden rounded-card-lg border-4 border-white bg-white shadow-soft data-[active=true]:opacity-90">
-        <Image source={{ uri: spotPhoto(spot.photoKey) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={200} />
-        <Box className="absolute right-3 top-3">
-          <RatingPill value={spot.rating} glass />
-        </Box>
-        <LinearGradient
-          colors={[...gradients.photoCaption]}
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            padding: 16,
-            paddingTop: 48,
-          }}>
-          <Text weight="extrabold" numberOfLines={1} className="text-lg text-white">
-            {spot.name}
-          </Text>
-          <Text numberOfLines={2} className="mt-0.5 text-xs text-white/80">
-            {spot.tagline}
-          </Text>
-          <Badge className="mt-3 bg-white">
-            <BadgeText>{t('View details')}</BadgeText>
-            <ArrowRight size={12} color={colors.primary} />
-          </Badge>
-        </LinearGradient>
-      </Pressable>
-    </Animated.View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('View details for {place}', { place: spot.name })}
+      onPress={() => openSpot(spot.slug)}
+      className="h-[320px] overflow-hidden rounded-card-lg border-4 border-white bg-white shadow-soft data-[active=true]:opacity-90">
+      <Image source={{ uri: spotPhoto(spot.photoKey) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={200} />
+      <Box className="absolute right-3 top-3">
+        <RatingPill value={spot.rating} glass />
+      </Box>
+      <LinearGradient
+        colors={[...gradients.photoCaption]}
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          padding: 16,
+          paddingTop: 48,
+        }}>
+        <Text weight="extrabold" numberOfLines={1} className="text-lg text-white">
+          {spot.name}
+        </Text>
+        <Text numberOfLines={2} className="mt-0.5 text-xs text-white/80">
+          {spot.tagline}
+        </Text>
+        <Badge className="mt-3 bg-white">
+          <BadgeText>{t('View details')}</BadgeText>
+          <ArrowRight size={12} color={colors.primary} />
+        </Badge>
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
+function FeaturedStayCard({ stay }: { stay: FeaturedStay }) {
+  const t = useT();
+  const photo = stayCover(stay.cover, stay.demoMedia);
+  return (
+    <Pressable accessibilityRole="button"
+      accessibilityLabel={t('View details for {place}', { place: stay.name })}
+      onPress={() => router.push({ pathname: '/tourist/resorts/[resortId]', params: { resortId: stay._id } })}
+      className="overflow-hidden rounded-card-lg border-4 border-white bg-white shadow-soft data-[active=true]:opacity-90">
+      <Box className="h-48 overflow-hidden">
+        {photo ? <Image source={photo} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={200} />
+          : <StayPlaceholder stayType={stay.stayType} name={stay.name} iconSize={36} />}
+      </Box>
+      <HStack className="min-h-16 items-center gap-2 px-4 py-2">
+        <Text weight="extrabold" numberOfLines={2} className="min-w-0 flex-1 text-base">{stay.name}</Text>
+        <GIcon as={ChevronRight} size="sm" className="text-primary" />
+      </HStack>
+    </Pressable>
   );
 }
 

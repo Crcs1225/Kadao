@@ -3,20 +3,22 @@
 import { api } from "@kadao/backend/api";
 import { leadSource, NOT_A_SOURCE, SHARE_SOURCE, type ContactChannel, type LeadListingKind, type LeadSource } from "@kadao/core";
 import { useMutation } from "convex/react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 import { manilaToday } from "@/lib/format";
 import { TENANT } from "@/lib/tenant";
 
 /**
  * Free-listing leads (decided 2026-12-13): where a visit came from (UTM tags or the referring site),
- * kept for 30 days in this browser with an anonymous random id, and sent with each listing view or
- * contact tap. Nothing personal is stored.
+ * After opt-in, attribution and a random browser identifier expire after 30 days.
  */
 
 const VISITOR_KEY = "kadao_visitor";
 const SOURCE_KEY = "kadao_source";
 const SOURCE_DAYS = 30;
+const TTL = SOURCE_DAYS * 86_400_000;
+const CONSENT = "kadao_analytics_v1";
+const CHANGE = "kadao-analytics-change";
 
 function storage(): Storage | null {
   try {
@@ -26,16 +28,63 @@ function storage(): Storage | null {
   }
 }
 
+function choice() {
+  const value = storage()?.getItem(CONSENT);
+  return value === "allow" || value === "decline" ? value : null;
+}
+
+function clearAttribution(store: Storage) {
+  for (const key of Object.keys(store)) {
+    if (key === VISITOR_KEY || key === SOURCE_KEY || key.startsWith("kadao_seen:") || key.startsWith("kadao_shared:")) {
+      store.removeItem(key);
+    }
+  }
+}
+
+export function setAnalyticsChoice(value: "allow" | "decline") {
+  const store = storage();
+  if (!store) return;
+  if (value === "decline") clearAttribution(store);
+  store.setItem(CONSENT, value);
+  if (value === "allow") {
+    captureSource();
+    visitorId();
+  }
+  window.dispatchEvent(new Event(CHANGE));
+}
+
+function subscribe(listener: () => void) {
+  window.addEventListener(CHANGE, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(CHANGE, listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+export function useAnalyticsChoice() {
+  return useSyncExternalStore(subscribe, choice, () => null);
+}
+
 function visitorId(): string | null {
   const store = storage();
-  if (!store) return null;
-  let id = store.getItem(VISITOR_KEY);
-  if (!id || !/^[a-z0-9]{16,40}$/.test(id)) {
-    const bytes = crypto.getRandomValues(new Uint8Array(12));
-    id = Array.from(bytes, (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 24);
-    store.setItem(VISITOR_KEY, id);
-  }
+  if (!store || choice() !== "allow") return null;
+  const [existing, expires] = (store.getItem(VISITOR_KEY) ?? "").split(":");
+  if (existing && /^[a-z0-9]{16,40}$/.test(existing) && Number(expires) > Date.now()) return existing;
+  const id = crypto.randomUUID().replaceAll("-", "");
+  store.setItem(VISITOR_KEY, `${id}:${Date.now() + TTL}`);
   return id;
+}
+
+export function guideClickKey(destination: string) {
+  const visitor = visitorId();
+  if (!visitor) return null;
+  const store = storage();
+  const key = `kadao_seen:guide:${destination}`;
+  const mark = `${visitor}:${manilaToday()}`;
+  if (!store || store.getItem(key) === mark) return null;
+  store.setItem(key, mark);
+  return () => { if (store.getItem(key) === mark) store.removeItem(key); };
 }
 
 /**
@@ -43,9 +92,9 @@ function visitorId(): string | null {
  * when nothing is saved, and sign-in or payment pages never count, so returning from them keeps the
  * post or search that brought the tourist.
  */
-export function captureSource() {
+function captureSource() {
   const store = storage();
-  if (!store) return;
+  if (!store || choice() !== "allow") return;
   const params = new URLSearchParams(window.location.search);
   const tagged = params.has("utm_source");
   let referrer = document.referrer || null;
@@ -61,18 +110,40 @@ export function captureSource() {
 }
 
 export function currentSource(): LeadSource | null {
+  if (choice() !== "allow") return null;
   try {
     const saved = JSON.parse(storage()?.getItem(SOURCE_KEY) ?? "null") as (LeadSource & { at: number }) | null;
-    if (!saved || typeof saved.source !== "string" || Date.now() - saved.at > SOURCE_DAYS * 86_400_000) return null;
+    if (!saved || typeof saved.source !== "string" || !Number.isFinite(saved.at)) return null;
+    if (Date.now() - saved.at >= TTL) {
+      storage()?.removeItem(SOURCE_KEY);
+      return null;
+    }
     return { source: saved.source, medium: saved.medium, campaign: saved.campaign };
   } catch {
     return null;
   }
 }
 
+export function guideAttribution(): LeadSource | undefined {
+  if (choice() !== "allow") return undefined;
+  captureSource();
+  return currentSource() ?? { source: "direct", medium: "none", campaign: null };
+}
+
 /** Runs once per page load from the root layout. */
 export function SourceCapture() {
-  useEffect(() => { captureSource(); }, []);
+  useEffect(() => {
+    const store = storage();
+    if (!store) return;
+    if (choice() !== "allow") {
+      clearAttribution(store);
+      return;
+    }
+    const [, expires] = (store.getItem(VISITOR_KEY) ?? "").split(":");
+    if (!(Number(expires) > Date.now())) clearAttribution(store);
+    captureSource();
+    visitorId();
+  }, []);
   return null;
 }
 
@@ -103,14 +174,16 @@ export function useTrackLead() {
  */
 export function useListingView(kind: LeadListingKind, listingId: string | undefined) {
   const track = useTrackLead();
+  const analytics = useAnalyticsChoice();
   useEffect(() => {
-    if (!listingId) return;
+    if (!listingId || analytics !== "allow") return;
+    captureSource();
     const store = storage();
     const key = `kadao_seen:${listingId}`;
     const mark = `${manilaToday()}|${currentSource()?.source ?? "direct"}`;
     if (store?.getItem(key) === mark) return;
-    void track({ kind, listingId, event: "view" }).then((ok) => { if (ok) store?.setItem(key, mark); });
-  }, [kind, listingId, track]);
+    void track({ kind, listingId, event: "view" }).then((ok) => { if (ok && choice() === "allow") store?.setItem(key, mark); });
+  }, [kind, listingId, track, analytics]);
 }
 
 /**
@@ -119,8 +192,9 @@ export function useListingView(kind: LeadListingKind, listingId: string | undefi
  */
 export function useShareVisit(kind: "resort" | "restaurant" | "guide", listingId: string | undefined) {
   const visit = useMutation(api.shares.visit);
+  const analytics = useAnalyticsChoice();
   useEffect(() => {
-    if (!listingId) return;
+    if (!listingId || analytics !== "allow") return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("utm_source") !== SHARE_SOURCE) return;
     const visitor = visitorId();
@@ -133,6 +207,6 @@ export function useShareVisit(kind: "resort" | "restaurant" | "guide", listingId
       tenantSlug: TENANT, kind, listingId, visitor,
       ...(params.get("ref") ? { ref: params.get("ref")!.slice(0, 20) } : {}),
       ...(params.get("utm_medium") ? { medium: params.get("utm_medium")!.slice(0, 20) } : {}),
-    }).then(() => store?.setItem(key, mark), () => undefined);
-  }, [kind, listingId, visit]);
+    }).then(() => { if (choice() === "allow") store?.setItem(key, mark); }, () => undefined);
+  }, [kind, listingId, visit, analytics]);
 }

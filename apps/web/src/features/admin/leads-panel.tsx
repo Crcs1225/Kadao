@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Choice, Choices } from "@/components/ui/choices";
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { Textarea } from "@/components/ui/textarea";
-import { manilaDateTime } from "@/lib/format";
+import { manilaDateTime, manilaToday } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
@@ -46,6 +46,7 @@ export function LeadsPanel() {
     <div className="space-y-5">
       <p className="max-w-3xl text-sm text-muted">Only tourists sign up themselves. Drivers, boat operators, guides and businesses send the request form on the Partners page or in the app. Call or text them, then invite them by email or make their account.</p>
       <WaitingCounts />
+      <WeekendGuideMetrics />
       <Choices value={tab} aria-label="Show requests" className="flex flex-wrap gap-2">
         {TABS.map((t) => <Choice key={t.id} value={t.id} onClick={() => setTab(t.id)}>{t.label}</Choice>)}
       </Choices>
@@ -56,6 +57,26 @@ export function LeadsPanel() {
       <AdminLoadMore status={status} loadMore={loadMore} label="requests" />
       {open ? <UpdateDialog {...open} superAdmin={superAdmin} onClose={() => setOpen(null)} /> : null}
     </div>
+  );
+}
+
+function WeekendGuideMetrics() {
+  const since = new Date(Date.parse(manilaToday()) - 29 * 86_400_000).toISOString().slice(0, 10);
+  const metrics = useQuery(api.weekendGuide.metrics, { since });
+  return (
+    <section className="space-y-3 rounded-3xl border border-line bg-white p-5">
+      <h2 className="font-bold">Bolinao Weekend Guide · Last 30 days</h2>
+      {metrics ? <>
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+          <div><dt>Guide requests</dt><dd className="font-bold">{metrics.leads}</dd></div>
+          <div><dt>Confirmed updates</dt><dd className="font-bold">{metrics.confirmed}</dd></div>
+          {metrics.clicks.map(({ destination, count }) => <div key={destination}><dt className="capitalize">{destination} clicks</dt><dd className="font-bold">{count}</dd></div>)}
+        </dl>
+        {metrics.sources.length ? <ul className="space-y-1 border-t border-line pt-3 text-sm text-muted">
+          {metrics.sources.map(({ label, count }) => <li key={label}>{label} · {count}</li>)}
+        </ul> : null}
+      </> : <p className="text-sm text-muted">Loading guide totals…</p>}
+    </section>
   );
 }
 

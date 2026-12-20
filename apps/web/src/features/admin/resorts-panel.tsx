@@ -3,7 +3,7 @@
 import { dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
-import { useMutation, usePaginatedQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -37,10 +37,30 @@ export function ResortsPanel() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.adminPartners.resortPage,
     { onDate: manilaToday(), ...(ownership === "all" ? {} : { ownership }) }, { initialNumItems: 10 });
   const [permitFor, setPermitFor] = useState<{ id: Id<"resorts">; name: string; permit: Permit } | null>(null);
+  const featured = useQuery(api.adminPartners.featuredStays, {});
+  const setStayPinned = useMutation(api.adminPartners.setStayPinned);
+  const { error: pinError, pending: pinPending, run: runPin } = useAction();
+  const updatePin = (resortId: Id<"resorts">, pinned: boolean) =>
+    void runPin(() => setStayPinned({ resortId, pinned }));
 
   return (
     <div className="space-y-5">
       <PermitQueue />
+      <Section variant="admin" title="Featured stays">
+        <p className="text-sm text-muted">Pin a listing from its actions menu to feature it on the mobile home screen.</p>
+        {pinError ? <Alert>{pinError}</Alert> : null}
+        {featured === undefined ? <PageLoading /> : featured.length ? (
+          <ol className="mt-3 divide-y divide-line">
+            {featured.map((stay) => (
+              <li key={stay._id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span>{stay.name}</span>
+                <Button variant="outline" disabled={pinPending} aria-label={`Unpin ${stay.name}`}
+                  onClick={() => updatePin(stay._id, false)}>Unpin</Button>
+              </li>
+            ))}
+          </ol>
+        ) : <p className="mt-3 text-sm text-muted">No featured stays.</p>}
+      </Section>
       <Section variant="admin" title="Stay listings" action={<AddListingButton kind="resort" />}>
         <p className="text-sm text-muted">
           The tier follows the permit: on file and valid is Verified (the blue badge, ranked first), in process or expired is Permit pending, none is Unverified. Guests can book online in every tier.
@@ -74,6 +94,8 @@ export function ResortsPanel() {
                   <ListingActions kind="resort" id={r._id} name={r.name} owner={r.owner}
                     fields={{ name: r.name, stayType: r.stayType, ...r.details }}
                     items={[
+                      ...(featured && featured.length < 8 && !pinPending && !featured.some((stay) => stay._id === r._id)
+                        ? [{ label: "Pin to mobile home", onSelect: () => updatePin(r._id, true) }] : []),
                       { label: "Set permit", onSelect: () => setPermitFor({ id: r._id, name: r.name, permit: r.permit }) },
                       { label: "Public page", href: `/resorts/${r._id}` },
                     ]} />
