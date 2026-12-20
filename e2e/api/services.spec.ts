@@ -71,19 +71,29 @@ test.describe("restaurants (tourist + restaurant owner)", () => {
 test.describe("guides (tourist + guide)", () => {
   test("request a guide, the guide sees it and declines", async () => {
     const [tourist, guide] = await Promise.all([signIn("tourist"), signIn("guide01")]);
-    const guides = await tourist.query(api.guides.list, { tenantSlug: TENANT, onDate: manilaDate() });
-    const lorna = guides.find((g) => g.name === "Lorna Castro") ?? guides[0];
-    test.skip(!lorna, "No guides listed on staging");
-    const date = manilaDate(5);
-    const guideBookingId = await tourist.mutation(api.guides.request, { guideId: lorna!._id, date, startTime: "09:00", groupSize: 2, request: { kind: "hourly", hours: 2, photoAddOn: false }, note: "Automated staging test" });
+    const onDate = manilaDate();
+    const demo = await guide.query(api.guides.dashboard, { onDate });
+    if (!demo?.listed) throw new Error("The staging guide01 account needs an approved, visible guide.");
+    const listing = await tourist.query(api.guides.get, { guideId: demo.guideId, onDate });
+    const freeDate = listing?.freeDates.find((date) => date > onDate);
+    const fixtureDate = demo.calendar.find((day) => day.date >= manilaDate(3) && day.state === "off")?.date;
+    const date = freeDate ?? fixtureDate;
+    if (!date) throw new Error("The staging guide has no future date available for the test.");
+    const openedDate = !freeDate;
+    if (openedDate) await guide.mutation(api.guides.setDay, { date, available: true });
     try {
-      const dashboard = await guide.query(api.guides.dashboard, { onDate: manilaDate() });
-      expect(dashboard?.requests.some((r) => r._id === guideBookingId)).toBe(true);
-      await guide.mutation(api.guides.respond, { guideBookingId, accept: false });
-      const mineNow = await tourist.query(api.guides.myBookings, {});
-      expect(mineNow.find((b) => b._id === guideBookingId)).toMatchObject({ status: "declined" });
+      const guideBookingId = await tourist.mutation(api.guides.request, { guideId: demo.guideId, date, startTime: "09:00", groupSize: 2, request: { kind: "hourly", hours: 2, photoAddOn: false }, note: "Automated staging test" });
+      try {
+        const dashboard = await guide.query(api.guides.dashboard, { onDate });
+        expect(dashboard?.requests.some((r) => r._id === guideBookingId)).toBe(true);
+        await guide.mutation(api.guides.respond, { guideBookingId, accept: false });
+        const mineNow = await tourist.query(api.guides.myBookings, {});
+        expect(mineNow.find((b) => b._id === guideBookingId)).toMatchObject({ status: "declined" });
+      } finally {
+        await tourist.mutation(api.guides.cancel, { guideBookingId }).catch(() => undefined);
+      }
     } finally {
-      await tourist.mutation(api.guides.cancel, { guideBookingId }).catch(() => undefined);
+      if (openedDate) await guide.mutation(api.guides.setDay, { date, available: false });
     }
   });
 });
