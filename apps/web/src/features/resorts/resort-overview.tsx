@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageLoading } from "@/components/ui/loading";
 import { DashboardColumns, DashboardHeading, DashboardMetric, dashboardCard } from "@/components/ui/dashboard";
-import { btn, Pill, TableScroll } from "@/components/ui/console-ui";
+import { btn, Pill } from "@/components/ui/console-ui";
 import { ListCard, SetupChecklist, TakingsCard } from "@/features/business/overview-ui";
 import { ShareListingCard } from "@/features/business/share-listing-card";
 import { VerificationChecklist } from "@/features/business/verification-checklist";
@@ -19,14 +19,40 @@ import { TrustPapersCard } from "@/features/business/trust-papers-card";
 import { TIER_PILL } from "@/features/resorts/tier-pill";
 import { manilaToday, pesoExact } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DataTable, dataColumns, ownerTable, ownerTableHead } from "@/components/ui/data-table";
+import { cn } from "@/lib/cn";
+import type { FunctionReturnType } from "convex/server";
 
 const SETUP_LINKS = { permit: "/resort/listing", photos: "/resort/listing", rooms: "/resort/rooms", location: "/resort/listing", deposit: "/resort/listing" };
 const shortDate = (date: string) => new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
 /** The resort dashboard's first page: who needs an answer, who arrives, rooms filled tonight and online takings. */
+type RecentStay = NonNullable<FunctionReturnType<typeof api.businessDashboard.resort>>["stays"][number];
+const recentCol = dataColumns<RecentStay>();
+const RECENT_COLUMNS = recentCol.columns([
+  recentCol.accessor("guest", {
+    header: "Guest",
+    cell: ({ row: { original: stay } }) => <div className="flex items-center gap-3"><Avatar aria-hidden className="size-9 shrink-0"><AvatarFallback className="bg-primary-soft text-xs font-bold text-primary">{stay.guest.trim().charAt(0).toUpperCase()}</AvatarFallback></Avatar><span className="font-semibold text-ink">{stay.guest}</span></div>,
+  }),
+  recentCol.accessor("checkIn", { header: "Stay dates", meta: { className: "whitespace-nowrap text-muted" }, cell: ({ row: { original: stay } }) => `${shortDate(stay.checkIn)} – ${shortDate(stay.checkOut)}` }),
+  recentCol.accessor((stay) => stay.room ?? "Room", { id: "room", header: "Room", meta: { className: "text-ink" } }),
+  recentCol.accessor((stay) => stay.amount ?? undefined, { id: "total", header: "Total", sortUndefined: "last", meta: { className: "whitespace-nowrap font-bold text-ink" }, cell: ({ row: { original: stay } }) => stay.amount !== null ? pesoExact(stay.amount) : "—" }),
+  recentCol.accessor("status", { header: "Status", cell: ({ getValue }) => <Pill tone={getValue() === "Requested" ? "warning" : getValue() === "Completed" ? "neutral" : "success"}>{getValue()}</Pill> }),
+  recentCol.display({
+    id: "actions", header: () => <span className="sr-only">Actions</span>,
+    cell: ({ row: { original: stay } }) => (
+      <DropdownMenu>
+        <DropdownMenuTrigger aria-label={`Actions for ${stay.guest}'s booking`} className="grid size-10 place-items-center rounded-xl text-muted hover:bg-slate-100"><MoreVertical size={18} aria-hidden /></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuItem asChild><Link href={`/resort/bookings#booking-${stay.id}`} className="font-semibold">Manage booking</Link></DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ),
+  }),
+]);
+
 export function ResortOverview() {
   const [bookingStatus, setBookingStatus] = useState("all");
   const today = manilaToday();
@@ -127,33 +153,8 @@ export function ResortOverview() {
                 </SelectContent>
               </Select><Button type="button" onClick={downloadRecentBookings} variant="outline">Download report</Button></div>
             </div>
-            <TableScroll label="Recent bookings">
-              <Table className="w-full min-w-[640px] text-left text-sm">
-                <TableHeader className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted">
-                  <TableRow><TableHead className="px-3 py-3">Guest</TableHead><TableHead className="px-3 py-3">Stay dates</TableHead><TableHead className="px-3 py-3">Room</TableHead><TableHead className="px-3 py-3">Total</TableHead><TableHead className="px-3 py-3">Status</TableHead><TableHead className="px-3 py-3"><span className="sr-only">Actions</span></TableHead></TableRow>
-                </TableHeader>
-                <TableBody className="divide-y divide-line">
-                  {visibleStays.map((stay) => (
-                    <TableRow key={stay.id}>
-                      <TableCell className="px-3 py-4"><div className="flex items-center gap-3"><Avatar aria-hidden className="size-9 shrink-0"><AvatarFallback className="bg-primary-soft text-xs font-bold text-primary">{stay.guest.trim().charAt(0).toUpperCase()}</AvatarFallback></Avatar><span className="font-semibold text-ink">{stay.guest}</span></div></TableCell>
-                      <TableCell className="whitespace-nowrap px-3 py-4 text-muted">{shortDate(stay.checkIn)} – {shortDate(stay.checkOut)}</TableCell>
-                      <TableCell className="px-3 py-4 text-ink">{stay.room ?? "Room"}</TableCell>
-                      <TableCell className="whitespace-nowrap px-3 py-4 font-bold text-ink">{stay.amount !== null ? pesoExact(stay.amount) : "—"}</TableCell>
-                      <TableCell className="px-3 py-4"><Pill tone={stay.status === "Requested" ? "warning" : stay.status === "Completed" ? "neutral" : "success"}>{stay.status}</Pill></TableCell>
-                      <TableCell className="px-3 py-4">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger aria-label={`Actions for ${stay.guest}'s booking`} className="grid size-10 place-items-center rounded-xl text-muted hover:bg-slate-100"><MoreVertical size={18} aria-hidden /></DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuItem asChild><Link href={`/resort/bookings#booking-${stay.id}`} className="font-semibold">Manage booking</Link></DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableScroll>
-            {visibleStays.length === 0 && <p className="py-5 text-sm text-muted">No recent bookings match this status.</p>}
+            <DataTable label="Recent bookings" data={visibleStays} columns={RECENT_COLUMNS} getRowId={(stay) => stay.id} empty="No recent bookings match this status."
+              className={cn(ownerTable, "min-w-[640px]")} headClassName={ownerTableHead} bodyClassName="divide-y divide-line" />
             <p className="mt-3 text-xs text-muted">The report includes the recent bookings shown here.</p>
             <Link href="/resort/bookings" className="mt-4 inline-flex text-sm font-bold text-primary hover:underline">View all bookings</Link>
           </section>

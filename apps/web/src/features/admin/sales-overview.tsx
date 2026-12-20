@@ -8,10 +8,11 @@ import Link from "next/link";
 import { DashboardMetric } from "@/components/ui/dashboard";
 import { manilaToday, peso } from "@/lib/format";
 
-import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { BarChart, ChartCard, count, DonutChart, SalesTrend } from "./analytics-charts";
 import { Loading } from "@/components/ui/loading";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import { useMemo } from "react";
+import type { FunctionReturnType } from "convex/server";
 
 export type SalesRange = 1 | 7 | 30 | 90;
 export const SALES_RANGES: { days: SalesRange; label: string }[] = [
@@ -27,6 +28,21 @@ const rangeText = (days: SalesRange) => (days === 1 ? "Today (Manila)" : `Last $
  * Sales totals for bookings made in the range. `compact` (Analytics page) shows the headline
  * numbers and the trend; the Sales page adds the breakdowns.
  */
+type ByKind = FunctionReturnType<typeof api.sales.summary>["totals"]["byKind"];
+type KindRow = { kind: "ride" | "tour" } & ByKind["ride"];
+const kindCol = dataColumns<KindRow>();
+const KIND_COLUMNS = kindCol.columns([
+  kindCol.accessor((r) => r.kind === "ride" ? "Rides" : "Tours", { id: "type", header: "Type", meta: { rowHeader: true, className: "font-semibold" } }),
+  kindCol.accessor("bookings", { header: "Paid", meta: { align: "right" }, cell: ({ getValue }) => count.format(getValue()) }),
+  kindCol.accessor("netFees", { header: "Net fees", meta: { align: "right" }, cell: ({ getValue }) => peso(getValue()) }),
+  kindCol.accessor("platformRevenue", { header: "Revenue", meta: { align: "right" }, cell: ({ getValue }) => peso(getValue()) }),
+]);
+
+function SalesByKind({ byKind }: { byKind: ByKind }) {
+  const rows = useMemo<KindRow[]>(() => [{ kind: "ride", ...byKind.ride }, { kind: "tour", ...byKind.tour }], [byKind]);
+  return <DataTable label="Sales by booking type" data={rows} columns={KIND_COLUMNS} getRowId={(r) => r.kind} empty="No sales." className="tabular-nums [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3" />;
+}
+
 export function SalesOverview({ days, compact = false }: { days: SalesRange; compact?: boolean }) {
   const data = useQuery(api.sales.summary, { days, onDate: manilaToday() });
   if (data === undefined) return <Loading label="Loading sales…" />;
@@ -83,26 +99,7 @@ export function SalesOverview({ days, compact = false }: { days: SalesRange; com
             ]} />
           </ChartCard>
           <ChartCard title="Rides and tours" hint="Net fees and Kadao revenue by booking type.">
-            <AdminTable label="Sales by booking type" className="tabular-nums">
-              <TableHeader className={adminTableHeader}>
-                <TableRow>
-                  <TableHead scope="col" className="px-4 py-3">Type</TableHead>
-                  <TableHead scope="col" className="px-4 py-3 text-right">Paid</TableHead>
-                  <TableHead scope="col" className="px-4 py-3 text-right">Net fees</TableHead>
-                  <TableHead scope="col" className="px-4 py-3 text-right">Revenue</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody className={adminTableRows}>
-                {(["ride", "tour"] as const).map((k) => (
-                  <TableRow key={k} className="hover:bg-slate-50">
-                    <TableHead scope="row" className="px-4 py-3 text-left font-semibold">{k === "ride" ? "Rides" : "Tours"}</TableHead>
-                    <TableCell className="px-4 py-3 text-right">{count.format(t.byKind[k].bookings)}</TableCell>
-                    <TableCell className="px-4 py-3 text-right">{peso(t.byKind[k].netFees)}</TableCell>
-                    <TableCell className="px-4 py-3 text-right">{peso(t.byKind[k].platformRevenue)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </AdminTable>
+            <SalesByKind byKind={t.byKind} />
           </ChartCard>
           <ChartCard title="Top destinations and tours" hint="By net booking fees.">
             {data.top.length ? <BarChart format={peso} items={data.top.map((row) => ({ label: row.label, value: row.netFees }))} /> : <p className="text-sm text-muted">No paid bookings in this range.</p>}

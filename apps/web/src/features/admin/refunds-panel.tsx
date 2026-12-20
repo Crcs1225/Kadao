@@ -4,7 +4,7 @@ import { api } from "@kadao/backend/api";
 import { useConvex, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Download, Flag, Mail, MessageSquareText, Phone, Search, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
@@ -18,14 +18,15 @@ import { manilaDateTime, pesoExact } from "@/lib/format";
 import { AdminDialog } from "./admin-dialog";
 import { StayRefunds } from "./stay-refunds";
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { ADMIN_PADDING, adminSearchInput } from "./admin-table";
 import { fareCentavos } from "./money-input";
 import { useAction } from "./use-action";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Choice, Choices } from "@/components/ui/choices";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import { cn } from "@/lib/cn";
 
 type Tab = "sendBack" | "requests" | "stays" | "balances" | "cancelled" | "history";
 const TABS: { id: Tab; label: string }[] = [
@@ -41,6 +42,9 @@ const METHOD = { gcash: "GCash", maya: "Maya", bank: "Bank", credit: "Credit", r
 type Balance = FunctionReturnType<typeof api.refunds.balances>["rows"][number];
 type Customer = Pick<Balance, "profileId" | "name" | "phone" | "email">;
 type Request = FunctionReturnType<typeof api.refunds.requests>["page"][number];
+const balanceCol = dataColumns<Balance>();
+const requestCol = dataColumns<Request>();
+const cancelCol = dataColumns<FunctionReturnType<typeof api.refunds.cancellations>["page"][number]>();
 
 /** Call, text or email the customer straight from the row (opens the phone or mail app). */
 function ContactLinks({ c, amount }: { c: Customer; amount?: number }) {
@@ -112,46 +116,34 @@ export function RefundsPanel() {
 // ───────────── QR payments to send back ─────────────
 
 type Transfer = FunctionReturnType<typeof api.refundTransfers.page>["page"][number];
+const transferCol = dataColumns<Transfer>();
 
 function SendBack() {
   const [view, setView] = useState<"waiting" | "sent">("waiting");
   const { results: rows, status, loadMore } = usePaginatedQuery(api.refundTransfers.page, { status: view }, { initialNumItems: 20 });
   const [sending, setSending] = useState<Transfer | null>(null);
+  const columns = useMemo(() => transferCol.columns([
+    transferCol.accessor("name", { header: "Customer", cell: ({ row: { original: r } }) => <><CustomerCell c={r} /><p className="mt-1 text-xs text-muted">{manilaDateTime(r.at)}</p></> }),
+    transferCol.accessor("amount", { header: "Amount", meta: { align: "right", className: "font-bold tabular-nums text-ink" }, cell: ({ getValue }) => pesoExact(getValue()) }),
+    transferCol.accessor("method", { header: "Paid with", cell: ({ row: { original: r } }) => <><p className="text-ink">{METHOD[r.method]}</p><p className="font-mono text-xs text-muted">{r.paidReference}</p></> }),
+    transferCol.accessor("reason", { header: "For", enableSorting: false, meta: { className: "max-w-xs whitespace-normal text-sm break-words" } }),
+    transferCol.display({ id: "contact", header: "Contact", cell: ({ row: { original: r } }) => <ContactLinks c={r} /> }),
+    transferCol.display({
+      id: "action", header: view === "waiting" ? "Action" : "Sent", meta: { align: "right" },
+      cell: ({ row: { original: r } }) => r.status === "waiting"
+        ? <Button type="button" onClick={() => setSending(r)}>Mark sent</Button>
+        : <><p className="font-mono text-xs text-ink">{r.reference}</p><p className="text-xs text-muted">{r.sentBy ?? "Staff"}{r.sentAt ? `, ${manilaDateTime(r.sentAt)}` : ""}</p></>,
+    }),
+  ]), [view]);
   return (
     <>
       <Choices value={String(view)} aria-label="Show" className="flex flex-wrap gap-2 px-5 pt-5 sm:px-8">
         <Choice value={String("waiting")} onClick={() => setView("waiting")}>Waiting</Choice>
         <Choice value={String("sent")} onClick={() => setView("sent")}>Sent</Choice>
       </Choices>
-      <AdminTable label="Refunds to send back" className="mt-4 min-w-[52rem]">
-        <TableHeader className={adminTableHeader}>
-          <TableRow>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">Customer</TableHead>
-            <TableHead scope="col" className="px-4 py-4 text-right">Amount</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Paid with</TableHead>
-            <TableHead scope="col" className="px-4 py-4">For</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Contact</TableHead>
-            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">{view === "waiting" ? "Action" : "Sent"}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className={adminTableRows}>
-          {rows.map((r) => (
-            <TableRow key={r._id} className="align-top hover:bg-slate-50">
-              <TableCell className="px-5 py-4 sm:px-8"><CustomerCell c={r} /><p className="mt-1 text-xs text-muted">{manilaDateTime(r.at)}</p></TableCell>
-              <TableCell className="px-4 py-4 text-right font-bold tabular-nums text-ink">{pesoExact(r.amount)}</TableCell>
-              <TableCell className="px-4 py-4"><p className="text-ink">{METHOD[r.method]}</p><p className="font-mono text-xs text-muted">{r.paidReference}</p></TableCell>
-              <TableCell className="max-w-xs px-4 py-4 text-sm break-words">{r.reason}</TableCell>
-              <TableCell className="px-4 py-4"><ContactLinks c={r} /></TableCell>
-              <TableCell className="px-5 py-4 text-right sm:px-8">
-                {r.status === "waiting"
-                  ? <Button type="button" onClick={() => setSending(r)}>Mark sent</Button>
-                  : <><p className="font-mono text-xs text-ink">{r.reference}</p><p className="text-xs text-muted">{r.sentBy ?? "Staff"}{r.sentAt ? `, ${manilaDateTime(r.sentAt)}` : ""}</p></>}
-              </TableCell>
-            </TableRow>
-          ))}
-          {!rows.length ? <TableRow><TableCell colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">{status === "LoadingFirstPage" ? "Loading refunds…" : view === "waiting" ? "No refunds to send." : "None sent yet."}</TableCell></TableRow> : null}
-        </TableBody>
-      </AdminTable>
+      <DataTable label="Refunds to send back" data={status === "LoadingFirstPage" ? undefined : rows} columns={columns} getRowId={(r) => r._id} complete={status === "Exhausted"}
+        className={cn("mt-4 min-w-[52rem]", ADMIN_PADDING)} rowClassName={() => "align-top"} loadingText="Loading refunds…"
+        empty={view === "waiting" ? "No refunds to send." : "None sent yet."} />
       <AdminLoadMore status={status} loadMore={loadMore} label="refunds" />
       {sending ? <SendBackDialog r={sending} onClose={() => setSending(null)} /> : null}
     </>
@@ -190,43 +182,39 @@ function SendBackDialog({ r, onClose }: { r: Transfer; onClose: () => void }) {
 function Requests() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.refunds.requests, { status: "requested" }, { initialNumItems: 20 });
   const [answer, setAnswer] = useState<{ r: Request; mode: "send" | "reject" } | null>(null);
+  const columns = useMemo(() => requestCol.columns([
+    requestCol.accessor("name", {
+      header: "Customer",
+      cell: ({ row: { original: r } }) => (
+        <>
+          <CustomerCell c={r} />
+          <p className="mt-1 text-xs text-muted">{manilaDateTime(r.at)}</p>
+          {r.flagged ? <Pill tone="danger"><Flag size={11} className="mr-1 inline" aria-hidden />Repeated requests</Pill> : null}
+        </>
+      ),
+    }),
+    requestCol.accessor("amount", {
+      header: "Amount", meta: { align: "right", className: "tabular-nums" },
+      cell: ({ row: { original: r } }) => <><p className="font-bold text-ink">{pesoExact(r.amount)}</p><p className="text-xs text-muted">balance {pesoExact(r.balance)}</p></>,
+    }),
+    requestCol.display({ id: "sendTo", header: "Send to", cell: ({ row: { original: r } }) => <><p className="text-ink">{METHOD[r.payout.method]}</p><p className="text-xs text-muted">{r.payout.accountName} · {r.payout.accountNumber}</p></> }),
+    requestCol.accessor("reason", { header: "Reason", enableSorting: false, meta: { className: "max-w-xs whitespace-normal text-sm break-words" } }),
+    requestCol.display({ id: "contact", header: "Contact", cell: ({ row: { original: r } }) => <ContactLinks c={r} amount={r.amount} /> }),
+    requestCol.display({
+      id: "action", header: "Action", meta: { align: "right", className: "space-x-2 whitespace-nowrap" },
+      cell: ({ row: { original: r } }) => (
+        <>
+          <Button type="button" onClick={() => setAnswer({ r, mode: "send" })}>Mark sent</Button>
+          <Button type="button" variant="outline" onClick={() => setAnswer({ r, mode: "reject" })}>Decline</Button>
+        </>
+      ),
+    }),
+  ]), []);
   return (
     <>
-      <AdminTable label="Open cash-out requests" className="min-w-[56rem]">
-        <TableHeader className={adminTableHeader}>
-          <TableRow>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">Customer</TableHead>
-            <TableHead scope="col" className="px-4 py-4 text-right">Amount</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Send to</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Reason</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Contact</TableHead>
-            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className={adminTableRows}>
-          {rows.map((r) => (
-            <TableRow key={r._id} className="align-top hover:bg-slate-50">
-              <TableCell className="px-5 py-4 sm:px-8">
-                <CustomerCell c={r} />
-                <p className="mt-1 text-xs text-muted">{manilaDateTime(r.at)}</p>
-                {r.flagged ? <Pill tone="danger"><Flag size={11} className="mr-1 inline" aria-hidden />Repeated requests</Pill> : null}
-              </TableCell>
-              <TableCell className="px-4 py-4 text-right tabular-nums">
-                <p className="font-bold text-ink">{pesoExact(r.amount)}</p>
-                <p className="text-xs text-muted">balance {pesoExact(r.balance)}</p>
-              </TableCell>
-              <TableCell className="px-4 py-4"><p className="text-ink">{METHOD[r.payout.method]}</p><p className="text-xs text-muted">{r.payout.accountName} · {r.payout.accountNumber}</p></TableCell>
-              <TableCell className="max-w-xs px-4 py-4 text-sm break-words">{r.reason}</TableCell>
-              <TableCell className="px-4 py-4"><ContactLinks c={r} amount={r.amount} /></TableCell>
-              <TableCell className="space-x-2 whitespace-nowrap px-5 py-4 text-right sm:px-8">
-                <Button type="button" onClick={() => setAnswer({ r, mode: "send" })}>Mark sent</Button>
-                <Button type="button" variant="outline" onClick={() => setAnswer({ r, mode: "reject" })}>Decline</Button>
-              </TableCell>
-            </TableRow>
-          ))}
-          {!rows.length ? <TableRow><TableCell colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">{status === "LoadingFirstPage" ? "Loading requests…" : "No open cash-out requests."}</TableCell></TableRow> : null}
-        </TableBody>
-      </AdminTable>
+      <DataTable label="Open cash-out requests" data={status === "LoadingFirstPage" ? undefined : rows} columns={columns} getRowId={(r) => r._id} complete={status === "Exhausted"}
+        className={cn("min-w-[56rem]", ADMIN_PADDING)} rowClassName={() => "align-top"} loadingText="Loading requests…"
+        empty={"No open cash-out requests."} />
       <AdminLoadMore status={status} loadMore={loadMore} label="requests" />
       {answer ? <AnswerDialog r={answer.r} mode={answer.mode} onClose={() => setAnswer(null)} /> : null}
     </>
@@ -274,6 +262,19 @@ function AnswerDialog({ r, mode, onClose }: { r: Request; mode: "send" | "reject
 function Balances({ onCashout }: { onCashout: (b: Balance) => void }) {
   const [search, setSearch] = useState("");
   const data = useQuery(api.refunds.balances, { search: search.trim() || undefined });
+  const columns = useMemo(() => balanceCol.columns([
+    balanceCol.accessor("name", { header: "Customer", cell: ({ row: { original: b } }) => <CustomerCell c={b} /> }),
+    balanceCol.accessor("balance", {
+      header: "Credit", meta: { align: "right", className: "font-bold tabular-nums" },
+      cell: ({ row: { original: b } }) => <>{pesoExact(b.balance)}{b.cashable < b.balance ? <p className="text-xs font-normal text-muted">{pesoExact(b.balance - b.cashable)} promo</p> : null}</>,
+    }),
+    balanceCol.accessor("lastActivity", { header: "Last activity", meta: { className: "whitespace-nowrap text-muted" }, cell: ({ getValue }) => manilaDateTime(getValue()) }),
+    balanceCol.display({ id: "contact", header: "Contact", cell: ({ row: { original: b } }) => <ContactLinks c={b} amount={b.balance} /> }),
+    balanceCol.display({
+      id: "action", header: "Action", meta: { align: "right" },
+      cell: ({ row: { original: b } }) => b.openRequestId ? <Pill tone="primary">Has an open request</Pill> : b.cashable <= 0 ? <span className="text-xs text-muted">Promo credit only</span> : <Button type="button" variant="soft" onClick={() => onCashout(b)}>Record cash-out</Button>,
+    }),
+  ]), [onCashout]);
   return (
     <>
       <div className="flex justify-end px-5 pt-5 sm:px-8">
@@ -282,71 +283,41 @@ function Balances({ onCashout }: { onCashout: (b: Balance) => void }) {
           <Input type="search" aria-label="Search customers" placeholder="Search name, phone or email…" value={search} onChange={(e) => setSearch(e.target.value)} className={adminSearchInput} />
         </label>
       </div>
-      <AdminTable label="Customers with credit" className="mt-4 min-w-[44rem]">
-        <TableHeader className={adminTableHeader}>
-          <TableRow>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">Customer</TableHead>
-            <TableHead scope="col" className="px-4 py-4 text-right">Credit</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Last activity</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Contact</TableHead>
-            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className={adminTableRows}>
-          {data?.rows.map((b) => (
-            <TableRow key={b.profileId} className="hover:bg-slate-50">
-              <TableCell className="px-5 py-4 sm:px-8"><CustomerCell c={b} /></TableCell>
-              <TableCell className="px-4 py-4 text-right font-bold tabular-nums">{pesoExact(b.balance)}{b.cashable < b.balance ? <p className="text-xs font-normal text-muted">{pesoExact(b.balance - b.cashable)} promo</p> : null}</TableCell>
-              <TableCell className="whitespace-nowrap px-4 py-4 text-muted">{manilaDateTime(b.lastActivity)}</TableCell>
-              <TableCell className="px-4 py-4"><ContactLinks c={b} amount={b.balance} /></TableCell>
-              <TableCell className="px-5 py-4 text-right sm:px-8">
-                {b.openRequestId ? <Pill tone="primary">Has an open request</Pill> : b.cashable <= 0 ? <span className="text-xs text-muted">Promo credit only</span> : <Button type="button" variant="soft" onClick={() => onCashout(b)}>Record cash-out</Button>}
-              </TableCell>
-            </TableRow>
-          ))}
-          {!data?.rows.length ? <TableRow><TableCell colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{data === undefined ? "Loading balances…" : search ? "No customers match." : "No customer holds credit."}</TableCell></TableRow> : null}
-        </TableBody>
-      </AdminTable>
+      <DataTable label="Customers with credit" data={data?.rows} columns={columns} getRowId={(b) => b.profileId} complete={true}
+        className={cn("mt-4 min-w-[44rem]", ADMIN_PADDING)} loadingText="Loading balances…"
+        empty={search ? "No customers match." : "No customer holds credit."} />
     </>
   );
 }
 
 function Cancelled({ onCashout }: { onCashout: (c: Customer, balance: number) => void }) {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.refunds.cancellations, {}, { initialNumItems: 20 });
+  const columns = useMemo(() => cancelCol.columns([
+    cancelCol.accessor("at", { header: "Booked (Manila)", meta: { className: "whitespace-nowrap text-muted" }, cell: ({ getValue }) => manilaDateTime(getValue()) }),
+    cancelCol.accessor("name", { header: "Customer", cell: ({ row: { original: r } }) => <CustomerCell c={r} /> }),
+    cancelCol.accessor("item", { header: "Booking", cell: ({ row: { original: r } }) => <><p className="text-ink">{r.item}</p><p className="text-xs capitalize text-muted">{r.kind} · paid by {METHOD[r.method]}</p></> }),
+    cancelCol.accessor((r) => (r.toMethod ?? 0) + (r.credited ?? 0), {
+      id: "refunded", header: "Refunded", meta: { align: "right", className: "tabular-nums" },
+      cell: ({ row: { original: r } }) => (
+        <>
+          {r.toMethod ? <p className="font-bold">{pesoExact(r.toMethod)} <span className="text-xs font-normal text-muted">to {METHOD[r.method]}</span></p> : null}
+          {r.credited ? <p className="font-bold">{pesoExact(r.credited)} <span className="text-xs font-normal text-muted">as credit</span></p> : null}
+          {!r.toMethod && !r.credited ? <p className="text-muted">— <span className="block text-xs">{r.method === "resort" ? "resort paid the fee" : "nothing paid online"}</span></p> : null}
+          <p className="text-xs text-muted">credit now {pesoExact(r.balance)}</p>
+        </>
+      ),
+    }),
+    cancelCol.display({ id: "contact", header: "Contact", cell: ({ row: { original: r } }) => <ContactLinks c={r} amount={r.balance} /> }),
+    cancelCol.display({
+      id: "action", header: "Action", meta: { align: "right" },
+      cell: ({ row: { original: r } }) => r.cashable > 0 ? <Button type="button" variant="soft" onClick={() => onCashout(r, r.cashable)}>Record cash-out</Button> : <span className="text-xs text-muted">{r.balance > 0 ? "Promo credit only" : "No credit left"}</span>,
+    }),
+  ]), [onCashout]);
   return (
     <>
-      <AdminTable label="Paid bookings that were cancelled" className="min-w-[52rem]">
-        <TableHeader className={adminTableHeader}>
-          <TableRow>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">Booked (Manila)</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Customer</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Booking</TableHead>
-            <TableHead scope="col" className="px-4 py-4 text-right">Refunded</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Contact</TableHead>
-            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className={adminTableRows}>
-          {rows.map((r) => (
-            <TableRow key={r.bookingId} className="hover:bg-slate-50">
-              <TableCell className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{manilaDateTime(r.at)}</TableCell>
-              <TableCell className="px-4 py-4"><CustomerCell c={r} /></TableCell>
-              <TableCell className="px-4 py-4"><p className="text-ink">{r.item}</p><p className="text-xs capitalize text-muted">{r.kind} · paid by {METHOD[r.method]}</p></TableCell>
-              <TableCell className="px-4 py-4 text-right tabular-nums">
-                {r.toMethod ? <p className="font-bold">{pesoExact(r.toMethod)} <span className="text-xs font-normal text-muted">to {METHOD[r.method]}</span></p> : null}
-                {r.credited ? <p className="font-bold">{pesoExact(r.credited)} <span className="text-xs font-normal text-muted">as credit</span></p> : null}
-                {!r.toMethod && !r.credited ? <p className="text-muted">— <span className="block text-xs">{r.method === "resort" ? "resort paid the fee" : "nothing paid online"}</span></p> : null}
-                <p className="text-xs text-muted">credit now {pesoExact(r.balance)}</p>
-              </TableCell>
-              <TableCell className="px-4 py-4"><ContactLinks c={r} amount={r.balance} /></TableCell>
-              <TableCell className="px-5 py-4 text-right sm:px-8">
-                {r.cashable > 0 ? <Button type="button" variant="soft" onClick={() => onCashout(r, r.cashable)}>Record cash-out</Button> : <span className="text-xs text-muted">{r.balance > 0 ? "Promo credit only" : "No credit left"}</span>}
-              </TableCell>
-            </TableRow>
-          ))}
-          {!rows.length ? <TableRow><TableCell colSpan={6} className="px-5 py-8 text-sm text-muted sm:px-8">{status === "LoadingFirstPage" ? "Loading cancelled bookings…" : status === "Exhausted" ? "No paid bookings were cancelled." : "No paid cancellations in the bookings checked so far."}</TableCell></TableRow> : null}
-        </TableBody>
-      </AdminTable>
+      <DataTable label="Paid bookings that were cancelled" data={status === "LoadingFirstPage" ? undefined : rows} columns={columns} getRowId={(r) => r.bookingId} complete={status === "Exhausted"}
+        className={cn("min-w-[52rem]", ADMIN_PADDING)} loadingText="Loading cancelled bookings…"
+        empty={status === "Exhausted" ? "No paid bookings were cancelled." : "No paid cancellations in the bookings checked so far."} />
       <AdminLoadMore status={status} loadMore={loadMore} label="cancelled bookings" />
     </>
   );
@@ -417,6 +388,18 @@ function History() {
   const { results: rows, status: pageStatus, loadMore } = usePaginatedQuery(api.refunds.requests, { status }, { initialNumItems: 20 });
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const columns = useMemo(() => requestCol.columns([
+    requestCol.accessor((r) => r.decidedAt ?? undefined, { id: "handled", header: "Handled (Manila)", sortUndefined: "last", meta: { className: "whitespace-nowrap text-muted" }, cell: ({ row: { original: r } }) => r.decidedAt ? manilaDateTime(r.decidedAt) : "—" }),
+    requestCol.accessor("name", { header: "Customer", cell: ({ row: { original: r } }) => <><CustomerCell c={r} />{r.flagged ? <Pill tone="danger">Repeated requests</Pill> : null}</> }),
+    requestCol.accessor("amount", { header: "Amount", meta: { align: "right", className: "font-bold tabular-nums" }, cell: ({ getValue }) => pesoExact(getValue()) }),
+    requestCol.display({
+      id: "detail", header: status === "sent" ? "Sent to / reference" : "Reason", meta: { className: "max-w-sm whitespace-normal text-sm break-words" },
+      cell: ({ row: { original: r } }) => status === "sent"
+        ? <><p>{METHOD[r.payout.method]} · {r.payout.accountName} · {r.payout.accountNumber}</p><p className="font-mono text-xs text-muted">{r.paymentRef}</p></>
+        : r.note,
+    }),
+    requestCol.accessor((r) => r.decidedBy ?? "", { id: "by", header: "By", cell: ({ row: { original: r } }) => <><p>{r.decidedBy ?? "—"}</p><p className="text-xs text-muted">{r.source === "staff" ? "Recorded by staff" : "Customer request"}</p></> }),
+  ]), [status]);
 
   async function exportCsv() {
     setError(null);
@@ -446,33 +429,9 @@ function History() {
         </Button>
       </div>
       {error ? <div className="px-5 pt-4 sm:px-8"><Alert>{error}</Alert></div> : null}
-      <AdminTable label="Cash-out history" className="mt-4 min-w-[52rem]">
-        <TableHeader className={adminTableHeader}>
-          <TableRow>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">Handled (Manila)</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Customer</TableHead>
-            <TableHead scope="col" className="px-4 py-4 text-right">Amount</TableHead>
-            <TableHead scope="col" className="px-4 py-4">{status === "sent" ? "Sent to / reference" : "Reason"}</TableHead>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">By</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className={adminTableRows}>
-          {rows.map((r) => (
-            <TableRow key={r._id} className="align-top hover:bg-slate-50">
-              <TableCell className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{r.decidedAt ? manilaDateTime(r.decidedAt) : "—"}</TableCell>
-              <TableCell className="px-4 py-4"><CustomerCell c={r} />{r.flagged ? <Pill tone="danger">Repeated requests</Pill> : null}</TableCell>
-              <TableCell className="px-4 py-4 text-right font-bold tabular-nums">{pesoExact(r.amount)}</TableCell>
-              <TableCell className="max-w-sm px-4 py-4 text-sm break-words">
-                {status === "sent"
-                  ? <><p>{METHOD[r.payout.method]} · {r.payout.accountName} · {r.payout.accountNumber}</p><p className="font-mono text-xs text-muted">{r.paymentRef}</p></>
-                  : r.note}
-              </TableCell>
-              <TableCell className="px-5 py-4 sm:px-8"><p>{r.decidedBy ?? "—"}</p><p className="text-xs text-muted">{r.source === "staff" ? "Recorded by staff" : "Customer request"}</p></TableCell>
-            </TableRow>
-          ))}
-          {!rows.length ? <TableRow><TableCell colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{pageStatus === "LoadingFirstPage" ? "Loading history…" : status === "sent" ? "No cash-outs sent yet." : "No declined requests."}</TableCell></TableRow> : null}
-        </TableBody>
-      </AdminTable>
+      <DataTable label="Cash-out history" data={pageStatus === "LoadingFirstPage" ? undefined : rows} columns={columns} getRowId={(r) => r._id} complete={pageStatus === "Exhausted"}
+        className={cn("mt-4 min-w-[52rem]", ADMIN_PADDING)} rowClassName={() => "align-top"} loadingText="Loading history…"
+        empty={status === "sent" ? "No cash-outs sent yet." : "No declined requests."} />
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="cash-outs" />
     </>
   );

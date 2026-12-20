@@ -11,11 +11,11 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Choice, Choices } from "@/components/ui/choices";
-import { Alert, field, Pill, TableScroll } from "@/components/ui/console-ui";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Alert, field, Pill } from "@/components/ui/console-ui";
 import { manilaDateTime } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
 
 type Summary = FunctionReturnType<typeof api.listingLeads.summary>;
 type Row = Summary["listings"][number];
@@ -81,34 +81,33 @@ function channels(row: Row) {
   return parts.length ? parts.join(" · ") : "—";
 }
 
+const leadCol = dataColumns<Row>();
+const LEAD_COLUMNS = leadCol.columns([
+  leadCol.accessor("name", {
+    header: "Listing",
+    cell: ({ row: { original: row } }) => <><a href={`${PATH[row.kind]}/${row.id}`} target="_blank" rel="noopener" className="font-semibold text-ink hover:text-primary hover:underline">{row.name}</a><span className="block text-xs text-muted">{KIND[row.kind]}</span></>,
+  }),
+  leadCol.display({
+    id: "status", header: "Status",
+    cell: ({ row: { original: row } }) => row.partner ? <Pill tone="success">Partner</Pill> : row.contactLinks.length ? <Pill tone="primary">Free listing</Pill> : <Pill tone="warning">No contact links</Pill>,
+  }),
+  leadCol.accessor("views", { header: "Views", meta: { align: "right", className: "tabular-nums" } }),
+  leadCol.accessor("visitors", { header: "Visitors", meta: { align: "right", className: "tabular-nums" } }),
+  leadCol.accessor("contacts", { header: "Contact taps", meta: { align: "right", className: "font-bold tabular-nums" } }),
+  leadCol.display({ id: "byLink", header: "By link", meta: { className: "text-sm" }, cell: ({ row: { original: row } }) => channels(row) }),
+  leadCol.display({ id: "sources", header: "Top sources", meta: { className: "text-sm" }, cell: ({ row: { original: row } }) => row.topSources.length ? row.topSources.map((s) => `${s.name} (${s.count})`).join(", ") : "—" }),
+  leadCol.accessor((row) => row.lastAt ?? undefined, { id: "last", header: "Last", sortUndefined: "last", meta: { className: "whitespace-nowrap text-sm text-muted" }, cell: ({ row: { original: row } }) => row.lastAt ? manilaDateTime(row.lastAt) : "—" }),
+]);
+
 function ListingTable({ rows }: { rows: Row[] }) {
   return (
     <section className="rounded-[2rem] bg-white p-5 shadow-soft sm:p-6" aria-labelledby="per-listing">
       <h2 id="per-listing" className="text-lg font-bold text-ink">Per listing</h2>
       {rows.length === 0 ? <p className="mt-3 text-sm text-muted">No resorts or approved restaurants yet.</p> : (
-        <TableScroll label="Leads per listing">
-          <Table className="mt-3 min-w-[52rem]">
-            <TableHeader><TableRow>
-              <TableHead>Listing</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Views</TableHead>
-              <TableHead className="text-right">Visitors</TableHead><TableHead className="text-right">Contact taps</TableHead>
-              <TableHead>By link</TableHead><TableHead>Top sources</TableHead><TableHead>Last</TableHead>
-            </TableRow></TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell><a href={`${PATH[row.kind]}/${row.id}`} target="_blank" rel="noopener" className="font-semibold text-ink hover:text-primary hover:underline">{row.name}</a><span className="block text-xs text-muted">{KIND[row.kind]}</span></TableCell>
-                  <TableCell>{row.partner ? <Pill tone="success">Partner</Pill> : row.contactLinks.length ? <Pill tone="primary">Free listing</Pill> : <Pill tone="warning">No contact links</Pill>}</TableCell>
-                  <TableCell className="text-right tabular-nums">{row.views}</TableCell>
-                  <TableCell className="text-right tabular-nums">{row.visitors}</TableCell>
-                  <TableCell className="text-right font-bold tabular-nums">{row.contacts}</TableCell>
-                  <TableCell className="text-sm">{channels(row)}</TableCell>
-                  <TableCell className="text-sm">{row.topSources.length ? row.topSources.map((s) => `${s.name} (${s.count})`).join(", ") : "—"}</TableCell>
-                  <TableCell className="whitespace-nowrap text-sm text-muted">{row.lastAt ? manilaDateTime(row.lastAt) : "—"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableScroll>
+
+          <DataTable label="Leads per listing" data={rows} columns={LEAD_COLUMNS} getRowId={(row) => row.id} empty="No listings."
+            className="mt-3 min-w-[52rem]" headClassName="" bodyClassName="" />
+
       )}
       <p className="mt-3 text-xs text-muted">Add a free listing&apos;s Facebook, Instagram, website or phone in the Data Console (Resorts or Restaurants). A new restaurant made there has no owner and is approved on the Restaurants page.</p>
     </section>

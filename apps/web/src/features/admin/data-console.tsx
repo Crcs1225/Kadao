@@ -3,9 +3,9 @@
 import { api } from "@kadao/backend/api";
 import { useConvex, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, Eye, Lock, Plus, Search, Table2 } from "lucide-react";
+import { Download, Eye, Lock, Plus, Search, Table2 } from "lucide-react";
 import Link from "next/link";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -16,12 +16,12 @@ import { downloadText, toCsv } from "@/lib/csv";
 import { errorText } from "@/lib/errors";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminControl, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { adminControl, adminSearchInput } from "./admin-table";
 import { formatValue, Modal, RecordForm, RecordView, type TableInfo } from "./data-record-dialog";
 import { PageLoading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Choice, Choices } from "@/components/ui/choices";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
 
 /** Rows shown first; "Load more" adds more (the server reads at most 2,000 per table). */
 const FIRST_ROWS = 25;
@@ -29,6 +29,8 @@ const EXPORT_ROWS = 2000;
 
 type Sort = { field: string; dir: "asc" | "desc" } | undefined;
 type Browse = FunctionReturnType<typeof api.data.browse>;
+const NO_COLUMNS: string[] = [];
+const gridCol = dataColumns<Browse["rows"][number]>();
 
 export function DataConsole() {
   const tables = useQuery(api.data.tables, {});
@@ -66,15 +68,36 @@ function TableBrowser({ tables, table, onTable }: { tables: TableInfo[]; table: 
   const [shown, setShown] = useState<Browse | undefined>(fresh);
   if (fresh !== undefined && fresh !== shown) setShown(fresh);
   const data = fresh ?? shown;
-  const columns = data?.columns ?? [];
+  const columns = data?.columns ?? NO_COLUMNS;
   const status = data === undefined ? "LoadingFirstPage" : fresh === undefined ? "LoadingMore" : data.rows.length < data.total ? "CanLoadMore" : "Exhausted";
   const editable = table.fields !== null;
 
   const restart = () => setLimit(FIRST_ROWS);
-  const toggleSort = (col: string) => {
-    restart();
-    setSort((cur) => (cur?.field !== col ? { field: col, dir: "asc" } : cur.dir === "asc" ? { field: col, dir: "desc" } : undefined));
-  };
+  const maskedKey = table.masked.join(",");
+  const gridColumns = useMemo(() => {
+    const hidden = new Set(maskedKey ? maskedKey.split(",") : []);
+    const edge = "sticky right-0 shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.25)]";
+    return gridCol.columns([
+      ...columns.map((c, i) => gridCol.accessor((r) => r[c], {
+        id: c, enableSorting: !hidden.has(c),
+        header: () => hidden.has(c) ? <span className="inline-flex items-center gap-1" title="Hidden field: not sortable">{c} <Lock size={11} aria-hidden /></span> : c,
+        meta: {
+          headClassName: `whitespace-nowrap py-4 ${i === 0 ? "px-5 sm:px-8" : "px-4"}`,
+          className: `max-w-[16rem] truncate py-4 ${i === 0 ? "px-5 sm:px-8" : "px-4"} ${c === "_id" ? "font-mono text-xs text-muted" : ""}`,
+        },
+        cell: ({ row: { original: r } }) => r._hidden.includes(c) ? <Pill>Hidden</Pill> : c === "_id" ? `${r._id.slice(0, 10)}…` : <span title={formatValue(c, r[c])}>{formatValue(c, r[c])}</span>,
+      })),
+      ...(columns.length ? [gridCol.display({
+        id: "action", header: "Action",
+        meta: { align: "right", headClassName: `${edge} bg-slate-50 px-5 py-4 sm:px-8`, className: `${edge} bg-white px-5 py-4 group-hover:bg-slate-50 sm:px-8` },
+        cell: ({ row: { original: r } }) => (
+          <Button type="button" variant="soft" className="inline-flex items-center gap-2 whitespace-nowrap" onClick={() => setOpenId(r._id)} aria-label={`View ${table.label} record ${r._id}`}>
+            <Eye size={16} aria-hidden="true" /> View details
+          </Button>
+        ),
+      })] : []),
+    ]);
+  }, [columns, maskedKey, table.label]);
 
   async function exportCsv() {
     setError(null);
@@ -158,47 +181,11 @@ function TableBrowser({ tables, table, onTable }: { tables: TableInfo[]; table: 
         {error ? <Alert>{error}</Alert> : null}
       </div>
 
-      <AdminTable label={`${table.label} rows`} className="min-w-max">
-        <TableHeader className={adminTableHeader}>
-          <TableRow>
-            {columns.map((c, i) => (
-              <TableHead key={c} scope="col" className={`whitespace-nowrap py-4 ${i === 0 ? "px-5 sm:px-8" : "px-4"}`}
-                aria-sort={sort?.field === c ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
-                {masked.has(c) ? (
-                  <span className="inline-flex items-center gap-1" title="Hidden field: not sortable">{c} <Lock size={11} aria-hidden /></span>
-                ) : (
-                  <button type="button" className="inline-flex items-center gap-1 uppercase tracking-widest hover:text-primary" onClick={() => toggleSort(c)}>
-                    {c}
-                    {sort?.field === c ? (sort.dir === "asc" ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />) : <ArrowUpDown size={12} className="opacity-40" aria-hidden />}
-                  </button>
-                )}
-              </TableHead>
-            ))}
-            {columns.length ? <TableHead scope="col" className="sticky right-0 bg-slate-50 px-5 py-4 text-right shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.25)] sm:px-8">Action</TableHead> : null}
-          </TableRow>
-        </TableHeader>
-        <TableBody className={adminTableRows}>
-          {data?.rows.map((r) => (
-            <TableRow key={r._id} className="group hover:bg-slate-50">
-              {columns.map((c, i) => (
-                <TableCell key={c} className={`max-w-[16rem] truncate py-4 ${i === 0 ? "px-5 sm:px-8" : "px-4"} ${c === "_id" ? "font-mono text-xs text-muted" : ""}`}>
-                  {r._hidden.includes(c) ? <Pill>Hidden</Pill> : c === "_id" ? `${r._id.slice(0, 10)}…` : <span title={formatValue(c, r[c])}>{formatValue(c, r[c])}</span>}
-                </TableCell>
-              ))}
-              <TableCell className="sticky right-0 bg-white px-5 py-4 text-right shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.25)] group-hover:bg-slate-50 sm:px-8">
-                <Button type="button" variant="soft" className="inline-flex items-center gap-2 whitespace-nowrap" onClick={() => setOpenId(r._id)} aria-label={`View ${table.label} record ${r._id}`}>
-                  <Eye size={16} aria-hidden="true" /> View details
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-          {!data?.rows.length ? (
-            <TableRow><TableCell colSpan={Math.max(columns.length + 1, 1)} className="px-5 py-8 text-sm text-muted sm:px-8">
-              {data === undefined ? "Loading rows…" : search || filterValue ? "No rows match these filters." : "This table is empty."}
-            </TableCell></TableRow>
-          ) : null}
-        </TableBody>
-      </AdminTable>
+      <DataTable label={`${table.label} rows`} data={data?.rows} columns={gridColumns} getRowId={(r) => r._id} className="min-w-max"
+        sorting={sort ? [{ id: sort.field, desc: sort.dir === "desc" }] : []}
+        onSortingChange={(next) => { restart(); setSort(next[0] ? { field: next[0].id, dir: next[0].desc ? "desc" : "asc" } : undefined); }}
+        rowClassName={() => "group"} loadingText="Loading rows…"
+        empty={search || filterValue ? "No rows match these filters." : "This table is empty."} />
       {data && data.total > 0 ? (
         <p className="px-5 py-3 text-xs text-muted sm:px-8">Showing {data.rows.length.toLocaleString()} of {data.total.toLocaleString()}</p>
       ) : null}

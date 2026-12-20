@@ -4,18 +4,21 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useAction as useConvexAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { FileUp, QrCode } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
-import { Alert, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { UserFacingError } from "@/lib/errors";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { useAction } from "./use-action";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import type { FunctionReturnType } from "convex/server";
 
+type Payment = FunctionReturnType<typeof api.manualPayments.page>["page"][number];
+const col = dataColumns<Payment>();
 type Status = "submitted" | "confirmed" | "rejected" | "returned";
 const TABS: { status: Status; label: string }[] = [
   { status: "submitted", label: "To confirm" },
@@ -38,6 +41,53 @@ export function ManualPaymentsPanel() {
   const { error, pending, run } = useAction();
   const [rejecting, setRejecting] = useState<{ id: Id<"manualPayments">; how: "reject" | "return" } | null>(null);
   const [reason, setReason] = useState("");
+  const columns = useMemo(() => col.columns([
+    col.accessor("submittedAt", { header: "Sent", meta: { className: "whitespace-nowrap" }, cell: ({ getValue }) => manilaDateTime(getValue()) }),
+    col.accessor((row) => row.customer?.name ?? "", {
+      id: "customer", header: "Customer",
+      cell: ({ row: { original: row } }) => <>{row.customer?.name ?? "Deleted account"}{row.customer?.phone ? <span className="block text-xs text-muted">{row.customer.phone}</span> : null}</>,
+    }),
+    col.accessor("what", { header: "For" }),
+    col.accessor("amount", { header: "Amount", meta: { className: "font-bold tabular-nums" }, cell: ({ getValue }) => pesoExact(getValue()) }),
+    col.accessor("reference", {
+      header: "Wallet and reference",
+      cell: ({ row: { original: row } }) => (
+        <>
+          <Pill tone={row.method === "gcash" ? "primary" : "success"}>{row.methodName}</Pill>
+          <span className="ml-2 font-mono font-semibold">{row.reference}</span>
+          {row.proofUrl ? <a href={row.proofUrl} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold text-primary underline">View screenshot</a> : null}
+        </>
+      ),
+    }),
+    col.display({
+      id: "action", header: status === "submitted" ? "Action" : "Checked",
+      cell: ({ row: { original: row } }) => status === "submitted" ? (
+        rejecting?.id === row._id ? (
+          <form className="grid gap-2" onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => { await (rejecting.how === "reject" ? reject : sendBack)({ paymentId: row._id, reason }); setRejecting(null); setReason(""); });
+          }}>
+            <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Reason the customer sees" aria-label="Reason" />
+            <div className="flex gap-2">
+              <Button type="submit" variant="destructive" disabled={pending || reason.trim().length < 3}>{rejecting.how === "reject" ? "Reject" : "Send back"}</Button>
+              <Button type="button" variant="outline" onClick={() => setRejecting(null)}>Back</Button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={pending} onClick={() => void run(() => confirm({ paymentId: row._id }))}>Confirm</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "reject" }); setReason(""); }}>Reject</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "return" }); setReason(""); }}>Send back</Button>
+          </div>
+        )
+      ) : (
+        <span className="text-xs text-muted">
+          {row.reviewer ?? "Admin"}{row.reviewedAt ? `, ${manilaDateTime(row.reviewedAt)}` : ""}
+          {row.reason ? <span className="block text-ink">{row.reason}</span> : null}
+        </span>
+      ),
+    }),
+  ]), [status, rejecting, reason, pending, run, confirm, reject, sendBack]);
 
   return (
     <Section variant="admin" title="QR payments" count={status === "submitted" ? results.length : undefined}>
@@ -55,55 +105,9 @@ export function ManualPaymentsPanel() {
       {pageStatus === "LoadingFirstPage" ? <p className="text-sm text-muted">Loading…</p> : results.length === 0 ? (
         <p className="text-sm text-muted">{status === "submitted" ? "Nothing to confirm." : "None yet."}</p>
       ) : (
-        <TableScroll label="QR payments">
-          <Table className="w-full min-w-[760px] text-left text-sm">
-            <TableHeader className="text-xs uppercase tracking-wider text-muted">
-              <TableRow><TableHead className="py-2 pr-3">Sent</TableHead><TableHead className="py-2 pr-3">Customer</TableHead><TableHead className="py-2 pr-3">For</TableHead><TableHead className="py-2 pr-3">Amount</TableHead><TableHead className="py-2 pr-3">Wallet and reference</TableHead><TableHead className="py-2">{status === "submitted" ? "Action" : "Checked"}</TableHead></TableRow>
-            </TableHeader>
-            <TableBody>
-              {results.map((row) => (
-                <TableRow key={row._id} className="border-t border-line align-top">
-                  <TableCell className="py-3 pr-3 whitespace-nowrap">{manilaDateTime(row.submittedAt)}</TableCell>
-                  <TableCell className="py-3 pr-3">{row.customer?.name ?? "Deleted account"}{row.customer?.phone ? <span className="block text-xs text-muted">{row.customer.phone}</span> : null}</TableCell>
-                  <TableCell className="py-3 pr-3">{row.what}</TableCell>
-                  <TableCell className="py-3 pr-3 font-bold tabular-nums">{pesoExact(row.amount)}</TableCell>
-                  <TableCell className="py-3 pr-3">
-                    <Pill tone={row.method === "gcash" ? "primary" : "success"}>{row.methodName}</Pill>
-                    <span className="ml-2 font-mono font-semibold">{row.reference}</span>
-                    {row.proofUrl ? <a href={row.proofUrl} target="_blank" rel="noopener noreferrer" className="block text-xs font-semibold text-primary underline">View screenshot</a> : null}
-                  </TableCell>
-                  <TableCell className="py-3">
-                    {status === "submitted" ? (
-                      rejecting?.id === row._id ? (
-                        <form className="grid gap-2" onSubmit={(e) => {
-                          e.preventDefault();
-                          void run(async () => { await (rejecting.how === "reject" ? reject : sendBack)({ paymentId: row._id, reason }); setRejecting(null); setReason(""); });
-                        }}>
-                          <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Reason the customer sees" aria-label="Reason" />
-                          <div className="flex gap-2">
-                            <Button type="submit" variant="destructive" disabled={pending || reason.trim().length < 3}>{rejecting.how === "reject" ? "Reject" : "Send back"}</Button>
-                            <Button type="button" variant="outline" onClick={() => setRejecting(null)}>Back</Button>
-                          </div>
-                        </form>
-                      ) : (
-                        <div className="flex flex-wrap gap-2">
-                          <Button type="button" disabled={pending} onClick={() => void run(() => confirm({ paymentId: row._id }))}>Confirm</Button>
-                          <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "reject" }); setReason(""); }}>Reject</Button>
-                          <Button type="button" variant="outline" disabled={pending} onClick={() => { setRejecting({ id: row._id, how: "return" }); setReason(""); }}>Send back</Button>
-                        </div>
-                      )
-                    ) : (
-                      <span className="text-xs text-muted">
-                        {row.reviewer ?? "Admin"}{row.reviewedAt ? `, ${manilaDateTime(row.reviewedAt)}` : ""}
-                        {row.reason ? <span className="block text-ink">{row.reason}</span> : null}
-                      </span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableScroll>
+        <DataTable label="QR payments" data={results} columns={columns} getRowId={(row) => row._id} complete={pageStatus === "Exhausted"}
+          empty="None yet." rowClassName={() => "align-top"} headClassName="text-xs uppercase tracking-wider text-muted" bodyClassName=""
+          className="w-full min-w-[760px] [&_td]:py-3 [&_td]:pr-3 [&_th]:py-2 [&_th]:pr-3" />
       )}
       {pageStatus === "CanLoadMore" ? <Button type="button" variant="outline" className="mt-4" onClick={() => loadMore(25)}>Load more</Button> : null}
     </Section>

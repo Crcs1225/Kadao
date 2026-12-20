@@ -5,14 +5,14 @@ import { addDays } from "@kadao/core";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Download, Printer } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { Button } from "@/components/ui/button";
 import { Choice, Choices } from "@/components/ui/choices";
-import { Alert, Pill, TableScroll } from "@/components/ui/console-ui";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Alert, Pill } from "@/components/ui/console-ui";
 import { manilaToday, peso } from "@/lib/format";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
 
 export type TrafficReport = NonNullable<FunctionReturnType<typeof api.traffic.table>>;
 export type TrafficRow = TrafficReport["rows"][number];
@@ -36,10 +36,25 @@ export function periodFor(days: number) {
  * "Traffic we send" (G-07, decided 2026-12-14): per business, guide and driver, what Kadao brought them, with the change
  * from the period before. Proof for partners that Kadao sends them guests; export as CSV or print a one-page report.
  */
+const trafficCol = dataColumns<TrafficRow>();
+const count = (key: "views" | "visitors" | "contacts" | "inquiries" | "shares", header: string) => trafficCol.accessor(key, { header, meta: { align: "right", className: "tabular-nums" } });
+const trafficColumns = (from: string, to: string) => trafficCol.columns([
+  trafficCol.accessor("name", {
+    header: "Business",
+    cell: ({ row: { original: r } }) => <><Link href={`/admin/traffic/report?listing=${encodeURIComponent(r.listingId)}&from=${from}&to=${to}`} className="font-semibold text-primary underline">{r.name}</Link> <Pill>{KIND_LABEL[r.kind]}</Pill></>,
+  }),
+  count("views", "Views"), count("visitors", "Visitors"), count("contacts", "Contact taps"), count("inquiries", "Inquiries"), count("shares", "Shares"),
+  trafficCol.accessor((r) => r.bookings + r.booked, { id: "bookings", header: "Bookings", meta: { align: "right", className: "tabular-nums" } }),
+  trafficCol.accessor((r) => r.bookingValue + r.bookedValue, { id: "value", header: "Value", meta: { align: "right", className: "tabular-nums" }, cell: ({ getValue }) => peso(getValue()) }),
+  trafficCol.accessor((r) => r.views - r.previous.views, { id: "change", header: "Views vs before", meta: { align: "right", className: "tabular-nums" }, cell: ({ row: { original: r } }) => change(r.views, r.previous.views) }),
+  trafficCol.accessor((r) => r.sources[0]?.name ?? "", { id: "source", header: "Top source", meta: { className: "text-sm text-muted" }, cell: ({ getValue }) => getValue() || "—" }),
+]);
+
 export function TrafficPanel() {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
   const period = periodFor(days);
   const report = useQuery(api.traffic.table, period);
+  const columns = useMemo(() => trafficColumns(report?.from ?? "", report?.to ?? ""), [report?.from, report?.to]);
   return (
     <div className="space-y-6">
       <p className="max-w-3xl text-sm text-muted">Page views, visitors, contact taps, inquiries, customer shares and bookings Kadao brought each business, guide and driver. Bookings on Kadao are counted each night for the day before. Open a row for its one-page report.</p>
@@ -54,31 +69,8 @@ export function TrafficPanel() {
           : <>
             {report.truncated ? <Alert>Very busy period: only part of it is counted. Choose a shorter period for exact numbers.</Alert> : null}
             {report.rows.length === 0 ? <p className="rounded-[2rem] bg-white p-8 text-sm text-muted">No traffic in this period yet.</p> : (
-              <TableScroll label="Traffic per business">
-                <Table className="min-w-[56rem]">
-                  <TableHeader><TableRow>
-                    <TableHead>Business</TableHead><TableHead className="text-right">Views</TableHead><TableHead className="text-right">Visitors</TableHead>
-                    <TableHead className="text-right">Contact taps</TableHead><TableHead className="text-right">Inquiries</TableHead><TableHead className="text-right">Shares</TableHead>
-                    <TableHead className="text-right">Bookings</TableHead><TableHead className="text-right">Value</TableHead><TableHead className="text-right">Views vs before</TableHead><TableHead>Top source</TableHead>
-                  </TableRow></TableHeader>
-                  <TableBody>
-                    {report.rows.map((r) => (
-                      <TableRow key={r.listingId}>
-                        <TableCell><Link href={`/admin/traffic/report?listing=${encodeURIComponent(r.listingId)}&from=${report.from}&to=${report.to}`} className="font-semibold text-primary underline">{r.name}</Link> <Pill>{KIND_LABEL[r.kind]}</Pill></TableCell>
-                        <TableCell className="text-right tabular-nums">{r.views}</TableCell>
-                        <TableCell className="text-right tabular-nums">{r.visitors}</TableCell>
-                        <TableCell className="text-right tabular-nums">{r.contacts}</TableCell>
-                        <TableCell className="text-right tabular-nums">{r.inquiries}</TableCell>
-                        <TableCell className="text-right tabular-nums">{r.shares}</TableCell>
-                        <TableCell className="text-right tabular-nums">{r.bookings + r.booked}</TableCell>
-                        <TableCell className="text-right tabular-nums">{peso(r.bookingValue + r.bookedValue)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{change(r.views, r.previous.views)}</TableCell>
-                        <TableCell className="text-sm text-muted">{r.sources[0]?.name ?? "—"}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableScroll>
+              <DataTable label="Traffic per business" data={report.rows} columns={columns} getRowId={(r) => r.listingId} empty="No traffic in this period yet."
+                className="min-w-[56rem]" headClassName="" bodyClassName="" />
             )}
             <p className="text-xs text-muted">Bookings: on Kadao (stays confirmed, tours done, orders served; drivers: rides finished) plus inquiries the admins marked Booked. Value is in pesos as recorded.</p>
           </>}

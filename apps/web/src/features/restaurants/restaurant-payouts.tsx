@@ -7,14 +7,14 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Alert, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, Pill, Section } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { useAction } from "@/features/admin/use-action";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
 
 export type Statement = FunctionReturnType<typeof api.payouts.mine>;
 const ACCOUNT = { gcash: "GCash", maya: "Maya", bank: "Bank" } as const;
@@ -129,6 +129,19 @@ function PayoutAccount({ current }: { current: Statement["account"] }) {
 }
 
 /** Per-order lines and payouts, loaded page by page (shared with the admin's view, which passes the restaurant). */
+type Line = FunctionReturnType<typeof api.payouts.linesPage>["page"][number];
+const lineCol = dataColumns<Line>();
+const LINE_COLUMNS = lineCol.columns([
+  lineCol.accessor("label", { header: "What" }),
+  lineCol.accessor("status", { header: "Status", cell: ({ getValue }) => getValue() === "held" ? <Pill tone="warning">Held</Pill> : <Pill tone="success">Earned</Pill> }),
+  lineCol.accessor((l) => l.status === "held" ? l.share : l.earned, {
+    id: "earned", header: "Earned", meta: { align: "right", className: "tabular-nums" },
+    cell: ({ row: { original: l } }) => l.status === "held" ? <span className="text-muted">{pesoExact(l.share)}</span> : pesoExact(l.earned),
+  }),
+  lineCol.accessor("deducted", { header: "Refund owed", meta: { align: "right", className: "tabular-nums" }, cell: ({ getValue }) => getValue() ? `−${pesoExact(getValue())}` : "" }),
+  lineCol.accessor((l) => l.payout ?? "", { id: "payout", header: "Payout", meta: { className: "font-mono text-xs" }, cell: ({ row: { original: l } }) => l.status === "held" ? "" : l.payout ?? "Waiting" }),
+]);
+
 export function StatementLines({ business }: { business?: { kind: "restaurant"; id: Id<"restaurants"> } | { kind: "resort"; id: Id<"resorts"> } | { kind: "guide"; id: Id<"guides"> } }) {
   const args = business ? { business } : {};
   const lines = usePaginatedQuery(api.payouts.linesPage, args, { initialNumItems: 25 });
@@ -137,22 +150,8 @@ export function StatementLines({ business }: { business?: { kind: "restaurant"; 
     <>
       <Section title="Payments">
         {lines.status === "LoadingFirstPage" ? <PageLoading /> : lines.results.length === 0 ? <p className="text-sm text-muted">Nothing paid yet.</p> : (
-          <TableScroll label="Payments">
-            <Table className="w-full min-w-[36rem] text-left text-sm">
-              <TableHeader className="text-xs uppercase text-muted"><TableRow><TableHead className="py-2">What</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Earned</TableHead><TableHead className="text-right">Refund owed</TableHead><TableHead>Payout</TableHead></TableRow></TableHeader>
-              <TableBody className="divide-y divide-line">
-                {lines.results.map((l) => (
-                  <TableRow key={l.chargeId}>
-                    <TableCell className="py-2">{l.label}</TableCell>
-                    <TableCell>{l.status === "held" ? <Pill tone="warning">Held</Pill> : <Pill tone="success">Earned</Pill>}</TableCell>
-                    <TableCell className="text-right tabular-nums">{l.status === "held" ? <span className="text-muted">{pesoExact(l.share)}</span> : pesoExact(l.earned)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{l.deducted ? `−${pesoExact(l.deducted)}` : ""}</TableCell>
-                    <TableCell className="font-mono text-xs">{l.status === "held" ? "" : l.payout ?? "Waiting"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableScroll>
+          <DataTable label="Payments" data={lines.results} columns={LINE_COLUMNS} getRowId={(l) => l.chargeId} complete={lines.status === "Exhausted"} empty="Nothing paid yet."
+            className="w-full min-w-[36rem] [&_td]:py-2 [&_th]:py-2" headClassName="text-xs uppercase text-muted" bodyClassName="divide-y divide-line" />
         )}
         <LoadOlder status={lines.status} onLoad={() => lines.loadMore(25)} label="Show older orders" />
       </Section>

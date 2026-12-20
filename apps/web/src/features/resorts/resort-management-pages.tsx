@@ -4,22 +4,25 @@ import { countOf, dayText } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Alert, btn, PageHeader, Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, btn, PageHeader, Pill, Section } from "@/components/ui/console-ui";
 import { DashboardColumns, DashboardMetric } from "@/components/ui/dashboard";
 import { PageLoading } from "@/components/ui/loading";
 import { BarChart, ChartCard, DonutChart } from "@/features/admin/analytics-charts";
 import { TakingsCard } from "@/features/business/overview-ui";
 import { LoadOlder } from "@/features/tourist/tourist-ui";
 import { manilaToday, pesoExact } from "@/lib/format";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 import { useGuestPickup } from "./use-guest-pickup";
+import { DataTable, dataColumns, ownerTable, ownerTableHead } from "@/components/ui/data-table";
+import { cn } from "@/lib/cn";
+import type { FunctionReturnType } from "convex/server";
 
+const pickupCol = dataColumns<FunctionReturnType<typeof api.resorts.confirmedStayPage>["page"][number]>();
 const PICKUP_STATUS: Record<string, string> = { offering: "Finding a driver", accepted: "Driver assigned", in_progress: "On the way", completed: "Arrived", cancelled: "Cancelled" };
 
 export function ResortDriverRequests() {
@@ -27,14 +30,31 @@ export function ResortDriverRequests() {
   const stays = usePaginatedQuery(api.resorts.confirmedStayPage, {}, { initialNumItems: 15 });
   const { busy: pending, error, reviewPickup } = useGuestPickup(today);
   const [filter, setFilter] = useState("all");
-  const rows = stays.results.filter((stay) => filter === "all" || (filter === "requested" ? Boolean(stay.pickupBookingId) : !stay.pickupBookingId));
+  const columns = useMemo(() => pickupCol.columns([
+    pickupCol.accessor("guestFirstName", { header: "Guest", meta: { className: "font-bold" } }),
+    pickupCol.accessor((stay) => stay.roomName ?? "Room", { id: "room", header: "Room" }),
+    pickupCol.accessor("checkIn", { header: "Check-in", cell: ({ getValue }) => dayText(getValue()) }),
+    pickupCol.accessor((stay) => stay.pickupStatus ?? "", {
+      id: "pickup", header: "Pick-up status",
+      cell: ({ row: { original: stay } }) => stay.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[stay.pickupStatus ?? ""] ?? stay.pickupStatus}</Pill> : <span className="text-muted">Not requested</span>,
+    }),
+    pickupCol.display({
+      id: "action", header: "Action",
+      cell: ({ row: { original: stay } }) => !stay.pickupBookingId && stay.completedAt === null && !stay.isManual && stay.checkIn === today
+        ? <Button type="button" disabled={pending !== null} onClick={() => void reviewPickup(stay._id)}>{pending === stay._id ? "Requesting..." : "Request pick-up"}</Button>
+        : <Link className="font-bold text-primary" href={`/resort/bookings#booking-${stay._id}`}>View stay</Link>,
+    }),
+  ]), [today, pending, reviewPickup]);
+  const rows = useMemo(() => stays.results.filter((stay) => filter === "all" || (filter === "requested" ? Boolean(stay.pickupBookingId) : !stay.pickupBookingId)), [stays.results, filter]);
   return <div className="mx-auto max-w-[88rem] space-y-6">
     <PageHeader title="Driver Requests" summary="Manage driver pick-ups for confirmed guests." />
     <Section variant="admin" title="Guest pick-ups" action={<Link href="/resort/bookings" className={btn.outline}>Manage bookings</Link>}>
       <p className="mb-4 text-sm text-muted">Pick-ups are offered to the driver line on the guest&apos;s check-in day. The driver must accept the offer.</p>
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       <div className="mb-4 max-w-56 text-xs font-semibold text-muted">Show<Select value={filter} onValueChange={setFilter}><SelectTrigger aria-label="Show" className="mt-1 h-10 min-h-10 rounded-xl font-normal"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All loaded stays</SelectItem><SelectItem value="requested">Pick-up requested</SelectItem><SelectItem value="not-requested">No pick-up requested</SelectItem></SelectContent></Select></div>
-      {stays.status === "LoadingFirstPage" ? <PageLoading label="Loading stays..." /> : rows.length === 0 ? <p className="py-4 text-sm text-muted">No loaded stays match this filter.</p> : <TableScroll label="Guest pick-ups"><Table className="w-full min-w-[650px] text-left text-sm"><TableHeader className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted"><TableRow><TableHead className="px-3 py-3">Guest</TableHead><TableHead className="px-3 py-3">Room</TableHead><TableHead className="px-3 py-3">Check-in</TableHead><TableHead className="px-3 py-3">Pick-up status</TableHead><TableHead className="px-3 py-3">Action</TableHead></TableRow></TableHeader><TableBody className="divide-y divide-line">{rows.map((stay) => <TableRow key={stay._id}><TableCell className="px-3 py-4 font-bold">{stay.guestFirstName}</TableCell><TableCell className="px-3 py-4">{stay.roomName ?? "Room"}</TableCell><TableCell className="px-3 py-4">{dayText(stay.checkIn)}</TableCell><TableCell className="px-3 py-4">{stay.pickupBookingId ? <Pill tone="primary">{PICKUP_STATUS[stay.pickupStatus ?? ""] ?? stay.pickupStatus}</Pill> : <span className="text-muted">Not requested</span>}</TableCell><TableCell className="px-3 py-4">{!stay.pickupBookingId && stay.completedAt === null && !stay.isManual && stay.checkIn === today ? <Button type="button" disabled={pending !== null} onClick={() => void reviewPickup(stay._id)}>{pending === stay._id ? "Requesting..." : "Request pick-up"}</Button> : <Link className="font-bold text-primary" href={`/resort/bookings#booking-${stay._id}`}>View stay</Link>}</TableCell></TableRow>)}</TableBody></Table></TableScroll>}
+      {stays.status === "LoadingFirstPage" ? <PageLoading label="Loading stays..." /> : rows.length === 0 ? <p className="py-4 text-sm text-muted">No loaded stays match this filter.</p> : <DataTable label="Guest pick-ups" data={rows} columns={columns} getRowId={(stay) => stay._id}
+        complete={stays.status === "Exhausted"} empty="No loaded stays match this filter."
+        className={cn(ownerTable, "min-w-[650px]")} headClassName={ownerTableHead} bodyClassName="divide-y divide-line" />}
       <LoadOlder status={stays.status} onLoad={() => stays.loadMore(15)} label="Show older stays" />
     </Section>
   </div>;

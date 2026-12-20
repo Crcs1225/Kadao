@@ -4,7 +4,8 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import { Search, UserCheck } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { FunctionReturnType } from "convex/server";
 
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -14,18 +15,21 @@ import { Card } from "@/components/ui/card";
 import { DashboardHeading } from "@/components/ui/dashboard";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
+import { ADMIN_PADDING } from "./admin-table";
 import { CreateDriverForm } from "./create-driver-form";
 import { useAction } from "./use-action";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Choice, Choices } from "@/components/ui/choices";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import { cn } from "@/lib/cn";
 
 const PAPERS = {
   valid: { tone: "success", label: "Papers valid" }, expiring: { tone: "warning", label: "Expiring soon" },
   expired: { tone: "danger", label: "Expired: no offers" }, missing: { tone: "neutral", label: "Add expiry dates" },
 } as const;
 
+type Driver = FunctionReturnType<typeof api.adminDrivers.driverPage>["page"][number];
+const col = dataColumns<Driver>();
 const DRIVER_TONE = { pending: "warning", approved: "success", suspended: "danger", rejected: "neutral" } as const;
 
 const FILTERS = ["all", "pending", "approved", "suspended", "rejected"] as const;
@@ -39,6 +43,42 @@ export function DriversPanel() {
     status: filter === "all" ? undefined : filter,
     search: search.trim() || undefined,
   }, { initialNumItems: 10 });
+  const columns = useMemo(() => col.columns([
+    col.accessor("name", {
+      header: "Driver",
+      cell: ({ row: { original: d } }) => (
+        <>
+          <b>{d.name}</b> <span className="text-xs text-muted">@{d.username}</span>
+          {!d.hasSmartphone ? <span className="ml-1 text-xs text-warning">· no smartphone</span> : null}
+        </>
+      ),
+    }),
+    col.accessor("plate", {
+      header: "License / plate",
+      cell: ({ row: { original: d } }) => <><span className="whitespace-nowrap">{d.licenseNo}</span> · <span className="whitespace-nowrap">{d.plate}</span></>,
+    }),
+    col.accessor("papersState", { header: "Papers", cell: ({ row: { original: d } }) => <PapersCell driverId={d._id} papers={d.papers} state={d.papersState} /> }),
+    col.accessor("status", { header: "Status", cell: ({ getValue }) => <Pill tone={DRIVER_TONE[getValue()]}>{getValue()}</Pill> }),
+    col.accessor("rating", { header: "Rating", cell: ({ row: { original: d } }) => d.tripCount > 0 ? `${d.rating.toFixed(1)} ★ · ${d.tripCount} trips` : "—" }),
+    col.display({
+      id: "actions", header: "Actions", meta: { align: "right", className: "space-x-2 whitespace-nowrap" },
+      cell: ({ row: { original: d } }) => (
+        <>
+          {d.status !== "approved" ? (
+            <Button disabled={pending} onClick={() => void run(() => setStatus({ driverId: d._id, status: "approved" }))}>
+              {d.status === "suspended" ? "Reinstate" : "Approve"}
+            </Button>
+          ) : null}
+          {d.status === "pending" ? (
+            <Button disabled={pending} variant="outline" onClick={() => void run(() => setStatus({ driverId: d._id, status: "rejected" }))}>Reject</Button>
+          ) : null}
+          {d.status === "approved" ? (
+            <Button disabled={pending} variant="outline" onClick={() => void run(() => setStatus({ driverId: d._id, status: "suspended" }))}>Suspend</Button>
+          ) : null}
+        </>
+      ),
+    }),
+  ]), [pending, run, setStatus]);
 
   return (
     <Card as="section" className="overflow-hidden rounded-[2.5rem]" aria-label="Driver verification queue">
@@ -60,54 +100,9 @@ export function DriversPanel() {
         {error ? <Alert>{error}</Alert> : null}
         <CreateDriverForm />
       </div>
-      <AdminTable label="Driver records" className="min-w-[52rem]">
-        <TableHeader className={adminTableHeader}>
-          <TableRow>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">Driver</TableHead>
-            <TableHead scope="col" className="px-4 py-4">License / plate</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Papers</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Status</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Rating</TableHead>
-            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className={adminTableRows}>
-          {rows?.map((d) => (
-            <TableRow key={d._id} className="hover:bg-slate-50">
-              <TableCell className="px-5 py-4 sm:px-8">
-                <b>{d.name}</b> <span className="text-xs text-muted">@{d.username}</span>
-                {!d.hasSmartphone ? <span className="ml-1 text-xs text-warning">· no smartphone</span> : null}
-              </TableCell>
-              <TableCell className="px-4 py-4">
-                <span className="whitespace-nowrap">{d.licenseNo}</span> · <span className="whitespace-nowrap">{d.plate}</span>
-              </TableCell>
-              <TableCell className="px-4 py-4"><PapersCell driverId={d._id} papers={d.papers} state={d.papersState} /></TableCell>
-              <TableCell className="px-4 py-4">
-                <Pill tone={DRIVER_TONE[d.status]}>{d.status}</Pill>
-              </TableCell>
-              <TableCell className="px-4 py-4">{d.tripCount > 0 ? `${d.rating.toFixed(1)} ★ · ${d.tripCount} trips` : "—"}</TableCell>
-              <TableCell className="space-x-2 whitespace-nowrap px-5 py-4 text-right sm:px-8">
-                {d.status !== "approved" ? (
-                  <Button disabled={pending} onClick={() => void run(() => setStatus({ driverId: d._id, status: "approved" }))}>
-                    {d.status === "suspended" ? "Reinstate" : "Approve"}
-                  </Button>
-                ) : null}
-                {d.status === "pending" ? (
-                  <Button disabled={pending} variant="outline" onClick={() => void run(() => setStatus({ driverId: d._id, status: "rejected" }))}>
-                    Reject
-                  </Button>
-                ) : null}
-                {d.status === "approved" ? (
-                  <Button disabled={pending} variant="outline" onClick={() => void run(() => setStatus({ driverId: d._id, status: "suspended" }))}>
-                    Suspend
-                  </Button>
-                ) : null}
-              </TableCell>
-            </TableRow>
-          ))}
-          {!rows.length ? <TableRow><TableCell colSpan={6} className="px-5 py-8 text-muted sm:px-8">{pageStatus === "LoadingFirstPage" ? "Loading driver records?" : pageStatus === "Exhausted" ? "No matching drivers." : "No matches in the records checked so far."}</TableCell></TableRow> : null}
-        </TableBody>
-      </AdminTable>
+      <DataTable label="Driver records" data={pageStatus === "LoadingFirstPage" ? undefined : rows} columns={columns} getRowId={(d) => d._id}
+        complete={pageStatus === "Exhausted"} className={cn("min-w-[52rem]", ADMIN_PADDING)} loadingText="Loading driver records…"
+        empty={pageStatus === "Exhausted" ? "No matching drivers." : "No matches in the records checked so far."} />
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="driver records" searching={Boolean(search.trim())} />
     </Card>
   );

@@ -5,12 +5,13 @@ import { useQuery } from "convex/react";
 import { useState } from "react";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Pill, Section, TableScroll } from "@/components/ui/console-ui";
+import { Pill, Section } from "@/components/ui/console-ui";
 import { PageLoading } from "@/components/ui/loading";
 import { downloadText, toCsv } from "@/lib/csv";
 import { manilaToday, pesoExact } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import type { FunctionReturnType } from "convex/server";
 
 const RESULT = { met: { tone: "success", label: "Met" }, missed: { tone: "danger", label: "Missed" }, no_data: { tone: "neutral", label: "No data" } } as const;
 const DAY = 86_400_000;
@@ -24,6 +25,15 @@ function mondayOf(date: string, weeksBack = 0) {
 const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-PH", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
 
 /** P1-18 / R-14: one pay week against the Gate 1 pilot targets, to review and share each Monday. */
+type Gate = NonNullable<FunctionReturnType<typeof api.weeklyReport.weekly>>["gate1"][number];
+const gateCol = dataColumns<Gate>();
+const GATE_COLUMNS = gateCol.columns([
+  gateCol.accessor("label", { header: "Measure", cell: ({ row: { original: g } }) => <><span className="font-semibold">{g.label}</span><span className="block text-xs text-muted">{g.detail}</span></> }),
+  gateCol.accessor("value", { header: "This week", sortUndefined: "last", meta: { className: "font-bold tabular-nums" }, cell: ({ row: { original: g } }) => g.value === null ? "—" : `${g.value}${g.unit === "%" ? "%" : g.unit ? ` ${g.unit}` : ""}` }),
+  gateCol.accessor("target", { header: "Target", enableSorting: false }),
+  gateCol.accessor("result", { header: "Result", cell: ({ getValue }) => <Pill tone={RESULT[getValue()].tone}>{RESULT[getValue()].label}</Pill> }),
+]);
+
 export function WeeklyReport() {
   const weeks = Array.from({ length: 12 }, (_, i) => mondayOf(manilaToday(), i + 1));
   const [weekStart, setWeekStart] = useState(weeks[0]!);
@@ -62,21 +72,8 @@ export function WeeklyReport() {
           <>
             <p className="mt-4 text-sm text-muted">{fmt(r.weekStart)} to {fmt(r.weekEnd)}. Trips count in the week they ended. Targets are the Gate 1 targets in the roadmap.</p>
             {r.truncated ? <p className="mt-2 text-sm text-warning">Very busy week: some counts may be incomplete.</p> : null}
-            <TableScroll label="Gate 1 measures">
-              <Table className="mt-4 w-full min-w-[36rem] text-left text-sm">
-                <TableHeader className="text-xs uppercase text-muted"><TableRow><TableHead className="py-2">Measure</TableHead><TableHead>This week</TableHead><TableHead>Target</TableHead><TableHead>Result</TableHead></TableRow></TableHeader>
-                <TableBody className="divide-y divide-line">
-                  {r.gate1.map((g) => (
-                    <TableRow key={g.id} className="align-top">
-                      <TableCell className="py-2"><span className="font-semibold">{g.label}</span><span className="block text-xs text-muted">{g.detail}</span></TableCell>
-                      <TableCell className="font-bold tabular-nums">{g.value === null ? "—" : `${g.value}${g.unit === "%" ? "%" : g.unit ? ` ${g.unit}` : ""}`}</TableCell>
-                      <TableCell>{g.target}</TableCell>
-                      <TableCell><Pill tone={RESULT[g.result].tone}>{RESULT[g.result].label}</Pill></TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableScroll>
+            <DataTable label="Gate 1 measures" data={r.gate1} columns={GATE_COLUMNS} getRowId={(g) => g.id} empty="No measures."
+              className="mt-4 w-full min-w-[36rem] [&_td]:py-2 [&_th]:py-2" headClassName="text-xs uppercase text-muted" bodyClassName="divide-y divide-line" rowClassName={() => "align-top"} />
           </>
         )}
       </Section>
