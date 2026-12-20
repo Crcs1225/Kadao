@@ -12,6 +12,35 @@ import { requireInTown } from "./lib/town";
 import { strikeSummary } from "./lib/reliability";
 import { assertDate, pageOptions } from "./lib/adminPages";
 import { deletePapersOf, refreshTrusted } from "./lib/trust";
+import { pinnedStays } from "./catalog";
+
+export const featuredStays = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const tenant = await ctx.db.get("tenants", me.tenantId);
+    if (!tenant) return [];
+    return (await pinnedStays(ctx, tenant)).map(({ _id, name }) => ({ _id, name }));
+  },
+});
+
+export const setStayPinned = mutation({
+  args: { resortId: v.id("resorts"), pinned: v.boolean() },
+  handler: async (ctx, { resortId, pinned }) => {
+    const me = await requirePermission(ctx, "verification:manage");
+    const resort = await ctx.db.get("resorts", resortId);
+    requireInTown(resort, me, "unknown_resort");
+    const tenant = await ctx.db.get("tenants", me.tenantId);
+    if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
+    const ids = (await pinnedStays(ctx, tenant)).map((stay) => stay._id);
+    if (ids.includes(resortId) === pinned) return;
+    if (pinned && ids.length >= 8) throw new ConvexError("Unpin a stay before adding another.");
+    await ctx.db.patch("tenants", tenant._id, {
+      featuredStayIds: pinned ? [...ids, resortId] : ids.filter((id) => id !== resortId),
+    });
+    await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: pinned ? "resort.pin" : "resort.unpin", entity: "resorts", entityId: resortId });
+  },
+});
 
 /** Admin: resorts (owners, permits, tiers) and guides (certificates, status), with their strikes (split from admin.ts, 2026-12-11). */
 const resortRow = (r: Doc<"resorts">, onDate: string) => ({

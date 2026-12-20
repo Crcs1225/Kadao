@@ -17,6 +17,26 @@ async function seeded() {
 }
 
 describe("seed + catalog", () => {
+  it("uses Bolinao’s default featured stays until staff edit the pinned list", async () => {
+    const t = await seededBackend();
+    const admin = await signInAs(t, "superadmin");
+    const tourist = await signInAs(t, "tourist");
+    const [golden, gResort, carolina, treasures, other] = await t.run(async (ctx) => {
+      const tenant = (await ctx.db.query("tenants").first())!;
+      return await Promise.all(["Golden Sands Resort", "G Resort", "Casa Carolina", "Treasures of Bolinao", "Another Stay"].map((name) =>
+        ctx.db.insert("resorts", { tenantId: tenant._id, name, description: "", ownerId: null, permit: null, rating: 0, ratingCount: 0 })));
+    });
+    const featuredIds = async () => (await t.query(api.catalog.featuredStays, { tenantSlug: base.tenantSlug })).map((stay) => stay._id);
+    expect(await featuredIds()).toEqual([carolina, golden, treasures, gResort]);
+    await expect(tourist.mutation(api.adminPartners.setStayPinned, { resortId: other!, pinned: true })).rejects.toThrow(/forbidden/);
+    await admin.mutation(api.adminPartners.setStayPinned, { resortId: other!, pinned: true });
+    expect(await featuredIds()).toEqual([carolina, golden, treasures, gResort, other]);
+    for (const resortId of (await featuredIds())) {
+      await admin.mutation(api.adminPartners.setStayPinned, { resortId, pinned: false });
+    }
+    expect(await featuredIds()).toEqual([]);
+  });
+
   it("gives the distance from town only for stays with a map pin, the same in the list and on the page", async () => {
     const t = await seeded();
     const [pinned, unpinned] = await t.run(async (ctx) => {
@@ -28,6 +48,11 @@ describe("seed + catalog", () => {
     const { page } = await t.query(api.catalog.resortDirectory, { ...base, paginationOpts: { cursor: null, numItems: 30 } });
     expect(page.find((r) => r._id === pinned)!.kmFromTown).toBe(8);
     expect(page.find((r) => r._id === unpinned)!.kmFromTown).toBeNull();
+    const index = await t.query(api.catalog.resortDirectoryIndex, { ...base, paginationOpts: { cursor: null, numItems: 100 } });
+    expect(index.page.find((r) => r._id === pinned)?.kmFromTown).toBe(8);
+    expect(index.page.find((r) => r._id === unpinned)?.kmFromTown).toBeNull();
+    const cards = await t.query(api.catalog.resortDirectoryCards, { ...base, resortIds: [unpinned, pinned] });
+    expect(cards.map(({ _id, kmFromTown }) => [_id, kmFromTown])).toEqual([[unpinned, null], [pinned, 8]]);
     expect((await t.query(api.resorts.get, { resortId: pinned, onDate: base.onDate }))!.kmFromTown).toBe(8);
   });
   it("lets only super admins pause a service and prevents new bookings until reopened", async () => {

@@ -39,6 +39,7 @@ crons.daily("purge old chat messages", { hourUTC: 19, minuteUTC: 30 }, internal.
 // Access requests that were closed are kept 90 days (privacy, decided 2026-12-13).
 crons.daily("purge closed access requests", { hourUTC: 19, minuteUTC: 45 }, internal.partnerLeads.purgeClosed, {});
 crons.daily("purge old notify-me addresses", { hourUTC: 19, minuteUTC: 47 }, internal.serviceWaitlist.purge, {});
+crons.daily("purge expired weekend guide contacts", { hourUTC: 19, minuteUTC: 48 }, internal.weekendGuide.purge, {});
 crons.hourly("send service launch emails", { minuteUTC: 41 }, internal.serviceWaitlist.sendLaunchBatch, {});
 crons.daily("purge old listing leads", { hourUTC: 19, minuteUTC: 50 }, internal.listingLeads.purgeOld, {});
 // Free-listing inquiries: the end-of-day summary for businesses past their daily emails (23:50 Manila, so the whole day goes in it), and 180-day retention.

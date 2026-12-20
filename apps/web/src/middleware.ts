@@ -6,11 +6,11 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { canOpenConsole, touristReturnPath, homeForRole, roleForPath, SUPER_ADMIN_PATHS } from "@/lib/consoles";
 import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/lib/convex-auth";
 
-const EMAIL_LINK_PAGES = new Set(["/validate-email", "/reset-password", "/accept-invite"]);
+const EMAIL_LINK_PAGES = new Set(["/validate-email", "/reset-password", "/accept-invite", "/weekend-guide/read", "/weekend-guide/email"]);
 /** Legacy landing URL and fallback for accounts without an active profile. */
 const CONSOLE_HOME = "/console";
 /** Public site pages (plus each guide's profile, /guides/<id>). "/resorts" and "/restaurants" are public lists (plus /restaurants/<id>); the owner consoles are "/resort" and "/restaurant". */
-const PUBLIC_PAGES = new Set(["/", "/discover", "/resorts", "/restaurants", "/guides", "/partners", "/blog", "/rentals", "/entertainment", "/contact", "/notify/confirm", "/notify/remove", "/about", "/terms", "/privacy", "/refunds", "/cookies", "/delete-account", "/robots.txt", "/sitemap.xml", "/healthz"]);
+const PUBLIC_PAGES = new Set(["/", "/discover", "/resorts", "/restaurants", "/guides", "/partners", "/blog", "/rentals", "/entertainment", "/contact", "/notify/confirm", "/notify/remove", "/weekend-guide", "/about", "/terms", "/privacy", "/refunds", "/cookies", "/delete-account", "/robots.txt", "/sitemap.xml", "/healthz"]);
 
 async function authorize(request: NextRequest, { getToken, isAuthenticated }: { getToken: () => Promise<string | null | undefined>; isAuthenticated: () => Promise<boolean> }) {
   const pathname = request.nextUrl.pathname;

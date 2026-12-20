@@ -205,6 +205,7 @@ export default defineSchema({
     slug: v.string(),
     name: v.string(),
     timezone: v.string(),
+    featuredStayIds: v.optional(v.array(v.id("resorts"))),
     services: v.optional(serviceAvailability),
     emergencyNumbers: v.array(v.object({ label: v.string(), number: v.string(), verified: v.boolean() })),
     /** Manual payments (decided 2026-12-07): Kadao's own GCash and Maya QR codes, set by the Super Admin. */
@@ -667,7 +668,8 @@ export default defineSchema({
     })),
     /** The last permit notice sent ("<expiresOn>:<30|7|1|expired>"), so each is sent once. */
     permitNotice: v.optional(v.string()),
-  }).index("by_tenantId", ["tenantId"]).index("by_tenantId_and_ownerId", ["tenantId", "ownerId"]).index("by_tenantId_and_trustedUntil", ["tenantId", "trustedUntil"]),
+  }).index("by_tenantId", ["tenantId"]).index("by_tenantId_and_ownerId", ["tenantId", "ownerId"]).index("by_tenantId_and_trustedUntil", ["tenantId", "trustedUntil"])
+    .searchIndex("search_name", { searchField: "name", filterFields: ["tenantId"] }),
 
   /** Nights the owner closed some units of a room (maintenance, private use): not bookable. */
   roomClosures: defineTable({
@@ -1744,6 +1746,24 @@ export default defineSchema({
     .index("by_tenantId_and_phone", ["tenantId", "phone"])
     .index("by_tenantId_and_email", ["tenantId", "email"])
     .index("by_tenantId_and_submittedAt", ["tenantId", "submittedAt"]),
+
+  /** Weekend guide delivery and separately confirmed marketing preferences. */
+  weekendGuideLeads: defineTable({
+    tenantId: v.id("tenants"),
+    email: v.string(),
+    token: v.string(),
+    sentAt: v.number(),
+    expiresAt: v.number(),
+    marketingRequestedAt: v.optional(v.number()),
+    marketingConfirmedAt: v.optional(v.number()),
+    attributionExpiresAt: v.optional(v.number()),
+    source: v.optional(v.string()),
+    medium: v.optional(v.string()),
+    campaign: v.optional(v.string()),
+  }).index("by_tenantId_and_email", ["tenantId", "email"])
+    .index("by_tenantId_and_sentAt", ["tenantId", "sentAt"])
+    .index("by_token", ["token"]).index("by_expiresAt", ["expiresAt"])
+    .index("by_attributionExpiresAt", ["attributionExpiresAt"]),
 
   /**
    * "Notify me" for services that are coming soon (decided 2026-12-14): an email and consent, confirmed by a link
