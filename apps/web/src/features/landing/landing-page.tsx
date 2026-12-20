@@ -16,6 +16,7 @@ import Image from "next/image";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { Badge } from "@/components/ui/badge";
 import { btn } from "@/components/ui/button-styles";
+import { PhotoGallery } from "@/components/ui/gallery";
 import { cn } from "@/lib/cn";
 
 import { FareCheck } from "./fare-check";
@@ -53,22 +54,21 @@ export function LandingPage() {
   );
 }
 
+/** Real Bolinao stops (the same photos the tours use): the hero shows the town, not stock pictures. */
+const HERO_PHOTOS = [
+  { src: "/tour-stops/lighthouse.webp", alt: "Cape Bolinao Lighthouse", caption: "Lighthouse" },
+  { src: "/tour-stops/falls.webp", alt: "Bolinao Falls", caption: "Bolinao Falls" },
+  { src: "/tour-stops/patar.webp", alt: "Patar Beach in Bolinao", caption: "Patar Beach" },
+  { src: "/tour-stops/st-james.webp", alt: "St. James the Great Parish Church in Bolinao", caption: "St. James Church" },
+  { src: "/tour-stops/poblacion.webp", alt: "Bolinao town proper", caption: "Poblacion" },
+] as const;
+
 function Hero() {
   return (
     <section className="relative isolate overflow-hidden bg-cream text-ink" aria-labelledby="hero-title">
-      <Image
-        src="/landing/bolinao-coast.webp"
-        alt=""
-        fill
-        preload
-        // The LCP element: fetch it ahead of the scripts, which otherwise share the phone's bandwidth.
-        fetchPriority="high"
-        loading="eager"
-        sizes="100vw"
-        className="-z-20 object-cover object-[72%_center]"
-      />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#FFF4F4_0%,#FFF4F4_53%,#FFD6E0e8_65%,transparent_88%)] lg:bg-[linear-gradient(180deg,#FFF4F4e8,transparent_26%),linear-gradient(90deg,#FFF4F4_2%,#FFF4F4fa_30%,#FFD6E0dc_42%,#BDB2FF50_57%,transparent_72%)]" />
-      <div className="mx-auto max-w-7xl px-5 pb-[clamp(11rem,42vw,20rem)] pt-24 sm:px-8 sm:pt-32 lg:flex lg:min-h-[min(48rem,100svh)] lg:items-center lg:pb-24 lg:pt-36">
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,#BDB2FF_1px,transparent_1px),linear-gradient(to_bottom,#BDB2FF_1px,transparent_1px)] bg-[size:3rem_3rem] opacity-30 [mask-image:radial-gradient(ellipse_70%_60%_at_70%_45%,#000_55%,transparent_100%)]" />
+      <div aria-hidden className="absolute -right-24 top-1/3 -z-10 size-[28rem] rounded-full bg-pink/60 blur-3xl" />
+      <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-24 sm:px-8 sm:pt-32 lg:min-h-[min(48rem,100svh)] lg:grid-cols-[minmax(0,36rem)_1fr] lg:gap-6 lg:pb-24 lg:pt-36">
         <div className="max-w-xl">
           <Badge className="mb-4 gap-2 bg-pink/80 px-3 py-1.5 font-extrabold tracking-wide sm:text-sm">
             <span className="size-2 rounded-full bg-primary" aria-hidden /> Starting in Bolinao, Pangasinan
@@ -84,6 +84,7 @@ function Hero() {
             <Navigation size={18} aria-hidden /> Explore with Kadao <ChevronRight size={18} aria-hidden />
           </Link>
         </div>
+        <PhotoGallery photos={HERO_PHOTOS} className="pb-10 sm:pb-14" />
       </div>
     </section>
   );
