@@ -35,6 +35,15 @@ export function LandingPage() {
           <FareCheck />
         </div>
       </section>
+      <section className="bg-cream px-4 pb-10 sm:px-6">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 rounded-3xl border border-line bg-white p-6">
+          <div>
+            <h2 className="text-xl font-extrabold">Bolinao Weekend Guide</h2>
+            <p className="text-sm text-muted">A free two-day itinerary with a sample budget.</p>
+          </div>
+          <Link href="/weekend-guide" className="font-semibold text-primary underline">Get the guide</Link>
+        </div>
+      </section>
       <RecommendedByKadao tint="bg-cream" />
       <Services />
       <Safety />

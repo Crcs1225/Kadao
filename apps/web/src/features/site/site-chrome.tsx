@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { Blob } from "./site-parts";
+import { AnalyticsSettings } from "./analytics-settings";
 
 /** Header, background and footer of the public site. */
 export function SiteChrome({ children }: { children: ReactNode }) {
@@ -15,6 +16,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
         {children}
       </main>
       <SiteFooter />
+      <AnalyticsSettings banner />
     </div>
   );
 }
