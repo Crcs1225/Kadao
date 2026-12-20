@@ -1,11 +1,10 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
 import { DashboardHeading } from "@/components/ui/dashboard";
 
-import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
 
 export const count = new Intl.NumberFormat("en-PH");
 const colors = ["var(--color-primary)", "var(--color-accent)", "var(--color-warning)", "var(--color-danger)", "var(--color-success)", "var(--color-pink)", "var(--color-muted)"];
@@ -13,6 +12,15 @@ const color = (index: number) => colors[index % colors.length]!;
 
 export type Segment = { label: string; value: number };
 type Day = { date: string; rides: number; tours: number };
+
+const dayCol = dataColumns<Day>();
+const dateColumn = <Row extends { date: string }>(col: ReturnType<typeof dataColumns<Row>>) =>
+  col.display({ id: "date", header: "Date", meta: { rowHeader: true, className: "whitespace-nowrap font-semibold" }, cell: ({ row }) => <time dateTime={row.original.date}>{row.original.date}</time> });
+const DAY_COLUMNS = dayCol.columns([
+  dateColumn(dayCol),
+  dayCol.accessor("rides", { header: "Rides", meta: { align: "right", headClassName: "w-1/4" }, cell: ({ getValue }) => count.format(getValue()) }),
+  dayCol.accessor("tours", { header: "Tours", meta: { align: "right", headClassName: "w-1/4" }, cell: ({ getValue }) => count.format(getValue()) }),
+]);
 
 export function ChartCard({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
@@ -52,24 +60,7 @@ export function BookingTrend({ days }: { days: Day[] }) {
       <Collapsible className="rounded-input border border-line">
         <CollapsibleTrigger className="block w-full text-left cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily booking counts</CollapsibleTrigger>
         <CollapsibleContent><div className="overflow-hidden rounded-b-input border-t border-line">
-          <AdminTable label="Daily booking counts" className="tabular-nums">
-            <TableHeader className={adminTableHeader}>
-              <TableRow>
-                <TableHead scope="col" className="px-4 py-3">Date</TableHead>
-                <TableHead scope="col" className="w-1/4 px-4 py-3 text-right">Rides</TableHead>
-                <TableHead scope="col" className="w-1/4 px-4 py-3 text-right">Tours</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className={adminTableRows}>
-              {days.map((day) => (
-                <TableRow key={day.date} className="hover:bg-slate-50">
-                  <TableHead scope="row" className="whitespace-nowrap px-4 py-3 text-left font-semibold"><time dateTime={day.date}>{day.date}</time></TableHead>
-                  <TableCell className="px-4 py-3 text-right">{count.format(day.rides)}</TableCell>
-                  <TableCell className="px-4 py-3 text-right">{count.format(day.tours)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </AdminTable>
+          <DataTable label="Daily booking counts" data={days} columns={DAY_COLUMNS} getRowId={(day) => day.date} empty="No days." className="tabular-nums [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3" />
         </div></CollapsibleContent>
       </Collapsible>
     </>
@@ -154,6 +145,18 @@ export function ProgressRate({ label, value }: { label: string; value: number | 
 type SalesDay = { date: string; netFees: number; platformRevenue: number; bookings: number };
 
 /** Daily net booking fees and Kadao revenue (centavos), with the same layout as the booking trend. */
+const salesDayCol = dataColumns<SalesDay>();
+
+function DailySales({ days, format }: { days: SalesDay[]; format: Format }) {
+  const columns = useMemo(() => salesDayCol.columns([
+    dateColumn(salesDayCol),
+    salesDayCol.accessor("bookings", { header: "Paid bookings", meta: { align: "right" }, cell: ({ getValue }) => count.format(getValue()) }),
+    salesDayCol.accessor("netFees", { header: "Net fees", meta: { align: "right" }, cell: ({ getValue }) => format(getValue()) }),
+    salesDayCol.accessor("platformRevenue", { header: "Kadao revenue", meta: { align: "right" }, cell: ({ getValue }) => format(getValue()) }),
+  ]), [format]);
+  return <DataTable label="Daily sales" data={days} columns={columns} getRowId={(day) => day.date} empty="No days." className="tabular-nums [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3" />;
+}
+
 export function SalesTrend({ days, format }: { days: SalesDay[]; format: Format }) {
   // At least ₱1 so an empty range shows a sensible axis.
   const top = Math.max(100, ...days.flatMap((day) => [day.netFees, day.platformRevenue]));
@@ -193,26 +196,7 @@ export function SalesTrend({ days, format }: { days: SalesDay[]; format: Format 
       <Collapsible className="rounded-input border border-line">
         <CollapsibleTrigger className="block w-full text-left cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily sales</CollapsibleTrigger>
         <CollapsibleContent><div className="overflow-hidden rounded-b-input border-t border-line">
-          <AdminTable label="Daily sales" className="tabular-nums">
-            <TableHeader className={adminTableHeader}>
-              <TableRow>
-                <TableHead scope="col" className="px-4 py-3">Date</TableHead>
-                <TableHead scope="col" className="px-4 py-3 text-right">Paid bookings</TableHead>
-                <TableHead scope="col" className="px-4 py-3 text-right">Net fees</TableHead>
-                <TableHead scope="col" className="px-4 py-3 text-right">Kadao revenue</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className={adminTableRows}>
-              {days.map((day) => (
-                <TableRow key={day.date} className="hover:bg-slate-50">
-                  <TableHead scope="row" className="whitespace-nowrap px-4 py-3 text-left font-semibold"><time dateTime={day.date}>{day.date}</time></TableHead>
-                  <TableCell className="px-4 py-3 text-right">{count.format(day.bookings)}</TableCell>
-                  <TableCell className="px-4 py-3 text-right">{format(day.netFees)}</TableCell>
-                  <TableCell className="px-4 py-3 text-right">{format(day.platformRevenue)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </AdminTable>
+          <DailySales days={days} format={format} />
         </div></CollapsibleContent>
       </Collapsible>
     </>

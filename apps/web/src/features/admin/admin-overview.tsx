@@ -11,15 +11,16 @@ import { manilaToday, peso } from "@/lib/format";
 import { VEHICLE_LABEL, VEHICLE_TYPES } from "@kadao/core";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
+import { ADMIN_PADDING } from "./admin-table";
 import { DriverVerificationActions } from "./driver-verification-actions";
 import { SetupSteps } from "./setup-steps";
 import { ReportDetailDialog, type AdminReport } from "./report-detail-dialog";
 import { Loading } from "@/components/ui/loading";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { TENANT } from "@/lib/tenant";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import type { FunctionReturnType } from "convex/server";
 
 type Section = "Driver Queue" | "Ride Rates" | "Incidents" | "Settings";
 const action = "inline-flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-bold text-primary hover:bg-primary-soft";
@@ -31,6 +32,18 @@ const quickControls = [
   { label: "Rates", section: "Ride Rates", Icon: Banknote, tone: "bg-accent/25 text-ink hover:bg-accent/40" },
   { label: "Settings", section: "Settings", Icon: Settings, tone: "bg-slate-50 text-muted hover:bg-slate-100" },
 ] as const;
+
+type QueueDriver = FunctionReturnType<typeof api.adminDrivers.driverPage>["page"][number];
+const queueCol = dataColumns<QueueDriver>();
+const QUEUE_COLUMNS = queueCol.columns([
+  queueCol.accessor((d) => d.name || d.username, {
+    id: "driver", header: "Driver Info",
+    cell: ({ row: { original: d } }) => <><span className="font-bold">{d.name || d.username}</span><span className="block text-xs text-muted">{d.plate}</span></>,
+  }),
+  queueCol.display({ id: "documents", header: "Document Status", cell: () => <span className="inline-flex items-center gap-2 text-xs"><span className="size-2 rounded-full bg-warning" /> Pending review</span> }),
+  queueCol.accessor("licenseNo", { header: "License", cell: ({ getValue }) => getValue() || "—" }),
+  queueCol.display({ id: "action", header: "Action", meta: { headClassName: "w-40 text-center" }, cell: ({ row: { original: d } }) => <DriverVerificationActions driver={d} /> }),
+]);
 
 export function AdminOverview({ openSection, search }: { openSection: (section: Section) => void; search: string }) {
   const [openedReportId, setOpenedReportId] = useState<AdminReport["_id"] | null>(null);
@@ -76,20 +89,9 @@ export function AdminOverview({ openSection, search }: { openSection: (section: 
             <div className="border-b border-slate-100 px-5 py-5 sm:px-8">
               <DashboardHeading title="Driver Verification Queue" icon={<UserCheck className="text-primary" />} action={<Button type="button" variant="ghost" className={action} onClick={() => openSection("Driver Queue")}>View All Queue</Button>} />
             </div>
-            <AdminTable label="Driver verification queue" className="min-w-[29rem]">
-                <TableHeader className={adminTableHeader}><TableRow><TableHead scope="col" className="px-5 py-4 sm:px-8">Driver Info</TableHead><TableHead scope="col" className="px-4 py-4">Document Status</TableHead><TableHead scope="col" className="px-4 py-4">License</TableHead><TableHead scope="col" className="w-40 px-4 py-4 text-center">Action</TableHead></TableRow></TableHeader>
-                <TableBody className={adminTableRows}>
-                  {rows?.map((driver) => (
-                    <TableRow key={driver._id} className="hover:bg-slate-50">
-                      <TableCell className="px-5 py-4 sm:px-8"><span className="font-bold">{driver.name || driver.username}</span><span className="block text-xs text-muted">{driver.plate}</span></TableCell>
-                      <TableCell className="px-4 py-4"><span className="inline-flex items-center gap-2 text-xs"><span className="size-2 rounded-full bg-warning" /> Pending review</span></TableCell>
-                      <TableCell className="px-4 py-4">{driver.licenseNo || "—"}</TableCell>
-                      <TableCell className="px-4 py-4"><DriverVerificationActions driver={driver} /></TableCell>
-                    </TableRow>
-                  ))}
-                  {!rows.length ? <TableRow><TableCell colSpan={4} className="px-5 py-7 text-muted sm:px-8">{driverPageStatus === "LoadingFirstPage" ? "Loading verification queue…" : driverPageStatus === "Exhausted" ? "No matching drivers awaiting verification." : "No matches in the records checked so far."}</TableCell></TableRow> : null}
-                </TableBody>
-              </AdminTable>
+            <DataTable label="Driver verification queue" data={driverPageStatus === "LoadingFirstPage" ? undefined : rows} columns={QUEUE_COLUMNS} getRowId={(d) => d._id}
+              complete={driverPageStatus === "Exhausted"} className={cn("min-w-[29rem]", ADMIN_PADDING)} loadingText="Loading verification queue…"
+              empty={driverPageStatus === "Exhausted" ? "No matching drivers awaiting verification." : "No matches in the records checked so far."} />
             <AdminLoadMore status={driverPageStatus} loadMore={loadDrivers} label="driver records" searching={Boolean(query)} />
           </section>
 

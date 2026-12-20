@@ -8,7 +8,7 @@ import { useAction as useConvexAction, useMutation, usePaginatedQuery, useQuery 
 import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { manilaToday } from "@/lib/format";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -20,14 +20,13 @@ import { dialogActions } from "@/components/ui/dialog-styles";
 import { AdminDialog } from "./admin-dialog";
 import { AdminLoadMore } from "./admin-pagination";
 import { InviteBusinessField, inviteBusinessArgs, NO_BUSINESS, type InviteBusiness } from "./invite-business-field";
-import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { useAction } from "./use-action";
 import { roleLabel } from "@/lib/role-labels";
 import { Loading } from "@/components/ui/loading";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
 
 type User = NonNullable<FunctionReturnType<typeof api.adminUsers.detail>>;
 type PersonalDetails = FunctionReturnType<typeof api.adminUsers.revealPersonalDetails>;
@@ -84,29 +83,31 @@ export function UsersPanel({ inviteRole, inviteClaim }: { inviteRole?: Role; inv
           {filtered && <Button type="button" variant="outline" onClick={() => { setSearch(""); setRole("all"); setAccess("all"); }}>Clear filters</Button>}
         </div>
       </div>
-      <AdminTable label="User directory" className="min-w-[30rem] [&_td]:px-5 [&_td]:py-4 [&_th]:px-5 [&_th]:py-3">
-        <TableHeader className={adminTableHeader}><TableRow>
-          <TableHead scope="col">Account</TableHead><TableHead scope="col">Active role</TableHead><TableHead scope="col">Access</TableHead><TableHead scope="col" className="text-right">Action</TableHead>
-        </TableRow></TableHeader>
-        <TableBody className={adminTableRows}>
-          {results.map((user) => (
-            <TableRow key={user.id}>
-              <TableCell><p className="font-semibold">{user.name}</p><p className="break-all text-xs text-muted">{user.username}</p></TableCell>
-              <TableCell>{roleLabel[user.activeRole]}</TableCell>
-              <TableCell><Pill tone={user.suspended ? "danger" : user.linked ? "success" : "neutral"}>{user.suspended ? "Suspended" : user.linked ? "Active" : "Unlinked"}</Pill></TableCell>
-              <TableCell className="text-right"><Link href={`/admin/users/${user.id}`} className="whitespace-nowrap font-semibold text-primary hover:underline" aria-label={`View account for ${user.name}`}>View account</Link></TableCell>
-            </TableRow>
-          ))}
-          {!results.length && <TableRow><TableCell colSpan={4} className="text-muted">
-            {status === "Exhausted" ? "No matching users." : status === "CanLoadMore" ? "No matches in the users checked so far." : <Loading label="Searching users…" />}
-          </TableCell></TableRow>}
-        </TableBody>
-      </AdminTable>
+      <DataTable label="User directory" data={status === "LoadingFirstPage" ? undefined : results} columns={USER_COLUMNS} getRowId={(user) => user.id}
+        complete={status === "Exhausted"} className="min-w-[30rem] [&_td]:px-5 [&_td]:py-4 [&_th]:px-5 [&_th]:py-3" loadingText={<Loading label="Searching users…" />}
+        empty={status === "Exhausted" ? "No matching users." : "No matches in the users checked so far."} />
       <AdminLoadMore status={status} loadMore={loadMore} label="users" searching={filtered} automatic={!filtered} />
     </Card>
     </div>
   );
 }
+
+type DirectoryUser = FunctionReturnType<typeof api.adminUsers.list>["page"][number];
+const userCol = dataColumns<DirectoryUser>();
+const USER_COLUMNS = userCol.columns([
+  userCol.accessor("name", { header: "Account", cell: ({ row: { original: user } }) => <><p className="font-semibold">{user.name}</p><p className="break-all text-xs text-muted">{user.username}</p></> }),
+  userCol.accessor((user) => roleLabel[user.activeRole], { id: "role", header: "Active role" }),
+  userCol.accessor((user) => user.suspended ? "Suspended" : user.linked ? "Active" : "Unlinked", {
+    id: "access", header: "Access",
+    cell: ({ row: { original: user }, getValue }) => <Pill tone={user.suspended ? "danger" : user.linked ? "success" : "neutral"}>{getValue()}</Pill>,
+  }),
+  userCol.display({
+    id: "action", header: "Action", meta: { align: "right" },
+    cell: ({ row: { original: user } }) => <Link href={`/admin/users/${user.id}`} className="whitespace-nowrap font-semibold text-primary hover:underline" aria-label={`View account for ${user.name}`}>View account</Link>,
+  }),
+]);
+type Invite = FunctionReturnType<typeof api.adminUsers.listInvites>["page"][number];
+const inviteCol = dataColumns<Invite>();
 
 function UserInvitations({ initialRole, initialClaim }: { initialRole?: Role; initialClaim?: string }) {
   const [open, setOpen] = useState(Boolean(initialRole));
@@ -121,6 +122,49 @@ function UserInvitations({ initialRole, initialClaim }: { initialRole?: Role; in
   const [removal, setRemoval] = useState<{ id: Parameters<typeof remove>[0]["inviteId"]; name: string; role: Role } | null>(null);
   const delivery = useAction();
   const revocation = useAction();
+  const { pending: revoking, run: runRevocation } = revocation;
+  const inviteColumns = useMemo(() => {
+    const stateOf = (invite: Invite) => {
+      const awaiting = ["pending", "sending", "delivery_unknown"].includes(invite.status);
+      return awaiting && invite.expiresAt <= now ? "expired" : invite.status;
+    };
+    const recipientOf = (invite: Invite) => invite.email ?? invite.name ?? "Email removed";
+    return inviteCol.columns([
+      inviteCol.accessor(recipientOf, { id: "email", header: "Email", meta: { className: "break-all whitespace-normal" } }),
+      inviteCol.accessor((invite) => roleLabel[invite.role], { id: "role", header: "Role" }),
+      inviteCol.accessor(stateOf, {
+        id: "status", header: "Status",
+        cell: ({ row: { original: invite } }) => {
+          const state = stateOf(invite);
+          const label = state === "delivery_unknown" ? "Delivery unconfirmed" : state === "access_removed" ? "Access removed" : state[0].toUpperCase() + state.slice(1);
+          return (
+            <>
+              <Pill tone={state === "accepted" ? "success" : state === "failed" ? "danger" : "neutral"}>{label}</Pill>
+              {invite.clerkRevocation === "failed" && <p className="mt-1 text-xs text-muted">Clerk link revocation unconfirmed</p>}
+            </>
+          );
+        },
+      }),
+      inviteCol.display({
+        id: "action", header: "Action",
+        cell: ({ row: { original: invite } }) => {
+          const state = stateOf(invite);
+          const recipient = recipientOf(invite);
+          return (
+            <div className="flex flex-wrap gap-2">
+              {state === "delivery_unknown" && <Button type="button" variant="outline" disabled={revoking}
+                onClick={() => void runRevocation(() => checkDelivery({ inviteId: invite._id }))}>Check delivery</Button>}
+              {(state === "pending" || state === "delivery_unknown") && <Button type="button" variant="outline" disabled={revoking}
+                aria-label={`Revoke invitation for ${recipient}`}
+                onClick={() => void runRevocation(() => revoke({ inviteId: invite._id }))}>Revoke</Button>}
+              {invite.removable && <Button type="button" variant="outline" disabled={revoking}
+                onClick={() => setRemoval({ id: invite._id, name: recipient, role: invite.role })}>Remove access</Button>}
+            </div>
+          );
+        },
+      }),
+    ]);
+  }, [now, revoking, runRevocation, checkDelivery, revoke]);
   const { results, status, loadMore } = usePaginatedQuery(api.adminUsers.listInvites, {}, { initialNumItems: 10 });
 
   useEffect(() => {
@@ -135,39 +179,8 @@ function UserInvitations({ initialRole, initialClaim }: { initialRole?: Role; in
         <Button type="button" onClick={() => setOpen(true)}>Invite user</Button>
       </div>
       {revocation.error && <p role="alert" className="px-5 py-2 text-sm text-danger">{revocation.error}</p>}
-      <AdminTable label="Invitations" className="min-w-[32rem] [&_td]:px-5 [&_td]:py-3 [&_th]:px-5 [&_th]:py-3">
-        <TableHeader className={adminTableHeader}><TableRow>
-          <TableHead scope="col">Email</TableHead><TableHead scope="col">Role</TableHead><TableHead scope="col">Status</TableHead><TableHead scope="col">Action</TableHead>
-        </TableRow></TableHeader>
-        <TableBody className={adminTableRows}>
-          {results.map((invite) => {
-            const awaiting = ["pending", "sending", "delivery_unknown"].includes(invite.status);
-            const state = awaiting && invite.expiresAt <= now ? "expired" : invite.status;
-            const recipient = invite.email ?? invite.name ?? "Email removed";
-            const label = state === "delivery_unknown" ? "Delivery unconfirmed" : state === "access_removed" ? "Access removed" : state[0].toUpperCase() + state.slice(1);
-            return (
-              <TableRow key={invite._id}>
-                <TableCell className="break-all">{recipient}</TableCell>
-                <TableCell>{roleLabel[invite.role]}</TableCell>
-                <TableCell>
-                  <Pill tone={state === "accepted" ? "success" : state === "failed" ? "danger" : "neutral"}>{label}</Pill>
-                  {invite.clerkRevocation === "failed" && <p className="mt-1 text-xs text-muted">Clerk link revocation unconfirmed</p>}
-                </TableCell>
-                <TableCell><div className="flex flex-wrap gap-2">
-                  {state === "delivery_unknown" && <Button type="button" variant="outline" disabled={revocation.pending}
-                    onClick={() => void revocation.run(() => checkDelivery({ inviteId: invite._id }))}>Check delivery</Button>}
-                  {(state === "pending" || state === "delivery_unknown") && <Button type="button" variant="outline" disabled={revocation.pending}
-                    aria-label={`Revoke invitation for ${recipient}`}
-                    onClick={() => void revocation.run(() => revoke({ inviteId: invite._id }))}>Revoke</Button>}
-                  {invite.removable && <Button type="button" variant="outline" disabled={revocation.pending}
-                    onClick={() => setRemoval({ id: invite._id, name: recipient, role: invite.role })}>Remove access</Button>}
-                </div></TableCell>
-              </TableRow>
-            );
-          })}
-          {!results.length && <TableRow><TableCell colSpan={4} className="text-muted">{status === "Exhausted" ? "No invitations yet." : "Loading invitations..."}</TableCell></TableRow>}
-        </TableBody>
-      </AdminTable>
+      <DataTable label="Invitations" data={status === "LoadingFirstPage" ? undefined : results} columns={inviteColumns} getRowId={(invite) => invite._id}
+        complete={status === "Exhausted"} className="min-w-[32rem] [&_td]:px-5 [&_td]:py-3 [&_th]:px-5 [&_th]:py-3" loadingText="Loading invitations..." empty="No invitations yet." />
       <AdminLoadMore status={status} loadMore={loadMore} label="invitations" />
       {removal && <AdminDialog title="Remove invited access" pending={revocation.pending} onClose={() => setRemoval(null)}>
         <p className="text-sm text-muted">Remove {roleLabel[removal.role]} access for {removal.name}?</p>

@@ -11,11 +11,11 @@ import { api } from "@kadao/backend/api";
 import type { Id } from "@kadao/backend/dataModel";
 import { useAction as useConvexAction, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Alert, Section, TableScroll } from "@/components/ui/console-ui";
+import { Alert, Section } from "@/components/ui/console-ui";
 import { errorText } from "@/lib/errors";
 import { manilaToday, pesoExact } from "@/lib/format";
 import { parsePesos } from "@/lib/money-input";
@@ -25,11 +25,13 @@ import { selectedPhotos } from "./stay-photos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Modal, type ModalHandle } from "@/components/ui/modal";
+import { DataTable, dataColumns, ownerTable, ownerTableHead } from "@/components/ui/data-table";
+import { cn } from "@/lib/cn";
 
 type Dashboard = FunctionReturnType<typeof api.resorts.dashboard>;
 type Room = Dashboard["rooms"][number];
+const promoCol = dataColumns<Dashboard["resort"]["promos"][number]>();
 
 function OwnerForm({ children, label, save, reset = false, onSuccess, onCancel }: {
   children: ReactNode; label: string; reset?: boolean; onSuccess?: () => void; onCancel?: () => void;
@@ -87,6 +89,24 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
   const galleryDialog = useRef<ModalHandle>(null);
   const promotionDialog = useRef<ModalHandle>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const promoColumns = useMemo(() => promoCol.columns([
+    promoCol.accessor("name", { header: "Promotion", meta: { className: "font-bold text-ink" } }),
+    promoCol.accessor((promo) => promo.flatAmount ?? promo.percent, {
+      id: "discount", header: "Discount", enableSorting: false,
+      cell: ({ row: { original: promo } }) => <Badge className="bg-primary-soft text-primary">{promo.flatAmount !== undefined ? pesoExact(promo.flatAmount) : `${promo.percent}%`} off</Badge>,
+    }),
+    promoCol.accessor((promo) => promo.roomId ? rooms.find((room) => room._id === promo.roomId)?.name ?? "Room unavailable" : "All room types", { id: "room", header: "Room type", meta: { className: "text-muted" } }),
+    promoCol.accessor("from", { header: "Dates", meta: { className: "whitespace-nowrap text-muted" }, cell: ({ row: { original: promo } }) => `${promo.from} to ${promo.through}` }),
+    promoCol.display({
+      id: "actions", header: () => <span className="sr-only">Actions</span>,
+      cell: ({ row: { original: promo } }) => (
+        <Button type="button" aria-label={`Remove ${promo.name}`} variant="outline" disabled={deleting !== null} onClick={() => {
+          setDeleting(promo.id); setRemoveError("");
+          void removePromo({ id: promo.id }).catch((failure) => setRemoveError(errorText(failure))).finally(() => setDeleting(null));
+        }}>{deleting === promo.id ? "Removing..." : "Remove"}</Button>
+      ),
+    }),
+  ]), [rooms, deleting, removePromo]);
   useEffect(() => {
     if (part === "rooms" && window.location.hash === "#add-room") roomDialog.current?.showModal();
     if (part === "listing" && window.location.hash === "#property-photos") galleryDialog.current?.showModal();
@@ -159,21 +179,8 @@ export function StayOwnerTools({ resort, rooms, part }: Pick<Dashboard, "resort"
       {part === "rooms" ? <Section variant="admin" title="Stay promotions" action={<Button type="button" onClick={() => { setDiscountType("percent"); setPromotionFormKey((key) => key + 1); promotionDialog.current?.showModal(); }}><Plus size={16} className="inline" aria-hidden /> New promotion</Button>}>
         <p className="mb-4 text-sm text-muted">Guests can choose one eligible promotion per stay and use each promotion once per account. All nights must fall within the promotion dates.</p>
         {removeError && <Alert>{removeError}</Alert>}
-        {resort.promos.length ? <TableScroll label="Stay promotions">
-          <Table className="w-full min-w-[620px] text-left text-sm">
-            <TableHeader className="border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted"><TableRow><TableHead className="px-3 py-3">Promotion</TableHead><TableHead className="px-3 py-3">Discount</TableHead><TableHead className="px-3 py-3">Room type</TableHead><TableHead className="px-3 py-3">Dates</TableHead><TableHead className="px-3 py-3"><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
-            <TableBody className="divide-y divide-line">{resort.promos.map((promo) => <TableRow key={promo.id}>
-              <TableCell className="px-3 py-4 font-bold text-ink">{promo.name}</TableCell>
-              <TableCell className="px-3 py-4"><Badge className="bg-primary-soft text-primary">{promo.flatAmount !== undefined ? pesoExact(promo.flatAmount) : `${promo.percent}%`} off</Badge></TableCell>
-              <TableCell className="px-3 py-4 text-muted">{promo.roomId ? rooms.find((room) => room._id === promo.roomId)?.name ?? "Room unavailable" : "All room types"}</TableCell>
-              <TableCell className="whitespace-nowrap px-3 py-4 text-muted">{promo.from} to {promo.through}</TableCell>
-              <TableCell className="px-3 py-4"><Button type="button" aria-label={`Remove ${promo.name}`} variant="outline" disabled={deleting !== null} onClick={() => {
-                setDeleting(promo.id); setRemoveError("");
-                void removePromo({ id: promo.id }).catch((failure) => setRemoveError(errorText(failure))).finally(() => setDeleting(null));
-              }}>{deleting === promo.id ? "Removing..." : "Remove"}</Button></TableCell>
-            </TableRow>)}</TableBody>
-          </Table>
-        </TableScroll> : <p className="rounded-2xl bg-slate-50 p-5 text-sm text-muted">No promotions yet.</p>}
+        {resort.promos.length ? <DataTable label="Stay promotions" data={resort.promos} columns={promoColumns} getRowId={(promo) => promo.id} empty="No promotions yet."
+          className={cn(ownerTable, "min-w-[620px]")} headClassName={ownerTableHead} bodyClassName="divide-y divide-line" /> : <p className="rounded-2xl bg-slate-50 p-5 text-sm text-muted">No promotions yet.</p>}
         <Modal title="" ref={promotionDialog} labelledBy="promotion-dialog-title" className="max-w-xl">
           <div className="mb-6 flex items-center justify-between gap-4"><h2 id="promotion-dialog-title" className="text-xl font-bold">New promotion</h2><Button type="button" aria-label="Close" variant="ghost" size="icon" onClick={() => promotionDialog.current?.close()}><X size={20} aria-hidden /></Button></div>
         <OwnerForm key={promotionFormKey} label="Add promotion" reset onSuccess={() => promotionDialog.current?.close()} onCancel={() => promotionDialog.current?.close()} save={(data) => addPromo({

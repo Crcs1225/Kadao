@@ -16,11 +16,13 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime, peso } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminControl, adminSearchInput, adminTableHeader, adminTableRows } from "./admin-table";
+import { ADMIN_PADDING, adminControl, adminSearchInput } from "./admin-table";
 import { SALES_RANGES, SalesOverview, type SalesRange } from "./sales-overview";
 import { Button } from "@/components/ui/button";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Choice, Choices } from "@/components/ui/choices";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import { cn } from "@/lib/cn";
+import type { FunctionReturnType } from "convex/server";
 
 const METHODS = [
   { value: "", label: "All" },
@@ -64,6 +66,27 @@ export function SalesPanel() {
     </div>
   );
 }
+
+type Sale = FunctionReturnType<typeof api.sales.transactions>["page"][number];
+const saleCol = dataColumns<Sale>();
+const SALE_COLUMNS = saleCol.columns([
+  saleCol.accessor("at", { header: "When (Manila)", meta: { className: "whitespace-nowrap text-muted" }, cell: ({ getValue }) => manilaDateTime(getValue()) }),
+  saleCol.accessor("customer", { header: "Customer", meta: { className: "font-semibold text-ink" } }),
+  saleCol.accessor("item", {
+    header: "Booking",
+    cell: ({ row: { original: r } }) => <><p className="text-ink">{r.item}</p><p className="text-xs capitalize text-muted">{r.kind ?? "—"}{r.bookingStatus ? ` · ${r.bookingStatus.replace("_", " ")}` : ""}</p></>,
+  }),
+  saleCol.accessor("method", {
+    header: "Method",
+    cell: ({ row: { original: r } }) => <><p className="text-ink">{METHOD_LABEL[r.method]}</p><p className="font-mono text-[11px] text-muted" title="Payment reference (shortened)">{r.reference}</p></>,
+  }),
+  saleCol.accessor("fee", {
+    header: "Fee", meta: { align: "right", className: "tabular-nums" },
+    cell: ({ row: { original: r } }) => <><p className="font-bold text-ink">{peso(r.fee)}</p>{r.creditApplied > 0 ? <p className="text-xs text-muted">{peso(r.creditApplied)} credit</p> : null}</>,
+  }),
+  saleCol.accessor("state", { header: "Outcome", cell: ({ getValue }) => <Pill tone={STATE[getValue()]?.tone ?? "neutral"}>{STATE[getValue()]?.label ?? getValue()}</Pill> }),
+  saleCol.accessor("revenue", { header: "Kadao revenue", meta: { align: "right", className: "font-semibold tabular-nums" }, cell: ({ getValue }) => getValue() ? peso(getValue()) : "—" }),
+]);
 
 function Transactions() {
   const convex = useConvex();
@@ -151,46 +174,9 @@ function Transactions() {
         {error ? <Alert>{error}</Alert> : null}
       </div>
 
-      <AdminTable label="Transactions" className="min-w-[56rem]">
-        <TableHeader className={adminTableHeader}>
-          <TableRow>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">When (Manila)</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Customer</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Booking</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Method</TableHead>
-            <TableHead scope="col" className="px-4 py-4 text-right">Fee</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Outcome</TableHead>
-            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">Kadao revenue</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className={adminTableRows}>
-          {rows.map((r) => (
-            <TableRow key={r._id} className="hover:bg-slate-50">
-              <TableCell className="whitespace-nowrap px-5 py-4 text-muted sm:px-8">{manilaDateTime(r.at)}</TableCell>
-              <TableCell className="px-4 py-4 font-semibold text-ink">{r.customer}</TableCell>
-              <TableCell className="px-4 py-4">
-                <p className="text-ink">{r.item}</p>
-                <p className="text-xs capitalize text-muted">{r.kind ?? "—"}{r.bookingStatus ? ` · ${r.bookingStatus.replace("_", " ")}` : ""}</p>
-              </TableCell>
-              <TableCell className="px-4 py-4">
-                <p className="text-ink">{METHOD_LABEL[r.method]}</p>
-                <p className="font-mono text-[11px] text-muted" title="Payment reference (shortened)">{r.reference}</p>
-              </TableCell>
-              <TableCell className="px-4 py-4 text-right tabular-nums">
-                <p className="font-bold text-ink">{peso(r.fee)}</p>
-                {r.creditApplied > 0 ? <p className="text-xs text-muted">{peso(r.creditApplied)} credit</p> : null}
-              </TableCell>
-              <TableCell className="px-4 py-4"><Pill tone={STATE[r.state]?.tone ?? "neutral"}>{STATE[r.state]?.label ?? r.state}</Pill></TableCell>
-              <TableCell className="px-5 py-4 text-right font-semibold tabular-nums sm:px-8">{r.revenue ? peso(r.revenue) : "—"}</TableCell>
-            </TableRow>
-          ))}
-          {!rows.length ? (
-            <TableRow><TableCell colSpan={7} className="px-5 py-8 text-sm text-muted sm:px-8">
-              {pageStatus === "LoadingFirstPage" ? "Loading transactions…" : pageStatus === "Exhausted" ? (search || method || narrowed ? "No payments match these filters." : "No payments yet.") : "No matches in the payments checked so far."}
-            </TableCell></TableRow>
-          ) : null}
-        </TableBody>
-      </AdminTable>
+      <DataTable label="Transactions" data={pageStatus === "LoadingFirstPage" ? undefined : rows} columns={SALE_COLUMNS} getRowId={(r) => r._id}
+        complete={pageStatus === "Exhausted"} className={cn("min-w-[56rem]", ADMIN_PADDING)} loadingText="Loading transactions…"
+        empty={pageStatus === "Exhausted" ? (search || method || narrowed ? "No payments match these filters." : "No payments yet.") : "No matches in the payments checked so far."} />
       <AdminLoadMore status={pageStatus} loadMore={loadMore} label="transactions" searching={Boolean(search.trim())} />
     </Card>
   );

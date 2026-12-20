@@ -4,7 +4,7 @@ import { countOf, dayRange } from "@kadao/core";
 import { api } from "@kadao/backend/api";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Alert, Pill } from "@/components/ui/console-ui";
 import { useKeyedMutation } from "@kadao/ui/use-keyed-mutation";
@@ -12,18 +12,20 @@ import { fareCentavos } from "./money-input";
 import { manilaDateTime, pesoExact } from "@/lib/format";
 
 import { AdminDialog } from "./admin-dialog";
-import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
+import { ADMIN_PADDING } from "./admin-table";
 import { AdminLoadMore } from "./admin-pagination";
 import { useAction } from "./use-action";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Choice, Choices } from "@/components/ui/choices";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import { cn } from "@/lib/cn";
 
 type Status = "requested" | "approved" | "rejected";
 type Row = FunctionReturnType<typeof api.stayRefunds.queue>[number];
+const col = dataColumns<Row>();
 const METHOD = { gcash: "GCash", maya: "Maya", card: "Card" } as const;
 
 /**
@@ -36,6 +38,53 @@ export function StayRefunds() {
   const decided = usePaginatedQuery(api.stayRefunds.decidedPage, status === "requested" ? "skip" : { status }, { initialNumItems: 20 });
   const rows = status === "requested" ? waiting : decided.status === "LoadingFirstPage" ? undefined : decided.results;
   const [answer, setAnswer] = useState<{ r: Row; approve: boolean } | null>(null);
+  const columns = useMemo(() => col.columns([
+    col.accessor((r) => r.guest.name, {
+      id: "guest", header: "Guest",
+      cell: ({ row: { original: r } }) => (
+        <>
+          <p className="font-semibold text-ink">{r.guest.name}</p>
+          <p className="text-xs text-muted">{[r.guest.phone, r.guest.email].filter(Boolean).join(" · ") || "No contact details"}</p>
+          <p className="mt-1 text-xs text-muted">Asked {manilaDateTime(r._creationTime)}</p>
+        </>
+      ),
+    }),
+    col.accessor((r) => r.stay?.checkIn ?? "", {
+      id: "stay", header: "Stay",
+      cell: ({ row: { original: r } }) => (
+        <>
+          <p className="font-semibold text-ink">{r.place.name}</p>
+          {r.stay ? <p className="text-xs text-muted">{dayRange(r.stay.checkIn, r.stay.checkOut)}{r.stay.guests ? ` · ${countOf(r.stay.guests, "guest")}` : ""}</p> : null}
+          {r.place.phone ? <a href={`tel:${r.place.phone.replace(/\s/g, "")}`} className="text-xs font-semibold text-primary hover:underline">Call the place</a> : <p className="text-xs text-muted">No phone for the place</p>}
+        </>
+      ),
+    }),
+    col.accessor((r) => r.payment ? r.payment.charged + r.payment.creditApplied : undefined, {
+      id: "paid", header: "Paid", sortUndefined: "last", meta: { align: "right", className: "tabular-nums" },
+      cell: ({ row: { original: r } }) => r.payment ? (
+        <>
+          <p className="font-bold text-ink">{pesoExact(r.payment.charged + r.payment.creditApplied)}</p>
+          <p className="text-xs text-muted">deposit {pesoExact(r.payment.deposit)} + fee {pesoExact(r.payment.fee)}</p>
+          <p className="text-xs text-muted">{METHOD[r.payment.method]}{r.payment.creditApplied ? ` + ${pesoExact(r.payment.creditApplied)} credit` : ""}</p>
+        </>
+      ) : "—",
+    }),
+    col.accessor("reason", { header: "Reason", enableSorting: false, meta: { className: "max-w-xs whitespace-normal break-words text-sm" } }),
+    col.display({
+      id: "decision", header: status === "requested" ? "Decision" : "Note", meta: { align: "right" },
+      cell: ({ row: { original: r } }) => status === "requested" ? (
+        <span className="inline-flex flex-wrap justify-end gap-2">
+          <Button type="button" onClick={() => setAnswer({ r, approve: true })}>Approve refund</Button>
+          <Button type="button" variant="outline" onClick={() => setAnswer({ r, approve: false })}>Reject</Button>
+        </span>
+      ) : (
+        <span className="block max-w-xs whitespace-normal text-left text-sm">
+          <Pill tone={status === "approved" ? "success" : "neutral"}>{status === "approved" ? (r.amount !== null ? `Refunded ${pesoExact(r.amount)}` : "Refunded") : "Rejected"}</Pill>
+          <span className="mt-1 block text-muted">{r.note}</span>
+        </span>
+      ),
+    }),
+  ]), [status]);
   return (
     <>
       <Choices value={String(status)} className="flex flex-wrap items-center gap-2 px-5 pt-5 sm:px-8">
@@ -46,59 +95,10 @@ export function StayRefunds() {
         ))}
       </Choices>
       <p className="px-5 pt-3 text-sm text-muted sm:px-8">Call the guest and the place before deciding. Approving sends the whole payment back to how the guest paid and cancels the stay.</p>
-      <AdminTable label="Stay refund requests" className="min-w-[60rem]">
-        <TableHeader className={adminTableHeader}>
-          <TableRow>
-            <TableHead scope="col" className="px-5 py-4 sm:px-8">Guest</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Stay</TableHead>
-            <TableHead scope="col" className="px-4 py-4 text-right">Paid</TableHead>
-            <TableHead scope="col" className="px-4 py-4">Reason</TableHead>
-            <TableHead scope="col" className="px-5 py-4 text-right sm:px-8">{status === "requested" ? "Decision" : "Note"}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody className={adminTableRows}>
-          {(rows ?? []).map((r) => (
-            <TableRow key={r._id} className="align-top hover:bg-slate-50">
-              <TableCell className="px-5 py-4 sm:px-8">
-                <p className="font-semibold text-ink">{r.guest.name}</p>
-                <p className="text-xs text-muted">{[r.guest.phone, r.guest.email].filter(Boolean).join(" · ") || "No contact details"}</p>
-                <p className="mt-1 text-xs text-muted">Asked {manilaDateTime(r._creationTime)}</p>
-              </TableCell>
-              <TableCell className="px-4 py-4">
-                <p className="font-semibold text-ink">{r.place.name}</p>
-                {r.stay ? <p className="text-xs text-muted">{dayRange(r.stay.checkIn, r.stay.checkOut)}{r.stay.guests ? ` · ${countOf(r.stay.guests, "guest")}` : ""}</p> : null}
-                {r.place.phone ? <a href={`tel:${r.place.phone.replace(/\s/g, "")}`} className="text-xs font-semibold text-primary hover:underline">Call the place</a> : <p className="text-xs text-muted">No phone for the place</p>}
-              </TableCell>
-              <TableCell className="px-4 py-4 text-right tabular-nums">
-                {r.payment ? (
-                  <>
-                    <p className="font-bold text-ink">{pesoExact(r.payment.charged + r.payment.creditApplied)}</p>
-                    <p className="text-xs text-muted">deposit {pesoExact(r.payment.deposit)} + fee {pesoExact(r.payment.fee)}</p>
-                    <p className="text-xs text-muted">{METHOD[r.payment.method]}{r.payment.creditApplied ? ` + ${pesoExact(r.payment.creditApplied)} credit` : ""}</p>
-                  </>
-                ) : "—"}
-              </TableCell>
-              <TableCell className="max-w-xs break-words px-4 py-4 text-sm">{r.reason}</TableCell>
-              <TableCell className="px-5 py-4 text-right sm:px-8">
-                {status === "requested" ? (
-                  <span className="inline-flex flex-wrap justify-end gap-2">
-                    <Button type="button" onClick={() => setAnswer({ r, approve: true })}>Approve refund</Button>
-                    <Button type="button" variant="outline" onClick={() => setAnswer({ r, approve: false })}>Reject</Button>
-                  </span>
-                ) : (
-                  <span className="block max-w-xs text-left text-sm">
-                    <Pill tone={status === "approved" ? "success" : "neutral"}>{status === "approved" ? (r.amount !== null ? `Refunded ${pesoExact(r.amount)}` : "Refunded") : "Rejected"}</Pill>
-                    <span className="mt-1 block text-muted">{r.note}</span>
-                  </span>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-          {!rows?.length ? (
-            <TableRow><TableCell colSpan={5} className="px-5 py-8 text-sm text-muted sm:px-8">{rows === undefined ? "Loading requests…" : status === "requested" ? "No refund requests waiting." : "Nothing here yet."}</TableCell></TableRow>
-          ) : null}
-        </TableBody>
-      </AdminTable>
+      <DataTable label="Stay refund requests" data={rows} columns={columns} getRowId={(r) => r._id}
+        complete={status === "requested" || decided.status === "Exhausted"} className={cn("min-w-[60rem]", ADMIN_PADDING)}
+        rowClassName={() => "align-top"} loadingText="Loading requests…"
+        empty={status === "requested" ? "No refund requests waiting." : "Nothing here yet."} />
       {status !== "requested" ? <AdminLoadMore status={decided.status} loadMore={decided.loadMore} label="decided requests" /> : null}
       {answer ? <DecideDialog r={answer.r} approve={answer.approve} onClose={() => setAnswer(null)} /> : null}
     </>

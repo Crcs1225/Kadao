@@ -4,7 +4,7 @@ import { api } from "@kadao/backend/api";
 import { OPS_SETTINGS, SERVICE_LABELS, type LaunchService, type OpsSetting, type TenantConfig } from "@kadao/core";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { DatePicker } from "@/components/ui/date-picker";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -14,13 +14,13 @@ import { PageLoading } from "@/components/ui/loading";
 import { manilaToday } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
-import { AdminTable, adminTableHeader, adminTableRows } from "./admin-table";
 import { toCentavos } from "./money-input";
 import { SetupSteps } from "./setup-steps";
 import { useAction } from "./use-action";
 import { Button } from "@/components/ui/button";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+import { DataTable, dataColumns } from "@/components/ui/data-table";
+import type { FunctionReturnType } from "convex/server";
 
 const keyOf = (setting: OpsSetting) => `${setting.group}.${setting.key}`;
 const sectionId = (section: string) => `rules-${section.toLowerCase().replace(/[^a-z]+/g, "-")}`;
@@ -133,23 +133,31 @@ export function SettingsPanel() {
           {!rows.length && <p className="py-4 text-sm text-muted">{emptyHistory}</p>}
         </div>
         <div className="hidden sm:block">
-          <AdminTable label="Settings versions" className="[&_td]:px-5 [&_td]:py-4 [&_th]:px-5 [&_th]:py-3">
-            <TableHeader className={adminTableHeader}>
-              <TableRow><TableHead scope="col">Version</TableHead><TableHead scope="col">Effective from</TableHead><TableHead scope="col">Reference</TableHead></TableRow>
-            </TableHeader>
-            <TableBody className={adminTableRows}>
-              {rows.map((version) => <TableRow key={version.version}>
-                <TableCell className="whitespace-nowrap font-bold">v{version.version} {versionBadge(version)}</TableCell>
-                <TableCell className="whitespace-nowrap tabular-nums">{version.effectiveFrom}</TableCell>
-                <TableCell className="break-words">{version.approvalRef ?? "—"}</TableCell>
-              </TableRow>)}
-              {!rows.length && <TableRow><TableCell colSpan={3} className="text-muted">{emptyHistory}</TableCell></TableRow>}
-            </TableBody>
-          </AdminTable>
+          <VersionsTable rows={rows} inForceVersion={data.inForceVersion} today={today} complete={status === "Exhausted"} empty={emptyHistory} />
         </div>
         <AdminLoadMore status={status} loadMore={loadMore} label="settings versions" automatic={false} />
       </Card>
     </div>
+  );
+}
+
+type SettingsVersion = FunctionReturnType<typeof api.admin.settingsPage>["page"][number];
+const versionCol = dataColumns<SettingsVersion>();
+
+function VersionsTable({ rows, inForceVersion, today, complete, empty }: { rows: SettingsVersion[]; inForceVersion: number | null; today: string; complete: boolean; empty: string }) {
+  const columns = useMemo(() => versionCol.columns([
+    versionCol.accessor("version", {
+      header: "Version", meta: { className: "whitespace-nowrap font-bold" },
+      cell: ({ row: { original: version } }) => (
+        <>v{version.version} {version.version === inForceVersion ? <Pill tone="success">In force</Pill> : version.effectiveFrom > today ? <Pill tone="primary">Scheduled</Pill> : null}</>
+      ),
+    }),
+    versionCol.accessor("effectiveFrom", { header: "Effective from", meta: { className: "whitespace-nowrap tabular-nums" } }),
+    versionCol.accessor("approvalRef", { header: "Reference", sortUndefined: "last", meta: { className: "whitespace-normal break-words" }, cell: ({ getValue }) => getValue() ?? "—" }),
+  ]), [inForceVersion, today]);
+  return (
+    <DataTable label="Settings versions" data={rows} columns={columns} getRowId={(version) => String(version.version)} complete={complete} empty={empty}
+      className="[&_td]:px-5 [&_td]:py-4 [&_th]:px-5 [&_th]:py-3" />
   );
 }
 
