@@ -59,6 +59,8 @@ export const EMAIL_SIGN_IN_AVAILABLE = emailSettingsProblems(env).length === 0 &
 
 /** The web app hosts the landing pages; they finish in the browser or hand off to the mobile app. */
 const SITE_URL = (env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+// Same arguments as Resend's sendEmail; only the component name in the type differs.
+const authEmailSender = internal.email.sendAuthEmail as unknown as typeof components.resend.lib.sendEmail;
 
 const {
   signUpWithEmailPassword: emailSignup,
@@ -72,7 +74,7 @@ const {
   passwordComponent: components.authPassword,
   emailSender: {
     kind: "resend",
-    sendEmail: components.resend.lib.sendEmail,
+    sendEmail: authEmailSender,
     apiKey: env.RESEND_API_KEY ?? "",
     // Resend's shared test sender works before a domain is verified (delivers only to the Resend account's own address).
     from: env.AUTH_EMAIL_FROM ?? "Kadao <onboarding@resend.dev>",
