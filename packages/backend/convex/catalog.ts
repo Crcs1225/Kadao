@@ -219,7 +219,7 @@ const defaultBolinaoStays = [
   ["casa carolina", /\bcasa carolina\b/],
   ["golden sands", /\bgolden sands\b/],
   ["of bolinao", /\btreasure[sd]? of bolinao\b/],
-  ["g resort", /\bg resort\b/],
+  ["g resort", /\bg (?:beach )?resort\b/],
 ] as const;
 
 export async function pinnedStays(ctx: QueryCtx, tenant: Doc<"tenants">) {

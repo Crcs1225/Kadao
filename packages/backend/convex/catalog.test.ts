@@ -23,7 +23,7 @@ describe("seed + catalog", () => {
     const tourist = await signInAs(t, "tourist");
     const [golden, gResort, carolina, treasures, other] = await t.run(async (ctx) => {
       const tenant = (await ctx.db.query("tenants").first())!;
-      return await Promise.all(["Golden Sands Resort", "G Resort", "Casa Carolina", "Treasures of Bolinao", "Another Stay"].map((name) =>
+      return await Promise.all(["DCD Golden Sands Resort", "Hotel G Beach Resort and Restobar", "Casa Carolina", "Treasures of Bolinao", "Another Stay"].map((name) =>
         ctx.db.insert("resorts", { tenantId: tenant._id, name, description: "", ownerId: null, permit: null, rating: 0, ratingCount: 0 })));
     });
     const featuredIds = async () => (await t.query(api.catalog.featuredStays, { tenantSlug: base.tenantSlug })).map((stay) => stay._id);
