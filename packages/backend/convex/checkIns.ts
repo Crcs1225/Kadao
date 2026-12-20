@@ -199,7 +199,7 @@ const isUnscanned = (stay: Doc<"resortBookings">, today: string) => unscannedSta
 /** Over stays of the town that were never scanned in, oldest first. `today` = tenant-local date (queries cannot read the clock). */
 export async function unscannedStays(ctx: QueryCtx, tenantId: Id<"tenants">, today: string) {
   const rows = await ctx.db.query("resortBookings")
-    .withIndex("by_tenantId_and_status_and_completedAt_and_checkedInAt_and_checkOut", (q) => q.eq("tenantId", tenantId).eq("status", "confirmed")
+    .withIndex("by_tenant_status_completed_checkedIn_checkOut", (q) => q.eq("tenantId", tenantId).eq("status", "confirmed")
       .eq("completedAt", undefined).eq("checkedInAt", undefined).gte("checkOut", CHECK_IN_QR_FROM).lt("checkOut", today))
     .take(200);
   return rows.filter((s) => isUnscanned(s, today));

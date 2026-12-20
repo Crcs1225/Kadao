@@ -742,7 +742,7 @@ export default defineSchema({
     .index("by_touristId_and_resortId_and_promoName_and_promoId", ["touristId", "resortId", "stayPrice.promoName", "promoId"])
     .index("by_tenantId", ["tenantId"])
     // Stays still open and never scanned in (checkIns.unscannedStays): finished stays keep "confirmed", so they are left out by the key.
-    .index("by_tenantId_and_status_and_completedAt_and_checkedInAt_and_checkOut", ["tenantId", "status", "completedAt", "checkedInAt", "checkOut"])
+    .index("by_tenant_status_completed_checkedIn_checkOut", ["tenantId", "status", "completedAt", "checkedInAt", "checkOut"])
     .index("by_touristId", ["touristId"]),
 
   spotPhotos: defineTable({
