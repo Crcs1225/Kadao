@@ -332,7 +332,7 @@ export const dashboard = query({
     const withTourist = async (b: Doc<"guideBookings">) => ({
       _id: b._id, date: b.date, startTime: b.startTime, groupSize: b.groupSize, request: b.request, quote: b.quote, note: b.note,
       status: b.status, itinerary: b.itinerary ?? null, answerBy: requestDeadline(b), feeWaiting: feeDue(b, Date.now()), checkedInAt: b.checkedInAt ?? null,
-      canCancel: partnerMayCancel.guide({ status: b.status, startsAt: startInstant(b.date, b.startTime) }, Date.now()), touristFirstName: firstName(await ctx.db.get("profiles", b.touristId)),
+      canCancel: partnerMayCancel.guide({ status: b.status, checkedInAt: b.checkedInAt, startsAt: startInstant(b.date, b.startTime) }, Date.now()), touristFirstName: firstName(await ctx.db.get("profiles", b.touristId)),
     });
     const requests = await ctx.db.query("guideBookings").withIndex("by_guideId_and_status_and_date", (q) =>
       q.eq("guideId", guide._id).eq("status", "requested").gte("date", args.onDate)).take(50);
@@ -504,7 +504,7 @@ export const cancelByGuide = mutation({
     const { me, guide } = await ownGuide(ctx);
     const b = await ctx.db.get("guideBookings", args.guideBookingId);
     if (!b || b.guideId !== guide._id) throw new ConvexError({ code: "request_not_found" });
-    if (!partnerMayCancel.guide({ status: b.status, startsAt: startInstant(b.date, b.startTime) }, Date.now())) throw new ConvexError({ code: "cannot_cancel", status: b.status });
+    if (!partnerMayCancel.guide({ status: b.status, checkedInAt: b.checkedInAt, startsAt: startInstant(b.date, b.startTime) }, Date.now())) throw new ConvexError({ code: "cannot_cancel", status: b.status });
     const reason = args.reason.trim();
     if (reason.length < 3 || reason.length > 300) throw new ConvexError({ code: "invalid_reason" });
     const money = await settleOnCancel(ctx, b, "guide");

@@ -75,5 +75,5 @@ export const partnerMayCancel = {
   stay: (s: { status: string; checkIn: string; completed: boolean }, today: string) => s.status === "confirmed" && !s.completed && before(s.checkIn, today),
   order: (o: { status: string; paid: boolean }) => o.paid && ["confirmed", "preparing", "cooking", "ready", "out_for_delivery"].includes(o.status),
   event: (e: { status: string; completed: boolean }) => e.status === "accepted" && !e.completed,
-  guide: (b: { status: string; startsAt: number }, now: number) => b.status === "accepted" && b.startsAt > now,
+  guide: (b: { status: string; startsAt: number; checkedInAt?: number }, now: number) => b.status === "accepted" && b.checkedInAt === undefined && b.startsAt > now,
 };

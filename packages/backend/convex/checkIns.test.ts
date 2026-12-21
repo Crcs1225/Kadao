@@ -109,7 +109,12 @@ describe("check-in QR: stays never scanned in", () => {
     expect(await admin.query(api.checkIns.unscannedQueue, { today: today() })).toEqual([]);
     await expect(admin.mutation(api.checkIns.completeUnscannedStay, { resortBookingId: stayId, note: "Guest confirmed" })).rejects.toThrow(/not_an_unscanned_stay/);
 
-    vi.setSystemTime(Date.now() + DAY);
+    vi.setSystemTime(Date.now() + 3 * DAY);
+    await t.mutation(internal.resorts.settleStayDeposit, { resortBookingId: stayId });
+    expect(await t.run(async (ctx) => {
+      const stay = (await ctx.db.get("resortBookings", stayId))!;
+      return (await ctx.db.get("gatewayCharges", stay.chargeId!))!.status;
+    })).toBe("held");
     const before = await t.run(async (ctx) => (await ctx.db.query("opsAlerts").collect()).length);
     await t.mutation(internal.opsWatch.check, {});
     await t.mutation(internal.opsWatch.check, {});
@@ -133,6 +138,22 @@ describe("check-in QR: stays never scanned in", () => {
     expect(resort.missedCheckInScans).toBe(1);
     expect(await admin.query(api.checkIns.unscannedQueue, { today: today() })).toEqual([]);
     await expect(admin.mutation(api.checkIns.completeUnscannedStay, { resortBookingId: stayId, note: "Again" })).rejects.toThrow(/not_an_unscanned_stay/);
+  });
+
+  it("finds a paid stay behind 200 older unpaid stays", async () => {
+    const t = await seededBackend();
+    const { tourist, stayId, checkIn } = await paidStay(t);
+    await tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: stayId, method: "gcash" });
+    await t.run(async (ctx) => {
+      const { tenantId, resortId, roomId, touristId } = (await ctx.db.get("resortBookings", stayId))!;
+      for (let i = 0; i < 200; i++) {
+        await ctx.db.insert("resortBookings", { tenantId, resortId, roomId, touristId, checkIn,
+          checkOut: localDate(Date.now() + 3 * DAY), status: "confirmed", pickupBookingId: null });
+      }
+    });
+    const admin = await signInAs(t, "admin");
+    const queue = await admin.query(api.checkIns.unscannedQueue, { today: localDate(Date.now() + 5 * DAY) });
+    expect(queue.map((s) => s._id)).toContain(stayId);
   });
 
   it("a stay that was scanned in is not on the list", async () => {
@@ -216,7 +237,13 @@ describe("check-in QR: guided tours", () => {
     // The tour ended at 10:00; it is midday.
     await expect(guide.mutation(api.guides.complete, { guideBookingId: tourId })).rejects.toThrow(/check_in_scan_required/);
     await expect(resort.mutation(api.checkIns.scan, { text: qr })).rejects.toThrow();
+    await t.run((ctx) => ctx.db.patch("guideBookings", tourId, { startTime: "14:00" }));
+    const canCancel = async () => (await guide.query(api.guides.dashboard, { onDate: date }))?.upcoming.find((b) => b._id === tourId)?.canCancel;
+    expect(await canCancel()).toBe(true);
     expect(await guide.mutation(api.checkIns.scan, { text: qr })).toMatchObject({ kind: "tour", step: "checked_in", guest: "Marc" });
+    expect(await canCancel()).toBe(false);
+    await expect(guide.mutation(api.guides.cancelByGuide, { guideBookingId: tourId, reason: "Schedule change" })).rejects.toThrow(/cannot_cancel/);
+    vi.setSystemTime(Date.now() + 4 * HOUR);
     // Started: the button does not finish it, the second scan does.
     await expect(guide.mutation(api.guides.complete, { guideBookingId: tourId })).rejects.toThrow(/complete_by_scan/);
     expect(await guide.mutation(api.checkIns.scan, { text: qr })).toMatchObject({ step: "completed" });

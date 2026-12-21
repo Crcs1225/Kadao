@@ -430,6 +430,8 @@ export const settleStayDeposit = internalMutation({
   handler: async (ctx, { resortBookingId }) => {
     const stay = await ctx.db.get("resortBookings", resortBookingId);
     if (!stay?.chargeId || stay.status !== "confirmed") return null;
+    // A missed arrival requires admin review even after the settlement deadline.
+    if (stay.touristId && needsCheckInScan(stay.checkIn) && stay.checkedInAt === undefined) return null;
     // Wait for the admin to decide an open refund request; check again a day later.
     if (await openStayRefund(ctx, stay._id)) {
       await ctx.scheduler.runAfter(DAY_MS, internal.resorts.settleStayDeposit, { resortBookingId });

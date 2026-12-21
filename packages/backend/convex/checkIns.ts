@@ -18,6 +18,12 @@ import { closeOrder } from "./restaurantOrders";
  * tourist arrives. The scan is the only proof the tourist came (rules in packages/core checkIn.ts).
  */
 
+const bookingTables = { stay: "resortBookings", food: "restaurantOrders", tour: "guideBookings" } as const satisfies Record<CheckInKind, string>;
+
+function bookingTable(kind: CheckInKind) {
+  return bookingTables[kind];
+}
+
 const kind = v.union(v.literal("stay"), v.literal("food"), v.literal("tour"));
 
 /** The town's name for messages (Bolinao is only the first tenant). */
@@ -33,16 +39,11 @@ function newToken() {
 
 /** The tourist's own booking of this kind, or an error (another tourist's id is refused). */
 async function touristBooking(ctx: QueryCtx, me: Doc<"profiles">, k: CheckInKind, id: string) {
-  const doc = k === "stay" ? await getById(ctx, "resortBookings", id)
-    : k === "food" ? await getById(ctx, "restaurantOrders", id)
-    : await getById(ctx, "guideBookings", id);
+  const table = bookingTable(k);
+  const docId = ctx.db.normalizeId(table, id);
+  const doc = docId ? await ctx.db.get(table, docId) : null;
   if (!doc || doc.touristId !== me._id) throw new ConvexError({ code: "booking_not_found" });
   return doc;
-}
-
-async function getById<T extends "resortBookings" | "restaurantOrders" | "guideBookings">(ctx: QueryCtx, table: T, id: string) {
-  const docId = ctx.db.normalizeId(table, id);
-  return docId ? await ctx.db.get(table, docId) : null;
 }
 
 /**
@@ -75,7 +76,7 @@ export const passScans = query({
   handler: async (ctx, args) => {
     const me = await optionalProfile(ctx);
     if (!me) return null;
-    const docId = ctx.db.normalizeId(args.kind === "stay" ? "resortBookings" : args.kind === "food" ? "restaurantOrders" : "guideBookings", args.bookingId);
+    const docId = ctx.db.normalizeId(bookingTable(args.kind), args.bookingId);
     if (!docId) return null;
     const pass = await ctx.db.query("checkIns").withIndex("by_kind_and_bookingId", (q) => q.eq("kind", args.kind).eq("bookingId", docId)).unique();
     if (!pass || pass.touristId !== me._id) return null;
@@ -184,7 +185,7 @@ export const scan = mutation({
 
 async function recordScan(ctx: MutationCtx, pass: Doc<"checkIns">, by: Id<"profiles">, at: number, which: "arrival" | "end", action: string) {
   await ctx.db.patch("checkIns", pass._id, which === "arrival" ? { scannedAt: at, scannedBy: by } : { finishedAt: at, finishedBy: by });
-  const entity = { stay: "resortBookings", food: "restaurantOrders", tour: "guideBookings" }[pass.kind];
+  const entity = bookingTable(pass.kind);
   await audit(ctx, { tenantId: pass.tenantId, actorId: by, action, entity, entityId: pass.bookingId });
 }
 
@@ -198,11 +199,15 @@ const isUnscanned = (stay: Doc<"resortBookings">, today: string) => unscannedSta
 
 /** Over stays of the town that were never scanned in, oldest first. `today` = tenant-local date (queries cannot read the clock). */
 export async function unscannedStays(ctx: QueryCtx, tenantId: Id<"tenants">, today: string) {
-  const rows = await ctx.db.query("resortBookings")
+  const rows = ctx.db.query("resortBookings")
     .withIndex("by_tenant_status_completed_checkedIn_checkOut", (q) => q.eq("tenantId", tenantId).eq("status", "confirmed")
-      .eq("completedAt", undefined).eq("checkedInAt", undefined).gte("checkOut", CHECK_IN_QR_FROM).lt("checkOut", today))
-    .take(200);
-  return rows.filter((s) => isUnscanned(s, today));
+      .eq("completedAt", undefined).eq("checkedInAt", undefined).gte("checkOut", CHECK_IN_QR_FROM).lt("checkOut", today));
+  const stays: Doc<"resortBookings">[] = [];
+  for await (const stay of rows) {
+    if (isUnscanned(stay, today)) stays.push(stay);
+    if (stays.length === 200) break;
+  }
+  return stays;
 }
 
 /** Admin list: stays never scanned in, with the guest and place to call, and how often the place missed a scan. */

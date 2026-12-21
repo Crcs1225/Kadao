@@ -201,6 +201,7 @@ describe("stay deposits (P2-04)", () => {
     };
     const first = await book(2);
     await tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: first, method: "gcash" });
+    await t.run((ctx) => ctx.db.patch("resortBookings", first, { checkedInAt: Date.now() }));
     await t.mutation(internal.resorts.settleStayDeposit, { resortBookingId: first });
     const settled = await t.run(async (ctx) => (await ctx.db.get("gatewayCharges", (await ctx.db.get("resortBookings", first))!.chargeId!))!);
     expect(settled.status).toBe("released");
