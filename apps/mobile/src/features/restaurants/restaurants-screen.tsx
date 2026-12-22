@@ -8,11 +8,13 @@ import { api } from '@kadao/backend/api';
 
 import { ChipRow, Badge, Button, Chip, EmptyState, Header, ListSkeleton, Screen, SearchBar, Text } from '@/components/ui';
 import { DirectoryCard } from '@/components/ui/directory-card';
-import { Divider, HStack, Icon, VStack } from '@/components/ui/gluestack';
+import { Box, Divider, HStack, Icon, VStack } from '@/components/ui/gluestack';
 import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { imageUri } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
+
+import { CartFab } from './cart-fab';
 
 export const METHOD_LABEL = { dine_in: 'Dine-in', pickup: 'Pickup', delivery: 'Delivery' } as const;
 const METHODS = ['any', 'dine_in', 'pickup', 'delivery'] as const;
@@ -40,6 +42,7 @@ export function RestaurantsScreen() {
   const filtered = Boolean(q.trim()) || method !== 'any';
   const noResults = status === 'Exhausted' && !results.length;
   return (
+    <Box className="flex-1">
     <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(PAGE) : undefined} header={
       <VStack className="w-full max-w-[640px] self-center">
         <Header title={t('Restaurants')} />
@@ -69,6 +72,8 @@ export function RestaurantsScreen() {
         ) : null}
       </VStack>
     </Screen>
+    <CartFab />
+    </Box>
   );
 }
 

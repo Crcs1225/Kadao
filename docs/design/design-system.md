@@ -187,3 +187,7 @@ Response: raw HTML (Content-Type: text/html). Snapshots fetched 2026-11-28 are i
 | 19 | User Profile & Settings | `14f81c5c-6bb6-4f4a-920d-3c3d16983502` | [19-profile-settings](drafts/19-profile-settings.html) |
 
 To refresh a snapshot, re-fetch the endpoint and overwrite the file in `drafts/`.
+
+**Round shapes that change color** (found on Android, 2026-12-23): give the shape a color in both states (`selected ? 'bg-primary' : 'bg-white'`, never `selected && 'bg-primary'`). Android forgets the round corners of a view that loses its color and gets it back.
+
+**Food cart:** `CartFab` floats over Home, Explore and Restaurants while the cart has dishes. No cart in page headers.

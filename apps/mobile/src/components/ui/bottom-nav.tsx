@@ -76,9 +76,11 @@ export function BottomNav({ state, navigateToTab, items = TOURIST_ITEMS }: Botto
               }}
               className={cn('min-w-0 flex-1 items-center data-[active=true]:opacity-70',
                 compact ? 'min-h-11 flex-row justify-center gap-2 px-2 py-2' : 'min-h-14 justify-start gap-0.5 px-0.5 py-1')}
-              style={compact ? [styles.compactTab, active && styles.selectedCompact] : styles.tab}>
-              <Box className={cn('items-center justify-center', compact ? 'h-6 w-6' : 'h-8 w-12')}
-                // As styles, not classes: on Android a color added later by a class can lose the round corners.
+              style={compact ? styles.compactTab : styles.tab}>
+              {compact && active ? <Box pointerEvents="none" style={styles.compactPill} /> : null}
+              {/* The key makes a new view when a tab opens or closes. Android forgets the round corners of a view that gets
+                  its color back, so the pill turned square on the second visit. */}
+              <Box key={active ? 'open' : 'closed'} className={cn('items-center justify-center', compact ? 'h-6 w-6' : 'h-8 w-12')}
                 style={compact ? undefined : [styles.iconPill, active && (item.danger ? styles.selectedDanger : styles.selectedIcon)]}>
                 <Icon as={item.Icon} size="lg" className={iconTone} />
                 {count > 0 ? <Box className="absolute right-2 top-0.5 h-2.5 w-2.5 rounded-full border border-white bg-primary" /> : null}
@@ -102,5 +104,5 @@ const styles = StyleSheet.create({
   iconPill: { borderRadius: 16, overflow: 'hidden', backgroundColor: 'transparent' },
   selectedIcon: { backgroundColor: colors.primarySoft },
   selectedDanger: { backgroundColor: colors.dangerSoft },
-  selectedCompact: { backgroundColor: colors.primary },
+  compactPill: { ...StyleSheet.absoluteFill, borderRadius: 22, backgroundColor: colors.primary },
 });

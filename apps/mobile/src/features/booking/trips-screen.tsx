@@ -56,7 +56,7 @@ export function TripsScreen() {
         <Box accessibilityRole="tablist" className="mx-6 mt-3 flex-row rounded-full border border-line bg-white p-1 shadow-soft">
           {VIEWS.map(({ id, label }) => (
             <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: view === id }} onPress={() => setView(id)}
-              className={cn('min-h-11 flex-1 items-center justify-center rounded-full', view === id && 'bg-primary')}>
+              className={cn('min-h-11 flex-1 items-center justify-center rounded-full', view === id ? 'bg-primary' : 'bg-white')}>
               <Text weight="bold" className={cn('text-sm', view === id ? 'text-white' : 'text-muted')}>{t(label)}</Text>
             </Pressable>
           ))}

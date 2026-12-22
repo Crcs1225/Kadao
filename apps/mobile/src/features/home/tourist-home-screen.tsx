@@ -41,7 +41,7 @@ import { SafetyButton } from '@/features/safety/safety-button';
 import { RecommendedByKadao } from '@/features/trust/recommended';
 import { Stories } from '@/features/home/stories';
 import { WeatherCard } from '@/features/home/weather-card';
-import { CartButton } from '@/features/restaurants/cart-button';
+import { CartFab } from '@/features/restaurants/cart-fab';
 import { StayPlaceholder } from '@/features/resorts/stay-placeholder';
 import {
   Badge,
@@ -140,7 +140,6 @@ export function TouristHomeScreen() {
                 {t('Exploring {town}', { town })}
               </Text>
             </HStack>
-            <CartButton hideWhenEmpty />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('Profile')}
@@ -279,6 +278,7 @@ export function TouristHomeScreen() {
           </MotionView>
         </Box>
       </Animated.ScrollView>
+      <CartFab />
     </Box>
   );
 }

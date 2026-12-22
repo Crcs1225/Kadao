@@ -51,7 +51,7 @@ function DayCell({ date }: { date?: DateData }) {
       {/* The band joining check-in and check-out. */}
       {between || (picked && c.start && c.end && c.start !== c.end)
         ? <View className={cn('absolute bottom-1 top-1 bg-primary-soft', between ? 'left-0 right-0' : isStart ? 'left-1/2 right-0' : 'left-0 right-1/2')} /> : null}
-      <View className={cn('h-10 w-10 items-center justify-center rounded-full', picked ? 'bg-primary' : look === 'open' ? 'bg-success-soft' : look === 'booked' ? 'bg-pink' : '')}>
+      <View className={cn('h-10 w-10 items-center justify-center rounded-full', picked ? 'bg-primary' : look === 'open' ? 'bg-success-soft' : look === 'booked' ? 'bg-pink' : between ? 'bg-primary-soft' : 'bg-white')}>
         <Text weight={picked || look === 'open' || look === 'booked' ? 'bold' : 'medium'}
           className={cn('text-base', picked ? 'text-white' : look === 'open' ? 'text-success' : look === 'booked' ? 'text-on-pink' : off ? 'text-faint' : between ? 'text-primary' : 'text-ink', look === 'full' && !picked && 'line-through')}>
           {date.day}

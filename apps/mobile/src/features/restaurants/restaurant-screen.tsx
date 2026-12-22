@@ -146,7 +146,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: (id === 'event') === showEvent }}
                 onPress={() => setTab(id)}
-                className={cn('min-h-11 flex-1 items-center justify-center rounded-full', (id === 'event') === showEvent && 'bg-primary')}>
+                className={cn('min-h-11 flex-1 items-center justify-center rounded-full', (id === 'event') === showEvent ? 'bg-primary' : 'bg-white')}>
                 <Text weight="bold" className={cn('text-sm', (id === 'event') === showEvent ? 'text-white' : 'text-muted')}>
                   {id === 'order' ? t('Order food') : t('Event place')}
                 </Text>
