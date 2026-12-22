@@ -3,7 +3,7 @@ import { describeError, tripCodeCheck } from '@kadao/core';
 import { ScanLine } from 'lucide-react-native';
 import { useState } from 'react';
 
-import { Button, ErrorText, Icon } from '@/components/ui';
+import { Button, ErrorText, Icon, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
@@ -41,7 +41,8 @@ export function TripSteps({ owner, trip }: { owner: string; trip: { bookingId: s
     return (
       <>
         <ErrorText>{error}</ErrorText>
-        <Button title={trip.cashDue > 0 ? t('Scan QR to end · {amount} received', { amount: pesoExact(trip.cashDue) }) : t("Scan the passenger's QR to end")} loading={busy}
+        {trip.cashDue > 0 ? <Text weight="bold">{t('Collect {amount} in cash', { amount: pesoExact(trip.cashDue) })}</Text> : null}
+        <Button title={t('Scan QR to end')} loading={busy}
           icon={<Icon as={ScanLine} size="sm" className="text-white" />} onPress={() => { setError(null); setScanning(true); }} />
         <TripQrScanner open={scanning} onClose={() => setScanning(false)}
           onCode={(scan) => { setScanning(false); end({ secret: scan.secret ?? undefined }); }} />
@@ -63,7 +64,7 @@ export function TripSteps({ owner, trip }: { owner: string; trip: { bookingId: s
 
   return (
     <>
-      <Button title={t("Scan the passenger's QR to start")} loading={busy} icon={<Icon as={ScanLine} size="sm" className="text-white" />} onPress={() => { setError(null); setScanning(true); }} />
+      <Button title={t('Scan QR to start')} loading={busy} icon={<Icon as={ScanLine} size="sm" className="text-white" />} onPress={() => { setError(null); setScanning(true); }} />
       <TripQrScanner open={scanning} onClose={() => setScanning(false)}
         onCode={(scan) => { setScanning(false); start(scan); }} />
       <ErrorText>{error}</ErrorText>
