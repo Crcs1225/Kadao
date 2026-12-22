@@ -65,7 +65,7 @@ npm run typecheck && npm run lint && npm test
 cd apps/web && NEXT_PUBLIC_CONVEX_URL=https://example.convex.cloud npm run build
 ```
 
-- Open a PR into `sandbox`. After CI and the deploy to staging, the staging tests must pass. Look at every skipped test and say why it was skipped.
+- Open a PR into `sandbox`. After the deploy to staging, run **Staging tests** by hand (Actions), or open the pull request into `main`, which runs them; they must pass. Look at every skipped test and say why it was skipped.
 - Look at changed screens on staging, also at phone width. Cancel any test booking you made.
 - Production (`sandbox` → `main`, merge commit) only when the owner says to release.
 

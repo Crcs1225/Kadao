@@ -12,6 +12,11 @@ on:
   push:
     branches: [main, sandbox]
 
+# How much runs where (decided 2026-12-23):
+# - Pull request into sandbox, and the push that follows: typecheck, lint and unit tests, only for the packages the
+#   change can affect (the rest comes from Turborepo's cache). Vercel builds the website itself.
+# - Pull request from sandbox into main: everything, without the cache, both website builds, the release preview and
+#   the staging tests.
 permissions:
   contents: read
   # The staging tests read Vercel's commit status (a skipped deploy).
@@ -24,17 +29,17 @@ env:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A release pull request is left to finish: stopping the staging tests half way leaves their bookings on staging.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' }}
 
 jobs:
   checks:
-    name: Typecheck, lint, test, build
+    name: Typecheck, lint, test
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
-      # Placeholder for the build only; the release jobs get the real URL from the Netlify project.
       NEXT_PUBLIC_CONVEX_URL: https://ci-placeholder.convex.cloud
       EXPO_PUBLIC_CONVEX_URL: https://ci-placeholder.convex.cloud
     steps:
@@ -52,24 +57,46 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Typecheck
-        run: npm run typecheck
+      # Results of packages that did not change. A release (main) never uses them.
+      - name: Turborepo cache
+        if: github.base_ref != 'main' && github.ref != 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Test
-        run: npm test
-
-      - name: Build web with Turbopack
+      - name: Typecheck, lint and test
         env:
-          KADAO_WEB_CLERK: "true"
-        run: npm run build -w @kadao/web -- --turbopack
+          FULL: ${{ github.base_ref == 'main' || github.ref == 'refs/heads/main' }}
+        run: |
+          args=()
+          [[ "$FULL" == "true" ]] && args+=(--force)
+          npx turbo run typecheck lint test --continue --ui=stream --log-order=grouped "${args[@]}"
 
-      - name: Build web with Netlify's Webpack bundler
-        env:
-          KADAO_WEB_CLERK: "true"
-        run: npm run build -w @kadao/web -- --webpack
+  web-build:
+    name: Build web (${{ matrix.bundler }})
+    if: github.base_ref == 'main' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        # Vercel builds with Turbopack, Netlify with Webpack.
+        bundler: [turbopack, webpack]
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Placeholder for the build only; the release jobs get the real URL from the Netlify project.
+      NEXT_PUBLIC_CONVEX_URL: https://ci-placeholder.convex.cloud
+      KADAO_WEB_CLERK: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install -g npm@11.6.1
+      - run: npm ci
+      - run: npm run build -w @kadao/web -- --${{ matrix.bundler }}
 
   promotion-source:
     name: Production comes from sandbox
@@ -93,7 +120,7 @@ jobs:
   release-preview:
     name: Release preview on Netlify
     # Also for a hotfix, which does not come from sandbox: it has had no other test on Netlify.
-    needs: checks
+    needs: [checks, web-build]
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -170,8 +197,6 @@ jobs:
     concurrency:
       group: staging-release
       cancel-in-progress: false
-    outputs:
-      deployed: ${{ steps.release.outputs.deployed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -209,19 +234,45 @@ jobs:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEV_DEPLOY_KEY }}
         run: node scripts/check-deployed-functions.mjs
 
+  # The staging tests need the backend of this commit; the push to sandbox deploys it in its own run.
+  staging-ready:
+    name: Staging runs this commit
+    if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'sandbox' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      checks: read
+    steps:
+      - name: Wait for "Deploy staging"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for attempt in $(seq 1 80); do
+            # This run has a skipped "Deploy staging" of its own on the same commit.
+            result=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" -f check_name="Deploy staging" -f filter=all \
+              --jq '[.check_runs[] | select(.status == "completed" and .conclusion != "skipped")] | sort_by(.completed_at) | last | .conclusion // ""' || true)
+            case "$result" in
+              success) exit 0 ;;
+              "") sleep 15 ;;
+              *) echo "::error::Deploy staging ended with '$result'. Fix it, then run this again."; exit 1 ;;
+            esac
+          done
+          echo "::error::Staging was not deployed from this commit in 20 minutes."
+          exit 1
+
   staging-tests:
     name: Staging tests
-    needs: staging
-    if: needs.staging.outputs.deployed == 'true'
+    needs: staging-ready
     uses: ./.github/workflows/staging-e2e.yml
     with:
-      release: ${{ github.sha }}
+      release: ${{ github.event.pull_request.head.sha }}
     secrets:
       STAGING_STAFF_PASSWORD: ${{ secrets.STAGING_STAFF_PASSWORD }}
 
   deploy:
     name: Deploy production
-    needs: checks
+    needs: [checks, web-build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
