@@ -4,13 +4,14 @@ import { ConvexAuthProvider, useAuthActions } from '@convex-dev/auth/react';
 import { api } from '@kadao/backend/api';
 import { ConvexProviderWithClerk } from 'convex/react-clerk';
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
 import { forgetKit } from '@/features/offline/kit';
 import { StartScreen } from '@/features/offline/start-screen';
 
 import { convex, reachable } from './convex';
+import { waitForSignOut } from './sign-out';
 
 /**
  * Two kinds of accounts (R-16): the website's email and Google accounts (Clerk), and Kadao usernames for
@@ -58,7 +59,16 @@ const remember = async (clerk: boolean) => {
 
 function KadaoSession({ children }: { children: ReactNode }) {
   const { signOut } = useAuthActions();
-  const value = useMemo<Session>(() => ({ via: 'kadao', signOut: async () => { await forgetKit(); await signOut(); }, retry: () => {} }), [signOut]);
+  const pending = useRef<Promise<void> | null>(null);
+  const value = useMemo<Session>(() => ({
+    via: 'kadao',
+    signOut: async () => {
+      // Reuse a slow revocation so a late second response cannot clear a new session.
+      pending.current ??= forgetKit().then(signOut).finally(() => { pending.current = null; });
+      await waitForSignOut(pending.current);
+    },
+    retry: () => {},
+  }), [signOut]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

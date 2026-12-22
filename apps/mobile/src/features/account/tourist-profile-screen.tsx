@@ -49,6 +49,7 @@ export function TouristProfileScreen() {
       router.replace('/welcome');
     } catch (e) {
       setLeaving(false);
+      setConfirmLogout(false);
       notify.error(errorMessage(e));
     }
   }
