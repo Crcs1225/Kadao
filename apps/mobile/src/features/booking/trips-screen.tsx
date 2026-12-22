@@ -93,8 +93,8 @@ function Upcoming({ rows, today, now }: { rows: Booking[]; today: string; now: n
           <Text weight="extrabold" accessibilityRole="header">{t(day.label)}</Text>
           {day.rows.map((row) => (
             <Box key={row.key} className="flex-row gap-2">
-              <Box className="w-14 border-r-2 border-accent pr-2 pt-4">
-                <Text weight="bold" className="text-right text-[11px] leading-4 text-muted">{timeLabel(row.at)}</Text>
+              <Box className="w-16 border-r-2 border-accent pr-2 pt-4">
+                <Text weight="bold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} className="text-right text-[11px] leading-4 text-muted">{timeLabel(row.at)}</Text>
               </Box>
               <Box className="min-w-0 flex-1"><BookingRow row={row} compact /></Box>
             </Box>

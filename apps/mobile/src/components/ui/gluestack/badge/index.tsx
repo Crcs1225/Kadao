@@ -4,6 +4,8 @@ import { tva, useStyleContext, withStyleContext } from '@gluestack-ui/utils/nati
 import React from 'react';
 import { Text, View } from 'react-native';
 
+import { FONT } from '../../text';
+
 const SCOPE = 'BADGE';
 
 const badgeStyle = tva({
@@ -20,7 +22,7 @@ const badgeStyle = tva({
 });
 
 const badgeTextStyle = tva({
-  base: 'font-sans-bold text-[11px]',
+  base: 'text-[11px]',
   parentVariants: {
     variant: {
       default: 'text-primary',
@@ -45,7 +47,7 @@ function Badge({ children, variant = 'default', className, ...props }: { classNa
 
 type IBadgeTextProps = React.ComponentPropsWithoutRef<typeof Text> & VariantProps<typeof badgeTextStyle>;
 
-const BadgeText = React.forwardRef<React.ComponentRef<typeof Text>, IBadgeTextProps>(function BadgeText({ children, className, ...props }, ref) {
+const BadgeText = React.forwardRef<React.ComponentRef<typeof Text>, IBadgeTextProps>(function BadgeText({ children, className, style, ...props }, ref) {
   const { variant: parentVariant } = useStyleContext(SCOPE);
   return (
     <Text
@@ -56,7 +58,8 @@ const BadgeText = React.forwardRef<React.ComponentRef<typeof Text>, IBadgeTextPr
         },
         class: className,
       })}
-      {...props}>
+      {...props}
+      style={[{ fontFamily: FONT.bold }, style]}>
       {children}
     </Text>
   );

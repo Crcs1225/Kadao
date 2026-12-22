@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
 
-import { Badge, Button, Chip, EmptyState, Header, ListSkeleton, RatingPill, RoundButton, Screen, SearchBar, Text } from '@/components/ui';
+import { ChipRow, Badge, Button, Chip, EmptyState, Header, ListSkeleton, RatingPill, RoundButton, Screen, SearchBar, Text } from '@/components/ui';
 import { DirectoryCard } from '@/components/ui/directory-card';
 import { HStack, Icon, Pressable, VStack } from '@/components/ui/gluestack';
 import { useT } from '@/lib/i18n';
@@ -68,8 +68,8 @@ export function ResortsScreen() {
             accessibilityRole="button"
             accessibilityState={{ expanded: sortOpen }}
             onPress={() => setSortOpen(!sortOpen)}
-            className="flex-row items-center justify-between rounded-card border border-line bg-white px-4 py-3">
-            <Text weight="semibold">{t('Sort by {order}', { order: t(SORTS[sort]) })}</Text>
+            className="flex-row items-center justify-between gap-3 rounded-card border border-line bg-white px-5 py-3">
+            <Text weight="semibold" className="flex-1">{t('Sort by {order}', { order: t(SORTS[sort]) })}</Text>
             <Icon as={ChevronDown} size="sm" className="text-primary" />
           </Pressable>
           {sortOpen ? (
@@ -81,14 +81,14 @@ export function ResortsScreen() {
             </VStack>
           ) : null}
           {results.some((resort) => resort.bookable) ? (
-            <HStack className="flex-wrap gap-2">
+            <ChipRow>
               {FILTERS.map((item) => <Chip key={item.id} label={t(item.label)} selected={filter === item.id} onPress={() => { setFilter(item.id); setVisible(PAGE); }} />)}
-            </HStack>
+            </ChipRow>
           ) : null}
         </VStack>
         {!ready ? <ListSkeleton variant="media" /> : null}
         {ready && !matches.length ? (
-          <EmptyState Icon={Hotel} title={t(filtered ? 'Nothing matches' : 'No resorts listed yet.')}
+          <EmptyState inset={false} Icon={Hotel} title={t(filtered ? 'Nothing matches' : 'No resorts listed yet.')}
             body={filtered ? t('Try another search or filter.') : undefined}
             action={filtered ? { title: t('Clear filters'), onPress: () => { setQ(''); setFilter('all'); } } : undefined} />
         ) : null}

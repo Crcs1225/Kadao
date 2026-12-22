@@ -129,7 +129,7 @@ export async function startDispatch(ctx: MutationCtx, booking: Doc<"bookings">) 
       ? "Your service fee is paid. We're offering your tour to drivers now."
       : booking.charter && booking.pickupAt !== undefined
         ? "Your ride is paid. We're asking drivers now and will tell you who is driving you."
-        : "Your booking fee is paid. We're offering your ride to drivers now.",
+        : "Your ride is paid. We're offering your ride to drivers now.",
   );
   await offerNext(ctx, booking._id);
 }

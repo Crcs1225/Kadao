@@ -76,7 +76,8 @@ function Row({ b }: { b: GuideBooking }) {
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const s = STATUS[b.status];
+  // Accepted is not confirmed until Kadao's fee is paid.
+  const s = b.feeDue ? { label: "Fee to pay", tone: "bg-warning-soft text-warning" } : STATUS[b.status];
   const canCancel = b.canCancel;
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);

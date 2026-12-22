@@ -38,6 +38,7 @@
           "imageWidth": 150
         }
       ],
+      "./plugins/clear-nav-bar",
       "expo-secure-store",
       ["@clerk/expo", { "appleSignIn": false }],
       [

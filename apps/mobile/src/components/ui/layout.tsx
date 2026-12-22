@@ -87,13 +87,13 @@ export function Header({ title, subtitle, right, onBack, back = true }: {
 }) {
   const t = useT();
   return (
-    <HStack className="min-h-[76px] items-center gap-3 px-6 py-4">
+    <HStack className="min-h-16 items-center gap-3 px-6 pb-3 pt-2">
       {back ? <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('Back')}
         onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
         className="h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-white shadow-soft data-[active=true]:scale-95">
-        <Icon as={ChevronLeft} size="xl" className="text-ink" />
+        <Icon as={ChevronLeft} size="xl" className="text-on-accent" />
       </Pressable> : null}
       <VStack className="min-w-0 flex-1 gap-0.5">
         <Text weight="extrabold" accessibilityRole="header" className="text-xl leading-6">{title}</Text>
@@ -116,8 +116,8 @@ export function TabHeader({ title, right }: { title: string; right?: ReactNode }
 
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
-    <Box className="mb-4 flex-row items-center justify-between px-6">
-      <Text weight="bold" className="text-lg">
+    <Box className="mb-4 flex-row items-center justify-between gap-3 px-6">
+      <Text weight="bold" accessibilityRole="header" className="min-w-0 flex-1 text-lg">
         {title}
       </Text>
       {action ? (

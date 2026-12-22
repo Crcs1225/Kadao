@@ -91,8 +91,8 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
 
   const phaseIndex = o.phases.indexOf(o.status);
   const ended = ['declined', 'expired', 'cancelled', 'no_show'].includes(o.status);
-  // Just paid and waiting for the kitchen: celebrate.
-  const justPaid = !!o.payment && (o.status === 'requested' || o.status === 'confirmed');
+  // Just paid and waiting for the restaurant's answer: celebrate. Once it accepts, the tracker tells the news.
+  const justPaid = !!o.payment && o.status === 'requested';
   const payButton = o.status === 'pending_payment' && mode !== 'qr';
 
   return (

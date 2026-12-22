@@ -5,7 +5,7 @@ import { Platform, TextInput, type TextInputProps } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 import Animated, { Easing, FadeInDown, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 
-import { Icon, MotionView } from '@/components/ui';
+import { FONT, Icon, MotionView } from '@/components/ui';
 
 /**
  * Auth text field: the label (`placeholder`) floats up when the field is focused or filled, the border turns blue on
@@ -74,7 +74,8 @@ export function FloatingField({
             }}
             accessibilityLabel={input.accessibilityLabel ?? placeholder}
             selectionColor={colors.primary}
-            className={`h-full pt-[18px] font-sans text-base text-ink ${Platform.OS === 'web' ? 'outline-none' : ''}`}
+            className={`h-full pt-[18px] text-base text-ink ${Platform.OS === 'web' ? 'outline-none' : ''}`}
+            style={{ fontFamily: FONT.regular }}
           />
         </Box>
         {valid && !trailing ? (

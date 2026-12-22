@@ -10,10 +10,11 @@ import { useCallback, useState } from 'react';
 import { Share } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
-import { Badge, Button, Chip, ConfirmDialog, InfoNote, Input, LargeTitleScreen, LoadingState, SectionCard, SummaryRow, Text } from '@/components/ui';
+import { ChipRow, Badge, Button, Chip, ConfirmDialog, InfoNote, Input, LargeTitleScreen, LoadingState, SectionCard, SummaryRow, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 
 import { useOwnerAction } from './use-owner-action';
+import { METHOD_LABEL } from '@/features/restaurants/restaurants-screen';
 import { CheckInScanButton } from '@/features/check-in/check-in-scan-button';
 
 const groups = { new: 'New', active: 'In progress', done: 'History' };
@@ -37,11 +38,11 @@ export function RestaurantOrdersScreen() {
 
   return (
     <LargeTitleScreen title="Orders" sticky={
-      <Box className="flex-row flex-wrap gap-2">
+      <ChipRow>
         <Chip label={counts?.new ? 'New (' + Math.min(counts.new, 99) + (counts.new > 99 ? '+)' : ')') : 'New'} selected={group === 'new'} onPress={() => setGroup('new')} />
         <Chip label={groups.active} selected={group === 'active'} onPress={() => setGroup('active')} />
         <Chip label={groups.done} selected={group === 'done'} onPress={() => setGroup('done')} />
-      </Box>
+      </ChipRow>
     }>
       <Box className="gap-4 px-6">
         <CheckInScanButton />
@@ -83,9 +84,10 @@ function OrderCard({ order, riders, rules, now }: {
   return (
     <SectionCard Icon={ClipboardList} title={order.code} right={<Badge label={order.status.replaceAll('_', ' ')} />}>
       <Text weight="bold">{order.guestFirstName} · {dayText(order.date)} at {clockLabel(order.time)}</Text>
-      <Text className="text-sm text-muted">{order.fulfillment.replaceAll('_', ' ')}{order.deliveryAddress ? ' · ' + order.deliveryAddress : ''}</Text>
+      <Text className="text-sm text-muted">{METHOD_LABEL[order.fulfillment]}{order.deliveryAddress ? ' · ' + order.deliveryAddress : ''}</Text>
       {order.items.map((item, index) => <SummaryRow key={index} label={item.qty + ' × ' + item.name} value={pesoExact(item.price * item.qty)} />)}
-      <SummaryRow label="Total" value={pesoExact(order.quote.total)} />
+      {/* Without Kadao's fee, which the customer pays on top: the same amount as on the website. */}
+      <SummaryRow strong label="For you" value={pesoExact(order.quote.itemsTotal + order.quote.deliveryFee)} />
       <ChatButton thread={{ kind: 'order', id: order._id }} label="Message customer" />
       {order.note ? <InfoNote>{order.note}</InfoNote> : null}
       {order.declineReason ? <Text className="text-sm text-muted">{order.declineReason}</Text> : null}

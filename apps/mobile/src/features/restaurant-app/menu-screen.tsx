@@ -6,7 +6,7 @@ import { Plus, Utensils } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { Badge, Button, Chip, Icon, InfoNote, LargeTitleScreen, LoadingState, SectionCard, Text } from '@/components/ui';
+import { ChipRow, Badge, Button, Chip, Icon, InfoNote, LargeTitleScreen, LoadingState, SectionCard, Text } from '@/components/ui';
 import { Box, Pressable } from '@/components/ui/gluestack';
 import { pesoExact } from '@/lib/format';
 
@@ -19,16 +19,16 @@ export function RestaurantMenuScreen() {
   return (
     <Box className="flex-1 bg-cream">
       <LargeTitleScreen title="Menu" subtitle={listing?.restaurant.name}>
-        <Box className="gap-4 px-6 pt-2">
+        <Box className="gap-4 px-6 pb-16 pt-2">
           {listing === undefined ? <LoadingState /> : listing === null ? (
             <InfoNote>Set up your restaurant in the web console from Account before adding dishes.</InfoNote>
           ) : (
             <>
               {categories.length ? (
-                <Box className="flex-row flex-wrap gap-2">
+                <ChipRow>
                   <Chip label="All dishes" selected={!category} onPress={() => setCategory('')} />
                   {categories.map((name) => <Chip key={name} label={name} selected={category === name} onPress={() => setCategory(name)} />)}
-                </Box>
+                </ChipRow>
               ) : null}
               {items.length === 0 ? <InfoNote>{category ? 'No dishes in this category.' : 'Add a dish to start building your menu.'}</InfoNote> : null}
               {items.map((item) => (
@@ -54,7 +54,7 @@ export function RestaurantMenuScreen() {
         </Box>
       </LargeTitleScreen>
       {listing ? (
-        <Box className="items-end bg-cream px-6 pb-4 pt-2">
+        <Box pointerEvents="box-none" className="absolute bottom-4 right-6">
           <Pressable accessibilityRole="button" accessibilityLabel="Add dish"
             onPress={() => router.push({ pathname: '/restaurant/dish', params: category ? { category } : {} })}
             className="min-h-14 flex-row items-center justify-center gap-2 bg-primary px-5 shadow-cta data-[active=true]:opacity-80"

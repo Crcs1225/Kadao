@@ -4,6 +4,8 @@ import { tva } from '@gluestack-ui/utils/nativewind-utils';
 import React from 'react';
 import { Text, View, type ViewProps } from 'react-native';
 
+import { FONT } from '../../text';
+
 /** gluestack toast hook: `useToast().show({ placement: 'top', render: () => <Toast … /> })`. */
 const useToast = createToastHook(View);
 
@@ -17,16 +19,16 @@ const toastStyle = tva({
     },
   },
 });
-const toastTitleStyle = tva({ base: 'font-sans-bold text-sm text-ink' });
-const toastDescriptionStyle = tva({ base: 'font-sans text-xs text-muted' });
+const toastTitleStyle = tva({ base: 'text-sm text-ink' });
+const toastDescriptionStyle = tva({ base: 'text-xs text-muted' });
 
 type ToastProps = ViewProps & { action?: 'success' | 'error' | 'info'; className?: string };
 function Toast({ className, action = 'info', ...props }: ToastProps) {
   return <View accessibilityRole="alert" {...props} className={toastStyle({ action, class: className })} />;
 }
-const ToastTitle = ({ className, ...props }: React.ComponentProps<typeof Text>) => <Text {...props} className={toastTitleStyle({ class: className })} />;
-const ToastDescription = ({ className, ...props }: React.ComponentProps<typeof Text>) => (
-  <Text {...props} className={toastDescriptionStyle({ class: className })} />
+const ToastTitle = ({ className, style, ...props }: React.ComponentProps<typeof Text>) => <Text {...props} className={toastTitleStyle({ class: className })} style={[{ fontFamily: FONT.bold }, style]} />;
+const ToastDescription = ({ className, style, ...props }: React.ComponentProps<typeof Text>) => (
+  <Text {...props} className={toastDescriptionStyle({ class: className })} style={[{ fontFamily: FONT.regular }, style]} />
 );
 
 export { Toast, ToastDescription, ToastTitle, useToast };

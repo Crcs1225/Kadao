@@ -12,6 +12,7 @@ import { EmptyState, Icon, LargeTitleScreen, ListSkeleton, MotionView, Text } fr
 import { Box, Pressable } from '@/components/ui/gluestack';
 import { openConversation } from '@/features/chat/chat-link';
 import { cn } from '@/lib/cn';
+import { timeAgo } from '@/lib/format';
 
 import { NOTICE_ICON } from './notice-icon';
 
@@ -23,14 +24,6 @@ const TABS: { id: Filter; label: string }[] = [
   { id: 'system', label: 'System' },
 ];
 const TONE = { booking: 'bg-primary-soft', promotion: 'bg-pink', system: 'bg-success-soft' } as const;
-
-function ago(ms: number, now: number) {
-  const m = Math.round((now - ms) / 60000);
-  if (m < 1) return 'now';
-  if (m < 60) return `${m}m`;
-  const h = Math.round(m / 60);
-  return h < 24 ? `${h}h` : `${Math.round(h / 24)}d`;
-}
 
 /** Segmented control whose white thumb springs to the selected tab. */
 function Tabs({ value, onChange }: { value: Filter; onChange: (f: Filter) => void }) {
@@ -70,7 +63,7 @@ function Tabs({ value, onChange }: { value: Filter; onChange: (f: Filter) => voi
             accessibilityState={{ selected: value === t.id }}
             onPress={() => onChange(t.id)}
             className="min-h-9 flex-1 items-center justify-center">
-            <Text weight={value === t.id ? 'bold' : 'semibold'} className={cn('text-sm', value === t.id ? 'text-ink' : 'text-muted')}>
+            <Text weight={value === t.id ? 'bold' : 'semibold'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} className={cn('px-1 text-[13px]', value === t.id ? 'text-ink' : 'text-muted')}>
               {t.label}
             </Text>
           </Pressable>
@@ -127,7 +120,7 @@ export function TouristNotificationsScreen() {
       <Box className="px-6">
         {status === 'LoadingFirstPage' ? <ListSkeleton /> : null}
         {status !== 'LoadingFirstPage' && rows.length === 0 ? (
-          <EmptyState Icon={BellRing} title="You're all caught up" body="Booking updates and messages show up here." />
+          <EmptyState inset={false} Icon={BellRing} title="You're all caught up" body="Booking updates and messages show up here." />
         ) : null}
         {groups.map((g) => (
           <Box key={g.title} className="mt-2 gap-2">
@@ -157,7 +150,7 @@ export function TouristNotificationsScreen() {
                         <Text weight="bold" className="flex-1 text-sm">
                           {n.title}
                         </Text>
-                        <Text className="text-xs text-faint">{ago(n._creationTime, now)}</Text>
+                        <Text className="text-xs text-faint">{timeAgo(n._creationTime, now)}</Text>
                         {!n.read ? <MotionView exiting={ZoomOut.duration(200)} className="h-2.5 w-2.5 rounded-full bg-primary" /> : null}
                       </Box>
                       <Text className="mt-1 text-xs leading-5 text-muted">{n.body}</Text>

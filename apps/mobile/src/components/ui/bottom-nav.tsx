@@ -63,7 +63,7 @@ export function BottomNav({ state, navigateToTab, items = TOURIST_ITEMS }: Botto
           const label = showsInbox && route.name === 'profile' ? 'Profile' : item.label;
           const active = state.index === index;
           const count = route.name === 'inbox' || route.name === 'updates' ? unread : 0;
-          const labelTone = active ? (compact ? 'text-white' : 'text-ink') : 'text-muted';
+          const labelTone = active ? (compact ? 'text-white' : 'text-primary') : 'text-muted';
           const iconTone = compact && active ? 'text-white' : item.danger ? 'text-danger' : active ? 'text-primary' : 'text-muted';
           return (
             <Pressable
@@ -76,13 +76,9 @@ export function BottomNav({ state, navigateToTab, items = TOURIST_ITEMS }: Botto
               }}
               className={cn('min-w-0 flex-1 items-center data-[active=true]:opacity-70',
                 compact ? 'min-h-11 flex-row justify-center gap-2 px-2 py-2' : 'min-h-14 justify-start gap-0.5 px-0.5 py-1')}
-              style={compact ? styles.compactTab : styles.tab}>
-              {compact ? <Box pointerEvents="none" style={[styles.compactPill, active && styles.selectedCompact]} /> : null}
-              <Box className={cn('items-center justify-center', compact ? 'h-6 w-6' : 'h-8 w-12')}>
-                {!compact ? <Box pointerEvents="none" style={[
-                  styles.iconPill,
-                  active && (item.danger ? styles.selectedDanger : styles.selectedIcon),
-                ]} /> : null}
+              style={compact ? [styles.compactTab, active && styles.selectedCompact] : styles.tab}>
+              <Box className={cn('items-center justify-center', compact ? 'h-6 w-6' : 'h-8 w-12 rounded-2xl',
+                !compact && active && (item.danger ? 'bg-danger-soft' : 'bg-primary-soft'))}>
                 <Icon as={item.Icon} size="lg" className={iconTone} />
                 {count > 0 ? <Box className="absolute right-2 top-0.5 h-2.5 w-2.5 rounded-full border border-white bg-primary" /> : null}
               </Box>
@@ -102,9 +98,5 @@ export function BottomNav({ state, navigateToTab, items = TOURIST_ITEMS }: Botto
 const styles = StyleSheet.create({
   tab: { borderRadius: 16 },
   compactTab: { borderRadius: 22 },
-  compactPill: { ...StyleSheet.absoluteFill, borderRadius: 22 },
-  iconPill: { ...StyleSheet.absoluteFill, borderRadius: 16 },
   selectedCompact: { backgroundColor: colors.primary },
-  selectedIcon: { backgroundColor: colors.primarySoft },
-  selectedDanger: { backgroundColor: colors.dangerSoft },
 });

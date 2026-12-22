@@ -381,7 +381,7 @@ async function dispatchPaidOutbound(ctx: MutationCtx, booking: Doc<"bookings">) 
     if (offerAt !== undefined && offerAt > Date.now()) {
       await ctx.db.patch("bookings", booking._id, { status: "offering", dispatchScheduled: true });
       await ctx.scheduler.runAt(offerAt, internal.bookings.dispatchScheduledRide, { bookingId: booking._id });
-      await notify(ctx, booking, "Ride scheduled", "Your booking fee is paid. We'll look for a driver at your scheduled pickup time.");
+      await notify(ctx, booking, "Ride scheduled", "Your ride is paid. We'll look for a driver at your scheduled pickup time.");
     } else {
       await ctx.db.patch("bookings", booking._id, { status: "offering" });
       await startDispatch(ctx, booking);

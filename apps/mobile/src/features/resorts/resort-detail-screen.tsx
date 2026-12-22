@@ -205,11 +205,10 @@ function ResortDetail({ r }: { r: Resort }) {
 }
 
 function RoomOption({ room, selected, onPress }: { room: Room; selected: boolean; onPress: () => void }) {
-  const units = `${room.units} ${room.units === 1 ? 'room' : 'rooms'} of this type`;
   return (
     <OptionRow
       title={room.name}
-      detail={`Up to ${room.capacity} guests · ${pesoExact(room.nightlyRate)} / night · ${units}${room.description ? `\n${room.description}` : ''}`}
+      detail={`${pesoExact(room.nightlyRate)} / night\nUp to ${room.capacity} guests${room.description ? `\n${room.description}` : ''}`}
       selected={selected}
       onPress={onPress}
       leading={
@@ -218,8 +217,8 @@ function RoomOption({ room, selected, onPress }: { room: Room; selected: boolean
             <Image source={{ uri: room.photos[0] }} style={{ width: 52, height: 52, borderRadius: 14 }} contentFit="cover" />
           </PhotoViewer>
         ) : (
-          <View className="h-[52px] w-[52px] items-center justify-center rounded-input bg-white">
-            <Icon as={BedDouble} size="lg" className="text-primary" />
+          <View className="h-[52px] w-[52px] items-center justify-center rounded-input bg-pink">
+            <Icon as={BedDouble} size="lg" className="text-ink" />
           </View>
         )
       }

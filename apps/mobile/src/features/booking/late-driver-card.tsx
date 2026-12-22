@@ -26,7 +26,7 @@ function useNow(everyMs: number) {
  * P1-10: the assigned driver has not arrived by the expected time plus grace. The tourist chooses:
  * another driver (the fee stays paid) or cancel (the fee goes back to how it was paid).
  */
-export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<'bookings'>; lateAt: number }) {
+export function LateDriverCard({ bookingId, lateAt, arrived }: { bookingId: Id<'bookings'>; lateAt: number; /** The driver says they are there: no hint about waiting, but the choice stays once it is late, in case they are not. */ arrived: boolean }) {
   const t = useT();
   const now = useNow(10_000);
   const giveUp = useMutation(api.bookings.giveUpOnDriver);
@@ -35,6 +35,7 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<'bookings'
   const [done, setDone] = useState<string | null>(null);
 
   if (now < lateAt) {
+    if (arrived) return null;
     return (
       <Box className="flex-row items-center gap-2 px-1">
         <Clock size={14} color={colors.faint} />

@@ -9,6 +9,7 @@ import { Box } from '@/components/ui/gluestack';
 
 import { Card, Chip, EmptyState, Header, IconTile, Loading, Screen, TabHeader, Text, TextButton, type Tone } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { timeAgo } from '@/lib/format';
 import { StayCheck } from '@/features/trust/stay-check';
 import { useT } from '@/lib/i18n';
 
@@ -20,14 +21,6 @@ const KIND: Record<Exclude<Filter, 'all'>, { tone: Tone; label: string }> = {
   promotion: { tone: 'pink', label: 'Promotions' },
   system: { tone: 'success', label: 'From Kadao' },
 };
-
-function ago(ms: number) {
-  const m = Math.round((Date.now() - ms) / 60000);
-  if (m < 1) return 'now';
-  if (m < 60) return `${m}m`;
-  const h = Math.round(m / 60);
-  return h < 24 ? `${h}h` : `${Math.round(h / 24)}d`;
-}
 
 /** Every notice for the signed-in person. In the menu for drivers and guides; tourists open it from the bell; `work`: owners and staff. */
 export function UpdatesScreen({ role, top }: { role: 'tourist' | 'driver' | 'guide' | 'work' | 'admin'; top?: ReactNode }) {
@@ -70,7 +63,7 @@ export function UpdatesScreen({ role, top }: { role: 'tourist' | 'driver' | 'gui
               <Box className="flex-1">
                 <Box className="flex-row justify-between gap-2">
                   <Text weight="bold" className="flex-1 text-sm">{n.title}</Text>
-                  <Text className="text-xs text-muted">{ago(n._creationTime)}</Text>
+                  <Text className="text-xs text-muted">{timeAgo(n._creationTime)}</Text>
                   {!n.read ? <Box className="mt-1.5 h-2 w-2 rounded-full" style={{ backgroundColor: colors.primary }} /> : null}
                 </Box>
                 <Text className="mt-1 text-sm leading-5 text-muted">{n.body}</Text>

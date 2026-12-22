@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { Bell } from 'lucide-react-native';
 
-import { MenuRow } from '@/components/ui';
-import { AccountPage, MenuGroup } from '@/features/account/account-page';
+import { MenuGroup, MenuRow } from '@/components/ui';
+import { AccountPage } from '@/features/account/account-page';
 import { useSession } from '@/lib/auth';
 import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
@@ -17,8 +17,8 @@ export function AdminAccountScreen() {
       onSignOut={async () => { await forgetThisPhone(); await signOut(); }}>
       <MenuGroup title="Admin tools">
         <MenuRow Icon={Bell} tone="primary" label="Staff notifications" onPress={() => router.push('/admin/notifications')} />
-        <AdminWebButton path="/admin" title="Open the web console" />
       </MenuGroup>
+      <AdminWebButton path="/admin" title="Open the web console" />
     </AccountPage>
   );
 }

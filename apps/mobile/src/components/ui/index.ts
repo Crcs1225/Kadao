@@ -1,5 +1,6 @@
 export * from './bottom-nav';
 export * from './brand';
+export * from './chip-row';
 export * from './controls';
 export * from './data';
 export * from './forms';

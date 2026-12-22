@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { api } from '@kadao/backend/api';
 import { TRIP_LABEL } from '@kadao/core';
 
-import { Badge, Button, Chip, EmptyState, Header, ListSkeleton, Screen, SearchBar, Text } from '@/components/ui';
+import { ChipRow, Badge, Button, Chip, EmptyState, Header, ListSkeleton, Screen, SearchBar, Text } from '@/components/ui';
 import { Box, Card, Divider, HStack, Icon, Pressable, VStack } from '@/components/ui/gluestack';
 import { useT } from '@/lib/i18n';
 import { useTenant } from '@/lib/session';
@@ -32,12 +32,12 @@ export function ToursScreen() {
 
   return (
     <Screen header={<Header title={t('Tours')} />}>
-      <VStack className="w-full max-w-[640px] self-center gap-4 px-5">
+      <VStack className="w-full max-w-[640px] self-center gap-4 px-6">
         <Pressable accessibilityRole="button" accessibilityLabel={t('Local guides')}
           onPress={() => router.push('/tourist/guides')} className="rounded-card data-[active=true]:opacity-80">
           <Card size="sm" className="flex-row items-center gap-3">
-            <Box className="h-11 w-11 items-center justify-center rounded-input bg-primary-soft">
-              <Icon as={UserCheck} size="md" className="text-primary" />
+            <Box className="h-11 w-11 items-center justify-center rounded-input bg-accent/40">
+              <Icon as={UserCheck} size="md" className="text-on-accent" />
             </Box>
             <VStack className="min-w-0 flex-1 gap-0.5">
               <Text weight="bold">{t('Local guides')}</Text>
@@ -49,14 +49,14 @@ export function ToursScreen() {
 
         <VStack className="gap-3">
           <SearchBar placeholder={t('Search tours or stops')} value={query} onChangeText={setQuery} />
-          <HStack className="flex-wrap gap-2">
+          <ChipRow>
             {FILTERS.map((item) => <Chip key={item.id} label={t(item.label)} selected={filter === item.id} onPress={() => setFilter(item.id)} />)}
-          </HStack>
+          </ChipRow>
         </VStack>
 
         {shown === undefined ? <ListSkeleton /> : null}
         {shown?.length === 0 ? (
-          <EmptyState Icon={Route} title={t(filtered ? 'Nothing matches' : 'No suggested routes right now.')}
+          <EmptyState inset={false} Icon={Route} title={t(filtered ? 'Nothing matches' : 'No suggested routes right now.')}
             body={filtered ? t('Try another search or filter.') : undefined}
             action={filtered ? { title: t('Clear filters'), onPress: () => { setQuery(''); setFilter('all'); } } : undefined} />
         ) : null}
@@ -66,8 +66,8 @@ export function ToursScreen() {
               onPress={() => router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: route._id } })}
               className="gap-3 rounded-input data-[active=true]:opacity-80">
               <HStack className="items-center gap-3">
-                <Box className="h-11 w-11 items-center justify-center rounded-input bg-primary-soft">
-                  <Icon as={Route} size="md" className="text-primary" />
+                <Box className="h-11 w-11 items-center justify-center rounded-input bg-accent/40">
+                  <Icon as={Route} size="md" className="text-on-accent" />
                 </Box>
                 <Text weight="extrabold" className="min-w-0 flex-1 text-lg">{route.name}</Text>
                 <Icon as={ChevronRight} size="md" className="text-primary" />

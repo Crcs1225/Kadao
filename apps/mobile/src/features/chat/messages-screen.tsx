@@ -3,12 +3,12 @@ import { useConvexAuth, useQuery } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { Bell, ChevronRight, MessageCircle } from 'lucide-react-native';
 
-import { Avatar, EmptyState, Header, LoadingState, RoundButton, Screen, Text } from '@/components/ui';
+import { PageTitle, Avatar, EmptyState, Header, LoadingState, RoundButton, Screen, Text } from '@/components/ui';
 import { Box, Card, Divider, HStack, Icon, Pressable, VStack } from '@/components/ui/gluestack';
 import { openConversation } from '@/features/chat/chat-link';
 import { SafetyButton } from '@/features/safety/safety-button';
 import { useT } from '@/lib/i18n';
-import { shortDateTime } from '@/lib/format';
+import { timeAgo } from '@/lib/format';
 
 export function MessagesScreen({ inboxTab = false }: { inboxTab?: boolean } = {}) {
   const t = useT();
@@ -17,13 +17,16 @@ export function MessagesScreen({ inboxTab = false }: { inboxTab?: boolean } = {}
   const unreadUpdates = useQuery(api.notifications.unreadCount, inboxTab && isAuthenticated ? {} : 'skip') ?? 0;
   if (!isLoading && !isAuthenticated) return <Redirect href="/sign-in" />;
   return (
-    <Screen header={<Header back={!inboxTab} title={t(inboxTab ? 'Inbox' : 'Messages')}
-      right={inboxTab ? (
-        <HStack className="gap-2">
-          <RoundButton Icon={Bell} label={t('Updates')} count={unreadUpdates} onPress={() => router.push('/tourist/updates')} />
-          <SafetyButton />
-        </HStack>
-      ) : undefined} />}>
+    <Screen header={inboxTab ? (
+      <Box className="pb-4">
+        <PageTitle title={t('Inbox')} right={
+          <HStack className="items-center gap-2">
+            <RoundButton Icon={Bell} label={t('Updates')} count={unreadUpdates} onPress={() => router.push('/tourist/updates')} />
+            <SafetyButton />
+          </HStack>
+        } />
+      </Box>
+    ) : <Header title={t('Messages')} />}>
       {!inbox ? <LoadingState label="Loading messages…" /> : !inbox.length ? (
         <EmptyState Icon={MessageCircle} title={t('No conversations yet')} body={t('Open a stay, food order, or event inquiry to start a conversation.')} />
       ) : (
@@ -41,17 +44,15 @@ export function MessagesScreen({ inboxTab = false }: { inboxTab?: boolean } = {}
                   <HStack className="items-center gap-3">
                     <Avatar name={thread.name} size={44} />
                     <VStack className="min-w-0 flex-1 gap-1">
-                      <Text weight={thread.unread ? 'extrabold' : 'bold'} numberOfLines={1}>{thread.name}</Text>
+                      <HStack className="items-center gap-2">
+                        <Text weight={thread.unread ? 'extrabold' : 'bold'} numberOfLines={1} className="min-w-0 flex-1">{thread.name}</Text>
+                        <Text className="text-xs text-muted">{t(timeAgo(thread.at))}</Text>
+                      </HStack>
                       <Text className="text-xs text-muted" numberOfLines={1}>{thread.context}</Text>
                       <Text weight={thread.unread ? 'semibold' : 'regular'} className={thread.unread ? 'text-sm' : 'text-sm text-muted'} numberOfLines={1}>{thread.preview}</Text>
                     </VStack>
-                    <VStack className="items-end gap-2">
-                      <Text className="text-xs text-muted">{shortDateTime(thread.at)}</Text>
-                      <HStack className="items-center gap-1.5">
-                        {thread.unread ? <Box className="h-2 w-2 rounded-full bg-primary" /> : null}
-                        <Icon as={ChevronRight} size="sm" className="text-faint" />
-                      </HStack>
-                    </VStack>
+                    {thread.unread ? <Box className="h-2 w-2 rounded-full bg-primary" /> : null}
+                    <Icon as={ChevronRight} size="sm" className="text-faint" />
                   </HStack>
                 </Pressable>
               </Box>

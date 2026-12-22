@@ -123,7 +123,10 @@ Screens use the shared pieces in `apps/mobile/src/components/ui`; a screen does 
 | Need | Use |
 | --- | --- |
 | Bottom menu | `BottomNav`. Five places per role, SOS fourth, Account last. Tourist: Home, Explore, Bookings. Driver: Home, Earnings, Updates. Guide: Home, Calendar, Updates |
-| Page top | `TabHeader` (page in the menu), `Header` (with back), `WaveHeader` (Home, Account, sign-in; blue to violet, darker at night) |
+| Page top | `TabHeader` (page in the menu), `Header` (with back), `LargeTitleScreen` (Profile, Account and the work apps). No sun or wave art (decided 2026-12-23) |
+| Page background | Plain cream, no gradient. Color comes from cards and icons. Bars that stay while the page scrolls are solid white |
+| Filters | `ChipRow`: one line that slides sideways, never several rows |
+| Label and amount | `SummaryRow`: the label wraps, the amount never leaves the card |
 | Search | `SearchBar`; `SearchLink` only opens the page that searches |
 | Calendar | `DateCalendarField` (`components/date-calendar`) to ask for a date: a month calendar that opens under its row; for dates far away (birthday, license) tap the title to choose the year, then the month. `MonthCalendar` (one day, a range, or what each day is) with `CalendarLegend` for availability |
 | Forms | `Input` (`multiline` for long text), `DateCalendarField`, `TimeField` (`components/time-field`: the phone's own clock), `Stepper`, `Segmented`, `SelectRow`, `CodeInput`, `StarRating`. Dates and times always use these two, never a text box or a row of chips |
@@ -132,7 +135,7 @@ Screens use the shared pieces in `apps/mobile/src/components/ui`; a screen does 
 | Messages | `ErrorText`, `EmptyState`, `Loading`, `MessageScreen`; `Confetti` for good news |
 | Motion | `Appear`, `Shake`, `Bobbing`. All stop when the phone asks for less motion |
 
-**Colors are the website's** (`packages/ui`), never new ones. One per service (`TONE`): rides blue, stays pink, food amber, tours green, guides lavender.
+**Colors are the website's** (`packages/ui`), never new ones. One per service (`TONE`): rides blue, stays pink, food amber, tours green, guides lavender. Balance on every page (decided 2026-12-23): about 70% cream and white, 20% lavender (boxes and icons, solid, never a gradient behind the page), 10% blue for what to tap and for the open tab (blue icon and label on a soft blue pill). Lavender is also the color of what belongs to no service: neutral menu rows, notes, back and round buttons, empty lists, and one box per page such as the services on Home.
 
 ## Aesthetic Direction
 **Modern Minimalism with Happy Accents**

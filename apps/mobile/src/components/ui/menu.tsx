@@ -32,7 +32,7 @@ export function IconTile({ Icon, tone, size = 44 }: { Icon: LucideIcon; tone: To
 export function RoundButton({ Icon, label, count = 0, onPress }: { Icon: LucideIcon; label: string; count?: number; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={count ? `${label}, ${count}` : label} onPress={onPress} className="h-11 w-11 items-center justify-center rounded-full bg-white shadow-soft active:opacity-80">
-      <Icon size={20} color={colors.ink} />
+      <Icon size={20} color={colors.onAccent} />
       {count > 0 ? (
         <Box className="absolute -right-1 -top-1 min-w-5 items-center rounded-full border-2 border-white bg-primary px-1">
           <Text weight="bold" className="text-[11px] text-white">{count > 99 ? '99+' : count}</Text>
@@ -48,7 +48,7 @@ export function MenuGroup({ title, children }: { title?: string; children: React
   return (
     <Box className="gap-2">
       {title ? (
-        <Text weight="bold" accessibilityRole="header" className="px-1 text-xs uppercase tracking-wider text-muted">
+        <Text weight="bold" accessibilityRole="header" className="px-1 text-xs uppercase tracking-wider text-on-accent">
           {title}
         </Text>
       ) : null}
@@ -64,7 +64,7 @@ export function MenuGroup({ title, children }: { title?: string; children: React
   );
 }
 
-const NEUTRAL = { box: 'bg-cream', icon: colors.muted };
+const NEUTRAL = TONE.accent;
 
 /** One tappable row: coloured icon tile, label, optional hint, then a chevron or a badge ("Soon"). */
 export function MenuRow({
