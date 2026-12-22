@@ -930,7 +930,7 @@ export const FIL: Record<string, string> = {
   "e.g. 9:00 AM - 9:00 PM daily": "hal. 9:00 AM - 9:00 PM araw-araw",
   "e.g. Filipino seafood": "hal. Filipino seafood",
   "e.g. N01-23-456789": "hal. N01-23-456789",
-  "good for {n}": "para sa {n}",
+  "Good for {n}": "para sa {n}",
   "in {days} days": "sa loob ng {days} araw",
   "minutes": "minuto",
   "optional": "opsyonal",

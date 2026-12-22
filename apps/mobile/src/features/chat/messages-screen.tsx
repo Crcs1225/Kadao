@@ -48,7 +48,7 @@ export function MessagesScreen({ inboxTab = false }: { inboxTab?: boolean } = {}
                         <Text weight={thread.unread ? 'extrabold' : 'bold'} numberOfLines={1} className="min-w-0 flex-1">{thread.name}</Text>
                         <Text className="text-xs text-muted">{t(timeAgo(thread.at))}</Text>
                       </HStack>
-                      <Text className="text-xs text-muted" numberOfLines={1}>{thread.context}</Text>
+                      {thread.context === thread.name ? null : <Text className="text-xs text-muted" numberOfLines={1}>{thread.context}</Text>}
                       <Text weight={thread.unread ? 'semibold' : 'regular'} className={thread.unread ? 'text-sm' : 'text-sm text-muted'} numberOfLines={1}>{thread.preview}</Text>
                     </VStack>
                     {thread.unread ? <Box className="h-2 w-2 rounded-full bg-primary" /> : null}

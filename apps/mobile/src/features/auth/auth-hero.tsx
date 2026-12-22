@@ -7,7 +7,7 @@ import { ActivityIndicator, ScrollView } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Card, enterStep, GlassCard, KadaoLogo, MotionView, Text } from '@/components/ui';
+import { Button, Card, enterStep, KadaoLogo, MotionView, Text } from '@/components/ui';
 import { Alert, AlertText, Box, Pressable } from '@/components/ui/gluestack';
 import { KeyboardPage, PageFooter, type ScrollRef } from '@/components/ui/keyboard-page';
 
@@ -29,9 +29,9 @@ function AuthHero({ eyebrow, title, subtitle, back }: {
             accessibilityLabel="Back"
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
             className="data-[active=true]:scale-95">
-            <GlassCard intensity={30} className="h-11 w-11 items-center justify-center rounded-full">
-              <ChevronLeft size={22} color={colors.ink} />
-            </GlassCard>
+            <Box className="h-11 w-11 items-center justify-center rounded-full bg-white shadow-soft">
+              <ChevronLeft size={22} color={colors.onAccent} />
+            </Box>
           </Pressable>
         ) : null}
         <KadaoLogo size={42} />

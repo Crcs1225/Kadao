@@ -159,7 +159,7 @@ export function LiveScreen() {
             <TrackingPanel activity={activity} showSteps={fontScale <= 1.35} />
           </>
         ) : live === undefined ? <Loading /> : kitchen.length === 0 ? (
-          <EmptyState Icon={Car} title={t('Nothing happening right now')} body={t('Active rides and food deliveries show here live.')} />
+          <EmptyState inset={false} Icon={Car} title={t('Nothing happening right now')} body={t('Active rides and food deliveries show here live.')} />
         ) : null}
         {kitchen.length ? <Label>{t('In the kitchen')}</Label> : null}
         {kitchen.map((k) => (
