@@ -1,81 +1,135 @@
 "use client";
 
-import Link from "next/link";
 import { api } from "@kadao/backend/api";
 import { formatPeso } from "@kadao/core";
 import { useQuery } from "convex/react";
-import { ArrowRight, MapPin, Navigation } from "lucide-react";
+import type { FunctionReturnType } from "convex/server";
+import { ArrowRight, BadgeCheck, MapPin, Navigation, Users } from "lucide-react";
 import { useState } from "react";
 
-import { PublicCatalogGate } from "@/features/site/public-catalog-gate";
+import { CatalogErrorBoundary } from "@/features/site/public-catalog-gate";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { btn } from "@/components/ui/button-styles";
 import { cn } from "@/lib/cn";
 import { TENANT } from "@/lib/tenant";
 
-
-
 /**
- * Hero widget: the price of a private one-way tricycle from the terminal, at Kadao's set rate
+ * Landing widget: the price of a private one-way tricycle from the terminal, at Kadao's set rate
  * (private charters, 2026-12-07). Booking happens in the dashboard: the full price is paid online.
+ * The card always shows: before ride prices are set up (or if they fail to load) it keeps its look and
+ * offers the booking page instead of a price.
  */
 export function FareCheck() {
   return (
-    <PublicCatalogGate service="rides" needsSettings fallback={
-      <Link href="/dashboard/book" className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-6 text-sm font-bold text-white">
-        <Navigation size={16} aria-hidden /> Book a private ride
-      </Link>
-    }>
+    <CatalogErrorBoundary fallback={<FareCard list={null} />}>
       <FareQuoteForm />
-    </PublicCatalogGate>
+    </CatalogErrorBoundary>
   );
 }
 
+/** How many destinations get a one-tap chip; the rest are in the list. */
+const QUICK_PICKS = 5;
+
 function FareQuoteForm() {
-  const list = useQuery(api.rideRates.priceList, { tenantSlug: TENANT });
+  return <FareCard list={useQuery(api.rideRates.priceList, { tenantSlug: TENANT })} />;
+}
+
+/** `undefined` while loading, `null` when there are no ride prices to show. */
+function FareCard({ list }: { list: FunctionReturnType<typeof api.rideRates.priceList> | undefined }) {
   const [id, setId] = useState("");
   const places = list?.prices.filter((p) => p.kind === "landmark") ?? [];
   const selected = places.find((p) => p.id === id) ?? places[0];
+  /** No price to show: rides have no prices yet, or no destination has one. */
+  const noPrices = list === null || (list !== undefined && places.length === 0);
+  const bookHref = selected ? `/dashboard/book?to=${encodeURIComponent(selected.id)}` : "/dashboard/book";
 
   return (
-    <div className="rounded-[2rem] border border-white/40 bg-white/70 p-3 shadow-2xl shadow-primary/5 backdrop-blur-md sm:p-4">
-      <div className="flex flex-col gap-3 md:flex-row">
-        <div className="flex-1 rounded-2xl border border-line bg-white p-4">
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-faint">Pickup</p>
-          <p className="flex items-center gap-2 text-sm font-medium text-ink">
-            <MapPin size={16} className="shrink-0 text-primary" aria-hidden /> {list?.from ?? "Town center"}
-          </p>
-        </div>
-        <label className="flex-1 rounded-2xl border border-line bg-white p-4 focus-within:ring-2 focus-within:ring-primary/20">
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-faint">Destination</span>
-          <span className="flex items-center gap-2">
-            <Navigation size={16} className="shrink-0 text-accent" aria-hidden />
-            <Select value={selected?.id ?? ""} onValueChange={setId} disabled={!list}>
-              <SelectTrigger aria-label="Destination" className="-my-2 min-h-10 border-0 bg-transparent px-0 font-medium shadow-none focus-visible:ring-0 md:min-h-10">
-                <SelectValue placeholder="Loading destinations…" />
-              </SelectTrigger>
-              <SelectContent>
-                {places.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </span>
-        </label>
-        <a
-          href="/dashboard/book"
-          className={cn(btn.primary, "flex min-h-14 items-center justify-center gap-2 px-6 shadow-cta transition-colors md:min-h-14")}
-        >
-          Book a ride <ArrowRight size={18} aria-hidden />
+    <div className="grid gap-3 rounded-section border border-line bg-white p-3 shadow-[0_24px_60px_-30px_rgb(58_134_255/0.35)] sm:p-4 md:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="p-2 sm:p-3">
+        {/* The route: where the ride starts, and where it goes. */}
+        <ol className="relative grid gap-4">
+          <span aria-hidden className="absolute bottom-7 left-[1.15rem] top-7 border-l-2 border-dashed border-accent" />
+          <li className="relative flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><MapPin size={18} aria-hidden /></span>
+            <span>
+              <span className="block text-[11px] font-bold uppercase tracking-widest text-faint">From</span>
+              <span className="text-sm font-semibold text-ink sm:text-base">{list?.from ?? "Bolinao town center"}</span>
+            </span>
+          </li>
+          <li className="relative flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-pink text-on-pink"><Navigation size={18} aria-hidden /></span>
+            <label className="min-w-0 flex-1">
+              <span className="block text-[11px] font-bold uppercase tracking-widest text-faint">To</span>
+              {noPrices ? (
+                <a href="/dashboard/book" className="mt-0.5 flex min-h-11 items-center rounded-input border border-line bg-cream/60 px-3 text-sm font-semibold text-ink hover:border-accent">
+                  Choose any place in Bolinao
+                </a>
+              ) : <Select value={selected?.id ?? ""} onValueChange={setId} disabled={!list}>
+                <SelectTrigger aria-label="Destination" className="-ml-px mt-0.5 min-h-11 w-full rounded-input border-line bg-cream/60 font-semibold md:min-h-11">
+                  <SelectValue placeholder="Loading destinations…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {places.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+                </SelectContent>
+              </Select>}
+            </label>
+          </li>
+        </ol>
+        {!noPrices && <div className="mt-5">
+          <p className="mb-2 text-xs font-bold text-muted">Popular stops</p>
+          <ul className="flex flex-wrap gap-2">
+            {list === undefined
+              ? Array.from({ length: QUICK_PICKS }, (_, i) => <li key={i} className="h-9 w-28 animate-pulse rounded-full bg-line" />)
+              : places.slice(0, QUICK_PICKS).map((d) => {
+                const active = d.id === selected?.id;
+                return (
+                  <li key={d.id}>
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setId(d.id)}
+                      className={cn(
+                        "min-h-9 rounded-input border px-3.5 text-sm font-semibold transition-colors",
+                        active ? "border-primary bg-primary text-white" : "border-line bg-white text-ink hover:border-accent hover:bg-cream",
+                      )}
+                    >
+                      {d.name}
+                    </button>
+                  </li>
+                );
+              })}
+          </ul>
+        </div>}
+      </div>
+
+      <div className="flex flex-col justify-between gap-5 rounded-card bg-[linear-gradient(160deg,#EAF2FF_0%,#FFF4F4_60%,#FFD6E0_100%)] p-5" aria-live="polite">
+        {selected ? (
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-primary">Private tricycle · one-way</p>
+            <p className="mt-2 text-5xl font-extrabold tracking-tight text-ink">{formatPeso(selected.fare)}</p>
+            <p className="mt-1 text-sm text-muted">+ Kadao booking fee, paid online</p>
+            <ul className="mt-4 grid gap-1.5 text-sm font-medium text-ink/80">
+              <li className="flex items-center gap-2"><Users size={16} className="text-primary" aria-hidden /> Just you, no other passengers</li>
+              <li className="flex items-center gap-2"><BadgeCheck size={16} className="text-primary" aria-hidden /> Set price, no haggling</li>
+            </ul>
+          </div>
+        ) : list === undefined ? (
+          <p className="text-sm text-muted">Loading prices…</p>
+        ) : (
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-primary">Private tricycle</p>
+            <p className="mt-2 text-2xl font-extrabold tracking-tight text-ink">One-way, two-way or by the day</p>
+            <p className="mt-1 text-sm text-muted">Pick your stops and see Kadao&apos;s set price before you pay online.</p>
+            <ul className="mt-4 grid gap-1.5 text-sm font-medium text-ink/80">
+              <li className="flex items-center gap-2"><Users size={16} className="text-primary" aria-hidden /> Just you, no other passengers</li>
+              <li className="flex items-center gap-2"><BadgeCheck size={16} className="text-primary" aria-hidden /> Set price, no haggling</li>
+            </ul>
+          </div>
+        )}
+        <a href={bookHref} className={cn(btn.primary, "min-h-12 px-6 shadow-cta md:min-h-12")}>
+          {selected ? "Book this ride" : "Book a ride"} <ArrowRight size={18} aria-hidden />
         </a>
       </div>
-      <p className="px-2 pt-3 text-sm text-muted" aria-live="polite">
-        {selected ? (
-          <>
-            Private tricycle, one-way: <b className="text-ink">{formatPeso(selected.fare)}</b> + Kadao booking fee, paid online. No other passengers.
-          </>
-        ) : (
-          "Choose a destination to see the price."
-        )}
-      </p>
     </div>
   );
 }

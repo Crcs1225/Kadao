@@ -1,0 +1,90 @@
+{
+ "dec-23-patar-sunset": {
+  "voice": "Puck",
+  "scenes": [
+   {
+    "text": "Isang oras na lang\nbago lumubog ang araw",
+    "vo": "Isang oras na lang bago lumubog ang araw.",
+    "photo": "p11.jpg"
+   },
+   {
+    "text": "Patar Beach,\nBolinao",
+    "vo": "Dito sa Patar Beach, sa Bolinao.",
+    "photo": "p09.jpg"
+   },
+   {
+    "text": "Kanino mo\nito ise-send?",
+    "vo": "Kanino mo ito ise-send?",
+    "photo": "p11.jpg"
+   },
+   {
+    "end": true,
+    "text": "Planuhin ang\nBolinao trip mo",
+    "url": "kadao.app",
+    "vo": "Planuhin ang Bolinao trip mo sa Kadao."
+   }
+  ]
+ },
+ "dec-25-weekend-guide": {
+  "voice": "Kore",
+  "scenes": [
+   {
+    "text": "Wala pang plano\nthis weekend?",
+    "vo": "Wala pang plano this weekend?",
+    "photo": "p07.jpg"
+   },
+   {
+    "text": "Day 1: Lighthouse\nat Patar Beach",
+    "vo": "Day one: ang lighthouse, tapos sunset sa Patar Beach.",
+    "photo": "p14.jpg"
+   },
+   {
+    "text": "Day 2: Bolinao Falls",
+    "vo": "Day two: lumangoy sa Bolinao Falls,",
+    "photo": "p12.jpg"
+   },
+   {
+    "art": 7,
+    "text": "at ang lumang\nsimbahan",
+    "vo": "tapos dumaan sa lumang simbahan."
+   },
+   {
+    "art": 4,
+    "text": "Libreng\nWeekend Guide",
+    "vo": "Kunin ang libreng Bolinao Weekend Guide sa email."
+   },
+   {
+    "end": true,
+    "text": "Kunin na\nang guide",
+    "url": "kadao.app/weekend-guide",
+    "vo": "Sa kadao dot app."
+   }
+  ]
+ },
+ "dec-26-bolinao-food": {
+  "voice": "Puck",
+  "scenes": [
+   {
+    "text": "Pag-ahon mo\nsa dagat...",
+    "vo": "Pag-ahon mo sa dagat...",
+    "photo": "p09.jpg"
+   },
+   {
+    "art": 5,
+    "text": "Inihaw na isda,\nkanin, kalamansi",
+    "vo": "amoy ng inihaw na isda, mainit na kanin, at sawsawang may kalamansi."
+   },
+   {
+    "art": 5,
+    "text": "Gutom na?",
+    "vo": "Gutom na?"
+   },
+   {
+    "end": true,
+    "text": "Hanapin ang kakainan\nsa Bolinao",
+    "url": "kadao.app/restaurants",
+    "vo": "Hanapin ang kakainan sa Bolinao, sa Kadao."
+   }
+  ]
+ }
+}

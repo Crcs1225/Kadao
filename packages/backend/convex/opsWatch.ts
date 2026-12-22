@@ -5,6 +5,8 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { isBookedCharter, manilaWhen } from "./lib/dispatch";
 import { notifyActiveRoles } from "./lib/notify";
+import { localDate } from "./lib/time";
+import { unscannedStays } from "./checkIns";
 
 /**
  * R-04 alerts (2026-12-10): every 10 minutes, tell the admins once about anything that needs a person,
@@ -16,7 +18,8 @@ import { notifyActiveRoles } from "./lib/notify";
  * - a trip with a driver that was never started (2 hours after pickup) or never ended (18 hours after);
  * - a refund not sent back to the customer's wallet, or a cash-out not answered, after a day;
  * - an SOS nobody acknowledged after 5 minutes;
- * - a serious report still open after 24 hours.
+ * - a serious report still open after 24 hours;
+ * - a Kadao guest's stay over but never scanned in (the place forgot, or the guest never came): its deposit is held.
  * Each alert goes out once (opsAlerts); records older than 30 days are dropped.
  */
 
@@ -77,6 +80,9 @@ export const check = internalMutation({
       for (const r of serious) {
         if (now - r._creationTime < OPS_LIMITS.seriousReportMs) continue;
         if (await once(ctx, tenantId, `report:${r._id}`, "Serious report still open", "A serious report has been open for more than a day. Review it in Incidents.")) sent++;
+      }
+      for (const s of await unscannedStays(ctx, tenantId, localDate(now))) {
+        if (await once(ctx, tenantId, `unscanned_stay:${s._id}`, "Stay never scanned in", `A stay that ended ${s.checkOut} was never scanned in, so the place is not paid yet. Ask the guest if they stayed, then complete it in Refunds.`)) sent++;
       }
     }
     // Keep the dedupe table small.

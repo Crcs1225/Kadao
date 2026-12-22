@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 
-import { seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
+import { seededBackend, signInAs, signUpTourist, type TestBackend, finishByScan } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { localDate } from "./lib/time";
@@ -34,7 +34,7 @@ async function servedOrder(t: TestBackend) {
   await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
   await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
   for (let i = 0; i < 3; i++) await owner.mutation(api.restaurantOrders.advance, { orderId });
-  await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" });
+  await finishByScan(t, owner, "restaurantOrders", orderId);
   const order = await tourist.query(api.restaurantOrders.get, { orderId });
   return { owner, tourist, orderId, itemsTotal: order.quote.itemsTotal, restaurantId: mine.restaurant._id };
 }

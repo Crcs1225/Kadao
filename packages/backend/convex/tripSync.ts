@@ -22,8 +22,8 @@ const MAX_KEPT = 5;
 const LATE_MS = 2 * 60_000;
 
 const step = v.union(
-  v.object({ kind: v.literal("start"), bookingId: v.id("bookings"), tripCode: v.string() }),
-  v.object({ kind: v.literal("end"), bookingId: v.id("bookings"), cashShown: v.number() }),
+  v.object({ kind: v.literal("start"), bookingId: v.id("bookings"), tripCode: v.string(), secret: v.optional(v.string()) }),
+  v.object({ kind: v.literal("end"), bookingId: v.id("bookings"), cashShown: v.number(), secret: v.optional(v.string()), passengerLeft: v.optional(v.boolean()) }),
 );
 
 async function placeName(ctx: QueryCtx, b: Doc<"bookings">) {
@@ -48,7 +48,7 @@ export const mine = query({
       return { owner: me._id, role: "driver" as const, trips: await Promise.all(rows.map(async (b) => {
         const guest = await ctx.db.get("profiles", b.touristId);
         // Never the code itself: the passenger showing it is the proof that they are there.
-        return { ...(await base(b)), who: guest?.name.split(" ")[0] ?? "Tourist", phone: guest?.phone ?? null, vehicle: null, tripCode: null, codeCheck: tripCodeCheck(b._id, b.tripCode) };
+        return { ...(await base(b)), who: guest?.name.split(" ")[0] ?? "Tourist", phone: guest?.phone ?? null, vehicle: null, tripCode: null, qrSecret: null, codeCheck: tripCodeCheck(b._id, b.tripCode) };
       })) };
     }
     if (me.activeRole !== "tourist") return { owner: me._id, role: null, trips: [] };
@@ -58,7 +58,7 @@ export const mine = query({
     return { owner: me._id, role: "tourist" as const, trips: await Promise.all(rows.map(async (b) => {
       const driver = b.driverId ? await ctx.db.get("drivers", b.driverId) : null;
       const person = driver ? await ctx.db.get("profiles", driver.profileId) : null;
-      return { ...(await base(b)), who: person?.name ?? "Your driver", phone: person?.phone ?? null, vehicle: driver ? `${driver.vehicleDescription} · ${driver.plate}` : null, tripCode: b.tripCode, codeCheck: null };
+      return { ...(await base(b)), who: person?.name ?? "Your driver", phone: person?.phone ?? null, vehicle: driver ? `${driver.vehicleDescription} · ${driver.plate}` : null, tripCode: b.tripCode, qrSecret: b.qrSecret ?? null, codeCheck: null };
     })) };
   },
 });
@@ -78,8 +78,8 @@ export const apply = internalMutation({
     // The phone's clock may be wrong: never before the driver had the ride (or started it), never in the future.
     const at = Math.min(Date.now(), Math.max(args.at, booking.assignedAt ?? booking._creationTime, started ?? 0));
     return s.kind === "start"
-      ? await startAssignedTrip(ctx, booking, s.tripCode, eventId(s), at)
-      : await endAssignedTrip(ctx, booking, driver, eventId(s), s.cashShown, at);
+      ? await startAssignedTrip(ctx, booking, s.tripCode, eventId(s), { secret: s.secret }, at)
+      : await endAssignedTrip(ctx, booking, driver, eventId(s), s.cashShown, { secret: s.secret, passengerLeft: s.passengerLeft }, at);
   },
 });
 

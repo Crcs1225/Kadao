@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { ChatButton } from '@/features/chat/chat-button';
-import { canCloseOrder, canRecordNoShow, canStartCooking, clockLabel, dayText } from '@kadao/core';
+import { canCloseOrder, canRecordNoShow, canStartCooking, clockLabel, dayText, needsCheckInScan } from '@kadao/core';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useFocusEffect } from 'expo-router';
@@ -14,6 +14,7 @@ import { Badge, Button, Chip, ConfirmDialog, InfoNote, Input, LargeTitleScreen, 
 import { pesoExact } from '@/lib/format';
 
 import { useOwnerAction } from './use-owner-action';
+import { CheckInScanButton } from '@/features/check-in/check-in-scan-button';
 
 const groups = { new: 'New', active: 'In progress', done: 'History' };
 const steps = { preparing: 'Start preparing', cooking: 'Start cooking', ready: 'Mark ready', out_for_delivery: 'Send for delivery' };
@@ -43,6 +44,7 @@ export function RestaurantOrdersScreen() {
       </Box>
     }>
       <Box className="gap-4 px-6">
+        <CheckInScanButton label="Scan a customer's check-in QR" />
         {rules === null ? <InfoNote>Cooking and completion controls will be available after Kadao completes booking setup.</InfoNote> : null}
         {page.status === 'LoadingFirstPage' ? <LoadingState /> : null}
         {page.status === 'Exhausted' && page.results.length === 0 ? <InfoNote>No orders in this group.</InfoNote> : null}
@@ -122,7 +124,9 @@ function OrderCard({ order, riders, rules, now }: {
       {order.riderToken && site ? (
         <Button title="Share rider link" variant="outline" onPress={() => void run('share', () => Share.share({ message: site.replace(/\/$/, '') + '/rider/' + order.riderToken }))} />
       ) : null}
-      {canCloseOrder(order.status, 'served', order.fulfillment) ? (
+      {order.status === 'ready' && order.fulfillment !== 'delivery' && needsCheckInScan(order.date) ? (
+        <Text weight="semibold" className="text-sm text-primary">Ready · scan the customer&apos;s QR to hand it over</Text>
+      ) : canCloseOrder(order.status, 'served', order.fulfillment) ? (
         <Button title={order.fulfillment === 'delivery' ? 'Mark delivered' : order.fulfillment === 'pickup' ? 'Mark collected' : 'Mark served'} loading={busy === 'served'} disabled={!rules || busy !== null}
           onPress={() => money.confirm({
             title: 'Complete this order?',
@@ -130,7 +134,7 @@ function OrderCard({ order, riders, rules, now }: {
             confirmLabel: 'Complete order',
           }, () => { void run('served', () => complete({ orderId: order._id, outcome: 'served' })); })} />
       ) : null}
-      {canCloseOrder(order.status, 'no_show', order.fulfillment) ? (
+      {order.checkedInAt === null && canCloseOrder(order.status, 'no_show', order.fulfillment) ? (
         <Button title="Mark no-show" variant="outline" loading={busy === 'no_show'} disabled={busy !== null || !canNoShow}
           onPress={() => setConfirmNoShow(true)} />
       ) : null}

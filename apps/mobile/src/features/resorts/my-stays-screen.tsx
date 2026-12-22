@@ -16,6 +16,7 @@ import { ChatButton } from '@/features/chat/chat-button';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { manilaToday, whenLabel } from '@/lib/time';
+import { CheckInPassButton } from '@/features/check-in/check-in-pass';
 
 type Stay = FunctionReturnType<typeof api.resorts.myStayPage>['page'][number];
 
@@ -88,6 +89,9 @@ function StayCard({ s, index }: { s: Stay; index: number }) {
       {s.depositPaid && s.status === 'confirmed' && !done ? (
         <InfoNote tone="success">{`Deposit paid. Pay the rest${s.stayQuote ? ` (${pesoExact(s.stayQuote.dueAtCheckIn)})` : ''} at check-in.`}</InfoNote>
       ) : null}
+      {s.status === 'confirmed' && !done && s.roomName && (s.depositPaid || !s.stayQuote) && s.checkOut >= manilaToday()
+        ? <>{s.checkedInAt !== null ? <InfoNote tone="success">Checked in. Show the same QR at check-out.</InfoNote> : null}<CheckInPassButton kind="stay" bookingId={s._id} /></>
+        : null}
       {s.depositPaid ? <StayRefund stayId={s._id} refund={s.refund} canAsk={s.status === 'confirmed' && !done && s.checkOut >= manilaToday()} /> : null}
       {s.depositPaid ? <ReceiptButton kind="stay" transactionId={s._id} /> : null}
       {s.status !== 'declined' && s.status !== 'cancelled' ? <ChatButton thread={{ kind: 'stay', id: s._id }} label={`Message ${s.resortName}`} /> : null}

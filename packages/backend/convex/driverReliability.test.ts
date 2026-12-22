@@ -1,7 +1,7 @@
 import { pesos } from "@kadao/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
+import { seededBackend, signInAs, type TestBackend, rideSecret } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
@@ -105,7 +105,7 @@ describe("the assigned driver does not arrive", () => {
     expect((await tourist.query(api.bookings.get, { bookingId })).driverLateAt! - pickupAt).toBeLessThan(25 * MIN + 1000);
 
     const { tripCode } = await tourist.query(api.bookings.get, { bookingId });
-    await d1!.mutation(api.dispatch.startTrip, { bookingId, tripCode, clientEventId: "late-start" });
+    await d1!.mutation(api.dispatch.startTrip, { bookingId, secret: await rideSecret(d1!, bookingId), tripCode, clientEventId: "late-start" });
     vi.advanceTimersByTime(60 * MIN);
     await expect(tourist.mutation(api.bookings.giveUpOnDriver, { bookingId, action: "cancel" })).rejects.toThrow(/cannot_cancel/);
   });

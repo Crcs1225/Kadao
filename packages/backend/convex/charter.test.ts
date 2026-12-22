@@ -1,7 +1,7 @@
 import { DEFAULT_RATE_CARD, oneWayFare, roadKm } from "@kadao/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { seededBackend, signInAs } from "../test/helpers";
+import { seededBackend, signInAs, rideSecret } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
@@ -137,10 +137,10 @@ describe("private charter rides", () => {
     const due = await driver.query(api.dispatch.driverHome, { onDate: today() });
     expect(due).toMatchObject({ checkedIn: false, trip: { bookingId }, upcoming: [] });
     const { tripCode } = await tourist.query(api.bookings.get, { bookingId });
-    await driver.mutation(api.dispatch.startTrip, { bookingId, tripCode, clientEventId: `${bookingId}:start` });
+    await driver.mutation(api.dispatch.startTrip, { bookingId, secret: await rideSecret(driver, bookingId), tripCode, clientEventId: `${bookingId}:start` });
     // No cash changes hands: the amount the driver confirms is zero.
-    await expect(driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: q.fare })).rejects.toThrow(/cash_amount_changed/);
-    await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: 0 });
+    await expect(driver.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(driver, bookingId), clientEventId: `${bookingId}:end`, cashShown: q.fare })).rejects.toThrow(/cash_amount_changed/);
+    await driver.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(driver, bookingId), clientEventId: `${bookingId}:end`, cashShown: 0 });
 
     const row = (await admin.query(api.driverSettlements.payday, { onDate: today() })).drivers.find((r) => r.driverId === driverId)!;
     // The whole driver share (fare included) is owed by Kadao, paid on the Monday after this week.
@@ -413,7 +413,7 @@ describe("private charter rides", () => {
     const { tripCode } = await tourist.query(api.bookings.get, { bookingId });
     const extras = { waitingMinutes: 0, overtimeMinutes: 70, extraKm: 3 };
     await expect(driver.mutation(api.charterExtras.propose, { bookingId, ...extras })).rejects.toThrow(/extras_not_allowed/);
-    await driver.mutation(api.dispatch.startTrip, { bookingId, tripCode, clientEventId: `${bookingId}:start` });
+    await driver.mutation(api.dispatch.startTrip, { bookingId, secret: await rideSecret(driver, bookingId), tripCode, clientEventId: `${bookingId}:start` });
 
     await expect(driver.mutation(api.charterExtras.propose, { bookingId, ...extras, waitingMinutes: 30 })).rejects.toThrow(/invalid_extras/);
     const { amount } = await driver.mutation(api.charterExtras.propose, { bookingId, ...extras });
@@ -425,11 +425,46 @@ describe("private charter rides", () => {
     await expect(tourist.mutation(api.charterExtras.respond, { bookingId, proposedAt: proposedAt + 1, accept: true })).rejects.toThrow(/extras_changed/);
     await expect(driver.mutation(api.charterExtras.respond, { bookingId, proposedAt, accept: true })).rejects.toThrow();
     await tourist.mutation(api.charterExtras.respond, { bookingId, proposedAt, accept: true });
-    await expect(driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: 0 })).rejects.toThrow(/cash_amount_changed/);
+    await expect(driver.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(driver, bookingId), clientEventId: `${bookingId}:end`, cashShown: 0 })).rejects.toThrow(/cash_amount_changed/);
     // The apps show this amount and send it back: they never add it up.
     const { cashDue } = (await driver.query(api.dispatch.driverHome, { onDate: today() })).trip!;
     expect(cashDue).toBe(amount);
-    await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: cashDue });
+    await driver.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(driver, bookingId), clientEventId: `${bookingId}:end`, cashShown: cashDue });
     expect(q.total).toBeGreaterThan(0);
+  });
+
+  it("the driver app starts and ends a ride only by scanning the passenger's QR; a passenger who left is recorded", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const driver = await soleDriver(t, "driver01");
+    await driver.mutation(api.dispatch.goOnline, {});
+    const pickupAt = Date.now() + 5 * HOUR;
+    const { bookingId } = await book(tourist, { vehicle: "tricycle", tripType: "one_way", from: "terminal", to: "patar" }, pickupAt);
+    await tourist.mutation(api.bookings.payBookingFee, { bookingId, method: "gcash" });
+    const home = await driver.query(api.dispatch.driverHome, { onDate: today() });
+    await driver.mutation(api.dispatch.respond, { offerId: home.offer!.offerId, accept: true });
+    vi.useFakeTimers({ now: pickupAt - 55 * 60_000, toFake: ["Date"] });
+    const driverId = (await t.run((ctx) => ctx.db.get("bookings", bookingId as Id<"bookings">)))!.driverId!;
+    await t.mutation(internal.bookings.bookedCharterDue, { bookingId, driverId });
+
+    // The passenger's screen has the secret for its QR; the driver's trip list does not.
+    const mine = await tourist.query(api.bookings.get, { bookingId });
+    expect(mine.qrSecret).toMatch(/^[a-f0-9]{16}$/);
+    const driverTrips = await driver.query(api.tripSync.mine, {});
+    expect(JSON.stringify(driverTrips)).not.toContain(mine.qrSecret!);
+
+    // Typing the code is not a scan.
+    await expect(driver.mutation(api.dispatch.startTrip, { bookingId, tripCode: mine.tripCode, clientEventId: "typed" })).rejects.toThrow(/trip_scan_required/);
+    await expect(driver.mutation(api.dispatch.startTrip, { bookingId, tripCode: mine.tripCode, secret: "0".repeat(16), clientEventId: "typed2" })).rejects.toThrow(/trip_scan_required/);
+    await driver.mutation(api.dispatch.startTrip, { bookingId, tripCode: mine.tripCode, secret: mine.qrSecret!, clientEventId: "scan" });
+
+    // Drop-off: without the scan the ride does not end, unless the driver says the passenger left.
+    await expect(driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: "end1", cashShown: 0 })).rejects.toThrow(/drop_off_scan_required/);
+    await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: "end2", cashShown: 0, passengerLeft: true });
+    const { ride, d } = await t.run(async (ctx) => ({ ride: (await ctx.db.get("bookings", bookingId as Id<"bookings">))!, d: (await ctx.db.get("drivers", driverId))! }));
+    expect(ride).toMatchObject({ status: "completed", endedWithoutScan: true });
+    expect(d.missedDropOffScans).toBe(1);
+    const alerts = await t.run(async (ctx) => (await ctx.db.query("notifications").collect()).filter((n) => n.title === "Ride ended without drop-off scan"));
+    expect(alerts.length).toBeGreaterThan(0);
   });
 });

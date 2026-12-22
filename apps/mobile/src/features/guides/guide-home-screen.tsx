@@ -18,6 +18,8 @@ import { useProfile } from '@/lib/session';
 import { clockLabel, manilaToday, whenLabel } from '@/lib/time';
 import { openWebPage } from '@/lib/web';
 import { useSubmit } from '@kadao/ui/use-submit';
+import { CheckInScanButton } from '@/features/check-in/check-in-scan-button';
+import { needsCheckInScan } from '@kadao/core';
 
 type Request = { kind: 'hourly'; hours: number; photoAddOn: boolean } | { kind: 'fullDay' };
 const requestLabel = (r: Request) => (r.kind === 'fullDay' ? 'Full day' : `${r.hours} hour${r.hours === 1 ? '' : 's'}${r.photoAddOn ? ' + photos' : ''}`);
@@ -75,6 +77,8 @@ export function GuideHomeScreen() {
 
             <ErrorText>{error}</ErrorText>
 
+            <CheckInScanButton label="Scan to start a tour" />
+
             <Card className="gap-3">
               <Label>Requests</Label>
               {d.requests.length === 0 ? <Text className="text-sm text-muted">No requests right now.</Text> : d.requests.map((r) => (
@@ -115,12 +119,16 @@ export function GuideHomeScreen() {
                       <TextButton title="Keep the tour" tone="muted" onPress={() => setCancelling(null)} />
                     </Box>
                   ) : <TextButton title="I can't make this tour" tone="muted" onPress={() => { setReason(''); setCancelling(r._id); }} />) : null}
-                  <Button title="Tour done, cash received" variant="outline" loading={busy === `done-${r._id}`}
+                  {needsCheckInScan(r.date) && !(r.checkedInAt !== null && r.date < today) ? (
+                    <Text weight="semibold" className={r.checkedInAt !== null ? 'text-sm text-success' : 'text-sm text-primary'}>
+                      {r.checkedInAt !== null ? 'Started · scan the QR again at the end' : 'Scan the QR to start the tour'}
+                    </Text>
+                  ) : <Button title="Tour done, cash received" variant="outline" loading={busy === `done-${r._id}`}
                     onPress={() => money.confirm({
                       title: 'Confirm cash received',
                       message: `Confirm you received ${peso(r.quote.total)} in cash from the guest before completing this tour.`,
                       confirmLabel: 'Complete tour',
-                    }, () => { void run(`done-${r._id}`, () => complete({ guideBookingId: r._id as Id<'guideBookings'> })); })} />
+                    }, () => { void run(`done-${r._id}`, () => complete({ guideBookingId: r._id as Id<'guideBookings'> })); })} />}
                 </Box>
               ))}
             </Card>

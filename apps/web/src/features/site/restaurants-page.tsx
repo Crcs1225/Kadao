@@ -20,6 +20,8 @@ import { ListingContacts } from "./listing-contacts";
 import { ListingInquiryForm } from "./listing-inquiry-form";
 import { ShareButton } from "./share-button";
 import { useListingView } from "@/lib/lead-tracking";
+import { btn } from "@/components/ui/button-styles";
+import { cn } from "@/lib/cn";
 
 /** Public restaurant directory (P2-12): search, filter by service and how you get the meal. */
 export function RestaurantsPage() {
@@ -48,7 +50,7 @@ export function RestaurantMenuPage() {
       <div className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
         <h1 className="text-2xl font-extrabold text-ink">This restaurant is not available</h1>
         <p className="mt-2 text-muted">It may be under review or no longer listed.</p>
-        <Link href="/restaurants" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-primary px-6 font-semibold text-white">All restaurants</Link>
+        <Link href="/restaurants" className={cn(btn.primary, "mt-6 px-6 md:min-h-11")}>All restaurants</Link>
       </div>
     );
   }
@@ -104,7 +106,7 @@ export function RestaurantMenuPage() {
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-4 py-3 shadow-soft backdrop-blur sm:px-6">
           <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
             <p className="min-w-0 text-sm text-ink"><ShoppingBag size={16} className="mr-1 inline text-primary" aria-hidden /><span className="font-bold">{count} {count === 1 ? "dish" : "dishes"}</span> · {pesoExact(subtotal)}</p>
-            <Link href={orderHref} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-5 font-bold text-white">Checkout <ArrowRight size={16} aria-hidden /></Link>
+            <Link href={orderHref} className={cn(btn.primary, "px-5 md:min-h-11")}>Checkout <ArrowRight size={16} aria-hidden /></Link>
           </div>
         </div>
       ) : null}

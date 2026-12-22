@@ -24,6 +24,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Choice, Choices } from "@/components/ui/choices";
+import { CheckInScanButton } from "@/features/check-in/check-in-scanner";
+import { needsCheckInScan } from "@kadao/core";
 
 type Order = FunctionReturnType<typeof api.restaurantOrders.inboxPage>["page"][number];
 type EventRow = FunctionReturnType<typeof api.restaurantEvents.inboxPage>["page"][number];
@@ -58,6 +60,10 @@ function RestaurantOrdersContent() {
     <>
     <RestaurantClaims />
     <Section title="Pre-orders">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-card bg-primary-soft p-4">
+        <p className="text-sm text-ink">Dine-in and pickup: scan the customer&apos;s check-in QR when they arrive, and again when you hand over the ready order. The scans move the order on and are the proof they came; a ready order is served by one scan.</p>
+        <CheckInScanButton />
+      </div>
       <p className="mb-3 text-sm text-muted">Customers pay the whole order online; the money is held for you and released when you mark the order served (or no-show once cooking started). Move each order through preparing, cooking and ready: the customer sees every step and can cancel only until you start cooking. Declining or not answering in time refunds the customer in full.</p>
       <Choices value={String(group)} aria-label="Order status" className="mb-4 flex flex-wrap gap-2">
         {GROUPS.map((g) => (
@@ -136,8 +142,8 @@ function OrderCard({ o }: { o: Order }) {
           <span className="text-sm text-muted">Cooking can start from {manilaDateTime(cookFrom)}. Until then the customer can still cancel.</span>
         ) : o.next ? <Button type="button" disabled={pending} onClick={() => void run(() => advance({ orderId: o._id }))}>{NEXT_LABEL[o.next] ?? "Next step"}</Button> : null}
         {o.status === "out_for_delivery" && o.riderToken ? <RiderLink o={o} token={o.riderToken} /> : null}
-        {o.status === "ready" || o.status === "out_for_delivery" ? <Button type="button" variant="soft" disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "served" }))}>{{ dine_in: "Served", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment]}</Button> : null}
-        {(o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") && canRecordNoShow(visit, now, graceMs) ? <Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</Button> : null}
+        {o.status === "ready" && o.fulfillment !== "delivery" && needsCheckInScan(o.date) ? <span className="text-sm font-semibold text-primary">Ready · scan the customer&apos;s QR to hand it over</span> : o.status === "ready" || o.status === "out_for_delivery" ? <Button type="button" variant="soft" disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "served" }))}>{{ dine_in: "Served", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment]}</Button> : null}
+        {o.checkedInAt === null && (o.status === "cooking" || o.status === "ready" || o.status === "out_for_delivery") && canRecordNoShow(visit, now, graceMs) ? <Button type="button" variant="outline" disabled={pending} onClick={() => void run(() => complete({ orderId: o._id, outcome: "no_show" }))}>Customer did not come</Button> : null}
         {(o.status === "cooking" || o.status === "ready") && !canRecordNoShow(visit, now, graceMs) ? <span className="text-xs text-muted">&ldquo;Customer did not come&rdquo; is available from {manilaDateTime(noShowFrom)}.</span> : null}
       </div>
       {(GROUPS[1].statuses as readonly string[]).includes(o.status) ? (

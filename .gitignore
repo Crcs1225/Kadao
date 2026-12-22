@@ -13,3 +13,8 @@ apps/web/.next-*/
 
 # Netlify CLI output
 .netlify/
+
+# Large local media (videos, owners' Facebook photos, phone test captures): kept on the device, not in git
+docs/listing-photos/
+docs/marketing/hook-videos/
+docs/test-reports/vivo-1919/

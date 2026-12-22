@@ -7,6 +7,8 @@ import { publicSiteUrl } from "@/lib/site-url";
 import { BlogBody } from "./blog-body";
 import { BlogCard, blogDate } from "./blog-card";
 import { BlogShare } from "./blog-share";
+import { btn } from "@/components/ui/button-styles";
+import { cn } from "@/lib/cn";
 
 /** One post: cover, title, date, text, sources and related posts, with schema.org data for search engines. */
 export async function BlogArticle({ slug }: { slug: string }) {
@@ -54,8 +56,8 @@ export async function BlogArticle({ slug }: { slug: string }) {
           <p className="font-bold text-ink">Planning a trip to Bolinao?</p>
           <p className="mt-1 text-muted">Find a place to stay, a guide, or a ride on Kadao.</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Link href="/resorts" className="inline-flex min-h-11 items-center rounded-full bg-primary px-6 font-bold text-white">Find a stay</Link>
-            <Link href="/discover" className="inline-flex min-h-11 items-center rounded-full border border-line px-6 font-bold text-ink">Discover Bolinao</Link>
+            <Link href="/resorts" className={cn(btn.primary, "px-6 md:min-h-11")}>Find a stay</Link>
+            <Link href="/discover" className={cn(btn.outline, "px-6 md:min-h-11")}>Discover Bolinao</Link>
           </div>
         </div>
       </article>

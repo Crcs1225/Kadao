@@ -1,7 +1,7 @@
 import type { FunctionArgs } from "convex/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { seededBackend, signInAs, type TestBackend } from "../test/helpers";
+import { seededBackend, signInAs, type TestBackend, finishByScan } from "../test/helpers";
 import { api } from "./_generated/api";
 import { localDate } from "./lib/time";
 
@@ -25,7 +25,7 @@ async function serve(t: TestBackend, qty: number) {
   await tourist.mutation(api.restaurantOrders.pay, { orderId, method: "gcash" });
   await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
   for (let i = 0; i < 3; i++) await owner.mutation(api.restaurantOrders.advance, { orderId });
-  await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" });
+  await finishByScan(t, owner, "restaurantOrders", orderId);
   return { owner, tourist, orderId, itemsTotal: (await tourist.query(api.restaurantOrders.get, { orderId })).quote.itemsTotal, restaurantId: mine.restaurant._id };
 }
 

@@ -1,3 +1,4 @@
+import { TRIP_QR_SECRET_LENGTH } from "@kadao/core";
 import { CHARTER_DUE_MS } from "@kadao/core";
 import { ConvexError } from "convex/values";
 
@@ -22,6 +23,13 @@ export function randomCodeChars(length: number) {
 export function tripCodePrefix(slug: string) {
   if (slug === "bolinao") return "BLN";
   return (slug.replace(/[^a-z]/gi, "").slice(0, 3).toUpperCase() || "KDO").padEnd(3, "X");
+}
+
+/** The hidden secret of a ride QR (core tripRun.ts): never shown as text, so only a scan of the passenger's QR carries it. */
+export function newTripSecret() {
+  const bytes = new Uint8Array(TRIP_QR_SECRET_LENGTH / 2);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Trip codes must be unique: drivers verify them offline. Retries, then lengthens the code. */

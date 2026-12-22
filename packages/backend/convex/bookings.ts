@@ -9,7 +9,7 @@ import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { driverPhotoUrl } from "./lib/driverPhoto";
 import { addRefunds, cancelReturnLeg, NO_REFUND, notify, refundRide, refundSentence, withdrawOffers, type RideRefund } from "./lib/booking";
-import { assertUnpaidLimit, cleanPickup, confirmedTooLate, pickupDayFor, startDispatch, dispatchAreaFor, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
+import { assertUnpaidLimit, cleanPickup, confirmedTooLate, pickupDayFor, startDispatch, dispatchAreaFor, uniqueTripCode, unpaidExpiresAt, newTripSecret } from "./lib/bookingRules";
 import { dispatchWaiting, DRIVER_VEHICLE, giveTripBack, isBookedCharter, leaveLines, manilaWhen, notifyDriver, offerFrom, offerNext } from "./lib/dispatch";
 import { recordDriverStrike } from "./lib/reliability";
 import { appendCredit, spendableCredit } from "./lib/ledger";
@@ -110,6 +110,7 @@ export const createRide = internalMutation({
       },
       driverId: null,
       tripCode: await uniqueTripCode(ctx, tenant._id),
+      qrSecret: newTripSecret(),
     });
 
     if (args.returnAt === undefined || args.returnAt === null) return outboundId;
@@ -153,6 +154,7 @@ export const createRide = internalMutation({
       },
       driverId: null,
       tripCode: await uniqueTripCode(ctx, tenant._id),
+      qrSecret: newTripSecret(),
       returnOf: outboundId,
     });
     return outboundId;
@@ -237,6 +239,7 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
       driverId: null,
       ...(args.requestDriverId !== undefined ? { requestedDriverId: args.requestDriverId } : {}),
       tripCode: await uniqueTripCode(ctx, tenant._id),
+      qrSecret: newTripSecret(),
     });
   },
 });
@@ -621,6 +624,8 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     destinationName: b.dropoffName ?? destination?.name ?? tour?.name ?? "",
     quote: b.quote,
     tripCode: b.tripCode,
+    /** For the passenger's own QR only (this presenter serves the passenger). */
+    qrSecret: b.qrSecret ?? null,
     driver,
     /** A suggested route booked as a day ride (tourId on a ride): its stops, for the tourist and the driver. */
     route: tour && b.kind === "ride" ? await routeView(ctx, tour) : null,

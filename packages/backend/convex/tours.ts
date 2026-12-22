@@ -4,7 +4,7 @@ import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation } from "./_generated/server";
 import { requirePermission } from "./lib/auth";
 import { notify } from "./lib/booking";
-import { assertUnpaidLimit, cleanPickup, pickupDayFor, dispatchAreaFor, uniqueTripCode } from "./lib/bookingRules";
+import { assertUnpaidLimit, cleanPickup, pickupDayFor, dispatchAreaFor, uniqueTripCode, newTripSecret } from "./lib/bookingRules";
 import { settingsInForce, settingsVersionOf, requireOpenService } from "./lib/tenant";
 import { rateCardFor } from "./rideRates";
 import { localDate } from "./lib/time";
@@ -59,6 +59,7 @@ export const book = internalMutation({
       },
       driverId: null,
       tripCode: await uniqueTripCode(ctx, tenant._id),
+      qrSecret: newTripSecret(),
     });
   },
 });

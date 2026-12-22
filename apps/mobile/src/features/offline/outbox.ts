@@ -20,7 +20,7 @@ const queue = createQueue({
       return { ok: true };
     }
     const bookingId = e.bookingId as Id<'bookings'>;
-    return await convex.mutation(api.tripSync.save, { at: e.at, step: e.kind === 'start' ? { kind: 'start', bookingId, tripCode: e.tripCode } : { kind: 'end', bookingId, cashShown: e.cashShown } });
+    return await convex.mutation(api.tripSync.save, { at: e.at, step: e.kind === 'start' ? { kind: 'start', bookingId, tripCode: e.tripCode, secret: e.secret } : { kind: 'end', bookingId, cashShown: e.cashShown, secret: e.secret, passengerLeft: e.passengerLeft } });
   },
 });
 
