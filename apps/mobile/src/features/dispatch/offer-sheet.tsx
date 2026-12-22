@@ -5,7 +5,7 @@ import { useConvexConnectionState, useMutation } from 'convex/react';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { CircleDot, Clock, MapPin } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Modal, ScrollView, Vibration } from 'react-native';
+import { AppState, Image, Modal, ScrollView, Vibration } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import { whenLabel } from '@/lib/time';
 import { TRIP_LABEL, type TripType } from '@kadao/core';
 
 import { CountdownRing } from './countdown-ring';
+import { offerSoundUri } from './offer-sound';
 
 export type Offer = {
   offerId: string;
@@ -61,10 +62,21 @@ export function OfferSheet({
   const windowMs = offer.expiresAt - offer.createdAt;
   const fraction = remaining !== null && windowMs > 0 ? Math.min(1, remaining / windowMs) : 0;
   const playable = seconds !== null && seconds > 0;
-  const player = useAudioPlayer(require('../../../assets/audio/offer-alert.wav'));
+  const player = useAudioPlayer(null);
   const { isLoaded } = useAudioPlayerStatus(player);
   const vibrated = useRef(false);
   const played = useRef(false);
+
+  useEffect(() => {
+    // Passing a numeric module ID to expo-audio can fail in Asset.fromModule on Android.
+    const uri = offerSoundUri(() => Image.resolveAssetSource(require('../../../assets/audio/offer-alert.wav')));
+    if (!uri) return;
+    try {
+      player.replace(uri);
+    } catch {
+      // Keep the visual alert and vibration if the native player cannot load the sound.
+    }
+  }, [player]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
