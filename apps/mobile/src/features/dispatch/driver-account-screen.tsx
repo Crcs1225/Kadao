@@ -13,6 +13,7 @@ import { useSession } from '@/lib/auth';
 import { useT } from '@/lib/i18n';
 import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
+import { within } from '@/lib/sign-out';
 
 import { useDriverHome } from './driver-runtime';
 import { stopDriverTracking } from './driver-tracking';
@@ -28,8 +29,8 @@ export function DriverAccountScreen() {
   async function leave() {
     // A signed-out phone cannot answer offers: leave the line first, so the rotation skips this driver
     // instead of timing out on them and using their free skips.
-    if (home?.checkedIn) await checkOut({});
-    await stopDriverTracking();
+    if (home?.checkedIn) await within(checkOut({}), 15_000);
+    await within(stopDriverTracking(), 5_000).catch(() => undefined);
     await forgetThisPhone();
     await signOut();
   }

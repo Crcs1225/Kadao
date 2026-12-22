@@ -1,17 +1,18 @@
 import { ClerkProvider, useAuth, useClerk, useUser } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
+import { defaultStorage, REFRESH_TOKEN_STORAGE_KEY } from '@convex-dev/auth/browser';
 import { ConvexAuthProvider, useAuthActions } from '@convex-dev/auth/react';
 import { api } from '@kadao/backend/api';
 import { ConvexProviderWithClerk } from 'convex/react-clerk';
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
 import { forgetKit } from '@/features/offline/kit';
 import { StartScreen } from '@/features/offline/start-screen';
 
 import { convex, reachable } from './convex';
-import { waitForSignOut } from './sign-out';
+import { signOutHere } from './sign-out';
 
 /**
  * Two kinds of accounts (R-16): the website's email and Google accounts (Clerk), and Kadao usernames for
@@ -49,6 +50,9 @@ const storage =
         removeItem: SecureStore.deleteItemAsync,
       };
 
+/** Where the auth library keeps the refresh token: its key and the deployment's address, letters and digits only. */
+const REFRESH_TOKEN_KEY = `${REFRESH_TOKEN_STORAGE_KEY}_${convex.url.replace(/[^a-zA-Z0-9]/g, '')}`;
+
 /** Whether the last sign-in on this phone was a website account: only then does the start wait for Clerk. */
 const LAST = 'kadao.signedInWithClerk';
 const lastWasClerk = async () => Platform.OS === 'web' || (await SecureStore.getItemAsync(LAST).catch(() => null)) === 'yes';
@@ -58,17 +62,20 @@ const remember = async (clerk: boolean) => {
 };
 
 function KadaoSession({ children }: { children: ReactNode }) {
-  const { signOut } = useAuthActions();
-  const pending = useRef<Promise<void> | null>(null);
+  const { setSession } = useAuthActions();
   const value = useMemo<Session>(() => ({
     via: 'kadao',
     signOut: async () => {
-      // Reuse a slow revocation so a late second response cannot clear a new session.
-      pending.current ??= forgetKit().then(signOut).finally(() => { pending.current = null; });
-      await waitForSignOut(pending.current);
+      await forgetKit();
+      await signOutHere({
+        refreshToken: () => (storage ?? defaultStorage()).getItem(REFRESH_TOKEN_KEY),
+        // The library clears the session for null; its type leaves that out.
+        clear: () => setSession(null as never),
+        revoke: (refreshToken) => convex.mutation(api.auth.signOut, { refreshToken }),
+      });
     },
     retry: () => {},
-  }), [signOut]);
+  }), [setSession]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

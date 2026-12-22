@@ -14,6 +14,7 @@ import { TripMap } from '@/features/booking/trip-map';
 import { useSession } from '@/lib/auth';
 import { errorMessage, peso, pesoExact } from '@/lib/format';
 import { translate, useLanguage, useT, type Lang } from '@/lib/i18n';
+import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
 import { whenLabel } from '@/lib/time';
 import { dayText, TRIP_LABEL } from '@kadao/core';
@@ -61,7 +62,7 @@ export function DriverHomeScreen() {
       ) : null}
       <Text className="mt-3 text-muted">{copy.body}</Text>
       {account === null || account.status === 'rejected' ? <Button title={t('Fill in the driver form')} className="mt-8" onPress={() => router.push('/partner/driver')} /> : null}
-      <Button title={t('Sign out')} variant="outline" className="mt-3" onPress={() => void signOut().then(() => router.replace('/sign-in'))} />
+      <Button title={t('Sign out')} variant="outline" className="mt-3" onPress={() => void forgetThisPhone().then(signOut).then(() => router.replace('/sign-in'))} />
     </Screen>
   );
 }

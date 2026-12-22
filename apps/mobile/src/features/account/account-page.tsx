@@ -75,7 +75,7 @@ export function AccountPage({ name, detail, children, onSignOut, deleteRow = tru
           <MenuRow Icon={ReceiptText} tone="pink" label={t('Refund policy')} onPress={() => void openWebPage('/refunds')} />
           {deleteRow ? <MenuRow Icon={Trash2} tone="danger" label={t('Delete account')} onPress={() => router.push('/delete-account')} /> : null}
         </MenuGroup>
-        <ErrorText>{error}</ErrorText>
+        <ErrorText>{error ? t(error) : null}</ErrorText>
         {leaving ? <ActivityIndicator color={colors.danger} /> : <MenuRow Icon={LogOut} tone="danger" label={t('Sign out')} onPress={() => void leave()} />}
       </Box>
     </Screen>

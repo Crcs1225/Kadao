@@ -365,6 +365,19 @@ describe("private charter rides", () => {
     expect(await scheduled()).toBeGreaterThan(0);
   });
 
+  it("a phone that signed out without signal still stops its alerts, but nobody else can stop them", async () => {
+    const t = await seededBackend();
+    const tourist = await signInAs(t, "tourist");
+    const other = await signInAs(t, "driver01");
+    const token = "ExponentPushToken[abcdefghijklmnop]";
+    const phones = () => t.run(async (ctx) => (await ctx.db.query("pushTokens").collect()).length);
+    await tourist.mutation(api.push.register, { token, platform: "android" });
+    await other.mutation(api.push.unregister, { token });
+    expect(await phones()).toBe(1);
+    await t.mutation(api.push.unregister, { token });
+    expect(await phones()).toBe(0);
+  });
+
   it("is offered only to drivers with the vehicle booked", async () => {
     const t = await seededBackend();
     const tourist = await signInAs(t, "tourist");

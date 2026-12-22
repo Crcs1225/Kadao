@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import { env, internalAction, internalMutation, internalQuery, mutation } from "./_generated/server";
-import { requireProfile } from "./lib/auth";
+import { optionalProfile, requireProfile } from "./lib/auth";
 
 /**
  * Phone alerts (decided 2026-12-08): the Kadao app registers its Expo push token for the signed-in
@@ -34,14 +34,17 @@ export const register = mutation({
   },
 });
 
-/** Signing out: this phone stops getting the person's alerts. */
+/**
+ * Signing out: this phone stops getting the person's alerts. Without signal this arrives after the phone has signed
+ * out, so it works signed out too: only the phone knows its own token. Someone else signed in cannot remove it.
+ */
 export const unregister = mutation({
   args: { token: v.string() },
   returns: v.null(),
   handler: async (ctx, { token }) => {
-    const me = await requireProfile(ctx);
+    const me = await optionalProfile(ctx);
     const row = await ctx.db.query("pushTokens").withIndex("by_token", (q) => q.eq("token", token)).first();
-    if (row && row.profileId === me._id) await ctx.db.delete("pushTokens", row._id);
+    if (row && (!me || row.profileId === me._id)) await ctx.db.delete("pushTokens", row._id);
     return null;
   },
 });
