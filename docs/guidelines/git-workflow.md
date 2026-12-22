@@ -32,6 +32,6 @@ Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`. Scope = package
 
 Decided 2026-12-23: quick on the way to staging, everything on the way to production.
 
-- Pull request into `sandbox`, and the push after it: typecheck, lint and unit tests, at the same time, only for packages the change can affect (Turborepo cache). Vercel builds the website.
+- Pull request into `sandbox`, and the push after it: typecheck and lint on one machine, unit tests on another, only for packages the change can affect (Turborepo cache), with the installed packages kept until a package file changes. Vercel builds the website.
 - Pull request `sandbox` → `main`: all of that without the cache, both website builds, the Netlify release preview and the staging tests. Do not merge before all are green.
 - A test that reads a file of a package it does not depend on must name it in that package's `turbo.json` (see `packages/core/turbo.json`), or the cache hides a break.

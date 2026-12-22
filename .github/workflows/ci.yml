@@ -34,9 +34,15 @@ concurrency:
 
 jobs:
   checks:
-    name: Typecheck, lint, test
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      # One machine each: on a shared one the backend tests take three times as long.
+      matrix:
+        include:
+          - { name: Typecheck and lint, tasks: typecheck lint, id: static }
+          - { name: Test, tasks: test, id: test }
     env:
       TURBO_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -50,12 +56,25 @@ jobs:
           node-version: 22
           cache: npm
 
-      # The npm in package.json "packageManager": Node 22 bundles npm 10, which lays out the lockfile differently.
-      - name: Use the pinned npm
-        run: npm install -g npm@11.6.1
+      # The installed packages, while no package file changed. A release (main) installs them again.
+      - name: Installed packages
+        id: packages
+        if: github.base_ref != 'main' && github.ref != 'refs/heads/main'
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+            e2e/node_modules
+          key: packages-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'e2e/package.json') }}
 
+      # The npm in package.json "packageManager": Node 22 bundles npm 10, which lays out the lockfile differently.
       - name: Install
-        run: npm ci
+        if: steps.packages.outputs.cache-hit != 'true'
+        run: |
+          npm install -g npm@11.6.1
+          npm ci
 
       # Results of packages that did not change. A release (main) never uses them.
       - name: Turborepo cache
@@ -63,16 +82,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-${{ runner.os }}-
+          key: turbo-${{ matrix.id }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ matrix.id }}-${{ runner.os }}-
 
-      - name: Typecheck, lint and test
+      - name: Run
         env:
           FULL: ${{ github.base_ref == 'main' || github.ref == 'refs/heads/main' }}
         run: |
           args=()
           [[ "$FULL" == "true" ]] && args+=(--force)
-          npx turbo run typecheck lint test --continue --ui=stream --log-order=grouped "${args[@]}"
+          npx turbo run ${{ matrix.tasks }} --continue --ui=stream --log-order=grouped "${args[@]}"
 
   web-build:
     name: Build web (${{ matrix.bundler }})
