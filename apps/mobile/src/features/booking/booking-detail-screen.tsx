@@ -215,6 +215,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
         <MotionView entering={enterStep(2)} className="gap-2">
           <Text className="text-sm text-muted">{booking.pickupAt != null ? pickupTimeLabel(booking.pickupAt) : t('Pickup now')}</Text>
           <TripPass
+            matching={booking.status === 'offering' && !booking.dispatchScheduled}
             from={booking.pickup}
             to={booking.destinationName}
             code={booking.tripCode}

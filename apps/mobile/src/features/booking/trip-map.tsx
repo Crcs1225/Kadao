@@ -190,7 +190,7 @@ export function TripMap({ bookingId, role, autoSharing = false }: { bookingId: I
       variant="outline" loading={state === 'starting' || state === 'stopping'}
       onPress={() => void (state === 'on' ? stop() : start())} />}
     {driver && navTarget ? (
-      <Button title={t(trip?.status === 'in_progress' ? 'Open the destination in Maps' : 'Open the pickup in Maps')} variant="ghost"
+      <Button title={t(trip?.status === 'in_progress' ? 'Map to destination' : 'Map to pickup')} variant="ghost"
         onPress={() => void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${navTarget.lat},${navTarget.lng}`)} />
     ) : null}
     {driver && state === 'on' ? <Text className="text-xs text-muted">{t('Keep Kadao open while you drive: your passenger sees you only while the app is on screen. Come back here after using Maps.')}</Text> : null}

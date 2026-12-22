@@ -213,7 +213,7 @@ function DriverHome() {
             {trip.status === 'accepted' ? (
               trip.arrivedAt !== null
                 ? <Text className="text-sm text-success" weight="bold">{t('{name} was told you arrived.', { name: trip.touristFirstName })}</Text>
-                : <Button title={t("I've arrived at the pickup")} variant="outline" icon={<MapPin size={16} color={colors.ink} />} loading={busy === 'arrived'} disabled={!online}
+                : <Button title={t('Arrived at pickup')} variant="outline" icon={<MapPin size={16} color={colors.ink} />} loading={busy === 'arrived'} disabled={!online}
                     onPress={() => void run('arrived', () => markArrived({ bookingId: trip.bookingId }))} />
             ) : null}
             {tracking === 'on' ? <Text className="text-xs text-muted">{t('Your passenger sees your location, also with the screen off, until the ride ends.')}</Text>
