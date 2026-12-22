@@ -362,10 +362,10 @@ export async function acceptOffer(ctx: MutationCtx, offer: Doc<"offers">, dispat
   if (isBookedCharter(booking) && !isDue(booking, now)) {
     // Booked ahead: the driver keeps working until the ride is due, then is reminded (bookings.bookedCharterDue).
     await ctx.scheduler.runAt(booking.pickupAt - CHARTER_DUE_MS, internal.bookings.bookedCharterDue, { bookingId: booking._id, driverId: offer.driverId });
-    await notify(ctx, booking, "Driver confirmed", `${who} will pick you up on ${manilaWhen(booking.pickupAt)}. Show trip code ${booking.tripCode} when they arrive.`);
+    await notify(ctx, booking, "Driver confirmed", `${who} will pick you up on ${manilaWhen(booking.pickupAt)}. Show your ride QR when they arrive (trip code ${booking.tripCode}).`);
   } else {
     await leaveLines(ctx, booking.terminalId, offer.driverId, localDate(now));
-    await notify(ctx, booking, "Driver assigned!", `${who} is on the way. Show trip code ${booking.tripCode}.`);
+    await notify(ctx, booking, "Driver assigned!", `${who} is on the way. Show your ride QR when they arrive (trip code ${booking.tripCode}).`);
   }
   await dispatchWaiting(ctx, booking.terminalId);
 }

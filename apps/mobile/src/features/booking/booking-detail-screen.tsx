@@ -178,7 +178,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
               <CheckCircle size={18} color={colors.success} />
               <Text accessibilityRole="alert" weight="extrabold" className="text-base">{t("Your driver has arrived")}</Text>
             </Box>
-            <Text className="text-sm">{t('{name} is waiting at {place}. Show your trip code to start the ride.', { name: booking.driver?.name.split(/\s+/)[0] ?? t('Your driver'), place: booking.pickup })}</Text>
+            <Text className="text-sm">{t('{name} is waiting at {place}. Show your ride QR to start the ride.', { name: booking.driver?.name.split(/\s+/)[0] ?? t('Your driver'), place: booking.pickup })}</Text>
           </Card>
         ) : null}
 
@@ -215,6 +215,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
         <MotionView entering={enterStep(2)} className="gap-2">
           <Text className="text-sm text-muted">{booking.pickupAt != null ? pickupTimeLabel(booking.pickupAt) : t('Pickup now')}</Text>
           <TripPass
+            matching={booking.status === 'offering' && !booking.dispatchScheduled}
             from={booking.pickup}
             to={booking.destinationName}
             code={booking.tripCode}
@@ -426,9 +427,9 @@ function StatusHero({ status }: { status: string }) {
       title: 'Finding your driver',
       body: 'We are asking drivers for your ride now. You get a notification when one accepts, and a full refund if nobody can take it.',
     },
-    confirmed: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver confirmed', body: 'Your driver picks you up at the time below. Show your trip code to start.' },
+    confirmed: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver confirmed', body: 'Your driver picks you up at the time below. Show your ride QR to start.' },
     scheduled: { Glyph: CheckCircle, tone: 'text-success', title: 'Ride scheduled', body: "We'll find your driver before your pickup time." },
-    accepted: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver assigned', body: 'Your driver is on the way. Show your trip code to start.' },
+    accepted: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver assigned', body: 'Your driver is on the way. Show your ride QR to start.' },
     in_progress: { Glyph: CheckCircle, tone: 'text-primary', title: 'On your trip', body: 'Enjoy Bolinao! Use SOS if you need help.' },
     completed: { Glyph: CheckCircle, tone: 'text-success', title: 'Trip completed', body: 'Thanks for riding with Kadao.' },
     cancelled: { Glyph: XCircle, tone: 'text-faint', title: 'Booking cancelled', body: 'Anything you paid went back to how you paid it, or to your Kadao credit if you chose that.' },

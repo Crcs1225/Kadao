@@ -1,5 +1,4 @@
 import { api } from '@kadao/backend/api';
-import { useAuthActions } from '@convex-dev/auth/react';
 import { useConvexAuth, useMutation } from 'convex/react';
 import { Redirect, router } from 'expo-router';
 import { CalendarCheck, Car, ShieldCheck } from 'lucide-react-native';
@@ -8,6 +7,7 @@ import { Box } from '@/components/ui/gluestack';
 
 import { DateCalendarField } from '@/components/date-calendar';
 import { Button, enterStep, Icon, MotionView, Text } from '@/components/ui';
+import { useSession } from '@/lib/auth';
 import { errorMessage } from '@/lib/format';
 import { useProfile } from '@/lib/session';
 import { manilaToday } from '@/lib/time';
@@ -20,7 +20,7 @@ export function AccountSetupScreen() {
   const profile = useProfile();
   const saveBirthday = useMutation(api.me.saveOnboardingBirthday);
   const complete = useMutation(api.me.completeOnboarding);
-  const { signOut } = useAuthActions();
+  const { signOut } = useSession();
   const [birthday, setBirthday] = useState('');
   const [birthdayError, setBirthdayError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -32,8 +32,8 @@ const GETTING_AROUND = [
   },
   {
     icon: Hash,
-    title: "Show your trip code",
-    body: "Your driver starts the trip only with your code. If the code does not match, it is not your driver.",
+    title: "Show your ride QR",
+    body: "Your driver starts the trip only by scanning your QR. If the scan does not work, it is not your driver.",
   },
 ] as const;
 

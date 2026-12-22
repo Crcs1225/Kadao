@@ -9,6 +9,7 @@ import { TripQr } from '@/components/trip-qr';
 import { Icon, Text } from '@/components/ui';
 
 type Props = {
+  matching: boolean;
   from: string;
   to: string;
   code: string;
@@ -27,7 +28,7 @@ const FLIP = { damping: 16, stiffness: 140, mass: 0.8 };
  * Wallet-style ride pass: route, driver and the trip code on the front;
  * tap to flip it over in 3D to the fare and payment on the back.
  */
-export function TripPass({ from, to, code, secret = null, driver, qr = false, back }: Props) {
+export function TripPass({ from, to, code, secret = null, driver, matching, qr = false, back }: Props) {
   const [flipped, setFlipped] = useState(false);
   const spin = useSharedValue(0);
   useEffect(() => {
@@ -57,13 +58,13 @@ export function TripPass({ from, to, code, secret = null, driver, qr = false, ba
                   </Box>
                   <Text weight="bold" className="text-sm text-white">Ride pass</Text>
                 </Box>
-                <Box className="gap-0.5">
+                {driver || matching ? <Box className="gap-0.5">
                   <Text className="text-[11px] uppercase tracking-widest text-white/70">Driver</Text>
                   <Text weight="bold" className="text-base text-white">
                     {driver ? driver.name : 'Finding a driver…'}
                   </Text>
                   {driver ? <Text className="text-xs text-white/80">{`${driver.vehicle} · ${driver.plate}`}</Text> : null}
-                </Box>
+                </Box> : null}
               </Box>
 
               <Box className="gap-1">

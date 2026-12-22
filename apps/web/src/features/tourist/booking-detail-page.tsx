@@ -29,9 +29,9 @@ const HERO: Record<string, { icon: typeof Search; tone: string; title: string; b
   pending_payment: { icon: CreditCard, tone: "text-warning", title: "Waiting for payment", body: "Pay to send your ride to drivers." },
   offering: { icon: Search, tone: "text-primary", title: "Finding your driver", body: "Your trip is offered to drivers in turn. You get a notification when one accepts." },
   booked: { icon: Search, tone: "text-primary", title: "Finding your driver", body: "We are asking drivers for your ride now. You get a notification when one accepts, and a full refund if nobody can take it." },
-  confirmed: { icon: CheckCircle2, tone: "text-success", title: "Driver confirmed", body: "Your driver picks you up at the time below. Show your trip code to start." },
+  confirmed: { icon: CheckCircle2, tone: "text-success", title: "Driver confirmed", body: "Your driver picks you up at the time below. Show your ride QR to start." },
   scheduled: { icon: CheckCircle2, tone: "text-success", title: "Ride scheduled", body: "We'll find your driver before your pickup time." },
-  accepted: { icon: CheckCircle2, tone: "text-success", title: "Driver assigned", body: "Your driver is on the way. Show your trip code to start." },
+  accepted: { icon: CheckCircle2, tone: "text-success", title: "Driver assigned", body: "Your driver is on the way. Show your ride QR to start." },
   in_progress: { icon: CheckCircle2, tone: "text-primary", title: "On your trip", body: "Enjoy Bolinao! Use SOS if you need help." },
   completed: { icon: CheckCircle2, tone: "text-success", title: "Trip completed", body: "Thanks for riding with Kadao." },
   cancelled: { icon: XCircle, tone: "text-faint", title: "Booking cancelled", body: "Anything you paid went back to how you paid it, or to your Kadao credit if you chose that." },
@@ -129,7 +129,7 @@ export function BookingDetailPage() {
           {booking.status === "accepted" && booking.arrivedAt !== null ? (
             <section role="status" className={`${card} border-success bg-success-soft`}>
               <p className="flex items-center gap-2 text-lg font-extrabold text-ink"><CheckCircle2 size={20} className="text-success" aria-hidden /> Your driver has arrived</p>
-              <p className="mt-1 text-sm text-ink">{booking.driver?.name.split(/\s+/)[0] ?? "Your driver"} is waiting at {booking.pickup} since {manilaDateTime(booking.arrivedAt)}. Show your trip code to start the ride.</p>
+              <p className="mt-1 text-sm text-ink">{booking.driver?.name.split(/\s+/)[0] ?? "Your driver"} is waiting at {booking.pickup} since {manilaDateTime(booking.arrivedAt)}. Show your ride QR to start the ride.</p>
             </section>
           ) : null}
 

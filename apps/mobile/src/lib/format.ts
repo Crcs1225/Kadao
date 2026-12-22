@@ -2,6 +2,7 @@ import { describeError, formatPesoExact as pesoExact } from '@kadao/core';
 import { ConvexError } from 'convex/values';
 
 import { manilaHour } from './time';
+import { SignOutTimeout } from './sign-out';
 
 export { formatPeso as peso, formatPesoExact as pesoExact } from '@kadao/core';
 
@@ -26,5 +27,6 @@ export const messageForCode = (code: string) => describeError(code);
 
 /** What to show for anything a Convex call threw. The sentences are in packages/core errors.ts. */
 export function errorMessage(e: unknown): string {
+  if (e instanceof SignOutTimeout) return e.message;
   return e instanceof ConvexError ? describeError(e.data) : 'Something went wrong. Please check your connection and try again.';
 }

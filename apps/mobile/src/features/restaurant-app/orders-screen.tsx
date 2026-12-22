@@ -44,7 +44,7 @@ export function RestaurantOrdersScreen() {
       </Box>
     }>
       <Box className="gap-4 px-6">
-        <CheckInScanButton label="Scan a customer's check-in QR" />
+        <CheckInScanButton />
         {rules === null ? <InfoNote>Cooking and completion controls will be available after Kadao completes booking setup.</InfoNote> : null}
         {page.status === 'LoadingFirstPage' ? <LoadingState /> : null}
         {page.status === 'Exhausted' && page.results.length === 0 ? <InfoNote>No orders in this group.</InfoNote> : null}

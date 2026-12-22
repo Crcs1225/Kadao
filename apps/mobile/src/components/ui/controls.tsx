@@ -93,6 +93,8 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ busy: !!loading, disabled: !!off }}
       disabled={off}
       {...props}
       className={cn(
@@ -101,11 +103,14 @@ export function Button({
         off && 'opacity-50',
         className,
       )}>
-      {loading ? <Spinner tone={s.spinner} /> : icon}
-      {/* Long or translated titles wrap between words and the button grows: both lines stay centered, beside the icon. */}
-      <Text weight="bold" className={cn('shrink text-center text-base', s.text, textClassName)}>
-        {wholeWords(title)}
-      </Text>
+      {loading ? <Spinner tone={s.spinner} /> : (
+        <>
+          {icon}
+          <Text weight="bold" className={cn('shrink text-center text-base', s.text, textClassName)}>
+            {wholeWords(title)}
+          </Text>
+        </>
+      )}
     </Pressable>
   );
 }

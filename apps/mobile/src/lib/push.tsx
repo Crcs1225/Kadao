@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
 import { convex } from './convex';
+import { within } from './sign-out';
 
 /**
  * Phone alerts (decided 2026-12-08): every Kadao notice for the signed-in person (driver assigned,
@@ -39,11 +40,11 @@ async function pushToken(): Promise<string | null> {
   return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
 }
 
-/** Before signing out: this phone stops getting the person's alerts. */
+/** Before signing out: this phone stops getting the person's alerts. Without signal it is sent later, also once signed out. */
 export async function forgetThisPhone() {
   const token = registeredToken;
   registeredToken = null;
-  if (token) await convex.mutation(api.push.unregister, { token }).catch(() => undefined);
+  if (token) await within(convex.mutation(api.push.unregister, { token }), 5_000).catch(() => undefined);
 }
 
 /** Registers this phone for alerts once signed in, and opens the ride when an alert is tapped. */

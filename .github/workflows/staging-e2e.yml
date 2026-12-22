@@ -41,7 +41,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release || github.sha }}
+          # The morning run starts from main, but staging runs sandbox: test it with sandbox's own tests.
+          ref: ${{ inputs.release || (github.event_name == 'schedule' && 'sandbox') || github.sha }}
           # Enough history to tell whether the commits since the served release touch the web app.
           fetch-depth: 50
 
