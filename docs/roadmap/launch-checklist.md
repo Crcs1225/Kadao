@@ -114,6 +114,7 @@ Set Convex values with `npx convex env set NAME value --prod` (or the demo deplo
 | SEC-14 | Two-factor sign-in is not enforced for staff | The website supports it through Clerk; staff username accounts have none. Same as SEC-03, repeated here because the 2026-12-10 review rates it the largest remaining risk: one stolen admin password can confirm payments and see personal data | Before real money |
 | SEC-15 | Phone numbers are not verified | SMS goes to whatever number a person typed, so a wrong number gets someone else's ride notices. Verify by code when SMS is on (with SEC-09) | With C-09 |
 | SEC-16 | 7 moderate `npm audit` findings | In Expo build tools and in the CSS parser of the icon/SVG library, which only reads Kadao's own icons; a forced fix would downgrade Expo. Update with the next Expo release | Next dependency refresh |
+| SEC-17 | Separate ride pickup and drop-off QR codes | The 2026-12-22 Android and web test confirmed that the same passenger QR works at both stages. A saved pickup image can therefore confirm drop-off without a fresh passenger interaction. Issue a separate drop-off QR after pickup and reject the pickup QR at trip end. Test offline sync, retries, older app versions, assisted rides and the audited passenger-left exception. | Deferred security improvement |
 
 ## 7. Demo shortcuts to replace before launch
 
