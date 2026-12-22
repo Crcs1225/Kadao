@@ -696,6 +696,7 @@ export const FIL: Record<string, string> = {
   "Sign in again any time.": "Puwede kang mag-sign in ulit kahit kailan.",
   "Switch role": "Magpalit ng papel",
   "Your rating": "Rating mo",
+  "Pay today": "Kita ngayon",
   "Settings": "Mga setting",
   "Privacy and help": "Privacy at tulong",
   "Legal and privacy": "Legal at privacy",

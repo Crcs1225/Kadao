@@ -68,6 +68,8 @@ const BUTTON: Record<ButtonVariant, { box: string; text: string; spinner: 'white
   ghost: { box: 'bg-transparent', text: 'text-primary', spinner: 'primary' },
 };
 
+const FADED: Partial<Record<ButtonVariant, string>> = { primary: 'bg-primary/60', danger: 'bg-danger/60' };
+
 /** "Mag-book" stays together: a line may break at a space, not at the hyphen. */
 const wholeWords = (text: string) => text.replace(/(\p{L})-(?=\p{L})/gu, '$1\u2011');
 
@@ -99,8 +101,9 @@ export function Button({
       {...props}
       className={cn(
         'min-h-14 flex-row items-center justify-center gap-2 rounded-input px-5 py-3 data-[active=true]:scale-[0.98] data-[active=true]:opacity-90',
-        s.box,
-        off && 'opacity-50',
+        // A filled button fades only its color: fading its white text too makes it unreadable.
+        off && FADED[variant] ? FADED[variant] : s.box,
+        off && !FADED[variant] && 'opacity-50',
         className,
       )}>
       {loading ? <Spinner tone={s.spinner} /> : (

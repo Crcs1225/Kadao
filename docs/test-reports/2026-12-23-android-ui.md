@@ -32,3 +32,6 @@ Tested Kadao Test build 20 on a vivo 1919 (Android 12, 360 dp wide, 1.12 font sc
 | An empty band above the title on work screens; the menu list was cut off above Add dish; wallet lines and menu names took two rows. | A shorter bar, a floating button, shorter words. |
 | Driver, guide and admin accounts kept the old blue and purple wave and long lists of links. | The same profile card and menus as the traveller's Profile, with rating and earnings. |
 | The sign-in and interests pages had a colored glow. | The plain page color. |
+| Build 22 on the phone: the open tab turned square with the phone's buttons shown, the last line of Sign in sat under those buttons, the "No connection" bar covered titles and back buttons, and disabled buttons could not be read. | Fixed; the bar has its own row. |
+
+Build 22 also passed: every role's pages with the phone's buttons, and logging out with Wi-Fi off.

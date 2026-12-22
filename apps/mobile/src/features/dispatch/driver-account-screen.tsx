@@ -38,7 +38,7 @@ export function DriverAccountScreen() {
 
   return (
     <AccountPage name={profile?.name ?? ''} detail={home ? `${home.driver.plate} · ${home.driver.vehicleDescription}` : null} onSignOut={leave}
-      stats={home ? [{ label: t('Your rating'), value: `${home.driver.rating.toFixed(1)} ★` }, { label: t('Your pay today'), value: pesoExact(home.today.feeShare) }] : undefined}>
+      stats={home ? [{ label: t('Your rating'), value: `${home.driver.rating.toFixed(1)} ★` }, { label: t('Pay today'), value: pesoExact(home.today.feeShare) }] : undefined}>
       {home ? (
         <>
           <MenuGroup title={t('Pay')}>

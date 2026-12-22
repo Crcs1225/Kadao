@@ -57,10 +57,9 @@ export function RestaurantMenuScreen() {
         <Box pointerEvents="box-none" className="absolute bottom-4 right-6">
           <Pressable accessibilityRole="button" accessibilityLabel="Add dish"
             onPress={() => router.push({ pathname: '/restaurant/dish', params: category ? { category } : {} })}
-            className="min-h-14 flex-row items-center justify-center gap-2 bg-primary px-5 shadow-cta data-[active=true]:opacity-80"
+            className="h-14 w-14 items-center justify-center bg-primary shadow-cta data-[active=true]:opacity-80"
             style={{ borderRadius: 28 }}>
             <Icon as={Plus} size="lg" className="text-white" />
-            <Text weight="bold" className="text-sm text-white">Add dish</Text>
           </Pressable>
         </Box>
       ) : null}

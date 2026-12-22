@@ -139,7 +139,7 @@ export function ExploreScreen() {
         <Box>
           <PageTitle title={t('Explore')} right={<Box className="flex-row gap-2"><CartButton hideWhenEmpty /><SafetyButton /></Box>} />
           <Box className="flex-row items-center gap-2 px-6 pt-3">
-            <Box className="flex-1"><SearchBar ref={input} placeholder={t('Search places, food…')} value={q} onChangeText={setQ} onSubmit={() => rememberSearch(q)} /></Box>
+            <Box className="flex-1"><SearchBar ref={input} placeholder={t('Search places')} value={q} onChangeText={setQ} onSubmit={() => rememberSearch(q)} /></Box>
             <Pressable accessibilityRole="button" accessibilityLabel={map ? t('Show photos') : t('Show map')} onPress={toggleMap}
               className="h-14 w-14 items-center justify-center rounded-full bg-white shadow-soft active:opacity-80">
               {map ? <LayoutGrid size={22} color={colors.primary} /> : <MapIcon size={22} color={colors.primary} />}

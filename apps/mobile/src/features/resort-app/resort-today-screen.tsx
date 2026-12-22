@@ -82,7 +82,7 @@ export function ResortTodayScreen() {
           </ScrollView>
         </MotionView>
 
-        <SectionCard Icon={Inbox} title="Needs your answer" right={open.length ? <Badge label={`${open.length} new`} /> : undefined} index={2}>
+        <SectionCard Icon={Inbox} title="To answer" right={open.length ? <Badge label={`${open.length} new`} /> : undefined} index={2}>
           {open.length === 0 ? <Text className="text-sm text-muted">Nothing new. Requests and inquiries from guests appear here.</Text> : null}
           {open.map((r) => (
             <RequestCard key={r._id} r={r} today={today} />
