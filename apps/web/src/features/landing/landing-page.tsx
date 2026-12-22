@@ -177,7 +177,7 @@ function Services() {
 const SAFETY = [
   { icon: ShieldCheck, tone: "text-success", title: "Verified drivers", body: "Every driver is checked by Kadao (license and vehicle papers) and under contract before they receive bookings." },
   { icon: AlertTriangle, tone: "text-danger", title: "SOS on every trip", body: "Share your location in one tap, or call 911 and local emergency numbers from the app." },
-  { icon: Hash, tone: "text-primary", title: "Trip codes", body: "Your trip starts only when you show your code, so you always ride with the driver assigned to you." },
+  { icon: Hash, tone: "text-primary", title: "Ride QR", body: "Your trip starts only when your driver scans your QR, so you always ride with the driver assigned to you." },
   { icon: Star, tone: "text-star", title: "Real ratings", body: "Only tourists who completed a trip can rate it. Serious reports pause the driver until the admin reviews them." },
 ] as const;
 
@@ -240,7 +240,7 @@ const STEPS = [
   { title: "Pick where you're going", body: "See the full price before you book, and pay it online." },
   { title: "Pay online", body: "The whole price with GCash or Maya. Credit from a cancelled trip is used first." },
   { title: "Your driver accepts", body: "A driver takes your ride, even days ahead, and you see who is coming." },
-  { title: "Ride, no cash needed", body: "Show your trip code to start. The ride is private: no other passengers." },
+  { title: "Ride, no cash needed", body: "Show your ride QR to start. The ride is private: no other passengers." },
 ] as const;
 
 function HowItWorks() {

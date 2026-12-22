@@ -360,7 +360,7 @@ export const markArrived = mutation({
     await ctx.db.patch("bookings", booking._id, { arrivedAt: now, ...(verified ? { arrivalVerified: true } : {}) });
     const profile = await ctx.db.get("profiles", driver.profileId);
     const who = profile ? profile.name.split(/\s+/)[0] : "Your driver";
-    await notify(ctx, booking, "Your driver has arrived", `${who} is waiting at ${booking.pickup}${driver.plate ? ` (plate ${driver.plate})` : ""}. Show your trip code ${booking.tripCode} to start the ride.`);
+    await notify(ctx, booking, "Your driver has arrived", `${who} is waiting at ${booking.pickup}${driver.plate ? ` (plate ${driver.plate})` : ""}. Show your ride QR to start (trip code ${booking.tripCode}).`);
     return null;
   },
 });

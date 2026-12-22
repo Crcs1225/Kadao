@@ -425,7 +425,7 @@ export const bookedCharterDue = internalMutation({
     const driver = await ctx.db.get("drivers", driverId);
     if (!driver) return null;
     await leaveLines(ctx, booking.terminalId, driverId, localDate(Date.now()));
-    await notifyDriver(ctx, driver, "Booked ride in an hour", `Pick up at ${booking.pickup} at ${manilaWhen(booking.pickupAt)}. Ask for trip code to start.`, booking._id);
+    await notifyDriver(ctx, driver, "Booked ride in an hour", `Pick up at ${booking.pickup} at ${manilaWhen(booking.pickupAt)}. Scan the passenger's QR to start.`, booking._id);
     await notify(ctx, booking, "Your driver is coming", `Your driver (${driver.vehicleDescription}, ${driver.plate}) picks you up at ${booking.pickup}, ${manilaWhen(booking.pickupAt)}.`);
     await dispatchWaiting(ctx, booking.terminalId);
     return null;
