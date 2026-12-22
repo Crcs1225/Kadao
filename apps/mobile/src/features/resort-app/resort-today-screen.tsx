@@ -55,7 +55,7 @@ export function ResortTodayScreen() {
   return (
     <LargeTitleScreen title="Today" subtitle={biz.resort.name}>
       <Box className="gap-5 px-6 pt-2">
-        <CheckInScanButton label="Scan a guest's check-in QR" />
+        <CheckInScanButton />
         <StatHero
           Icon={Wallet}
           label="Paid out to you"

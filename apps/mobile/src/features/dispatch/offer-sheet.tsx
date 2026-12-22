@@ -185,8 +185,8 @@ export function OfferSheet({
           {offer.advance ? t('Declining a booked ride does not cost you a turn or a free skip.') : skipsLeft === 1 ? t('Declining keeps your turn (1 free skip left today).') : skipsLeft > 0 ? t('Declining keeps your turn ({n} free skips left today).', { n: skipsLeft }) : t('No free skips left: declining moves you to the end of the turn order.')}
         </Text>
         <Box className="flex-row gap-3">
-          <Button title={t('Decline')} variant="outline" className="min-h-16 flex-1" loading={busy === 'decline'} disabled={busy !== null || !playable} onPress={() => void onRespond(false)} />
-          <Button title={t('Accept')} className="min-h-16 flex-[2]" loading={busy === 'accept'} disabled={busy !== null || !playable} onPress={() => void onRespond(true)} />
+          <Button title={t('Decline')} variant="outline" className="min-h-16 flex-1 px-2" loading={busy === 'decline'} disabled={busy !== null || !playable} onPress={() => void onRespond(false)} />
+          <Button title={t('Accept')} className="min-h-16 flex-1 px-2" loading={busy === 'accept'} disabled={busy !== null || !playable} onPress={() => void onRespond(true)} />
         </Box>
       </ScrollView>
     </Modal>
