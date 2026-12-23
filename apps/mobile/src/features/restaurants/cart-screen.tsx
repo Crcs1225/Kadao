@@ -10,7 +10,7 @@ import { Box } from '@/components/ui/gluestack';
 
 import { DateCalendarField } from '@/components/date-calendar';
 import { TimeField } from '@/components/time-field';
-import { Button, Card, Chip, EmptyState, ErrorText, Header, Input, Label, Loading, Photo, Screen, Stepper, Text, TextButton } from '@/components/ui';
+import { Button, Card, EmptyState, ErrorText, Header, Input, Label, Loading, Photo, Screen, Segmented, Stepper, Text, TextButton } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useKeyedMutation } from '@kadao/ui/use-keyed-mutation';
@@ -130,7 +130,7 @@ function FilledCart({ restaurantId, restaurantName }: { restaurantId: string; re
 
         <Card className="gap-3">
           <Label>{t('How do you want it?')}</Label>
-          <Box className="flex-row flex-wrap gap-2">{r.methods.map((m) => <Chip key={m} label={t(METHOD_LABEL[m])} selected={how === m} onPress={() => setMethod(m)} />)}</Box>
+          <Segmented options={r.methods.map((m) => ({ id: m, label: t(METHOD_LABEL[m]) }))} value={how} onChange={setMethod} />
           {how === 'dine_in' ? (
             <Box className="flex-row items-center justify-between rounded-field bg-cream px-4 py-2">
               <Text weight="semibold">{t('People')}</Text>

@@ -68,7 +68,11 @@ const BUTTON: Record<ButtonVariant, { box: string; text: string; spinner: 'white
   ghost: { box: 'bg-transparent', text: 'text-primary', spinner: 'primary' },
 };
 
-const FADED: Partial<Record<ButtonVariant, string>> = { primary: 'bg-primary/60', danger: 'bg-danger/60' };
+const FADED: Partial<Record<ButtonVariant, string>> = {
+  // opacity-100 cancels the 40% that the gluestack Pressable gives every disabled button.
+  primary: 'bg-primary/60 data-[disabled=true]:opacity-100',
+  danger: 'bg-danger/60 data-[disabled=true]:opacity-100',
+};
 
 /** "Mag-book" stays together: a line may break at a space, not at the hyphen. */
 const wholeWords = (text: string) => text.replace(/(\p{L})-(?=\p{L})/gu, '$1\u2011');
