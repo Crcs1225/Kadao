@@ -34,7 +34,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, enterStep, GlassCard, MotionView, ProgressRing, RatingPill, SectionHeader, Text, TextButton } from '@/components/ui';
+import { Avatar, enterStep, GlassCard, MotionView, Photo, ProgressRing, RatingPill, SectionHeader, Text, TextButton } from '@/components/ui';
 import { BookingRow } from '@/features/account/booking-row';
 import { GettingStarted } from '@/features/home/getting-started';
 import { SafetyButton } from '@/features/safety/safety-button';
@@ -71,7 +71,7 @@ const CATEGORIES: { label: string; Icon: LucideIcon; href: Href; tone: string; s
   { label: 'Food', Icon: UtensilsCrossed, href: '/tourist/restaurants', tone: 'bg-pink', service: 'restaurants' },
   { label: 'Tours', Icon: Route, href: '/tourist/tours', tone: 'bg-primary-soft', service: 'tours' },
   { label: 'Guides', Icon: UserCheck, href: '/tourist/guides', tone: 'bg-success-soft', service: 'guides' },
-  { label: 'Live map', Icon: Radar, href: '/tourist/live', tone: 'bg-white' },
+  { label: 'Live', Icon: Radar, href: '/tourist/live', tone: 'bg-white' },
 ];
 
 /** Coming soon (decided 2026-12-14): open the website page, where tourists ask to be told and businesses ask to join. */
@@ -318,7 +318,7 @@ function PlaceRow({ spot, index }: { spot: Spot; index: number }) {
         onPress={() => openSpot(spot.slug)}
         className="data-[active=true]:scale-[0.98]">
         <Card size="sm" className="flex-row items-center gap-3">
-          <Image source={{ uri: spotPhoto(spot.photoKey, 200) }} style={{ width: 64, height: 64, borderRadius: 16 }} contentFit="cover" />
+          <Photo uri={spotPhoto(spot.photoKey)} Icon={MapPin} tone="primary" width={64} height={64} radius={16} />
           <VStack className="min-w-0 flex-1 gap-0.5">
             <Text weight="bold" numberOfLines={2}>
               {spot.name}
@@ -446,7 +446,7 @@ function SpotCard({ spot }: { spot: Spot }) {
       accessibilityLabel={t('View details for {place}', { place: spot.name })}
       onPress={() => openSpot(spot.slug)}
       className="h-[320px] overflow-hidden rounded-card-lg border-4 border-white bg-white shadow-soft data-[active=true]:opacity-90">
-      <Image source={{ uri: spotPhoto(spot.photoKey) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={200} />
+      <Photo uri={spotPhoto(spot.photoKey)} Icon={MapPin} tone="primary" height={312} />
       <Box className="absolute right-3 top-3">
         <RatingPill value={spot.rating} glass />
       </Box>

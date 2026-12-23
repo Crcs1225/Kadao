@@ -9,6 +9,7 @@ import { HStack, VStack } from '@/components/ui/gluestack';
 import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { whenLabel } from '@/lib/time';
+import { useNow } from '@/lib/use-now';
 import { useSubmit } from '@kadao/ui/use-submit';
 
 export type SavedRide = FunctionReturnType<typeof api.rideRequests.mine>[number];
@@ -18,6 +19,7 @@ export function SavedRides({ rides, open, onBook }: { rides: SavedRide[]; open: 
   const t = useT();
   const remove = useMutation(api.rideRequests.remove);
   const submit = useSubmit(errorMessage);
+  const now = useNow(60_000);
   if (!rides.length) return null;
   return (
     <SectionCard Icon={BellRing} title={t('Saved rides')} hint={t('Not booked yet')}>
@@ -28,7 +30,7 @@ export function SavedRides({ rides, open, onBook }: { rides: SavedRide[]; open: 
           <HStack className="flex-wrap items-center justify-between gap-2">
             {open.includes(ride.vehicle)
               ? <Button title={t('Book now')} onPress={() => onBook(ride)} />
-              : <Text className="flex-1 text-xs text-muted">{t("We'll remind you when you can book it.")}</Text>}
+              : <Text className="flex-1 text-xs text-muted">{t(ride.pickupAt < now ? "This time has passed. We'll tell you when rides open, then choose a new time." : "We'll remind you when you can book it.")}</Text>}
             <TextButton title={t('Remove')} onPress={() => void submit.run(ride.id, async () => { await remove({ requestId: ride.id }); })} />
           </HStack>
         </VStack>

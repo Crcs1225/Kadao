@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime } from "@/lib/format";
+import { useNow } from "@/lib/use-now";
 
 import { card, ErrorNote } from "./tourist-ui";
 
@@ -19,6 +20,7 @@ export type SavedRide = FunctionReturnType<typeof api.rideRequests.mine>[number]
 export function SavedRides({ rides, open, onBook }: { rides: SavedRide[]; open: readonly LandVehicle[]; onBook: (ride: SavedRide) => void }) {
   const remove = useMutation(api.rideRequests.remove);
   const [error, setError] = useState<string | null>(null);
+  const now = useNow(60_000);
   if (!rides.length) return null;
   return (
     <section className={`${card} mb-5 space-y-3`} aria-labelledby="saved-rides-heading">
@@ -29,7 +31,7 @@ export function SavedRides({ rides, open, onBook }: { rides: SavedRide[]; open: 
             <div className="min-w-0 flex-1 basis-56">
               <p className="break-words text-sm font-bold text-ink">{ride.toName ? `${ride.fromName} → ${ride.toName}` : ride.fromName}</p>
               <p className="text-xs text-muted">{VEHICLE_LABEL[ride.vehicle]} · {TRIP_LABEL[ride.tripType]} · {manilaDateTime(ride.pickupAt)}</p>
-              {open.includes(ride.vehicle) ? null : <p className="text-xs text-muted">Not booked yet. We&apos;ll remind you when you can book it.</p>}
+              {open.includes(ride.vehicle) ? null : <p className="text-xs text-muted">{ride.pickupAt < now ? "This time has passed. We'll tell you when rides open, then choose a new time." : "Not booked yet. We'll remind you when you can book it."}</p>}
             </div>
             {open.includes(ride.vehicle) ? <Button type="button" onClick={() => onBook(ride)}>Book now</Button> : null}
             <Button type="button" variant="outline" onClick={() => { setError(null); remove({ requestId: ride.id }).catch((e: unknown) => setError(errorText(e))); }}>Remove</Button>
