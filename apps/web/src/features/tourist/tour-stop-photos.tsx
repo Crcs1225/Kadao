@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { commonsUrl, SPOT_PHOTO_CREDITS as photoByStop } from "@/features/site/photo-credits";
+import { creditUrl, SPOT_PHOTO_CREDITS as photoByStop } from "@/features/site/photo-credits";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 export function TourStopPhotos({ stops, names, onLocate }: {
@@ -73,10 +73,11 @@ export function TourStopPhotos({ stops, names, onLocate }: {
       <Collapsible className="text-xs text-muted">
         <CollapsibleTrigger className="text-left w-fit cursor-pointer">Photo credits</CollapsibleTrigger>
         <CollapsibleContent><ul className="mt-2 space-y-1">
-          {photos.map(({ slug, index, author, name, source, license }) => (
+          {photos.map(({ slug, index, author, name, source, license, permission }) => (
             <li key={`${slug}-${index}`}>
-              <a href={commonsUrl(source)} className="underline">{name} by {author}</a>
+              <a href={creditUrl({ source, permission })} className="underline">{name} by {author}</a>
               {license && <> (<a href={license.url} className="underline">{license.label}</a>, resized and cropped for display)</>}
+              {permission && " (used with permission)"}
             </li>
           ))}
         </ul></CollapsibleContent>
