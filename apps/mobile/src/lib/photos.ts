@@ -1,11 +1,11 @@
 import { webUrl } from './web';
 
 /**
- * Place photos: the same Wikimedia Commons files the web app serves from /tour-stops (credits on the
+ * Place photos: the same files the web app serves from /tour-stops (credits on the
  * web About page, apps/web/src/features/site/photo-credits.ts). A place without a photo of its own has
  * none: another place's photo would show people the wrong place.
  */
-const SPOT_PHOTO_KEYS = new Set(['patar', 'lighthouse', 'falls', 'st-james', 'poblacion']);
+const SPOT_PHOTO_KEYS = new Set(['patar', 'lighthouse', 'falls', 'st-james', 'poblacion', 'enchanted-cave']);
 
 export const spotPhoto = (key: string) => SPOT_PHOTO_KEYS.has(key) ? webUrl(`/tour-stops/${key}.webp`) : null;
 

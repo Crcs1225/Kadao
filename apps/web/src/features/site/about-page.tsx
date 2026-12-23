@@ -1,7 +1,7 @@
 import { BedDouble, Building2, Car, Check, Compass, Eye, Landmark, Lock, Scale, ShieldCheck, Store, Target, UserCheck, Users, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 
-import { commonsUrl, SPOT_PHOTO_CREDITS } from "./photo-credits";
+import { creditUrl, SPOT_PHOTO_CREDITS } from "./photo-credits";
 import { Band, PageHero } from "./site-parts";
 import { btn } from "@/components/ui/button-styles";
 import { cn } from "@/lib/cn";
@@ -201,12 +201,12 @@ export function AboutPage() {
         </div>
       </Band>
 
-      <Band tint="bg-transparent" id="photo-credits" title="Photo credits" intro="The place photos in the Kadao web and mobile apps come from Wikimedia Commons. Thank you to the photographers.">
+      <Band tint="bg-transparent" id="photo-credits" title="Photo credits" intro="The place photos in the Kadao web and mobile apps come from Wikimedia Commons or from the places themselves. Thank you to the photographers.">
         <ul className="space-y-2 text-sm text-muted">
           {Object.values(SPOT_PHOTO_CREDITS).map((c) => (
             <li key={c.source}>
-              {c.place}: <a href={commonsUrl(c.source)} className="font-semibold text-primary underline">photo by {c.author}</a>
-              {c.license ? <> (<a href={c.license.url} className="underline">{c.license.label}</a>, resized and cropped)</> : " (public domain)"}
+              {c.place}: <a href={creditUrl(c)} className="font-semibold text-primary underline">photo by {c.author}</a>
+              {c.license ? <> (<a href={c.license.url} className="underline">{c.license.label}</a>, resized and cropped)</> : c.permission ? " (used with permission)" : " (public domain)"}
             </li>
           ))}
         </ul>

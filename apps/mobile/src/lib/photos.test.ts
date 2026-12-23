@@ -10,6 +10,6 @@ describe('spotPhoto: a place shows its own photo or none', () => {
   });
 
   it("never shows another place's photo", () => {
-    expect(spotPhoto('enchanted-cave')).toBeNull();
+    expect(spotPhoto('a-place-without-a-photo')).toBeNull();
   });
 });
