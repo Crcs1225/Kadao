@@ -3,24 +3,16 @@ import type { Id } from '@kadao/backend/dataModel';
 import { colors } from '@kadao/ui';
 import { useMutation } from 'convex/react';
 import { Clock } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
 import { Button, Card, ErrorText, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { useNow } from '@/lib/use-now';
 
 const timeLabel = (at: number) => new Date(at).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
-
-function useNow(everyMs: number) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(timer);
-  }, [everyMs]);
-  return now;
-}
 
 /**
  * P1-10: the assigned driver has not arrived by the expected time plus grace. The tourist chooses:

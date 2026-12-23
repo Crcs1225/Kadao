@@ -19,7 +19,7 @@ export function RatingPill({ value, count, glass }: { value: number; count?: num
       <Text weight="bold" className="text-[11px]">
         {value > 0 ? value.toFixed(1) : t('New')}
       </Text>
-      {count !== undefined ? <Text className="text-[11px] text-muted">({count})</Text> : null}
+      {count ? <Text className="text-[11px] text-muted">({count})</Text> : null}
     </Box>
   );
 }

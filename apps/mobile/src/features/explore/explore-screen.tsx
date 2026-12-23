@@ -16,7 +16,7 @@ import { TownDistance } from '@/features/resorts/town-distance';
 import { SafetyButton } from '@/features/safety/safety-button';
 import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { imageUri, spotCover, spotPhoto, stayCover } from '@/lib/photos';
+import { imageUri, spotPhoto, stayCover } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 
 import { ExploreMap, type MapItem } from './explore-map';
@@ -107,7 +107,7 @@ export function ExploreScreen() {
     })),
     // A route has no photo of its own: show the first of its stops that has one.
     tours: (tours ?? []).filter((x) => has(x.name, x.stopNames.join(' '))).map((x) => ({
-      key: x._id, Icon: Route, photo: x.stops.map((slug) => spotCover(photoKeyOf.get(slug) ?? slug)).find(Boolean) ?? null, title: x.name, subtitle: x.stopNames.join(' → '),
+      key: x._id, Icon: Route, photo: x.stops.map((slug) => spotPhoto(photoKeyOf.get(slug) ?? slug)).find(Boolean) ?? null, title: x.name, subtitle: x.stopNames.join(' → '),
       badge: <Badge label={t(TRIP_LABEL[x.trip])} tone="success" />,
       open: () => router.push({ pathname: '/tourist/tours/[tourId]', params: { tourId: x._id } }),
     })),

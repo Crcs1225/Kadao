@@ -13,7 +13,7 @@ import { HStack, VStack } from '@/components/ui/gluestack';
 import { LiveMapView } from '@/features/live/live-map-view';
 import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { spotCover } from '@/lib/photos';
+import { spotPhoto } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
 
 const CATEGORY = { beach: 'Beach', falls: 'Waterfalls', landmark: 'Landmark', cave: 'Cave', town: 'Town' } as const;
@@ -37,7 +37,7 @@ export function SpotDetailScreen({ slug }: { slug: string }) {
   const coordinates = encodeURIComponent(spot.lat + ',' + spot.lng);
   return (
     <DetailScreen hero={{
-      image: spotCover(spot.photoKey),
+      image: spotPhoto(spot.photoKey),
       Icon: MapPin,
       eyebrow: t(CATEGORY[spot.category]),
       title: spot.name,
