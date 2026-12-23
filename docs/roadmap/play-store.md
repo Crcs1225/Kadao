@@ -13,7 +13,7 @@ What the Play Console asks for, with the answers for Kadao. Rules checked on 202
 
 | # | Step | Why |
 | --- | --- | --- |
-| P-1 | Choose the developer account type | A **personal** account made after 13 November 2023 must run a closed test with at least 12 testers for 14 days in a row before it can ask for production; that review is usually 7 days or less ([Google](https://support.google.com/googleplay/android-developer/answer/14151465)). The rule is written for personal accounts only. An **organization** account needs a D-U-N-S number, which can take up to 30 days to get |
+| P-1 | Developer account: **personal**, created December 2026, so the 12-tester rule applies | A **personal** account made after 13 November 2023 must run a closed test with at least 12 testers for 14 days in a row before it can ask for production; that review is usually 7 days or less ([Google](https://support.google.com/googleplay/android-developer/answer/14151465)). The rule is written for personal accounts only. An **organization** account needs a D-U-N-S number, which can take up to 30 days to get |
 | P-2 | Firebase project with an Android app `ph.kadao.app`; `google-services.json` in the app and the FCM V1 key uploaded with `npx eas-cli credentials` | Without it no phone alert arrives on Android, so drivers miss offers while the app is closed |
 | P-3 | Clerk production: Native API on, `ph.kadao.app` registered, `kadao://sso-callback` allowed (R-16) | Without it nobody can sign in with the website's account |
 | P-4 | Publish production fees, operations settings and ride rates (R-01) | Reviewers and tourists cannot book until then; `/healthz` says `setup_required` |
@@ -23,6 +23,7 @@ What the Play Console asks for, with the answers for Kadao. Rules checked on 202
 ## Store listing
 
 - **App name:** Kadao
+- **Pictures:** `docs/marketing/play-store` (icon 512, banner 1024 × 500, six phone pictures 1080 × 1920), made on 2026-12-23 from build 15 against kadao.app. No customer names and no close-ups of businesses' own photos. Take `phone-5-ride` again when bookings open: its button now says "Remind me when a ride is available".
 - **Category:** Travel & Local
 - **Short description (80 max):** Rides, stays, food and local guides in Bolinao, Pangasinan, in one app.
 - **Contact:** support@kadao.app, https://kadao.app
