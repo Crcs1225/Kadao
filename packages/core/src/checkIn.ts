@@ -72,5 +72,13 @@ export function unscannedStay(s: { status: string; kadaoGuest: boolean; paid: bo
   return s.status === "confirmed" && s.kadaoGuest && s.paid && !s.completed && !s.checkedIn && needsCheckInScan(s.checkIn) && s.checkOut < today;
 }
 
+/**
+ * A guided tour whose day passed but was never scanned in: the guide forgot, or one of them never came. An admin asks
+ * both and closes it (decided 2026-12-23).
+ */
+export function unscannedTour(t: { status: string; needsPayment: boolean; paid: boolean; checkedIn: boolean; date: string }, today: string) {
+  return t.status === "accepted" && (!t.needsPayment || t.paid) && !t.checkedIn && needsCheckInScan(t.date) && t.date < today;
+}
+
 /** After this many missed scans (a place's never-scanned stays, a driver's rides ended without a drop-off scan) the reminder becomes a warning. */
 export const MISSED_SCAN_WARNING = 3;
