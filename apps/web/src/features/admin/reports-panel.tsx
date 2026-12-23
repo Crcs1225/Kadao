@@ -13,6 +13,7 @@ import { errorText } from "@/lib/errors";
 import { manilaDateTime } from "@/lib/format";
 
 import { AdminLoadMore } from "./admin-pagination";
+import { WaitingRides } from "./waiting-rides";
 import { ADMIN_PADDING } from "./admin-table";
 import { ReportDetailDialog, type AdminReport } from "./report-detail-dialog";
 import { Input } from "@/components/ui/input";
@@ -62,6 +63,7 @@ export function ReportsPanel({ kind }: { kind: "incident" | "dispute" }) {
   return (
     <div className="space-y-4">
     {kind === "incident" && <SosAlerts />}
+    {kind === "incident" && <WaitingRides />}
     <Card as="section" className="overflow-hidden rounded-[2.5rem]" aria-label={title}>
       <div className="space-y-5 border-b border-line px-5 py-6 sm:px-8">
         <DashboardHeading title={title} icon={<ShieldAlert size={21} className="text-danger" aria-hidden="true" />} />

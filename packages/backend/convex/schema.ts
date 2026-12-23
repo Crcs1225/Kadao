@@ -532,6 +532,8 @@ export default defineSchema({
     qrSecret: v.optional(v.string()),
     /** The driver ended the ride without scanning the passenger's QR (the passenger had left): admins are told. */
     endedWithoutScan: v.optional(v.boolean()),
+    /** An admin started the ride after calling the passenger, whose phone could not show the QR: no scan is expected at drop-off. */
+    startedByAdmin: v.optional(v.boolean()),
     /** Two-way ride: the return leg points at its outbound ride (two linked rides, each with its own fee). */
     returnOf: v.optional(v.id("bookings")),
     /**
@@ -847,6 +849,8 @@ export default defineSchema({
     rating: v.number(),
     ratingCount: v.number(),
     toursServed: v.number(),
+    /** Tours that took place but the guide never scanned in; an admin closed them (checkIns.closeUnscannedTour). */
+    missedCheckInScans: v.optional(v.number()),
     /** Set once the guide was told the certificate expired (daily job), cleared when renewed. */
     expiryNotifiedOn: v.optional(v.string()),
     /** Where Kadao pays the guide's share of late-cancelled tours (decided 2026-12-11), as for businesses. */
@@ -1268,6 +1272,8 @@ export default defineSchema({
   })
     .index("by_guideId_and_status", ["guideId", "status"])
     .index("by_guideId_and_status_and_date", ["guideId", "status", "date"])
+    // Tours never scanned in (checkIns.unscannedTours).
+    .index("by_tenantId_and_status_and_checkedInAt_and_date", ["tenantId", "status", "checkedInAt", "date"])
     .index("by_touristId_and_guideId_and_status_and_date", ["touristId", "guideId", "status", "date"])
     .index("by_guideId_and_date", ["guideId", "date"])
     .index("by_tenantId", ["tenantId"])
