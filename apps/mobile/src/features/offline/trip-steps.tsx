@@ -12,7 +12,7 @@ import type { Action } from './queue';
 import { TripQrScanner } from './trip-qr-scanner';
 
 /** Start and end a trip by scanning the passenger's QR (decided 2026-12-21). Works the same with and without signal. */
-export function TripSteps({ owner, trip }: { owner: string; trip: { bookingId: string; status: string; codeCheck: number | null; cashDue: number } }) {
+export function TripSteps({ owner, trip }: { owner: string; trip: { bookingId: string; status: string; codeCheck: number | null; cashDue: number; startedByAdmin?: boolean } }) {
   const t = useT();
   const money = useMoneyConfirmation();
   const [busy, setBusy] = useState(false);
@@ -49,7 +49,8 @@ export function TripSteps({ owner, trip }: { owner: string; trip: { bookingId: s
         <Button title={t('Passenger already left')} variant="outline" disabled={busy}
           onPress={() => money.confirm({
             title: t('Passenger already left?'),
-            message: t('End the trip without the drop-off scan only if the passenger has gone. Kadao is told and it counts on your record.'),
+            message: trip.startedByAdmin ? t("Kadao started this ride because the passenger's phone was off. End it when they get off. It does not count on your record.")
+              : t('End the trip without the drop-off scan only if the passenger has gone. Kadao is told and it counts on your record.'),
             confirmLabel: t('End without scan'),
           }, () => { void send({ kind: 'end', bookingId: trip.bookingId, cashShown: trip.cashDue, passengerLeft: true }); })} />
         {money.dialog}

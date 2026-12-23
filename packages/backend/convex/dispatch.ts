@@ -93,6 +93,8 @@ async function bookingSummary(ctx: QueryCtx, b: Doc<"bookings">) {
     /** The tourist's mobile, for the assigned driver to call or text, only while the ride is on (decided 2026-12-08). */
     touristPhone: b.status === "accepted" || b.status === "in_progress" ? tourist?.phone ?? null : null,
     arrivedAt: b.arrivedAt ?? null,
+    /** Kadao started it (the passenger's phone was off): the driver ends it without a scan. */
+    startedByAdmin: b.startedByAdmin ?? false,
     route: tour && b.kind === "ride" ? await routeView(ctx, tour) : null,
     tour: tour && b.kind === "tour" ? { stops: tour.stops, cutoffTime: (await tourCutoffFor(ctx, b)) ?? tour.cutoffTime, durationHours: tour.durationHours } : null,
     /** Cash the driver collects at the end, as `endTrip` expects it in `cashShown`. */
@@ -323,9 +325,11 @@ export async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">
   await chargeResortForPickup(ctx, { ...booking, status: "completed" });
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
-  const missed = (driver.missedDropOffScans ?? 0) + (withoutScan ? 1 : 0);
-  await ctx.db.patch("drivers", driver._id, { tripCount: driver.tripCount + 1, ...(withoutScan ? { missedDropOffScans: missed } : {}) });
-  if (withoutScan) {
+  // Started by an admin because the passenger's phone was off: no scan is possible, so it does not count.
+  const missedScan = withoutScan && !booking.startedByAdmin;
+  const missed = (driver.missedDropOffScans ?? 0) + (missedScan ? 1 : 0);
+  await ctx.db.patch("drivers", driver._id, { tripCount: driver.tripCount + 1, ...(missedScan ? { missedDropOffScans: missed } : {}) });
+  if (missedScan) {
     await ctx.db.patch("bookings", booking._id, { endedWithoutScan: true });
     const person = await ctx.db.get("profiles", driver.profileId);
     await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], "Ride ended without drop-off scan",
@@ -372,6 +376,55 @@ export const startTrip = mutation({
   handler: async (ctx, args) => {
     const { booking } = await ownTrip(ctx, args.bookingId);
     return await startAssignedTrip(ctx, booking, args.tripCode, args.clientEventId, { secret: args.secret });
+  },
+});
+
+/**
+ * Rides whose driver should be with the passenger now, not started yet: an admin can start one when the passenger's
+ * phone cannot show the QR (decided 2026-12-23).
+ */
+export const waitingToStart = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const rides = await ctx.db.query("bookings").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId).eq("status", "accepted")).take(200);
+    const rows = [];
+    for (const b of rides) {
+      const driver = b.driverId ? await ctx.db.get("drivers", b.driverId) : null;
+      if (!driver || (await activeBookingForDriver(ctx, driver._id))?._id !== b._id) continue;
+      const [person, tourist] = await Promise.all([ctx.db.get("profiles", driver.profileId), ctx.db.get("profiles", b.touristId)]);
+      rows.push({
+        _id: b._id, tripCode: b.tripCode, pickup: b.pickup, destination: (await bookingSummary(ctx, b)).destinationName,
+        pickupAt: b.pickupAt ?? null, arrivedAt: b.arrivedAt ?? null, arrivalVerified: b.arrivalVerified ?? false,
+        driver: { name: person?.name ?? "Driver", phone: person?.phone ?? null, plate: driver.plate },
+        passenger: { name: tourist?.name ?? "Passenger", phone: tourist?.phone ?? null },
+      });
+    }
+    return rows.sort((a, z) => (a.pickupAt ?? 0) - (z.pickupAt ?? 0));
+  },
+});
+
+/** The admin spoke with the driver and the passenger: the ride starts without the QR. Both are told, and it is in the activity log. */
+export const startTripByAdmin = mutation({
+  args: { bookingId: v.id("bookings"), note: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const booking = await ctx.db.get("bookings", args.bookingId);
+    requireInTown(booking, me, "booking_not_found");
+    if (booking.status === "in_progress") return null;
+    const driver = booking.driverId ? await ctx.db.get("drivers", booking.driverId) : null;
+    if (booking.status !== "accepted" || !driver) throw new ConvexError({ code: "cannot_start", status: booking.status });
+    if (booking.touristId === me._id || driver.profileId === me._id) throw new ConvexError({ code: "own_payment" });
+    if ((await activeBookingForDriver(ctx, driver._id))?._id !== booking._id) throw new ConvexError({ code: "not_at_pickup_time" });
+    const note = args.note.trim();
+    if (note.length < 3 || note.length > 500) throw new ConvexError({ code: "invalid_decision_note" });
+    await recordEvent(ctx, booking, `admin_start:${booking._id}`, "trip_started", Date.now());
+    await ctx.db.patch("bookings", booking._id, { status: "in_progress", tripCodeFailures: 0, startedByAdmin: true });
+    await notify(ctx, booking, "Trip started by Kadao", "Kadao started your ride because your phone could not show the QR. If you are not in this ride, contact Kadao support now.");
+    await notifyDriver(ctx, driver, "Trip started by Kadao", `Trip ${booking.tripCode} is started. No scan is needed at drop-off: tap Passenger already left when they get off. It does not count on your record.`);
+    await audit(ctx, { tenantId: booking.tenantId, actorId: me._id, action: "trip.started_by_admin", entity: "bookings", entityId: booking._id, detail: note });
+    return null;
   },
 });
 

@@ -1,4 +1,4 @@
-import { clockLabel, dayText, formatPesoExact, guideFeeComesBack, manilaInstant } from "@kadao/core";
+import { clockLabel, dayText, formatPesoExact, guideFeeComesBack, manilaInstant, needsCheckInScan } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -97,6 +97,8 @@ export const settle = internalMutation({
   returns: v.null(),
   handler: async (ctx, { guideBookingId }) => {
     const b = await ctx.db.get("guideBookings", guideBookingId);
+    // Never scanned in: the fee waits for the admin, who may have to send it back (checkIns.closeUnscannedTour).
+    if (b?.status === "accepted" && b.checkedInAt === undefined && needsCheckInScan(b.date)) return null;
     if (b?.chargeId && (b.status === "accepted" || b.status === "completed")) await releaseToBusiness(ctx, b.chargeId);
     return null;
   },

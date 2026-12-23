@@ -1,4 +1,4 @@
-import { canCloseOrder, needsCheckInScan, canRecordNoShow, canStartCooking, CheckoutInputError, countOf, clockLabel, customerMayCancel, dayText, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
+import { canCloseOrder, mayServeWithoutScan, canRecordNoShow, canStartCooking, CheckoutInputError, countOf, clockLabel, customerMayCancel, dayText, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -468,7 +468,8 @@ export const complete = mutation({
 /**
  * Served (picked up / delivered) or no-show: either way the meal is released to the restaurant. Dine-in and pickup
  * orders from the check-in QR's start (checkIns.ts) are served only by the restaurant scanning the customer's QR at
- * the hand-over; the rider hands over deliveries, and a no-show has no customer to scan.
+ * the hand-over; the rider hands over deliveries, and a no-show has no customer to scan. A customer who was scanned in
+ * but not again at the hand-over must not lock the restaurant's money: from the next day the button works.
  */
 export async function closeOrder(ctx: MutationCtx, o: Doc<"restaurantOrders">, r: Doc<"restaurants">, outcome: "served" | "no_show", { byScan }: { byScan: boolean }) {
   if (!canCloseOrder(o.status, outcome, o.fulfillment ?? "dine_in")) throw new ConvexError({ code: "invalid_order_step" });
@@ -477,7 +478,7 @@ export async function closeOrder(ctx: MutationCtx, o: Doc<"restaurantOrders">, r
   // The scan proved the customer came: not a no-show.
   if (outcome === "no_show" && o.checkedInAt !== undefined) throw new ConvexError({ code: "customer_checked_in" });
   if (outcome === "no_show" && !canRecordNoShow(visitAt(o.date, o.time), Date.now(), graceMs)) throw new ConvexError({ code: "too_early_for_no_show" });
-  if (outcome === "served" && (o.fulfillment ?? "dine_in") !== "delivery" && needsCheckInScan(o.date) && !byScan) {
+  if (outcome === "served" && !byScan && !mayServeWithoutScan({ fulfillment: o.fulfillment ?? "dine_in", date: o.date, checkedIn: o.checkedInAt !== undefined }, localDate(Date.now()))) {
     throw new ConvexError({ code: "complete_by_scan" });
   }
   await releaseToBusiness(ctx, o.chargeId!);

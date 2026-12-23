@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { ChatButton } from '@/features/chat/chat-button';
-import { canCloseOrder, canRecordNoShow, canStartCooking, clockLabel, dayText, needsCheckInScan } from '@kadao/core';
+import { canCloseOrder, canRecordNoShow, canStartCooking, clockLabel, dayText, mayServeWithoutScan } from '@kadao/core';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useFocusEffect } from 'expo-router';
@@ -12,6 +12,7 @@ import { Box } from '@/components/ui/gluestack';
 
 import { ChipRow, Badge, Button, Chip, ConfirmDialog, InfoNote, Input, LargeTitleScreen, LoadingState, SectionCard, SummaryRow, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
+import { manilaToday } from '@/lib/time';
 
 import { useOwnerAction } from './use-owner-action';
 import { METHOD_LABEL } from '@/features/restaurants/restaurants-screen';
@@ -126,7 +127,7 @@ function OrderCard({ order, riders, rules, now }: {
       {order.riderToken && site ? (
         <Button title="Share rider link" variant="outline" onPress={() => void run('share', () => Share.share({ message: site.replace(/\/$/, '') + '/rider/' + order.riderToken }))} />
       ) : null}
-      {order.status === 'ready' && order.fulfillment !== 'delivery' && needsCheckInScan(order.date) ? (
+      {order.status === 'ready' && !mayServeWithoutScan({ fulfillment: order.fulfillment, date: order.date, checkedIn: order.checkedInAt !== null }, manilaToday()) ? (
         <Text weight="semibold" className="text-sm text-primary">Ready · scan the customer&apos;s QR to hand it over</Text>
       ) : canCloseOrder(order.status, 'served', order.fulfillment) ? (
         <Button title={order.fulfillment === 'delivery' ? 'Mark delivered' : order.fulfillment === 'pickup' ? 'Mark collected' : 'Mark served'} loading={busy === 'served'} disabled={!rules || busy !== null}

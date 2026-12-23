@@ -562,10 +562,11 @@ export function tourEnded(b: Doc<"guideBookings">, now = Date.now()) {
  * Completes a tour once its time is over (cash received). Tours from the check-in QR's start (checkIns.ts) are
  * completed only by the guide scanning the tourist's QR again at the end, after the scan that started them.
  */
-export async function finishTour(ctx: MutationCtx, guide: Doc<"guides">, b: Doc<"guideBookings">, { byScan }: { byScan: boolean }) {
+export async function finishTour(ctx: MutationCtx, guide: Doc<"guides">, b: Doc<"guideBookings">, { byScan, byAdmin = false }: { byScan: boolean; byAdmin?: boolean }) {
   if (b.status === "completed") return;
   if (b.status !== "accepted" || !tourEnded(b)) throw new ConvexError({ code: "cannot_complete", status: b.status });
-  if (needsCheckInScan(b.date)) {
+  // An admin closes a tour the guide forgot to scan, after asking both (checkIns.closeUnscannedTour).
+  if (needsCheckInScan(b.date) && !byAdmin) {
     if (b.checkedInAt === undefined) throw new ConvexError({ code: "check_in_scan_required" });
     // A missed end scan must not lock the guide's pay: from the day after the tour, the start scan is proof enough.
     if (!byScan && !mayFinishWithoutScan(localDate(Date.now()), b.date)) throw new ConvexError({ code: "complete_by_scan" });

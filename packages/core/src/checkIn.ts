@@ -60,12 +60,24 @@ export const scannable = (f: PassFacts) => passable(f) && !(f.kind === "food" &&
  */
 export const mayFinishWithoutScan = (today: string, lastDay: string) => today > lastDay;
 
+/** Whether the restaurant may mark a ready order served with the button: deliveries, old orders, and a missed hand-over scan. */
+export const mayServeWithoutScan = (o: { fulfillment: string; date: string; checkedIn: boolean }, today: string) =>
+  o.fulfillment === "delivery" || !needsCheckInScan(o.date) || (o.checkedIn && mayFinishWithoutScan(today, o.date));
+
 /**
  * A Kadao guest's paid stay that ended (check-out day passed) but was never scanned in: the place forgot, or the guest
  * never came. An admin checks with the guest and completes it (decided 2026-12-20).
  */
 export function unscannedStay(s: { status: string; kadaoGuest: boolean; paid: boolean; completed: boolean; checkedIn: boolean; checkIn: string; checkOut: string }, today: string) {
   return s.status === "confirmed" && s.kadaoGuest && s.paid && !s.completed && !s.checkedIn && needsCheckInScan(s.checkIn) && s.checkOut < today;
+}
+
+/**
+ * A guided tour whose day passed but was never scanned in: the guide forgot, or one of them never came. An admin asks
+ * both and closes it (decided 2026-12-23).
+ */
+export function unscannedTour(t: { status: string; needsPayment: boolean; paid: boolean; checkedIn: boolean; date: string }, today: string) {
+  return t.status === "accepted" && (!t.needsPayment || t.paid) && !t.checkedIn && needsCheckInScan(t.date) && t.date < today;
 }
 
 /** After this many missed scans (a place's never-scanned stays, a driver's rides ended without a drop-off scan) the reminder becomes a warning. */

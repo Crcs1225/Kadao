@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { Suspense } from "react";
 
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
@@ -13,10 +13,13 @@ import { SourceCapture } from "@/lib/lead-tracking";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-const jakarta = Plus_Jakarta_Sans({
+// Kept in the repo (SIL Open Font License, fonts/OFL.txt). Downloaded from Google during a build, the server and browser
+// halves once got different answers, and kadao.app opened in the system font.
+const jakarta = localFont({
+  src: "./fonts/plus-jakarta-sans.woff2",
   variable: "--font-jakarta",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: "200 800",
+  display: "swap",
 });
 
 export const metadata: Metadata = {

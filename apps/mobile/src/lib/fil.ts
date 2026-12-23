@@ -757,6 +757,7 @@ export const FIL: Record<string, string> = {
   "Passenger already left": "Umalis na ang pasahero",
   "Passenger already left?": "Umalis na ba ang pasahero?",
   "End the trip without the drop-off scan only if the passenger has gone. Kadao is told and it counts on your record.": "Tapusin ang biyahe nang walang scan sa drop-off kung wala na talaga ang pasahero. Malalaman ito ng Kadao at bibilangin sa record mo.",
+  "Kadao started this ride because the passenger's phone was off. End it when they get off. It does not count on your record.": "Sinimulan ng Kadao ang biyaheng ito dahil patay ang phone ng pasahero. Tapusin ito pagbaba nila. Hindi ito bibilangin sa record mo.",
   "End without scan": "Tapusin nang walang scan",
   "Allow the camera to scan the trip QR": "Payagan ang camera para ma-scan ang trip QR",
   "Kadao uses the camera only while this screen is open.": "Ginagamit lang ng Kadao ang camera habang bukas ang screen na ito.",

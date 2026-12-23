@@ -6,7 +6,7 @@ import { internalMutation, type MutationCtx } from "./_generated/server";
 import { isBookedCharter, manilaWhen } from "./lib/dispatch";
 import { notifyActiveRoles } from "./lib/notify";
 import { localDate } from "./lib/time";
-import { unscannedStays } from "./checkIns";
+import { unscannedStays, unscannedTours } from "./checkIns";
 
 /**
  * R-04 alerts (2026-12-10): every 10 minutes, tell the admins once about anything that needs a person,
@@ -20,6 +20,7 @@ import { unscannedStays } from "./checkIns";
  * - an SOS nobody acknowledged after 5 minutes;
  * - a serious report still open after 24 hours;
  * - a Kadao guest's stay over but never scanned in (the place forgot, or the guest never came): its deposit is held.
+ * - a guided tour whose day passed but was never scanned in.
  * Each alert goes out once (opsAlerts); records older than 30 days are dropped.
  */
 
@@ -54,7 +55,7 @@ export const check = internalMutation({
         for (const b of trips) {
           const from = Math.max(b.pickupAt ?? 0, b.assignedAt ?? b._creationTime);
           if (status === "accepted" && now > from + OPS_LIMITS.notStartedMs) {
-            if (await once(ctx, tenantId, `not_started:${b._id}`, "Trip not started", `Trip ${b.tripCode} (${b.pickup}) has a driver but was never started. Call the driver and the passenger.`)) sent++;
+            if (await once(ctx, tenantId, `not_started:${b._id}`, "Trip not started", `Trip ${b.tripCode} (${b.pickup}) has a driver but was never started. Call the driver and the passenger. If the passenger's phone is off, start it in Incidents.`)) sent++;
           } else if (status === "in_progress" && now > Math.max(from, b.charter?.returnAt ?? 0) + OPS_LIMITS.notEndedMs) {
             if (await once(ctx, tenantId, `not_ended:${b._id}`, "Trip not ended", `Trip ${b.tripCode} (${b.pickup}) was never ended. Ask the driver to end it: they are paid only for ended trips.`)) sent++;
           }
@@ -83,6 +84,9 @@ export const check = internalMutation({
       }
       for (const s of await unscannedStays(ctx, tenantId, localDate(now))) {
         if (await once(ctx, tenantId, `unscanned_stay:${s._id}`, "Stay never scanned in", `A stay that ended ${s.checkOut} was never scanned in, so the place is not paid yet. Ask the guest if they stayed, then complete it in Refunds.`)) sent++;
+      }
+      for (const b of await unscannedTours(ctx, tenantId, localDate(now))) {
+        if (await once(ctx, tenantId, `unscanned_tour:${b._id}`, "Tour never scanned in", `A guided tour on ${b.date} was never scanned in, so it is still open. Ask the tourist and the guide, then close it in Refunds, Stay deposits, Never scanned in.`)) sent++;
       }
     }
     // Keep the dedupe table small.

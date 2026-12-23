@@ -14,6 +14,7 @@ import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { AdminDialog } from "./admin-dialog";
 import { ADMIN_PADDING } from "./admin-table";
 import { AdminLoadMore } from "./admin-pagination";
+import { UnscannedTours } from "./unscanned-tours";
 import { useAction } from "./use-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -95,7 +96,7 @@ export function StayRefunds() {
           </Choice>
         ))}
       </Choices>
-      {status === "unscanned" ? <UnscannedStays /> : <>
+      {status === "unscanned" ? <><UnscannedStays /><UnscannedTours /></> : <>
       <p className="px-5 pt-3 text-sm text-muted sm:px-8">Call the guest and the place before deciding. Approving sends the whole payment back to how the guest paid and cancels the stay.</p>
       <DataTable label="Stay refund requests" data={rows} columns={columns} getRowId={(r) => r._id}
         complete={status === "requested" || decided.status === "Exhausted"} className={cn("min-w-[60rem]", ADMIN_PADDING)}

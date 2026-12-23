@@ -103,7 +103,7 @@ async function openRequest(ctx: MutationCtx, requestId: Id<"stayRefundRequests">
   const r = await ctx.db.get("stayRefundRequests", requestId);
   requireInTown(r, me, "request_not_found");
   if (r.status !== "requested") throw new ConvexError({ code: "refund_not_open" });
-  if (r.touristId === me._id) throw new ConvexError({ code: "own_payment" });
+  if (r.touristId === me._id || (await ctx.db.get("resorts", r.resortId))?.ownerId === me._id) throw new ConvexError({ code: "own_payment" });
   const stay = (await ctx.db.get("resortBookings", r.stayId))!;
   return { me, r, stay };
 }

@@ -474,7 +474,7 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
             <ScanLine size={18} aria-hidden /> {busy === "end" ? "Ending…" : cash > 0 ? `Scan QR to end · ${pesoExact(cash)} received` : "Scan the passenger's QR to end"}
           </Button>
           <Button type="button" variant="outline" disabled={busy !== null} onClick={async () => {
-            if (!(await confirm({ title: "Passenger already left?", body: "End the trip without the drop-off scan only if the passenger has gone. Kadao is told and it counts on your record.", confirmLabel: "End without scan" }))) return;
+            if (!(await confirm({ title: "Passenger already left?", body: trip.startedByAdmin ? "Kadao started this ride because the passenger's phone was off. End it when they get off. It does not count on your record." : "End the trip without the drop-off scan only if the passenger has gone. Kadao is told and it counts on your record.", confirmLabel: "End without scan" }))) return;
             end({ passengerLeft: true });
           }}>Passenger already left</Button>
         </div>

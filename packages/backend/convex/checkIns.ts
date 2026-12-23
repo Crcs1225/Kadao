@@ -1,4 +1,4 @@
-import { addDays, canCheckInOn, checkInFromQr, CHECK_IN_QR_FROM, CHECK_IN_TOKEN_LENGTH, dayRange, MISSED_SCAN_WARNING, passable, scannable, unscannedStay, type CheckInKind, type PassFacts } from "@kadao/core";
+import { addDays, canCheckInOn, checkInFromQr, CHECK_IN_QR_FROM, CHECK_IN_TOKEN_LENGTH, dayRange, MISSED_SCAN_WARNING, passable, scannable, unscannedStay, unscannedTour, dayText, type CheckInKind, type PassFacts } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -10,6 +10,8 @@ import { requireInTown } from "./lib/town";
 import { ownResort } from "./lib/stays";
 import { localDate } from "./lib/time";
 import { finishTour, ownGuide, tourEnded } from "./guides";
+import { settleOnCancel } from "./guideFees";
+import { partnerLetDown } from "./lib/reliability";
 import { finishStay } from "./resorts";
 import { closeOrder } from "./restaurantOrders";
 
@@ -168,15 +170,17 @@ export const scan = mutation({
     const tour = await ctx.db.get("guideBookings", pass.bookingId as Id<"guideBookings">);
     if (!tour || tour.guideId !== guide._id) throw new ConvexError({ code: "check_in_not_found" });
     if (tour.status === "completed") return result("waiting", "This tour is already completed.");
+    // It ends with the day (guides.tourEnded), so there is no end scan on the day itself.
+    const wholeDay = tour.request.kind === "fullDay";
     if (tour.checkedInAt === undefined) {
       if (!scannable(passFacts("tour", tour))) throw new ConvexError({ code: "check_in_not_open", status: tour.status });
       if (!canCheckInOn(today, tour.date)) throw new ConvexError({ code: "check_in_wrong_day", from: tour.date, through: tour.date });
       await ctx.db.patch("guideBookings", tour._id, { checkedInAt: now });
       await recordScan(ctx, pass, me._id, now, "arrival", "guide_booking.check_in");
-      await notifyBooking(ctx, tour.tenantId, tour.touristId, "Your tour has started", `Have a great day exploring ${await townName(ctx, tour.tenantId)}! Show the same QR at the end of the tour.`);
-      return result("checked_in", `Tour started (${tour.startTime}). Scan again at the end of the tour.`);
+      await notifyBooking(ctx, tour.tenantId, tour.touristId, "Your tour has started", `Have a great day exploring ${await townName(ctx, tour.tenantId)}!${wholeDay ? "" : " Show the same QR at the end of the tour."}`);
+      return result("checked_in", `Tour started (${tour.startTime}). ${wholeDay ? "It is a whole-day tour: mark it done tomorrow." : "Scan again at the end of the tour."}`);
     }
-    if (!tourEnded(tour)) return result("waiting", "The tour has started. Scan again when its time is over to complete it.");
+    if (!tourEnded(tour)) return result("waiting", wholeDay ? "The tour has started. It is a whole-day tour: mark it done tomorrow." : "The tour has started. Scan again when its time is over to complete it.");
     await finishTour(ctx, guide, tour, { byScan: true });
     await recordScan(ctx, pass, me._id, now, "end", "guide_booking.finish");
     return result("completed", "Tour completed.");
@@ -245,8 +249,9 @@ export const completeUnscannedStay = mutation({
     if (!isUnscanned(stay, localDate(Date.now()))) throw new ConvexError({ code: "not_an_unscanned_stay" });
     const note = args.note.trim();
     if (note.length < 3 || note.length > 500) throw new ConvexError({ code: "invalid_decision_note" });
-    await finishStay(ctx, stay, { byScan: false, byAdmin: true });
     const resort = await ctx.db.get("resorts", stay.resortId);
+    if (resort?.ownerId === me._id) throw new ConvexError({ code: "own_payment" });
+    await finishStay(ctx, stay, { byScan: false, byAdmin: true });
     const missed = (resort?.missedCheckInScans ?? 0) + 1;
     if (resort) await ctx.db.patch("resorts", resort._id, { missedCheckInScans: missed });
     const when = dayRange(stay.checkIn, stay.checkOut);
@@ -255,6 +260,80 @@ export const completeUnscannedStay = mutation({
       + (missed >= MISSED_SCAN_WARNING ? ` That makes ${missed} stays you did not scan. Places that keep skipping scans may be paused.` : ""));
     await notifyBooking(ctx, stay.tenantId, stay.touristId!, "Stay completed", `Your stay ${when} is completed. You can now review it.`);
     await audit(ctx, { tenantId: stay.tenantId, actorId: me._id, action: "stay.completed_by_admin", entity: "resortBookings", entityId: stay._id, detail: note });
+    return null;
+  },
+});
+
+// ───────────────────────── tours never scanned in (decided 2026-12-23) ─────────────────────────
+
+const isUnscannedTour = (b: Doc<"guideBookings">, today: string) =>
+  unscannedTour({ status: b.status, needsPayment: !!b.fee, paid: !!b.chargeId, checkedIn: b.checkedInAt !== undefined, date: b.date }, today);
+
+/** Guided tours of the town whose day passed without a scan, oldest first. `today` = tenant-local date. */
+export async function unscannedTours(ctx: QueryCtx, tenantId: Id<"tenants">, today: string) {
+  const rows = await ctx.db.query("guideBookings")
+    .withIndex("by_tenantId_and_status_and_checkedInAt_and_date", (q) => q.eq("tenantId", tenantId).eq("status", "accepted")
+      .eq("checkedInAt", undefined).gte("date", CHECK_IN_QR_FROM).lt("date", today)).take(200);
+  return rows.filter((b) => isUnscannedTour(b, today));
+}
+
+/** Admin list: tours never scanned in, with the tourist and guide to call. */
+export const unscannedTourQueue = query({
+  args: { today: v.string() },
+  handler: async (ctx, { today }) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    return await Promise.all((await unscannedTours(ctx, me.tenantId, today)).map(async (b) => {
+      const [guide, tourist] = await Promise.all([ctx.db.get("guides", b.guideId), ctx.db.get("profiles", b.touristId)]);
+      const person = guide ? await ctx.db.get("profiles", guide.profileId) : null;
+      return {
+        _id: b._id, date: b.date, startTime: b.startTime, groupSize: b.groupSize, feePaid: b.chargeId ? b.fee ?? 0 : 0,
+        tourist: { name: tourist?.name ?? "Deleted account", phone: tourist?.phone ?? null },
+        guide: { name: person?.name ?? "Guide", phone: person?.phone ?? null, missedScans: guide?.missedCheckInScans ?? 0 },
+      };
+    }));
+  },
+});
+
+/**
+ * The admin asked both what happened to a tour nobody scanned: it took place (completed, counted as a missed scan), the
+ * guide did not come (cancelled, any fee goes back, a strike), or the tourist did not come (cancelled as a late cancel).
+ */
+export const closeUnscannedTour = mutation({
+  args: { guideBookingId: v.id("guideBookings"), outcome: v.union(v.literal("happened"), v.literal("guide_absent"), v.literal("tourist_absent")), note: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requirePermission(ctx, "dispute:resolve");
+    const b = await ctx.db.get("guideBookings", args.guideBookingId);
+    requireInTown(b, me, "request_not_found");
+    const guide = await ctx.db.get("guides", b.guideId);
+    if (!guide) throw new ConvexError({ code: "guide_not_found" });
+    if (b.touristId === me._id || guide.profileId === me._id) throw new ConvexError({ code: "own_payment" });
+    if (!isUnscannedTour(b, localDate(Date.now()))) throw new ConvexError({ code: "not_an_unscanned_tour" });
+    const note = args.note.trim();
+    if (note.length < 3 || note.length > 500) throw new ConvexError({ code: "invalid_decision_note" });
+    const day = dayText(b.date);
+    if (args.outcome === "happened") {
+      await finishTour(ctx, guide, b, { byScan: false, byAdmin: true });
+      const missed = (guide.missedCheckInScans ?? 0) + 1;
+      await ctx.db.patch("guides", guide._id, { missedCheckInScans: missed });
+      await notifyBooking(ctx, b.tenantId, guide.profileId, missed >= MISSED_SCAN_WARNING ? "Warning: scan every tourist" : "Tour completed by Kadao",
+        `Kadao completed your tour on ${day} after asking the tourist. It was never scanned in: scan the tourist's QR when you meet.`
+        + (missed >= MISSED_SCAN_WARNING ? ` That makes ${missed} tours you did not scan. Guides who keep skipping scans may be paused.` : ""));
+    } else if (args.outcome === "guide_absent") {
+      const money = await settleOnCancel(ctx, b, "guide");
+      await ctx.db.patch("guideBookings", b._id, { status: "cancelled", closed: { by: "partner", reason: "The guide did not come." } });
+      const name = (await ctx.db.get("profiles", guide.profileId))?.name ?? "Your guide";
+      await partnerLetDown(ctx, { tenantId: b.tenantId, partner: { kind: "guide", id: guide._id }, name, type: "cancelled", booking: `guideBookings:${b._id}`, notices: [
+        { to: b.touristId, title: "Tour closed: the guide did not come", body: `We are sorry ${name} did not come on ${day}.${money}` },
+        { to: guide.profileId, title: "Tour closed: you did not come", body: `Kadao closed your tour on ${day} as missed. It counts on your record. Contact Kadao support if this is wrong.` },
+      ] });
+    } else {
+      const money = await settleOnCancel(ctx, b, "tourist");
+      await ctx.db.patch("guideBookings", b._id, { status: "cancelled" });
+      await notifyBooking(ctx, b.tenantId, b.touristId, "Tour closed: you did not come", `Kadao closed your tour on ${day} because you did not meet the guide.${money} Contact Kadao support if this is wrong.`);
+      await notifyBooking(ctx, b.tenantId, guide.profileId, "Tour closed: the tourist did not come", `Kadao closed your tour on ${day}. It does not count on your record.`);
+    }
+    await audit(ctx, { tenantId: b.tenantId, actorId: me._id, action: `guide_booking.closed_unscanned_${args.outcome}`, entity: "guideBookings", entityId: b._id, detail: note });
     return null;
   },
 });
