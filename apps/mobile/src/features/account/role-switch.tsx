@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { CarFront, Compass, Hotel, Shield, ShieldCheck, UserCheck, UtensilsCrossed } from 'lucide-react-native';
 import { useState } from 'react';
 
-import { ErrorText, MenuRow } from '@/components/ui';
+import { ErrorText, MenuGroup, MenuRow } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useProfile } from '@/lib/session';
@@ -19,8 +19,8 @@ const ROLE = {
   super_admin: { label: 'Switch to super admin', Icon: ShieldCheck, tone: 'accent' },
 } as const satisfies Record<MobileRole, unknown>;
 
-/** One account, several jobs: rows to switch to the person's other roles. Businesses are run on the website. */
-export function RoleSwitch() {
+/** One account, several jobs: a group of rows to switch to the person's other roles. Nothing for a single role. Businesses are run on the website. */
+export function RoleSwitch({ title }: { title?: string }) {
   const t = useT();
   const profile = useProfile();
   const switchRole = useMutation(api.me.switchRole);
@@ -43,12 +43,15 @@ export function RoleSwitch() {
     }
   }
 
+  if (!others.length && !profile.roles.includes('resort') && !profile.roles.includes('restaurant')) return null;
   return (
     <>
+    <MenuGroup title={title}>
       {others.map((role) => <MenuRow key={role} Icon={ROLE[role].Icon} tone={ROLE[role].tone} label={t(ROLE[role].label)} onPress={() => void go(role)} />)}
       {profile.roles.includes('resort') ? <MenuRow Icon={Hotel} tone="pink" label={t('My resort (website)')} onPress={() => void openWebPage('/resort')} /> : null}
       {profile.roles.includes('restaurant') ? <MenuRow Icon={UtensilsCrossed} tone="warning" label={t('My restaurant (website)')} onPress={() => void openWebPage('/restaurant')} /> : null}
-      <ErrorText>{error}</ErrorText>
+    </MenuGroup>
+    <ErrorText>{error}</ErrorText>
     </>
   );
 }

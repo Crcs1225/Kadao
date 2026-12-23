@@ -181,20 +181,10 @@ function RequestForm({
       {preview ? (
         <View className="gap-1 rounded-input bg-cream p-3">
           {preview.lines.map((l) => (
-            <View key={l.label} className="flex-row justify-between">
-              <Text className="text-sm text-muted">{l.label}</Text>
-              <Text weight="semibold" className="text-sm">
-                {pesoExact(l.amount)}
-              </Text>
-            </View>
+            <SummaryRow key={l.label} label={l.label} value={pesoExact(l.amount)} />
           ))}
-          <View className="flex-row justify-between border-t border-line pt-1">
-            <Text weight="bold" className="text-sm">
-              Total · cash to the guide
-            </Text>
-            <Text weight="bold" className="text-sm text-primary">
-              {pesoExact(preview.total)}
-            </Text>
+          <View className="border-t border-line pt-1">
+            <SummaryRow strong label="Total" hint="Cash to the guide on the day" value={pesoExact(preview.total)} />
           </View>
         </View>
       ) : null}

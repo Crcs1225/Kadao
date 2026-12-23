@@ -81,7 +81,7 @@ export function GuideCheckoutScreen({ guideBookingId }: { guideBookingId: Id<'gu
 function Row({ label, amount, strong, muted }: { label: string; amount: number; strong?: boolean; muted?: boolean }) {
   return (
     <Box className="flex-row justify-between gap-3">
-      <Text weight={strong ? 'bold' : 'regular'} className={muted ? 'text-sm text-muted' : 'text-sm'}>{label}</Text>
+      <Text weight={strong ? 'bold' : 'regular'} className={muted ? 'flex-1 text-sm text-muted' : 'flex-1 text-sm'}>{label}</Text>
       <Text weight={strong ? 'bold' : 'semibold'} className={amount < 0 ? 'text-sm text-success' : muted ? 'text-sm text-muted' : 'text-sm'}>
         {amount < 0 ? `−${pesoExact(-amount)}` : pesoExact(amount)}
       </Text>

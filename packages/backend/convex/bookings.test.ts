@@ -88,8 +88,10 @@ describe("D-03 ride booking", () => {
 
     await t.mutation(internal.bookings.dispatchScheduledRide, { bookingId });
     expect((await home()).offer?.bookingId).toBe(bookingId);
-    const titles = (await tourist.query(api.notifications.mine, {})).map((n: { title: string }) => n.title);
-    expect(titles.filter((title: string) => title === "Finding your driver")).toHaveLength(1);
+    const notices = await tourist.query(api.notifications.mine, {});
+    expect(notices.filter((n: { title: string }) => n.title === "Finding your driver")).toHaveLength(1);
+    // Rides are paid in full online, so no notice may speak of a booking fee only.
+    expect(notices.some((n: { body: string }) => /booking fee is paid/i.test(n.body))).toBe(false);
   });
 
   it("counts old unpaid bookings past a tourist's latest completed or cancelled rows", async () => {

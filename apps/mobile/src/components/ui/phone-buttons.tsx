@@ -24,5 +24,5 @@ export function PhoneButtonsSpace() {
     };
   }, []);
   if (aboveTabs || typing || !hasPhoneButtons(bottom)) return null;
-  return <Box className="bg-cream" style={{ height: bottom }} />;
+  return <Box style={{ height: bottom }} />;
 }

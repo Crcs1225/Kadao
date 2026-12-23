@@ -42,7 +42,7 @@ export function GettingStarted() {
           <Text weight="extrabold" className="text-base">{`${done}/${steps.length}`}</Text>
         </ProgressRing>
         <Box className="flex-1">
-          <Text weight="extrabold" className="text-lg">
+          <Text weight="extrabold" className="text-base">
             {t('Get set for your trip')}
           </Text>
           <Text className="text-xs text-muted">{t('A few quick steps so Kadao can help you best.')}</Text>

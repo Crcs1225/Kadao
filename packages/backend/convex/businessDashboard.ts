@@ -168,8 +168,8 @@ export const resort = query({
         { key: "permit", label: "Business permit on file", done: resort.permit?.status === "on_file" },
         { key: "photos", label: "At least 3 photos", done: (resort.gallery?.length ?? 0) >= 3 || !!resort.demoMedia },
         { key: "rooms", label: "Rooms with rates", done: rooms.length > 0 },
-        { key: "location", label: "Map location for driver pick-ups", done: !!resort.location },
-        { key: "deposit", label: "Deposit for online bookings set", done: resort.depositPercent !== undefined },
+        { key: "location", label: "Map pin for pick-ups", done: !!resort.location },
+        { key: "deposit", label: "Online booking deposit", done: resort.depositPercent !== undefined },
       ],
     };
   },

@@ -7,8 +7,9 @@
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "dev": { "cache": false, "persistent": true },
-    "lint": {},
+    "transit": { "dependsOn": ["^transit"] },
+    "lint": { "dependsOn": ["transit"] },
     "typecheck": { "dependsOn": ["^typecheck"] },
-    "test": { "outputs": [] }
+    "test": { "dependsOn": ["transit"], "outputs": [] }
   }
 }

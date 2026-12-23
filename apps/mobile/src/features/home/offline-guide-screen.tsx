@@ -17,7 +17,7 @@ export function OfflineGuideScreen() {
   return (
     <Screen header={<Header title="Offline guide" />} className="gap-4 px-6">
       {guide === undefined ? <LoadingState /> : guide === null ? (
-        <EmptyState Icon={WifiOff} title="No guide saved yet" body="Open the traveller Home screen while connected to download places and tours for offline use." />
+        <EmptyState inset={false} Icon={WifiOff} title="No guide saved yet" body="Open the traveller Home screen while connected to download places and tours for offline use." />
       ) : (
         <>
           <InfoNote>{guide.town.charAt(0).toUpperCase() + guide.town.slice(1)} saved {shortDateTime(guide.savedAt)}. Connect to check current details or book.</InfoNote>

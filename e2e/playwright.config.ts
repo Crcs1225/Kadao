@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { WEB_ORIGIN } from "./lib/env";
 
 /**
- * Staging tests (kadao.vercel.app + the dev Convex deployment). Run after each staging deploy by CI,
+ * Staging tests (kadao.vercel.app + the dev Convex deployment). Run by CI on a pull request into main,
  * or by hand: `KADAO_E2E_STAFF_PASSWORD=… npm run test:staging`. Never against production.
  *
  * - api:  whole journeys through the backend as each role (book, pay, confirm, drive, cancel).

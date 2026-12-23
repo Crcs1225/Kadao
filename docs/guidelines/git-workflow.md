@@ -23,11 +23,15 @@ Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`. Scope = package
 
 ## Releases
 
-- Staging: a push to `sandbox` deploys the backend to dev Convex, then checks that every function the apps call is deployed (`scripts/check-deployed-functions.mjs`). Vercel builds `sandbox` (its production branch) with the dev environment. When kadao.vercel.app serves the new commit, the staging tests run (see `docs/guidelines/testing.md`).
+- Staging: a push to `sandbox` deploys the backend to dev Convex, then checks that every function the apps call is deployed (`scripts/check-deployed-functions.mjs`). Vercel builds `sandbox` (its production branch) with the dev environment. The staging tests run on the pull request into `main` (see `docs/guidelines/testing.md`).
 - Production: a push to `main` deploys production Convex, triggers the Netlify build, runs the same function check and the live smoke test. See [netlify-deploy.md](../demo/netlify-deploy.md).
 - Mobile: EAS Build; internal track for TODA testers, then production. OTA updates (EAS Update) only for JS-only fixes; anything touching native modules needs a new build.
 - Tag releases `mobile-vX.Y.Z`, `web-YYYY.MM.DD`.
 
-## CI (set up during the demo sprint)
+## CI
 
-`npm ci` → `npm run lint` → `npm run typecheck` → `npm test` → `npm run build` → Playwright (web). Turborepo remote cache optional.
+Decided 2026-12-23: quick on the way to staging, everything on the way to production.
+
+- Pull request into `sandbox`, and the push after it: typecheck and lint on one machine, unit tests on another, only for packages the change can affect (Turborepo cache), with the installed packages kept until a package file changes. Vercel builds the website.
+- Pull request `sandbox` → `main`: all of that without the cache, both website builds, the Netlify release preview and the staging tests. Do not merge before all are green.
+- A test that reads a file of a package it does not depend on must name it in that package's `turbo.json` (see `packages/core/turbo.json`), or the cache hides a break.

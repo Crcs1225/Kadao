@@ -6,13 +6,15 @@ import { useEffect, useState } from 'react';
 
 import { api } from '@kadao/backend/api';
 
-import { Badge, Button, Chip, EmptyState, Header, ListSkeleton, Screen, SearchBar, Text } from '@/components/ui';
+import { ChipRow, Badge, Button, Chip, EmptyState, Header, ListSkeleton, Screen, SearchBar, Text } from '@/components/ui';
 import { DirectoryCard } from '@/components/ui/directory-card';
-import { Divider, HStack, Icon, VStack } from '@/components/ui/gluestack';
+import { Box, Divider, HStack, Icon, VStack } from '@/components/ui/gluestack';
 import { pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { imageUri } from '@/lib/photos';
 import { useTenant } from '@/lib/session';
+
+import { CartFab } from './cart-fab';
 
 export const METHOD_LABEL = { dine_in: 'Dine-in', pickup: 'Pickup', delivery: 'Delivery' } as const;
 const METHODS = ['any', 'dine_in', 'pickup', 'delivery'] as const;
@@ -40,6 +42,7 @@ export function RestaurantsScreen() {
   const filtered = Boolean(q.trim()) || method !== 'any';
   const noResults = status === 'Exhausted' && !results.length;
   return (
+    <Box className="flex-1">
     <Screen onEndReached={status === 'CanLoadMore' ? () => loadMore(PAGE) : undefined} header={
       <VStack className="w-full max-w-[640px] self-center">
         <Header title={t('Restaurants')} />
@@ -48,17 +51,17 @@ export function RestaurantsScreen() {
       <VStack className="w-full max-w-[640px] self-center gap-4 px-6">
         <VStack className="gap-3">
           <SearchBar placeholder={t('Search restaurants')} value={q} onChangeText={setQ} />
-          <HStack className="flex-wrap gap-2">
+          <ChipRow>
             {METHODS.map((value) => (
               <Chip key={value} label={value === 'any' ? t('All') : value === 'pickup' ? t('Food pickup') : t(METHOD_LABEL[value])}
                 selected={method === value} onPress={() => setMethod(value)} />
             ))}
-          </HStack>
+          </ChipRow>
         </VStack>
 
         {!results.length && !noResults ? <ListSkeleton variant="media" /> : null}
         {noResults ? (
-          <EmptyState Icon={UtensilsCrossed}
+          <EmptyState inset={false} Icon={UtensilsCrossed}
             title={t(filtered ? 'No restaurant matches' : 'No restaurants listed yet.')}
             body={filtered ? t('Try another search or filter.') : undefined}
             action={filtered ? { title: t('Clear filters'), onPress: () => { setQ(''); setSearch(''); setMethod('any'); } } : undefined} />
@@ -69,6 +72,8 @@ export function RestaurantsScreen() {
         ) : null}
       </VStack>
     </Screen>
+    <CartFab />
+    </Box>
   );
 }
 

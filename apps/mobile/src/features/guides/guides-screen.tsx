@@ -37,7 +37,7 @@ export function GuidesScreen() {
         {shown.length ? <InfoNote>{t('Pay your guide in cash on the day of the tour.')}</InfoNote> : null}
         {!shown.length && (status === 'LoadingFirstPage' || status === 'LoadingMore') ? <ListSkeleton /> : null}
         {noResults && !hasFree ? (
-          <EmptyState Icon={UserRound} title={t(needle ? 'Nothing matches' : 'No guides available right now')}
+          <EmptyState inset={false} Icon={UserRound} title={t(needle ? 'Nothing matches' : 'No guides available right now')}
             body={t(needle ? 'Try another word.' : 'Check back later.')}
             action={needle ? { title: t('Clear search'), onPress: () => setQuery('') } : undefined} />
         ) : null}

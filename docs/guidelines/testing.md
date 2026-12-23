@@ -40,7 +40,7 @@ Then the line is B, C, A
 
 ## Staging tests (`e2e/`)
 
-They run against staging (kadao.vercel.app and the dev Convex deployment) with the demo accounts, after each staging deploy (`ci.yml` → `staging-e2e.yml`), every morning at 06:40 Manila time, and by hand from GitHub Actions ("Staging tests" → Run workflow). A failed run keeps its report and traces as the `staging-test-report` artifact. Never point them at production: they book, pay with demo payments and cancel.
+They run against staging (kadao.vercel.app and the dev Convex deployment) with the demo accounts, on every pull request from `sandbox` into `main` (`ci.yml` → `staging-e2e.yml`), every morning at 06:40 Manila time, and by hand from GitHub Actions ("Staging tests" → Run workflow). A failed run keeps its report and traces as the `staging-test-report` artifact. Never point them at production: they book, pay with demo payments and cancel.
 
 - `e2e/api/`: journeys through the backend, the way the apps call it: catalog, private rides (every trip type, booking rules, pay, cancel with refund), QR payments (submit, admin rejects), trips with a driver (tour with overtime, resort pick-up), stays (deposit and refund approval), restaurant pre-orders, guides, and access rules.
 - `e2e/web/`: every page in `apps/web/src/app`, found at run time, so a new page is covered without editing the tests. Each is opened in a browser by its role and must load its data with no error screen, no uncaught error and no redirect.

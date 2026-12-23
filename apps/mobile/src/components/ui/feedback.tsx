@@ -25,7 +25,7 @@ import { Text } from './text';
 
 type Tone = 'info' | 'success' | 'warning' | 'error';
 const TONE_ICON = {
-  info: { Icon: Info, className: 'text-primary' },
+  info: { Icon: Info, className: 'text-on-accent' },
   success: { Icon: CheckCircle2, className: 'text-success' },
   warning: { Icon: AlertTriangle, className: 'text-warning' },
   error: { Icon: XCircle, className: 'text-danger' },

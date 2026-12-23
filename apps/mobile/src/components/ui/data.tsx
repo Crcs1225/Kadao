@@ -34,13 +34,14 @@ export function Avatar({ name, size = 48, photoUrl }: { name: string; size?: num
   );
 }
 
-/** Empty list: icon in a soft circle, title, line of help and an optional action. */
+/** Empty list, in its own card: icon in a soft circle, title, line of help and an optional action. */
 export function EmptyState({
   title,
   body,
   Icon = Inbox,
   action,
   onAction,
+  inset = true,
 }: {
   title: string;
   body?: string;
@@ -48,12 +49,14 @@ export function EmptyState({
   /** A button: its title (with `onAction`), or both together. */
   action?: string | { title: string; onPress: () => void };
   onAction?: () => void;
+  /** Off when the box around it already has the page's side padding. */
+  inset?: boolean;
 }) {
   const button = typeof action === 'string' ? (onAction ? { title: action, onPress: onAction } : null) : action ?? null;
   return (
-    <MotionView entering={enterStep(1)} className="items-center px-8 py-12">
-      <Box className="h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-primary-soft shadow-soft">
-        <GIcon as={Icon} className="h-8 w-8 text-primary" />
+    <MotionView entering={enterStep(1)} className={cn('items-center rounded-card border border-line bg-white px-6 py-10 shadow-soft', inset && 'mx-6')}>
+      <Box className="h-20 w-20 items-center justify-center rounded-full border-4 border-white bg-accent/40 shadow-soft">
+        <GIcon as={Icon} className="h-8 w-8 text-on-accent" />
       </Box>
       <Text weight="bold" className="mt-4 text-center text-base">
         {title}

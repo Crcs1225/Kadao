@@ -1,31 +1,24 @@
+import Constants from 'expo-constants';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { FileText, Handshake, Info, KeyRound, LogOut, Mail, ReceiptText, ShieldCheck, Trash2, UserRoundPen } from 'lucide-react-native';
+import { FileText, Handshake, HelpCircle, KeyRound, LogOut, Mail, Trash2, UserRoundPen } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking } from 'react-native';
+import { Linking } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
-import { Chip, ErrorText, MenuRow, Screen, sky, Text, WaveHeader } from '@/components/ui';
+import { Button, Chip, ConfirmDialog, enterStep, ErrorText, LargeTitleScreen, MenuGroup, MenuRow, MotionView, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 import { useLanguage, useT } from '@/lib/i18n';
-import { openWebPage } from '@/lib/web';
-import { colors } from '@kadao/ui';
+import { colors, diagonal, gradients } from '@kadao/ui';
 
 import { ProfilePhoto } from './profile-photo';
 import { RoleSwitch } from './role-switch';
 
-export function MenuGroup({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Box className="gap-2">
-      <Text weight="bold" accessibilityRole="header" className="mb-1 text-base">{title}</Text>
-      {children}
-    </Box>
-  );
-}
-
-/** The Account page of every role: who is signed in, the role's own groups, then language, help and sign out. */
-export function AccountPage({ name, detail, children, onSignOut, deleteRow = true }: { name: string; detail?: string | null; children?: ReactNode; onSignOut: () => Promise<unknown>; deleteRow?: boolean }) {
+/** The Account page of every role: who is signed in, the role's own groups, then language, help and log out. */
+export function AccountPage({ name, detail, stats, children, onSignOut, deleteRow = true }: { name: string; detail?: string | null; stats?: { label: string; value: string }[]; children?: ReactNode; onSignOut: () => Promise<unknown>; deleteRow?: boolean }) {
   const t = useT();
   const { lang, setLang } = useLanguage();
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,46 +31,61 @@ export function AccountPage({ name, detail, children, onSignOut, deleteRow = tru
       router.replace('/sign-in');
     } catch (e) {
       setError(errorMessage(e));
+      setConfirmLeave(false);
       setLeaving(false);
     }
   }
 
   return (
-    <Screen topColor={sky()[0]}>
-      <WaveHeader boat={false}>
-        <Box className="flex-row items-center gap-4">
-          <ProfilePhoto name={name} />
-          <Box className="flex-1">
-            <Text weight="extrabold" accessibilityRole="header" className="text-2xl text-white" numberOfLines={2}>{name}</Text>
-            {detail ? <Text className="text-sm text-white" numberOfLines={1}>{detail}</Text> : null}
+    <LargeTitleScreen title={t('Account')}>
+      <MotionView entering={enterStep(0)} className="px-6 pt-2">
+        <LinearGradient colors={[...gradients.ride]} start={diagonal.start} end={diagonal.end} style={{ borderRadius: 28, padding: 20 }}>
+          <Box className="flex-row items-center gap-4">
+            <ProfilePhoto name={name} size={64} />
+            <Box className="min-w-0 flex-1">
+              <Text weight="extrabold" numberOfLines={2} className="text-xl leading-6 text-white">{name}</Text>
+              {detail ? <Text numberOfLines={2} className="mt-0.5 text-sm text-white/80">{detail}</Text> : null}
+            </Box>
           </Box>
-        </Box>
-      </WaveHeader>
-      <Box className="gap-6 px-6">
-        <MenuGroup title={t('Me and my work')}>
-          <MenuRow Icon={UserRoundPen} tone="primary" label={t('Edit my name, mobile and contacts')} onPress={() => router.push('/my-details')} />
-          <RoleSwitch />
-          <MenuRow Icon={Handshake} tone="success" label={t('Work with Kadao')} onPress={() => router.push('/request-access')} />
-        </MenuGroup>
+          {stats?.length ? (
+            <Box className="mt-5 flex-row gap-3">
+              {stats.map((stat) => (
+                <Box key={stat.label} className="min-w-0 flex-1 rounded-field bg-white/15 px-4 py-3">
+                  <Text weight="semibold" numberOfLines={1} className="text-xs text-white/80">{stat.label}</Text>
+                  <Text weight="extrabold" numberOfLines={1} adjustsFontSizeToFit className="text-lg text-white">{stat.value}</Text>
+                </Box>
+              ))}
+            </Box>
+          ) : null}
+        </LinearGradient>
+      </MotionView>
+      <Box className="mt-6 gap-6 px-6">
         {children}
+        <RoleSwitch title={t('Switch role')} />
+        <MenuGroup title={t('Settings')}>
+          <MenuRow Icon={UserRoundPen} label={t('My details')} onPress={() => router.push('/my-details')} />
+          <MenuRow Icon={KeyRound} label={t('Change password')} onPress={() => router.push('/change-password')} />
+          <MenuRow Icon={Handshake} label={t('Work with Kadao')} onPress={() => router.push('/request-access')} />
+        </MenuGroup>
         <MenuGroup title={t('Language')}>
-          <Box className="flex-row gap-2">
+          <Box className="flex-row gap-2 px-4 py-3">
             <Chip label="English" selected={lang === 'en'} onPress={() => setLang('en')} />
             <Chip label="Filipino" selected={lang === 'fil'} onPress={() => setLang('fil')} />
           </Box>
         </MenuGroup>
-        <MenuGroup title={t('Help and safety')}>
-          <MenuRow Icon={KeyRound} tone="accent" label={t('Change password')} onPress={() => router.push('/change-password')} />
-          <MenuRow Icon={Mail} tone="primary" label={t('Write to support')} onPress={() => void Linking.openURL('mailto:support@kadao.app').catch(() => setError(t('Write to support@kadao.app.')))} />
-          <MenuRow Icon={Info} tone="primary" label={t('About Kadao')} onPress={() => void openWebPage('/about')} />
-          <MenuRow Icon={ShieldCheck} tone="success" label={t('Privacy policy')} onPress={() => void openWebPage('/privacy')} />
-          <MenuRow Icon={FileText} tone="warning" label={t('Terms of service')} onPress={() => void openWebPage('/terms')} />
-          <MenuRow Icon={ReceiptText} tone="pink" label={t('Refund policy')} onPress={() => void openWebPage('/refunds')} />
-          {deleteRow ? <MenuRow Icon={Trash2} tone="danger" label={t('Delete account')} onPress={() => router.push('/delete-account')} /> : null}
+        <MenuGroup title={t('Privacy and help')}>
+          <MenuRow Icon={FileText} label={t('Legal and privacy')} onPress={() => router.push('/legal')} />
+          <MenuRow Icon={HelpCircle} label={t('Help & Support')} onPress={() => router.push('/account-request')} />
+          <MenuRow Icon={Mail} label={t('Write to support')} hint="support@kadao.app" onPress={() => void Linking.openURL('mailto:support@kadao.app').catch(() => setError(t('Write to support@kadao.app.')))} />
+          {deleteRow ? <MenuRow Icon={Trash2} danger label={t('Delete account')} onPress={() => router.push('/delete-account')} /> : null}
         </MenuGroup>
         <ErrorText>{error ? t(error) : null}</ErrorText>
-        {leaving ? <ActivityIndicator color={colors.danger} /> : <MenuRow Icon={LogOut} tone="danger" label={t('Sign out')} onPress={() => void leave()} />}
+        <Button title={t('Log out')} variant="outline" icon={<LogOut size={18} color={colors.danger} />} textClassName="text-danger" onPress={() => setConfirmLeave(true)} />
+        <Text className="text-center text-xs text-faint">{`Kadao ${Constants.expoConfig?.version ?? ''}`}</Text>
       </Box>
-    </Screen>
+      <ConfirmDialog open={confirmLeave} tone="danger" icon={<LogOut size={24} color={colors.danger} />}
+        title={t('Log out of Kadao?')} message={t('Sign in again any time.')} confirmLabel={t('Log out')}
+        loading={leaving} onConfirm={() => void leave()} onClose={() => setConfirmLeave(false)} />
+    </LargeTitleScreen>
   );
 }

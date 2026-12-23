@@ -32,6 +32,7 @@ const HERO: Record<string, { icon: typeof Search; tone: string; title: string; b
   confirmed: { icon: CheckCircle2, tone: "text-success", title: "Driver confirmed", body: "Your driver picks you up at the time below. Show your ride QR to start." },
   scheduled: { icon: CheckCircle2, tone: "text-success", title: "Ride scheduled", body: "We'll find your driver before your pickup time." },
   accepted: { icon: CheckCircle2, tone: "text-success", title: "Driver assigned", body: "Your driver is on the way. Show your ride QR to start." },
+  arrived: { icon: CheckCircle2, tone: "text-success", title: "Your driver has arrived", body: "Show your ride QR to start." },
   in_progress: { icon: CheckCircle2, tone: "text-primary", title: "On your trip", body: "Enjoy Bolinao! Use SOS if you need help." },
   completed: { icon: CheckCircle2, tone: "text-success", title: "Trip completed", body: "Thanks for riding with Kadao." },
   cancelled: { icon: XCircle, tone: "text-faint", title: "Booking cancelled", body: "Anything you paid went back to how you paid it, or to your Kadao credit if you chose that." },
@@ -58,7 +59,7 @@ export function BookingDetailPage() {
   const key = statusKey(booking);
   // A ride booked ahead: the driver is confirmed first and only on the way near the pickup time.
   const ahead = booking.charter !== null && booking.pickupAt !== null && booking.pickupAt - openedAt > 60 * 60_000;
-  const hero = HERO[key === "offering" && booking.charter ? "booked" : key === "accepted" && ahead ? "confirmed" : key] ?? HERO.offering!;
+  const hero = HERO[key === "offering" && booking.charter ? "booked" : key === "accepted" && booking.arrivedAt !== null ? "arrived" : key === "accepted" && ahead ? "confirmed" : key] ?? HERO.offering!;
   const charterCancel = booking.charterCancel;
   const canCancel = booking.status === "pending_payment" || booking.status === "offering" || charterCancel !== null;
   const onTrip = booking.status === "accepted" || booking.status === "in_progress";
@@ -159,10 +160,10 @@ export function BookingDetailPage() {
             </section>
           ) : null}
 
-          {booking.status === "accepted" && booking.driverLateAt !== null ? <LateDriverCard bookingId={bookingId} lateAt={booking.driverLateAt} /> : null}
+          {booking.status === "accepted" && booking.driverLateAt !== null ? <LateDriverCard bookingId={bookingId} lateAt={booking.driverLateAt} arrived={booking.arrivedAt !== null} /> : null}
 
           <section className={`${card} text-center`}>
-            <p className="text-xs font-bold uppercase tracking-widest text-muted">Trip code · show this to your driver</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-muted">Ride QR · show this to your driver</p>
             <p className="mt-2 font-mono text-4xl font-extrabold tracking-[0.2em] text-primary">{booking.tripCode}</p>
             {(booking.status === "accepted" || booking.status === "in_progress") && booking.driver ? (
               <div className="mt-4 flex flex-col items-center gap-2">

@@ -5,6 +5,8 @@ import { tva, useStyleContext, withStyleContext } from '@gluestack-ui/utils/nati
 import React from 'react';
 import { Text, View } from 'react-native';
 
+import { FONT } from '../../text';
+
 const SCOPE = 'ALERT';
 
 /** Kadao: soft tinted box with a coloured hairline. Icons are passed as children (lucide), not UIIcon. */
@@ -12,7 +14,7 @@ const alertStyle = tva({
   base: 'flex-row items-start gap-3 rounded-input border px-4 py-3',
   variants: {
     action: {
-      info: 'border-primary/20 bg-primary-soft',
+      info: 'border-accent/40 bg-accent/25',
       success: 'border-success/20 bg-success-soft',
       warning: 'border-warning/20 bg-warning-soft',
       error: 'border-danger/20 bg-danger-soft',
@@ -22,10 +24,10 @@ const alertStyle = tva({
 });
 
 const alertTextStyle = tva({
-  base: 'flex-1 font-sans text-sm leading-5',
+  base: 'flex-1 text-sm leading-5',
   parentVariants: {
     action: {
-      info: 'text-primary',
+      info: 'text-on-accent',
       success: 'text-success',
       warning: 'text-warning',
       error: 'text-danger',
@@ -48,7 +50,7 @@ const Alert = React.forwardRef<React.ComponentRef<typeof UIAlert>, IAlertProps>(
 
 type IAlertTextProps = React.ComponentPropsWithoutRef<typeof UIAlert.Text> & VariantProps<typeof alertTextStyle>;
 
-const AlertText = React.forwardRef<React.ComponentRef<typeof UIAlert.Text>, IAlertTextProps>(function AlertText({ className, ...props }, ref) {
+const AlertText = React.forwardRef<React.ComponentRef<typeof UIAlert.Text>, IAlertTextProps>(function AlertText({ className, style, ...props }, ref) {
   const { action } = useStyleContext(SCOPE);
   return (
     <UIAlert.Text
@@ -57,6 +59,7 @@ const AlertText = React.forwardRef<React.ComponentRef<typeof UIAlert.Text>, IAle
         parentVariants: { action },
       })}
       {...props}
+      style={[{ fontFamily: FONT.regular }, style]}
       ref={ref}
     />
   );

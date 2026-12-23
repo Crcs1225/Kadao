@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Clock3, MapPin, Phone, Plus, ShoppingBag, UtensilsCrossed } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, ScrollView, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { Pressable, Box } from '@/components/ui/gluestack';
 import { FadeInDown, LinearTransition, ZoomIn } from 'react-native-reanimated';
 
@@ -28,6 +28,7 @@ import {
   Screen,
   Stepper,
   Text,
+  ChipRow,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { pesoExact } from '@/lib/format';
@@ -145,7 +146,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: (id === 'event') === showEvent }}
                 onPress={() => setTab(id)}
-                className={cn('min-h-11 flex-1 items-center justify-center rounded-full', (id === 'event') === showEvent && 'bg-primary')}>
+                className={cn('min-h-11 flex-1 items-center justify-center rounded-full', (id === 'event') === showEvent ? 'bg-primary' : 'bg-white')}>
                 <Text weight="bold" className={cn('text-sm', (id === 'event') === showEvent ? 'text-white' : 'text-muted')}>
                   {id === 'order' ? t('Order food') : t('Event place')}
                 </Text>
@@ -183,11 +184,11 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
 
         {showEvent || r.menu.length === 0 ? null : (
           <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+            <ChipRow>
               {categories.map((c) => (
                 <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
               ))}
-            </ScrollView>
+            </ChipRow>
             <Box className="flex-row flex-wrap justify-between gap-y-4">
               {shown.map((d, i) => {
                 const n = qty(r._id, d._id);
@@ -209,7 +210,7 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
                         <Text weight="bold" numberOfLines={2} className="text-sm leading-5">
                           {d.name}
                         </Text>
-                        {d.serves ? <Text className="text-[11px] text-muted">{t('good for {n}', { n: d.serves })}</Text> : null}
+                        {d.serves ? <Text className="text-[11px] text-muted">{t('Good for {n}', { n: d.serves })}</Text> : null}
                         <Box className="mt-1 flex-row items-center justify-between">
                           <Text weight="extrabold" className="text-sm text-primary">
                             {pesoExact(d.price)}

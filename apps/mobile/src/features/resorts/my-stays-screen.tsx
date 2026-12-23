@@ -10,7 +10,7 @@ import { Hotel, Star, XCircle } from 'lucide-react-native';
 import { colors } from '@kadao/ui';
 import { Pressable, View } from 'react-native';
 
-import { Badge, Button, Card, ConfirmDialog, EmptyState, Header, Icon, InfoNote, Input, ListSkeleton, Screen, SummaryRow, Text } from '@/components/ui';
+import { IconTile, Badge, Button, Card, ConfirmDialog, EmptyState, Header, Icon, InfoNote, Input, ListSkeleton, Screen, SummaryRow, Text } from '@/components/ui';
 import { ReceiptButton } from '@/features/booking/receipt-button';
 import { ChatButton } from '@/features/chat/chat-button';
 import { errorMessage, pesoExact } from '@/lib/format';
@@ -28,7 +28,7 @@ export function MyStaysScreen() {
       <View className="gap-4 px-6">
         {status === 'LoadingFirstPage' ? <ListSkeleton /> : null}
         {status !== 'LoadingFirstPage' && results.length === 0 ? (
-          <EmptyState
+          <EmptyState inset={false}
             Icon={Hotel}
             title="No stays yet"
             body="Request a room at a resort, hotel or transient. The place confirms, then you pay the deposit here."
@@ -55,13 +55,13 @@ function StayCard({ s, index }: { s: Stay; index: number }) {
   return (
     <Card index={index} className="gap-3">
       <View className="flex-row items-center gap-3">
-        <View className="h-11 w-11 items-center justify-center rounded-input bg-accent">
-          <Icon as={Hotel} size="lg" className="text-ink" />
+        <IconTile Icon={Hotel} tone="pink" />
+        <View className="min-w-0 flex-1 gap-1">
+          <Text weight="bold" className="text-base">
+            {s.resortName}
+          </Text>
+          <Badge label={label} tone={s.status === 'confirmed' ? 'success' : s.status === 'requested' ? 'warning' : 'neutral'} />
         </View>
-        <Text weight="bold" className="flex-1 text-base">
-          {s.resortName}
-        </Text>
-        <Badge label={label} tone={s.status === 'confirmed' ? 'success' : s.status === 'requested' ? 'warning' : 'neutral'} />
       </View>
       <Text className="text-sm text-muted">
         {s.roomName ?? 'General inquiry'}
@@ -94,7 +94,7 @@ function StayCard({ s, index }: { s: Stay; index: number }) {
         : null}
       {s.depositPaid ? <StayRefund stayId={s._id} refund={s.refund} canAsk={s.status === 'confirmed' && !done && s.checkOut >= manilaToday()} /> : null}
       {s.depositPaid ? <ReceiptButton kind="stay" transactionId={s._id} /> : null}
-      {s.status !== 'declined' && s.status !== 'cancelled' ? <ChatButton thread={{ kind: 'stay', id: s._id }} label={`Message ${s.resortName}`} /> : null}
+      {s.status !== 'declined' && s.status !== 'cancelled' ? <ChatButton thread={{ kind: 'stay', id: s._id }} label="Message the place" /> : null}
       {s.canCancel ? (
         <Button
           title={s.status === 'confirmed' ? 'Cancel stay' : 'Withdraw request'}
@@ -183,7 +183,7 @@ function StayRefund({ stayId, refund, canAsk }: { stayId: Id<'resortBookings'>; 
             {error ? <InfoNote tone="error">{error}</InfoNote> : null}
           </View>
         ) : (
-          <Button title="Cancel and ask for a refund" variant="outline" onPress={() => setOpen(true)} />
+          <Button title="Ask for a refund" variant="outline" onPress={() => setOpen(true)} />
         )
       ) : null}
       {confirmation.dialog}

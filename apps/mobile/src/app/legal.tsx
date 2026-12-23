@@ -29,7 +29,7 @@ export default function Route() {
           ))}
         </MenuGroup>
         <MenuGroup title="Contact">
-          <MenuRow Icon={Mail} label="support@kadao.app" onPress={() => {
+          <MenuRow Icon={Mail} label="Write to support" hint="support@kadao.app" onPress={() => {
             setError(null);
             void Linking.openURL('mailto:support@kadao.app').catch(() => setError('No email app found. Write to support@kadao.app.'));
           }} />

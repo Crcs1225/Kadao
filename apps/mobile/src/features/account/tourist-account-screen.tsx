@@ -5,14 +5,14 @@ import { Bell, Download, Heart, Trash2, Wallet } from 'lucide-react-native';
 import { Alert, Share } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
-import { Card, IconTile, Label, MenuRow, Text } from '@/components/ui';
+import { MenuGroup, Card, IconTile, Label, MenuRow, Text } from '@/components/ui';
 import { useSession } from '@/lib/auth';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
 
-import { AccountPage, MenuGroup } from './account-page';
+import { AccountPage } from './account-page';
 
 /** The tourist's account: credit (from cancellations and promos only, no top-up), details, saved places. */
 export function TouristAccountScreen() {

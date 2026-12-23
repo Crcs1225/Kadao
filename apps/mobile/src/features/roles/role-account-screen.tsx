@@ -54,10 +54,10 @@ export function RoleAccountScreen({ extra, webPath, beforeSignOut, onDuty, signO
             <Box className="flex-row items-center gap-4">
               <Avatar name={profile?.name ?? '?'} photoUrl={details?.photoUrl} size={60} />
               <Box className="min-w-0 flex-1">
-                <Text weight="extrabold" numberOfLines={1} className="text-xl text-white">
+                <Text weight="extrabold" numberOfLines={2} className="text-lg leading-6 text-white">
                   {profile?.name}
                 </Text>
-                <Text className="text-sm text-white/80">{`${ROLE_LABEL[profile?.activeRole ?? ''] ?? ''} · @${profile?.username ?? ''}`}</Text>
+                <Text className="text-sm text-white/80">{ROLE_LABEL[profile?.activeRole ?? ''] ?? ''}</Text>
               </Box>
             </Box>
           </LinearGradient>

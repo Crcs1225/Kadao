@@ -112,7 +112,7 @@ export function StayBookingForm({ resortId, room, selection, onDatesChange, prom
           <Button type="button" size="lg" className="w-full" disabled={!quote?.available || quote.promotionUnavailable || busy ||
             !Number.isInteger(Number(guests)) || Number(guests) < 1 || Number(guests) > room.capacity}
             onClick={() => void submit()}>{busy ? "Sending..." : "Request this room"}</Button>}
-      <p className="text-xs text-muted">The property confirms availability and arranges payment directly with you.</p>
+      <p className="text-xs text-muted">Nothing to pay yet. When the property confirms, you pay the deposit and Kadao&apos;s fee online, and the rest at check-in.</p>
     </section>
   );
 }

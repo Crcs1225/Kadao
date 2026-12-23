@@ -3,6 +3,7 @@ import { Dimensions, Keyboard, Platform, TextInput, View, type KeyboardEvent, Sc
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { keyboardSpace } from '@/lib/keyboard-space';
+import { hasPhoneButtons } from '@/lib/nav-space';
 
 import { Box } from './gluestack';
 
@@ -10,11 +11,14 @@ export type ScrollRef = ComponentRef<typeof ScrollView>;
 
 const KeyboardOpen = createContext(false);
 
+/** Clear space between a footer's button and the phone's own Back, Home and Recents buttons. */
+const ABOVE_BUTTONS = 12;
+
 /** The row pinned under a page: clear of the phone's own buttons, and close to the keyboard while typing. */
 export function PageFooter({ children, className = 'border-t border-line bg-white px-6 pt-4', min = 16 }: { children: ReactNode; className?: string; min?: number }) {
   const { bottom } = useSafeAreaInsets();
   const typing = useContext(KeyboardOpen);
-  return <Box className={className} style={{ paddingBottom: typing ? 12 : Math.max(bottom, min) }}>{children}</Box>;
+  return <Box className={className} style={{ paddingBottom: typing ? 12 : hasPhoneButtons(bottom) ? bottom + ABOVE_BUTTONS : Math.max(bottom, min) }}>{children}</Box>;
 }
 
 /** A field scrolled this far above the keyboard, so its label's next line or error still shows. */

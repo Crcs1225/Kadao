@@ -1,6 +1,6 @@
 # Staging tests (e2e/): whole journeys through the staging backend as each role, and every page of
-# the web app opened in a browser by the account that uses it. Runs after each staging deploy (from
-# ci.yml), every morning, and by hand (Actions → Staging tests → Run workflow). Never against production.
+# the web app opened in a browser by the account that uses it. Runs on a pull request from sandbox into
+# main (from ci.yml), every morning, and by hand (Actions → Staging tests → Run workflow). Never against production.
 name: Staging tests
 
 on:

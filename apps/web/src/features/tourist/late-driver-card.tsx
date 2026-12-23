@@ -20,7 +20,7 @@ const timeLabel = (at: number) => new Date(at).toLocaleTimeString("en-PH", { tim
  * tourist sees until when to wait; after it, they choose: another driver (the fee stays paid) or cancel
  * (the fee goes back to how it was paid). Nothing happens on its own: the driver may be just around the corner.
  */
-export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<"bookings">; lateAt: number }) {
+export function LateDriverCard({ bookingId, lateAt, arrived }: { bookingId: Id<"bookings">; lateAt: number; /** The driver says they are there: no hint about waiting, but the choice stays once it is late, in case they are not. */ arrived: boolean }) {
   const now = useNow(10_000);
   const giveUp = useMutation(api.bookings.giveUpOnDriver);
   const confirm = useConfirm();
@@ -29,6 +29,7 @@ export function LateDriverCard({ bookingId, lateAt }: { bookingId: Id<"bookings"
   const [done, setDone] = useState<string | null>(null);
 
   if (now < lateAt) {
+    if (arrived) return null;
     return <p className="flex items-center gap-2 text-sm text-muted"><Clock size={16} aria-hidden /> Driver not here by {timeLabel(lateAt)}? You can then ask for another driver.</p>;
   }
 

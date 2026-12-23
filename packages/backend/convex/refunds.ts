@@ -117,9 +117,9 @@ export const request = idempotentMutation("refunds.request", {
 });
 
 const LEDGER_LABEL = {
-  credit_cancellation: "Refund to credit (cancelled booking)",
+  credit_cancellation: "Cancelled booking",
   credit_promo: "Promo credit",
-  debit_checkout: "Used to pay a booking fee",
+  debit_checkout: "Booking payment",
   debit_cash_refund: "Cashed out",
 } as const;
 

@@ -7,8 +7,8 @@ import { UserRoundPen } from 'lucide-react-native';
 import { useState } from 'react';
 import { Box } from '@/components/ui/gluestack';
 
-import { Badge, Button, CalendarLegend, Card, EmptyState, ErrorText, Input, Label, Loading, MenuRow, MonthCalendar, Screen, TabHeader, Text, TextButton } from '@/components/ui';
-import { AccountPage, MenuGroup } from '@/features/account/account-page';
+import { MenuGroup, Badge, Button, CalendarLegend, Card, EmptyState, ErrorText, Input, Label, Loading, MenuRow, MonthCalendar, Screen, TabHeader, Text, TextButton } from '@/components/ui';
+import { AccountPage } from '@/features/account/account-page';
 import { VerificationChecklist } from '@/features/account/verification-checklist';
 import { PartnerTrafficCard, TrustedStatusCard } from '@/features/trust/partner-cards';
 import { useSession } from '@/lib/auth';
@@ -160,7 +160,7 @@ export function GuideCalendarScreen() {
       <Box className="gap-4 px-6">
         <Text className="text-sm text-muted">Tap a day to open or close it. Tourists can only request open days; booked days stay booked.</Text>
         <ErrorText>{error}</ErrorText>
-        {d === undefined ? <Loading /> : d === null ? <EmptyState title="Finish your guide sign-up first" body="Add your profile on the Kadao website." /> : (
+        {d === undefined ? <Loading /> : d === null ? <EmptyState inset={false} Icon={UserRoundPen} title="Finish your guide sign-up first" body="Add your profile on the Kadao website." /> : (
           <Card className="gap-4">
             <MonthCalendar
               min={d.calendar[0]!.date}
@@ -182,14 +182,16 @@ export function GuideCalendarScreen() {
 export function GuideAccountScreen() {
   const profile = useProfile();
   const { signOut } = useSession();
+  const d = useQuery(api.guides.dashboard, { onDate: manilaToday() });
   return (
-    <AccountPage name={profile?.name ?? ''} detail="Local guide" onSignOut={() => forgetThisPhone().then(signOut)}>
+    <AccountPage name={profile?.name ?? ''} detail="Local guide" onSignOut={() => forgetThisPhone().then(signOut)}
+      stats={d ? [{ label: 'Your rating', value: d.ratingCount ? `${d.rating.toFixed(1)} ★ (${d.ratingCount})` : 'None yet' }, { label: 'This month', value: peso(d.monthEarnings) }] : undefined}>
+      <MenuGroup title="Guide profile">
+        <MenuRow Icon={UserRoundPen} tone="accent" label="Profile and rates" hint="Opens the Kadao website" onPress={() => void openWebPage('/guide')} />
+      </MenuGroup>
       <VerificationChecklist />
       <TrustedStatusCard />
       <PartnerTrafficCard />
-      <MenuGroup title="Guide profile">
-        <MenuRow Icon={UserRoundPen} tone="accent" label="Profile, rates and certificate (website)" onPress={() => void openWebPage('/guide')} />
-      </MenuGroup>
     </AccountPage>
   );
 }
