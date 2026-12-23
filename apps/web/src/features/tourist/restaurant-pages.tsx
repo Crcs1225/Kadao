@@ -298,7 +298,7 @@ function OrderPanel({ r }: { r: RestaurantDetail }) {
       <div className="rounded-2xl bg-cream p-4 text-sm">
         {lines.length === 0 ? <p className="text-muted">Add dishes from the menu.</p> : (
           <ul className="space-y-1">
-            {lines.map((l) => <li key={l.dish._id} className="flex justify-between gap-3"><span className="min-w-0">{l.qty} × {l.dish.name}</span><span className="tabular-nums">{pesoExact(l.dish.price * l.qty)}</span></li>)}
+            {lines.map((l) => <li key={l.dish._id} className="flex justify-between gap-3"><span className="min-w-0 break-words">{l.qty} × {l.dish.name}</span><span className="tabular-nums">{pesoExact(l.dish.price * l.qty)}</span></li>)}
             <li className="flex justify-between gap-3 border-t border-line pt-2 font-bold"><span>Order total</span><span className="tabular-nums">{pesoExact(itemsTotal)}</span></li>
             {deliveryFee ? <li className="flex justify-between gap-3"><span>Delivery fee (restaurant)</span><span className="tabular-nums">{pesoExact(deliveryFee)}</span></li> : null}
           </ul>
@@ -416,7 +416,7 @@ export function OrderLines({ o }: { o: Pick<Order, "items" | "quote" | "note"> }
   return (
     <div className="rounded-2xl bg-white p-4 text-sm">
       <ul className="space-y-1">
-        {o.items.map((i) => <li key={i.name} className="flex justify-between gap-3"><span>{i.qty} × {i.name}</span><span className="tabular-nums">{pesoExact(i.price * i.qty)}</span></li>)}
+        {o.items.map((i, index) => <li key={index} className="flex justify-between gap-3"><span className="min-w-0 break-words">{i.qty} × {i.name}</span><span className="tabular-nums">{pesoExact(i.price * i.qty)}</span></li>)}
         <li className="flex justify-between gap-3 border-t border-line pt-2"><span>Order total</span><span className="tabular-nums">{pesoExact(o.quote.itemsTotal)}</span></li>
         {o.quote.deliveryFee ? <li className="flex justify-between gap-3 text-muted"><span>Delivery fee (restaurant)</span><span className="tabular-nums">{pesoExact(o.quote.deliveryFee)}</span></li> : null}
         <li className="flex justify-between gap-3 text-muted"><span>Kadao booking fee</span><span className="tabular-nums">{pesoExact(o.quote.bookingFee)}</span></li>

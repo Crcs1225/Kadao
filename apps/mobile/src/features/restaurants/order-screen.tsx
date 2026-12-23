@@ -130,12 +130,11 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
           <MotionView entering={enterStep(0)}>
             <GlassCard className="rounded-card-lg">
               <Box className="gap-2 bg-pink/40 p-5">
-                <Box className="flex-row items-center justify-between gap-2">
-                  <Text weight="extrabold" className="flex-1 text-xl">
-                    {o.restaurant.name}
-                  </Text>
+                {/* Over the name: beside it, a long name had half the width. */}
+                <Box className="flex-row">
                   <Badge label={STATUS[o.status] ?? o.status} tone={ended ? 'danger' : o.status === 'served' ? 'success' : 'primary'} />
                 </Box>
+                <Text weight="extrabold" className="text-xl">{o.restaurant.name}</Text>
                 <Text className="text-sm text-muted">{`${METHOD_LABEL[o.fulfillment]} · ${dayText(o.date)} at ${clockLabel(o.time)}${o.fulfillment === 'dine_in' ? ` · ${o.pax} pax` : ''}`}</Text>
                 {o.deliveryAddress ? <Text className="text-sm text-muted">{`Deliver to ${o.deliveryAddress}`}</Text> : null}
               </Box>
@@ -168,8 +167,8 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
 
         <SectionCard title="Your order" index={2}>
           <Box className="gap-1">
-            {o.items.map((i) => (
-              <SummaryRow key={i.name} label={`${i.qty} × ${i.name}`} value={pesoExact(i.price * i.qty)} />
+            {o.items.map((i, index) => (
+              <SummaryRow key={index} label={`${i.qty} × ${i.name}`} value={pesoExact(i.price * i.qty)} />
             ))}
             {o.quote.deliveryFee ? <SummaryRow label="Delivery fee" value={pesoExact(o.quote.deliveryFee)} /> : null}
             <SummaryRow label="Kadao booking fee" value={pesoExact(o.quote.bookingFee)} />

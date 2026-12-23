@@ -207,7 +207,8 @@ export function RestaurantScreen({ restaurantId }: { restaurantId: string }) {
                         </Box>
                       )}
                       <Box className="gap-1 p-3">
-                        <Text weight="bold" numberOfLines={2} className="text-sm leading-5">
+                        {/* The whole name: the menu and the cart are where a guest checks what they order. */}
+                        <Text weight="bold" className="text-sm leading-5">
                           {d.name}
                         </Text>
                         {d.serves ? <Text className="text-[11px] text-muted">{t('Good for {n}', { n: d.serves })}</Text> : null}

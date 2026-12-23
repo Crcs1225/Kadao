@@ -66,7 +66,7 @@ export function RestaurantMenu({ r }: { r: RestaurantDetail }) {
                 <DishPhoto url={i.photoUrl} name={i.name} />
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-bold text-ink">{i.name}</h3>
+                    <h3 className="min-w-0 break-words font-bold text-ink">{i.name}</h3>
                     <span className="flex shrink-0 items-center gap-2"><p className="font-bold tabular-nums text-ink">{pesoExact(i.price)}</p><HeartButton kind="dish" targetId={i._id} name={i.name} className="size-9" /></span>
                   </div>
                   {i.description ? <p className="text-sm text-muted">{i.description}</p> : null}
