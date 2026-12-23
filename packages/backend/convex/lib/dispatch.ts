@@ -209,6 +209,10 @@ export async function offerNext(
         acceptedByDispatcherId: null,
       });
       await ctx.scheduler.runAfter(config.queue.acceptWindowSeconds * 1000, internal.dispatch.expireOffer, { offerId });
+      // An open app shows the offer by itself; a closed one needs the phone alert.
+      const profileId = (await ctx.db.get("drivers", driverId))?.profileId;
+      const phone = profileId && (await ctx.db.query("pushTokens").withIndex("by_profileId", (q) => q.eq("profileId", profileId)).first());
+      if (phone) await ctx.scheduler.runAfter(0, internal.push.sendOffer, { offerId });
       return;
     }
     // Someone in line hasn't been offered yet but is busy right now: wait for them to free up.
