@@ -15,9 +15,9 @@ export function qrPath(text: string): { path: string; size: number } {
   return { path, size: n + 8 };
 }
 
-/** The passenger's trip code as a QR the driver scans to start the trip. */
-export function TripQr({ code, size = 168 }: { code: string; size?: number }) {
-  const qr = useMemo(() => qrPath(tripQrText(code)), [code]);
+/** The passenger's trip QR (code and hidden secret) the driver scans to start and to end the ride. */
+export function TripQr({ code, secret, size = 168 }: { code: string; secret: string | null; size?: number }) {
+  const qr = useMemo(() => qrPath(tripQrText(code, secret)), [code, secret]);
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${qr.size} ${qr.size}`} accessibilityLabel={`Trip QR for ${code}`}>
       <Rect width={qr.size} height={qr.size} fill="#ffffff" />

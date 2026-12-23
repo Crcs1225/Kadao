@@ -7,8 +7,8 @@ import { UserRoundPen } from 'lucide-react-native';
 import { useState } from 'react';
 import { Box } from '@/components/ui/gluestack';
 
-import { Badge, Button, CalendarLegend, Card, EmptyState, ErrorText, Input, Label, Loading, MenuRow, MonthCalendar, Screen, TabHeader, Text, TextButton } from '@/components/ui';
-import { AccountPage, MenuGroup } from '@/features/account/account-page';
+import { MenuGroup, Badge, Button, CalendarLegend, Card, EmptyState, ErrorText, Input, Label, Loading, MenuRow, MonthCalendar, Screen, TabHeader, Text, TextButton } from '@/components/ui';
+import { AccountPage } from '@/features/account/account-page';
 import { VerificationChecklist } from '@/features/account/verification-checklist';
 import { PartnerTrafficCard, TrustedStatusCard } from '@/features/trust/partner-cards';
 import { useSession } from '@/lib/auth';
@@ -18,6 +18,8 @@ import { useProfile } from '@/lib/session';
 import { clockLabel, manilaToday, whenLabel } from '@/lib/time';
 import { openWebPage } from '@/lib/web';
 import { useSubmit } from '@kadao/ui/use-submit';
+import { CheckInScanButton } from '@/features/check-in/check-in-scan-button';
+import { needsCheckInScan } from '@kadao/core';
 
 type Request = { kind: 'hourly'; hours: number; photoAddOn: boolean } | { kind: 'fullDay' };
 const requestLabel = (r: Request) => (r.kind === 'fullDay' ? 'Full day' : `${r.hours} hour${r.hours === 1 ? '' : 's'}${r.photoAddOn ? ' + photos' : ''}`);
@@ -75,6 +77,8 @@ export function GuideHomeScreen() {
 
             <ErrorText>{error}</ErrorText>
 
+            <CheckInScanButton label="Scan to start a tour" />
+
             <Card className="gap-3">
               <Label>Requests</Label>
               {d.requests.length === 0 ? <Text className="text-sm text-muted">No requests right now.</Text> : d.requests.map((r) => (
@@ -115,12 +119,16 @@ export function GuideHomeScreen() {
                       <TextButton title="Keep the tour" tone="muted" onPress={() => setCancelling(null)} />
                     </Box>
                   ) : <TextButton title="I can't make this tour" tone="muted" onPress={() => { setReason(''); setCancelling(r._id); }} />) : null}
-                  <Button title="Tour done, cash received" variant="outline" loading={busy === `done-${r._id}`}
+                  {needsCheckInScan(r.date) && !(r.checkedInAt !== null && r.date < today) ? (
+                    <Text weight="semibold" className={r.checkedInAt !== null ? 'text-sm text-success' : 'text-sm text-primary'}>
+                      {r.checkedInAt !== null ? 'Started · scan the QR again at the end' : 'Scan the QR to start the tour'}
+                    </Text>
+                  ) : <Button title="Tour done, cash received" variant="outline" loading={busy === `done-${r._id}`}
                     onPress={() => money.confirm({
                       title: 'Confirm cash received',
                       message: `Confirm you received ${peso(r.quote.total)} in cash from the guest before completing this tour.`,
                       confirmLabel: 'Complete tour',
-                    }, () => { void run(`done-${r._id}`, () => complete({ guideBookingId: r._id as Id<'guideBookings'> })); })} />
+                    }, () => { void run(`done-${r._id}`, () => complete({ guideBookingId: r._id as Id<'guideBookings'> })); })} />}
                 </Box>
               ))}
             </Card>
@@ -152,7 +160,7 @@ export function GuideCalendarScreen() {
       <Box className="gap-4 px-6">
         <Text className="text-sm text-muted">Tap a day to open or close it. Tourists can only request open days; booked days stay booked.</Text>
         <ErrorText>{error}</ErrorText>
-        {d === undefined ? <Loading /> : d === null ? <EmptyState title="Finish your guide sign-up first" body="Add your profile on the Kadao website." /> : (
+        {d === undefined ? <Loading /> : d === null ? <EmptyState inset={false} Icon={UserRoundPen} title="Finish your guide sign-up first" body="Add your profile on the Kadao website." /> : (
           <Card className="gap-4">
             <MonthCalendar
               min={d.calendar[0]!.date}
@@ -174,14 +182,16 @@ export function GuideCalendarScreen() {
 export function GuideAccountScreen() {
   const profile = useProfile();
   const { signOut } = useSession();
+  const d = useQuery(api.guides.dashboard, { onDate: manilaToday() });
   return (
-    <AccountPage name={profile?.name ?? ''} detail="Local guide" onSignOut={() => forgetThisPhone().then(signOut)}>
+    <AccountPage name={profile?.name ?? ''} detail="Local guide" onSignOut={() => forgetThisPhone().then(signOut)}
+      stats={d ? [{ label: 'Your rating', value: d.ratingCount ? `${d.rating.toFixed(1)} ★ (${d.ratingCount})` : 'None yet' }, { label: 'This month', value: peso(d.monthEarnings) }] : undefined}>
+      <MenuGroup title="Guide profile">
+        <MenuRow Icon={UserRoundPen} tone="accent" label="Profile and rates" hint="Opens the Kadao website" onPress={() => void openWebPage('/guide')} />
+      </MenuGroup>
       <VerificationChecklist />
       <TrustedStatusCard />
       <PartnerTrafficCard />
-      <MenuGroup title="Guide profile">
-        <MenuRow Icon={UserRoundPen} tone="accent" label="Profile, rates and certificate (website)" onPress={() => void openWebPage('/guide')} />
-      </MenuGroup>
     </AccountPage>
   );
 }

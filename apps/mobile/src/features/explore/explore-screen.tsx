@@ -9,7 +9,7 @@ import { ScrollView, type TextInput } from 'react-native';
 
 import { Avatar, Badge, Chip, EmptyState, Loading, PageTitle, PhotoCard, PlaceRow, RatingPill, Screen, SearchBar, SectionHeader, Text, type Tone } from '@/components/ui';
 import { Box, Pressable } from '@/components/ui/gluestack';
-import { CartButton } from '@/features/restaurants/cart-button';
+import { CartFab } from '@/features/restaurants/cart-fab';
 import { StayPlaceholder } from '@/features/resorts/stay-placeholder';
 import { TIER_BADGE } from '@/features/resorts/tier-badge';
 import { TownDistance } from '@/features/resorts/town-distance';
@@ -133,17 +133,17 @@ export function ExploreScreen() {
   };
 
   return (
+    <Box className="flex-1">
     <Screen
       scroll={!map}
       header={
         <Box>
-          <PageTitle title={t('Explore')} right={<Box className="flex-row gap-2"><CartButton hideWhenEmpty /><SafetyButton /></Box>} />
+          <PageTitle title={t('Explore')} right={<SafetyButton />} />
           <Box className="flex-row items-center gap-2 px-6 pt-3">
-            <Box className="flex-1"><SearchBar ref={input} placeholder={t('Search beaches, stays, food…')} value={q} onChangeText={setQ} onSubmit={() => rememberSearch(q)} /></Box>
+            <Box className="flex-1"><SearchBar ref={input} placeholder={t('Search places')} value={q} onChangeText={setQ} onSubmit={() => rememberSearch(q)} /></Box>
             <Pressable accessibilityRole="button" accessibilityLabel={map ? t('Show photos') : t('Show map')} onPress={toggleMap}
-              className="min-h-14 min-w-14 items-center justify-center rounded-3xl bg-white px-2 shadow-soft active:opacity-80">
-              {map ? <LayoutGrid size={20} color={colors.primary} /> : <MapIcon size={20} color={colors.primary} />}
-              <Text weight="bold" className="text-[11px] text-primary">{map ? t('Photos') : t('Map')}</Text>
+              className="h-14 w-14 items-center justify-center rounded-full bg-white shadow-soft active:opacity-80">
+              {map ? <LayoutGrid size={22} color={colors.primary} /> : <MapIcon size={22} color={colors.primary} />}
             </Pressable>
           </Box>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerClassName="gap-2 px-6 py-4">
@@ -182,6 +182,8 @@ export function ExploreScreen() {
       </Box>
       </>}
     </Screen>
+    {map ? null : <CartFab />}
+    </Box>
   );
 }
 

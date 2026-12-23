@@ -42,6 +42,7 @@ import { clockLabel } from '@/lib/time';
 import { OrderClaim } from './order-claim';
 import { OrderProgressArt } from './order-progress-art';
 import { METHOD_LABEL } from './restaurants-screen';
+import { CheckInPassButton } from '@/features/check-in/check-in-pass';
 
 const STATUS: Record<string, string> = {
   pending_payment: 'Waiting for payment',
@@ -90,8 +91,8 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
 
   const phaseIndex = o.phases.indexOf(o.status);
   const ended = ['declined', 'expired', 'cancelled', 'no_show'].includes(o.status);
-  // Just paid and waiting for the kitchen: celebrate.
-  const justPaid = !!o.payment && (o.status === 'requested' || o.status === 'confirmed');
+  // Just paid and waiting for the restaurant's answer: celebrate. Once it accepts, the tracker tells the news.
+  const justPaid = !!o.payment && o.status === 'requested';
   const payButton = o.status === 'pending_payment' && mode !== 'qr';
 
   return (
@@ -129,12 +130,11 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
           <MotionView entering={enterStep(0)}>
             <GlassCard className="rounded-card-lg">
               <Box className="gap-2 bg-pink/40 p-5">
-                <Box className="flex-row items-center justify-between gap-2">
-                  <Text weight="extrabold" className="flex-1 text-xl">
-                    {o.restaurant.name}
-                  </Text>
+                {/* Over the name: beside it, a long name had half the width. */}
+                <Box className="flex-row">
                   <Badge label={STATUS[o.status] ?? o.status} tone={ended ? 'danger' : o.status === 'served' ? 'success' : 'primary'} />
                 </Box>
+                <Text weight="extrabold" className="text-xl">{o.restaurant.name}</Text>
                 <Text className="text-sm text-muted">{`${METHOD_LABEL[o.fulfillment]} · ${dayText(o.date)} at ${clockLabel(o.time)}${o.fulfillment === 'dine_in' ? ` · ${o.pax} pax` : ''}`}</Text>
                 {o.deliveryAddress ? <Text className="text-sm text-muted">{`Deliver to ${o.deliveryAddress}`}</Text> : null}
               </Box>
@@ -167,8 +167,8 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
 
         <SectionCard title="Your order" index={2}>
           <Box className="gap-1">
-            {o.items.map((i) => (
-              <SummaryRow key={i.name} label={`${i.qty} × ${i.name}`} value={pesoExact(i.price * i.qty)} />
+            {o.items.map((i, index) => (
+              <SummaryRow key={index} label={`${i.qty} × ${i.name}`} value={pesoExact(i.price * i.qty)} />
             ))}
             {o.quote.deliveryFee ? <SummaryRow label="Delivery fee" value={pesoExact(o.quote.deliveryFee)} /> : null}
             <SummaryRow label="Kadao booking fee" value={pesoExact(o.quote.bookingFee)} />
@@ -180,6 +180,7 @@ export function OrderScreen({ orderId }: { orderId: Id<'restaurantOrders'> }) {
           ) : null}
         </SectionCard>
 
+        {['requested', 'confirmed', 'preparing', 'cooking', 'ready'].includes(o.status) && o.fulfillment !== 'delivery' ? <CheckInPassButton kind="food" bookingId={orderId} /> : null}
         {o.payment ? <ReceiptButton kind="order" transactionId={orderId} /> : null}
         {o.status !== 'pending_payment' ? <ChatButton thread={{ kind: 'order', id: orderId }} label="Message the restaurant" /> : null}
         {!payButton && error ? <InfoNote tone="error">{error}</InfoNote> : null}

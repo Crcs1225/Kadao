@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Check, ChevronLeft, type LucideIcon } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
-import { type ViewStyle } from 'react-native';
+import { Platform, type ViewStyle } from 'react-native';
 import Animated, { interpolate, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -31,6 +31,9 @@ import { KeyboardPage, PageFooter, type ScrollRef } from './keyboard-page';
 import { PhoneButtonsSpace } from './phone-buttons';
 import { Text } from './text';
 
+/** Android draws no blur here, so what is behind would read through the text: use a nearly solid fill there. */
+const LIGHT_GLASS = Platform.OS === 'android' ? 'bg-white/90' : 'bg-white/60';
+
 /**
  * Frosted glass container: blurred backdrop, milky white fill and a bright hairline.
  * Use it over photos and gradients (hero panels, floating buttons), or on cream for a light highlight.
@@ -52,7 +55,7 @@ export function GlassCard({
   return (
     <Box className={cn('overflow-hidden rounded-card border', tone === 'light' ? 'border-white/70' : 'border-white/30', className)} style={style}>
       <BlurView intensity={intensity} tint="light" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
-      <Box className={cn('absolute inset-0', tone === 'light' ? 'bg-white/60' : 'bg-white/15')} />
+      <Box className={cn('absolute inset-0', tone === 'light' ? LIGHT_GLASS : 'bg-white/15')} />
       {children}
     </Box>
   );
@@ -78,7 +81,7 @@ export function GlassBackButton({ onPress }: { onPress?: () => void }) {
       <GlassCard intensity={30} className="h-11 w-11 items-center justify-center rounded-full">
         {/* Positioned, so on the web it paints above the glass layers (absolute siblings). */}
         <Box className="relative">
-          <Icon as={ChevronLeft} size="xl" className="text-ink" />
+          <Icon as={ChevronLeft} size="xl" className="text-on-accent" />
         </Box>
       </GlassCard>
     </Pressable>
@@ -100,6 +103,9 @@ type HeroProps = {
 };
 
 const COVER = 260;
+
+/** Top bar of LargeTitleScreen: puts the back button where Header puts it. */
+const BAR = 60;
 
 /**
  * Detail page header: full-width cover photo (or a gradient with a big icon when there is no photo),
@@ -174,7 +180,7 @@ export function DetailHero({
 
 /**
  * Business-profile page (stays, restaurants, tours, guides): the cover drifts in parallax and stretches when pulled,
- * then condenses into a frosted bar with the name as you scroll. `tabs` sit right under the title panel.
+ * then condenses into a white bar with the name as you scroll. `tabs` sit right under the title panel.
  * `wrapHero` lets the caller wrap the cover (e.g. in a PhotoViewer so tapping it opens the gallery).
  */
 export function DetailScreen({
@@ -217,14 +223,14 @@ export function DetailScreen({
         accessibilityElementsHidden={!barShown}
         importantForAccessibility={barShown ? 'auto' : 'no-hide-descendants'}
         style={[{ position: 'absolute', top: 0, left: 0, right: 0 }, barStyle]}>
-        <GlassCard intensity={60} className="rounded-none border-0 border-b border-line">
+        <Box className="border-b border-line bg-white">
           <Box className="flex-row items-center gap-3 px-6 pb-3" style={{ paddingTop: insets.top + 8 }}>
             <GlassBackButton onPress={hero.onBack} />
             <Text weight="extrabold" accessibilityRole="header" numberOfLines={2} className="min-w-0 flex-1 text-xl leading-6">
               {hero.title}
             </Text>
           </Box>
-        </GlassCard>
+        </Box>
       </Animated.View>
 
       {footer ? (
@@ -239,7 +245,7 @@ const SECTION_TONE = {
   success: { box: 'bg-success-soft', icon: 'text-success' },
   warning: { box: 'bg-warning-soft', icon: 'text-warning' },
   danger: { box: 'bg-danger-soft', icon: 'text-danger' },
-  accent: { box: 'bg-accent', icon: 'text-ink' },
+  accent: { box: 'bg-accent/40', icon: 'text-on-accent' },
   pink: { box: 'bg-pink', icon: 'text-ink' },
 } as const;
 
@@ -249,7 +255,7 @@ export function SectionCard({
   title,
   hint,
   right,
-  tone = 'primary',
+  tone = 'accent',
   index,
   className,
   children,
@@ -276,7 +282,7 @@ export function SectionCard({
           {title}
         </Text>
         {hint ? <Text className="text-xs text-faint">{hint}</Text> : null}
-        {right}
+        {right ? <Box className="shrink-0">{right}</Box> : null}
       </Box>
       {children}
     </Card>
@@ -308,7 +314,7 @@ export function OptionRow({
       accessibilityRole="radio"
       accessibilityState={{ checked: selected, disabled }}
       className={cn(
-        'min-h-16 flex-row items-center gap-4 rounded-field border px-4 py-3 data-[active=true]:scale-[0.99]',
+        'min-h-16 flex-row items-center gap-3 rounded-field border px-4 py-3 data-[active=true]:scale-[0.99]',
         selected ? 'border-primary bg-primary-soft' : 'border-line bg-white',
         disabled && 'opacity-50',
       )}>
@@ -399,7 +405,7 @@ export function LoadingState({ label = 'Loading…' }: { label?: string }) {
 }
 
 /**
- * iOS-style page: a large title that fades into a frosted header bar as you scroll (settings/notifications pattern).
+ * iOS-style page: a large title that fades into a white header bar as you scroll (settings/notifications pattern).
  * `right` sits beside the large title; `sticky` (e.g. tabs) pins under the bar.
  */
 export function LargeTitleScreen({
@@ -423,6 +429,8 @@ export function LargeTitleScreen({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  // Without buttons in the top bar a full bar is only an empty band above the title.
+  const bar = back || barRight ? BAR : 44;
   const scrollView = useRef<ScrollRef>(null);
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
@@ -442,8 +450,8 @@ export function LargeTitleScreen({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         stickyHeaderIndices={sticky ? [1] : undefined}
-        style={{ marginTop: insets.top + 44 }}
-        contentContainerStyle={{ paddingTop: 8, paddingBottom: 32 }}
+        style={{ marginTop: insets.top + bar }}
+        contentContainerStyle={{ paddingTop: back || barRight ? 8 : 0, paddingBottom: 32 }}
         onMomentumScrollEnd={(e) => {
           const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
           if (onEndReached && layoutMeasurement.height + contentOffset.y >= contentSize.height - 600) onEndReached();
@@ -459,18 +467,24 @@ export function LargeTitleScreen({
             {right}
           </Box>
         </Animated.View>
-        {sticky ? <Box className="bg-cream px-6 py-3">{sticky}</Box> : null}
+        {sticky ? (
+          <Box>
+            {/* White like the bar above it once the page scrolls under it. */}
+            <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, barStyle]}>
+              <Box className="flex-1 border-b border-line bg-white" />
+            </Animated.View>
+            <Box className="px-6 py-3">{sticky}</Box>
+          </Box>
+        ) : null}
         {children}
       </Animated.ScrollView>
       <PhoneButtonsSpace />
 
       <Box pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, barStyle]}>
-          <GlassCard intensity={60} className="flex-1 rounded-none border-0 border-b border-line">
-            <Box />
-          </GlassCard>
+          <Box className="flex-1 border-b border-line bg-white" />
         </Animated.View>
-        <Box className="h-11 flex-row items-center px-4" style={{ marginTop: insets.top }}>
+        <Box className="flex-row items-center px-6" style={{ marginTop: insets.top, height: bar }}>
           {back ? <GlassBackButton /> : <Box className="w-11" />}
           <Animated.View style={[{ flex: 1, alignItems: 'center' }, barStyle]}>
             <Text weight="bold" className="text-[17px]">

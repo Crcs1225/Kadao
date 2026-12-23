@@ -41,7 +41,7 @@ import { SafetyButton } from '@/features/safety/safety-button';
 import { RecommendedByKadao } from '@/features/trust/recommended';
 import { Stories } from '@/features/home/stories';
 import { WeatherCard } from '@/features/home/weather-card';
-import { CartButton } from '@/features/restaurants/cart-button';
+import { CartFab } from '@/features/restaurants/cart-fab';
 import { StayPlaceholder } from '@/features/resorts/stay-placeholder';
 import {
   Badge,
@@ -121,7 +121,7 @@ export function TouristHomeScreen() {
     opacity: interpolate(scrollY.value, [0, 60], [1, 0], Extrapolation.CLAMP),
     transform: [{ translateY: interpolate(scrollY.value, [0, 60], [0, -12], Extrapolation.CLAMP) }],
   }));
-  const barStyle = useAnimatedStyle(() => ({ shadowOpacity: interpolate(scrollY.value, [60, 100], [0, 0.08], Extrapolation.CLAMP) }));
+  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [60, 100], [0, 1], Extrapolation.CLAMP) }));
 
   return (
     <Box className="flex-1 bg-cream" style={{ paddingTop: insets.top }}>
@@ -133,20 +133,13 @@ export function TouristHomeScreen() {
         contentContainerStyle={{ paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled">
         <Animated.View style={greetStyle}>
-          <HStack className="items-center justify-between gap-2 px-6 pt-6">
-            <VStack className="min-w-0 flex-1 pr-3">
-              <HStack className="items-center gap-1.5">
-                <GIcon as={MapPin} size="xs" className="text-primary" />
-                <Text weight="semibold" className="text-sm text-muted">
-                  {t('Exploring {town}', { town })}
-                </Text>
-              </HStack>
-              <Text weight="extrabold" numberOfLines={2} className="mt-1 text-[26px] leading-8 tracking-tight">
-                {t(greeting())}
-                {firstName ? `, ${firstName}!` : '!'}
+          <HStack className="items-center justify-between gap-2 px-6 pt-4">
+            <HStack className="min-w-0 flex-1 items-center gap-1.5">
+              <GIcon as={MapPin} size="xs" className="text-primary" />
+              <Text weight="semibold" numberOfLines={1} className="shrink text-sm text-muted">
+                {t('Exploring {town}', { town })}
               </Text>
-            </VStack>
-            <CartButton hideWhenEmpty />
+            </HStack>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('Profile')}
@@ -155,22 +148,27 @@ export function TouristHomeScreen() {
               <Avatar name={profile?.name ?? 'K'} photoUrl={details?.photoUrl} size={48} />
             </Pressable>
           </HStack>
+          {/* On its own line: beside the cart and the photo a name was cut. */}
+          <Text weight="extrabold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} className="mt-1 px-6 text-[26px] leading-9 tracking-tight">
+            {t(greeting())}
+            {firstName ? `, ${firstName}!` : '!'}
+          </Text>
         </Animated.View>
 
-        <Animated.View
-          className="bg-cream px-6 pb-3 pt-4"
-          style={[{ shadowColor: colors.ink, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }, barStyle]}>
+        <Box className="px-6 pb-3 pt-4">
+          {/* White behind the pinned search once the page scrolls under it. */}
+          <Animated.View pointerEvents="none" className="border-b border-line bg-white" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, barStyle]} />
           <HStack className="items-center gap-2">
             {/* Explore has the app's one search (2026-12-15); a new value each time opens it ready to type. */}
             <Pressable accessibilityRole="search" accessibilityLabel={t('Search places, tours, food…')}
               onPress={() => router.navigate({ pathname: '/tourist/explore', params: { focus: String(Date.now()) } })}
               className="min-h-14 min-w-0 flex-1 flex-row items-center gap-3 rounded-full bg-white px-5 shadow-soft data-[active=true]:opacity-80">
               <GIcon as={Search} size="lg" className="text-primary" />
-              <Text numberOfLines={1} className="min-w-0 flex-1 text-base text-muted">{t('Search places, tours, food…')}</Text>
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-base text-muted">{t('Search places, food…')}</Text>
             </Pressable>
             <SafetyButton />
           </HStack>
-        </Animated.View>
+        </Box>
 
         <Box>
           {center ? (
@@ -194,7 +192,7 @@ export function TouristHomeScreen() {
           ) : null}
           <MotionView entering={enterStep(4)} className="mt-6">
             <SectionHeader title={t('What do you need?')} />
-            <HStack className="gap-1 px-4">
+            <HStack className="mx-6 gap-1 rounded-card-lg bg-accent/30 px-2 pb-2 pt-4">
               {CATEGORIES.map(({ label, Icon, href, tone, service }) => {
                 const disabled = service ? !(service === 'rides' ? rides : on(service)) : false;
                 return (
@@ -280,6 +278,7 @@ export function TouristHomeScreen() {
           </MotionView>
         </Box>
       </Animated.ScrollView>
+      <CartFab />
     </Box>
   );
 }
@@ -294,7 +293,7 @@ function PlanCard() {
       <GlassCard className="rounded-card-lg">
         <HStack className="items-center gap-4 bg-accent/40 p-4">
           <ProgressRing value={items.length ? done / items.length : 0} size={52} stroke={6}>
-            <GIcon as={ClipboardList} size="md" className="text-primary" />
+            <GIcon as={ClipboardList} size="md" className="text-on-accent" />
           </ProgressRing>
           <VStack className="flex-1">
             <Text weight="bold" className="text-base">
@@ -302,7 +301,7 @@ function PlanCard() {
             </Text>
             <Text className="text-xs text-muted">{items.length ? t('{done} of {total} done', { done, total: items.length }) : t('List the places you want to see')}</Text>
           </VStack>
-          <GIcon as={ChevronRight} size="md" className="text-primary" />
+          <GIcon as={ChevronRight} size="md" className="text-on-accent" />
         </HStack>
       </GlassCard>
     </Pressable>
@@ -321,7 +320,7 @@ function PlaceRow({ spot, index }: { spot: Spot; index: number }) {
         <Card size="sm" className="flex-row items-center gap-3">
           <Image source={{ uri: spotPhoto(spot.photoKey, 200) }} style={{ width: 64, height: 64, borderRadius: 16 }} contentFit="cover" />
           <VStack className="min-w-0 flex-1 gap-0.5">
-            <Text weight="bold" numberOfLines={1}>
+            <Text weight="bold" numberOfLines={2}>
               {spot.name}
             </Text>
             <Text numberOfLines={1} className="text-xs text-muted">
@@ -329,8 +328,8 @@ function PlaceRow({ spot, index }: { spot: Spot; index: number }) {
             </Text>
             <RatingPill value={spot.rating} count={spot.reviewCount} />
           </VStack>
-          <Box className="h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft">
-            <GIcon as={ChevronRight} size="sm" className="text-primary" />
+          <Box className="h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/40">
+            <GIcon as={ChevronRight} size="sm" className="text-on-accent" />
           </Box>
         </Card>
       </Pressable>
@@ -505,7 +504,7 @@ function RideCta() {
       onPress={() => router.push('/tourist/book-ride')}
       className="min-h-[120px] flex-row items-center gap-2 overflow-hidden rounded-section border border-line bg-primary-soft px-4 py-3 data-[active=true]:opacity-80">
       <VStack className="min-w-0 flex-1 items-start gap-2">
-        <Text weight="extrabold" className="text-xl leading-6 text-ink">{t('Book a private ride')}</Text>
+        <Text weight="extrabold" numberOfLines={1} adjustsFontSizeToFit className="text-xl leading-6 text-ink">{t('Private ride')}</Text>
         <HStack className="items-center gap-1.5">
           <Text weight="bold" className="text-sm text-ink">{t('Book a ride')}</Text>
           <ChevronRight size={16} color={colors.ink} />

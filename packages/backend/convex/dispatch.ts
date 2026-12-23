@@ -1,4 +1,4 @@
-import { atPickup, can, driverCancelCounts, driverFeeShareOf, papersAllowOffers, papersStatus, remainingSkips, normalTripCode, tripCodeCheck } from "@kadao/core";
+import { atPickup, can, MISSED_SCAN_WARNING, driverCancelCounts, driverFeeShareOf, papersAllowOffers, papersStatus, remainingSkips, normalTripCode, tripCodeCheck } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -27,6 +27,7 @@ import {
 import { configToday, fareTableFor, settingsInForce, tourCutoffFor } from "./lib/tenant";
 import { DAY_MS, localDate } from "./lib/time";
 import { notifyActiveRoles } from "./lib/notify";
+import { notifyBooking } from "./lib/notifications";
 import { chargeResortForPickup } from "./lib/resortPickup";
 import { requireInTown } from "./lib/town";
 import { routeView } from "./lib/routes";
@@ -270,8 +271,22 @@ const TRIP_CODE_LOCK_MS = 10 * 60 * 1000;
 const startResult = v.union(v.null(), v.object({ wrongTripCode: v.object({ attemptsLeft: v.number(), lockedUntil: v.union(v.number(), v.null()) }) }));
 
 /** `at`: when the driver did it, if that was before now (saved on the phone without signal). */
-export async function startAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, tripCode: string, clientEventId: string, at = Date.now()) {
+/**
+ * How the ride was confirmed (decided 2026-12-21): the driver app scans the passenger's QR, whose hidden secret proves
+ * the scan; at drop-off a passenger who already left can be marked as such. Trips the dispatcher runs by phone for a
+ * driver without the app are exempt ("assisted"). Rides booked before the secret existed have none and keep the code.
+ */
+export type RideScan = { secret?: string; passengerLeft?: boolean } | "assisted";
+
+function requireStartScan(booking: Doc<"bookings">, scan: RideScan) {
+  if (scan !== "assisted" && booking.status === "accepted" && booking.qrSecret !== undefined && scan.secret !== booking.qrSecret) {
+    throw new ConvexError({ code: "trip_scan_required" });
+  }
+}
+
+export async function startAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, tripCode: string, clientEventId: string, scan: RideScan, at = Date.now()) {
   if (booking.status === "in_progress") return null;
+  requireStartScan(booking, scan);
   if (booking.status !== "accepted") throw new ConvexError({ code: "cannot_start", status: booking.status });
   const now = Date.now();
   if (booking.tripCodeLockedUntil !== undefined && booking.tripCodeLockedUntil > now) {
@@ -295,9 +310,12 @@ export async function startAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings
   return null;
 }
 
-export async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, clientEventId: string, cashShown: number | undefined, at = Date.now()) {
+export async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">, driver: Doc<"drivers">, clientEventId: string, cashShown: number | undefined, scan: RideScan, at = Date.now()) {
   if (booking.status === "completed") return null;
   if (booking.status !== "in_progress") throw new ConvexError({ code: "cannot_end", status: booking.status });
+  // The drop-off scan; a passenger who already left does not cost the driver the ride, but it is recorded and told.
+  const withoutScan = scan !== "assisted" && booking.qrSecret !== undefined && scan.secret !== booking.qrSecret;
+  if (withoutScan && !scan.passengerLeft) throw new ConvexError({ code: "drop_off_scan_required" });
   // The cash confirmed must be the amount owed now (the tourist may have just confirmed overtime).
   if (cashShown !== undefined && cashShown !== cashFor(booking)) throw new ConvexError({ code: "cash_amount_changed", amount: cashFor(booking) });
   await recordEvent(ctx, booking, clientEventId, "trip_ended", at);
@@ -305,7 +323,18 @@ export async function endAssignedTrip(ctx: MutationCtx, booking: Doc<"bookings">
   await chargeResortForPickup(ctx, { ...booking, status: "completed" });
   const location = await ctx.db.query("liveTripLocations").withIndex("by_bookingId", (q) => q.eq("bookingId", booking._id)).unique();
   if (location) await ctx.db.delete("liveTripLocations", location._id);
-  await ctx.db.patch("drivers", driver._id, { tripCount: driver.tripCount + 1 });
+  const missed = (driver.missedDropOffScans ?? 0) + (withoutScan ? 1 : 0);
+  await ctx.db.patch("drivers", driver._id, { tripCount: driver.tripCount + 1, ...(withoutScan ? { missedDropOffScans: missed } : {}) });
+  if (withoutScan) {
+    await ctx.db.patch("bookings", booking._id, { endedWithoutScan: true });
+    const person = await ctx.db.get("profiles", driver.profileId);
+    await notifyActiveRoles(ctx, booking.tenantId, ["admin", "super_admin"], "Ride ended without drop-off scan",
+      `${person?.name ?? "A driver"} (${driver.plate}) ended trip ${booking.tripCode} saying the passenger had already left. ${missed} ride${missed === 1 ? "" : "s"} ended without a scan so far.`);
+    if (person && missed >= MISSED_SCAN_WARNING) {
+      await notifyBooking(ctx, booking.tenantId, person._id, "Scan every passenger at drop-off", `You have ended ${missed} rides without scanning the passenger's QR. Scan it before they leave: drivers who keep skipping scans may be paused.`);
+    }
+    if (person) await audit(ctx, { tenantId: booking.tenantId, actorId: person._id, action: "trip.ended_without_scan", entity: "bookings", entityId: booking._id });
+  }
   await notify(ctx, booking, "Trip completed", booking.quote.prepaid
     ? "Thanks for riding with Kadao! You can now rate your trip."
     : "Your driver confirmed receipt of the cash fare. Thanks for riding with Kadao! You can now rate your trip.");
@@ -331,18 +360,18 @@ export const markArrived = mutation({
     await ctx.db.patch("bookings", booking._id, { arrivedAt: now, ...(verified ? { arrivalVerified: true } : {}) });
     const profile = await ctx.db.get("profiles", driver.profileId);
     const who = profile ? profile.name.split(/\s+/)[0] : "Your driver";
-    await notify(ctx, booking, "Your driver has arrived", `${who} is waiting at ${booking.pickup}${driver.plate ? ` (plate ${driver.plate})` : ""}. Show your trip code ${booking.tripCode} to start the ride.`);
+    await notify(ctx, booking, "Your driver has arrived", `${who} is waiting at ${booking.pickup}${driver.plate ? ` (plate ${driver.plate})` : ""}. Show your ride QR to start (trip code ${booking.tripCode}).`);
     return null;
   },
 });
 
 /** Start the trip by entering (or scanning) the tourist's trip code. */
 export const startTrip = mutation({
-  args: { bookingId: v.id("bookings"), tripCode: v.string(), clientEventId: v.string() },
+  args: { bookingId: v.id("bookings"), tripCode: v.string(), clientEventId: v.string(), secret: v.optional(v.string()) },
   returns: startResult,
   handler: async (ctx, args) => {
     const { booking } = await ownTrip(ctx, args.bookingId);
-    return await startAssignedTrip(ctx, booking, args.tripCode, args.clientEventId);
+    return await startAssignedTrip(ctx, booking, args.tripCode, args.clientEventId, { secret: args.secret });
   },
 });
 
@@ -443,11 +472,11 @@ export const cancelTripForDriver = mutation({
 
 /** End the trip and confirm the cash fare was received. The driver checks in again for the next booking. */
 export const endTrip = mutation({
-  args: { bookingId: v.id("bookings"), clientEventId: v.string(), cashShown: v.optional(v.number()) },
+  args: { bookingId: v.id("bookings"), clientEventId: v.string(), cashShown: v.optional(v.number()), secret: v.optional(v.string()), passengerLeft: v.optional(v.boolean()) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { booking, driver } = await ownTrip(ctx, args.bookingId, true);
-    return await endAssignedTrip(ctx, booking, driver, args.clientEventId, args.cashShown);
+    return await endAssignedTrip(ctx, booking, driver, args.clientEventId, args.cashShown, { secret: args.secret, passengerLeft: args.passengerLeft });
   },
 });
 
@@ -601,7 +630,7 @@ export const startTripForDriver = mutation({
   returns: startResult,
   handler: async (ctx, args) => {
     const { booking } = await requireAssistedTrip(ctx, args.bookingId);
-    return await startAssignedTrip(ctx, booking, args.tripCode, args.clientEventId);
+    return await startAssignedTrip(ctx, booking, args.tripCode, args.clientEventId, "assisted");
   },
 });
 
@@ -611,7 +640,7 @@ export const endTripForDriver = mutation({
   handler: async (ctx, args) => {
     const { booking, driver } = await requireAssistedTrip(ctx, args.bookingId);
     if (!args.cashReceived) throw new ConvexError({ code: "cash_confirmation_required" });
-    return await endAssignedTrip(ctx, booking, driver, args.clientEventId, args.cashShown);
+    return await endAssignedTrip(ctx, booking, driver, args.clientEventId, args.cashShown, "assisted");
   },
 });
 

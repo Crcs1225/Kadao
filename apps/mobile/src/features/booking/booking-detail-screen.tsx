@@ -11,11 +11,11 @@ import { Alert } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
 import {
+  Segmented,
   Avatar,
   Badge,
   Button,
   Card,
-  Chip,
   ConfirmDialog,
   enterStep,
   ErrorText,
@@ -98,6 +98,9 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
   const charterCancel = booking.charterCancel;
   const canCancel = booking.status === 'pending_payment' || booking.status === 'offering' || charterCancel !== null;
 
+  // A payment by GCash or Maya can go back there, or become Kadao credit.
+  const canRefundTo = (booking.status === 'offering' || charterCancel !== null) && (booking.payment?.method === 'gcash' || booking.payment?.method === 'maya');
+
   const status = booking.dispatchScheduled ? 'scheduled' : booking.status === 'offering' && booking.charter ? 'booked' : booking.status === 'accepted' && ahead ? 'confirmed' : booking.status;
   const live = (booking.status === 'accepted' && !ahead) || booking.status === 'in_progress';
   const justPaid = paid && (status === 'offering' || status === 'scheduled' || status === 'booked');
@@ -131,20 +134,6 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
             {booking.otherDriver?.allowed ? (
               <Button title={t("Ask for a different driver")} variant="outline" loading={changing} onPress={confirmOtherDriver} />
             ) : null}
-            {charterCancel ? (
-              <Text className="text-xs text-muted">
-                {charterCancel.free
-                  ? t('Free cancellation until {when}: you get everything back.', { when: pickupTimeLabel(charterCancel.freeUntil) })
-                  : t('Cancelling now: your driver keeps {driver} and Kadao keeps its {kadao} fee. The rest goes back to you.', { driver: pesoExact(charterCancel.driverFee), kadao: pesoExact(charterCancel.kadaoKeeps) })}
-              </Text>
-            ) : null}
-            {(booking.status === 'offering' || charterCancel) && (booking.payment?.method === 'gcash' || booking.payment?.method === 'maya') ? (
-              <Chip
-                label={refundToCredit ? t('Refund as Kadao credit') : t('Refund to my {method}', { method: booking.payment.method === 'maya' ? 'Maya' : 'GCash' })}
-                selected={refundToCredit}
-                onPress={() => setRefundToCredit(!refundToCredit)}
-              />
-            ) : null}
             <Button title={t("Cancel booking")} variant="outline" textClassName="text-danger" onPress={() => setConfirmCancel(true)} />
           </Box>
         ) : (
@@ -160,9 +149,9 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
             codeLabel="Trip code"
           />
         ) : (
-          <StatusHero status={status} />
+          <StatusHero status={status === 'accepted' && booking.arrivedAt !== null ? 'arrived' : status} />
         )}
-        {live || status === 'offering' ? <LiveStrip status={status} /> : null}
+        {live || status === 'offering' ? <LiveStrip status={status === 'accepted' && booking.arrivedAt !== null ? 'arrived' : status} /> : null}
         {STEP_OF[status] !== undefined ? (
           <Card className="p-4">
             <StatusSteps steps={STEPS} current={STEP_OF[status]!} tone={status === 'completed' ? 'success' : 'primary'} />
@@ -178,7 +167,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
               <CheckCircle size={18} color={colors.success} />
               <Text accessibilityRole="alert" weight="extrabold" className="text-base">{t("Your driver has arrived")}</Text>
             </Box>
-            <Text className="text-sm">{t('{name} is waiting at {place}. Show your trip code to start the ride.', { name: booking.driver?.name.split(/\s+/)[0] ?? t('Your driver'), place: booking.pickup })}</Text>
+            <Text className="text-sm">{t('{name} is waiting at {place}. Show your ride QR to start the ride.', { name: booking.driver?.name.split(/\s+/)[0] ?? t('Your driver'), place: booking.pickup })}</Text>
           </Card>
         ) : null}
 
@@ -191,7 +180,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
                 {booking.driver.name}
               </Text>
               {booking.driver.demoPortrait && !booking.driver.photoUrl ? <Text className="text-xs text-muted">{t("Demo portrait")}</Text> : null}
-              <Badge label={t("Kadao Verified")} tone="success" icon={<Icon as={ShieldCheck} size="2xs" className="text-success" />} />
+              <Badge label={t("Verified")} tone="success" icon={<Icon as={ShieldCheck} size="2xs" className="text-success" />} />
               <Text className="text-xs text-muted">
                 {booking.driver.vehicleDescription} • {booking.driver.plate}
               </Text>
@@ -215,10 +204,12 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
         <MotionView entering={enterStep(2)} className="gap-2">
           <Text className="text-sm text-muted">{booking.pickupAt != null ? pickupTimeLabel(booking.pickupAt) : t('Pickup now')}</Text>
           <TripPass
+            matching={booking.status === 'offering' && !booking.dispatchScheduled}
             from={booking.pickup}
             to={booking.destinationName}
             code={booking.tripCode}
-            qr={booking.status === 'accepted' && booking.driver != null}
+            secret={booking.qrSecret}
+            qr={(booking.status === 'accepted' || booking.status === 'in_progress') && booking.driver != null}
             driver={booking.driver ? { name: booking.driver.name, vehicle: booking.driver.vehicleDescription, plate: booking.driver.plate } : null}
             back={
               <>
@@ -252,7 +243,7 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
         ) : null}
         {booking.spotPhoto ? <SpotPhotoSubmission bookingId={bookingId} spot={booking.spotPhoto} /> : null}
 
-        {booking.status === 'accepted' && booking.driverLateAt !== null ? <LateDriverCard bookingId={bookingId} lateAt={booking.driverLateAt} /> : null}
+        {booking.status === 'accepted' && booking.driverLateAt !== null ? <LateDriverCard bookingId={bookingId} lateAt={booking.driverLateAt} arrived={booking.arrivedAt !== null} /> : null}
 
         {booking.status === 'accepted' || booking.status === 'in_progress' ? (
           <Button
@@ -287,6 +278,26 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
           <Card className="gap-2">
             <Label>{t('Tour · back by {time}', { time: booking.tour.cutoffTime })}</Label>
             <Text className="text-sm text-muted">{booking.destinationName}</Text>
+          </Card>
+        ) : null}
+
+        {canRefundTo || charterCancel ? (
+          <Card className="gap-3">
+            <Label>{t('If you cancel')}</Label>
+            {charterCancel ? (
+              <Text className="text-sm text-muted">
+                {charterCancel.free
+                  ? t('Free cancellation until {when}: you get everything back.', { when: pickupTimeLabel(charterCancel.freeUntil) })
+                  : t('Cancelling now: your driver keeps {driver} and Kadao keeps its {kadao} fee. The rest goes back to you.', { driver: pesoExact(charterCancel.driverFee), kadao: pesoExact(charterCancel.kadaoKeeps) })}
+              </Text>
+            ) : null}
+            {canRefundTo ? (
+              <>
+                <Text className="text-sm">{t('Send the refund to')}</Text>
+                <Segmented value={refundToCredit ? 'credit' : 'method'} onChange={(to) => setRefundToCredit(to === 'credit')}
+                  options={[{ id: 'method', label: booking.payment?.method === 'maya' ? 'Maya' : 'GCash' }, { id: 'credit', label: t('Kadao credit') }]} />
+              </>
+            ) : null}
           </Card>
         ) : null}
 
@@ -328,13 +339,14 @@ export function BookingDetailScreen({ bookingId, paid = false }: { bookingId: Id
 
 /** Live status pill: a pulsing dot and what is happening now. */
 function LiveStrip({ status }: { status: string }) {
-  const label = status === 'offering' ? 'Looking for a driver' : status === 'accepted' ? 'Driver on the way' : 'Trip in progress';
+  const t = useT();
+  const label = status === 'offering' ? 'Looking for a driver' : status === 'arrived' ? 'Driver is here' : status === 'accepted' ? 'Driver on the way' : 'Trip in progress';
   return (
     <Box className="flex-row items-center justify-center">
       <Box className="flex-row items-center gap-2 rounded-full bg-success-soft px-4 py-2">
         <LiveDot />
         <Text weight="bold" className="text-xs text-success">
-          {label}
+          {t(label)}
         </Text>
       </Box>
     </Box>
@@ -425,9 +437,10 @@ function StatusHero({ status }: { status: string }) {
       title: 'Finding your driver',
       body: 'We are asking drivers for your ride now. You get a notification when one accepts, and a full refund if nobody can take it.',
     },
-    confirmed: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver confirmed', body: 'Your driver picks you up at the time below. Show your trip code to start.' },
+    confirmed: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver confirmed', body: 'Your driver picks you up at the time below. Show your ride QR to start.' },
     scheduled: { Glyph: CheckCircle, tone: 'text-success', title: 'Ride scheduled', body: "We'll find your driver before your pickup time." },
-    accepted: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver assigned', body: 'Your driver is on the way. Show your trip code to start.' },
+    accepted: { Glyph: CheckCircle, tone: 'text-success', title: 'Driver assigned', body: 'Your driver is on the way. Show your ride QR to start.' },
+    arrived: { Glyph: CheckCircle, tone: 'text-success', title: 'Your driver has arrived', body: 'Show your ride QR to start.' },
     in_progress: { Glyph: CheckCircle, tone: 'text-primary', title: 'On your trip', body: 'Enjoy Bolinao! Use SOS if you need help.' },
     completed: { Glyph: CheckCircle, tone: 'text-success', title: 'Trip completed', body: 'Thanks for riding with Kadao.' },
     cancelled: { Glyph: XCircle, tone: 'text-faint', title: 'Booking cancelled', body: 'Anything you paid went back to how you paid it, or to your Kadao credit if you chose that.' },

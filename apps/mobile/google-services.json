@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "965766461963",
+    "project_id": "kadao-776bd",
+    "storage_bucket": "kadao-776bd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:965766461963:android:bdef6f92a8f9ee3276250e",
+        "android_client_info": {
+          "package_name": "ph.kadao.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCaUjvSSCZTW5GASnBJa0K8Plrs93_gz5A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:965766461963:android:5f07f0ab7b96bce576250e",
+        "android_client_info": {
+          "package_name": "ph.kadao.app.test"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCaUjvSSCZTW5GASnBJa0K8Plrs93_gz5A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

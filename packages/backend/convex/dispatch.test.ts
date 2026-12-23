@@ -1,7 +1,7 @@
 import { pesos } from "@kadao/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
+import { seededBackend, signInAs, signUpTourist, type TestBackend, rideSecret } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
@@ -50,6 +50,40 @@ async function rideLine(t: TestBackend) {
 }
 
 describe("D-04 rotation queue and offers", () => {
+  it("alerts the offered driver's phone while the offer can be answered, without an Updates notice", async () => {
+    const sent: { to: string; title: string; body: string; ttl: number; data: Record<string, string> }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+      sent.push(...JSON.parse(init.body));
+      return new Response(JSON.stringify({ data: [{ status: "ok" }] }));
+    }));
+    try {
+      const { t, tourist, d } = await setup(["driver01", "driver02"]);
+      const token = "ExponentPushToken[driver01phone]";
+      await d.driver01!.mutation(api.push.register, { token, platform: "android" });
+      const bookingId = await bookAndPay(tourist);
+      const offer = (await home(d.driver01!)).offer!;
+      expect(offer.bookingId).toBe(bookingId);
+      sent.length = 0;
+
+      await t.action(internal.push.sendOffer, { offerId: offer.offerId });
+      expect(sent).toMatchObject([{ to: token, title: "New ride offer", ttl: 30, data: { bookingId, offerId: offer.offerId } }]);
+      expect(sent[0]!.body).toMatch(/Answer within 30 seconds\.$/);
+      const scheduled = await t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.includes("sendOffer")));
+      expect(scheduled).toHaveLength(1);
+      const me = (await d.driver01!.query(api.me.profile, {}))!;
+      const notices = await t.run((ctx) => ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).collect());
+      expect(notices.filter((n) => /offer/i.test(n.title))).toEqual([]);
+
+      // Too late: the offer has moved on to driver02, who has no phone registered.
+      sent.length = 0;
+      await expireWindow(t);
+      await t.action(internal.push.sendOffer, { offerId: offer.offerId });
+      expect(sent).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps the driver role during an open offer and removes an idle driver when switching", async () => {
     const { t, tourist, d } = await setup(["driver01"]);
     const driver = d.driver01!;
@@ -306,7 +340,7 @@ describe("P1-10 driver cancels an accepted trip", () => {
     await d.driver01!.mutation(api.dispatch.respond, { offerId: (await home(d.driver01!)).offer!.offerId, accept: true });
     await expect(d.driver02!.mutation(api.dispatch.cancelTrip, { bookingId })).rejects.toThrow(/booking_not_found/);
     const { tripCode } = await tourist.query(api.bookings.get, { bookingId });
-    await d.driver01!.mutation(api.dispatch.startTrip, { bookingId, tripCode, clientEventId: "c-start" });
+    await d.driver01!.mutation(api.dispatch.startTrip, { bookingId, secret: await rideSecret(d.driver01!, bookingId), tripCode, clientEventId: "c-start" });
     await expect(d.driver01!.mutation(api.dispatch.cancelTrip, { bookingId })).rejects.toThrow(/cannot_cancel_trip/);
   });
 
@@ -388,13 +422,13 @@ describe("D-05 trip by code", () => {
 
   it("TC-D-05-02 a wrong trip code is rejected", async () => {
     const { tourist, d, bookingId } = await accepted();
-    expect(await d.driver01!.mutation(api.dispatch.startTrip, { bookingId, tripCode: "BLN-0000", clientEventId: "e1" })).toEqual({ wrongTripCode: { attemptsLeft: 4, lockedUntil: null } });
+    expect(await d.driver01!.mutation(api.dispatch.startTrip, { bookingId, secret: await rideSecret(d.driver01!, bookingId), tripCode: "BLN-0000", clientEventId: "e1" })).toEqual({ wrongTripCode: { attemptsLeft: 4, lockedUntil: null } });
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("accepted");
   });
 
   it("trip codes cannot be guessed: 5 wrong tries lock the booking for 10 minutes and warn the tourist", async () => {
     const { t, tourist, d, bookingId, code } = await accepted();
-    const attempt = (tripCode: string, n: number) => d.driver01!.mutation(api.dispatch.startTrip, { bookingId, tripCode, clientEventId: `guess-${n}` });
+    const attempt = async (tripCode: string, n: number) => d.driver01!.mutation(api.dispatch.startTrip, { bookingId, secret: await rideSecret(d.driver01!, bookingId), tripCode, clientEventId: `guess-${n}` });
     for (let i = 1; i <= 4; i++) expect((await attempt("BLN-0000", i))?.wrongTripCode.attemptsLeft).toBe(5 - i);
     expect((await attempt("BLN-0000", 5))?.wrongTripCode.lockedUntil).toBeGreaterThan(Date.now());
     // Even the right code is refused while locked.
@@ -408,10 +442,10 @@ describe("D-05 trip by code", () => {
   it("start with the right code (any case), end, and earnings show ₱50 cash + ₱5 fee share", async () => {
     const { tourist, d, bookingId, code } = await accepted();
     const previousTripCount = (await home(d.driver01!)).driver.tripCount;
-    await d.driver01!.mutation(api.dispatch.startTrip, { bookingId, tripCode: code.toLowerCase(), clientEventId: "e1" });
+    await d.driver01!.mutation(api.dispatch.startTrip, { bookingId, secret: await rideSecret(d.driver01!, bookingId), tripCode: code.toLowerCase(), clientEventId: "e1" });
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("in_progress");
-    await d.driver01!.mutation(api.dispatch.endTrip, { bookingId, clientEventId: "e2" });
-    await d.driver01!.mutation(api.dispatch.endTrip, { bookingId, clientEventId: "e2" }); // retry after lost signal: no-op
+    await d.driver01!.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(d.driver01!, bookingId), clientEventId: "e2" });
+    await d.driver01!.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(d.driver01!, bookingId), clientEventId: "e2" }); // retry after lost signal: no-op
     expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("completed");
     const h = await home(d.driver01!);
     expect(h.today).toEqual({ trips: 1, cashFares: pesos(50), feeShare: pesos(5) });
@@ -424,9 +458,9 @@ describe("D-05 trip by code", () => {
     vi.setSystemTime(new Date("2026-11-27T15:59:59Z"));
     const { t, d, bookingId, code } = await accepted();
     const client = d.driver01!;
-    await client.mutation(api.dispatch.startTrip, { bookingId, tripCode: code, clientEventId: "start-midnight" });
+    await client.mutation(api.dispatch.startTrip, { bookingId, secret: await rideSecret(client, bookingId), tripCode: code, clientEventId: "start-midnight" });
     vi.setSystemTime(new Date("2026-11-27T16:00:01Z"));
-    await client.mutation(api.dispatch.endTrip, { bookingId, clientEventId: "end-midnight" });
+    await client.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(client, bookingId), clientEventId: "end-midnight" });
     expect((await client.query(api.dispatch.driverHome, { onDate: "2026-11-27" })).today.trips).toBe(0);
     expect((await home(client)).today.trips).toBe(1);
 
@@ -440,7 +474,7 @@ describe("D-05 trip by code", () => {
   it("another driver cannot start someone else's trip", async () => {
     const { t, bookingId, code } = await accepted();
     const other = await signInAs(t, "driver02");
-    await expect(other.mutation(api.dispatch.startTrip, { bookingId, tripCode: code, clientEventId: "x" })).rejects.toThrow(/booking_not_found/);
+    await expect(other.mutation(api.dispatch.startTrip, { bookingId, secret: await rideSecret(other, bookingId), tripCode: code, clientEventId: "x" })).rejects.toThrow(/booking_not_found/);
   });
 
   it("a driver on a trip cannot check in again until it ends", async () => {
@@ -520,8 +554,8 @@ describe("driver activity (web driver dashboard)", () => {
     const a = await home(d.driver01!);
     await d.driver01!.mutation(api.dispatch.respond, { offerId: a.offer!.offerId, accept: true });
     const code = (await tourist.query(api.bookings.get, { bookingId })).tripCode;
-    await d.driver01!.mutation(api.dispatch.startTrip, { bookingId, tripCode: code, clientEventId: "a1" });
-    await d.driver01!.mutation(api.dispatch.endTrip, { bookingId, clientEventId: "a2" });
+    await d.driver01!.mutation(api.dispatch.startTrip, { bookingId, secret: await rideSecret(d.driver01!, bookingId), tripCode: code, clientEventId: "a1" });
+    await d.driver01!.mutation(api.dispatch.endTrip, { bookingId, secret: await rideSecret(d.driver01!, bookingId), clientEventId: "a2" });
     await tourist.mutation(api.reviews.create, { bookingId, rating: 5, comment: "Clean tricycle." });
     const activity = await d.driver01!.query(api.dispatch.driverActivity, {});
     expect(activity.recentOffers).toMatchObject([{ response: "accepted", destinationName: "Patar Beach" }]);

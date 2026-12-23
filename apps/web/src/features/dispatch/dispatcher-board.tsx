@@ -37,9 +37,9 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
   const [cashReceived, setCashReceived] = useState(false);
   const [pending, setPending] = useState(false);
   const starting = trip.status === "accepted";
-  const canSubmit = starting ? tripCode.trim().length > 0 : cashReceived;
   // Sent with the confirmation: the server refuses it if the amount changed after it was shown.
-  const cashOwed = trip.fare + (trip.overtime?.status === "confirmed" ? trip.overtime.amount : 0);
+  const cashOwed = trip.cashDue;
+  const canSubmit = starting ? tripCode.trim().length > 0 : cashOwed === 0 || cashReceived;
 
   return (
     <form
@@ -56,7 +56,7 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
               // A wrong code is returned (so the server can count it), not thrown.
               if (r) throw new ConvexError({ code: r.wrongTripCode.attemptsLeft > 0 ? "wrong_trip_code" : "trip_code_locked" });
             }
-            else await endTrip({ ...args, cashReceived, cashShown: cashOwed });
+            else await endTrip({ ...args, cashReceived: cashOwed === 0 || cashReceived, cashShown: cashOwed });
           } finally {
             setPending(false);
           }
@@ -76,6 +76,8 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
             className="w-36 rounded-input border border-line px-2 py-1"
           />
         </label>
+      ) : cashOwed === 0 ? (
+        <p className="py-1 text-muted">Paid in full online. No cash to collect.</p>
       ) : (
         <label className="flex items-center gap-2 py-1">
           <Checkbox required checked={cashReceived} onCheckedChange={(checked) => setCashReceived(checked === true)} />
@@ -204,7 +206,7 @@ function DispatcherBoardContent() {
           <ul className="space-y-1 text-sm">
             {board.openBookings.map((b) => (
               <li key={b.bookingId}>
-                {b.touristFirstName}: {b.pickup} → <b>{b.destinationName}</b> · {formatPeso(b.fare)} cash ({b.kind})
+                {b.touristFirstName}: {b.pickup} → <b>{b.destinationName}</b> · {formatPeso(b.fare)} {b.prepaid ? "paid online" : "cash"} ({b.kind})
                 {b.dispatchScheduled && b.pickupAt !== null ? <span className="text-muted"> · Scheduled for {pickupDateTime.format(b.pickupAt)}</span> : null}
               </li>
             ))}

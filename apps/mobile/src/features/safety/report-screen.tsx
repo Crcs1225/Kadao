@@ -10,7 +10,7 @@ import { useRef, useState } from 'react';
 import { TextInput } from 'react-native';
 import { Pressable, Box } from '@/components/ui/gluestack';
 
-import { Button, Chip, enterStep, GlassCard, Header, Icon, InfoNote, MotionView, Screen, SectionCard, SuccessHero, Text } from '@/components/ui';
+import { FONT, Button, Chip, enterStep, GlassCard, Header, Icon, InfoNote, MotionView, Screen, SectionCard, SuccessHero, Text } from '@/components/ui';
 import { errorMessage } from '@/lib/format';
 
 /** Report a driver (D-09): category, details and an optional photo. Serious reports are flagged for staff review. */
@@ -104,7 +104,8 @@ export function ReportScreen({ bookingId }: { bookingId: Id<'bookings'> }) {
             onChangeText={setText}
             placeholder="When and where, what the driver did…"
             placeholderTextColor={colors.faint}
-            className="min-h-28 rounded-field bg-cream p-4 font-sans text-base text-ink"
+            className="min-h-28 rounded-field border border-faint/30 bg-cream p-4 text-base text-ink"
+            style={{ fontFamily: FONT.regular }}
             textAlignVertical="top"
           />
         </SectionCard>

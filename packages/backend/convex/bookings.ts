@@ -9,7 +9,7 @@ import { optionalProfile, requirePermission, requireProfile } from "./lib/auth";
 import { audit } from "./lib/audit";
 import { driverPhotoUrl } from "./lib/driverPhoto";
 import { addRefunds, cancelReturnLeg, NO_REFUND, notify, refundRide, refundSentence, withdrawOffers, type RideRefund } from "./lib/booking";
-import { assertUnpaidLimit, cleanPickup, confirmedTooLate, pickupDayFor, startDispatch, dispatchAreaFor, uniqueTripCode, unpaidExpiresAt } from "./lib/bookingRules";
+import { assertUnpaidLimit, cleanPickup, confirmedTooLate, pickupDayFor, startDispatch, dispatchAreaFor, uniqueTripCode, unpaidExpiresAt, newTripSecret } from "./lib/bookingRules";
 import { dispatchWaiting, DRIVER_VEHICLE, giveTripBack, isBookedCharter, leaveLines, manilaWhen, notifyDriver, offerFrom, offerNext } from "./lib/dispatch";
 import { recordDriverStrike } from "./lib/reliability";
 import { appendCredit, spendableCredit } from "./lib/ledger";
@@ -110,6 +110,7 @@ export const createRide = internalMutation({
       },
       driverId: null,
       tripCode: await uniqueTripCode(ctx, tenant._id),
+      qrSecret: newTripSecret(),
     });
 
     if (args.returnAt === undefined || args.returnAt === null) return outboundId;
@@ -153,6 +154,7 @@ export const createRide = internalMutation({
       },
       driverId: null,
       tripCode: await uniqueTripCode(ctx, tenant._id),
+      qrSecret: newTripSecret(),
       returnOf: outboundId,
     });
     return outboundId;
@@ -237,6 +239,7 @@ export const createCharter = idempotentMutation("bookings.createCharter", {
       driverId: null,
       ...(args.requestDriverId !== undefined ? { requestedDriverId: args.requestDriverId } : {}),
       tripCode: await uniqueTripCode(ctx, tenant._id),
+      qrSecret: newTripSecret(),
     });
   },
 });
@@ -378,7 +381,7 @@ async function dispatchPaidOutbound(ctx: MutationCtx, booking: Doc<"bookings">) 
     if (offerAt !== undefined && offerAt > Date.now()) {
       await ctx.db.patch("bookings", booking._id, { status: "offering", dispatchScheduled: true });
       await ctx.scheduler.runAt(offerAt, internal.bookings.dispatchScheduledRide, { bookingId: booking._id });
-      await notify(ctx, booking, "Ride scheduled", "Your booking fee is paid. We'll look for a driver at your scheduled pickup time.");
+      await notify(ctx, booking, "Ride scheduled", "Your ride is paid. We'll look for a driver at your scheduled pickup time.");
     } else {
       await ctx.db.patch("bookings", booking._id, { status: "offering" });
       await startDispatch(ctx, booking);
@@ -422,7 +425,7 @@ export const bookedCharterDue = internalMutation({
     const driver = await ctx.db.get("drivers", driverId);
     if (!driver) return null;
     await leaveLines(ctx, booking.terminalId, driverId, localDate(Date.now()));
-    await notifyDriver(ctx, driver, "Booked ride in an hour", `Pick up at ${booking.pickup} at ${manilaWhen(booking.pickupAt)}. Ask for trip code to start.`, booking._id);
+    await notifyDriver(ctx, driver, "Booked ride in an hour", `Pick up at ${booking.pickup} at ${manilaWhen(booking.pickupAt)}. Scan the passenger's QR to start.`, booking._id);
     await notify(ctx, booking, "Your driver is coming", `Your driver (${driver.vehicleDescription}, ${driver.plate}) picks you up at ${booking.pickup}, ${manilaWhen(booking.pickupAt)}.`);
     await dispatchWaiting(ctx, booking.terminalId);
     return null;
@@ -621,6 +624,8 @@ async function present(ctx: QueryCtx, b: Doc<"bookings">) {
     destinationName: b.dropoffName ?? destination?.name ?? tour?.name ?? "",
     quote: b.quote,
     tripCode: b.tripCode,
+    /** For the passenger's own QR only (this presenter serves the passenger). */
+    qrSecret: b.qrSecret ?? null,
     driver,
     /** A suggested route booked as a day ride (tourId on a ride): its stops, for the tourist and the driver. */
     route: tour && b.kind === "ride" ? await routeView(ctx, tour) : null,

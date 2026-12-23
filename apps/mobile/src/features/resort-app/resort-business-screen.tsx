@@ -22,7 +22,7 @@ export function ResortBusinessScreen() {
   const max = Math.max(1, ...biz.takings.byDay.map((b: { amount: number }) => b.amount));
 
   return (
-    <LargeTitleScreen title="Business" subtitle={`${biz.resort.rating.toFixed(1)} ★ · ${biz.resort.ratingCount} reviews · ${biz.monthBookings} bookings this month`}>
+    <LargeTitleScreen title="Business" subtitle={`${biz.resort.rating.toFixed(1)} ★ (${biz.resort.ratingCount}) · ${biz.monthBookings} bookings this month`}>
       <Box className="gap-5 px-6 pt-2">
         {done < biz.setup.length ? (
           <SectionCard Icon={ListChecks} title="Finish your listing" index={1}>

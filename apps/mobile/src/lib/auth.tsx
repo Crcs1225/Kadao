@@ -1,5 +1,6 @@
 import { ClerkProvider, useAuth, useClerk, useUser } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
+import { defaultStorage, REFRESH_TOKEN_STORAGE_KEY } from '@convex-dev/auth/browser';
 import { ConvexAuthProvider, useAuthActions } from '@convex-dev/auth/react';
 import { api } from '@kadao/backend/api';
 import { ConvexProviderWithClerk } from 'convex/react-clerk';
@@ -11,6 +12,7 @@ import { forgetKit } from '@/features/offline/kit';
 import { StartScreen } from '@/features/offline/start-screen';
 
 import { convex, reachable } from './convex';
+import { signOutHere } from './sign-out';
 
 /**
  * Two kinds of accounts (R-16): the website's email and Google accounts (Clerk), and Kadao usernames for
@@ -48,6 +50,9 @@ const storage =
         removeItem: SecureStore.deleteItemAsync,
       };
 
+/** Where the auth library keeps the refresh token: its key and the deployment's address, letters and digits only. */
+const REFRESH_TOKEN_KEY = `${REFRESH_TOKEN_STORAGE_KEY}_${convex.url.replace(/[^a-zA-Z0-9]/g, '')}`;
+
 /** Whether the last sign-in on this phone was a website account: only then does the start wait for Clerk. */
 const LAST = 'kadao.signedInWithClerk';
 const lastWasClerk = async () => Platform.OS === 'web' || (await SecureStore.getItemAsync(LAST).catch(() => null)) === 'yes';
@@ -57,8 +62,20 @@ const remember = async (clerk: boolean) => {
 };
 
 function KadaoSession({ children }: { children: ReactNode }) {
-  const { signOut } = useAuthActions();
-  const value = useMemo<Session>(() => ({ via: 'kadao', signOut: async () => { await forgetKit(); await signOut(); }, retry: () => {} }), [signOut]);
+  const { setSession } = useAuthActions();
+  const value = useMemo<Session>(() => ({
+    via: 'kadao',
+    signOut: async () => {
+      await forgetKit();
+      await signOutHere({
+        refreshToken: () => (storage ?? defaultStorage()).getItem(REFRESH_TOKEN_KEY),
+        // The library clears the session for null; its type leaves that out.
+        clear: () => setSession(null as never),
+        revoke: (refreshToken) => convex.mutation(api.auth.signOut, { refreshToken }),
+      });
+    },
+    retry: () => {},
+  }), [setSession]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

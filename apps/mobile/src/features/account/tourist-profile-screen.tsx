@@ -49,6 +49,7 @@ export function TouristProfileScreen() {
       router.replace('/welcome');
     } catch (e) {
       setLeaving(false);
+      setConfirmLogout(false);
       notify.error(errorMessage(e));
     }
   }
@@ -114,12 +115,12 @@ export function TouristProfileScreen() {
               hint="Name, mobile and emergency contact"
               onPress={() => router.push('/my-details')}
             />
-            <RoleSwitch />
             <MenuRow Icon={Handshake} tone="success" label="Work with Kadao" hint="Drive, guide or list your place" onPress={() => router.push('/request-access')} />
             <MenuRow Icon={Wallet} tone="success" label="Wallet and cash-out" onPress={() => router.push('/tourist/wallet')} />
             <MenuRow Icon={KeyRound} tone="warning" label="Change password" onPress={() => router.push('/change-password')} />
           </MenuGroup>
         </MotionView>
+        <RoleSwitch title="Switch role" />
         <MotionView entering={enterStep(4)}>
           <MenuGroup title="Language">
             <Box className="flex-row items-center gap-3 px-4 py-3">

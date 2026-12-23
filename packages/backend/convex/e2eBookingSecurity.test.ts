@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
+import { seededBackend, signInAs, signUpTourist, type TestBackend, finishByScan } from "../test/helpers";
 import { api } from "./_generated/api";
 import { localDate } from "./lib/time";
 
@@ -84,7 +84,7 @@ describe("end to end: a stay at a resort", () => {
     await expect(owner.mutation(api.resorts.completeStay, { resortBookingId: stayId })).rejects.toThrow(/stay_completion_unavailable/);
     vi.useFakeTimers({ now: Date.now() + 5 * DAY, toFake: ["Date"] });
     await expect(otherBusiness.mutation(api.resorts.completeStay, { resortBookingId: stayId })).rejects.toThrow();
-    await owner.mutation(api.resorts.completeStay, { resortBookingId: stayId });
+    await finishByScan(t, owner, "resortBookings", stayId);
     expect(await chargeFor(t, stayId)).toMatchObject({ status: "released" });
     // Completing twice changes nothing.
     await owner.mutation(api.resorts.completeStay, { resortBookingId: stayId });
@@ -158,7 +158,7 @@ describe("end to end: a restaurant pre-order", () => {
     await expect(tourist.mutation(api.restaurantOrders.cancel, { orderId })).rejects.toThrow(/cannot_cancel/);
     await expect(otherOwner.mutation(api.restaurantOrders.complete, { orderId, outcome: "no_show" })).rejects.toThrow(/order_not_found/);
     await owner.mutation(api.restaurantOrders.advance, { orderId }); // ready
-    await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" });
+    await finishByScan(t, owner, "restaurantOrders", orderId);
     expect(await chargeFor(t, orderId)).toMatchObject({ status: "released", refunded: 0 });
     // Closed orders stay closed.
     await expect(owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "no_show" })).rejects.toThrow(/invalid_order_step/);

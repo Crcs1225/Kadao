@@ -97,7 +97,7 @@ export function WalletScreen() {
                 </Text>
                 <Text className="text-xs text-white/80">From cancelled bookings and promos. Pays for rides, and Kadao’s fee on tours, stays and orders.</Text>
                 <View className="mt-2 flex-row items-center justify-between gap-2 border-t border-white/30 pt-2">
-                  <Text className="text-xs text-white/80">{t('Available to cash out')}</Text>
+                  <Text className="flex-1 text-xs text-white/80">{t('Available to cash out')}</Text>
                   <Text weight="bold" className="text-white">{pesoExact(w.cashable)}</Text>
                 </View>
                 {w.promo > 0 ? (
@@ -158,7 +158,7 @@ export function WalletScreen() {
             {walletRefunds.map((r, i) => (
               <View key={r._id} className={`gap-1 py-2 ${i > 0 ? 'border-t border-line' : ''}`}>
                 <View className="flex-row items-center justify-between gap-3">
-                  <Text weight="bold">
+                  <Text weight="bold" className="flex-1">
                     {pesoExact(r.amount)} to {PAYOUT[r.method]}
                   </Text>
                   <Badge label={r.status === 'sent' ? 'Sent' : 'Being sent'} tone={r.status === 'sent' ? 'success' : 'primary'} />
@@ -179,8 +179,8 @@ export function WalletScreen() {
               const s = REQUEST_STATUS[r.status] ?? REQUEST_STATUS.requested!;
               return (
                 <Card key={r._id} className="gap-1">
-                  <View className="flex-row items-center justify-between">
-                    <Text weight="bold">
+                  <View className="flex-row items-center justify-between gap-3">
+                    <Text weight="bold" className="flex-1">
                       {pesoExact(r.amount)} to {PAYOUT[r.method]}
                     </Text>
                     <Badge label={s.label} tone={s.tone} />
@@ -201,12 +201,12 @@ export function WalletScreen() {
           {history.status === 'LoadingFirstPage' ? <ListSkeleton /> : null}
           {history.status !== 'LoadingFirstPage' && history.results.length === 0 ? <Text className="text-sm text-muted">{t('No credit activity yet.')}</Text> : null}
           {history.results.map((h, i) => (
-            <View key={h._id} className={`flex-row items-center justify-between gap-3 py-2 ${i > 0 ? 'border-t border-line' : ''}`}>
+            <View key={h._id} className={`flex-row items-start justify-between gap-3 py-2 ${i > 0 ? 'border-t border-line' : ''}`}>
               <View className={`h-9 w-9 items-center justify-center rounded-full ${h.amount < 0 ? 'bg-cream' : 'bg-success-soft'}`}>
                 <Icon as={h.amount < 0 ? ArrowUpRight : ArrowDownLeft} size="sm" className={h.amount < 0 ? 'text-muted' : 'text-success'} />
               </View>
               <View className="flex-1">
-                <Text className="text-sm">{h.label}</Text>
+                <Text className="text-sm">{t(h.label)}</Text>
                 <Text className="text-xs text-muted">{shortDateTime(h.at)}</Text>
               </View>
               <Text weight="bold" className={h.amount < 0 ? 'text-ink' : 'text-success'}>

@@ -17,6 +17,7 @@ const SCREENS = [
   'features/auth/welcome-screen.tsx', 'features/home/weather-card.tsx', 'features/home/getting-started.tsx', 'features/plan/trip-plan-screen.tsx', 'features/live/live-screen.tsx',
   'features/maps/maplibre-live-map.tsx', 'features/maps/embedded-live-map.tsx', 'features/maps/live-map.native.tsx',
   'features/booking/trip-map.tsx', 'features/places/spot-detail-screen.tsx', 'features/restaurants/order-claim.tsx', 'components/ui/feedback.tsx', 'features/listings/listing-contacts.tsx', 'features/listings/listing-inquiry-form.tsx', 'features/guides/free-people.tsx', 'features/listings/share-button.tsx', 'features/account/verification-checklist.tsx', 'features/trust/stay-check.tsx', 'features/trust/recommended.tsx', 'features/trust/partner-cards.tsx',
+  'components/qr-scanner.tsx', 'features/check-in/check-in-pass.tsx', 'features/check-in/check-in-scan-button.tsx',
 ];
 
 describe('Filipino translations (R-12)', () => {

@@ -1,6 +1,7 @@
 import { api } from '@kadao/backend/api';
 import { colors } from '@kadao/ui';
-import { useAuthActions } from '@convex-dev/auth/react';
+import { useSession } from '@/lib/auth';
+import { forgetThisPhone } from '@/lib/push';
 import { useMutation, useQuery } from 'convex/react';
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
@@ -37,7 +38,7 @@ export function RoleAccountScreen({ extra, webPath, beforeSignOut, onDuty, signO
   const profile = useProfile();
   const details = useQuery(api.me.details, {});
   const switchRole = useMutation(api.me.switchRole);
-  const { signOut } = useAuthActions();
+  const { signOut } = useSession();
   const [confirm, setConfirm] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,10 +54,10 @@ export function RoleAccountScreen({ extra, webPath, beforeSignOut, onDuty, signO
             <Box className="flex-row items-center gap-4">
               <Avatar name={profile?.name ?? '?'} photoUrl={details?.photoUrl} size={60} />
               <Box className="min-w-0 flex-1">
-                <Text weight="extrabold" numberOfLines={1} className="text-xl text-white">
+                <Text weight="extrabold" numberOfLines={2} className="text-lg leading-6 text-white">
                   {profile?.name}
                 </Text>
-                <Text className="text-sm text-white/80">{`${ROLE_LABEL[profile?.activeRole ?? ''] ?? ''} · @${profile?.username ?? ''}`}</Text>
+                <Text className="text-sm text-white/80">{ROLE_LABEL[profile?.activeRole ?? ''] ?? ''}</Text>
               </Box>
             </Box>
           </LinearGradient>
@@ -85,7 +86,6 @@ export function RoleAccountScreen({ extra, webPath, beforeSignOut, onDuty, signO
             </MenuGroup>
           </MotionView>
         ) : null}
-        {error ? <InfoNote tone="error">{error}</InfoNote> : null}
         <MotionView entering={enterStep(2)}>
           <MenuGroup title="Settings">
             <MenuRow Icon={UserRound} tone="primary" label="Account details" onPress={() => router.push('/account-details')} />
@@ -102,6 +102,7 @@ export function RoleAccountScreen({ extra, webPath, beforeSignOut, onDuty, signO
           </MenuGroup>
         </MotionView>
         <MotionView entering={enterStep(3)}>
+          {error ? <InfoNote tone="error">{error}</InfoNote> : null}
           <Button title={onDuty ? "Go off duty and log out" : "Log out"} variant="outline" disabled={signOutDisabled || leaving} icon={<LogOut size={18} color={colors.danger} />} textClassName="text-danger" onPress={() => setConfirm(true)} />
         </MotionView>
         <Text className="text-center text-xs text-faint">{`Kadao ${Constants.expoConfig?.version ?? ''}`}</Text>
@@ -119,7 +120,7 @@ export function RoleAccountScreen({ extra, webPath, beforeSignOut, onDuty, signO
           if (leaving || signOutDisabled) return;
           setLeaving(true);
           setError(null);
-          void Promise.resolve().then(beforeSignOut).then(signOut)
+          void Promise.resolve().then(beforeSignOut).then(forgetThisPhone).then(signOut)
             .then(() => router.replace('/welcome'))
             .catch((cause: unknown) => {
               setConfirm(false);

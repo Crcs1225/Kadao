@@ -1,7 +1,7 @@
 import { colors, diagonal, gradients } from '@kadao/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { TextInput, type PressableProps, type TextInputProps } from 'react-native';
+import { type PressableProps, type TextInputProps } from 'react-native';
 
 import { cn } from '@/lib/cn';
 
@@ -17,7 +17,7 @@ import { Box,
   Spinner,
 } from './gluestack';
 import { enterStep, MotionView } from './motion';
-import { Text } from './text';
+import { FONT, Text } from './text';
 
 /**
  * White card, 24 px radius, hairline border, soft shadow (gluestack Card). Pressable cards dip when pressed.
@@ -62,10 +62,16 @@ type ButtonVariant = 'primary' | 'soft' | 'secondary' | 'outline' | 'danger' | '
 const BUTTON: Record<ButtonVariant, { box: string; text: string; spinner: 'white' | 'ink' | 'primary' }> = {
   primary: { box: 'bg-primary shadow-cta', text: 'text-white', spinner: 'white' },
   soft: { box: 'min-h-11 bg-primary-soft', text: 'text-primary', spinner: 'primary' },
-  secondary: { box: 'bg-cream', text: 'text-ink', spinner: 'ink' },
+  secondary: { box: 'bg-accent/40', text: 'text-on-accent', spinner: 'ink' },
   outline: { box: 'border border-line bg-white', text: 'text-ink', spinner: 'ink' },
   danger: { box: 'bg-danger', text: 'text-white', spinner: 'white' },
   ghost: { box: 'bg-transparent', text: 'text-primary', spinner: 'primary' },
+};
+
+const FADED: Partial<Record<ButtonVariant, string>> = {
+  // opacity-100 cancels the 40% that the gluestack Pressable gives every disabled button.
+  primary: 'bg-primary/60 data-[disabled=true]:opacity-100',
+  danger: 'bg-danger/60 data-[disabled=true]:opacity-100',
 };
 
 /** "Mag-book" stays together: a line may break at a space, not at the hyphen. */
@@ -93,19 +99,25 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ busy: !!loading, disabled: !!off }}
       disabled={off}
       {...props}
       className={cn(
         'min-h-14 flex-row items-center justify-center gap-2 rounded-input px-5 py-3 data-[active=true]:scale-[0.98] data-[active=true]:opacity-90',
-        s.box,
-        off && 'opacity-50',
+        // A filled button fades only its color: fading its white text too makes it unreadable.
+        off && FADED[variant] ? FADED[variant] : s.box,
+        off && !FADED[variant] && 'opacity-50',
         className,
       )}>
-      {loading ? <Spinner tone={s.spinner} /> : icon}
-      {/* Long or translated titles wrap between words and the button grows: both lines stay centered, beside the icon. */}
-      <Text weight="bold" className={cn('shrink text-center text-base', s.text, textClassName)}>
-        {wholeWords(title)}
-      </Text>
+      {loading ? <Spinner tone={s.spinner} /> : (
+        <>
+          {icon}
+          <Text weight="bold" className={cn('shrink text-center text-base', s.text, textClassName)}>
+            {wholeWords(title)}
+          </Text>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -142,14 +154,14 @@ const BADGE: Record<BadgeTone, { box: string; text: string }> = {
 export function Badge({ label, tone = 'primary', icon }: { label: string; tone?: BadgeTone; icon?: ReactNode }) {
   const t = BADGE[tone];
   return (
-    <GBadge className={cn('px-2.5', t.box)}>
+    <GBadge className={cn('max-w-full shrink-0 px-2.5', t.box)}>
       {icon}
-      <GBadgeText className={cn('text-[11px] uppercase tracking-wider', t.text)}>{label}</GBadgeText>
+      <GBadgeText numberOfLines={1} className={cn('text-[11px] uppercase tracking-wider', t.text)}>{label}</GBadgeText>
     </GBadge>
   );
 }
 
-/** Soft cream input, rounded 20 px; a blue border shows focus (design system: Input Fields, gluestack Input). `multiline` makes it a taller text area. */
+/** Soft cream input with a hairline (so it shows on the cream page too), rounded 20 px; a blue border shows focus (design system: Input Fields, gluestack Input). `multiline` makes it a taller text area. */
 export function Input({
   icon,
   right,
@@ -162,9 +174,9 @@ export function Input({
   className?: string;
 }) {
   return (
-    <GInput className={cn('border-cream bg-cream shadow-none', multiline && 'h-auto min-h-24 items-start', className)}>
+    <GInput className={cn('border-faint/30 bg-cream shadow-none', multiline && 'h-auto min-h-24 items-start', className)}>
       {icon ? <InputSlot className={multiline ? 'pt-3.5' : undefined}>{icon}</InputSlot> : null}
-      <InputField placeholderTextColor={colors.faint} aria-label={props.accessibilityLabel ?? props.placeholder} multiline={multiline} textAlignVertical={multiline ? 'top' : 'center'} {...props} className={cn('py-3 text-base', multiline && 'min-h-24')} />
+      <InputField placeholderTextColor={colors.faint} aria-label={props.accessibilityLabel ?? props.placeholder} multiline={multiline} textAlignVertical={multiline ? 'top' : 'center'} {...props} style={[{ fontFamily: FONT.regular }, props.style]} className={cn('py-3 text-base', multiline && 'min-h-24')} />
       {right ? <InputSlot>{right}</InputSlot> : null}
     </GInput>
   );

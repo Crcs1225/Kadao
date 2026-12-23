@@ -209,6 +209,10 @@ export async function offerNext(
         acceptedByDispatcherId: null,
       });
       await ctx.scheduler.runAfter(config.queue.acceptWindowSeconds * 1000, internal.dispatch.expireOffer, { offerId });
+      // An open app shows the offer by itself; a closed one needs the phone alert.
+      const profileId = (await ctx.db.get("drivers", driverId))?.profileId;
+      const phone = profileId && (await ctx.db.query("pushTokens").withIndex("by_profileId", (q) => q.eq("profileId", profileId)).first());
+      if (phone) await ctx.scheduler.runAfter(0, internal.push.sendOffer, { offerId });
       return;
     }
     // Someone in line hasn't been offered yet but is busy right now: wait for them to free up.
@@ -362,10 +366,10 @@ export async function acceptOffer(ctx: MutationCtx, offer: Doc<"offers">, dispat
   if (isBookedCharter(booking) && !isDue(booking, now)) {
     // Booked ahead: the driver keeps working until the ride is due, then is reminded (bookings.bookedCharterDue).
     await ctx.scheduler.runAt(booking.pickupAt - CHARTER_DUE_MS, internal.bookings.bookedCharterDue, { bookingId: booking._id, driverId: offer.driverId });
-    await notify(ctx, booking, "Driver confirmed", `${who} will pick you up on ${manilaWhen(booking.pickupAt)}. Show trip code ${booking.tripCode} when they arrive.`);
+    await notify(ctx, booking, "Driver confirmed", `${who} will pick you up on ${manilaWhen(booking.pickupAt)}. Show your ride QR when they arrive (trip code ${booking.tripCode}).`);
   } else {
     await leaveLines(ctx, booking.terminalId, offer.driverId, localDate(now));
-    await notify(ctx, booking, "Driver assigned!", `${who} is on the way. Show trip code ${booking.tripCode}.`);
+    await notify(ctx, booking, "Driver assigned!", `${who} is on the way. Show your ride QR when they arrive (trip code ${booking.tripCode}).`);
   }
   await dispatchWaiting(ctx, booking.terminalId);
 }

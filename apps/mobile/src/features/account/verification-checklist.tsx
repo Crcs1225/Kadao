@@ -1,9 +1,9 @@
 import { api } from '@kadao/backend/api';
 import { useQuery } from 'convex/react';
-import { CheckCircle2, Circle } from 'lucide-react-native';
+import { CheckCircle2, Circle, ShieldCheck } from 'lucide-react-native';
 import { Box } from '@/components/ui/gluestack';
 
-import { Badge, Card, Label, Text } from '@/components/ui';
+import { Badge, SectionCard, Text } from '@/components/ui';
 import { useT } from '@/lib/i18n';
 import { colors } from '@kadao/ui';
 
@@ -19,11 +19,7 @@ export function VerificationChecklist() {
     return `${m[1]}${m[2] === 'Valid until' ? t('Valid until {date}', { date: m[3]! }) : t('Expired on {date}', { date: m[3]! })}`;
   };
   return (
-    <Card className="gap-2">
-      <Box className="flex-row items-center justify-between gap-2">
-        <Label>{t('Get verified')}</Label>
-        <Badge label={c.verified ? t('Verified') : t('Pending')} tone={c.verified ? 'primary' : 'warning'} />
-      </Box>
+    <SectionCard Icon={ShieldCheck} title={t('Get verified')} right={<Badge label={c.verified ? t('Verified') : t('Pending')} tone={c.verified ? 'primary' : 'warning'} />}>
       {!c.verified ? <Text className="text-xs text-muted">{c.kind === 'driver' || c.kind === 'boat' ? t('Show Kadao these papers to get the blue Verified badge and keep getting jobs.') : t('Show Kadao these papers to get the blue Verified badge. You can take bookings without it.')}</Text> : null}
       {c.items.map((i) => (
         <Box key={i.id} className="flex-row items-start gap-2">
@@ -34,6 +30,6 @@ export function VerificationChecklist() {
           </Box>
         </Box>
       ))}
-    </Card>
+    </SectionCard>
   );
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { seededBackend, signInAs, signUpTourist, type TestBackend } from "../test/helpers";
+import { seededBackend, signInAs, signUpTourist, type TestBackend, finishByScan } from "../test/helpers";
 import { api, internal } from "./_generated/api";
 import { localDate } from "./lib/time";
 
@@ -72,7 +72,7 @@ describe("stay deposit refunds (Q22: the guest asks, the admin decides)", () => 
     await expect(admin.mutation(api.stayRefunds.reject, { requestId, note: "" })).rejects.toThrow(/invalid_reason/);
     await admin.mutation(api.stayRefunds.reject, { requestId, note: "Cancelled the day before check-in; the place's policy keeps the deposit." });
     expect((await tourist.query(api.resorts.getStay, { resortBookingId: stayId })).refund).toMatchObject({ status: "rejected" });
-    await owner.mutation(api.resorts.completeStay, { resortBookingId: stayId });
+    await finishByScan(t, owner, "resortBookings", stayId);
     expect((await chargeOf(t, stayId)).status).toBe("released");
     // Once released, there is nothing left to refund.
     await expect(tourist.mutation(api.stayRefunds.request, { resortBookingId: stayId, reason: "Asking once more after the stay." })).rejects.toThrow(/stay_refund_unavailable/);

@@ -22,11 +22,13 @@ async function freeDriver(driver: Client, tourist: Client) {
   if (!trip) return;
   const bookingId = trip.bookingId as Id<"bookings">;
   const booking = await tourist.query(api.bookings.get, { bookingId }).catch(() => null);
-  if (trip.status === "accepted" && booking) {
-    await driver.mutation(api.dispatch.startTrip, { bookingId, tripCode: booking.tripCode, clientEventId: `${bookingId}:start` });
+  if (!booking) throw new Error("Cannot clean up a trip without the demo passenger's booking");
+  const secret = booking.qrSecret ?? undefined;
+  if (trip.status === "accepted") {
+    await driver.mutation(api.dispatch.startTrip, { bookingId, secret, tripCode: booking.tripCode, clientEventId: `${bookingId}:start` });
   }
   const cash = trip.cashDue;
-  await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: cash });
+  await driver.mutation(api.dispatch.endTrip, { bookingId, secret, clientEventId: `${bookingId}:end`, cashShown: cash });
 }
 
 /** Put the demo driver online (a driver leaves the rotation after each trip). Going online also offers waiting bookings. */
@@ -43,11 +45,12 @@ async function acceptAndStart(driver: Client, tourist: Client, bookingId: Id<"bo
     return offer?.bookingId === bookingId ? offer : null;
   }, `the offer for ${bookingId} to reach ${DRIVER}`);
   await driver.mutation(api.dispatch.respond, { offerId: offer.offerId, accept: true });
-  const { tripCode } = await tourist.query(api.bookings.get, { bookingId });
+  const { tripCode, qrSecret } = await tourist.query(api.bookings.get, { bookingId });
+  if (!qrSecret) throw new Error("New ride is missing its passenger QR secret");
   // A wrong code is refused and counted; the tourist's code starts the trip.
-  const wrong = await driver.mutation(api.dispatch.startTrip, { bookingId, tripCode: "BLN-ZZZZ", clientEventId: `${bookingId}:wrong` });
+  const wrong = await driver.mutation(api.dispatch.startTrip, { bookingId, secret: qrSecret, tripCode: "BLN-ZZZZ", clientEventId: `${bookingId}:wrong` });
   expect(wrong).toMatchObject({ wrongTripCode: { attemptsLeft: expect.any(Number) } });
-  await driver.mutation(api.dispatch.startTrip, { bookingId, tripCode, clientEventId: `${bookingId}:start` });
+  await driver.mutation(api.dispatch.startTrip, { bookingId, secret: qrSecret, tripCode, clientEventId: `${bookingId}:start` });
   expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("in_progress");
   return offer;
 }
@@ -57,7 +60,8 @@ async function finish(driver: Client, tourist: Client, bookingId: Id<"bookings">
   const trip = (await home(driver)).trip!;
   expect(trip.bookingId).toBe(bookingId);
   const cash = trip.cashDue;
-  await driver.mutation(api.dispatch.endTrip, { bookingId, clientEventId: `${bookingId}:end`, cashShown: cash });
+  const { qrSecret } = await tourist.query(api.bookings.get, { bookingId });
+  await driver.mutation(api.dispatch.endTrip, { bookingId, secret: qrSecret ?? undefined, clientEventId: `${bookingId}:end`, cashShown: cash });
   expect((await tourist.query(api.bookings.get, { bookingId })).status).toBe("completed");
   return cash;
 }

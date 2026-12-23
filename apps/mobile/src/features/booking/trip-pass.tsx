@@ -9,9 +9,12 @@ import { TripQr } from '@/components/trip-qr';
 import { Icon, Text } from '@/components/ui';
 
 type Props = {
+  matching: boolean;
   from: string;
   to: string;
   code: string;
+  /** The hidden secret of the ride QR (only on the passenger's own booking). */
+  secret?: string | null;
   driver?: { name: string; vehicle: string; plate: string } | null;
   /** Show the trip code as a QR too, for the driver to scan when they arrive. */
   qr?: boolean;
@@ -25,7 +28,7 @@ const FLIP = { damping: 16, stiffness: 140, mass: 0.8 };
  * Wallet-style ride pass: route, driver and the trip code on the front;
  * tap to flip it over in 3D to the fare and payment on the back.
  */
-export function TripPass({ from, to, code, driver, qr = false, back }: Props) {
+export function TripPass({ from, to, code, secret = null, driver, matching, qr = false, back }: Props) {
   const [flipped, setFlipped] = useState(false);
   const spin = useSharedValue(0);
   useEffect(() => {
@@ -55,13 +58,13 @@ export function TripPass({ from, to, code, driver, qr = false, back }: Props) {
                   </Box>
                   <Text weight="bold" className="text-sm text-white">Ride pass</Text>
                 </Box>
-                <Box className="gap-0.5">
+                {driver || matching ? <Box className="gap-0.5">
                   <Text className="text-[11px] uppercase tracking-widest text-white/70">Driver</Text>
                   <Text weight="bold" className="text-base text-white">
                     {driver ? driver.name : 'Finding a driver…'}
                   </Text>
                   {driver ? <Text className="text-xs text-white/80">{`${driver.vehicle} · ${driver.plate}`}</Text> : null}
-                </Box>
+                </Box> : null}
               </Box>
 
               <Box className="gap-1">
@@ -86,9 +89,9 @@ export function TripPass({ from, to, code, driver, qr = false, back }: Props) {
                 {qr ? (
                   <Box className="mt-2 items-center gap-1">
                     <Box className="rounded-2xl bg-white p-2">
-                      <TripQr code={code} size={168} />
+                      <TripQr code={code} secret={secret} size={168} />
                     </Box>
-                    <Text className="text-[11px] text-white/80">Your driver scans this to start the trip</Text>
+                    <Text className="text-[11px] text-white/80">Your driver scans this at pickup and at drop-off</Text>
                   </Box>
                 ) : null}
               </Box>

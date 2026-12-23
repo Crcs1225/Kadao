@@ -25,7 +25,7 @@ const TOPICS: { id: Interest; title: string; icon: LucideIcon; tint: string }[] 
   { id: 'town', title: 'Town sights', icon: Building2, tint: colors.cream },
   { id: 'festivals', title: 'Festivals', icon: PartyPopper, tint: colors.pink },
   { id: 'food', title: 'Food trips', icon: Utensils, tint: colors.cream },
-  { id: 'markets', title: 'Local markets', icon: Store, tint: colors.primarySoft },
+  { id: 'markets', title: 'Markets', icon: Store, tint: colors.primarySoft },
   { id: 'museums', title: 'Museums', icon: Landmark, tint: colors.accent },
   { id: 'heritage', title: 'Heritage sites', icon: Building2, tint: colors.pink },
   { id: 'hiking', title: 'Hiking', icon: Footprints, tint: colors.cream },
@@ -85,9 +85,9 @@ export function InterestPicker({ initial, onSaved, onBack, onboarding = false }:
           <FormError message={error} />
           <Button title={onboarding ? 'Continue' : 'Save interests'} loading={busy}
             disabled={busy || (onboarding && selected.length < PICK_GOAL)} onPress={() => void submit(selected)} />
-          <Box className="flex-row justify-between gap-3">
-            <Button title="Back" variant="ghost" disabled={busy} onPress={onBack} />
-            {onboarding ? <Button title="Skip for now" variant="ghost" disabled={busy} onPress={() => void submit([])} /> : null}
+          <Box className="flex-row gap-3">
+            <Button title="Back" variant="ghost" className="flex-1" disabled={busy} onPress={onBack} />
+            {onboarding ? <Button title="Skip for now" variant="ghost" className="flex-1" disabled={busy} onPress={() => void submit([])} /> : null}
           </Box>
         </Box>
       }>
@@ -113,7 +113,7 @@ export function InterestPicker({ initial, onSaved, onBack, onboarding = false }:
                   onPress={() => setSelected((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id])}
                   className={cn('min-h-[58px] flex-row items-center gap-2 rounded-card-lg border px-3 py-2.5', chosen ? 'border-primary' : 'border-line bg-white')}
                   style={({ pressed }) => ({ backgroundColor: chosen ? tint : colors.white, opacity: pressed ? 0.75 : 1 })}>
-                  <Icon size={22} color={colors.ink} />
+                  <Icon size={22} color={colors.onAccent} />
                   <Text weight="bold" className="flex-1 text-sm">{title}</Text>
                   {chosen ? (
                     <MotionView entering={ZoomIn.duration(180)} className="h-5 w-5 items-center justify-center rounded-full bg-primary">

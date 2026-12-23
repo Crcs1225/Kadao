@@ -1,4 +1,4 @@
-import { canCloseOrder, canRecordNoShow, canStartCooking, CheckoutInputError, countOf, clockLabel, customerMayCancel, dayText, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
+import { canCloseOrder, needsCheckInScan, canRecordNoShow, canStartCooking, CheckoutInputError, countOf, clockLabel, customerMayCancel, dayText, DEFAULT_FULFILLMENT, inServiceArea, LOCATION_SEND, menuItemOrderable, nextOrderPhase, offersFulfillment, openAt, orderPhases, partnerMayCancel, quoteRestaurantOrder, serviceFee } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -84,7 +84,7 @@ async function present(ctx: QueryCtx, o: Doc<"restaurantOrders">) {
     canCancel: customerMayCancel.order(o), next: nextOrderPhase(o.status, o.fulfillment ?? "dine_in"),
     rider: await riderView(ctx, o),
     items: o.items.map((i) => ({ name: i.name, price: i.price, qty: i.qty })), quote: { ...o.quote, deliveryFee: o.quote.deliveryFee ?? 0 }, respondBy: o.respondBy ?? null,
-    declineReason: o.declineReason ?? null,
+    declineReason: o.declineReason ?? null, checkedInAt: o.checkedInAt ?? null,
     restaurant: { _id: o.restaurantId, name: r?.name ?? "Restaurant", address: r?.address ?? "", phone: r?.phone ?? null },
     payment: charge ? { method: charge.method, reference: charge.reference, charged: charge.charged, creditApplied: charge.creditApplied, status: charge.status, refunded: charge.refunded } : null,
   };
@@ -460,22 +460,36 @@ export const complete = mutation({
   args: { orderId: v.id("restaurantOrders"), outcome: v.union(v.literal("served"), v.literal("no_show")) },
   handler: async (ctx, args) => {
     const { o, r } = await ownerOrder(ctx, args.orderId);
-    if (!canCloseOrder(o.status, args.outcome, o.fulfillment ?? "dine_in")) throw new ConvexError({ code: "invalid_order_step" });
-    // A no-show keeps the customer's money, so it can be recorded only after the visit time has passed.
-    const graceMs = (await configToday(ctx, o.tenantId)).restaurants.noShowGraceMinutes * MIN_MS;
-    if (args.outcome === "no_show" && !canRecordNoShow(visitAt(o.date, o.time), Date.now(), graceMs)) throw new ConvexError({ code: "too_early_for_no_show" });
-    await releaseToBusiness(ctx, o.chargeId!);
-    await ctx.db.patch("restaurantOrders", o._id, {
-      status: args.outcome, ...(args.outcome === "served" ? { phaseAt: { ...o.phaseAt, served: Date.now() } } : {}),
-      // The delivery is over: the rider's link stops working and the last position is dropped.
-      riderToken: undefined, riderLocation: undefined,
-    });
-    await clearRiderPoint(ctx, o._id);
-    const done = { dine_in: "Enjoy your meal", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment ?? "dine_in"];
-    await notifyBooking(ctx, o.tenantId, o.touristId, args.outcome === "served" ? `${done}: ${o.code}` : `Order ${o.code} marked no-show`, args.outcome === "served" ? `Thank you for ordering from ${r.name} on Kadao.` : `${r.name} marked order ${o.code} as not collected. The meal stays paid; ask the restaurant if this is a mistake.`);
+    await closeOrder(ctx, o, r, args.outcome, { byScan: false });
     return null;
   },
 });
+
+/**
+ * Served (picked up / delivered) or no-show: either way the meal is released to the restaurant. Dine-in and pickup
+ * orders from the check-in QR's start (checkIns.ts) are served only by the restaurant scanning the customer's QR at
+ * the hand-over; the rider hands over deliveries, and a no-show has no customer to scan.
+ */
+export async function closeOrder(ctx: MutationCtx, o: Doc<"restaurantOrders">, r: Doc<"restaurants">, outcome: "served" | "no_show", { byScan }: { byScan: boolean }) {
+  if (!canCloseOrder(o.status, outcome, o.fulfillment ?? "dine_in")) throw new ConvexError({ code: "invalid_order_step" });
+  // A no-show keeps the customer's money, so it can be recorded only after the visit time has passed.
+  const graceMs = (await configToday(ctx, o.tenantId)).restaurants.noShowGraceMinutes * MIN_MS;
+  // The scan proved the customer came: not a no-show.
+  if (outcome === "no_show" && o.checkedInAt !== undefined) throw new ConvexError({ code: "customer_checked_in" });
+  if (outcome === "no_show" && !canRecordNoShow(visitAt(o.date, o.time), Date.now(), graceMs)) throw new ConvexError({ code: "too_early_for_no_show" });
+  if (outcome === "served" && (o.fulfillment ?? "dine_in") !== "delivery" && needsCheckInScan(o.date) && !byScan) {
+    throw new ConvexError({ code: "complete_by_scan" });
+  }
+  await releaseToBusiness(ctx, o.chargeId!);
+  await ctx.db.patch("restaurantOrders", o._id, {
+    status: outcome, ...(outcome === "served" ? { phaseAt: { ...o.phaseAt, served: Date.now() } } : {}),
+    // The delivery is over: the rider's link stops working and the last position is dropped.
+    riderToken: undefined, riderLocation: undefined,
+  });
+  await clearRiderPoint(ctx, o._id);
+  const done = { dine_in: "Enjoy your meal", pickup: "Picked up", delivery: "Delivered" }[o.fulfillment ?? "dine_in"];
+  await notifyBooking(ctx, o.tenantId, o.touristId, outcome === "served" ? `${done}: ${o.code}` : `Order ${o.code} marked no-show`, outcome === "served" ? `Thank you for ordering from ${r.name} on Kadao.` : `${r.name} marked order ${o.code} as not collected. The meal stays paid; ask the restaurant if this is a mistake.`);
+}
 
 function riderToken() {
   const bytes = new Uint8Array(18);

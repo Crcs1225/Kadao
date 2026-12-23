@@ -1,0 +1,7 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // errors.test.ts reads the backend's error codes, and core does not depend on the backend.
+    "test": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/backend/convex/**/*.ts"] }
+  }
+}

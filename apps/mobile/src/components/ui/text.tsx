@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn';
 type Weight = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
 
 /** On native every Plus Jakarta Sans weight is its own font family, so weight is a prop, not `font-bold`. */
-const FONT: Record<Weight, string> = {
+export const FONT: Record<Weight, string> = {
   regular: 'PlusJakartaSans_400Regular',
   medium: 'PlusJakartaSans_500Medium',
   semibold: 'PlusJakartaSans_600SemiBold',

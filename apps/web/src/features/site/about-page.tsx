@@ -3,6 +3,8 @@ import Link from "next/link";
 
 import { commonsUrl, SPOT_PHOTO_CREDITS } from "./photo-credits";
 import { Band, PageHero } from "./site-parts";
+import { btn } from "@/components/ui/button-styles";
+import { cn } from "@/lib/cn";
 
 const WHO = [
   { icon: Users, title: "Visitors", body: "Book private rides and tours at a clear price, check resorts, and keep an SOS button on every trip." },
@@ -192,7 +194,7 @@ export function AboutPage() {
             <p className="text-xs font-bold uppercase tracking-widest text-muted">For partners</p>
             <p className="mt-2 text-2xl font-extrabold text-ink">Drivers, resorts and the LGU</p>
             <p className="mt-3 text-muted">Dispatchers, resort owners, the admin and the LGU use the Kadao console on the web.</p>
-            <Link href="/sign-in" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-primary px-6 font-semibold text-white">
+            <Link href="/sign-in" className={cn(btn.primary, "mt-6 px-6 md:min-h-11")}>
               Sign in
             </Link>
           </div>

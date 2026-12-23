@@ -1,6 +1,6 @@
 # R-16 / R-02: an installable Android test app ("Kadao Test") that talks to staging. It needs no Expo or
 # Play account: it is signed with the public debug key and has its own ID, so it can never be mistaken for,
-# or replace, the store app. Push notifications need the store setup and do not work in it.
+# or replace, the store app. Phone alerts work once Expo holds the Firebase key for ph.kadao.app.test.
 # Start it from the Actions tab, or by pushing to the android-test branch; download the APK from the run.
 name: Android test app
 

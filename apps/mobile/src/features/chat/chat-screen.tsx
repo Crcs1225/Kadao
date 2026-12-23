@@ -3,12 +3,12 @@ import type { Id } from '@kadao/backend/dataModel';
 import { chatQuickReplies, chatWriterRole } from '@kadao/core';
 import { colors } from '@kadao/ui';
 import { useMutation, useQuery } from 'convex/react';
-import { Ban, Flag, Send } from 'lucide-react-native';
+import { Ban, Flag, MessageCircle, Send } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, ScrollView } from 'react-native';
 import { Pressable, Box } from '@/components/ui/gluestack';
 
-import { Button, Card, Chip, ConfirmDialog, ErrorText, Header, Input, Loading, RoundButton, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, ConfirmDialog, EmptyState, ErrorText, Header, Input, Loading, RoundButton, Screen, Text } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/format';
 
@@ -62,7 +62,7 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
   if (chat === null) {
     return (
       <Screen header={<Header title="Chat" />}>
-        <Text className="px-6 py-10 text-center text-sm text-muted">This chat is unavailable. It may belong to another account, or the booking no longer exists.</Text>
+        <EmptyState Icon={MessageCircle} title="This chat is unavailable" body="It may belong to another account, or the booking no longer exists." />
       </Screen>
     );
   }
@@ -106,7 +106,7 @@ export function ChatScreen({ thread }: { thread: ChatThread }) {
   );
 
   return (
-    <Screen scroll={false} header={<Header title={chat.withName ?? 'Chat'} subtitle={chat.title} right={actions} />}>
+    <Screen scroll={false} header={<Header title={chat.withName ?? 'Chat'} subtitle={chat.title === chat.withName ? undefined : chat.title} right={actions} />}>
       <Box className="flex-1">
         {reporting ? <ReportBox thread={thread} onDone={() => setReporting(false)} /> : null}
         <FlatList

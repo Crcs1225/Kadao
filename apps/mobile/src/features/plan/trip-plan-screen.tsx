@@ -1,10 +1,10 @@
 import { colors } from '@kadao/ui';
-import { Check, Plus, Trash2 } from 'lucide-react-native';
+import { Check, ClipboardList, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 import { FadeInDown, FadeOut, LinearTransition, ZoomIn } from 'react-native-reanimated';
 
-import { Chip, EmptyState, enterStep, Header, Icon, InfoNote, MotionView, ProgressRing, Screen, Text } from '@/components/ui';
+import { ChipRow, FONT, Chip, EmptyState, enterStep, Header, Icon, InfoNote, MotionView, ProgressRing, Screen, Text } from '@/components/ui';
 import { Box, Pressable } from '@/components/ui/gluestack';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
@@ -36,7 +36,7 @@ export function TripPlanScreen() {
       header={<Header title={t('My trip plan')} />}
       footer={
         <Box className="flex-row items-center gap-2">
-          <Box className="min-h-14 flex-1 justify-center rounded-field border border-line bg-cream px-4">
+          <Box className="min-h-14 flex-1 justify-center rounded-field border border-faint/30 bg-cream px-4">
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -46,7 +46,8 @@ export function TripPlanScreen() {
               returnKeyType="done"
               maxLength={80}
               accessibilityLabel={t('New plan item')}
-              className="font-sans text-base text-ink"
+              className="text-base text-ink"
+              style={{ fontFamily: FONT.regular }}
             />
           </Box>
           <Pressable
@@ -89,12 +90,12 @@ export function TripPlanScreen() {
 
         {ready && items.length === 0 ? (
           <>
-            <EmptyState title={t('Nothing planned yet')} body={t('Add places you want to see, or tap an idea below.')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+            <EmptyState inset={false} Icon={ClipboardList} title={t('Nothing planned yet')} body={t('Add places you want to see, or tap an idea below.')} />
+            <ChipRow>
               {IDEAS.map((idea) => (
                 <Chip key={idea} label={`+ ${t(idea)}`} onPress={() => add(t(idea))} />
               ))}
-            </ScrollView>
+            </ChipRow>
           </>
         ) : null}
 

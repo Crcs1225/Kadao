@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react-native';
 import type { ReactNode } from 'react';
+import { useWindowDimensions } from 'react-native';
 
 
 import { cn } from '@/lib/cn';
@@ -24,7 +25,7 @@ import { Text } from './text';
 
 type Tone = 'info' | 'success' | 'warning' | 'error';
 const TONE_ICON = {
-  info: { Icon: Info, className: 'text-primary' },
+  info: { Icon: Info, className: 'text-on-accent' },
   success: { Icon: CheckCircle2, className: 'text-success' },
   warning: { Icon: AlertTriangle, className: 'text-warning' },
   error: { Icon: XCircle, className: 'text-danger' },
@@ -108,17 +109,18 @@ export function ConfirmDialog({
 /** Small banner at the top of the screen (gluestack Toast): `notify.success('Saved')`. */
 export function useNotify() {
   const toast = useToast();
+  const { width } = useWindowDimensions();
   const show = (action: 'success' | 'error' | 'info', title: string, description?: string) => {
     const { Icon, className: iconClass } = TONE_ICON[action];
     toast.show({
       placement: 'top',
       duration: 2500,
       render: ({ id }) => (
-        <Toast nativeID={`toast-${id}`} action={action}>
+        <Toast nativeID={`toast-${id}`} action={action} style={{ width: Math.min(width - 32, 440) }}>
           <GIcon as={Icon} size="lg" className={iconClass} />
           <Box className="flex-1">
-            <ToastTitle>{title}</ToastTitle>
-            {description ? <ToastDescription>{description}</ToastDescription> : null}
+            <ToastTitle numberOfLines={2}>{title}</ToastTitle>
+            {description ? <ToastDescription numberOfLines={3}>{description}</ToastDescription> : null}
           </Box>
         </Toast>
       ),

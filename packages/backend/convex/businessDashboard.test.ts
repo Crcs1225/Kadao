@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { seededBackend, signInAs } from "../test/helpers";
+import { seededBackend, signInAs, finishByScan } from "../test/helpers";
 import { api } from "./_generated/api";
 import { localDate } from "./lib/time";
 import { seedTouristShowcase } from "./seed";
@@ -42,7 +42,7 @@ describe("business dashboards (overview)", () => {
     // Once served, the share is released and counts as earned today.
     await owner.mutation(api.restaurantOrders.respond, { orderId, accept: true });
     for (let i = 0; i < 3; i++) await owner.mutation(api.restaurantOrders.advance, { orderId });
-    await owner.mutation(api.restaurantOrders.complete, { orderId, outcome: "served" });
+    await finishByScan(t, owner, "restaurantOrders", orderId);
     const served = (await owner.query(api.businessDashboard.restaurant, { today }))!;
     expect(served.takings.held).toBe(before.takings.held);
     expect(served.takings.released).toBe(before.takings.released + share);

@@ -1,4 +1,4 @@
-import { countOf, dayRange, dayText } from '@kadao/core';
+import { countOf, dayRange, dayText, needsCheckInScan } from '@kadao/core';
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import type { Id } from '@kadao/backend/dataModel';
@@ -30,6 +30,7 @@ import { errorMessage, pesoExact } from '@/lib/format';
 import { manilaToday } from '@/lib/time';
 
 import { PICKUP_STATUS, shortDay } from './shared';
+import { CheckInScanButton } from '@/features/check-in/check-in-scan-button';
 
 type Dash = NonNullable<ReturnType<typeof useQuery<typeof api.resorts.dashboard>>>;
 type Req = Dash['requests'][number];
@@ -54,6 +55,7 @@ export function ResortTodayScreen() {
   return (
     <LargeTitleScreen title="Today" subtitle={biz.resort.name}>
       <Box className="gap-5 px-6 pt-2">
+        <CheckInScanButton />
         <StatHero
           Icon={Wallet}
           label="Paid out to you"
@@ -80,7 +82,7 @@ export function ResortTodayScreen() {
           </ScrollView>
         </MotionView>
 
-        <SectionCard Icon={Inbox} title="Needs your answer" right={open.length ? <Badge label={`${open.length} new`} /> : undefined} index={2}>
+        <SectionCard Icon={Inbox} title="To answer" right={open.length ? <Badge label={`${open.length} new`} /> : undefined} index={2}>
           {open.length === 0 ? <Text className="text-sm text-muted">Nothing new. Requests and inquiries from guests appear here.</Text> : null}
           {open.map((r) => (
             <RequestCard key={r._id} r={r} today={today} />
@@ -242,7 +244,11 @@ function ConfirmedStays({ today }: { today: string }) {
             </Box>
             <Text className="text-xs text-muted">{`${s.roomName ?? 'Room'} · ${dayRange(s.checkIn, s.checkOut)}${s.depositPaid ? ' · deposit paid' : ''}`}</Text>
             <Box className="flex-row gap-2">
-              {ready ? (
+              {ready && !s.isManual && needsCheckInScan(s.checkIn) && !(s.checkedInAt !== null && s.checkOut < today) ? (
+                <Text weight="semibold" className={`flex-1 text-sm ${s.checkedInAt !== null ? 'text-primary' : 'text-warning'}`}>
+                  {s.checkedInAt !== null ? "Checked in · scan the guest's QR at check-out" : "Not checked in · scan the guest's QR"}
+                </Text>
+              ) : ready ? (
                 <Button
                   title="Complete stay"
                   variant="outline"

@@ -365,6 +365,7 @@ describe("stays", () => {
     const stayId = await confirmedStay(t, tourist, owner);
     await tourist.mutation(api.resorts.payStayDeposit, { resortBookingId: stayId, method: "gcash" });
     at(Date.now() + 12 * DAY);
+    await t.run((ctx) => ctx.db.patch("resortBookings", stayId, { checkedInAt: Date.now() }));
     await t.mutation(internal.resorts.settleStayDeposit, { resortBookingId: stayId });
     expect((await tourist.query(api.resorts.mine, {})).find((s) => s._id === stayId)!.canReview).toBe(true);
   });

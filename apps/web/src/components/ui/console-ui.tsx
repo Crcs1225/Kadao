@@ -50,11 +50,14 @@ export function Alert({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function PageHeader({ title, summary }: { title: string; summary: string }) {
+export function PageHeader({ title, summary, actions }: { title: string; summary: string; actions?: React.ReactNode }) {
   return (
-    <header>
-      <h1 className="text-2xl font-extrabold tracking-tight text-ink">{title}</h1>
-      <p className="text-sm text-muted">{summary}</p>
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-ink">{title}</h1>
+        <p className="text-sm text-muted">{summary}</p>
+      </div>
+      {actions}
     </header>
   );
 }

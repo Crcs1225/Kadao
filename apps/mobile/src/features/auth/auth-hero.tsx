@@ -1,43 +1,16 @@
 import { colors } from '@kadao/ui';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronLeft, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ActivityIndicator, ScrollView } from 'react-native';
-import Animated, { interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { Button, Card, enterStep, GlassCard, KadaoLogo, MotionView, Text } from '@/components/ui';
+import { Button, Card, enterStep, KadaoLogo, MotionView, Text } from '@/components/ui';
 import { Alert, AlertText, Box, Pressable } from '@/components/ui/gluestack';
+import { PhoneButtonsSpace } from '@/components/ui/phone-buttons';
 import { KeyboardPage, PageFooter, type ScrollRef } from '@/components/ui/keyboard-page';
-
-function BrandBloom({ color, side }: { color: string; side: 'left' | 'right' }) {
-  const progress = useSharedValue(0);
-  useEffect(() => {
-    progress.value = withTiming(1, { duration: 2100, reduceMotion: ReduceMotion.System });
-  }, [progress]);
-  const style = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: interpolate(progress.value, [0, 1], [0, side === 'left' ? 24 : -22]) },
-      { translateY: interpolate(progress.value, [0, 1], [0, 32]) },
-    ],
-  }));
-  return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', [side]: -90, top: -140 }, style]}>
-      <Svg width={340} height={340}>
-        <Defs>
-          <RadialGradient id={'auth-bloom-' + side}>
-            <Stop offset="0" stopColor={color} stopOpacity={0.48} />
-            <Stop offset="1" stopColor={color} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect width={340} height={340} fill={'url(#auth-bloom-' + side + ')'} />
-      </Svg>
-    </Animated.View>
-  );
-}
 
 /**
  * Auth header (gluestack sign-in pattern): Kadao branding above the form title.
@@ -57,9 +30,9 @@ function AuthHero({ eyebrow, title, subtitle, back }: {
             accessibilityLabel="Back"
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
             className="data-[active=true]:scale-95">
-            <GlassCard intensity={30} className="h-11 w-11 items-center justify-center rounded-full">
-              <ChevronLeft size={22} color={colors.ink} />
-            </GlassCard>
+            <Box className="h-11 w-11 items-center justify-center rounded-full bg-white shadow-soft">
+              <ChevronLeft size={22} color={colors.onAccent} />
+            </Box>
           </Pressable>
         ) : null}
         <KadaoLogo size={42} />
@@ -77,7 +50,7 @@ function AuthHero({ eyebrow, title, subtitle, back }: {
   );
 }
 
-/** Auth page with a safe-area scroll region and a soft brand backdrop. */
+/** Auth page with a safe-area scroll region on the plain page color. */
 export function AuthLayout({
   eyebrow,
   title,
@@ -100,16 +73,8 @@ export function AuthLayout({
   return (
     <Box className="flex-1 bg-cream">
       {signIn ? <StatusBar style="dark" /> : null}
-      <Box pointerEvents="none" className="absolute left-0 right-0 top-0 h-[360px]">
-        {signIn ? (
-          <>
-            <BrandBloom side="left" color={colors.primarySoft} />
-            <BrandBloom side="right" color={colors.pink} />
-          </>
-        ) : <LinearGradient colors={[colors.primarySoft, colors.cream]} style={{ flex: 1 }} />}
-      </Box>
       <KeyboardPage scroll={scrollView} className="flex-1 overflow-hidden" style={{ marginTop: insets.top }}>
-        <ScrollView ref={scrollView} className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: footer ? 16 : Math.max(insets.bottom, 24) }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView ref={scrollView} className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: footer ? 16 : 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Box className="w-full max-w-[540px] flex-1 self-center">
             <AuthHero eyebrow={eyebrow} title={title} subtitle={subtitle} back={back} />
             <MotionView entering={enterStep(2)} className="flex-1 px-6 pt-6">
@@ -121,7 +86,7 @@ export function AuthLayout({
           <PageFooter className="border-t border-line bg-cream" min={20}>
             <Box className="w-full max-w-[540px] self-center px-6 pt-3">{footer}</Box>
           </PageFooter>
-        ) : null}
+        ) : <PhoneButtonsSpace />}
       </KeyboardPage>
     </Box>
   );

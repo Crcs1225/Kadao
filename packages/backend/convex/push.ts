@@ -1,8 +1,8 @@
 import { ConvexError, v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import { env, internalAction, internalMutation, internalQuery, mutation } from "./_generated/server";
-import { requireProfile } from "./lib/auth";
+import { env, internalAction, internalMutation, internalQuery, mutation, type ActionCtx } from "./_generated/server";
+import { optionalProfile, requireProfile } from "./lib/auth";
 
 /**
  * Phone alerts (decided 2026-12-08): the Kadao app registers its Expo push token for the signed-in
@@ -34,14 +34,17 @@ export const register = mutation({
   },
 });
 
-/** Signing out: this phone stops getting the person's alerts. */
+/**
+ * Signing out: this phone stops getting the person's alerts. Without signal this arrives after the phone has signed
+ * out, so it works signed out too: only the phone knows its own token. Someone else signed in cannot remove it.
+ */
 export const unregister = mutation({
   args: { token: v.string() },
   returns: v.null(),
   handler: async (ctx, { token }) => {
-    const me = await requireProfile(ctx);
+    const me = await optionalProfile(ctx);
     const row = await ctx.db.query("pushTokens").withIndex("by_token", (q) => q.eq("token", token)).first();
-    if (row && row.profileId === me._id) await ctx.db.delete("pushTokens", row._id);
+    if (row && (!me || row.profileId === me._id)) await ctx.db.delete("pushTokens", row._id);
     return null;
   },
 });
@@ -79,18 +82,54 @@ export const send = internalAction({
       to, title: notice.title, body: notice.body, sound: "default", priority: "high", channelId: "default",
       data: { ...(notice.rideRequest ? { rideRequest: notice.rideRequest } : {}), ...(notice.staffQueue ? { staffQueue: notice.staffQueue } : {}), ...(notice.bookingId ? { bookingId: notice.bookingId } : {}), ...(notice.chat ? { chatKind: notice.chat.kind, chatId: notice.chat.id } : {}) },
     }));
-    const response = await fetch(EXPO_PUSH_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json", ...(env.EXPO_ACCESS_TOKEN ? { Authorization: `Bearer ${env.EXPO_ACCESS_TOKEN}` } : {}) },
-      body: JSON.stringify(messages),
-    });
-    if (!response.ok) {
-      console.warn(`Expo push failed: HTTP ${response.status}`);
-      return null;
-    }
-    const result = (await response.json()) as { data?: { status: string; details?: { error?: string } }[] };
-    const gone = (result.data ?? []).flatMap((r, i) => (r.status === "error" && r.details?.error === "DeviceNotRegistered" ? [notice.tokens[i]!] : []));
-    if (gone.length > 0) await ctx.runMutation(internal.push.forget, { tokens: gone });
+    await toExpo(ctx, messages);
+    return null;
+  },
+});
+
+async function toExpo(ctx: ActionCtx, messages: { to: string }[]) {
+  const response = await fetch(EXPO_PUSH_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json", ...(env.EXPO_ACCESS_TOKEN ? { Authorization: `Bearer ${env.EXPO_ACCESS_TOKEN}` } : {}) },
+    body: JSON.stringify(messages),
+  });
+  if (!response.ok) {
+    console.warn(`Expo push failed: HTTP ${response.status}`);
+    return;
+  }
+  const result = (await response.json()) as { data?: { status: string; details?: { error?: string } }[] };
+  const gone = (result.data ?? []).flatMap((r, i) => (r.status === "error" && r.details?.error === "DeviceNotRegistered" ? [messages[i]!.to] : []));
+  if (gone.length > 0) await ctx.runMutation(internal.push.forget, { tokens: gone });
+}
+
+/** A ride offer that can still be answered, and the driver's phones. */
+export const offerToSend = internalQuery({
+  args: { offerId: v.id("offers"), now: v.number() },
+  handler: async (ctx, { offerId, now }) => {
+    const offer = await ctx.db.get("offers", offerId);
+    if (!offer || offer.response !== null || offer.expiresAt <= now) return null;
+    const [booking, driver] = await Promise.all([ctx.db.get("bookings", offer.bookingId), ctx.db.get("drivers", offer.driverId)]);
+    if (!booking || !driver) return null;
+    const tokens = await ctx.db.query("pushTokens").withIndex("by_profileId", (q) => q.eq("profileId", driver.profileId)).take(MAX_PHONES);
+    return { bookingId: booking._id, pickup: booking.pickup, dropoff: booking.dropoffName ?? null, seconds: Math.round((offer.expiresAt - now) / 1000), tokens: tokens.map((t) => t.token) };
+  },
+});
+
+/**
+ * "Ride offer" on the phone of a driver whose app is closed. Only a phone alert: the offer is gone in half a minute,
+ * so it has no place in the Updates list, SMS or email. `ttl` drops it when the phone gets signal again too late.
+ */
+export const sendOffer = internalAction({
+  args: { offerId: v.id("offers") },
+  returns: v.null(),
+  handler: async (ctx, { offerId }) => {
+    const offer = await ctx.runQuery(internal.push.offerToSend, { offerId, now: Date.now() });
+    if (!offer || offer.tokens.length === 0) return null;
+    await toExpo(ctx, offer.tokens.map((to) => ({
+      to, title: "New ride offer", body: `${offer.pickup}${offer.dropoff ? ` to ${offer.dropoff}` : ""}. Answer within ${offer.seconds} seconds.`,
+      sound: "default", priority: "high", channelId: "default", ttl: offer.seconds,
+      data: { bookingId: offer.bookingId, offerId },
+    })));
     return null;
   },
 });

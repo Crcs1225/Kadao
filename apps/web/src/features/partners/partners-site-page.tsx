@@ -6,6 +6,8 @@ import { Band, PageHero } from "@/features/site/site-parts";
 import { KIND_LOOK } from "./partner-kinds";
 import type { LeadKind } from "./lead-kinds";
 import { RequestAccessForm } from "./request-access-form";
+import { btn } from "@/components/ui/button-styles";
+import { cn } from "@/lib/cn";
 
 const STEPS = [
   { title: "Send the request form", body: "Your name, mobile number and what you do. No account needed." },
@@ -20,8 +22,8 @@ export function PartnersSitePage({ kind }: { kind?: LeadKind }) {
       <PageHero eyebrow="Become a partner" title="Earn with visitors." accent="Work with Kadao.">
         <p>Drivers, guides, resorts and restaurants of Bolinao: apply online and get bookings in one place.</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="#request" className="inline-flex min-h-12 items-center rounded-full bg-primary px-7 font-bold text-white shadow-cta">Request access</Link>
-          <Link href="/sign-in?staff=1" className="inline-flex min-h-12 items-center rounded-full border border-line bg-white px-7 font-bold text-ink">I have a partner account</Link>
+          <Link href="#request" className={cn(btn.primary, "min-h-12 px-7 shadow-cta md:min-h-12")}>Request access</Link>
+          <Link href="/sign-in?staff=1" className={cn(btn.outline, "min-h-12 px-7 md:min-h-12")}>I have a partner account</Link>
         </div>
       </PageHero>
       <Band title="What you can be">

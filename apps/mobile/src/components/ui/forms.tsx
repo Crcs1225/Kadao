@@ -7,7 +7,7 @@ import { Pressable, Box } from './gluestack';
 import { cn } from '@/lib/cn';
 import { useT } from '@/lib/i18n';
 
-import { Text } from './text';
+import { FONT, Text } from './text';
 
 /** What went wrong, read out by screen readers. Nothing when there is no error. */
 export function ErrorText({ children, className }: { children?: string | null; className?: string }) {
@@ -37,7 +37,7 @@ export function SearchBar({ placeholder, value, onChangeText, onSubmit, ref }: S
   const [focused, setFocused] = useState(false);
   return (
     <Box className={cn('min-h-14 flex-row items-center gap-3 rounded-full border-2 bg-white pl-5 pr-2 shadow-soft', focused ? 'border-primary' : 'border-white')}>
-      <Search size={20} color={colors.primary} />
+      <Search size={20} color={colors.primary} style={{ flexShrink: 0 }} />
       <TextInput
         ref={ref}
         accessibilityLabel={placeholder}
@@ -51,8 +51,8 @@ export function SearchBar({ placeholder, value, onChangeText, onSubmit, ref }: S
         autoCorrect={false}
         returnKeyType="search"
         maxLength={80}
-        style={{ outlineWidth: 0 }}
-        className="flex-1 py-3 font-sans text-base text-ink"
+        style={{ outlineWidth: 0, fontFamily: FONT.regular }}
+        className="min-w-0 flex-1 py-3 text-base text-ink"
       />
       {value ? (
         <Pressable accessibilityRole="button" accessibilityLabel={t('Clear search')} onPress={() => onChangeText('')} className="h-11 w-11 items-center justify-center rounded-full active:bg-cream">
@@ -67,7 +67,7 @@ export function SearchBar({ placeholder, value, onChangeText, onSubmit, ref }: S
 export function SearchLink({ placeholder, onPress }: { placeholder: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="search" accessibilityLabel={placeholder} onPress={onPress} className="min-h-14 flex-row items-center gap-3 rounded-full bg-white px-5 shadow-soft active:opacity-90">
-      <Search size={20} color={colors.primary} />
+      <Search size={20} color={colors.primary} style={{ flexShrink: 0 }} />
       <Text className="flex-1 text-base text-muted" numberOfLines={1}>{placeholder}</Text>
     </Pressable>
   );
@@ -94,9 +94,9 @@ export function Stepper({ label, value, min = 0, max, onChange, trash }: { label
 /** Two or three choices side by side, one always on. */
 export function Segmented<T extends string | number>({ options, value, disabled, onChange }: { options: { id: T; label: string; Icon?: LucideIcon }[]; value: T; disabled?: boolean; onChange: (id: T) => void }) {
   return (
-    <Box accessibilityRole="tablist" className="flex-row rounded-full bg-cream p-1">
+    <Box accessibilityRole="tablist" className="flex-row rounded-full border border-faint/20 bg-cream p-1">
       {options.map(({ id, label, Icon }) => (
-        <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: id === value, disabled }} disabled={disabled} onPress={() => { if (id !== value) onChange(id); }} className={cn('min-h-11 flex-1 flex-row items-center justify-center gap-1 rounded-full px-1', id === value && 'bg-white shadow-soft')}>
+        <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: id === value, disabled }} disabled={disabled} onPress={() => { if (id !== value) onChange(id); }} className={cn('min-h-11 flex-1 flex-row items-center justify-center gap-1 rounded-full px-1', id === value ? 'bg-white shadow-soft' : 'bg-cream')}>
           {Icon ? <Icon size={15} color={id === value ? colors.primary : colors.muted} /> : null}
           <Text weight="bold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} className={cn('shrink', Icon ? 'text-xs' : 'text-sm', id === value ? 'text-primary' : 'text-muted')}>{label}</Text>
         </Pressable>

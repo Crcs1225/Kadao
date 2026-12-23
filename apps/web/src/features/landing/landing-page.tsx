@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  BookOpen,
   Building2,
   Car,
   ChevronRight,
@@ -16,6 +17,7 @@ import Image from "next/image";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { Badge } from "@/components/ui/badge";
 import { btn } from "@/components/ui/button-styles";
+import { PhotoGallery } from "@/components/ui/gallery";
 import { cn } from "@/lib/cn";
 
 import { FareCheck } from "./fare-check";
@@ -29,19 +31,16 @@ export function LandingPage() {
   return (
     <>
       <Hero />
-      <section id="fares" className="bg-cream px-4 py-10 sm:px-6" aria-labelledby="fare-heading">
-        <div className="mx-auto max-w-4xl">
-          <h2 id="fare-heading" className="mb-4 text-2xl font-extrabold tracking-tight text-ink">Check a ride price</h2>
-          <FareCheck />
-        </div>
-      </section>
-      <section className="bg-cream px-4 pb-10 sm:px-6">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 rounded-3xl border border-line bg-white p-6">
-          <div>
-            <h2 className="text-xl font-extrabold">Bolinao Weekend Guide</h2>
-            <p className="text-sm text-muted">A free two-day itinerary with a sample budget.</p>
+      <section id="fares" className="bg-cream px-4 py-14 sm:px-6 sm:py-20" aria-labelledby="fare-heading">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-6 max-w-2xl sm:mb-8">
+            <h2 id="fare-heading" className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">How much is my ride?</h2>
+            <p className="mt-2 text-muted">Pick a stop and see Kadao&apos;s set price before you book.</p>
           </div>
-          <Link href="/weekend-guide" className="font-semibold text-primary underline">Get the guide</Link>
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <FareCheck />
+            <WeekendGuideCard />
+          </div>
         </div>
       </section>
       <RecommendedByKadao tint="bg-cream" />
@@ -53,39 +52,54 @@ export function LandingPage() {
   );
 }
 
+/** Real Bolinao stops (the same photos the tours use): the hero shows the town, not stock pictures. */
+const HERO_PHOTOS = [
+  { src: "/tour-stops/lighthouse.webp", alt: "Cape Bolinao Lighthouse", caption: "Lighthouse" },
+  { src: "/tour-stops/falls.webp", alt: "Bolinao Falls", caption: "Bolinao Falls" },
+  { src: "/tour-stops/patar.webp", alt: "Patar Beach in Bolinao", caption: "Patar Beach" },
+  { src: "/tour-stops/st-james.webp", alt: "St. James the Great Parish Church in Bolinao", caption: "St. James Church" },
+  { src: "/tour-stops/poblacion.webp", alt: "Bolinao town proper", caption: "Poblacion" },
+] as const;
+
 function Hero() {
   return (
     <section className="relative isolate overflow-hidden bg-cream text-ink" aria-labelledby="hero-title">
-      <Image
-        src="/landing/bolinao-coast.webp"
-        alt=""
-        fill
-        preload
-        // The LCP element: fetch it ahead of the scripts, which otherwise share the phone's bandwidth.
-        fetchPriority="high"
-        loading="eager"
-        sizes="100vw"
-        className="-z-20 object-cover object-[72%_center]"
-      />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#FFF4F4_0%,#FFF4F4_53%,#FFD6E0e8_65%,transparent_88%)] lg:bg-[linear-gradient(180deg,#FFF4F4e8,transparent_26%),linear-gradient(90deg,#FFF4F4_2%,#FFF4F4fa_30%,#FFD6E0dc_42%,#BDB2FF50_57%,transparent_72%)]" />
-      <div className="mx-auto max-w-7xl px-5 pb-[clamp(11rem,42vw,20rem)] pt-24 sm:px-8 sm:pt-32 lg:flex lg:min-h-[min(48rem,100svh)] lg:items-center lg:pb-24 lg:pt-36">
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,#BDB2FF_1px,transparent_1px),linear-gradient(to_bottom,#BDB2FF_1px,transparent_1px)] bg-[size:3rem_3rem] opacity-30 [mask-image:radial-gradient(ellipse_70%_60%_at_70%_45%,#000_55%,transparent_100%)]" />
+      <div aria-hidden className="absolute -right-24 top-1/3 -z-10 size-[28rem] rounded-full bg-pink/60 blur-3xl" />
+      <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-24 sm:px-8 sm:pt-32 lg:min-h-[min(48rem,100svh)] lg:grid-cols-[minmax(0,36rem)_1fr] lg:gap-6 lg:pb-24 lg:pt-36">
         <div className="max-w-xl">
           <Badge className="mb-4 gap-2 bg-pink/80 px-3 py-1.5 font-extrabold tracking-wide sm:text-sm">
-            <span className="size-2 rounded-full bg-primary" aria-hidden /> Starting in Bolinao, Pangasinan
+            <span className="size-2 rounded-full bg-primary" aria-hidden /> Now live in Bolinao, Pangasinan
           </Badge>
           <h1 id="hero-title" className="text-[clamp(2.6rem,5.25vw,5.35rem)] font-extrabold leading-[0.98] tracking-[-0.065em]">
             Plan less.<br /><span className="text-primary">Travel more.</span>
           </h1>
           <p className="mt-5 max-w-md text-base font-medium leading-relaxed text-ink/80 sm:mt-6 sm:text-lg">
-            Book local rides, stays, meals and guided experiences in one place. Spend more of your trip exploring.
+            Rides at a set price, resorts you can check, food ready when you arrive and local guides: your whole Bolinao trip in one app.
           </p>
           <HeroServices />
           <Link href="/discover" className={cn(btn.primary, "mt-7 inline-flex min-h-12 items-center gap-2 px-5 py-3 shadow-cta transition-colors sm:px-6 sm:text-base md:min-h-12")}>
-            <Navigation size={18} aria-hidden /> Explore with Kadao <ChevronRight size={18} aria-hidden />
+            <Navigation size={18} aria-hidden /> Plan my Bolinao trip <ChevronRight size={18} aria-hidden />
           </Link>
         </div>
+        <PhotoGallery photos={HERO_PHOTOS} className="pb-10 sm:pb-14" />
       </div>
     </section>
+  );
+}
+
+function WeekendGuideCard() {
+  return (
+    <Link href="/weekend-guide" className="group relative isolate flex min-h-72 flex-col justify-end overflow-hidden rounded-section p-6 text-white shadow-[0_24px_60px_-30px_rgb(17_24_39/0.5)]">
+      <Image src="/landing/bolinao-coast.webp" alt="" fill sizes="(min-width: 1024px) 400px, 100vw" className="-z-20 object-cover transition-transform duration-500 group-hover:scale-105" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_15%,rgb(17_24_39/0.82)_100%)]" />
+      <Badge className="mb-auto w-fit gap-1.5 bg-pink px-3 py-1 font-extrabold text-on-pink"><BookOpen size={14} aria-hidden /> Free guide</Badge>
+      <h3 className="mt-16 text-2xl font-extrabold tracking-tight">Bolinao Weekend Guide</h3>
+      <p className="mt-1 text-sm text-white/85">A two-day itinerary with a sample budget.</p>
+      <span className={cn(btn.outline, "mt-4 w-fit border-white px-4 group-hover:bg-cream md:min-h-11")}>
+        Get the guide <ChevronRight size={16} aria-hidden />
+      </span>
+    </Link>
   );
 }
 
@@ -163,7 +177,7 @@ function Services() {
 const SAFETY = [
   { icon: ShieldCheck, tone: "text-success", title: "Verified drivers", body: "Every driver is checked by Kadao (license and vehicle papers) and under contract before they receive bookings." },
   { icon: AlertTriangle, tone: "text-danger", title: "SOS on every trip", body: "Share your location in one tap, or call 911 and local emergency numbers from the app." },
-  { icon: Hash, tone: "text-primary", title: "Trip codes", body: "Your trip starts only when you show your code, so you always ride with the driver assigned to you." },
+  { icon: Hash, tone: "text-primary", title: "Ride QR", body: "Your trip starts only when your driver scans your QR, so you always ride with the driver assigned to you." },
   { icon: Star, tone: "text-star", title: "Real ratings", body: "Only tourists who completed a trip can rate it. Serious reports pause the driver until the admin reviews them." },
 ] as const;
 
@@ -226,7 +240,7 @@ const STEPS = [
   { title: "Pick where you're going", body: "See the full price before you book, and pay it online." },
   { title: "Pay online", body: "The whole price with GCash or Maya. Credit from a cancelled trip is used first." },
   { title: "Your driver accepts", body: "A driver takes your ride, even days ahead, and you see who is coming." },
-  { title: "Ride, no cash needed", body: "Show your trip code to start. The ride is private: no other passengers." },
+  { title: "Ride, no cash needed", body: "Show your ride QR to start. The ride is private: no other passengers." },
 ] as const;
 
 function HowItWorks() {

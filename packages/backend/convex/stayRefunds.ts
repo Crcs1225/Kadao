@@ -70,7 +70,8 @@ async function presentRequest(ctx: QueryCtx, r: Doc<"stayRefundRequests">) {
     _id: r._id, _creationTime: r._creationTime, status: r.status, reason: r.reason, note: r.note ?? null, decidedAt: r.decidedAt ?? null, amount: r.amount ?? null,
     guest: { name: guest?.name ?? "Deleted account", phone: guest?.phone ?? null, email: guest && guest.username.includes("@") ? guest.username : null },
     place: { name: resort?.name ?? "Stay", phone: owner?.phone ?? null },
-    stay: stay ? { checkIn: stay.checkIn, checkOut: stay.checkOut, guests: stay.guests ?? null, stayTotal: stay.stayQuote?.stayTotal ?? null } : null,
+    // The place scanned the guest in: the stay happened (decided 2026-12-20: refused unless the guest shows a real problem).
+    stay: stay ? { checkIn: stay.checkIn, checkOut: stay.checkOut, guests: stay.guests ?? null, stayTotal: stay.stayQuote?.stayTotal ?? null, checkedInAt: stay.checkedInAt ?? null } : null,
     payment: charge ? { method: charge.method, reference: charge.reference, charged: charge.charged, creditApplied: charge.creditApplied, deposit: charge.businessShare, fee: charge.kadaoFee, status: charge.status } : null,
   };
 }

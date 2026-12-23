@@ -14,6 +14,7 @@ import { TripMap } from '@/features/booking/trip-map';
 import { useSession } from '@/lib/auth';
 import { errorMessage, peso, pesoExact } from '@/lib/format';
 import { translate, useLanguage, useT, type Lang } from '@/lib/i18n';
+import { forgetThisPhone } from '@/lib/push';
 import { useProfile } from '@/lib/session';
 import { whenLabel } from '@/lib/time';
 import { dayText, TRIP_LABEL } from '@kadao/core';
@@ -61,7 +62,7 @@ export function DriverHomeScreen() {
       ) : null}
       <Text className="mt-3 text-muted">{copy.body}</Text>
       {account === null || account.status === 'rejected' ? <Button title={t('Fill in the driver form')} className="mt-8" onPress={() => router.push('/partner/driver')} /> : null}
-      <Button title={t('Sign out')} variant="outline" className="mt-3" onPress={() => void signOut().then(() => router.replace('/sign-in'))} />
+      <Button title={t('Sign out')} variant="outline" className="mt-3" onPress={() => void forgetThisPhone().then(signOut).then(() => router.replace('/sign-in'))} />
     </Screen>
   );
 }
@@ -213,7 +214,7 @@ function DriverHome() {
             {trip.status === 'accepted' ? (
               trip.arrivedAt !== null
                 ? <Text className="text-sm text-success" weight="bold">{t('{name} was told you arrived.', { name: trip.touristFirstName })}</Text>
-                : <Button title={t("I've arrived at the pickup")} variant="outline" icon={<MapPin size={16} color={colors.ink} />} loading={busy === 'arrived'} disabled={!online}
+                : <Button title={t('Arrived at pickup')} variant="outline" icon={<MapPin size={16} color={colors.ink} />} loading={busy === 'arrived'} disabled={!online}
                     onPress={() => void run('arrived', () => markArrived({ bookingId: trip.bookingId }))} />
             ) : null}
             {tracking === 'on' ? <Text className="text-xs text-muted">{t('Your passenger sees your location, also with the screen off, until the ride ends.')}</Text>

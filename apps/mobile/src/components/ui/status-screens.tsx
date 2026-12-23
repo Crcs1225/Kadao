@@ -1,11 +1,12 @@
 import { colors } from '@kadao/ui';
 import { useConvexConnectionState } from 'convex/react';
 import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
 import { CloudOff } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing } from 'react-native';
 import { Box } from './gluestack';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '@/lib/i18n';
 
@@ -110,8 +111,11 @@ export function ErrorScreen({ message, onRetry, onHome }: { message: string; onR
   );
 }
 
-/** Over every page while the phone has no connection: what is on screen may be old, and buttons will wait. */
-export function OfflineBanner() {
+/**
+ * Around every page. Without a connection it adds a bar on top: what is on screen may be old, and buttons will wait.
+ * The bar takes its own row, so it never covers a title or a back button.
+ */
+export function OfflineFrame({ children }: { children: ReactNode }) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const { isWebSocketConnected, hasEverConnected } = useConvexConnectionState();
@@ -123,11 +127,19 @@ export function OfflineBanner() {
     if (offline && !said.current) AccessibilityInfo.announceForAccessibility(text);
     said.current = offline;
   }, [offline, text]);
-  if (!offline) return null;
+  // The pages stay in the same place of the tree, so they keep their state when the bar comes and goes.
   return (
-    <Box pointerEvents="none" className="absolute inset-x-0 top-0 flex-row items-center justify-center gap-2 bg-ink px-4 pb-2" style={{ paddingTop: insets.top + 6, zIndex: 50 }}>
-      <CloudOff size={14} color={colors.white} />
-      <Text className="text-xs text-white">{text}</Text>
+    <Box className="flex-1 bg-cream">
+      {offline ? (
+        <Box className="flex-row items-center justify-center gap-2 bg-ink px-4 pb-2" style={{ paddingTop: insets.top + 6 }}>
+          <StatusBar style="light" />
+          <CloudOff size={14} color={colors.white} />
+          <Text className="text-xs text-white">{text}</Text>
+        </Box>
+      ) : null}
+      <SafeAreaInsetsContext.Provider value={offline ? { ...insets, top: 0 } : insets}>
+        <Box key="pages" className="flex-1">{children}</Box>
+      </SafeAreaInsetsContext.Provider>
     </Box>
   );
 }

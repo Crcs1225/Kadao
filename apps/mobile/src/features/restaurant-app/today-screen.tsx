@@ -19,9 +19,9 @@ export function RestaurantTodayScreen() {
           <>
             <StatHero label="Orders served today" value={String(dashboard.counts.servedToday)} Icon={ClipboardList} stats={[
               { label: 'In kitchen', value: String(dashboard.counts.inKitchen) },
-              { label: 'Ready or on the way', value: String(dashboard.counts.readyOrOut) },
+              { label: 'Ready or sent', value: String(dashboard.counts.readyOrOut) },
             ]} />
-            <SectionCard Icon={ClipboardList} title="Orders awaiting a reply" right={<Badge label={String(dashboard.counts.needsReply)} />}>
+            <SectionCard Icon={ClipboardList} title="Orders to answer" right={<Badge label={String(dashboard.counts.needsReply)} />}>
               {dashboard.needsReply.length === 0 ? <Text className="text-muted">You are caught up.</Text> : null}
               {dashboard.needsReply.map((order) => (
                 <SummaryRow key={order._id} label={order.guestFirstName + ' · ' + order.code} value={pesoExact(order.total)} />

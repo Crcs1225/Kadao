@@ -19,6 +19,7 @@ import { ChatToggle } from "@/features/chat/chat-panel";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { CheckInPassButton } from "@/features/check-in/check-in-pass";
 
 export function StayRequestsPage() {
   const { results: rows, status, loadMore } = usePaginatedQuery(api.resorts.myStayPage, {}, { initialNumItems: 15 });
@@ -38,6 +39,9 @@ export function StayRequestsPage() {
             {stay.reviewStatus && <p className="text-sm text-muted">Review {stay.reviewStatus === "pending" ? "awaiting moderation" : stay.reviewStatus}.</p>}
             {stay.depositDue && stay.stayQuote ? <Link href={`/dashboard/checkout/stay/${stay._id}`} className={button.primary}>Pay deposit {pesoExact(stay.stayQuote.dueNow)}</Link> : null}
             {stay.depositPaid && stay.status === "confirmed" && stay.completedAt === null ? <p className="text-sm text-success">Deposit paid. Pay the rest ({stay.stayQuote ? pesoExact(stay.stayQuote.dueAtCheckIn) : ""}) at check-in.</p> : null}
+            {stay.status === "confirmed" && stay.completedAt === null && stay.roomName && (stay.depositPaid || !stay.stayQuote) && stay.checkOut >= manilaToday()
+              ? <>{stay.checkedInAt !== null ? <p className="text-sm font-semibold text-success">Checked in. Show the same QR at check-out.</p> : null}<CheckInPassButton kind="stay" bookingId={stay._id} /></>
+              : null}
             {stay.depositPaid ? <StayRefund stayId={stay._id} refund={stay.refund} canAsk={stay.status === "confirmed" && stay.completedAt === null && stay.checkOut >= manilaToday()} /> : null}
             {stay.canCancel && <CancelStay stayId={stay._id} confirmed={stay.status === "confirmed"} />}
             {stay.status !== "declined" && stay.status !== "cancelled" ? <ChatToggle thread={{ kind: "stay", id: stay._id }} label={`Message ${stay.resortName}`} /> : null}

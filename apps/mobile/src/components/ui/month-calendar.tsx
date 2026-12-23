@@ -1,6 +1,6 @@
 import { colors } from '@kadao/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useState, type ComponentProps } from 'react';
 import { Pressable, View } from 'react-native';
 import { Calendar, LocaleConfig, type DateData } from 'react-native-calendars';
 
@@ -51,7 +51,7 @@ function DayCell({ date }: { date?: DateData }) {
       {/* The band joining check-in and check-out. */}
       {between || (picked && c.start && c.end && c.start !== c.end)
         ? <View className={cn('absolute bottom-1 top-1 bg-primary-soft', between ? 'left-0 right-0' : isStart ? 'left-1/2 right-0' : 'left-0 right-1/2')} /> : null}
-      <View className={cn('h-10 w-10 items-center justify-center rounded-full', picked ? 'bg-primary' : look === 'open' ? 'bg-success-soft' : look === 'booked' ? 'bg-pink' : '')}>
+      <View className={cn('h-10 w-10 items-center justify-center rounded-full', picked ? 'bg-primary' : look === 'open' ? 'bg-success-soft' : look === 'booked' ? 'bg-pink' : between ? 'bg-primary-soft' : 'bg-white')}>
         <Text weight={picked || look === 'open' || look === 'booked' ? 'bold' : 'medium'}
           className={cn('text-base', picked ? 'text-white' : look === 'open' ? 'text-success' : look === 'booked' ? 'text-on-pink' : off ? 'text-faint' : between ? 'text-primary' : 'text-ink', look === 'full' && !picked && 'line-through')}>
           {date.day}
@@ -98,7 +98,12 @@ export function MonthCalendar({ min, max, start = null, end = null, mark, onPres
         theme={{
           calendarBackground: 'transparent', monthTextColor: colors.ink, textSectionTitleColor: colors.muted,
           textMonthFontFamily: 'PlusJakartaSans_800ExtraBold', textMonthFontSize: 18, textDayHeaderFontFamily: 'PlusJakartaSans_600SemiBold', textDayHeaderFontSize: 12,
-        }}
+          // The library pads each arrow and the row around it, which pushed the arrows off narrow cards.
+          'stylesheet.calendar.header': {
+            header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8 },
+            arrow: { padding: 0 },
+          },
+        } as ComponentProps<typeof Calendar>['theme']}
       />
     </CellsContext>
   );

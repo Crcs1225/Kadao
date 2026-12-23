@@ -59,7 +59,7 @@ function Choices({ items, selected, onPress }: { items: { id: number; label: str
       {items.map(({ id, label, off }) => (
         <View key={id} className="w-1/4 p-1">
           <Pressable accessibilityRole="button" accessibilityState={{ selected: id === selected, disabled: off === true }} disabled={off} onPress={() => onPress(id)}
-            className={cn('min-h-11 items-center justify-center rounded-full active:opacity-60', id === selected && 'bg-primary', off && 'opacity-30')}>
+            className={cn('min-h-11 items-center justify-center rounded-full active:opacity-60', id === selected ? 'bg-primary' : 'bg-white', off && 'opacity-30')}>
             <Text weight={id === selected ? 'bold' : 'medium'} className={cn('text-sm', id === selected && 'text-white')}>{label}</Text>
           </Pressable>
         </View>
@@ -121,7 +121,7 @@ export function DateCalendar({ date, firstDate, lastDate, onSelect, isDateDisabl
         className="rounded-input border border-line bg-white p-2"
         onDayPress={(value) => onSelect(dateKey(value))}
         renderDay={(day, state) => (
-          dayDetails?.(dateKey(day))?.content ?? <View className={cn('h-8 w-8 items-center justify-center rounded-full', state.isSelected && 'bg-primary')}>
+          dayDetails?.(dateKey(day))?.content ?? <View className={cn('h-8 w-8 items-center justify-center rounded-full', state.isSelected ? 'bg-primary' : 'bg-white')}>
             <Text
               weight={state.isSelected ? 'bold' : 'medium'}
               className={cn('text-sm', state.isSelected ? 'text-white' : (state.isDisabled || state.isOutsideMonth) && 'text-muted opacity-60')}>

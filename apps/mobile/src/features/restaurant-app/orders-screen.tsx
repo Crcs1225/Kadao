@@ -1,7 +1,7 @@
 import { useMoneyConfirmation } from '@/components/money-confirmation';
 import { api } from '@kadao/backend/api';
 import { ChatButton } from '@/features/chat/chat-button';
-import { canCloseOrder, canRecordNoShow, canStartCooking, clockLabel, dayText } from '@kadao/core';
+import { canCloseOrder, canRecordNoShow, canStartCooking, clockLabel, dayText, needsCheckInScan } from '@kadao/core';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useFocusEffect } from 'expo-router';
@@ -10,10 +10,12 @@ import { useCallback, useState } from 'react';
 import { Share } from 'react-native';
 import { Box } from '@/components/ui/gluestack';
 
-import { Badge, Button, Chip, ConfirmDialog, InfoNote, Input, LargeTitleScreen, LoadingState, SectionCard, SummaryRow, Text } from '@/components/ui';
+import { ChipRow, Badge, Button, Chip, ConfirmDialog, InfoNote, Input, LargeTitleScreen, LoadingState, SectionCard, SummaryRow, Text } from '@/components/ui';
 import { pesoExact } from '@/lib/format';
 
 import { useOwnerAction } from './use-owner-action';
+import { METHOD_LABEL } from '@/features/restaurants/restaurants-screen';
+import { CheckInScanButton } from '@/features/check-in/check-in-scan-button';
 
 const groups = { new: 'New', active: 'In progress', done: 'History' };
 const steps = { preparing: 'Start preparing', cooking: 'Start cooking', ready: 'Mark ready', out_for_delivery: 'Send for delivery' };
@@ -36,13 +38,14 @@ export function RestaurantOrdersScreen() {
 
   return (
     <LargeTitleScreen title="Orders" sticky={
-      <Box className="flex-row flex-wrap gap-2">
+      <ChipRow>
         <Chip label={counts?.new ? 'New (' + Math.min(counts.new, 99) + (counts.new > 99 ? '+)' : ')') : 'New'} selected={group === 'new'} onPress={() => setGroup('new')} />
         <Chip label={groups.active} selected={group === 'active'} onPress={() => setGroup('active')} />
         <Chip label={groups.done} selected={group === 'done'} onPress={() => setGroup('done')} />
-      </Box>
+      </ChipRow>
     }>
       <Box className="gap-4 px-6">
+        <CheckInScanButton />
         {rules === null ? <InfoNote>Cooking and completion controls will be available after Kadao completes booking setup.</InfoNote> : null}
         {page.status === 'LoadingFirstPage' ? <LoadingState /> : null}
         {page.status === 'Exhausted' && page.results.length === 0 ? <InfoNote>No orders in this group.</InfoNote> : null}
@@ -81,9 +84,10 @@ function OrderCard({ order, riders, rules, now }: {
   return (
     <SectionCard Icon={ClipboardList} title={order.code} right={<Badge label={order.status.replaceAll('_', ' ')} />}>
       <Text weight="bold">{order.guestFirstName} · {dayText(order.date)} at {clockLabel(order.time)}</Text>
-      <Text className="text-sm text-muted">{order.fulfillment.replaceAll('_', ' ')}{order.deliveryAddress ? ' · ' + order.deliveryAddress : ''}</Text>
+      <Text className="text-sm text-muted">{METHOD_LABEL[order.fulfillment]}{order.deliveryAddress ? ' · ' + order.deliveryAddress : ''}</Text>
       {order.items.map((item, index) => <SummaryRow key={index} label={item.qty + ' × ' + item.name} value={pesoExact(item.price * item.qty)} />)}
-      <SummaryRow label="Total" value={pesoExact(order.quote.total)} />
+      {/* Without Kadao's fee, which the customer pays on top: the same amount as on the website. */}
+      <SummaryRow strong label="For you" value={pesoExact(order.quote.itemsTotal + order.quote.deliveryFee)} />
       <ChatButton thread={{ kind: 'order', id: order._id }} label="Message customer" />
       {order.note ? <InfoNote>{order.note}</InfoNote> : null}
       {order.declineReason ? <Text className="text-sm text-muted">{order.declineReason}</Text> : null}
@@ -122,7 +126,9 @@ function OrderCard({ order, riders, rules, now }: {
       {order.riderToken && site ? (
         <Button title="Share rider link" variant="outline" onPress={() => void run('share', () => Share.share({ message: site.replace(/\/$/, '') + '/rider/' + order.riderToken }))} />
       ) : null}
-      {canCloseOrder(order.status, 'served', order.fulfillment) ? (
+      {order.status === 'ready' && order.fulfillment !== 'delivery' && needsCheckInScan(order.date) ? (
+        <Text weight="semibold" className="text-sm text-primary">Ready · scan the customer&apos;s QR to hand it over</Text>
+      ) : canCloseOrder(order.status, 'served', order.fulfillment) ? (
         <Button title={order.fulfillment === 'delivery' ? 'Mark delivered' : order.fulfillment === 'pickup' ? 'Mark collected' : 'Mark served'} loading={busy === 'served'} disabled={!rules || busy !== null}
           onPress={() => money.confirm({
             title: 'Complete this order?',
@@ -130,7 +136,7 @@ function OrderCard({ order, riders, rules, now }: {
             confirmLabel: 'Complete order',
           }, () => { void run('served', () => complete({ orderId: order._id, outcome: 'served' })); })} />
       ) : null}
-      {canCloseOrder(order.status, 'no_show', order.fulfillment) ? (
+      {order.checkedInAt === null && canCloseOrder(order.status, 'no_show', order.fulfillment) ? (
         <Button title="Mark no-show" variant="outline" loading={busy === 'no_show'} disabled={busy !== null || !canNoShow}
           onPress={() => setConfirmNoShow(true)} />
       ) : null}

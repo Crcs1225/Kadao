@@ -32,7 +32,7 @@ export function PhotoCard({ photo, placeholder, Icon, tone, title, subtitle, rat
       <Photo uri={photo} placeholder={placeholder} Icon={Icon} tone={tone} height={140} />
       {rating ? <View className="absolute right-3 top-3"><RatingPill value={rating} glass /></View> : null}
       <View className="gap-1 p-4">
-        <Text weight="bold" numberOfLines={1}>{title}</Text>
+        <Text weight="bold" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{title}</Text>
         {subtitle ? <Text className="text-xs text-muted" numberOfLines={1}>{subtitle}</Text> : null}
         {badge ? <View className="mt-1 flex-row">{badge}</View> : null}
       </View>

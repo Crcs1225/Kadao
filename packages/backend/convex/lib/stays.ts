@@ -120,7 +120,7 @@ export async function presentStay(ctx: QueryCtx, b: Doc<"resortBookings">) {
     resortName: resort?.name ?? "", roomName: room?.name ?? null, nightlyRate: room?.nightlyRate ?? null,
     canCancel: customerMayCancel.stay(stayFacts(b), localDate(Date.now())),
     closed: b.closed ?? null, answerBy: b.status === "requested" && !b.manualGuest ? stayAnswerBy(b._creationTime, b.checkIn) : null,
-    guests: b.guests ?? null, completedAt: b.completedAt ?? null, stayPrice: b.stayPrice ?? null,
+    guests: b.guests ?? null, completedAt: b.completedAt ?? null, checkedInAt: b.checkedInAt ?? null, stayPrice: b.stayPrice ?? null,
     nights: b.roomId ? nights(b.checkIn, b.checkOut) : null, pickupBookingId: b.pickupBookingId,
     resortKind: resort?.stayType ?? "resort",
     stayQuote: b.stayQuote ?? null,
@@ -163,7 +163,7 @@ export async function payStay(ctx: MutationCtx, me: Doc<"profiles">, b: Doc<"res
     if (result.status === "failed") return { status: "failed" as const };
     // Q22: the deposit is held until the stay is completed, so a refund the admin approves can still
     // go back to the guest. It is released when the place marks the stay completed, or automatically
-    // a few days after check-out.
+    // after the settlement delay if the required arrival scan was recorded.
     await ctx.db.patch("resortBookings", b._id, { chargeId: result.chargeId });
     const { stays } = await configToday(ctx, b.tenantId);
     await ctx.scheduler.runAt(Date.parse(`${b.checkOut}T12:00:00+08:00`) + stays.settleDays * DAY_MS, internal.resorts.settleStayDeposit, { resortBookingId: b._id });

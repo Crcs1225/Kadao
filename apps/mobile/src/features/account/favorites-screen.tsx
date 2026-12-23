@@ -5,16 +5,22 @@ import { useMutation, useQuery } from 'convex/react';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Heart } from 'lucide-react-native';
+import { Heart, Hotel, Route, UserRound, UtensilsCrossed } from 'lucide-react-native';
 
 
 import { Box, Pressable as GPressable } from '@/components/ui/gluestack';
-import { Avatar, Card, EmptyState, Header, Icon, ListSkeleton, PhotoViewer, RatingPill, Screen, Text, useNotify } from '@/components/ui';
+import { Avatar, Card, EmptyState, Header, IconTile, ListSkeleton, PhotoViewer, RatingPill, Screen, Text, useNotify } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { imageUri } from '@/lib/photos';
 import { mobileRoute } from '@/lib/routes';
 
 const KIND = { stay: 'Stays', restaurant: 'Restaurants', dish: 'Dishes', tour: 'Tours', guide: 'Guides' } as const;
+
+/** What it is, when it has no photo (a heart there looked like a second Remove button). */
+const NO_PHOTO = {
+  stay: { Icon: Hotel, tone: 'pink' }, restaurant: { Icon: UtensilsCrossed, tone: 'warning' }, dish: { Icon: UtensilsCrossed, tone: 'warning' },
+  tour: { Icon: Route, tone: 'success' }, guide: { Icon: UserRound, tone: 'accent' },
+} as const;
 
 /** Saved stays, restaurants, dishes, tours and guides, and favorite drivers. Tap the heart to remove. */
 export function FavoritesScreen() {
@@ -32,7 +38,7 @@ export function FavoritesScreen() {
     <Screen header={<Header title="Favorites" />}>
       <Box className="gap-4 px-6">
         {data.items.length === 0 && data.drivers.length === 0 ? (
-          <EmptyState Icon={Heart} title="Nothing saved yet" body="Tap the heart on a stay, restaurant, dish, tour or guide to save it here." />
+          <EmptyState inset={false} Icon={Heart} title="Nothing saved yet" body="Tap the heart on a stay, restaurant, dish, tour or guide to save it here." />
         ) : null}
         {kinds.map((k) => (
           <Box key={k} className="gap-2">
@@ -53,9 +59,7 @@ export function FavoritesScreen() {
                         </PhotoViewer>
                       </Box>
                     ) : (
-                      <Box className="h-[60px] w-[60px] items-center justify-center rounded-input bg-pink">
-                        <Icon as={Heart} size="lg" className="text-ink" />
-                      </Box>
+                      <IconTile {...NO_PHOTO[i.kind]} size={60} />
                     )}
                     <Box className="flex-1">
                       <Text weight="bold">{i.title}</Text>

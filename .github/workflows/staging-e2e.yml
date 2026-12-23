@@ -1,6 +1,6 @@
 # Staging tests (e2e/): whole journeys through the staging backend as each role, and every page of
-# the web app opened in a browser by the account that uses it. Runs after each staging deploy (from
-# ci.yml), every morning, and by hand (Actions → Staging tests → Run workflow). Never against production.
+# the web app opened in a browser by the account that uses it. Runs on a pull request from sandbox into
+# main (from ci.yml), every morning, and by hand (Actions → Staging tests → Run workflow). Never against production.
 name: Staging tests
 
 on:
@@ -41,7 +41,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release || github.sha }}
+          # The morning run starts from main, but staging runs sandbox: test it with sandbox's own tests.
+          ref: ${{ inputs.release || (github.event_name == 'schedule' && 'sandbox') || github.sha }}
           # Enough history to tell whether the commits since the served release touch the web app.
           fetch-depth: 50
 
