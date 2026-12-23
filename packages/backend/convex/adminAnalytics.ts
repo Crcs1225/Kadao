@@ -1,3 +1,5 @@
+import { DISPUTE_CATEGORIES } from "./safety";
+import { unscannedStays, unscannedTours } from "./checkIns";
 import { guideCertified, verificationTier } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
@@ -93,6 +95,62 @@ export const summary = query({
   },
 });
 
+
+/** Each kind of work is counted up to this many; the screen then says "99+". */
+const WAITING_LIMIT = 100;
+
+/**
+ * Everything that waits for an admin, in one place (dashboard "Needs you now" and the side menu's numbers). Only
+ * counts, no names. `onDate` = the town's date today (queries cannot read the clock).
+ */
+export const waiting = query({
+  args: { onDate: v.string() },
+  handler: async (ctx, { onDate }) => {
+    const { tenantId } = await requirePermission(ctx, "verification:manage");
+    await requirePermission(ctx, "dispute:resolve");
+    const n = async (rows: Promise<unknown[]>) => Math.min((await rows).length, WAITING_LIMIT);
+    const L = WAITING_LIMIT;
+    const [
+      sos, urgentReports, otherReports, qrPayments, refundsToSend, cashouts, stayRefunds, missedStays, missedTours, claims, chats,
+      applications, drivers, guides, certificates, restaurants, stayPermits, restaurantPermits, trustedPapers, stayReviews, photos,
+      accessRequests, inquiries, accountRequests,
+    ] = await Promise.all([
+      n(ctx.db.query("sosEvents").withIndex("by_tenantId_and_acknowledgedAt", (q) => q.eq("tenantId", tenantId).eq("acknowledgedAt", undefined)).take(L)),
+      n(ctx.db.query("reports").withIndex("by_tenantId_and_status_and_serious", (q) => q.eq("tenantId", tenantId).eq("status", "open").eq("serious", true)).take(L)),
+      ctx.db.query("reports").withIndex("by_tenantId_and_status_and_serious", (q) => q.eq("tenantId", tenantId).eq("status", "open").eq("serious", false)).take(L),
+      n(ctx.db.query("manualPayments").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "submitted")).take(L)),
+      n(ctx.db.query("refundTransfers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "waiting")).take(L)),
+      n(ctx.db.query("refundRequests").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "requested")).take(L)),
+      n(ctx.db.query("stayRefundRequests").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "requested")).take(L)),
+      n(unscannedStays(ctx, tenantId, onDate)),
+      n(unscannedTours(ctx, tenantId, onDate)),
+      n(ctx.db.query("restaurantClaims").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "escalated")).take(L)),
+      n(ctx.db.query("chatReports").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "open")).take(L)),
+      n(ctx.db.query("partnerApplications").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "submitted")).take(L)),
+      n(ctx.db.query("drivers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "pending")).take(L)),
+      n(ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "pending")).take(L)),
+      n(ctx.db.query("guides").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "approved")).filter((q) => q.eq(q.field("certificateUnchecked"), true)).take(L)),
+      n(ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "pending")).take(L)),
+      n(ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", tenantId)).filter((q) => q.eq(q.field("permitUpload.status"), "submitted")).take(L)),
+      n(ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId)).filter((q) => q.eq(q.field("permitUpload.status"), "submitted")).take(L)),
+      n(ctx.db.query("partnerPapers").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "submitted")).take(L)),
+      n(ctx.db.query("stayReviews").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "pending")).take(L)),
+      n(ctx.db.query("spotPhotos").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", tenantId).eq("status", "pending")).take(L)),
+      n(ctx.db.query("partnerLeads").withIndex("by_tenantId_and_status_and_submittedAt", (q) => q.eq("tenantId", tenantId).eq("status", "new")).take(L)),
+      n(ctx.db.query("listingInquiries").withIndex("by_tenantId_and_status_and_at", (q) => q.eq("tenantId", tenantId).eq("status", "new")).take(L)),
+      n(ctx.db.query("accountRequests").withIndex("by_tenantId_and_status_and_submittedAt", (q) => q.eq("tenantId", tenantId).eq("status", "open")).take(L)),
+    ]);
+    const disputes = otherReports.filter((r) => DISPUTE_CATEGORIES.includes(r.category)).length;
+    return {
+      limit: WAITING_LIMIT,
+      counts: {
+        sos, urgentReports, reports: otherReports.length - disputes, disputes, qrPayments, refundsToSend, cashouts, stayRefunds,
+        missedScans: Math.min(missedStays + missedTours, WAITING_LIMIT), claims, chats, applications, drivers, guides, certificates, restaurants,
+        stayPermits, restaurantPermits, trustedPapers, stayReviews, photos, accessRequests, inquiries, accountRequests,
+      },
+    };
+  },
+});
 
 /** A bounded summary for the phone, without fetching the web analytics drill-downs. */
 export const mobileOverview = query({

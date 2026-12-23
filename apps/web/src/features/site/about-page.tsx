@@ -31,7 +31,7 @@ const SERVICES = [
 
 const AUDIENCES = [
   { icon: Users, tag: "B2C", title: "For travellers", points: ["One account for rides, stays, food and tours", "Prices shown before you book; refunds as credit or to your wallet", "SOS, trip codes and verified drivers"] },
-  { icon: Store, tag: "B2B", title: "For partner businesses", points: ["Bookings, orders and payments in one dashboard", "Your own customer records (CRM) and promos with Kadao Business", "Get paid through the payment gateway; Kadao keeps only a small fee"] },
+  { icon: Store, tag: "B2B", title: "For partner businesses", points: ["Bookings, orders and payments in one dashboard", "Your own customer records (CRM) and promos with Kadao Business", "Get paid to your GCash, Maya or bank account; Kadao keeps only a small fee"] },
 ] as const;
 
 const PRINCIPLES = [
@@ -83,7 +83,7 @@ export function AboutPage() {
 
       <Band title="Who we are" intro="Kadao is one of the business brands of KBITSolutions, a technology company building tools for local tourism and the businesses around it.">
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-[2rem] bg-gradient-to-br from-primary to-violet-600 p-8 text-white shadow-cta">
+          <div className="rounded-[2rem] bg-primary p-8 text-white">
             <span className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-white/15"><Eye size={24} aria-hidden /></span>
             <p className="text-xs font-bold tracking-widest text-white/80 uppercase">Vision</p>
             <p className="mt-2 text-2xl leading-snug font-extrabold">Every local destination in the Philippines easy to visit, fairly run and good for the people who live there.</p>

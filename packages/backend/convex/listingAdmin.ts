@@ -1,4 +1,4 @@
-import { cleanContact } from "@kadao/core";
+import { cleanContact, formatOpeningHours } from "@kadao/core";
 import { ConvexError, v } from "convex/values";
 
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -148,7 +148,9 @@ export const save = mutation({
     } else {
       const { kind: _k, ...fields } = clean;
       void _k;
-      if (existing) await ctx.db.patch("restaurants", existing.doc._id as Id<"restaurants">, fields);
+      // Once the owner set weekly hours, the shown text always follows them (restaurants.updateHours).
+      const hours = existing?.kind === "restaurant" ? existing.doc.hours : undefined;
+      if (existing) await ctx.db.patch("restaurants", existing.doc._id as Id<"restaurants">, hours ? { ...fields, openingHours: formatOpeningHours(hours) } : fields);
       // Staff checked the place: listed straight away. No owner, so no orders (they need a Verified owner).
       id = existing?.doc._id ?? await ctx.db.insert("restaurants", { tenantId: me.tenantId, ownerId: null, status: "approved", acceptsPreorders: false, ...fields });
     }

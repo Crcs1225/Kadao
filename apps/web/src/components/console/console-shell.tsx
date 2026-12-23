@@ -2,7 +2,7 @@
 
 import { api } from "@kadao/backend/api";
 import { useQuery } from "convex/react";
-import { Bell, BedDouble, Building2, CalendarDays, Car, ChartNoAxesColumn, ClipboardList, KeyRound, Landmark, LayoutDashboard, LogOut, MessageSquare, Settings } from "lucide-react";
+import { Bell, BedDouble, Bike, Building2, CalendarDays, Car, ChartNoAxesColumn, ClipboardList, KeyRound, Landmark, LayoutDashboard, LogOut, MessageSquare, PartyPopper, Settings, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { NavigationLink as Link } from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -17,6 +17,13 @@ import { AppIcon } from "@/components/ui/app-icon";
 import { DeskAlerts } from "@/features/updates/desk-alerts";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+
+/** Menu icons of the consoles without their own shell (restaurant, dispatcher, LGU, accountant). */
+const PAGE_ICON: Record<string, LucideIcon> = {
+  "/restaurant/orders": ClipboardList, "/restaurant/events": PartyPopper, "/restaurant/menu": UtensilsCrossed, "/restaurant/riders": Bike,
+  "/restaurant/payouts": Landmark, "/restaurant/settings": Settings, "/restaurant/updates": Bell,
+  "/dispatcher": Car, "/lgu": Landmark, "/accountant": Landmark, "/accountant/updates": Bell,
+};
 
 /**
  * Console layout. Desktop: a fixed left sidebar. Phone and small tablet: a top bar whose menu
@@ -37,34 +44,42 @@ function ConsoleLayout({ children, pathname, isResortRoute }: { children: React.
   const unread = useQuery(api.notifications.unreadCount, hasUpdates ? {} : "skip");
   const [signingOut, setSigningOut] = useState(false);
   const link = (active: boolean) =>
-    `flex min-h-11 items-center gap-2 rounded-input px-3 text-sm font-semibold md:min-h-9 ${active ? "bg-primary-soft text-primary" : "text-muted hover:bg-cream"}`;
+    `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active ? "bg-primary-soft text-primary" : "text-muted hover:bg-cream"}`;
 
   if (isAdminRoute) return <>{children}</>;
 
   const inConsole = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  const consoles = items.map((c) => (
-    <div key={c.href} className="flex flex-col gap-1">
-      <Link href={c.href} aria-current={!c.sections && inConsole(c.href) ? "page" : undefined} className={link(!c.sections && inConsole(c.href))}>
-        {c.title}
-      </Link>
-      {c.sections && inConsole(c.href) ? (
-        <ul aria-label={c.title} className="ml-3 flex flex-col gap-1 border-l border-line pl-2">
-          {c.sections.map((s, i) => {
-            // The overview is the console's own address; other pages also match their sub-pages.
-            const active = i === 0 ? pathname === s.href : inConsole(s.href);
-            return (
-              <li key={s.href}>
-                <Link href={s.href} aria-current={active ? "page" : undefined} className={link(active)}>
-                  {s.title}
-                  {s.href.endsWith("/updates") && unread ? <span className="ml-auto rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-white">{unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span></span> : null}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-    </div>
-  ));
+  const consoles = items.map((c) => {
+    const Icon = PAGE_ICON[c.href] ?? LayoutDashboard;
+    // Someone with one console sees its pages directly; an admin, who opens several, first picks the console.
+    const only = items.length === 1;
+    return (
+      <div key={c.href} className="flex flex-col gap-1">
+        {only && c.sections ? <p className="px-3 pb-1 text-xs font-semibold text-muted">{c.title}</p> : (
+          <Link href={c.href} aria-current={!c.sections && inConsole(c.href) ? "page" : undefined} className={link(!c.sections && inConsole(c.href))}>
+            <Icon size={18} aria-hidden />{c.title}
+          </Link>
+        )}
+        {c.sections && (only || inConsole(c.href)) ? (
+          <ul aria-label={c.title} className={only ? "flex flex-col gap-1" : "ml-3 flex flex-col gap-1 border-l border-line pl-2"}>
+            {c.sections.map((s, i) => {
+              // The overview is the console's own address; other pages also match their sub-pages.
+              const active = i === 0 ? pathname === s.href : inConsole(s.href);
+              const SectionIcon = PAGE_ICON[s.href] ?? LayoutDashboard;
+              return (
+                <li key={s.href}>
+                  <Link href={s.href} aria-current={active ? "page" : undefined} className={link(active)}>
+                    <SectionIcon size={18} aria-hidden />{s.title}
+                    {s.href.endsWith("/updates") && unread ? <span className="ml-auto rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-white">{unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span></span> : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </div>
+    );
+  });
   const account = (
     <>
       {profile ? (
@@ -75,7 +90,7 @@ function ConsoleLayout({ children, pathname, isResortRoute }: { children: React.
       <Link href="/account" aria-current={pathname === "/account" ? "page" : undefined} className={link(pathname === "/account")}>
         <KeyRound size={16} /> Change password
       </Link>
-      <SignOutButton className="flex min-h-11 w-full items-center gap-2 rounded-input px-3 text-sm font-semibold text-danger hover:bg-danger-soft md:min-h-9">
+      <SignOutButton className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-danger hover:bg-danger-soft">
         <LogOut size={16} /> Sign out
       </SignOutButton>
     </>
@@ -140,14 +155,12 @@ function ConsoleLayout({ children, pathname, isResortRoute }: { children: React.
         <div className="flex flex-col gap-1">{consoles}</div>
       </MobileDrawer>
 
-      <nav aria-label="Consoles" className="hidden w-60 shrink-0 flex-col gap-1 border-r border-line bg-white p-3 md:flex">
-        <Link href="/console" className="px-3 py-2 font-extrabold text-ink">
-          Kadao
-        </Link>
+      <nav aria-label="Consoles" className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 overflow-y-auto border-r border-line bg-white p-4 md:flex">
+        <Link href="/console" className="mb-6 flex items-center gap-2 px-3 py-2 text-xl font-bold text-primary"><AppIcon size={32} />Kadao</Link>
         {consoles}
         <div className="mt-auto">{account}</div>
       </nav>
-      <main className="min-w-0 flex-1 bg-cream p-4 sm:p-6">{children}</main>
+      <main className="min-w-0 flex-1 bg-cream p-4 sm:p-6 lg:p-8">{children}</main>
     </div>
   );
 }

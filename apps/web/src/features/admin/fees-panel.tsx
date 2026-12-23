@@ -123,7 +123,7 @@ export function FeesPanel() {
         )}
         <AdminLoadMore status={status} loadMore={loadMore} label="fee versions" automatic={false} />
       </Section>
-      <PricingRequests />
+      <PricingRequests variant="admin" />
     </div>
   );
 }

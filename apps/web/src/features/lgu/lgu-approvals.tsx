@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@kadao/backend/api";
-import { SHOWN_FEES, formatFee } from "@kadao/core";
+import { SHOWN_FEES, dayText, formatFee } from "@kadao/core";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import { useState } from "react";
 import { Alert, Pill, Section } from "@/components/ui/console-ui";
@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 export function LguApprovals() {
   const fees = usePaginatedQuery(api.fees.history, {}, { initialNumItems: 10 });
   return <>
-    <Section title="Kadao fee schedules">
+    <Section title="Kadao's fees">
       {fees.results.map((row) => <PricingVersion key={row.version} version={row.version} effectiveFrom={row.effectiveFrom} published={row.status === "approved"} inactive={row.status === "rejected"}>
         <dl className="space-y-1 text-sm">
           {SHOWN_FEES.map((f) => <div key={f.key} className="flex justify-between gap-2">
@@ -43,7 +43,7 @@ function PricingVersion({ version, effectiveFrom, published, inactive, children 
   const [note, setNote] = useState("");
   const label = inactive ? "Closed draft" : published ? effectiveFrom > manilaToday() ? "Scheduled" : "Published" : "Draft";
   return <div className="mt-3 space-y-3 rounded-card border border-line p-4">
-    <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">v{version}</h3><Pill>{label}</Pill><span className="text-sm text-muted">From {effectiveFrom}</span></div>
+    <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">v{version}</h3><Pill>{label}</Pill><span className="text-sm text-muted">From {dayText(effectiveFrom, true)}</span></div>
     {children}
     {!open ? <Button type="button" variant="outline" onClick={() => setOpen(true)}>Request a change</Button> : (
       <form className="space-y-2" onSubmit={async (event) => {

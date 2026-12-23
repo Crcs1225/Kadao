@@ -1,4 +1,4 @@
-import { certificateValid, verificationTier } from "@kadao/core";
+import { certificateValid, dayText, verificationTier } from "@kadao/core";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 
@@ -7,8 +7,8 @@ import type { Doc } from "./_generated/dataModel";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { localDate } from "./lib/time";
-import { addNotification } from "./lib/notifications";
-import { requireInTown } from "./lib/town";
+import { addNotification, notifyBooking } from "./lib/notifications";
+import { requireInTown, requireNotAboutMe } from "./lib/town";
 import { strikeSummary } from "./lib/reliability";
 import { assertDate, pageOptions } from "./lib/adminPages";
 import { deletePapersOf, refreshTrusted } from "./lib/trust";
@@ -34,7 +34,7 @@ export const setStayPinned = mutation({
     if (!tenant) throw new ConvexError({ code: "tenant_not_found" });
     const ids = (await pinnedStays(ctx, tenant)).map((stay) => stay._id);
     if (ids.includes(resortId) === pinned) return;
-    if (pinned && ids.length >= 8) throw new ConvexError("Unpin a stay before adding another.");
+    if (pinned && ids.length >= 8) throw new ConvexError({ code: "too_many_pinned_stays" });
     await ctx.db.patch("tenants", tenant._id, {
       featuredStayIds: pinned ? [...ids, resortId] : ids.filter((id) => id !== resortId),
     });
@@ -91,9 +91,16 @@ export const setResortPermit = mutation({
     const me = await requirePermission(ctx, "verification:manage");
     const resort = await ctx.db.get("resorts", args.resortId);
     requireInTown(resort, me, "unknown_resort");
+    requireNotAboutMe(me, resort.ownerId);
     if (args.permit?.expiresOn) assertDate(args.permit.expiresOn);
     await ctx.db.patch("resorts", resort._id, { permit: args.permit });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "resort.set_permit", entity: "resorts", entityId: resort._id, detail: args.permit ? `${args.permit.status}, expires ${args.permit.expiresOn ?? "none"}` : "removed" });
+    const [title, body] = !args.permit
+      ? ["Business permit taken off", `Kadao took the permit of ${resort.name} off. Upload the current permit in Listing.`]
+      : args.permit.status === "on_file"
+        ? ["Business permit on file", `Kadao has the permit of ${resort.name} on file${args.permit.expiresOn ? ` until ${dayText(args.permit.expiresOn, true)}` : ""}.`]
+        : ["Business permit in process", `Kadao noted that the permit of ${resort.name} is in process. Upload it in Listing when you have it.`];
+    await notifyBooking(ctx, resort.tenantId, resort.ownerId, title, body);
     return null;
   },
 });
@@ -141,6 +148,7 @@ export const setGuideStatus = mutation({
     const me = await requirePermission(ctx, "verification:manage");
     const g = await ctx.db.get("guides", args.guideId);
     requireInTown(g, me, "guide_not_found");
+    requireNotAboutMe(me, g.profileId);
     if (args.status === "rejected" && g.status !== "pending") throw new ConvexError({ code: "invalid_status_change", from: g.status, to: args.status });
     if (args.status === g.status && !(args.status === "approved" && g.certificateUnchecked)) return null;
     await ctx.db.patch("guides", g._id, { status: args.status, ...(args.status === "approved" ? { certificateUnchecked: undefined } : {}) });

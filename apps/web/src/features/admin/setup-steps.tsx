@@ -38,25 +38,27 @@ export function SetupSteps({ here }: { here?: SetupStep }) {
   ];
   const left = steps.filter((step) => !step.done).length;
   const next = steps.find((step) => !step.done)?.id;
+  const done = steps.filter((step) => step.done);
 
   return (
     <Section variant="admin" title={`Bookings are not fully open yet: ${left} step${left === 1 ? "" : "s"} left`}>
       {demand?.waiting ? <p className="mb-3 text-sm text-ink"><b>{demand.waiting} saved {demand.waiting === 1 ? "ride is" : "rides are"} waiting.</b>{demand.places.length ? ` Most asked: ${demand.places.map((p) => `${p.name} (${p.count})`).join(", ")}.` : ""}</p> : null}
       <ol className="space-y-3">
-        {steps.map((step, i) => (
+        {steps.map((step, i) => step.done ? null : (
           <li key={step.id} className={cn("flex flex-wrap items-center gap-3 rounded-card border p-4", step.id === next ? "border-primary bg-primary-soft" : "border-line")}>
-            <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold", step.done ? "bg-success-soft text-success" : "bg-white text-ink ring-1 ring-line")}>
-              {step.done ? <Check size={16} /> : i + 1}
+            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-sm font-bold text-ink ring-1 ring-line">
+              {i + 1}
             </span>
             <div className="min-w-0 flex-1 basis-48">
-              <p className="flex flex-wrap items-center gap-2 font-bold text-ink">{step.title} <Pill tone={step.done ? "success" : "warning"}>{step.done ? "Done" : "To do"}</Pill></p>
+              <p className="flex flex-wrap items-center gap-2 font-bold text-ink">{step.title} <Pill tone="warning">To do</Pill></p>
               <p className="text-sm text-muted">{step.text}</p>
             </div>
-            {step.done ? null : step.id === here ? <span className="text-sm font-semibold text-primary">On this page</span>
+            {step.id === here ? <span className="text-sm font-semibold text-primary">On this page</span>
               : <Link href={step.href} className={step.id === next ? btn.primary : btn.outline}>{step.action}</Link>}
           </li>
         ))}
       </ol>
+      {done.length ? <p className="mt-3 flex items-center gap-2 text-sm text-muted"><Check size={16} className="shrink-0 text-success" aria-hidden="true" />Done: {done.map((step) => step.title).join(", ")}</p> : null}
     </Section>
   );
 }

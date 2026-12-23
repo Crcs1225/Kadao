@@ -89,7 +89,7 @@ export function PageLoading({ label = "Loading…", fullScreen = false }: { labe
         {label} <Dots size="size-1.5" />
       </p>
       <div aria-hidden className="mt-4 h-1.5 w-48 overflow-hidden rounded-full bg-primary-soft">
-        <div className="h-full w-2/5 animate-kadao-slide rounded-full bg-linear-to-r from-primary via-accent to-pink" />
+        <div className="h-full w-2/5 animate-kadao-slide rounded-full bg-primary" />
       </div>
       {slow ? (
         <div className="mt-6 text-sm text-muted">

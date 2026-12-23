@@ -102,7 +102,7 @@ function FareCard({ list }: { list: FunctionReturnType<typeof api.rideRates.pric
         </div>}
       </div>
 
-      <div className="flex flex-col justify-between gap-5 rounded-card bg-[linear-gradient(160deg,#EAF2FF_0%,#FFF4F4_60%,#FFD6E0_100%)] p-5" aria-live="polite">
+      <div className="flex flex-col justify-between gap-5 rounded-card bg-primary-soft p-5" aria-live="polite">
         {selected ? (
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-primary">Private tricycle · one-way</p>

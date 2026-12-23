@@ -27,18 +27,18 @@ const RATE_COLUMNS = rateCol.columns([
 ]);
 const incidentCol = dataColumns<Lgu["incidents"]["recent"][number]>();
 const INCIDENT_COLUMNS = incidentCol.columns([
-  incidentCol.accessor("date", { header: "Date" }),
+  incidentCol.accessor("date", { header: "Date", cell: ({ getValue }) => dayText(getValue(), true) }),
   incidentCol.accessor("category", { header: "Category", cell: ({ row: { original: r } }) => <>{r.category} {r.serious ? <Pill tone="danger">serious</Pill> : null}</> }),
   incidentCol.accessor("plate", { header: "Driver plate" }),
-  incidentCol.accessor("status", { header: "Status" }),
+  incidentCol.accessor("status", { header: "Status", cell: ({ getValue }) => <Pill tone={getValue() === "open" ? "warning" : "neutral"}>{getValue().charAt(0).toUpperCase() + getValue().slice(1).replaceAll("_", " ")}</Pill> }),
 ]);
 
 export function LguDashboard() {
   return (
-    <div className="max-w-5xl space-y-5">
-      <PageHeader title="LGU review" summary="Monitor ride rates and Kadao fees, request fee changes, and view pilot metrics." />
-      <LguApprovals />
+    <div className="mx-auto max-w-[88rem] space-y-5">
+      <PageHeader title="LGU dashboard" summary="Bookings, safety reports, permits, ride rates and Kadao's fees. You can ask for a fee change." />
       <ConsoleSetupGate><LguMetrics /></ConsoleSetupGate>
+      <div className="grid items-start gap-5 lg:grid-cols-2"><LguApprovals /></div>
     </div>
   );
 }
@@ -52,14 +52,14 @@ function LguMetrics() {
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric label="Offers accepted in window" value={pct(m.acceptedInWindowPct)} hint={`${m.offersAnswered} offers answered`} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Metric label="Offers accepted in time" value={pct(m.acceptedInWindowPct)} hint={`${m.offersAnswered} offers answered`} />
         <Metric label="Trips completed" value={pct(m.completionPct)} hint={`of ${m.bookingsFinished} finished bookings`} />
         <Metric label="Average rating" value={m.averageRating === null ? "—" : `${m.averageRating} ★`} hint={`${m.ratings} ratings`} />
         <Metric label="Open reports" value={String(d.incidents.openReports)} hint={`${d.incidents.seriousReports} serious · ${d.incidents.sosLast30Days} SOS in 30 days`} />
       </div>
 
-      <Section title="Bookings per day (last 7 days)">
+      <Section title="Bookings per day, last 7 days">
         <div className="flex h-40 items-end gap-1.5 sm:gap-3" role="img" aria-label="Paid bookings per day, rides and tours">
           {d.bookingsPerDay.map((day) => (
             <div key={day.date} className="flex flex-1 flex-col items-center gap-1">
@@ -68,7 +68,7 @@ function LguMetrics() {
                 <div className="bg-primary" style={{ flex: day.ride }} title={`${day.ride} rides`} />
                 <div className="bg-accent" style={{ flex: day.tour }} title={`${day.tour} tours`} />
               </div>
-              <span className="text-[10px] text-muted">{day.date.slice(5)}</span>
+              <span className="whitespace-nowrap text-xs text-muted"><span className="max-sm:sr-only">{dayText(day.date).split(" ")[0]} </span>{Number(day.date.slice(8))}</span>
             </div>
           ))}
         </div>
@@ -78,13 +78,13 @@ function LguMetrics() {
         </div>
       </Section>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid items-start gap-5 lg:grid-cols-2">
         <Section title="Ride rates in force">
           <p className="mb-2 text-sm text-muted">
             {d.rideRates.version ? `Version ${d.rideRates.version}, published by Kadao.` : "Starting prices (no rate card published yet)."} Booked rides keep the price they were booked at.
           </p>
           <DataTable label="Ride rates" data={VEHICLE_TYPES.map((type) => ({ type, ...d.rideRates.card.vehicles[type] }))} columns={RATE_COLUMNS} getRowId={(r) => r.type} empty="No rates."
-            className="w-full min-w-[24rem] [&_td]:py-1.5" headClassName="text-left text-xs uppercase text-muted" bodyClassName="divide-y divide-line" />
+            className="w-full min-w-[32rem] [&_td]:py-1.5" headClassName="text-left text-xs text-muted" bodyClassName="divide-y divide-line" />
           {d.settings ? (
             <p className="mt-3 text-xs text-muted">
               Kadao fees: ride {peso(d.settings.bookingFee)} ({peso(d.settings.driverShare)} to the driver) · tour {peso(d.settings.tourServiceFee)} · restaurant pre-order {peso(d.settings.restaurantOrderFee)} · event deposit {peso(d.settings.eventFee)} · stay deposit {peso(d.settings.stayFee)} · local guide {peso(d.settings.guideFee)}
@@ -117,7 +117,7 @@ function LguMetrics() {
           <p className="text-sm text-muted">No reports.</p>
         ) : (
           <DataTable label="Incident log" data={d.incidents.recent} columns={INCIDENT_COLUMNS} getRowId={(r, i) => `${i}-${r.date}`} empty="No reports."
-            className="w-full min-w-[28rem] [&_td]:py-1.5" headClassName="text-xs uppercase text-muted" bodyClassName="divide-y divide-line" />
+            className="w-full min-w-[28rem] [&_td]:py-1.5" headClassName="text-xs text-muted" bodyClassName="divide-y divide-line" />
         )}
       </Section>
     </div>

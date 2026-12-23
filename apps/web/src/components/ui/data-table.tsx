@@ -43,10 +43,10 @@ export type DataColumn<Row extends RowData> = ColumnDef<DataTableFeatures, Row, 
 /** Column helper bound to the shared features: `const col = dataColumns<Row>()` at module scope. */
 export const dataColumns = <Row extends RowData>() => createColumnHelper<DataTableFeatures, Row>();
 
-export const dataTableHead = "bg-slate-50 text-left text-[10px] font-bold uppercase tracking-widest text-muted";
+export const dataTableHead = "bg-slate-50 text-left text-xs font-semibold text-muted";
 export const dataTableBody = "divide-y divide-line [&_td]:align-middle";
 /** Owner consoles (resort, restaurant): small caps headers and roomy cells. */
-export const ownerTableHead = "border-b border-line text-[10px] font-bold uppercase tracking-wider text-muted";
+export const ownerTableHead = "border-b border-line text-xs font-semibold text-muted";
 export const ownerTable = "w-full [&_td]:px-3 [&_td]:py-4 [&_th]:px-3 [&_th]:py-3";
 
 const NO_ROWS: never[] = [];
@@ -110,8 +110,9 @@ export function DataTable<Row extends RowData>({
   const visible = table.getRowModel().rows;
   const width = table.getAllLeafColumns().length;
 
+  // `relative`: screen-reader-only text in a cell is positioned, and would otherwise widen the page on a phone.
   return (
-    <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto focus-visible:outline-primary">
+    <div role="region" aria-label={label} tabIndex={0} className="relative overflow-x-auto focus-visible:outline-primary">
       <table data-slot="table" className={cn("w-full caption-bottom text-left text-sm", className)}>
         <TableHeader className={headClassName}>
           {table.getHeaderGroups().map((group) => (
@@ -127,7 +128,7 @@ export function DataTable<Row extends RowData>({
                     className={cn(right && "text-right", meta?.headClassName)}>
                     {header.isPlaceholder ? null : canSort ? (
                       <button type="button" onClick={header.column.getToggleSortingHandler()}
-                        className={cn("inline-flex items-center gap-1 rounded uppercase hover:text-ink focus-visible:outline-2 focus-visible:outline-primary", right && "flex-row-reverse")}>
+                        className={cn("inline-flex items-center gap-1 rounded hover:text-ink focus-visible:outline-2 focus-visible:outline-primary", right && "flex-row-reverse")}>
                         <table.FlexRender header={header} />
                         {sorted === "asc" ? <ArrowUp aria-hidden size={12} /> : sorted === "desc" ? <ArrowDown aria-hidden size={12} /> : <ChevronsUpDown aria-hidden size={12} className="opacity-40" />}
                       </button>

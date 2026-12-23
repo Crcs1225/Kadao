@@ -71,7 +71,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
               <AppIcon size={30} /> Kadao Driver
             </Link>
             {home && <div className="border-l border-line pl-5">
-              <Link href={home.trip ? "/driver#active-trip" : "/driver#queue"} className="flex items-center gap-2 rounded-full border border-line bg-slate-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
+              <Link href={home.trip ? "/driver#active-trip" : "/driver#queue"} className="flex items-center gap-2 rounded-full border border-line bg-slate-50 px-3 py-1.5 text-xs font-semibold text-muted">
                 <span aria-hidden className={`size-2 rounded-full ${home.checkedIn || home.trip ? "bg-green-500" : "bg-slate-300"}`} />
                 {home.trip ? "On a trip" : home.checkedIn ? "Online" : "Offline"}
               </Link>
@@ -84,7 +84,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
             </Link>
             {account && <DropdownMenu>
               <DropdownMenuTrigger className="flex min-h-11 items-center gap-3 border-l border-line pl-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30">
-                <div className="text-right"><p className="text-sm font-bold text-ink">{account.name}</p><p className="text-[10px] font-bold uppercase tracking-wider text-muted">{account.plate}</p></div>
+                <div className="text-right"><p className="text-sm font-bold text-ink">{account.name}</p><p className="text-xs text-muted">{account.plate}</p></div>
                 <Avatar aria-hidden className="size-9"><AvatarFallback className="bg-primary-soft font-extrabold text-primary">{account.name.trim()[0]}</AvatarFallback></Avatar>
                 <ChevronDown size={14} className="text-muted" aria-hidden />
               </DropdownMenuTrigger>

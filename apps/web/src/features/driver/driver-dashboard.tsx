@@ -8,22 +8,19 @@ import type { Id } from "@kadao/backend/dataModel";
 import { useConvexConnectionState, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { Banknote, Check, CircleCheck, CircleX, Headphones, Slash, X, Zap, Clock, MapPin, Power, ScanLine, ShieldAlert, Signal, Star } from "lucide-react";
-import { TRIP_LABEL } from "@kadao/core";
+import { countOf, dayText, TRIP_LABEL } from "@kadao/core";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { Card } from "@/components/ui/card";
 import { ContactButtons } from "@/components/ui/contact-buttons";
 import { DashboardColumns, dashboardCard } from "@/components/ui/dashboard";
 
-import { card, ErrorNote } from "@/features/tourist/tourist-ui";
+import { ErrorNote } from "@/features/tourist/tourist-ui";
 import { chime } from "@/lib/chime";
 import { errorText } from "@/lib/errors";
 import { manilaDateTime, manilaToday, pesoExact } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
-
-import appPackage from "../../../package.json";
 
 import { DriverLocationSharing } from "./driver-location-sharing";
 import { DriverTripMap } from "./driver-trip-map";
@@ -33,6 +30,8 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChatToggle } from "@/features/chat/chat-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
+const section = `${dashboardCard} scroll-mt-24 p-5 sm:p-6`;
 
 type Home = NonNullable<ReturnType<typeof useQuery<typeof api.dispatch.driverHome>>>;
 type Trip = Omit<NonNullable<Home["trip"]>, "codeCheck">;
@@ -51,7 +50,7 @@ export function DriverDashboard() {
         : { title: "Not available", body: "This driver account cannot receive bookings. Contact Kadao support." };
   return (
     <div className="mx-auto max-w-xl space-y-5">
-      <section className={`${card} text-center`}>
+      <section className={`${section} text-center`}>
         <h1 className="text-2xl font-extrabold text-ink">{copy.title}</h1>
         {account ? <p className="mt-1 text-sm text-muted">{account.name} · {account.plate}</p> : null}
         <p className="mt-3 text-muted">{copy.body}</p>
@@ -92,74 +91,91 @@ function DriverHome() {
   const { driver, trip, offer } = home;
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6">
+    <div className="mx-auto max-w-[88rem] space-y-5">
       <h1 className="sr-only">Driver dashboard</h1>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <DashboardColumns columns="md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <DashboardColumns columns="lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-y-5">
         <div className="min-w-0 space-y-5">
-          <header className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Driver status">
-            <Stat label="Your turn" value={home.position.ride ? `#${home.position.ride}` : "—"} hint={home.position.ride ? "online" : trip ? "On a trip" : "Offline"} tone="text-primary" />
-            <Stat label="Time active" value={formatDutyTime(home.dutyStartedAt, now)} />
-            <Stat label="Free skips" value={home.freeSkipsPerDay === undefined ? String(home.skipsLeft) : `${home.skipsLeft}/${home.freeSkipsPerDay}`} hint="left" tone="text-[#7359ce]" />
-            <a href={trip ? "#active-trip" : "#queue"} className="flex min-h-20 items-center justify-center gap-2 rounded-3xl border border-line bg-white px-3 text-center text-sm font-bold text-primary shadow-soft hover:border-primary">
-              {trip ? <MapPin size={16} aria-hidden /> : <Power size={16} aria-hidden />}
-              {trip ? "Trip details" : home.checkedIn ? "You are online" : "Go online"}
-            </a>
-          </header>
           {papersNotice(home.papers) ? (
             <p role="status" className={`rounded-3xl p-4 text-sm font-semibold ${papersNotice(home.papers)!.urgent ? "bg-danger-soft text-danger" : "bg-warning-soft text-ink"}`}>{papersNotice(home.papers)!.text}</p>
           ) : null}
           {offer ? <OfferCard key={offer.offerId} offer={offer} skipsLeft={home.skipsLeft} /> : null}
           {home.upcoming.length ? <UpcomingRides rides={home.upcoming} /> : null}
 
-          {trip ? (
-            <TripCard key={trip.bookingId} trip={trip} noShowWait={home.noShowWaitMinutes} />
-          ) : (
-            <section className={`${card} scroll-mt-24`} id="queue" aria-labelledby="queue-title">
-              <h2 id="queue-title" className="text-lg font-bold text-ink">{home.checkedIn ? "You are online" : "You are offline"}</h2>
-              {home.checkedIn ? (
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-muted">Ride offers arrive here in turn; no need to refresh. Booked rides still reach you when you are offline.</p>
-                  <Button type="button" disabled={busy !== null} onClick={() => void run("out", () => checkOut({}))} variant="outline" size="lg">
-                    <Power size={16} aria-hidden /> {busy === "out" ? "Going offline…" : "Go offline"}
-                  </Button>
-                </div>
-              ) : (
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-muted">Go online when you are ready to drive. Rides due soon are offered to online drivers in turn; booked rides reach you either way.</p>
-                  <Button type="button" disabled={busy !== null} onClick={() => void run("in", () => goOnline({}))} size="lg">
-                    <Power size={16} aria-hidden /> {busy === "in" ? "Going online…" : "Go online"}
-                  </Button>
-                </div>
-              )}
-            </section>
-          )}
+          {trip ? <TripCard key={trip.bookingId} trip={trip} noShowWait={home.noShowWaitMinutes} /> : null}
 
-          <div className="grid gap-5 lg:grid-cols-2">
-          <Card as="section" className={`${dashboardCard} p-6 text-ink`} aria-labelledby="earnings">
-            <h2 id="earnings" className="text-lg font-bold">Today&apos;s Earnings</h2>
-            <p className="mt-4 text-4xl font-extrabold tracking-tight">{pesoExact(home.today.cashFares + home.today.feeShare)}</p>
-            <dl className="mt-5 space-y-3 text-sm">
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">Cash collected</dt>
-                <dd className="font-semibold">{pesoExact(home.today.cashFares)}</dd>
+          <section className={section} id="queue" aria-labelledby="queue-title">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+              <div className="min-w-0 flex-1 basis-64">
+                <h2 id="queue-title" className="flex items-center gap-2 text-lg font-bold text-ink">
+                  <span aria-hidden className={`size-2.5 rounded-full ${home.checkedIn || trip ? "bg-success" : "bg-faint"}`} />
+                  {trip ? "You are on a trip" : home.checkedIn ? "You are online" : "You are offline"}
+                </h2>
+                <p className="mt-1 text-sm text-muted">{trip
+                  ? "Go online again after this trip to get the next offer."
+                  : home.checkedIn
+                    ? "Ride offers arrive here in turn; no need to refresh."
+                    : "Go online to get rides that are due soon. Booked rides reach you either way."}</p>
               </div>
+              {trip ? null : home.checkedIn ? (
+                <Button type="button" disabled={busy !== null} onClick={() => void run("out", () => checkOut({}))} variant="outline" size="lg" className="w-full sm:w-auto">
+                  <Power size={16} aria-hidden /> {busy === "out" ? "Going offline…" : "Go offline"}
+                </Button>
+              ) : (
+                <Button type="button" disabled={busy !== null} onClick={() => void run("in", () => goOnline({}))} size="lg" className="w-full sm:w-auto">
+                  <Power size={16} aria-hidden /> {busy === "in" ? "Going online…" : "Go online"}
+                </Button>
+              )}
+            </div>
+            <dl className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4">
+              <Stat label="Your turn" value={home.position.ride ? `#${home.position.ride}` : "—"} />
+              <Stat label="Time online" value={formatDutyTime(home.dutyStartedAt, now)} />
+              <Stat label="Free skips left" value={home.freeSkipsPerDay === undefined ? String(home.skipsLeft) : `${home.skipsLeft} of ${home.freeSkipsPerDay}`} />
+            </dl>
+          </section>
+        </div>
+
+        {/* On a phone the map and location sharing come right after the trip; beside it on a wide screen. */}
+        <aside className="min-w-0 space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div id="driver-location" className="scroll-mt-24">
+            {trip ? <DriverTripLocation key={trip.bookingId} bookingId={trip.bookingId}
+              place={trip.status === "in_progress" ? trip.destinationName : trip.pickup} /> :
+              <DriverTripMap place="Waiting for your next trip" />}
+          </div>
+          <TrustPapersCard />
+
+          <div className="grid grid-cols-2 gap-3">
+            <a href="tel:911" className="grid min-h-20 place-items-center content-center gap-2 rounded-3xl border border-danger/15 bg-danger-soft p-2 text-sm font-bold text-danger"><ShieldAlert size={21} aria-hidden /> Call 911</a>
+            <Link href="/about" className="grid min-h-20 place-items-center content-center gap-2 rounded-3xl border border-line bg-white p-2 text-sm font-bold text-ink"><Headphones size={20} aria-hidden /> Support</Link>
+          </div>
+        </aside>
+
+        <div className="min-w-0 space-y-5">
+          <div className="grid gap-5 lg:grid-cols-2">
+          <section className={`${section} text-ink`} aria-labelledby="earnings">
+            <h2 id="earnings" className="text-lg font-bold">Earned today</h2>
+            <p className="mt-3 text-3xl font-extrabold tabular-nums tracking-tight">{pesoExact(home.today.cashFares + home.today.feeShare)}</p>
+            <dl className="mt-5 space-y-3 text-sm">
+              {home.today.cashFares > 0 ? <div className="flex justify-between gap-3">
+                <dt className="text-muted">Cash you collected</dt>
+                <dd className="font-semibold">{pesoExact(home.today.cashFares)}</dd>
+              </div> : null}
               <div className="flex justify-between gap-3">
-                <dt className="text-muted">Paid by Kadao (weekly)</dt>
-                <dd className="font-semibold text-[#7359ce]">{pesoExact(home.today.feeShare)}</dd>
+                <dt className="text-muted">Kadao pays you, weekly</dt>
+                <dd className="font-semibold">{pesoExact(home.today.feeShare)}</dd>
               </div>
               <div className="flex justify-between gap-3 border-t border-line pt-3">
                 <dt className="text-muted">Completed trips</dt>
                 <dd className="font-semibold">{home.today.trips}</dd>
               </div>
             </dl>
-          </Card>
+          </section>
 
-          <section className={card} aria-labelledby="rating">
+          <section className={section} aria-labelledby="rating">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 id="rating" className="text-lg font-bold text-ink">Driver Rating</h2>
-                <p className="text-xs text-muted">{driver.tripCount} completed trips</p>
+                <h2 id="rating" className="text-lg font-bold text-ink">Your rating</h2>
+                <p className="text-sm text-muted">{countOf(driver.tripCount, "completed trip")}</p>
               </div>
               <p className="flex items-center gap-1.5 text-xl font-extrabold text-ink">
                 <Star size={18} className="fill-star text-star" aria-hidden /> {driver.rating > 0 ? driver.rating.toFixed(1) : "—"}
@@ -179,21 +195,11 @@ function DriverHome() {
                     </li>
                   ))}
               </ul>
-            ) : null}
+            ) : <p className="mt-4 text-sm text-muted">What passengers write about you shows here.</p>}
           </section>
           </div>
-        </div>
-
-        <aside className="min-w-0 space-y-6">
-          <PartnerTrafficCard />
-          <TrustPapersCard />
-          <div id="driver-location" className="scroll-mt-24">
-            {trip ? <DriverTripLocation key={trip.bookingId} bookingId={trip.bookingId}
-              place={trip.status === "in_progress" ? trip.destinationName : trip.pickup} /> :
-              <DriverTripMap place="Waiting for your next trip" />}
-          </div>
-          <section className={card} aria-labelledby="history">
-            <h2 id="history" className="mb-3 text-xs font-extrabold uppercase tracking-widest text-muted">Offer history</h2>
+          <section className={section} aria-labelledby="history">
+            <h2 id="history" className="mb-3 text-lg font-bold text-ink">Offer history</h2>
             {activity === undefined ? (
               <Loading />
             ) : activity.recentOffers.length === 0 ? (
@@ -218,8 +224,9 @@ function DriverHome() {
               </ul>
             )}
           </section>
-
-          <section className={card} aria-labelledby="rules">
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <PartnerTrafficCard />
+          <section className={section} aria-labelledby="rules">
             <h2 id="rules" className="mb-3 text-lg font-bold text-ink">Offer rules</h2>
             <ul className="space-y-2 text-sm text-muted">
               <li>• {home.acceptWindowSeconds} seconds to accept or decline an offer.</li>
@@ -227,22 +234,13 @@ function DriverHome() {
               <li>• Tours have their own rotation. After a trip, go online again.</li>
             </ul>
           </section>
-
-          <div className="grid grid-cols-2 gap-3">
-            <a href="tel:911" className="grid min-h-20 place-items-center content-center gap-2 rounded-3xl border border-danger/15 bg-danger-soft p-2 text-xs font-bold text-danger"><ShieldAlert size={21} aria-hidden /> SOS / Safety</a>
-            <Link href="/about" className="grid min-h-20 place-items-center content-center gap-2 rounded-3xl border border-line bg-white p-2 text-xs font-bold text-ink"><Headphones size={20} aria-hidden /> Support</Link>
           </div>
-        </aside>
+        </div>
       </DashboardColumns>
-      <footer className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <span>App Version {appPackage.version} (Pilot)</span>
-          <span role="status" className="inline-flex items-center gap-1"><Signal size={14} aria-hidden className={isWebSocketConnected ? "text-green-600" : ""} /> {isWebSocketConnected ? "Connected" : "Disconnected"}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <span className="text-primary">Independent driver under contract with Kadao</span>
-          {driver.licenseNo && <span className="text-ink">License {driver.licenseNo}</span>}
-        </div>
+      <footer className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-xs text-muted">
+        <span role="status" className="inline-flex items-center gap-1"><Signal size={14} aria-hidden className={isWebSocketConnected ? "text-success" : "text-danger"} /> {isWebSocketConnected ? "Connected" : "No connection: offers cannot arrive"}</span>
+        <span>Independent driver under contract with Kadao</span>
+        {driver.licenseNo && <span>License {driver.licenseNo}</span>}
       </footer>
     </div>
   );
@@ -262,14 +260,11 @@ function formatDutyTime(startedAt: number | null | undefined, now: number) {
   return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
 }
 
-function Stat({ label, value, hint, tone = "text-ink" }: { label: string; value: string; hint?: string; tone?: string }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-3xl border border-line bg-white p-3.5 shadow-soft">
-      <p className="text-[10px] font-bold uppercase tracking-widest text-muted">{label}</p>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-        <p className={`text-xl font-extrabold tabular-nums ${tone}`}>{value}</p>
-        {hint && <p className="text-[11px] text-muted">{hint}</p>}
-      </div>
+    <div className="min-w-0">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="mt-0.5 text-xl font-extrabold tabular-nums text-ink">{value}</dd>
     </div>
   );
 }
@@ -330,12 +325,12 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
           <div className="flex items-center gap-3">
             <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Zap size={23} aria-hidden /></span>
             <div>
-              <h2 id="offer" className="text-xl font-extrabold text-ink sm:text-2xl">Incoming Booking Offer</h2>
+              <h2 id="offer" className="text-xl font-extrabold text-ink sm:text-2xl">New ride offer</h2>
               <p className="text-sm text-muted">Accept within <span className={seconds !== null && seconds <= 10 ? "font-bold text-danger" : "font-bold text-primary"}>{seconds === null ? "syncing..." : seconds > 90 ? `${Math.ceil(seconds / 60)} minutes` : `${seconds} seconds`}</span></p>
             </div>
           </div>
           <div className="sm:text-right">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-muted">Estimated fare</p>
+            <p className="text-xs text-muted">Estimated fare</p>
             <p className="text-3xl font-extrabold tabular-nums text-primary">{pesoExact(offer.fare)}</p>
           </div>
         </div>
@@ -343,17 +338,17 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
           <div className="relative space-y-5 before:absolute before:left-[7px] before:top-4 before:h-10 before:border-l before:border-dashed before:border-line">
             <div className="relative flex gap-3">
               <span className="mt-1 size-4 shrink-0 rounded-full border-2 border-primary bg-white" aria-hidden />
-              <div><p className="text-[10px] font-bold uppercase tracking-widest text-muted">Pickup</p><p className="font-bold text-ink">{offer.pickup}</p></div>
+              <div><p className="text-xs text-muted">Pickup</p><p className="font-bold text-ink">{offer.pickup}</p></div>
             </div>
             <div className="relative flex gap-3">
-              <span className="mt-1 size-4 shrink-0 rounded-sm bg-[#BDB2FF]" aria-hidden />
-              <div><p className="text-[10px] font-bold uppercase tracking-widest text-muted">Destination</p><p className="font-bold text-ink">{offer.destinationName}</p></div>
+              <span className="mt-1 size-4 shrink-0 rounded-sm bg-accent" aria-hidden />
+              <div><p className="text-xs text-muted">Destination</p><p className="font-bold text-ink">{offer.destinationName}</p></div>
             </div>
           </div>
           <dl className="space-y-3 rounded-3xl border border-line bg-slate-50 p-5 text-sm">
             {offer.charter?.pickupAt ? <div className="flex justify-between gap-3"><dt className="text-muted">Pickup time</dt><dd className="text-right font-bold text-ink">{manilaDateTime(offer.charter.pickupAt)}</dd></div> : null}
             <div className="flex justify-between gap-3"><dt className="text-muted">Passenger</dt><dd className="font-bold text-ink">{offer.touristFirstName}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-muted">Trip type</dt><dd className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold uppercase text-primary">{offer.kind === "tour" ? "Tour" : offer.charter ? TRIP_LABEL[offer.charter.tripType] : "Ride"}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Trip type</dt><dd className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary">{offer.kind === "tour" ? "Tour" : offer.charter ? TRIP_LABEL[offer.charter.tripType] : "Ride"}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted">{offer.prepaid ? "You earn (paid by Kadao)" : "Kadao fee share"}</dt><dd className="font-bold text-ink">{pesoExact(offer.feeShare)}</dd></div>
           </dl>
         </div>
@@ -364,7 +359,7 @@ function OfferCard({ offer, skipsLeft }: { offer: Offer; skipsLeft: number }) {
           </Button>
           <Button type="button" disabled={!open || busy !== null} onClick={() => answer(false)} variant="outline" size="lg" className={`min-h-14 rounded-2xl ${skipsLeft > 0 ? "border-transparent bg-cream text-primary" : ""}`}>
             <CircleX size={18} aria-hidden />
-            <span>{busy === "decline" ? "Saving..." : offer.advance ? "Decline" : skipsLeft > 0 ? "Skip" : "Decline"}<span className="block text-[10px] font-semibold">{offer.advance ? "Keeps your turn" : skipsLeft > 0 ? `${skipsLeft} left` : "Moves you to the back"}</span></span>
+            <span>{busy === "decline" ? "Saving..." : offer.advance ? "Decline" : skipsLeft > 0 ? "Skip" : "Decline"}<span className="block text-xs font-semibold">{offer.advance ? "Keeps your turn" : skipsLeft > 0 ? `${skipsLeft} left` : "Moves you to the back"}</span></span>
           </Button>
         </div>
       </div>
@@ -410,9 +405,9 @@ function TripCard({ trip, finishOnly = false, noShowWait = 15 }: { trip: Trip; f
   }
 
   return (
-    <section id="active-trip" className={`${card} scroll-mt-24 border-2 border-primary`} aria-labelledby="trip">
+    <section id="active-trip" className={`${section} border-2! border-primary!`} aria-labelledby="trip">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="active-trip" className="text-lg font-bold text-ink">{trip.status === "in_progress" ? "On trip" : "Pick up your passenger"}</h2>
+        <h2 id="trip" className="text-lg font-bold text-ink">{trip.status === "in_progress" ? "On trip" : "Pick up your passenger"}</h2>
         <span className="rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary">{trip.kind === "tour" ? "Tour" : "Ride"}</span>
       </div>
       <p className="mt-3 text-xl font-bold text-ink">
@@ -495,7 +490,7 @@ function UpcomingRides({ rides }: { rides: Home["upcoming"] }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   return (
-    <section className={card} aria-labelledby="upcoming-title">
+    <section className={section} aria-labelledby="upcoming-title">
       <h2 id="upcoming-title" className="text-lg font-bold text-ink">Booked rides</h2>
       <p className="mt-1 text-sm text-muted">You accepted these. Each becomes your current trip an hour before pickup.</p>
       {error ? <div className="mt-3"><ErrorNote>{error}</ErrorNote></div> : null}
@@ -655,7 +650,7 @@ function OvertimeControls({ bookingId, overtime, cutoff }: { bookingId: Id<"book
 /** R-07: what to tell the driver about their license and OR/CR, or null when nothing is due soon. */
 function papersNotice(p: { state: "missing" | "valid" | "expiring" | "expired"; first: { paper: "license" | "registration"; expiresOn: string; daysLeft: number } | null }) {
   const paper = p.first ? (p.first.paper === "license" ? "driver's license" : "vehicle OR/CR") : "";
-  if (p.state === "expired") return { urgent: true, text: `Your ${paper} expired on ${p.first!.expiresOn}. You won't get offers until you show the renewed ${paper} to Kadao.` };
-  if (p.state === "expiring") return { urgent: false, text: `Your ${paper} expires ${p.first!.daysLeft === 0 ? "today" : p.first!.daysLeft === 1 ? "tomorrow" : `in ${p.first!.daysLeft} days`} (${p.first!.expiresOn}). Renew it and show it to Kadao to keep getting offers.` };
+  if (p.state === "expired") return { urgent: true, text: `Your ${paper} expired on ${dayText(p.first!.expiresOn, true)}. You won't get offers until you show the renewed ${paper} to Kadao.` };
+  if (p.state === "expiring") return { urgent: false, text: `Your ${paper} expires ${p.first!.daysLeft === 0 ? "today" : p.first!.daysLeft === 1 ? "tomorrow" : `in ${p.first!.daysLeft} days`} (${dayText(p.first!.expiresOn, true)}). Renew it and show it to Kadao to keep getting offers.` };
   return null;
 }

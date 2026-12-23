@@ -1,4 +1,3 @@
-import { CheckCircle2, Circle } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -33,10 +32,10 @@ export function TakingsCard({ takings, done, heldHint }: { takings: Takings; don
           <p className="text-xs text-muted">{heldHint}</p>
         </div>
       </div>
-      <ol aria-label="Earned each day" className="mt-5 flex h-36 items-end gap-2">
+      {week === 0 ? <p className="mt-5 text-sm text-muted">Nothing earned in the last 7 days. Each day&apos;s earnings show here as a chart.</p> : <ol aria-label="Earned each day" className="mt-5 flex h-36 items-end gap-2">
         {takings.byDay.map((d) => (
           <li key={d.date} className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-            <span className="text-[10px] font-semibold tabular-nums text-muted opacity-0 transition group-hover:opacity-100">{d.count ? peso(d.amount) : ""}</span>
+            <span className="text-xs font-semibold tabular-nums text-muted opacity-0 transition group-hover:opacity-100">{d.count ? peso(d.amount) : ""}</span>
             <span
               title={`${d.date}: ${d.count} ${done[d.count === 1 ? 0 : 1]}, ${peso(d.amount)}`}
               className={`w-full rounded-t-lg transition-all duration-500 ${d.amount ? "bg-primary group-hover:bg-primary/80" : "bg-line"}`}
@@ -46,38 +45,10 @@ export function TakingsCard({ takings, done, heldHint }: { takings: Takings; don
             <span className="sr-only">{d.count} {done[d.count === 1 ? 0 : 1]}, {peso(d.amount)}</span>
           </li>
         ))}
-      </ol>
+      </ol>}
       <p className="mt-4 text-xs text-muted">
-        Your share only; Kadao&apos;s booking fee is separate. {takings.refunds ? `${takings.refunds} refunded to guests. ` : ""}Payouts to your GCash, Maya or bank start when the payment gateway is connected.
+        Your share only; Kadao&apos;s booking fee is separate. {takings.refunds ? `${takings.refunds} refunded to guests. ` : ""}Kadao sends it to the account on your Payouts page.
       </p>
-    </section>
-  );
-}
-
-/** What is left to set up, with a progress bar. Hidden once everything is done. */
-export function SetupChecklist({ items, links }: { items: { key: string; label: string; done: boolean }[]; links: Record<string, string> }) {
-  const done = items.filter((i) => i.done).length;
-  if (done === items.length) return null;
-  return (
-    <section aria-labelledby="setup-title" className={`${dashboardCard} p-5 sm:p-6`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 id="setup-title" className="text-lg font-bold text-ink">Finish setting up</h2>
-        <span className="text-sm font-semibold text-primary">{done} of {items.length}</span>
-      </div>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-primary-soft" aria-hidden>
-        <div className="h-full rounded-full bg-linear-to-r from-primary to-accent transition-all duration-700" style={{ width: `${(done / items.length) * 100}%` }} />
-      </div>
-      <ul className="mt-4 space-y-1">
-        {items.map((i) => (
-          <li key={i.key}>
-            <Link href={links[i.key] ?? "#"} className="flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm hover:bg-cream">
-              {i.done ? <CheckCircle2 size={18} className="shrink-0 text-success" aria-hidden /> : <Circle size={18} className="shrink-0 text-faint" aria-hidden />}
-              <span className={i.done ? "text-muted line-through" : "font-semibold text-ink"}>{i.label}</span>
-              <span className="sr-only">{i.done ? "(done)" : "(to do)"}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

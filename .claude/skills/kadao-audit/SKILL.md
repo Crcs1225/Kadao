@@ -42,11 +42,14 @@ Goal: a list of real bugs, each proven by a test that failed first, then fixed. 
 
 **People**
 - Whoever must act next: are they notified at once (SOS first)? Whoever loses something: are they told?
+- Can staff decide about themselves (own papers, listing, complaint, review)? Can anyone book their own listing and rate it?
+- A list that waits for a check: who hears that something new is in it?
 - Who gains by lying (no-show, arrived, late)? What on the server checks it?
 - Deleting an account: what personal data stays in other tables?
 
 **Screens**
 - Look at them, at phone width: splash, loading, slow, offline, error, missing page, empty list. No template logo or colour may be left. To cut the connection in Playwright, close the WebSocket (`routeWebSocket`); `setOffline` leaves it open.
+- Measure `scrollWidth` against the window at 390 px: hidden (`sr-only`) text inside a scrolling box widens the page unless the box is `relative`.
 - Move through the app by tapping links, not only by opening URLs: the phone menu once left the Sign in page untouchable until a reload.
 - Does any tourist screen show a raw date, a code instead of a name, "1 guests", or a label about what is missing?
 - Is every new status, error code and required argument handled on web and phone?

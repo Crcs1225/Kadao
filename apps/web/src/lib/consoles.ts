@@ -85,14 +85,14 @@ export const CONSOLES: ConsoleInfo[] = [
     role: "lgu_viewer",
     href: "/lgu",
     title: "LGU viewer",
-    summary: "Read-only view of ride rates, Kadao fees, permits, incidents and booking totals.",
+    summary: "Bookings, safety reports, permits, ride rates and Kadao fees.",
     features: ["Ride rates and Kadao fees", "Resort permit status", "Incident log", "Booking totals"],
   },
   {
     role: "accountant",
     href: "/accountant",
     title: "Accountant",
-    summary: "Cash refund requests and payment references, nothing else.",
+    summary: "Customers' cash-out requests.",
     sections: [
       { href: "/accountant", title: "Cash-outs" },
       { href: "/accountant/updates", title: "Updates" },

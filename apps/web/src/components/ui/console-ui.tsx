@@ -32,7 +32,7 @@ export { btn } from "./button-styles";
  */
 export function TableScroll({ children, label }: { children: React.ReactNode; label: string }) {
   return (
-    <div role="region" aria-label={label} tabIndex={0} className="-mx-4 overflow-x-auto px-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 sm:-mx-5 sm:px-5">
+    <div role="region" aria-label={label} tabIndex={0} className="relative -mx-4 overflow-x-auto px-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 sm:-mx-5 sm:px-5">
       {children}
     </div>
   );

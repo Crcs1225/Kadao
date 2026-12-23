@@ -4,6 +4,13 @@
 /* Shared Kadao tokens (also used by apps/mobile). */
 @import "../../../../packages/ui/theme.css";
 
+/* The website's page and secondary-card background is a clean neutral; the app keeps its own cream. */
+@theme {
+  --color-cream: #f8fafc;
+  /* No colored glow under buttons. */
+  --shadow-cta: var(--shadow-soft);
+}
+
 @theme inline {
   --font-sans: var(--font-jakarta);
   /* shadcn/ui (components/ui), on Kadao's palette (packages/ui/theme.css). */

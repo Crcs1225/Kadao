@@ -16,6 +16,8 @@ import { manilaToday } from "@/lib/format";
 import { useVisibleServerClock } from "@/lib/use-visible-server-clock";
 import { PageLoading } from "@/components/ui/loading";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 
 const pickupDateTime = new Intl.DateTimeFormat("en-PH", {
@@ -66,14 +68,14 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
       {starting ? (
         <label className="grid gap-1 font-semibold">
           Tourist trip code
-          <input
+          <Input
             type="text"
             autoCapitalize="characters"
             autoComplete="off"
             required
             value={tripCode}
             onChange={(event) => setTripCode(event.target.value)}
-            className="w-36 rounded-input border border-line px-2 py-1"
+            className="w-36"
           />
         </label>
       ) : cashOwed === 0 ? (
@@ -84,22 +86,21 @@ function AssistedTripControls({ trip, onAction }: { trip: ActiveTrip; onAction: 
           Driver received {formatPeso(cashOwed)} in cash
         </label>
       )}
-      <button type="submit" disabled={pending || !canSubmit} className="rounded-input bg-primary px-3 py-1 font-bold text-white disabled:opacity-50">
-        {starting ? "Start trip" : "Complete trip"}
-      </button>
+      <Button type="submit" size="sm" disabled={pending || !canSubmit}>{starting ? "Start trip" : "Complete trip"}</Button>
       {starting ? (
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           disabled={pending}
           onClick={async () => {
             if (!(await confirm({ title: "The driver can't make this pickup?", body: "The trip goes to another driver and counts as a cancel for this driver.", confirmLabel: "Give the trip back", danger: true }))) return;
             setPending(true);
             onAction(() => cancelTrip({ bookingId: trip.bookingId }).finally(() => setPending(false)));
           }}
-          className="rounded-input border border-line px-3 py-1 font-bold text-ink disabled:opacity-50"
         >
           Driver cancels
-        </button>
+        </Button>
       ) : null}
     </form>
   );
@@ -125,12 +126,8 @@ function OfferCell({ row, now, onAction }: { row: LineRow; now: number | null; o
         </span>
       ) : null}
       <span className="ml-auto flex gap-2">
-        <button disabled={!canRespond} onClick={() => onAction(() => decline({ offerId: offer.offerId as Id<"offers"> }))} className="rounded-input border border-line px-3 py-1.5 text-sm font-semibold disabled:opacity-50">
-          Declined
-        </button>
-        <button disabled={!canRespond} onClick={() => onAction(() => accept({ offerId: offer.offerId as Id<"offers"> }))} className="rounded-input bg-primary px-3 py-1.5 text-sm font-bold text-white disabled:opacity-50">
-          Accept for driver
-        </button>
+        <Button type="button" variant="outline" size="sm" disabled={!canRespond} onClick={() => onAction(() => decline({ offerId: offer.offerId as Id<"offers"> }))}>Declined</Button>
+        <Button type="button" size="sm" disabled={!canRespond} onClick={() => onAction(() => accept({ offerId: offer.offerId as Id<"offers"> }))}>Accept for driver</Button>
       </span>
     </div>
   );
@@ -160,48 +157,41 @@ function DispatcherBoardContent() {
 
   const line = (rows: LineRow[], rotation: string) =>
     rows.length === 0 ? (
-      <p className="text-sm text-muted">No drivers online for {rotation}s.</p>
+      <p className="text-sm text-muted">No driver is online for {rotation}s.</p>
     ) : (
       <ol className="divide-y divide-line">
         {rows.map((r) => (
           <li key={r.driverId} className="flex flex-wrap items-center gap-3 py-3">
             <span className="w-8 text-lg font-extrabold text-primary">#{r.position}</span>
-            <div className="min-w-44">
+            <div className="min-w-0 flex-1 basis-40">
               <p className="font-bold text-ink">{r.name}</p>
               <p className="flex items-center gap-1 text-xs text-muted">
                 {r.plate} · {r.skipsLeft} free skips {r.hasSmartphone ? <Smartphone size={12} /> : <span className="font-semibold text-warning">· no smartphone</span>}
               </p>
             </div>
-            <div className="flex-1">
-              {r.offer ? (
-                <OfferCell row={r} now={now} onAction={act} />
-              ) : rotation === "ride" ? (
-                <div className="flex items-center gap-3">
-                  <span className="text-sm text-muted">Waiting for a booking</span>
-                  <button onClick={() => act(() => checkOut({ driverId: r.driverId as Id<"drivers"> }))} className="ml-auto min-h-11 px-2 text-sm font-semibold text-muted hover:text-danger md:min-h-0">
-                    Set offline
-                  </button>
-                </div>
-              ) : null}
-            </div>
+            {r.offer ? (
+              <div className="basis-full"><OfferCell row={r} now={now} onAction={act} /></div>
+            ) : rotation === "ride" ? (
+              <Button type="button" variant="ghost" size="sm" className="text-muted hover:text-danger" onClick={() => act(() => checkOut({ driverId: r.driverId as Id<"drivers"> }))}>Set offline</Button>
+            ) : null}
           </li>
         ))}
       </ol>
     );
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="mx-auto max-w-[88rem] space-y-5">
       <header>
         <h1 className="text-2xl font-extrabold tracking-tight text-ink">Dispatcher</h1>
         <p className="text-sm text-muted">
-          Online drivers in turn. Offers last {board.acceptWindowSeconds} s; {board.freeSkipsPerDay} free skips per driver per day. Booked rides are offered to every fitting driver, online or not.
+          A driver has {board.acceptWindowSeconds} seconds to answer an offer and {board.freeSkipsPerDay} free skips a day. Booked rides go to every fitting driver, online or not.
         </p>
       </header>
       {error ? <p role="alert" className="rounded-input bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
 
-      <Section title="Unassigned bookings" count={board.openBookings.length}>
+      <Section title="Bookings without a driver" count={board.openBookings.length}>
         {board.openBookings.length === 0 ? (
-          <p className="text-sm text-muted">No open bookings.</p>
+          <p className="text-sm text-muted">Every booking has a driver.</p>
         ) : (
           <ul className="space-y-1 text-sm">
             {board.openBookings.map((b) => (
@@ -214,15 +204,15 @@ function DispatcherBoardContent() {
         )}
       </Section>
 
-      <Section title="Online for rides" count={board.rideLine.length}>
-        {line(board.rideLine, "ride")}
-      </Section>
-      <Section title="Online for tours" count={board.tourLine.length}>
-        {line(board.tourLine, "tour")}
-      </Section>
-
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Section title="Online for rides" count={board.rideLine.length}>
+          {line(board.rideLine, "ride")}
+        </Section>
+        <Section title="Online for tours" count={board.tourLine.length}>
+          {line(board.tourLine, "tour")}
+        </Section>
         <Section title="On a trip" count={board.onTrip.length}>
+          {board.onTrip.length === 0 ? <p className="text-sm text-muted">No driver is on a trip right now.</p> : null}
           <ul className="space-y-2 text-sm">
             {board.onTrip.map((d) => (
               <li key={d.driverId}>
@@ -234,15 +224,14 @@ function DispatcherBoardContent() {
           </ul>
         </Section>
         <Section title="Offline" count={board.offDuty.length}>
+          {board.offDuty.length === 0 ? <p className="text-sm text-muted">Every driver is online or on a trip.</p> : null}
           <ul className="divide-y divide-line">
             {board.offDuty.map((d) => (
               <li key={d.driverId} className="flex items-center gap-3 py-2 text-sm">
                 <span className="flex-1">
                   <b>{d.name}</b> · {d.plate} {!d.hasSmartphone ? <span className="text-warning">· no smartphone</span> : null}
                 </span>
-                <button onClick={() => act(() => checkIn({ driverId: d.driverId as Id<"drivers"> }))} className="min-h-11 shrink-0 rounded-input bg-primary-soft px-3 py-1 font-semibold text-primary md:min-h-0">
-                  Set online
-                </button>
+                <Button type="button" variant="soft" size="sm" onClick={() => act(() => checkIn({ driverId: d.driverId as Id<"drivers"> }))}>Set online</Button>
               </li>
             ))}
           </ul>

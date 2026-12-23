@@ -10,7 +10,7 @@ A modern, happy, and minimal travel booking app for Bolinao, Philippines featuri
 - **Primary**: #3A86FF (Vibrant Blue)
 - **Accent**: #BDB2FF (Soft Purple)
 - **Soft Pink**: #FFD6E0 (Light Pink)
-- **Background**: #FFF4F4 (Off-White)
+- **Background**: #FFF4F4 (Off-White) in the phone app and emails; **#F8FAFC** on the website (since 2026-12-24, `globals.css` sets `--color-cream`): plain, no pink tint, no gradients, no colored glow
 
 ## Typography
 - **Font Family**: Plus Jakarta Sans (Google Fonts)

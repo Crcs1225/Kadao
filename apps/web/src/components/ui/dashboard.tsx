@@ -2,7 +2,7 @@
 
 import { Card, CardContent } from "./card";
 
-export const dashboardCard = "min-w-0 rounded-[2rem] border border-slate-100 bg-white shadow-[0_4px_20px_-2px_rgba(58,134,255,0.07)]";
+export const dashboardCard = "min-w-0 rounded-[2rem] border border-slate-100 bg-white shadow-soft";
 
 export function DashboardColumns({ children, columns = "lg:grid-cols-3" }: { children: ReactNode; columns?: string }) {
   return <div className={`grid items-start gap-6 ${columns}`}>{children}</div>;
