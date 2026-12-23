@@ -6,7 +6,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { requirePermission } from "./lib/auth";
 import { destinationCoordinates, ridePlaces, terminalPlace, townCenter } from "./lib/rideRoutes";
-import { canBrowseService, settingsInForce, tenantBySlug } from "./lib/tenant";
+import { canBrowseService, feeScheduleInForce, operationsVersionInForce, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { demoPaymentsEnabled } from "./lib/gateway";
 import { localDate } from "./lib/time";
 import { rateCard, tripType, vehicleType } from "./schema";
@@ -187,8 +187,12 @@ export const priceList = query({
     const start = places.find((place) => place.id === terminalPlace);
     if (!start?.location) return null;
     const rates = card.vehicles[vehicle];
+    const today = localDate(Date.now());
+    const bookingFee = (await feeScheduleInForce(ctx, tenant._id, today))?.fees.bookingFee ?? (await operationsVersionInForce(ctx, tenant._id, today))?.settings.fees.bookingFee ?? null;
     return {
       vehicle, from: start.name,
+      /** Kadao's own fee on top of the fare (null until fees are set). */
+      bookingFee,
       /** Day-ride prices, for the suggested routes. */
       halfDay: rates.halfDay.price, wholeDay: rates.wholeDay.price,
       prices: places.filter((place) => place.id !== terminalPlace && place.location)

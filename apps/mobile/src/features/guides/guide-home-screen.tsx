@@ -121,7 +121,7 @@ export function GuideHomeScreen() {
                   ) : <TextButton title="I can't make this tour" tone="muted" onPress={() => { setReason(''); setCancelling(r._id); }} />) : null}
                   {needsCheckInScan(r.date) && !(r.checkedInAt !== null && r.date < today) ? (
                     <Text weight="semibold" className={r.checkedInAt !== null ? 'text-sm text-success' : 'text-sm text-primary'}>
-                      {r.checkedInAt !== null ? 'Started · scan the QR again at the end' : 'Scan the QR to start the tour'}
+                      {r.checkedInAt !== null ? (r.request.kind === 'fullDay' ? 'Started · mark it done tomorrow' : 'Started · scan the QR again at the end') : 'Scan the QR to start the tour'}
                     </Text>
                   ) : <Button title="Tour done, cash received" variant="outline" loading={busy === `done-${r._id}`}
                     onPress={() => money.confirm({

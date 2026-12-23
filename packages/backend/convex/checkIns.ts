@@ -168,15 +168,17 @@ export const scan = mutation({
     const tour = await ctx.db.get("guideBookings", pass.bookingId as Id<"guideBookings">);
     if (!tour || tour.guideId !== guide._id) throw new ConvexError({ code: "check_in_not_found" });
     if (tour.status === "completed") return result("waiting", "This tour is already completed.");
+    // It ends with the day (guides.tourEnded), so there is no end scan on the day itself.
+    const wholeDay = tour.request.kind === "fullDay";
     if (tour.checkedInAt === undefined) {
       if (!scannable(passFacts("tour", tour))) throw new ConvexError({ code: "check_in_not_open", status: tour.status });
       if (!canCheckInOn(today, tour.date)) throw new ConvexError({ code: "check_in_wrong_day", from: tour.date, through: tour.date });
       await ctx.db.patch("guideBookings", tour._id, { checkedInAt: now });
       await recordScan(ctx, pass, me._id, now, "arrival", "guide_booking.check_in");
-      await notifyBooking(ctx, tour.tenantId, tour.touristId, "Your tour has started", `Have a great day exploring ${await townName(ctx, tour.tenantId)}! Show the same QR at the end of the tour.`);
-      return result("checked_in", `Tour started (${tour.startTime}). Scan again at the end of the tour.`);
+      await notifyBooking(ctx, tour.tenantId, tour.touristId, "Your tour has started", `Have a great day exploring ${await townName(ctx, tour.tenantId)}!${wholeDay ? "" : " Show the same QR at the end of the tour."}`);
+      return result("checked_in", `Tour started (${tour.startTime}). ${wholeDay ? "It is a whole-day tour: mark it done tomorrow." : "Scan again at the end of the tour."}`);
     }
-    if (!tourEnded(tour)) return result("waiting", "The tour has started. Scan again when its time is over to complete it.");
+    if (!tourEnded(tour)) return result("waiting", wholeDay ? "The tour has started. It is a whole-day tour: mark it done tomorrow." : "The tour has started. Scan again when its time is over to complete it.");
     await finishTour(ctx, guide, tour, { byScan: true });
     await recordScan(ctx, pass, me._id, now, "end", "guide_booking.finish");
     return result("completed", "Tour completed.");
@@ -245,8 +247,9 @@ export const completeUnscannedStay = mutation({
     if (!isUnscanned(stay, localDate(Date.now()))) throw new ConvexError({ code: "not_an_unscanned_stay" });
     const note = args.note.trim();
     if (note.length < 3 || note.length > 500) throw new ConvexError({ code: "invalid_decision_note" });
-    await finishStay(ctx, stay, { byScan: false, byAdmin: true });
     const resort = await ctx.db.get("resorts", stay.resortId);
+    if (resort?.ownerId === me._id) throw new ConvexError({ code: "own_payment" });
+    await finishStay(ctx, stay, { byScan: false, byAdmin: true });
     const missed = (resort?.missedCheckInScans ?? 0) + 1;
     if (resort) await ctx.db.patch("resorts", resort._id, { missedCheckInScans: missed });
     const when = dayRange(stay.checkIn, stay.checkOut);

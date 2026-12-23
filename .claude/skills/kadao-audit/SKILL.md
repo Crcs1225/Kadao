@@ -25,10 +25,12 @@ Goal: a list of real bugs, each proven by a test that failed first, then fixed. 
 - Does every "goes back to your GCash" or "payout sent" correspond to a person really sending it, with a reference, on a list that stays open until done?
 - Follow one payment through every ending: confirmed, rejected, amount changed, booking cancelled meanwhile, confirmed hours late, account deleted. Can the money get stuck with no button to move it?
 - Is the amount checked against what the staff member saw? Can anyone confirm, refund, decide or pay their own money or business?
+- What if the amount is zero (no deposit, ₱0 fee, full discount)? Nothing may wait for, or be cancelled over, a payment of ₱0.
 - Is every sum whole centavos? Compare prices with integer arithmetic over the whole range.
 
 **Time**
 - What happens if each step comes very late, twice, or after the other side acted? Check each scheduled job that returns early: who picks the item up again?
+- A step that needs a scan or a tap by two people: what if the first happened and the second was forgotten? Is the money released some other way?
 - Does anything wait forever (unpaid, accepted, in progress, requested)? Who is alerted?
 - Do versions scheduled for later survive a change published today?
 

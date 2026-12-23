@@ -218,7 +218,7 @@ function Upcoming({ upcoming, today }: { upcoming: Booking[]; today: string }) {
               </span>
               {needsCheckInScan(b.date) && !(b.checkedInAt !== null && b.date < today) ? (
                 <span className={`rounded-full px-3 py-1 text-xs font-bold ${b.checkedInAt !== null ? "bg-success-soft text-success" : "bg-primary-soft text-primary"}`}>
-                  {b.checkedInAt !== null ? "Started · scan again at the end" : b.date <= today ? "Scan the QR to start" : "Upcoming"}
+                  {b.checkedInAt !== null ? (b.request.kind === "fullDay" ? "Started · mark it done tomorrow" : "Started · scan again at the end") : b.date <= today ? "Scan the QR to start" : "Upcoming"}
                 </span>
               ) : b.date <= today ? (
                 <Button type="button"

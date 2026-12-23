@@ -107,7 +107,7 @@ function FareCard({ list }: { list: FunctionReturnType<typeof api.rideRates.pric
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-primary">Private tricycle · one-way</p>
             <p className="mt-2 text-5xl font-extrabold tracking-tight text-ink">{formatPeso(selected.fare)}</p>
-            <p className="mt-1 text-sm text-muted">+ Kadao booking fee, paid online</p>
+            <p className="mt-1 text-sm text-muted">{list?.bookingFee ? `+ ${formatPeso(list.bookingFee)} Kadao booking fee, paid online` : "Paid online before the ride"}</p>
             <ul className="mt-4 grid gap-1.5 text-sm font-medium text-ink/80">
               <li className="flex items-center gap-2"><Users size={16} className="text-primary" aria-hidden /> Just you, no other passengers</li>
               <li className="flex items-center gap-2"><BadgeCheck size={16} className="text-primary" aria-hidden /> Set price, no haggling</li>
