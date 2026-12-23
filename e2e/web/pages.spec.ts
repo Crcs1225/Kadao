@@ -53,10 +53,9 @@ for (const [username, routes] of ROUTES_BY_ACCOUNT) {
     for (const route of username === "superadmin" ? [...routes, ...ADMIN_ALSO_OPENS] : routes) {
       test(`${route} works`, async () => {
         test.skip(!page, reason ?? `${username} could not sign in`);
-        // A page that only forwards must end where it points (and wait for it: it may forward after loading).
+        // A page that only forwards must end where it points (expectPageWorks waits for it: it may forward after loading).
         const target = REDIRECTS.get(route);
-        if (target) await page!.waitForURL((url) => url.pathname === target, { timeout: 30_000 }).catch(() => undefined);
-        await expectPageWorks(page!, route, { stay: route !== "/console", landOn: target });
+        await expectPageWorks(page!, route, { stay: route !== "/console", landOn: target, signedIn: true });
       });
     }
   });

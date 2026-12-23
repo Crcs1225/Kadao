@@ -51,9 +51,23 @@ jobs:
           node-version: 22
           cache: npm
 
-      - run: npm install -g npm@11.6.1
+      # The installed packages, while no package file changed (the morning run on main keeps them for the releases).
+      - name: Installed packages
+        id: packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+            e2e/node_modules
+          key: e2e-packages-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'e2e/package.json') }}
 
-      - run: npm ci
+      - name: Install
+        if: steps.packages.outputs.cache-hit != 'true'
+        run: |
+          npm install -g npm@11.6.1
+          npm ci
 
       - name: Install the browser
         run: npx -w @kadao/e2e playwright install --with-deps chromium
