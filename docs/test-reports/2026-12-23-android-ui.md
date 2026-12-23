@@ -33,5 +33,8 @@ Tested Kadao Test build 20 on a vivo 1919 (Android 12, 360 dp wide, 1.12 font sc
 | Driver, guide and admin accounts kept the old blue and purple wave and long lists of links. | The same profile card and menus as the traveller's Profile, with rating and earnings. |
 | The sign-in and interests pages had a colored glow. | The plain page color. |
 | Build 22 on the phone: the open tab turned square with the phone's buttons shown, the last line of Sign in sat under those buttons, the "No connection" bar covered titles and back buttons, and disabled buttons could not be read. | Fixed; the bar has its own row. |
+| Build 24 on the phone: disabled buttons were still too pale (the base button faded them a second time), and the cart's order methods took two rows. | Faded once; one row. |
 
 Build 22 also passed: every role's pages with the phone's buttons, and logging out with Wi-Fi off.
+
+Checked on the phone in builds 24 and 25: the open tab and the date keep their round shape when opened again, the cart floats only when it holds a dish, the "No connection" bar has its own row, and disabled buttons can be read.
