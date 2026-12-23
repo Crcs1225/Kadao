@@ -8,6 +8,7 @@ import { useState } from "react";
 
 import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/console-ui";
+import { dashboardCard } from "@/components/ui/dashboard";
 import { errorText } from "@/lib/errors";
 
 import { DriverPhoto } from "./driver-photo";
@@ -39,7 +40,7 @@ export function TouristDriversCard() {
   }
 
   return (
-    <Card as="section" id="drivers" aria-labelledby="top-drivers" className="scroll-mt-20 space-y-4 rounded-[2rem] border-white p-5 sm:p-6">
+    <Card as="section" id="drivers" aria-labelledby="top-drivers" className={`${dashboardCard} scroll-mt-20 space-y-4 p-5 sm:p-6`}>
       <h2 id="top-drivers" className="text-lg font-bold">Top rated drivers</h2>
       {error ? <Alert>{error}</Alert> : null}
       {!shown.length ? <p className="text-sm text-muted">{data ? "No rated drivers yet." : "Loading drivers…"}</p> : null}

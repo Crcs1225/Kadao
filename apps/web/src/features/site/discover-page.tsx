@@ -127,7 +127,7 @@ export function DiscoverPage() {
                         </li>
                       ))}
                     </ol>
-                    <div className="mt-6 flex items-end justify-between gap-3 rounded-card bg-[linear-gradient(160deg,#EAF2FF_0%,#FFF4F4_70%)] p-4">
+                    <div className="mt-6 flex items-end justify-between gap-3 rounded-card bg-primary-soft p-4">
                       <div>
                         <p className="text-xs font-bold uppercase tracking-widest text-primary">{TRIP_LABEL[t.trip]}</p>
                         {price !== null && prices ? <p className="mt-1 text-2xl font-extrabold text-ink">{formatPeso(price)}</p> : <p className="mt-1 text-sm font-semibold text-ink">Set price, paid online</p>}

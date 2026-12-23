@@ -140,6 +140,8 @@ async function canReceiveOffers(ctx: QueryCtx, driverId: Id<"drivers">, booking:
   // R-07: the license and OR/CR must be valid on the day of the ride, not only today (booked days ahead).
   if (!papersAllowOffers(d.papers, localDate(Math.max(Date.now(), booking.charter?.returnAt ?? booking.pickupAt ?? 0)))) return false;
   if (booking.notDriverIds?.includes(driverId)) return false;
+  // A driver who booked the ride would drive and rate themselves.
+  if (d.profileId === booking.touristId) return false;
   const p = await ctx.db.get("profiles", d.profileId);
   if (!p || p.tenantId !== booking.tenantId || p.suspended || p.activeRole !== "driver") return false;
   const report = await ctx.db.query("reports").withIndex("by_reporterId_and_driverId_and_serious", (q) =>

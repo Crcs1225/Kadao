@@ -83,7 +83,7 @@ function PayoutDetails({ account }: { account: Resort["payoutAccount"] }) {
     try { await save({ method: String(form.get("method")) as "gcash" | "maya" | "bank", accountName: String(form.get("accountName") ?? ""), accountNumber: String(form.get("accountNumber") ?? "") }); setMessage("Payout details saved."); }
     catch (failure) { setError(errorText(failure)); } finally { setPending(false); }
   }
-  return <Section variant="admin" title="Payout details"><p className="mb-5 text-sm text-muted">Save the business account details for future payouts. The current payment gateway is in demo mode.</p>
+  return <Section variant="admin" title="Payout details"><p className="mb-5 text-sm text-muted">Kadao sends what you earn to this account.</p>
     <form onSubmit={(event) => void submit(event)} className="max-w-xl space-y-4"><fieldset disabled={pending} className="space-y-4">
       <label className="block text-sm font-bold">Method<Select name="method" defaultValue={account?.method ?? "gcash"}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="gcash">GCash</SelectItem><SelectItem value="maya">Maya</SelectItem><SelectItem value="bank">Bank account</SelectItem></SelectContent></Select></label>
       <label className="block text-sm font-bold">Account name<Input name="accountName" className="mt-1" defaultValue={account?.accountName ?? ""} maxLength={100} autoComplete="name" required /></label>

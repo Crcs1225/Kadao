@@ -51,8 +51,8 @@ export function TrustPapersCard() {
   return (
     <section aria-labelledby="trusted-title" className={`${dashboardCard} space-y-3 p-5 sm:p-6`}>
       <div className="flex items-center justify-between gap-2">
-        <h2 id="trusted-title" className="flex items-center gap-2 text-lg font-bold text-ink"><Award size={20} className="text-amber-600" aria-hidden />Kadao Trusted</h2>
-        {data.trusted ? <Pill tone="success">Trusted until {data.trustedUntil}</Pill> : <span className="text-sm font-semibold text-primary">{Math.min(accepted, 2)} of 2</span>}
+        <h2 id="trusted-title" className="flex items-center gap-2 text-lg font-bold text-ink"><Award size={20} className="text-primary" aria-hidden />Kadao Trusted</h2>
+        {data.trusted ? <Pill tone="success">Trusted until {dayText(data.trustedUntil ?? "", true)}</Pill> : <span className="text-sm font-semibold text-primary">{Math.min(accepted, 2)} of 2</span>}
       </div>
       <p className="text-sm text-muted">
         {data.trusted
@@ -77,7 +77,7 @@ export function TrustPapersCard() {
       {data.canUpload ? (
         <>
           {error ? <Alert>{error}</Alert> : null}
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Select value={paper} onValueChange={(v) => setPaper(v as ExtraPaper | "")}><SelectTrigger aria-label="Paper"><SelectValue placeholder="Choose a paper" /></SelectTrigger><SelectContent>
               {data.papers.map((p) => <SelectItem key={p.paper} value={p.paper}>{p.label}</SelectItem>)}
             </SelectContent></Select>

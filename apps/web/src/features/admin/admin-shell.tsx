@@ -13,6 +13,7 @@ import { SignOutButton } from "@/features/auth/sign-out-button";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { AdminSearch } from "./admin-search";
+import { useAdminWaiting, waitingByPage, waitingText } from "./admin-waiting";
 
 const navigation = [
   {
@@ -76,16 +77,15 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const initials = name?.split(/\s+/).slice(0, 2).map((word) => word[0]).join("");
   const isSuperAdmin = profile?.activeRole === "super_admin";
   const isAdmin = isSuperAdmin || profile?.activeRole === "admin";
-  const waiting = useQuery(api.partners.openCount, isAdmin ? {} : "skip");
-  const leads = useQuery(api.partnerLeads.newCount, isAdmin ? {} : "skip");
-  const inquiries = useQuery(api.listingInquiries.newCount, isAdmin ? {} : "skip");
+  const waiting = useAdminWaiting(isAdmin);
+  const pages = waiting ? waitingByPage(waiting.counts) : null;
   const unread = useQuery(api.notifications.unreadCount, isAdmin ? {} : "skip");
 
   const brand = (
     <Link href="/admin" className="flex min-w-0 items-center gap-2">
       <AppIcon size={32} />
       <span className="text-xl font-bold tracking-tighter text-primary">Kadao</span>
-      <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold uppercase text-primary">Admin</span>
+      <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary">Admin</span>
     </Link>
   );
 
@@ -106,9 +106,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <Icon className="shrink-0" size={18} aria-hidden="true" />
                 {label}
                 {href === "/admin/updates" && unread ? <span className="ml-auto rounded-full bg-danger px-2 text-xs font-bold text-white">{unread > 99 ? "99+" : unread}<span className="sr-only"> unread</span></span> : null}
-                {href === "/admin/leads" && leads ? <span className="ml-auto rounded-full bg-accent px-2 text-xs font-bold text-on-accent">{leads}<span className="sr-only"> new</span></span> : null}
-                {href === "/admin/listing-inquiries" && inquiries ? <span className="ml-auto rounded-full bg-accent px-2 text-xs font-bold text-on-accent">{inquiries}<span className="sr-only"> new</span></span> : null}
-                {href === "/admin/applications" && waiting ? <span className="ml-auto rounded-full bg-accent px-2 text-xs font-bold text-on-accent">{waiting}<span className="sr-only"> to check</span></span> : null}
+                {waiting && pages?.has(href) ? <span className={`ml-auto rounded-full px-2 text-xs font-bold ${pages.get(href)!.urgent ? "bg-danger text-white" : "bg-accent text-on-accent"}`}>{waitingText(pages.get(href)!.count, waiting.limit)}<span className="sr-only"> waiting</span></span> : null}
               </Link>
             </li>
           ))}

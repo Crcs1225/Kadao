@@ -11,7 +11,7 @@ import { localDate } from "./lib/time";
 import { canBrowseService, operationsVersionInForce, settingsInForce, tenantBySlug } from "./lib/tenant";
 import { addNotification } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
-import { requireInTown } from "./lib/town";
+import { requireInTown, requireNotAboutMe } from "./lib/town";
 import { strikeSummary } from "./lib/reliability";
 import { listingContacts } from "./listingLeads";
 
@@ -476,6 +476,7 @@ export const setStatus = mutation({
     const r = await ctx.db.get("restaurants", args.restaurantId);
     requireInTown(r, me, "restaurant_not_found");
     if (r.status === args.status) return null;
+    requireNotAboutMe(me, r.ownerId);
     await ctx.db.patch("restaurants", r._id, { status: args.status });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "restaurant.set_status", entity: "restaurants", entityId: r._id, detail: `${r.status} -> ${args.status}` });
     if (r.ownerId) {

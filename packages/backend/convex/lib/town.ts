@@ -11,3 +11,13 @@ export const inTown = <D extends InTown>(doc: D | null | undefined, me: InTown):
 export function requireInTown<D extends InTown>(doc: D | null | undefined, me: InTown, code: string): asserts doc is D {
   if (!inTown(doc, me)) throw new ConvexError({ code });
 }
+
+/** Staff never decide about themselves: their own license, permit, listing, a complaint or a review about them (2026-12-24). */
+export function requireNotAboutMe(me: { _id: Id<"profiles"> }, ...people: (Id<"profiles"> | null | undefined)[]) {
+  if (people.includes(me._id)) throw new ConvexError({ code: "own_record" });
+}
+
+/** Nobody books their own tour, stay or restaurant: they would rate themselves afterwards (2026-12-24). */
+export function requireNotMyListing(me: { _id: Id<"profiles"> }, ownerId: Id<"profiles"> | null) {
+  if (ownerId === me._id) throw new ConvexError({ code: "own_listing" });
+}

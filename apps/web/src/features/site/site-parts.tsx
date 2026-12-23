@@ -3,18 +3,14 @@
 /** The tenant the public site describes (Bolinao is the first town on Kadao). */
 export { TENANT } from "@/lib/tenant";
 
-export function Blob({ className }: { className: string }) {
-  return <div aria-hidden className={`pointer-events-none absolute -z-10 size-[500px] opacity-60 blur-[80px] ${className}`} />;
-}
-
-/** Hero for an inner page: eyebrow, big title with a gradient word, one paragraph. */
+/** Hero for an inner page: eyebrow, big title with a blue word, one paragraph. */
 export function PageHero({ eyebrow, title, accent, children }: { eyebrow: string; title: string; accent: string; children: React.ReactNode }) {
   return (
     <section className="relative px-4 pb-12 pt-12 sm:px-6 sm:pb-16 sm:pt-20">
       <div className="mx-auto max-w-7xl">
         <p className="mb-5 inline-flex rounded-full border border-accent/30 bg-accent/20 px-4 py-2 text-xs font-bold uppercase tracking-wider text-primary sm:text-sm">{eyebrow}</p>
         <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.05] tracking-tight text-ink sm:text-6xl">
-          {title} <span className="bg-gradient-to-br from-primary to-accent bg-clip-text text-transparent">{accent}</span>
+          {title} <span className="text-primary">{accent}</span>
         </h1>
         <div className="mt-6 max-w-2xl text-lg leading-relaxed text-muted">{children}</div>
       </div>

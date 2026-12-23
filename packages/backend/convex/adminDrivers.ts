@@ -10,7 +10,8 @@ import { requirePermission } from "./lib/auth";
 import { takeDriverOffDuty } from "./lib/dispatch";
 import { localDate } from "./lib/time";
 import { createUsernameAccount } from "./lib/usernameAccount";
-import { requireInTown } from "./lib/town";
+import { requireInTown, requireNotAboutMe } from "./lib/town";
+import { addNotification } from "./lib/notifications";
 import { matches, pageOptions, verificationStatus } from "./lib/adminPages";
 
 /** Admin: driver accounts, verification and papers (split from admin.ts, 2026-12-11). */
@@ -88,11 +89,19 @@ export const setDriverStatus = mutation({
     const me = await requirePermission(ctx, "verification:manage");
     const driver = await ctx.db.get("drivers", args.driverId);
     requireInTown(driver, me, "driver_not_found");
+    requireNotAboutMe(me, driver.profileId);
+    if (args.status === driver.status) return null;
     // Rejecting is for applicants. An active driver is suspended, which keeps a trip under way finishable.
     if (args.status === "rejected" && driver.status !== "pending") throw new ConvexError({ code: "invalid_status_change", from: driver.status, to: args.status });
     await ctx.db.patch("drivers", driver._id, { status: args.status });
     await audit(ctx, { tenantId: me.tenantId, actorId: me._id, action: "driver.set_status", entity: "drivers", entityId: driver._id, detail: `${driver.status} -> ${args.status}` });
     if (args.status !== "approved") await takeDriverOffDuty(ctx, { ...driver, status: args.status });
+    const [title, body] = args.status === "approved"
+      ? ["You are approved as a Kadao driver", "Go online in the Kadao app to get ride offers."]
+      : args.status === "suspended"
+        ? ["Your driver account is paused", "You get no new rides for now. Finish a trip you already started. Contact Kadao to ask why."]
+        : ["Your driver application was not approved", "Contact Kadao to ask what is missing."];
+    await addNotification(ctx, { tenantId: driver.tenantId, profileId: driver.profileId, title, body });
     return null;
   },
 });
@@ -108,6 +117,7 @@ export const setDriverPapers = mutation({
     const me = await requirePermission(ctx, "verification:manage");
     const driver = await ctx.db.get("drivers", args.driverId);
     requireInTown(driver, me, "driver_not_found");
+    requireNotAboutMe(me, driver.profileId);
     if (!isPapersDate(args.licenseExpiresOn) || !isPapersDate(args.registrationExpiresOn)) throw new ConvexError({ code: "invalid_date" });
     const papers = { licenseExpiresOn: args.licenseExpiresOn, registrationExpiresOn: args.registrationExpiresOn, checkedBy: me._id, checkedAt: Date.now() };
     await ctx.db.patch("drivers", driver._id, { papers, papersReminder: undefined });

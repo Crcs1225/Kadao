@@ -29,8 +29,8 @@ export function HoursSection({ hours }: { hours: OpeningHours | null }) {
       </p>
       {error ? <Alert>{error}</Alert> : null}
       <div className="flex flex-wrap items-end gap-3">
-        <label className="block text-sm font-semibold text-ink">Opens<Input type="time" className="mt-1 w-36" value={form.open} onChange={(e) => set({ ...form, open: e.target.value })} /></label>
-        <label className="block text-sm font-semibold text-ink">Closes<Input type="time" className="mt-1 w-36" value={form.close} onChange={(e) => set({ ...form, close: e.target.value })} /></label>
+        <label className="block text-sm font-semibold text-ink"><span className="block">Opens</span><Input type="time" className="mt-1 w-36" value={form.open} onChange={(e) => set({ ...form, open: e.target.value })} /></label>
+        <label className="block text-sm font-semibold text-ink"><span className="block">Closes</span><Input type="time" className="mt-1 w-36" value={form.close} onChange={(e) => set({ ...form, close: e.target.value })} /></label>
       </div>
       <fieldset className="mt-4">
         <legend className="text-sm font-semibold text-ink">Closed on</legend>

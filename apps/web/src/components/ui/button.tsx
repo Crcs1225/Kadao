@@ -30,7 +30,6 @@ const buttonVariants = cva(
         "icon-sm": "size-9 rounded-input",
       },
     },
-    compoundVariants: [{ variant: "default", size: "lg", className: "shadow-cta" }],
     defaultVariants: { variant: "default", size: "default" },
   },
 );

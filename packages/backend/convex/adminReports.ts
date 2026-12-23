@@ -8,7 +8,7 @@ import { requirePermission } from "./lib/auth";
 import { DISPUTE_CATEGORIES, REPORT_CATEGORIES } from "./safety";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { addNotification } from "./lib/notifications";
-import { requireInTown } from "./lib/town";
+import { requireInTown, requireNotAboutMe } from "./lib/town";
 import { matches, pageOptions, reportStatus } from "./lib/adminPages";
 
 /** Admin: safety reports, disputes and SOS (split from admin.ts, 2026-12-11). */
@@ -137,6 +137,7 @@ export const resolveReport = mutation({
     const r = await ctx.db.get("reports", args.reportId);
     requireInTown(r, me, "report_not_found");
     if (r.status === "resolved") return null;
+    requireNotAboutMe(me, r.reporterId, (await ctx.db.get("drivers", r.driverId))?.profileId);
     const reply = args.reply?.trim() ?? "";
     if (reply.length > 1000) throw new ConvexError({ code: "report_too_long" });
     await ctx.db.patch("reports", r._id, { status: "resolved", resolvedAt: Date.now(), confirmed: args.confirmed ?? false, ...(reply ? { reply } : {}) });

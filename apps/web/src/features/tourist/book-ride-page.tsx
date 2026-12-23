@@ -218,7 +218,7 @@ export function BookRidePage() {
                         className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border px-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60 ${vehicle === type ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>
                         <Icon size={18} aria-hidden />
                         {VEHICLE_LABEL[type]}
-                        {card_ ? <span className="text-[11px] font-semibold text-muted">Up to {card_.vehicles[type].seats} seats</span> : null}
+                        {card_ ? <span className="text-xs font-semibold text-muted">Up to {card_.vehicles[type].seats} seats</span> : null}
                       </button>
                     );
                   })}
@@ -231,7 +231,7 @@ export function BookRidePage() {
                     <button key={value} type="button" role="radio" aria-checked={trip === value} onClick={() => { setTrip(value); setError(null); }}
                       className={`min-h-16 rounded-2xl border px-3 py-2 text-left text-sm font-bold ${trip === value ? "border-primary bg-primary-soft text-primary" : "border-line bg-white text-ink"}`}>
                       {TRIP_LABEL[value]}
-                      <span className="block text-[11px] font-semibold text-muted">{hint}</span>
+                      <span className="block text-xs font-semibold text-muted">{hint}</span>
                     </button>
                   ))}
                 </div>

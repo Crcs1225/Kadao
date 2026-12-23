@@ -9,6 +9,7 @@ import { notifyBooking } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { localDate } from "./lib/time";
+import { requireNotAboutMe } from "./lib/town";
 import { attachOwnedUpload } from "./media";
 
 /**
@@ -76,8 +77,9 @@ export const queue = query({
   args: {},
   handler: async (ctx) => {
     const me = await requirePermission(ctx, "verification:manage");
-    const rows = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId)).take(300);
-    return await Promise.all(rows.filter((r) => r.permitUpload?.status === "submitted").map(async (r) => ({
+    const rows = await ctx.db.query("restaurants").withIndex("by_tenantId_and_status", (q) => q.eq("tenantId", me.tenantId))
+      .filter((q) => q.eq(q.field("permitUpload.status"), "submitted")).take(100);
+    return await Promise.all(rows.map(async (r) => ({
       restaurantId: r._id, name: r.name, kind: r.permitUpload!.kind, expiresOn: r.permitUpload!.expiresOn, submittedAt: r.permitUpload!.submittedAt,
       fileUrl: await privateMediaUrl(ctx, r.permitUpload!.fileId), current: r.permit ?? null,
     })));
@@ -93,6 +95,7 @@ export const decide = mutation({
     const r = await ctx.db.get("restaurants", args.restaurantId);
     const upload = r?.permitUpload;
     if (!r || r.tenantId !== me.tenantId || !upload || upload.status !== "submitted") throw new ConvexError({ code: "permit_not_waiting" });
+    requireNotAboutMe(me, r.ownerId);
     if (args.accept) {
       if (upload.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "permit_upload_expired" });
       if (r.permitFileId !== upload.fileId) await deleteFile(ctx, r.permitFileId);
@@ -118,6 +121,7 @@ export const record = mutation({
     const me = await requirePermission(ctx, "verification:manage");
     const r = await ctx.db.get("restaurants", args.restaurantId);
     if (!r || r.tenantId !== me.tenantId) throw new ConvexError({ code: "restaurant_not_found" });
+    requireNotAboutMe(me, r.ownerId);
     if (args.kind !== null && (!args.expiresOn || !validExpiry(args.expiresOn))) throw new ConvexError({ code: "invalid_permit_expiry" });
     // The file of an earlier paper no longer matches what is on file: delete it.
     await deleteFile(ctx, r.permitFileId);

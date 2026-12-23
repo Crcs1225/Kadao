@@ -1,3 +1,4 @@
+import { dayText } from "@kadao/core";
 import { useMemo, type ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
@@ -15,7 +16,7 @@ type Day = { date: string; rides: number; tours: number };
 
 const dayCol = dataColumns<Day>();
 const dateColumn = <Row extends { date: string }>(col: ReturnType<typeof dataColumns<Row>>) =>
-  col.display({ id: "date", header: "Date", meta: { rowHeader: true, className: "whitespace-nowrap font-semibold" }, cell: ({ row }) => <time dateTime={row.original.date}>{row.original.date}</time> });
+  col.display({ id: "date", header: "Date", meta: { rowHeader: true, className: "whitespace-nowrap font-semibold" }, cell: ({ row }) => <time dateTime={row.original.date}>{dayText(row.original.date)}</time> });
 const DAY_COLUMNS = dayCol.columns([
   dateColumn(dayCol),
   dayCol.accessor("rides", { header: "Rides", meta: { align: "right", headClassName: "w-1/4" }, cell: ({ getValue }) => count.format(getValue()) }),
@@ -55,7 +56,7 @@ export function BookingTrend({ days }: { days: Day[] }) {
         </svg>
       </div>
       <div className="flex justify-between text-xs text-muted" aria-hidden="true">
-        <span>{days[0]?.date}</span><span>{days.at(-1)?.date}</span>
+        <span>{dayText(days[0]?.date ?? "")}</span><span>{dayText(days.at(-1)?.date ?? "")}</span>
       </div>
       <Collapsible className="rounded-input border border-line">
         <CollapsibleTrigger className="block w-full text-left cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily booking counts</CollapsibleTrigger>
@@ -191,7 +192,7 @@ export function SalesTrend({ days, format }: { days: SalesDay[]; format: Format 
         </svg>
       </div>
       <div className="flex justify-between text-xs text-muted" aria-hidden="true">
-        <span>{days[0]?.date}</span><span>{days.length > 1 ? days.at(-1)?.date : null}</span>
+        <span>{dayText(days[0]?.date ?? "")}</span><span>{days.length > 1 ? dayText(days.at(-1)?.date ?? "") : null}</span>
       </div>
       <Collapsible className="rounded-input border border-line">
         <CollapsibleTrigger className="block w-full text-left cursor-pointer rounded-input px-4 py-3 text-sm font-semibold hover:bg-slate-50">Daily sales</CollapsibleTrigger>

@@ -26,7 +26,7 @@ export function PartnerTrafficCard() {
     <section aria-labelledby="traffic-title" className={`${dashboardCard} p-5 sm:p-6`}>
       <h2 id="traffic-title" className="flex items-center gap-2 text-lg font-bold text-ink"><TrendingUp size={20} className="text-primary" aria-hidden />Traffic Kadao sent you</h2>
       <p className="text-xs text-muted">Last 30 days, compared with the 30 before</p>
-      <dl className="mt-3 grid grid-cols-2 gap-3">
+      <dl className={`mt-3 grid gap-3 ${stats.length > 1 ? "grid-cols-2" : ""}`}>
         {stats.map(([label, now, before]) => (
           <div key={label} className="rounded-2xl bg-cream p-3">
             <dt className="text-xs text-muted">{label}</dt>

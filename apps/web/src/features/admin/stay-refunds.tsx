@@ -33,8 +33,8 @@ const METHOD = { gcash: "GCash", maya: "Maya", card: "Card" } as const;
  * Q22: guests asking for a paid stay deposit back. Call the guest and the place, then approve (the
  * whole charge goes back, the stay is cancelled) or reject with a reason the guest sees.
  */
-export function StayRefunds() {
-  const [status, setStatus] = useState<Status>("requested");
+export function StayRefunds({ initial = "requested" }: { initial?: Status }) {
+  const [status, setStatus] = useState<Status>(initial);
   const waiting = useQuery(api.stayRefunds.queue, status === "requested" ? { status } : "skip");
   const decided = usePaginatedQuery(api.stayRefunds.decidedPage, status === "approved" || status === "rejected" ? { status } : "skip", { initialNumItems: 20 });
   const rows = status === "requested" ? waiting : decided.status === "LoadingFirstPage" ? undefined : decided.results;

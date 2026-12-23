@@ -12,6 +12,7 @@ import { ownResort } from "./lib/stays";
 import { privateMediaUrl } from "./lib/privateMedia";
 import { addNotification, notifyBooking } from "./lib/notifications";
 import { notifyActiveRoles } from "./lib/notify";
+import { requireNotAboutMe } from "./lib/town";
 
 /**
  * P1-13 AC1 and AC6: the resort owner uploads the business permit (photo or PDF) with its expiry
@@ -69,8 +70,8 @@ export const queue = query({
   args: {},
   handler: async (ctx) => {
     const me = await requirePermission(ctx, "verification:manage");
-    const resorts = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId)).take(200);
-    const waiting = resorts.filter((r) => r.permitUpload?.status === "submitted");
+    const waiting = await ctx.db.query("resorts").withIndex("by_tenantId", (q) => q.eq("tenantId", me.tenantId))
+      .filter((q) => q.eq(q.field("permitUpload.status"), "submitted")).take(100);
     return await Promise.all(waiting.map(async (r) => ({
       resortId: r._id, name: r.name, expiresOn: r.permitUpload!.expiresOn, submittedAt: r.permitUpload!.submittedAt,
       fileUrl: await privateMediaUrl(ctx, r.permitUpload!.fileId), current: r.permit,
@@ -87,7 +88,9 @@ export const decide = mutation({
     const resort = await ctx.db.get("resorts", args.resortId);
     const upload = resort?.permitUpload;
     if (!resort || resort.tenantId !== me.tenantId || !upload || upload.status !== "submitted") throw new ConvexError({ code: "permit_not_waiting" });
+    requireNotAboutMe(me, resort.ownerId);
     if (args.accept) {
+      if (upload.expiresOn < localDate(Date.now())) throw new ConvexError({ code: "permit_upload_expired" });
       if (resort.permitFileId !== upload.fileId) await deleteFile(ctx, resort.permitFileId);
       await ctx.db.patch("resorts", resort._id, { permit: { status: "on_file", expiresOn: upload.expiresOn }, permitFileId: upload.fileId, permitUpload: undefined, permitNotice: undefined });
       await notifyBooking(ctx, resort.tenantId, resort.ownerId, "Business permit accepted", `Your permit is on file until ${dayText(upload.expiresOn, true)}. Guests can book ${resort.name} online.`);
@@ -120,8 +123,8 @@ export const remindExpiring = internalMutation({
       const key = `${expiresOn}:${due}`;
       if (due === null || resort.permitNotice === key) continue;
       const [title, body] = due === "expired"
-        ? ["Business permit expired", `Your permit expired on ${expiresOn}. ${resort.name} has no Verified badge until you upload the renewed permit in Listing.`]
-        : [`Business permit expires in ${due} ${due === 1 ? "day" : "days"}`, `Your permit is on file until ${expiresOn}. Upload the renewed permit in Listing so ${resort.name} keeps its Verified badge.`];
+        ? ["Business permit expired", `Your permit expired on ${dayText(expiresOn, true)}. ${resort.name} has no Verified badge until you upload the renewed permit in Listing.`]
+        : [`Business permit expires in ${due} ${due === 1 ? "day" : "days"}`, `Your permit is on file until ${dayText(expiresOn, true)}. Upload the renewed permit in Listing so ${resort.name} keeps its Verified badge.`];
       await notifyBooking(ctx, resort.tenantId, resort.ownerId, title, body);
       await ctx.db.patch("resorts", resort._id, { permitNotice: key });
       sent++;

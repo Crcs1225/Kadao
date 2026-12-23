@@ -11,7 +11,7 @@ import { DAY_MS, localDate } from "./lib/time";
 import { notifyActiveRoles } from "./lib/notify";
 import { audit } from "./lib/audit";
 import { addNotification, notifyBooking } from "./lib/notifications";
-import { requireInTown } from "./lib/town";
+import { requireInTown, requireNotMyListing } from "./lib/town";
 import { feeDue, feeView, settleOnCancel } from "./guideFees";
 import { releaseToBusiness } from "./lib/gateway";
 import { manualPaymentWaiting } from "./lib/manualPayment";
@@ -176,6 +176,7 @@ export const request = mutation({
     await requireOpenService(ctx, me.tenantId, "guides");
     const g = await ctx.db.get("guides", args.guideId);
     requireInTown(g, me, "guide_not_found");
+    requireNotMyListing(me, g.profileId);
     if (!(await availableGuideProfile(ctx, g))) throw new ConvexError({ code: "guide_not_available" });
     await assertPlanningDate(ctx, g.tenantId, args.date);
     const today = localDate(Date.now());

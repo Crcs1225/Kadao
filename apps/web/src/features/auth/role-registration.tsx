@@ -66,8 +66,8 @@ export function DriverRegistration() {
           <legend className="mb-1 text-sm font-semibold text-ink">Vehicle</legend>
           <div className="grid grid-cols-3 gap-2 text-sm">
             <span className="rounded-2xl border border-primary bg-primary-soft px-3 py-2 text-center font-bold text-primary">Tricycle</span>
-            <span className="rounded-2xl border border-line px-3 py-2 text-center text-muted">Motorcycle<span className="block text-[11px]">Coming soon</span></span>
-            <span className="rounded-2xl border border-line px-3 py-2 text-center text-muted">Car<span className="block text-[11px]">Coming soon</span></span>
+            <span className="rounded-2xl border border-line px-3 py-2 text-center text-muted">Motorcycle<span className="block text-xs">Coming soon</span></span>
+            <span className="rounded-2xl border border-line px-3 py-2 text-center text-muted">Car<span className="block text-xs">Coming soon</span></span>
           </div>
         </fieldset>
         <label className={label}>Passenger seats<Input type="number" min={1} max={20} value={seats} onChange={(e) => setSeats(e.target.value)} required /></label>
