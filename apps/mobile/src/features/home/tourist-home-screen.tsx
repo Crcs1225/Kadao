@@ -375,6 +375,7 @@ function HomeCarousel<Item extends { _id: string }>({ items, autoAdvance = false
         horizontal
         showsHorizontalScrollIndicator={false}
         snapToInterval={step}
+        disableIntervalMomentum
         decelerationRate="fast"
         onScroll={onScroll}
         onTouchStart={() => { touching.current = true; }}
