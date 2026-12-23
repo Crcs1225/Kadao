@@ -84,7 +84,7 @@ export function BookingsPage() {
       <Choices value={String(when)} className="mb-5 flex flex-wrap gap-2" aria-label="When">
         {WHEN.map((w) => (
           <Choice plain key={w.id} value={String(w.id)} onClick={() => setWhen(w.id)}
-            className={`min-h-9 rounded-full px-3 text-sm font-semibold ${when === w.id ? "bg-ink text-white" : "text-muted hover:text-ink"}`}>
+            className={`min-h-9 rounded-full px-3 text-sm font-semibold ${when === w.id ? "bg-primary text-white" : "text-muted hover:text-ink"}`}>
             {w.label}{w.id === "current" && data ? ` (${data.counts.active + data.counts.upcoming})` : ""}
           </Choice>
         ))}
