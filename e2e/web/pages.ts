@@ -31,14 +31,15 @@ const BROKEN = /This page could not load|Kadao could not load|Page not found|Som
  * Open a page and check it really works: it answers, renders without a crash screen or an uncaught
  * error, finishes loading its data, and stays on the page (no bounce to sign-in or another area).
  */
-export async function expectPageWorks(page: Page, route: string, { stay = true, landOn = route }: { stay?: boolean; landOn?: string } = {}) {
+export async function expectPageWorks(page: Page, route: string, { stay = true, landOn = route, signedIn = false }: { stay?: boolean; landOn?: string; signedIn?: boolean } = {}) {
   const crashes: string[] = [];
   const onError = (error: Error) => crashes.push(error.message);
   page.on("pageerror", onError);
   // Each page load refreshes the session (POST /auth/refresh, which rotates the refresh token). Leaving
   // before its answer arrives loses the new token, and a few lost answers in a row end the session,
-  // so wait for it like a person reading the page would.
-  const refreshed = page.waitForResponse((r) => new URL(r.url()).pathname === "/auth/refresh", { timeout: 15_000 }).catch(() => null);
+  // so wait for it like a person reading the page would. Visitors have no session to refresh: waiting for them only
+  // spent the whole 15 seconds on every public page.
+  const refreshed = !signedIn ? null : page.waitForResponse((r) => new URL(r.url()).pathname === "/auth/refresh", { timeout: 15_000 }).catch(() => null);
   try {
     const response = await page.goto(route, { waitUntil: "domcontentloaded" });
     expect(response?.status(), `${route} answered`).toBeLessThan(400);
