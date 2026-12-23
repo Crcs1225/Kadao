@@ -86,7 +86,7 @@ function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
       onPress={() => router.push({ pathname: '/tourist/restaurants/[restaurantId]', params: { restaurantId: restaurant._id } })}>
       <HStack className="items-center justify-between gap-3">
         <VStack className="min-w-0 flex-1 gap-0.5">
-          <Text weight="extrabold" className="text-lg">{name}</Text>
+          <Text weight="extrabold" numberOfLines={2} className="text-lg">{name}</Text>
           {cuisine ? <Text weight="semibold" className="text-sm text-primary">{cuisine}</Text> : null}
           {restaurant.trusted ? <Badge label={t('Kadao Trusted')} tone="warning" /> : restaurant.verified ? <Badge label={t('Verified')} tone="primary" /> : null}
         </VStack>

@@ -95,7 +95,7 @@ function CartBody({ restaurantId, restaurantName, checkoutBase, onNavigate }: { 
                 <img loading="lazy" decoding="async" src={dish.photoUrl} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
               ) : null}
               <div className="min-w-0 flex-1">
-                <p className="font-bold text-ink">{dish.name}</p>
+                <p className="break-words font-bold text-ink">{dish.name}</p>
                 <p className="text-sm text-muted tabular-nums">{pesoExact(dish.price)} · {pesoExact(dish.price * n)}</p>
               </div>
               <div className="flex items-center gap-1.5">

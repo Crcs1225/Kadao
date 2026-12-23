@@ -108,7 +108,7 @@ function OrderCard({ o }: { o: Order }) {
         <Pill tone={TONE[o.status] ?? "neutral"}>{LABEL[o.status] ?? o.status}</Pill>
       </div>
       <ul className="mt-3 space-y-0.5 text-sm">
-        {o.items.map((i) => <li key={i.name} className="flex justify-between gap-3"><span>{i.qty} × {i.name}</span><span className="tabular-nums">{pesoExact(i.price * i.qty)}</span></li>)}
+        {o.items.map((i, index) => <li key={index} className="flex justify-between gap-3"><span className="min-w-0 break-words">{i.qty} × {i.name}</span><span className="tabular-nums">{pesoExact(i.price * i.qty)}</span></li>)}
         {o.quote.deliveryFee ? <li className="flex justify-between gap-3"><span>Your delivery fee</span><span className="tabular-nums">{pesoExact(o.quote.deliveryFee)}</span></li> : null}
         <li className="flex justify-between gap-3 border-t border-line pt-1 font-bold"><span>For you</span><span className="tabular-nums">{pesoExact(o.quote.itemsTotal + o.quote.deliveryFee)}</span></li>
       </ul>

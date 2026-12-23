@@ -113,7 +113,7 @@ function FilledCart({ restaurantId, restaurantName }: { restaurantId: string; re
             <Box key={d._id} className="flex-row items-center gap-4">
               <Photo uri={imageUri(d.photoUrl)} Icon={UtensilsCrossed} tone="warning" width={72} height={72} radius={16} />
               <Box className="min-w-0 flex-1 gap-1">
-                <Text weight="bold" numberOfLines={2}>{d.name}</Text>
+                <Text weight="bold">{d.name}</Text>
                 {/* Under the name: beside it, the buttons left no room for either. */}
                 <Box className="flex-row flex-wrap items-center justify-between gap-2">
                   <Text weight="semibold" numberOfLines={1} className="text-sm text-muted">{pesoExact(d.price * qty(r._id, d._id))}</Text>
