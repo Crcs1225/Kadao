@@ -19,7 +19,11 @@ import { within } from './sign-out';
 if (Platform.OS !== 'web') {
   // Show alerts while the app is open too (the in-app list updates as well).
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldPlaySound: true, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }),
+    handleNotification: async ({ request }) => {
+      // A ride offer opens and rings by itself in an open app (DriverRuntime): no second alert.
+      const show = typeof request.content.data?.offerId !== 'string';
+      return { shouldPlaySound: show, shouldSetBadge: false, shouldShowBanner: show, shouldShowList: show };
+    },
   });
 }
 

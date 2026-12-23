@@ -50,6 +50,40 @@ async function rideLine(t: TestBackend) {
 }
 
 describe("D-04 rotation queue and offers", () => {
+  it("alerts the offered driver's phone while the offer can be answered, without an Updates notice", async () => {
+    const sent: { to: string; title: string; body: string; ttl: number; data: Record<string, string> }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+      sent.push(...JSON.parse(init.body));
+      return new Response(JSON.stringify({ data: [{ status: "ok" }] }));
+    }));
+    try {
+      const { t, tourist, d } = await setup(["driver01", "driver02"]);
+      const token = "ExponentPushToken[driver01phone]";
+      await d.driver01!.mutation(api.push.register, { token, platform: "android" });
+      const bookingId = await bookAndPay(tourist);
+      const offer = (await home(d.driver01!)).offer!;
+      expect(offer.bookingId).toBe(bookingId);
+      sent.length = 0;
+
+      await t.action(internal.push.sendOffer, { offerId: offer.offerId });
+      expect(sent).toMatchObject([{ to: token, title: "New ride offer", ttl: 30, data: { bookingId, offerId: offer.offerId } }]);
+      expect(sent[0]!.body).toMatch(/Answer within 30 seconds\.$/);
+      const scheduled = await t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.includes("sendOffer")));
+      expect(scheduled).toHaveLength(1);
+      const me = (await d.driver01!.query(api.me.profile, {}))!;
+      const notices = await t.run((ctx) => ctx.db.query("notifications").withIndex("by_profileId", (q) => q.eq("profileId", me._id)).collect());
+      expect(notices.filter((n) => /offer/i.test(n.title))).toEqual([]);
+
+      // Too late: the offer has moved on to driver02, who has no phone registered.
+      sent.length = 0;
+      await expireWindow(t);
+      await t.action(internal.push.sendOffer, { offerId: offer.offerId });
+      expect(sent).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps the driver role during an open offer and removes an idle driver when switching", async () => {
     const { t, tourist, d } = await setup(["driver01"]);
     const driver = d.driver01!;
