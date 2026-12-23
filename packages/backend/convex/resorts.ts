@@ -99,7 +99,9 @@ export const request = idempotentMutation("resorts.request", {
     const id = await ctx.db.insert("resortBookings", {
       tenantId: resort.tenantId, resortId: resort._id, roomId: room._id, touristId: me._id,
       checkIn: args.checkIn, checkOut: args.checkOut, guests, contact, stayPrice, promoId: promotion.appliedPromoId,
-      status: "requested", pickupBookingId: null, stayQuote: deposit,
+      status: "requested", pickupBookingId: null,
+      // Nothing to pay online (no deposit and no Kadao fee): no quote, so the stay does not wait for a payment of zero.
+      ...(deposit.dueNow > 0 ? { stayQuote: deposit } : {}),
     });
     await ctx.scheduler.runAt(stayAnswerBy(Date.now(), args.checkIn), internal.resorts.closeUnanswered, { resortBookingId: id });
     await notifyBooking(ctx, resort.tenantId, owner._id, "New booking request", `${room.name}, ${dayRange(args.checkIn, args.checkOut)}. Confirm or decline in the resort console.`);

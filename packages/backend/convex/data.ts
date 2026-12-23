@@ -131,7 +131,7 @@ const TABLES = {
     ],
     defaults: { bookingId: null },
   },
-  bookings: { label: "Bookings", group: "Trips", description: "Rides and tours.", masked: ["tripCode", "pickup"] },
+  bookings: { label: "Bookings", group: "Trips", description: "Rides and tours.", masked: ["tripCode", "qrSecret", "pickup"] },
   offers: { label: "Offers", group: "Trips", description: "Booking offers sent to drivers in rotation." },
   tripEvents: { label: "Trip events", group: "Trips", description: "Events recorded during trips." },
   queues: { label: "Queues", group: "Trips", description: "Driver lines at each terminal. Changed only by check-in and dispatch." },
