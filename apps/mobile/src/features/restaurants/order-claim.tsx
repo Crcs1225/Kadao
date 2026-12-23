@@ -6,12 +6,13 @@ import { colors } from '@kadao/ui';
 import { useAction, useMutation, useQuery } from 'convex/react';
 import * as ImagePicker from 'expo-image-picker';
 import { ImagePlus } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Box } from '@/components/ui/gluestack';
 
 import { Badge, Button, Card, Chip, ErrorText, Input, Label, PickedPhoto, Text } from '@/components/ui';
 import { errorMessage, pesoExact } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { useNow } from '@/lib/use-now';
 
 const when = (at: number) => new Date(at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -25,15 +26,6 @@ const STATUS: Record<string, { label: string; tone: 'warning' | 'success' | 'neu
 };
 
 type Photo = { uri: string; mimeType: string };
-
-function useNow(everyMs: number) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(timer);
-  }, [everyMs]);
-  return now;
-}
 
 /** P2-14: ask for money back on a served order, with photos; then follow the answer. */
 export function OrderClaim({ orderId }: { orderId: Id<'restaurantOrders'> }) {

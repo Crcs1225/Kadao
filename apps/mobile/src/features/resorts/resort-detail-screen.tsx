@@ -89,7 +89,7 @@ function ResortDetail({ r }: { r: Resort }) {
   const [promoId, setPromoId] = useState<string | null>(null);
   const room = r.rooms.find((x) => x._id === roomId) ?? null;
   const checkOut = addDays(checkIn, nights);
-  const photos = r.photos.length > 0 ? r.photos : [stayCover(null, r.demoMedia, 900)].filter((p): p is string => p !== null);
+  const photos = r.photos.length > 0 ? r.photos : [stayCover(null, r.demoMedia)].filter((p): p is string => p !== null);
 
   const gallery = photos.map((url) => ({ url, alt: r.name }));
   const tier = TIER_BADGE[r.tier];
