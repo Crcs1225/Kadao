@@ -47,7 +47,7 @@ function completeness(d: Details) {
 const FIELD_ERROR: Record<string, string> = {
   name: "Enter your full name (2 to 80 characters).",
   phone: "Enter a Philippine mobile number, e.g. 0917 123 4567.",
-  birthday: "Enter a valid birthday (you must be at least 13).",
+  birthday: "Enter a valid birthday (you must be at least 18).",
   address: "Enter at least your town or city and province.",
   emergencyContact: "Enter the contact's name and a Philippine mobile number.",
 };
