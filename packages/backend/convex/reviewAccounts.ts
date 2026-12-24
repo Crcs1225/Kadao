@@ -14,7 +14,8 @@ import { partnerKind } from "./schema";
  * samples. There is no admin account: the review town has no staff. Staff only, from the command line:
  *   npx convex run reviewAccounts:setup '{"accounts":[{"role":"driver","password":"…"}]}'
  *   npx convex run reviewAccounts:suspend '{}'
- * Running setup again puts each account back: its password, role and sample listing.
+ * Running setup again puts each account back: its password, role and sample listing. `alsoRoles` gives one account more
+ * roles, to test switching between them on staging.
  */
 export const REVIEW_TOWN = "store-review";
 const reviewRole = v.union(v.literal("tourist"), partnerKind);
@@ -78,22 +79,25 @@ async function reviewAccount(ctx: MutationCtx, role: ReviewRole, tenantId: Id<"t
 }
 
 export const setup = internalMutation({
-  args: { accounts: v.array(v.object({ role: reviewRole, password: v.string() })) },
+  args: { accounts: v.array(v.object({ role: reviewRole, password: v.string(), alsoRoles: v.optional(v.array(reviewRole)) })) },
   returns: v.array(v.object({ role: reviewRole, username: v.string(), created: v.boolean() })),
   handler: async (ctx, { accounts }) => {
     const tenantId = await reviewTown(ctx);
     const done = [];
-    for (const { role, password } of accounts) {
+    for (const { role, password, alsoRoles } of accounts) {
       const username = usernameOf(role);
       const old = await reviewAccount(ctx, role, tenantId);
       if (old) {
         if (!old.userId) throw new ConvexError({ code: "invalid_new_account", username });
         const saved = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, { userId: old.userId, password, minimumLength: 12 });
         if (!saved.success) throw new ConvexError({ code: "invalid_new_account" });
-        await ctx.db.patch("profiles", old._id, { roles: [role], activeRole: role, suspended: false });
+        await ctx.db.patch("profiles", old._id, { activeRole: role, suspended: false });
       }
       const profileId = old?._id ?? await createUsernameAccount(ctx, { tenantId, username, password, name: `Review ${role[0]!.toUpperCase()}${role.slice(1)}`, phone: null, role });
-      await sampleRecord(ctx, role, (await ctx.db.get("profiles", profileId))!);
+      const roles = [...new Set([role, ...(alsoRoles ?? [])])];
+      await ctx.db.patch("profiles", profileId, { roles });
+      const me = (await ctx.db.get("profiles", profileId))!;
+      for (const r of roles) await sampleRecord(ctx, r, me);
       await audit(ctx, { tenantId, actorId: profileId, action: "review_account.setup", entity: "profiles", entityId: profileId });
       done.push({ role, username, created: !old });
     }
